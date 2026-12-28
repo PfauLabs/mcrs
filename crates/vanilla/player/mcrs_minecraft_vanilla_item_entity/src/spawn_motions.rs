@@ -8,6 +8,7 @@ use bevy_ecs::system::Res;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::EntityBirths;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{BodyStart, Contacts, spawn_server_entity};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
@@ -51,8 +52,8 @@ pub(crate) struct Newcomer {
 pub(crate) fn spawn_motions(
     mut commands: Commands,
     pending: Populated<
-        (Entity, &Dropped, Option<&Launching>, Option<&EntityUuid>),
-        (With<Kind>, Without<Contacts>),
+        (Entity, &Transform, Option<&Launching>, Option<&EntityUuid>),
+        (With<Dropped>, With<Kind>, Without<Contacts>),
     >,
     births: EntityBirths,
     mut sequences: Local<BirthSequences>,
@@ -75,7 +76,7 @@ pub(crate) fn spawn_motions(
         .in_form(form.as_deref().copied().unwrap_or_default());
     batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
     for newcomer in &batch {
-        let Ok((stack, dropped, launching, requested)) = pending.get(newcomer.stack) else {
+        let Ok((stack, placed, launching, requested)) = pending.get(newcomer.stack) else {
             continue;
         };
         let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
@@ -85,9 +86,9 @@ pub(crate) fn spawn_motions(
         let (source, form) = match launching {
             Some(launching) => (launching.source, launching.form),
             None => (
-                BirthSource::Block(block_at(dropped.pos)),
+                BirthSource::Block(block_at(placed.translation)),
                 Form::Fixed(Start {
-                    position: dropped.pos,
+                    position: placed.translation,
                     velocity: DVec3::ZERO,
                 }),
             ),

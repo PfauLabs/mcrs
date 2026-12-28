@@ -8,14 +8,12 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_ecs::world::Ref;
-use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
-use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
@@ -31,7 +29,6 @@ pub(crate) struct Stepped(pub(crate) Vec<SteppedItem>);
 pub(crate) struct SteppedItem {
     pub(crate) stack: Entity,
     pub(crate) key: EntityUuid,
-    pub(crate) position: DVec3,
     pub(crate) merges: bool,
 }
 
@@ -70,11 +67,12 @@ pub(crate) fn step_items(
         stepped.0.push(SteppedItem {
             stack,
             key: *key,
-            position,
             merges: merge_due(age.get(), block_at(before) != block_at(position)),
         });
     }
-    stepped.0.sort_unstable_by_key(|item| item.key);
+    stepped
+        .0
+        .sort_unstable_by_key(|item| (item.key, item.stack));
 }
 
 pub(crate) fn age_items(
@@ -90,14 +88,4 @@ pub(crate) fn age_items(
 
 pub(crate) fn any_stepped(stepped: Res<Stepped>) -> bool {
     !stepped.0.is_empty()
-}
-
-pub(crate) fn project_positions(stepped: Res<Stepped>, mut items: Query<&mut Dropped>) {
-    for item in &stepped.0 {
-        if let Ok(mut dropped) = items.get_mut(item.stack)
-            && dropped.pos != item.position
-        {
-            dropped.pos = item.position;
-        }
-    }
 }

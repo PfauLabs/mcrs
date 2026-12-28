@@ -2,8 +2,6 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
-use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
@@ -91,30 +89,10 @@ fn run(mut scene: TestScene) -> (String, TestScene) {
         scene.step();
     }
     let states = scene.states();
-    let hosts: BTreeMap<EntityUuid, u64> = (states.iter())
-        .map(|&(entity, key, _)| (key, entity.to_bits()))
-        .collect();
     let states: Vec<_> = (states.into_iter())
         .map(|(entity, key, state)| (key, state, scene.orientation(entity), scene.rest(entity)))
         .collect();
-    let grid = scene.app.world().resource::<BodyGrid>();
-    let mut tiles: Vec<TileKey> = (states.iter())
-        .map(|(_, state, _, _)| TileKey::at(state.position))
-        .collect();
-    tiles.sort_unstable();
-    tiles.dedup();
-    let mut rows: Vec<Vec<GridRow>> = (tiles.iter())
-        .map(|&tile| grid.tile(tile).rows().to_vec())
-        .collect();
-    for row in rows.iter_mut().flatten() {
-        assert_eq!(
-            Some(&row.host),
-            hosts.get(&row.key),
-            "a row names the entity of its body"
-        );
-        row.host = 0;
-    }
-    (format!("{states:?}\n{rows:?}"), scene)
+    (format!("{states:?}"), scene)
 }
 
 #[test]

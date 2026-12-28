@@ -14,6 +14,7 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -49,7 +50,7 @@ pub(crate) struct Claimed(Vec<Entity>);
 pub(crate) fn collect_items(
     mut commands: Commands,
     stepped: Res<Stepped>,
-    items: Query<(&ItemEntity, Option<&Owner>)>,
+    items: Query<(&ItemEntity, &Transform, Option<&Owner>)>,
     collectors: Query<(Entity, &ItemCollector)>,
     mut claimed: ResMut<Claimed>,
     mut sorted: Local<Vec<(u128, Entity, Aabb)>>,
@@ -65,10 +66,10 @@ pub(crate) fn collect_items(
     }));
     sorted.sort_unstable_by_key(|(uuid, entity, _)| (*uuid, *entity));
     for stepped in &stepped.0 {
-        let Ok((item, owner)) = items.get(stepped.stack) else {
+        let Ok((item, transform, owner)) = items.get(stepped.stack) else {
             continue;
         };
-        let bounds = Aabb::of_entity(stepped.position, ITEM_SIZE, ITEM_SIZE);
+        let bounds = Aabb::of_entity(transform.translation, ITEM_SIZE, ITEM_SIZE);
         let owner = owner.map(|owner| owner.0);
         for &(uuid, collector, reach) in &sorted {
             if item.can_be_picked_up_by(owner, uuid) && reach.intersects(&bounds) {

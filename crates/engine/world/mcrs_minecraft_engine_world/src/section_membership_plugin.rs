@@ -1,13 +1,14 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::{
-    Commands, Entity, In, Insert, IntoScheduleConfigs, MessageReader, On, Query, Res, ResMut, With,
-    Without,
+    Commands, Entity, Has, In, Insert, IntoScheduleConfigs, MessageReader, On, Query, Remove, Res,
+    ResMut, With, Without,
 };
 use bevy_ecs::query::Changed;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::{MotionId, MotionPass, Movers};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes, attribute_value};
@@ -39,6 +40,7 @@ impl Plugin for SectionMembershipPlugin {
             ),
         );
         app.add_observer(follow_insert);
+        app.add_observer(unlink);
         app.add_observer(grow_on_insert);
         app.add_observer(grow_on_edit);
         app.add_systems(
@@ -100,6 +102,10 @@ fn follow_insert(
     }
 }
 
+fn unlink(remove: On<Remove<Transform>>, mut commands: Commands) {
+    commands.entity(remove.entity).try_remove::<InSection>();
+}
+
 fn follow_transforms(
     mut membership: Membership,
     movers: Res<Movers>,
@@ -145,13 +151,24 @@ fn follow_sections(
 
 #[derive(SystemParam)]
 struct Sizes<'w, 's> {
-    sized: Query<'w, 's, (&'static EntityType, Option<&'static Attributes>)>,
+    sized: Query<
+        'w,
+        's,
+        (
+            Option<&'static EntityType>,
+            Has<Player>,
+            Option<&'static Attributes>,
+        ),
+    >,
     largest: ResMut<'w, LargestEntity>,
 }
 
 impl Sizes<'_, '_> {
     fn grow(&mut self, entity: Entity) {
-        let Ok((&kind, attributes)) = self.sized.get(entity) else {
+        let Ok((kind, player, attributes)) = self.sized.get(entity) else {
+            return;
+        };
+        let Some(kind) = kind.copied().or(player.then_some(EntityType::Player)) else {
             return;
         };
         let size = EntitySize::of(kind);
@@ -160,7 +177,7 @@ impl Sizes<'_, '_> {
     }
 }
 
-fn grow_on_insert(insert: On<Insert<(EntityType, Attributes)>>, mut sizes: Sizes) {
+fn grow_on_insert(insert: On<Insert<(EntityType, Player, Attributes)>>, mut sizes: Sizes) {
     sizes.grow(insert.entity);
 }
 
@@ -172,4 +189,57 @@ fn grow_on_edit(edit: On<AttributeEdit>, mut commands: Commands) {
 
 fn grow_edited(In(entity): In<Entity>, mut sizes: Sizes) {
     sizes.grow(entity);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_ecs::prelude::Component;
+    use mcrs_minecraft_engine_section::ColumnSlot;
+
+    fn follows<B: bevy_ecs::bundle::Bundle>(sized: B) -> (LargestEntity, usize, usize) {
+        let mut app = App::new();
+        app.add_plugins(SectionMembershipPlugin);
+        let section = app.world_mut().spawn(SectionStage::Loaded).id();
+        let mut sections = ColumnSections::new(0, 1);
+        sections.set_loaded(0, section);
+        let column = app.world_mut().spawn(sections).id();
+        let mut index = ColumnIndex::default();
+        index.insert(ColumnPos::new(0, 0), ColumnSlot { entity: column });
+        app.world_mut().spawn(index);
+        let held = |app: &App| {
+            app.world()
+                .get::<SectionEntities>(section)
+                .map_or(0, |held| held.len())
+        };
+        let entity = app
+            .world_mut()
+            .spawn((sized, Transform::from_xyz(1.0, 1.0, 1.0)))
+            .id();
+        let before = held(&app);
+        app.world_mut().entity_mut(entity).remove::<Transform>();
+        (*app.world().resource(), before, held(&app))
+    }
+
+    #[derive(Component)]
+    struct Unsized;
+
+    #[test]
+    fn a_placed_entity_is_sized_and_listed_until_it_loses_its_place() {
+        let largest = |kind| {
+            let size = EntitySize::of(kind);
+            LargestEntity {
+                width: size.width,
+                height: size.height,
+            }
+        };
+        let cases = [
+            (follows(Player), largest(EntityType::Player)),
+            (follows(EntityType::Zombie), largest(EntityType::Zombie)),
+            (follows(Unsized), LargestEntity::default()),
+        ];
+        for (found, size) in cases {
+            assert_eq!(found, (size, 1, 0));
+        }
+    }
 }

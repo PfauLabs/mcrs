@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_team::CollisionRule;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GridRow {
+pub struct PushRow {
     pub position: DVec3,
     pub previous: DVec3,
     pub half_width: f32,
@@ -13,11 +13,11 @@ pub struct GridRow {
     pub host: u64,
     pub root_vehicle: EntityId,
     pub team: TeamSlot,
-    pub flags: GridFlags,
+    pub flags: PushFlags,
     pub push_targets: PushTargets,
 }
 
-impl GridRow {
+impl PushRow {
     #[must_use]
     pub fn bounds(&self) -> Aabb {
         Aabb::of_entity(self.position, self.half_width * 2.0, self.height)
@@ -26,7 +26,7 @@ impl GridRow {
 
 bitflags::bitflags! {
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-    pub struct GridFlags: u8 {
+    pub struct PushFlags: u8 {
         const PUSHABLE = 1 << 0;
         const SPECTATOR = 1 << 1;
         const NO_PHYSICS = 1 << 2;

@@ -6,7 +6,7 @@
 
 This RFD gives the design of the entity physics pass of a dimension world. The pass moves every
 server-simulated entity in one tick: collision, gravity and the push between entities. Read this
-RFD before you change the pass, the body grid or a component of a body. Also read it before you add
+RFD before you change the pass, the push or a component of a body. Also read it before you add
 a write from one entity to another.
 
 The maintainer made the determinations in section "Decision". The rest is a proposal of the
@@ -16,10 +16,11 @@ of each type. This RFD names the crate and the type.
 ## Terms
 
 - **Pass**: the one parallel system that steps each server-simulated entity once in a tick.
-- **Body**: an entity that the pass steps or reads as a neighbour. Mobs, items, falling blocks
-  and players are bodies.
-- **Body grid**: the spatial index of bodies that the pass reads for the push.
-- **Rebuild**: the computation of the whole body grid from the components of the bodies.
+- **Body**: an entity that the pass steps or the push reads as a neighbour. Mobs, items, falling
+  blocks and players are bodies.
+- **Section links**: the list of the entities that each section holds. It is the one spatial index
+  of entities (section "The search of near entities").
+- **Push step**: the system that computes the push of each mob before the pass.
 - **Owner**: the one plugin that writes a component, with a fixed set of systems in a fixed order.
 - **Owned component**: a component with an owner. Its field is private to the crate of the owner.
 - **Command**: a component that one source writes and the owner of other state reads, for example
@@ -75,12 +76,14 @@ The maintainer made these determinations.
 
 1. Physics runs as one parallel pass. It serves 100,000 mobs in one dimension world.
 2. The body grid is rebuilt for each pass. Nothing keeps it up to date incrementally.
+   (Superseded: the grid is removed. See "The push neighbours".)
 3. Each component has one owner: one plugin, with a fixed set of systems that write it in a fixed
    order. No code outside the owner writes it.
 4. One step path serves every kind of body.
 5. A write to another entity is a request to the owner of the component. The owner applies the
    requests serially, in the order of the game, at fixed points of the tick.
-6. Players are in the body grid like other bodies.
+6. Players are in the body grid like other bodies. (Superseded: the grid is removed. The sections
+   hold players like other bodies.)
 7. A bench at 100,000 mobs proves the budget.
 8. Logic without Bevy is a function over borrowed data. A Bevy query item passes straight in. No
    table, roster or snapshot copies ECS data so that a kernel can avoid a query.
@@ -94,7 +97,8 @@ The maintainer made these determinations.
 The reasons:
 
 - A rebuild costs the same order as the upkeep, because the upkeep also visits each body. It has
-  no state that can go wrong between ticks.
+  no state that can go wrong between ticks. (Superseded: the section links exist for other searches,
+  so a grid is a second index of the same positions.)
 - One owner makes `Changed<T>` a real change of `T`. A reader takes a plain query and sees the
   current value after each step of the owner.
 - A request keeps the order of the game in one serial place. The pass stays free of writes to
@@ -204,7 +208,10 @@ temporal fact. A command is truth with one source.
 | `Age` | `mcrs_minecraft_motion_state` | the pass on the server; `tick_entities` of the visual tick on the client | truth |
 | `StepOutcome` | `mcrs_minecraft_engine_entity_motion_state` | `spawn_motion`; the pass | temporal fact of one step |
 | `Movers` (resource) | same | cleared at the start of a tick; each writer of a body appends, so an entity can occur twice; the reader sorts and removes the duplicates once | materialized work queue |
-| `BodyGrid` (resource) | `mcrs_minecraft_body_grid` | the rebuild | materialized derived |
+| `BodyGrid` | | superseded, the type no longer exists | |
+| `InSection`, `SectionEntities` | `mcrs_minecraft_engine_section` | the section membership plugin of `mcrs_minecraft_engine_world` | materialized derived |
+| `LargestEntity` (resource) | same | the section membership plugin | materialized derived, it only grows |
+| `Shoved` | `mcrs_minecraft_engine_entity_motion`, private | the push step writes it; the pass takes it | temporal fact of one step |
 | `Health`, `HurtTimers`, `Dying` | `mcrs_minecraft_engine_damage` | the apply of the hits; `apply_health_requests`; `count_timers`; `cool_players`; `count_player_timers`; `clamp_health` | truth |
 | `HitRecord` | same | the apply of the hits | truth |
 | `Air` | `mcrs_minecraft_damage`; the damage plugin gives it to each `Player` | the air step, with its feature; `apply_health_requests` | truth |
@@ -267,9 +274,10 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    `MobSet::Walk` follows or searches the path of each mob with a `Navigation` and writes its
    `Steering`. The effect tick of a later domain runs before the
    AI (PHY-ATT-004).
-6. **`Simulate`, rebuild**: one system computes `BodyGrid` from every body, players included.
-7. **`Simulate`, pass**: `par_iter_mut` over the bodies. Each body reads the grid and the blocks,
-   writes only its own components, and appends to the outbox.
+6. **`Simulate`, push**: `push_entities` reads the neighbours of each mob through the section links
+   and writes `Shoved` of that mob.
+7. **`Simulate`, pass**: `par_iter_mut` over the bodies. Each body reads the blocks, writes only
+   its own components, and appends to the outbox.
 8. **`Simulate`, drain**: one system moves the outbox to the hit list. It despawns the removed
    bodies in one batch, sorted by key, so the entity ids do not depend on the count of threads.
 9. **`WorldWrite`**: the block phases first. Then `DamageSet::Collect` to `DamageSet::Apply`
@@ -283,9 +291,13 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
     (PHY-CMP-017). They are not requests, and this RFD does not design them.
 11. **`Project` and `Output`**: replication, as RFD 57 states.
 
-The rebuild is at the start of `Simulate`, for two reasons. The pass must read a player after the
-moves that the server accepted in this tick (PHY-CMP-021). A spawn or a teleport of this tick
-must be in the grid of this tick.
+The section links move at two points: `SectionMembershipSet::AfterClientInput`, between
+`ClientInput` and `Simulate`, and `SectionMembershipSet::AfterPass`, after the pass. An insert of
+`Transform` moves a link at once. So the push step reads a player after the moves that the server
+accepted in this tick (PHY-CMP-021), and it finds a spawn or a teleport of this tick. The push step
+and the pass are a chain in `MotionSteps`, so one freeze gate covers both. The push step only reads
+positions. Thus each mob sees the positions of the start of the step, and no copy of a position is
+necessary. `ItemEntitySet` runs after `AfterPass`.
 
 ### The write queue
 
@@ -315,9 +327,9 @@ A request to an entity goes to the owner of the component. Each kind of request 
 - The packet phase applies the hits in the order of the packets, with no sort.
 - `WorldWrite` sorts its hits by target key, writer key and sequence, and then applies them
   (PHY-CMP-015).
-- A crowd hit carries its candidate list from the pass. The apply subtracts each candidate that
-  died earlier in the same apply and has a lower key (DMG-CRW-002). It reads no position and no
-  grid.
+- A crowd hit carries its candidate list from the push step. The apply subtracts each candidate
+  that died earlier in the same apply and has a lower key (DMG-CRW-002). It reads no position and
+  no section.
 - The knockback of a hit is a field of the hit entry. The apply computes it from the result of the
   hit. A knockback on a body is a write of its `Velocity`.
   This supersedes the body request. For a player, the hit report carries it and
@@ -372,8 +384,7 @@ has a report set after it.
 
 **The outbox.** The pass appends to one `Parallel<Vec<PassEntry>>`. An entry is a crowd hit, an own
 hit of DMG-ORD-002, a removal, or a `StepFact` with its feature. The drain moves the entries in key
-order. A row of the grid names its entity through `EntityIndex`, so `BodyGrid` has no type
-parameter.
+order. The push step puts its crowd candidates in `CrowdCandidates`.
 
 ### The effects of a command
 
@@ -522,11 +533,12 @@ this tick" on both sides.
 
 **Players on the server.** The pass does not step a player.
 
-- The rebuild writes a row for each player, so that a player pushes mobs. A spectator and a dying
-  player push nothing (PHY-PSH-001, PLD-DTH-006). A player whose corpse is removed has no row.
-- The plugin of a feature that moves entities adds `MotionPassPlugin`, which owns the rebuild. A
-  dimension without such a plugin has no rows, because no body reads them. **Superseded**:
-  `DimPlayerPlugin` added the pass to each dimension. Section 9 of
+- The push step reads a player as a neighbour of a mob, so a player pushes mobs. A spectator and a
+  dying player push nothing (PHY-PSH-001, PLD-DTH-006). A player whose corpse is removed is no
+  neighbour.
+- The plugin of a feature that moves entities adds `MotionPassPlugin`. A dimension without such a
+  plugin has no pass and no push. **Superseded**: `DimPlayerPlugin` added the pass to each
+  dimension, for the rows of the players. Section 9 of
   [RFD 84](0084-memory-of-idle-players.md) gives the reason.
 - The server does not push a player. Only its own client does (PHY-CMP-012).
 - The server stores no velocity of a player. The knockback of a player starts from zero and goes
@@ -554,29 +566,39 @@ the entities that it steps.
   and triggers an `AttributeEdit` on a difference. It keeps no state.
 
 **One position.** The target is one position component for each entity, players included. Then
-the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos` and
-`PreviousPosition` are no longer copies. `StepOutcome::start` is the one start of a step.
+the `Transform` of a player, the position in the visual `Motion` and `PreviousPosition` are no
+longer copies. `Dropped` holds no position now. `StepOutcome::start` is the one start of a step.
 
-### The body grid
+### The push neighbours
 
-- The rebuild gathers one part of rows for each thread in parallel. It sorts the rows by tile and
-  fills the index of each occupied tile.
-- Nothing about the rows carries over to the next tick.
-- (Superseded in part by RFD 84, see "Notes".)
-- A tile of 32 by 32 blocks with no body for 600 ticks leaves the grid. So a steady tick
-  allocates nothing, and memory has a bound.
-- The reach is the largest half width of this tick.
-- A body outside the grid, such as an item, has no own row and gets no push.
-- The row of a player has the flag `PLAYER`, and the flag `SPECTATOR` in spectator mode. It pushes
-  no body. A mob that touches a player gets the push and counts the player in its crowd.
-- A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. The
-  text that gave the near search to the grid is superseded. See "The search of near entities".
+The body grid of the earlier design is removed, with its crate `mcrs_minecraft_body_grid`. It was a
+second spatial index beside the section links, and it copied a row for each body in each tick.
+
+- The push step builds a `PushRow` of `mcrs_minecraft_collision_query` when it reads an entity. The
+  push `push_entity` is in the same crate. No row lives longer than the step.
+- Only living mobs and players are neighbours. The push step visits each section that can hold an
+  entity whose box touches the box of the mob. `LargestEntity` gives the size of that range.
+- An entity in a section that is not loaded is no neighbour.
+- A held mob, a mob in no loaded section and a mob whose corpse is removed get no push.
+- `push_entity` sorts the neighbours by key, so the order of the links changes no result.
+- The push step writes the velocity after the pushes to `Shoved`, only when a push or a crowd
+  occurs. The pass takes it as the velocity of the mob and wakes the mob.
+- The cost of a search grows with the entities of the sections that it visits, not with the near
+  cells. In one measurement on 16 threads, a tick with 1000 mobs in one section takes 0.72 ms. With
+  the grid it took 0.30 ms.
+
+### The merge of dropped items
+
+A dropped stack is a marker `Dropped`, and `Transform` holds its position. `merge_items` of
+`mcrs_minecraft_vanilla_item_entity` finds the partners of a stack through the section links. It
+sorts them by key and entity. A stack in a section that is not loaded is no partner.
 
 ### The search of near entities
 
 A placement, an attack and the target search of a mob read `NearbyEntities` of
-`mcrs_minecraft_engine_entity_query`. The search does not read the grid. The box of each entity
-comes from its components of this moment.
+`mcrs_minecraft_engine_entity_query`. The push step and the item merge read the same section links
+through `SectionSearch` of `mcrs_minecraft_engine_section`. The box of each entity comes from its
+components of this moment.
 
 - A section holds the entities whose position is in it (`InSection`, `SectionEntities`). An entity
   above or below the world is in the edge section of its column.
@@ -584,7 +606,7 @@ comes from its components of this moment.
 - The search visits the sections that the box touches after it grows by `LargestEntity`: half of
   its width to each side and its height downward.
 - `LargestEntity` is the largest width and height, with the scale, of the entities of the dimension
-  world. It only grows. One huge entity makes each search of the world wider, but never wrong.
+  world, players included. It only grows. One huge entity makes each search of the world wider, but never wrong.
 - The search finds only the entities that a section holds. It does not find an entity in a column
   that is not loaded.
 - `mobs_near` and `of_types_near` give each entity of the sections that the grown box touches. The
@@ -593,14 +615,17 @@ comes from its components of this moment.
   of the links in a section. The movers of a tick are sorted before they are linked, so the order
   does not depend on the count of threads.
 - A search by types reads only the type of an entity of another type.
-- A link moves when a `Transform` is inserted, after the client input and after the motion pass.
+- A link moves when a `Transform` is inserted, after the client input and after the motion pass. A
+  removal of `Transform` removes the link.
 - A plugin moves an entity with a teleport request or with an insert of `Transform`. The search
   finds the entity at its new place in the same tick. A spawned entity is found in the same way.
 - A section that leaves the loaded stage releases its entities. A section that loads takes the
-  unlinked entities of its box.
+  unlinked entities of its box in `Project`, after its column lists it. The push step of that tick
+  has already run, so these entities get no push until the next tick.
 - Bevy removes an empty relationship target. So a section that gets its first entity or loses its
   last entity changes its archetype. The design accepts this cost.
-- Players are not found through sections. Each one is tested at its current position.
+- `NearbyEntities` does not find players through sections. It tests each one at its current
+  position. The push step finds players through the sections.
 - A placement ignores each entity that does not have the component `BlocksPlacement`
   ([RFD 65](0065-block-rules-and-placement-writes.md)).
 - `mcrs_minecraft_engine_entity_query` is a crate because users take the motion crate without this
@@ -781,8 +806,8 @@ The design needs these edits:
   - a reader of `ticked` has no run condition of its own;
   - a reader in two report sets reads through one cursor.
 - The freeze gate is wrong for a passenger tree that holds a player, once mounts exist.
-- The bucket index of a tile has a fixed size. Few bodies over many tiles make it larger than the
-  rows.
+- Many entities in one section make each search of that section visit all of them. One huge entity
+  makes each search of the world wider.
 
 ## Open questions
 
@@ -827,7 +852,7 @@ The design needs these edits:
 
 ## What would reopen this
 
-- A bench where the rebuild makes the tick miss the budget.
+- A bench where the search of the push neighbours makes the tick miss the budget.
 - A bench where the split components make the pass miss the budget at 100,000 mobs.
 - A split of one dimension into shards.
 
@@ -848,3 +873,7 @@ The design needs these edits:
 A tick builds it only when the dimension has a living body that is not a player. Another tick
 releases the grid and its buffers. The bound on allocations in section "The body grid" holds only
 while the grid exists.
+
+2026-12-28: the section links are the one spatial index of entities. This supersedes the body grid,
+the rebuild and the part of RFD 84 about the grid. The sections "The push neighbours" and "The
+merge of dropped items" give the design.

@@ -43,6 +43,9 @@ after steps 1 to 5 and after steps 4 to 6 of RFD 36.
 
 Names in this RFD drop the prefix `mcrs_minecraft_`.
 
+**Superseded in part**: the crate `body_grid` no longer exists. See
+[RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+
 ## Problem
 
 `vanilla_command` has 22 entries in `src/`: 20 files, the module directory `world/` with 8 files,
