@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -34,8 +35,11 @@ use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
+
+const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");
 
 const PLAYER: PathTarget = PathTarget::Entity(Errands::PLAYER);
 
@@ -262,7 +266,7 @@ fn ord_006_the_search_of_a_dead_mob_takes_no_place_and_the_first_search_ignores_
     let dead = errands.pig(1, [0, 0, 6]);
     let pig = errands.pig(2, [0, 0, 0]);
     errands.steps(4);
-    let hit = Hit::new(1000.0, DamageSource::of(0));
+    let hit = Hit::new(1000.0, DamageSource::of(DAMAGE));
     errands.scene.hit(dead, hit).unwrap();
     errands.steps(2);
     errands.order(dead, Errands::to([6, 0, 6]), 0);

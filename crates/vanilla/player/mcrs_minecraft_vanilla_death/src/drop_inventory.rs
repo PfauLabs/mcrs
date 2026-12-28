@@ -30,7 +30,7 @@ use mcrs_minecraft_vanilla_item_launch::Launch;
 
 pub(crate) fn drop_inventory(
     mut deaths: MessageReader<Died>,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     effects: Res<EnchantmentEffects>,
     players: Query<
         (
@@ -44,8 +44,7 @@ pub(crate) fn drop_inventory(
     stacks: Stacks,
     mut commands: Commands,
 ) {
-    let keep = rules.is_some_and(|rules| rules.is_on(GameRule::KeepInventory));
-    if keep {
+    if rules.is_on(GameRule::KeepInventory) {
         deaths.clear();
         return;
     }

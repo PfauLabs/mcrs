@@ -14,7 +14,12 @@ use mcrs_minecraft_engine_tick::{
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::scene;
+use crate::scene::ANY_DAMAGE;
 use crate::scene::Executor;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_resource_id::Id;
+
+const OTHER_DAMAGE: Id<DamageType> = Id::checked(1, 64).expect("an id");
 
 fn counters(app: &bevy_app::App, entity: Entity) -> (u8, u8, Option<u8>) {
     let world = app.world();
@@ -44,7 +49,12 @@ fn a_lethal_hit_dies_once_and_the_counters_run_down_on_the_hit_mob_only() {
     let idle_before = idle_changed(&app);
     scene::push(
         &mut app,
-        scene::request(doomed, 100.0, 0, WriterKey::Command { sequence: 0 }),
+        scene::request(
+            doomed,
+            100.0,
+            ANY_DAMAGE,
+            WriterKey::Command { sequence: 0 },
+        ),
     );
     for _ in 0..6 {
         scene::tick(&mut app);
@@ -74,7 +84,12 @@ fn the_client_plugins_beside_the_damage_plugin_count_once_per_tick_until_the_dea
     let doomed = scene::living(&mut app, 1, 10.0);
     scene::push(
         &mut app,
-        scene::request(doomed, 100.0, 0, WriterKey::Command { sequence: 0 }),
+        scene::request(
+            doomed,
+            100.0,
+            ANY_DAMAGE,
+            WriterKey::Command { sequence: 0 },
+        ),
     );
     for (ticks, expected) in [(12, (0, 8, Some(12))), (13, (0, 0, Some(25)))] {
         for _ in 0..ticks {
@@ -146,7 +161,7 @@ fn a_frozen_tick_counts_only_a_player_and_a_paused_game_counts_no_one() {
         scene::with_health(&mut app, player, 10.0);
         let writer = WriterKey::Command { sequence: 0 };
         for target in [mob, player] {
-            scene::push(&mut app, scene::request(target, 100.0, 0, writer));
+            scene::push(&mut app, scene::request(target, 100.0, ANY_DAMAGE, writer));
         }
         for _ in 0..3 {
             scene::tick(&mut app);
@@ -169,7 +184,7 @@ fn an_entity_without_motion_state_takes_hits_and_dies_at_the_position_of_the_hit
         .id();
     scene::with_health(&mut app, player, 20.0);
     let writer = WriterKey::Command { sequence: 0 };
-    scene::push(&mut app, scene::request(player, 4.0, 0, writer));
+    scene::push(&mut app, scene::request(player, 4.0, ANY_DAMAGE, writer));
     scene::tick(&mut app);
     assert_eq!(
         scene::health(&app, player),
@@ -184,7 +199,7 @@ fn an_entity_without_motion_state_takes_hits_and_dies_at_the_position_of_the_hit
         &mut app,
         scene::Request {
             position: Some(entry),
-            ..scene::request(player, 100.0, 0, writer)
+            ..scene::request(player, 100.0, ANY_DAMAGE, writer)
         },
     );
     scene::tick(&mut app);
@@ -210,7 +225,7 @@ fn only_a_death_sets_the_dying_pose_and_a_spawn_at_no_health_is_still_removed() 
         let mut app = scene::app(Executor::Single);
         let entity = scene::living(&mut app, 1, health);
         let writer = WriterKey::Command { sequence: 0 };
-        scene::push(&mut app, scene::request(entity, 100.0, 0, writer));
+        scene::push(&mut app, scene::request(entity, 100.0, ANY_DAMAGE, writer));
         for _ in 0..20 {
             scene::tick(&mut app);
         }
@@ -239,10 +254,15 @@ fn the_settle_of_a_command_applies_the_hits_of_commands_and_keeps_the_others() {
     let attacker = WriterKey::Entity {
         key: EntityUuid::from_u128(3),
     };
-    scene::push(&mut app, scene::request(struck, 1.0, 0, attacker));
+    scene::push(&mut app, scene::request(struck, 1.0, ANY_DAMAGE, attacker));
     scene::push_command(
         &mut app,
-        scene::request(commanded, 1.0, 0, WriterKey::Command { sequence: 0 }),
+        scene::request(
+            commanded,
+            1.0,
+            ANY_DAMAGE,
+            WriterKey::Command { sequence: 0 },
+        ),
     );
     app.world_mut().run_schedule(CommandSettle);
     let settled: Vec<_> = scene::damaged(&app)
@@ -314,12 +334,12 @@ fn an_entity_queued_again_while_it_counts_counts_once_per_tick() {
     let first = scene::living(&mut app, 1, 10.0);
     let second = scene::living(&mut app, 2, 10.0);
     let command = WriterKey::Command { sequence: 0 };
-    scene::push(&mut app, scene::request(second, 1.0, 0, command));
+    scene::push(&mut app, scene::request(second, 1.0, ANY_DAMAGE, command));
     for _ in 0..3 {
         scene::tick(&mut app);
     }
-    scene::push(&mut app, scene::request(first, 1.0, 0, command));
-    scene::push(&mut app, scene::request(second, 2.0, 0, command));
+    scene::push(&mut app, scene::request(first, 1.0, ANY_DAMAGE, command));
+    scene::push(&mut app, scene::request(second, 2.0, ANY_DAMAGE, command));
     for _ in 0..3 {
         scene::tick(&mut app);
     }
@@ -368,7 +388,7 @@ fn a_reset_and_a_lethal_set_in_one_batch_start_a_fresh_death() {
 fn a_hit_that_the_cooldown_rejects_strikes_and_keeps_the_last_accepted_hit() {
     let mut app = scene::app(Executor::Single);
     let mob = scene::living(&mut app, 1, 10.0);
-    for (sequence, damage_type) in [(0, 0), (1, 1)] {
+    for (sequence, damage_type) in [(0, ANY_DAMAGE), (1, OTHER_DAMAGE)] {
         scene::push(
             &mut app,
             scene::request(mob, 1.0, damage_type, WriterKey::Command { sequence }),
@@ -382,7 +402,7 @@ fn a_hit_that_the_cooldown_rejects_strikes_and_keeps_the_last_accepted_hit() {
         .state();
     assert_eq!(
         (record.strikes(), record.last().map(|hit| hit.damage_type)),
-        (2, Some(0))
+        (2, Some(ANY_DAMAGE))
     );
 }
 

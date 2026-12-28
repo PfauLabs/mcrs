@@ -5,7 +5,7 @@ use crate::VanillaItemEntityPlugin;
 use crate::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaDeathDropsPlugin,
     VanillaDeathMessagesPlugin, VanillaEnvironmentDamagePlugin, VanillaFallingBlockPlugin,
-    VanillaPlayerAttackPlugin,
+    VanillaMobLootPlugin, VanillaPlayerAttackPlugin,
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
@@ -115,6 +115,7 @@ impl PluginGroup for MinecraftServerPlugins {
         #[cfg(feature = "gameplay")]
         let group = group
             .add(VanillaDeathDropsPlugin)
+            .add(VanillaMobLootPlugin)
             .add(VanillaDeathMessagesPlugin)
             .add(VanillaEnvironmentDamagePlugin);
         let group = group
