@@ -13,6 +13,10 @@ one of its files, or add a file to one of the new crates.
 The state is published. Section "Determination" records the five rulings. Names in this RFD drop
 the prefix `mcrs_minecraft_`.
 
+**Superseded in part**: the crate `mcrs_minecraft_body_grid`, `BodyGrid` and `TileBodies` no longer
+exist. The push, `PushRow` (earlier `GridRow`) and `PushFlags` (earlier `GridFlags`) are in
+`mcrs_minecraft_collision_query`. See [RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+
 ## Problem
 
 `physics` has 79 files in `src/`. The lint counts 75 entries, because a feature gates four

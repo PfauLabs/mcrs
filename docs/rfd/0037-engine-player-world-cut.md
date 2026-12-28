@@ -13,6 +13,9 @@ files, or add a file to one of the new crates.
 
 This RFD holds no code. Names in this RFD drop the prefix `mcrs_minecraft_`.
 
+**Superseded in part**: the body grid and its files, such as `body_grid_owner.rs` and `GridSlot`,
+no longer exist. See [RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+
 ## Problem
 
 The baseline `.deslop-please.allow` holds a line for each of these `src/` directories. The limit

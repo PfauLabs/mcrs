@@ -12,6 +12,9 @@ issue #1416.
 The maintainer decided two points: each value of an entity is one component, and `EntityTypeData`
 goes away. The other choices are proposals of the author, and the maintainer accepted the direction.
 
+**Superseded in part**: the body grid and `body_grid_rebuild.rs` no longer exist. See
+[RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+
 ## Terms
 
 - **Still body**: an entity with a `Body` and an `Orientation`, and with none of the components

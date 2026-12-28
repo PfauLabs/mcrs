@@ -14,6 +14,11 @@ Target load: 10,000 players and 100,000 to 1,000,000 server-simulated entities i
 Where this note names a technique of other servers, it cites it as "technique" and states only
 the technique and its numbers.
 
+**Superseded in part**: `BodyGrid` and the crate `mcrs_minecraft_body_grid` no longer exist. The
+sections are the one spatial index of entities, and the push reads them
+([RFD 58](rfd/0058-entity-physics-pass.md), "The push neighbours"). Each text below about the body
+grid and its owner system is superseded.
+
 ## 0. Decisions
 
 Status: the decision "mobs are ECS entities, entity rows are deleted" (#1067) is done. The
@@ -145,6 +150,8 @@ source.
 Decision: Jacobi.
 
 ### 3.4 The body grid and its owner system
+
+Superseded: see [RFD 58](rfd/0058-entity-physics-pass.md), "The push neighbours".
 
 Per tile, the grid holds the public bodies sorted by bucket (4 × 4 blocks, full height), then by
 `EntityUuid`. A query merges the sorted runs of the buckets that it touches, which gives the order
@@ -466,7 +473,7 @@ and players and server entities use the same `TileKey::at`.
 ### 6.5 The grid row and the position table
 
 ```rust
-pub struct GridRow {                        // 104 bytes; bodies only
+pub struct PushRow {                        // 104 bytes; bodies only
     pub position: DVec3,
     pub previous: DVec3,                    // at the start of the last tick (PHY-CMP-027)
     pub half_width: f32,
@@ -474,7 +481,7 @@ pub struct GridRow {                        // 104 bytes; bodies only
     pub key: EntityUuid,
     pub root_vehicle: EntityId,
     pub team: TeamSlot,
-    pub flags: GridFlags,                   // pushable, push_targets, collider kind, spectator,
+    pub flags: PushFlags,                   // pushable, push_targets, collider kind, spectator,
                                             // no physics, carries passenger, is passenger
 }
 
@@ -683,11 +690,10 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 |-------|------|---------|
 | `mcrs_minecraft_collision_shape` (new) | no | boxes, shapes, colliders, the collision table types |
 | `mcrs_minecraft_collision_world` (new) | no | the world view, masks, the world border, the overlay of blocks, the block scan, the support query, the sight ray |
-| `mcrs_minecraft_collision_query` (new) | no | the entity view, `Scratch`, the query of PHY-SHP-012, the collision algorithm, step-up |
+| `mcrs_minecraft_collision_query` (new) | no | the entity view, `Scratch`, the query of PHY-SHP-012, the collision algorithm, step-up, the push |
 | `mcrs_minecraft_motion_state` (new) | no | the motion values of an entity: body, flags, attributes, effects, `MotionRow` |
 | `mcrs_minecraft_player_motion_state` (new) | no | `PlayerState` and the teleport rule |
 | `mcrs_minecraft_entity_tick` (new) | no | the move procedure, the travel step, the block effects, ticks, rest, in-air batch |
-| `mcrs_minecraft_body_grid` (new) | no | `BodyGrid`, push |
 | `mcrs_minecraft_player_tick` (new) | no | `tick_player`, PHY-SRV-008 and PHY-SRV-010, the pose selection |
 | `mcrs_minecraft_collision_table` (new) | no | builds `CollisionTable` from the block definitions of `mcrs_minecraft_block` |
 | `mcrs_minecraft_entity_key` | no | `EntityUuid`, `WriterKey`, `YzxPos` (planned: `WriterKey` and `YzxPos` move here) |
@@ -724,7 +730,7 @@ pub struct BlockOverlay<'a, W> { base: &'a W, blocks: &'a FxHashMap<BlockPos, Bl
 /// The driver picks `BodyGrid` plus `ColliderEnds`.
 pub trait EntityColliders {
     fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<EntityCollider>); // PHY-SHP-009
-    fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>);                     // PHY-RCH-006
+    fn neighbours(&self, of: &PushRow, out: &mut Vec<PushRow>);                     // PHY-RCH-006
     fn position(&self, entity: EntityId) -> Option<PositionRow>;
 }
 
@@ -800,7 +806,7 @@ pub fn tick_entity<W: CollisionWorld, B: EntityColliders>(
 /// `max_entity_cramming` 0 only mutual `cap`-nearest pairs push (PHY-CMP-019); a pair that is
 /// too near gets the push of the entity with the lower key (PHY-CMP-027).
 pub fn push_entity<B: EntityColliders>(
-    colliders: &B, of: &GridRow, rules: &PushRules, stream: &KeyedStream, velocity: &mut DVec3,
+    colliders: &B, of: &PushRow, rules: &PushRules, stream: &KeyedStream, velocity: &mut DVec3,
     scratch: &mut Scratch,
 ) -> PushOutcome;                           // pushed (PHY-SKIP-006), crowd damage, candidates
 /// The in-air batch: four entities of one class whose read zone is in loaded sections of air only

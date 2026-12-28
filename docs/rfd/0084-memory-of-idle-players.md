@@ -86,6 +86,11 @@ these values differs from the default.
 
 ### 4. The body grid exists only while living bodies move
 
+**Superseded**: the body grid is removed, so no tick builds or releases it. The push and the item
+merge find their neighbours through the links between sections and entities
+([RFD 58](0058-entity-physics-pass.md), "The push neighbours"). Objections 1 and 2 about the grid are
+closed.
+
 The motion pass reads the grid for the pushes between bodies. `NearbyEntities` of
 `mcrs_minecraft_engine_entity_query` reads it for a placement, an attack and the search for the target
 of a mob. It reads the grid only for the bodies that are not players: it tests each player at its own
