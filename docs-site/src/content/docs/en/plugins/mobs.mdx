@@ -13,6 +13,7 @@ sources:
   - examples/pets/src/pasture_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/path_order_request.rs
   - examples/pets/src/unafraid_mind.rs
+  - examples/pets/src/nap_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/alert_mobs.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/anger_mobs.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/block_goal_world.rs
@@ -179,7 +180,7 @@ Spawn an entity with `PathQuery { mob, order }` in the dimension world of the mo
 
 The answer holds the path that a walk would follow. `path.status` says whether it reaches the target. When there is no path, the answer holds a `PathFailure`, such as `NoNavigation` for a mob that does not exist or cannot walk.
 
-A query searches with the node budget that the walks of the tick leave, so it can wait. When the walks leave a part of the budget, the oldest query runs, even if it needs more. A query has no time limit: it waits while the mob cannot start a path, for example in mid-air, and while the ticks do not run. A mob with `NoAI` can be asked. To ask again, remove `PathAnswer` from the query, or spawn a new query.
+A query searches with the node budget that the walks of the tick leave, so it can wait. When the walks leave a part of the budget, the oldest query runs, even if it needs more. A query has no time limit: it waits while the mob cannot start a path, for example in mid-air, and while the ticks do not run. A mob without AI can be asked too: its query does not wait for the ground. To ask again, remove `PathAnswer` from the query, or spawn a new query.
 
 ## Refuse or change an order
 
@@ -256,7 +257,7 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 An explicit choice wins over the choice by type, whichever comes first, and the last explicit choice holds. A change of the mind ends the goals of the old mind and takes away its order. An order from another source stays, and so do the goals of plugins and the removed goals.
 
-A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as one from `spawn_server_entity`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob that was summoned with `NoAI` does not think or walk, whatever you give it, and its order stays `Running`.
+A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as one from `spawn_server_entity`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob without AI does not think or walk, whatever you give it, and its order stays `Running` until the AI returns.
 
 The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
 
@@ -276,6 +277,14 @@ commands.entity(mob).insert(PathFlags::default().without(PathFlags::PASS_DOORS))
 The next search reads the new flags. The walk along a path also reads `WATER_SURFACE`, in each tick. A change does not start a search, and a new order for the same target can keep the old path. To search at once, call `Navigation::stop`, and give the order in a later tick.
 
 The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
+
+## Turn the AI of a mob off and on
+
+The component `NoAi` of `mcrs_minecraft_engine_entity_data` states that the AI of one mob is off. Insert `NoAi(true)` to turn the AI off, and `NoAi(false)` to turn it on. `/summon` with `NoAI:1b` inserts `NoAi(true)`, so you can also wake such a mob.
+
+<Example file="examples/pets/src/nap_plugin.rs" from="fn nap(" title="A pig naps or wakes each 200 ticks" />
+
+The mob keeps its mind, its goals, its path order and its attack target, and goes on with them later. A mob without AI does not fall: it hangs in the air until the AI returns. Pushes and knockback add up in its velocity, and act then.
 
 ## See what a mob does
 

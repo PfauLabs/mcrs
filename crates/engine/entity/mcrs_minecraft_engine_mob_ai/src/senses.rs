@@ -9,7 +9,7 @@ use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Travel;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::AttackTarget;
@@ -22,7 +22,6 @@ use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
 
 #[derive(QueryData)]
@@ -32,7 +31,7 @@ pub(crate) struct Senses {
     attributes: Option<&'static Attributes>,
     transform: &'static Transform,
     on_ground: &'static OnGround,
-    travel: Option<&'static Travel>,
+    no_ai: Option<&'static NoAi>,
     pub(crate) age: &'static Age,
     dying: Has<Dying>,
     held: Has<MotionHold>,
@@ -67,10 +66,7 @@ impl SensesItem<'_, '_> {
             position: self.transform.translation,
             on_ground: self.on_ground.0,
             alive: !self.dying,
-            held: self.held
-                || self
-                    .travel
-                    .is_some_and(|travel| travel.state() == TravelState::Closed),
+            held: self.held || self.no_ai == Some(&NoAi(true)),
             hits: self.hits.map(HitRecord::state),
             malus: self.malus,
         })

@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
-use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -33,7 +32,6 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             &EntityUuid,
             Kinematics,
             &NoGravity,
-            &Travel,
             Option<&Gait>,
             &EntityType,
             &MotionId,
@@ -42,11 +40,10 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
         let mut found: Vec<_> = query
             .iter(world)
             .map(
-                |(entity, key, kinematics, no_gravity, travel, gait, kind, id, steering)| {
+                |(entity, key, kinematics, no_gravity, gait, kind, id, steering)| {
                     let start = BodyStart {
                         body: kinematics.state(),
                         orientation: kinematics.orientation().unwrap_or_default(),
-                        travel: travel.state(),
                         gait: gait.map(|it| *it.state()).unwrap_or_default(),
                         no_gravity: no_gravity.0,
                     };

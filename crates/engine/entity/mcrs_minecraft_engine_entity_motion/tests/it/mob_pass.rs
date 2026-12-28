@@ -24,6 +24,7 @@ use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::{BodyRotation, FallDistance, Player, Transform, Velocity};
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
@@ -65,7 +66,6 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource_id::Id;
@@ -386,16 +386,17 @@ fn a_dying_entity_falls_as_a_walker_without_input() {
         ..Steering::default()
     };
     let cases = [
-        ("no gravity flag", TravelState::Open, None, walker),
-        ("travel closed", TravelState::Closed, None, walker),
-        ("with input", TravelState::Open, Some(steering), walker),
+        ("no gravity flag", false, None, walker),
+        ("without AI", true, None, walker),
+        ("with input", false, Some(steering), walker),
     ];
-    for (name, travel, steering, expected) in cases {
+    for (name, no_ai, steering, expected) in cases {
         let mut app = app(Crowding::default());
-        let mut start = start(DVec3::new(0.5, 64.0, 0.5));
-        start.travel = travel;
-        let entity = spawn_mob(&mut app, 1, start);
+        let entity = spawn_mob(&mut app, 1, start(DVec3::new(0.5, 64.0, 0.5)));
         let mut spawned = app.world_mut().entity_mut(entity);
+        if no_ai {
+            spawned.insert(NoAi(true));
+        }
         if let Some(steering) = steering {
             spawned.insert(steering);
         }

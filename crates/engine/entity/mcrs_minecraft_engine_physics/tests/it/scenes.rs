@@ -7,10 +7,10 @@ use mcrs_minecraft_damage::HurtTimersState;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_damage::HurtTimers;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
-use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -66,7 +66,7 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
             &EntityUuid,
             Kinematics,
             Option<&Gait>,
-            &Travel,
+            Option<&NoAi>,
             &NoGravity,
             &Age,
         ),
@@ -77,13 +77,18 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
     let mut states: Vec<Hashed> = query
         .iter(world)
         .map(|(parts, steering, health, dying)| {
-            let (key, kinematics, gait, travel, no_gravity, age) = parts;
+            let (key, kinematics, gait, no_ai, no_gravity, age) = parts;
+            let travel = if no_ai == Some(&NoAi(true)) {
+                TravelState::Closed
+            } else {
+                TravelState::Open
+            };
             Hashed {
                 key: *key,
                 state: kinematics.state(),
                 orientation: kinematics.orientation().unwrap_or_default(),
                 gait: gait.map(|gait| *gait.state()),
-                travel: travel.state(),
+                travel,
                 no_gravity: no_gravity.0,
                 age: age.get(),
                 steering: steering.copied().unwrap_or_default(),

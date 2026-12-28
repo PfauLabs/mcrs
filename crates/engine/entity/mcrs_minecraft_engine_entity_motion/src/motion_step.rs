@@ -4,10 +4,13 @@ use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Discard;
+use bevy_ecs::observer::On;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Populated;
+use bevy_ecs::system::Query;
 use bevy_ecs::system::ReadOnlySystemParam;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -33,6 +36,7 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
@@ -73,7 +77,6 @@ use crate::Gait;
 use crate::NoGravity;
 use crate::Rest;
 use crate::StirredTiles;
-use crate::Travel;
 use crate::entity_motion::KinematicsMut;
 use crate::entity_motion::KinematicsMutItem;
 use crate::living_flags::liveness;
@@ -122,7 +125,7 @@ pub(crate) struct Stepped {
         &'static mut BodyRotation,
         &'static mut Shoved,
     )>,
-    travel: &'static Travel,
+    no_ai: Option<&'static NoAi>,
     steering: Option<&'static Steering>,
     attributes: Option<Ref<'static, Attributes>>,
     id: Option<&'static MotionId>,
@@ -355,7 +358,7 @@ fn step<W: CollisionWorld>(
     let SteppedItem {
         drifter,
         living,
-        travel,
+        no_ai,
         steering,
         attributes,
         id,
@@ -379,7 +382,8 @@ fn step<W: CollisionWorld>(
     } = drifter;
     let reread = attributes.as_ref().is_some_and(DetectChanges::is_changed);
     let liveness = liveness(dying);
-    let steering = steering.filter(|_| liveness == Liveness::Alive);
+    let no_ai = no_ai == Some(&NoAi(true));
+    let steering = steering.filter(|_| liveness == Liveness::Alive && !no_ai);
     let counting =
         liveness == Liveness::Dying || timers.is_some_and(|timers| timers.state().is_counting());
     let looked = rotations(&kinematics.orientation(&body_rotation));
@@ -411,7 +415,11 @@ fn step<W: CollisionWorld>(
         steering,
         attributes,
         no_gravity: no_gravity.0,
-        travel: travel.state(),
+        travel: if no_ai {
+            TravelState::Closed
+        } else {
+            TravelState::Open
+        },
         wake,
         external,
     };
@@ -572,6 +580,12 @@ fn pin_path(outcome: Mut<'_, StepOutcome>, position: DVec3) {
     outcome
         .map_unchanged(|outcome| &mut outcome.path)
         .set_if_neq(MovePath::at(position));
+}
+
+pub(crate) fn resume_thinking(removed: On<Discard<NoAi>>, mut rests: Query<&mut Rest>) {
+    if let Ok(rest) = rests.get_mut(removed.entity) {
+        awaken(rest);
+    }
 }
 
 fn awaken(mut rest: Mut<'_, Rest>) {

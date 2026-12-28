@@ -24,6 +24,7 @@ use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::movers_listed;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::motion_step::resume_thinking;
 use crate::motion_step::step_server_entities;
 use crate::motion_step::step_viewer_entities;
 use crate::orb_target::step_orb_targets;
@@ -37,6 +38,7 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<StirredTiles>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
+        app.add_observer(resume_thinking);
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
         app.configure_sets(

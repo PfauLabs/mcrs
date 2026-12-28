@@ -1,3 +1,4 @@
+use crate::first_looks::FirstSetup;
 use crate::first_looks::first_looks;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
@@ -8,6 +9,7 @@ use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_data::CustomName;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
@@ -26,8 +28,6 @@ use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 pub(crate) fn spawn_mob_entities(
@@ -79,19 +79,15 @@ pub(crate) fn spawn_mob_entities(
         let id = ids.allocate(|id| network_ids.as_ref().is_some_and(|live| live.is_live(id)));
         let mut start = mob_start(request.position);
         start.body.flags.on_ground = request.extras.on_ground;
-        if request.extras.no_ai {
-            start.travel = TravelState::Closed;
-        }
         let instances = attribute_bases(entity_type).map(AttributeInstances::new);
-        let mut looks = match request.setup {
+        let setup = match request.setup {
             SpawnSetup::First => {
                 first_looks(entity_type, &KeyedStream::new(&key, clock.0), registries)
             }
-            SpawnSetup::None => MobLooks::default(),
+            SpawnSetup::None => FirstSetup::default(),
         };
-        looks.no_ai = request.extras.no_ai;
         let mob = Mob {
-            looks,
+            looks: setup.looks,
             tags: request.extras.tags,
         };
         let mut spawned = commands.spawn_empty();
@@ -99,6 +95,12 @@ pub(crate) fn spawn_mob_entities(
             spawn_attributes(spawned.reborrow(), instances);
         }
         spawned.insert(MotionId(id));
+        if request.extras.no_ai {
+            spawned.insert(NoAi(true));
+        }
+        if let Some(left_handed) = setup.left_handed {
+            spawned.insert(left_handed);
+        }
         spawn_server_entity(spawned.reborrow(), key, entity_type, start);
         spawned.insert((mob, CustomName(request.extras.custom_name.map(Text::text))));
         spawned_mobs.write(MobSpawned {
