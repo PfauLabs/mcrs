@@ -1,8 +1,8 @@
 use crate::chunk::BlockRule;
 use crate::chunk::{apply_block_rules, child_mut, retain_counted};
 use crate::item_rules::{
-    components_down, drop_attribute_modifiers, keeps_member, same_key, source_only_component,
-    source_only_in, source_only_test,
+    components_down, same_key, source_only_component, source_only_in, source_only_name,
+    source_only_test,
 };
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -40,7 +40,6 @@ use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
-const HIDDEN_COMPONENTS: &str = "hidden_components";
 const COOLDOWN_GROUP: &str = "cooldown_group";
 const PAYLOAD: &str = "payload";
 const ADDITIONS: &str = "additions";
@@ -832,29 +831,6 @@ impl NbtRules {
         }
     }
 
-    fn hidden_components(&self, display: &mut NbtTag) {
-        let NbtTag::Compound(display) = display else {
-            return;
-        };
-        let Some(NbtTag::List(names)) = child_mut(display, HIDDEN_COMPONENTS) else {
-            return;
-        };
-        let Some(pair) = self.layouts else {
-            return;
-        };
-        let older = pair.older.data_component_types;
-        let newer = pair.newer.data_component_types;
-        let holds = |known: &[&str], name: &str| known.iter().any(|known| same_key(known, name));
-        names.retain_mut(|name| {
-            let NbtTag::String(name) = name else {
-                return true;
-            };
-            let sent = name.clone();
-            self.rename(Direction::Down, name);
-            *name != sent || holds(older.names(), name) || !holds(newer.names(), name)
-        });
-    }
-
     fn rename(&self, hop: Direction, key: &mut String) {
         if self.renames.is_empty() {
             return;
@@ -1197,6 +1173,11 @@ impl SavedSink for Walker<'_> {
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         match self.hop {
             Direction::Down => {
+                if table == NameTable::DataComponentType
+                    && let NbtTag::String(key) = name
+                {
+                    self.rules.rename(Direction::Down, key);
+                }
                 let older = Schema::of(self.older.protocol);
                 substitute_entry(table, name, self.rules.keys, older);
             }
@@ -1221,8 +1202,15 @@ impl SavedSink for Walker<'_> {
     }
 
     fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool {
-        let kept = self.hop == Direction::Up || keeps_member(self.rules.layouts, table, member);
-        if !kept {
+        let NbtTag::String(key) = member else {
+            return true;
+        };
+        let renamed = |row: &(DataComponentType, &str)| same_key(row.0.as_static_str(), key);
+        let kept = self.hop == Direction::Up
+            || KeySubstitute::of(self.rules.keys, key, table.registry()).is_some()
+            || table == NameTable::DataComponentType && self.rules.renames.iter().any(renamed)
+            || !source_only_name(self.rules.layouts, table, key);
+        if !kept && table != NameTable::DataComponentType {
             self.lose(1);
         }
         kept
@@ -1307,9 +1295,6 @@ impl SavedSink for Walker<'_> {
             self.rules.convert_component(self.hop, place, value)
         };
         self.lose(converted.map_err(|Refused| ShapeError::Malformed)?);
-        if self.hop == Direction::Down && component == Some(DataComponentType::TooltipDisplay) {
-            self.rules.hidden_components(value);
-        }
         Ok(())
     }
 
@@ -1320,17 +1305,6 @@ impl SavedSink for Walker<'_> {
     fn set_losses(&mut self, losses: u64) {
         self.lost = losses;
     }
-}
-
-pub fn attribute_modifiers(
-    layouts: Option<LayoutPair>,
-    hop: Direction,
-    modifiers: &mut NbtTag,
-) -> Result<u64, Refused> {
-    Ok(match hop {
-        Direction::Down => drop_attribute_modifiers(layouts, modifiers),
-        Direction::Up => 0,
-    })
 }
 
 fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {

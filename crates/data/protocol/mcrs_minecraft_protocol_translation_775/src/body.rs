@@ -1,9 +1,7 @@
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
-use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
@@ -12,7 +10,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     FieldRule, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, TypedData, ValueRule,
-    attribute_modifiers, child_mut, drop_source_only_effects, keeps_member, retain_counted,
+    child_mut, drop_source_only_effects,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -37,25 +35,10 @@ pub(crate) static NBT_RULES: NbtRules = NbtRules {
     ..NbtRules::EMPTY
 };
 
-static CONVERSIONS: [ValueRule; 3] = [
-    ValueRule {
-        place: Place::Predicate(DataComponentPredicateType::AttributeModifiers),
-        convert: |hop, value| {
-            Ok(match hop {
-                Direction::Down => attribute_sets(value),
-                Direction::Up => 0,
-            })
-        },
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::AttributeModifiers),
-        convert: |hop, value| attribute_modifiers(NBT_RULES.layouts, hop, value),
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::BlockEntityData),
-        convert: block_entity_data,
-    },
-];
+static CONVERSIONS: [ValueRule; 1] = [ValueRule {
+    place: Place::Component(DataComponentType::BlockEntityData),
+    convert: block_entity_data,
+}];
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";
 const ENCHANTMENT: &str = "minecraft:enchantment";
@@ -69,7 +52,6 @@ const DIFFICULTY: &str = "minecraft:difficulty";
 const ALL_OF: &str = "minecraft:all_of";
 const DEFINITIONS: &str = "definitions";
 
-const ATTRIBUTE: &str = "attribute";
 const ID: &str = "id";
 
 const NAMESPACE: &str = "minecraft:";
@@ -132,32 +114,6 @@ fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused>
         Err(Refused)
     } else {
         Ok(0)
-    }
-}
-
-fn attribute_sets(tag: &mut NbtTag) -> u64 {
-    let kept = |member: &NbtTag| keeps_member(NBT_RULES.layouts, NameTable::Attribute, member);
-    match tag {
-        NbtTag::Compound(compound) => {
-            let mut dropped = 0u64;
-            for (field, child) in &mut compound.child_tags {
-                dropped = dropped.saturating_add(match child {
-                    NbtTag::List(members) if field == ATTRIBUTE => {
-                        retain_counted(members, |member| kept(member))
-                    }
-                    NbtTag::String(_) if field == ATTRIBUTE && !kept(child) => {
-                        *child = NbtTag::List(Vec::new());
-                        1
-                    }
-                    _ => attribute_sets(child),
-                });
-            }
-            dropped
-        }
-        NbtTag::List(list) => list.iter_mut().fold(0u64, |dropped, child| {
-            dropped.saturating_add(attribute_sets(child))
-        }),
-        _ => 0,
     }
 }
 

@@ -1,8 +1,9 @@
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
-use mcrs_minecraft_item_shape::{NameTable, Roots, Shape, ShapeTable};
+use mcrs_minecraft_item_shape::{NameLookup, NameTable, Roots, Shape, ShapeTable};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
+use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::chunk::{child_mut, retain_counted};
 
@@ -167,20 +168,6 @@ fn holds(value: &NbtTag, named: &impl Fn(&str) -> bool) -> bool {
     }
 }
 
-pub(crate) fn drop_attribute_modifiers(layouts: Option<LayoutPair>, modifiers: &mut NbtTag) -> u64 {
-    let NbtTag::List(modifiers) = modifiers else {
-        return 0;
-    };
-    retain_counted(modifiers, |modifier| {
-        !matches!(
-            modifier,
-            NbtTag::Compound(modifier) if modifier
-                .get_string(TYPE)
-                .is_some_and(|key| source_only_in(layouts, KeyTable::Attribute, key))
-        )
-    })
-}
-
 #[must_use]
 pub fn names_source_only_attribute(layouts: Option<LayoutPair>, tag: &NbtTag) -> bool {
     names_any(tag, &|field, key| {
@@ -189,11 +176,11 @@ pub fn names_source_only_attribute(layouts: Option<LayoutPair>, tag: &NbtTag) ->
 }
 
 #[must_use]
-pub fn keeps_member(layouts: Option<LayoutPair>, table: NameTable, member: &NbtTag) -> bool {
-    let NbtTag::String(key) = member else {
-        return true;
+pub(crate) fn source_only_name(layouts: Option<LayoutPair>, table: NameTable, key: &str) -> bool {
+    let Some((pair, key)) = layouts.zip(ResourceLocation::parse(key)) else {
+        return false;
     };
-    table != NameTable::Attribute || !source_only_in(layouts, KeyTable::Attribute, key)
+    pair.older.id(table, key).is_none() && pair.newer.id(table, key).is_some()
 }
 
 fn holds_key(known: &[&str], key: &str) -> bool {

@@ -406,6 +406,7 @@ impl Layouts {
             NameTable::DataComponentType => Some(self.data_component_types.names()),
             NameTable::DecoratedPotPattern => self.decorated_pot_patterns,
             NameTable::EntityType => self.entity_types.map(KeyOrder::names),
+            NameTable::Item => self.items.map(KeyOrder::names),
             _ => None,
         }
     }

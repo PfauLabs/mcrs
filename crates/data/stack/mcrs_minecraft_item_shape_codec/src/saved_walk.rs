@@ -317,6 +317,7 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
     ) -> Result<(), ShapeError> {
         let count = match tag {
             NbtTag::List(list) => {
+                list.retain(|element| self.holds_member(item, element, sink));
                 for element in &mut *list {
                     self.value(item, element, sink)?;
                 }
@@ -339,6 +340,23 @@ impl<'t, 'n, L: NameLookup> Walk<'t, 'n, L> {
             _ => return Err(ShapeError::Malformed),
         };
         check(count_fits(count, min, max))
+    }
+
+    fn holds_member<S: SavedSink>(self, item: NodeId, member: &NbtTag, sink: &mut S) -> bool {
+        match (self.table.node(item), member) {
+            (Some(Shape::Entry(table)), member) => sink.keeps(*table, member),
+            (Some(Shape::Record { fields, .. }), NbtTag::Compound(record)) => {
+                fields.iter().all(|field| {
+                    let Some(Shape::Entry(table)) = self.table.node(field.shape) else {
+                        return true;
+                    };
+                    record
+                        .get(field.name)
+                        .is_none_or(|key| sink.keeps(*table, key))
+                })
+            }
+            _ => true,
+        }
     }
 
     fn array(

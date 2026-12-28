@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
     BodyFields, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, ValueRule,
-    attribute_modifiers, child_mut, drop_source_only_effects, names_source_only_attribute,
+    child_mut, drop_source_only_effects, names_source_only_attribute,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -29,11 +29,7 @@ pub(crate) static NBT_RULES: NbtRules = NbtRules {
     ..NbtRules::EMPTY
 };
 
-static CONVERSIONS: [ValueRule; 3] = [
-    ValueRule {
-        place: Place::Component(DataComponentType::AttributeModifiers),
-        convert: |hop, value| attribute_modifiers(NBT_RULES.layouts, hop, value),
-    },
+static CONVERSIONS: [ValueRule; 2] = [
     ValueRule {
         place: Place::Component(DataComponentType::Equippable),
         convert: shearing_sound,
