@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
@@ -27,6 +28,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 #[derive(Resource, Debug, Default)]
 pub(crate) struct MobNews {
     pub(crate) spawned: Vec<Entity>,
+    pub(crate) teleported: Vec<Entity>,
     pub(crate) strikes: Vec<Strike>,
     pub(crate) swings: Vec<Swing>,
 }
@@ -57,11 +59,18 @@ impl MobNews {
     }
 }
 
+pub(crate) fn note_teleport(teleported: On<EntityTeleported>, mut news: ResMut<MobNews>) {
+    news.teleported.push(teleported.entity);
+}
+
+pub(crate) fn teleports_waiting(news: Res<MobNews>) -> bool {
+    !news.teleported.is_empty()
+}
+
 pub(crate) fn take_mob_news(
     mut spawned: MessageReader<MobSpawned>,
     mut swung: MessageReader<MobSwung>,
     mut damaged: MessageReader<Damaged>,
-    mut teleported: MessageReader<EntityTeleported>,
     jumpers: Query<
         (
             &MotionId,
@@ -120,7 +129,7 @@ pub(crate) fn take_mob_news(
             signal(None);
         }
     }
-    for &EntityTeleported { entity } in teleported.read() {
+    for entity in news.teleported.drain(..) {
         let Ok((id, transform, velocity, on_ground, motion, interval)) = jumpers.get(entity) else {
             continue;
         };

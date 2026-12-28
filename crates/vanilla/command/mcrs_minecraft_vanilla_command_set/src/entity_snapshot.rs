@@ -7,10 +7,10 @@ use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
+use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -26,7 +26,7 @@ pub struct EntitySnapshot<'a> {
     pub health: Option<&'a HealthState>,
     pub dying: bool,
     pub entity_type: EntityType,
-    pub size: EntitySize,
+    pub size: Dimensions,
     pub still: bool,
     pub custom_name: Option<&'a CustomName>,
     pub mob: Option<&'a Mob>,

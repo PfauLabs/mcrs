@@ -19,9 +19,11 @@ use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, HasWeather};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::CustomName;
+use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::EntitySize;
@@ -29,6 +31,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -107,8 +110,15 @@ type SnapshotItem = (
     Option<&'static Health>,
     Has<Dying>,
     (Option<&'static CustomName>, Option<&'static Mob>),
-    (&'static EntityType, &'static EntitySize, Has<Still>),
+    (&'static EntityType, Option<&'static Attributes>, Has<Still>),
 );
+
+fn snapshot_size(entity_type: EntityType, attributes: Option<&Attributes>) -> Dimensions {
+    entity_dimensions(entity_type, attributes).unwrap_or_else(|| {
+        let size = EntitySize::of(entity_type);
+        Dimensions::fixed(size.width, size.height).with_eye_height(size.eye_height)
+    })
+}
 
 fn entity_snapshot<'a>(
     (
@@ -118,7 +128,7 @@ fn entity_snapshot<'a>(
         health,
         dying,
         (custom_name, mob),
-        (&entity_type, &size, still),
+        (&entity_type, attributes, still),
     ): (
         Entity,
         &MotionId,
@@ -126,7 +136,7 @@ fn entity_snapshot<'a>(
         Option<&'a Health>,
         bool,
         (Option<&'a CustomName>, Option<&'a Mob>),
-        (&'a EntityType, &'a EntitySize, bool),
+        (&'a EntityType, Option<&'a Attributes>, bool),
     ),
 ) -> EntitySnapshot<'a> {
     EntitySnapshot {
@@ -138,7 +148,7 @@ fn entity_snapshot<'a>(
         health: health.map(Health::state),
         dying,
         entity_type,
-        size,
+        size: snapshot_size(entity_type, attributes),
         still,
         custom_name,
         mob,

@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{ResMut, Resource, With};
-use bevy_math::{BVec3, DVec3};
+use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_command_reader::IntegerArgument;
 use mcrs_command_syntax::{ErrorKind, LibraryError};
@@ -11,17 +11,16 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_command_engine::{CommandEvent, CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::CommandNodeKind;
-use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_channel::OnlinePlayers;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_session::{PlayerSession, SessionAnchors};
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_player_motion_state::RelativeRotation;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
@@ -33,8 +32,8 @@ use mcrs_minecraft_server::VanillaBlocksPlugin;
 use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_chat::ChatCommandsPlugin;
-use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext, VanillaNodesExt};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNodesExt};
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
@@ -1716,34 +1715,35 @@ fn mark(worlds: &mut Worlds, Mark(player): Mark) {
         .push((dimension, held.translation));
 }
 
+#[derive(Clone, Copy)]
+struct Hop(PlayerSession, usize, f64);
+
+fn hop(worlds: &mut Worlds, Hop(player, dimension, x): Hop) {
+    let rotation = worlds
+        .targets()
+        .players
+        .get(player)
+        .unwrap()
+        .transform
+        .rotation;
+    let transform = Transform {
+        translation: DVec3::new(x, 64.0, 0.5),
+        rotation,
+    };
+    worlds
+        .teleport(player, dimension, Arrival::absolute(transform))
+        .unwrap();
+}
+
 fn bounce(
     call: Call,
-    context: VanillaContext,
     mut output: CommandOutput,
-    mut teleports: ResMut<EffectQueue<TeleportPlayer>>,
+    mut hops: ResMut<EffectQueue<Hop>>,
     mut marks: ResMut<EffectQueue<Mark>>,
 ) -> CommandResult {
     let player = call.invocation.source.player.unwrap();
-    let labels: Vec<Entity> = context
-        .targets()
-        .dimensions
-        .iter()
-        .map(|d| d.label)
-        .collect();
-    for (label, x) in [(labels[1], 3.5), (labels[0], 7.5)] {
-        let to = Teleport {
-            dimension: label,
-            position: DVec3::new(x, 64.0, 0.5),
-            rotation: None,
-            relative_position: BVec3::FALSE,
-            relative_rotation: RelativeRotation {
-                yaw: true,
-                pitch: true,
-            },
-            facing: None,
-            anchor: LookAnchor::Feet,
-        };
-        output.effect(&mut teleports, TeleportPlayer { player, to });
+    for (dimension, x) in [(1, 3.5), (0, 7.5)] {
+        output.effect(&mut hops, Hop(player, dimension, x));
         output.effect(&mut marks, Mark(player));
     }
     Ok(1)
@@ -1759,6 +1759,7 @@ fn the_effects_of_one_run_apply_in_the_order_of_writing_across_effect_types() {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_command_effect(mark);
+    app.add_command_effect(hop);
     VanillaNodesExt::add_command(&mut app, "bounce", |command| {
         command.runs(bounce);
     });

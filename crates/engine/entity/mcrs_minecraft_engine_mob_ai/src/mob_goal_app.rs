@@ -8,7 +8,6 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::GoalSpec;
@@ -43,7 +42,7 @@ impl MobGoalAppExt for App {
         };
         registered.0.push(key);
         if !self.is_plugin_added::<MobAiPlugin<NoMind>>() {
-            self.add_plugins(MobAiPlugin::<NoMind>::new(|_| None, PANIC_CAUSES));
+            self.add_plugins(MobAiPlugin::<NoMind>::default());
         }
         let goal = KeyedGoal { key, spec };
         self.add_observer(move |insert: On<Insert<G>>, mut commands: Commands| {

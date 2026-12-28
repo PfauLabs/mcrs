@@ -146,10 +146,16 @@ pub struct TextDisplay;
 | `life` | `LivingKind`, `Tame`, `HeadLimits` |
 | `variant_indices` | none: `VariantIndices::of(EntityType)` stays until the looks of mobs move |
 
+Superseded: the text of this section that makes `EntitySize` a component that a plugin overrides.
+This is the `EntitySize` line of the block above, its row of the table, and the sentence below about
+its override. `EntitySize` is not a component. It states the size of a type, and
+`EntitySize::of(EntityType)` gives it. A server reader of the size of an entity computes the size
+from the type and the attributes.
+
 A value in the spawn bundle wins over the value of the kind, as `TrackingRange(4)` does above. The
-codec reads the values at the spawn only, so a later change of `TrackingRange` has no effect. An
-override of `EntitySize` changes the selectors of commands, and neither the physics nor the client.
-`EntityType` follows from the kind, and a plugin must not override it.
+codec reads the values at the spawn only, so a later change of `TrackingRange` has no effect.
+(Superseded: an override of `EntitySize` changes the selectors of commands, and neither the physics
+nor the client.) `EntityType` follows from the kind, and a plugin must not override it.
 
 **The constants of a type stay functions.** Some callers have a type and no entity: the bake of the
 damage types, the motion row before a spawn, and the client when it loads its models. They call
