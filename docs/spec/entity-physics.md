@@ -1103,9 +1103,12 @@ Then the step action multiplies the horizontal velocity by `0.4 + |v.y| × 0.2`.
 **PHY-GRV-019** (`source_suggested`, client agreement, confidence: medium). A living entity is on a
 climbable block when all these conditions are true:
 
-- the entity is not a spectator;
+- the entity is not a spectator, and it is not a player with the flight state on;
 - the block at the floor of its position has the tag `climbable`, or it is a climbable trapdoor;
 - the entity is not in elytra flight, or the block does not have the tag `can_glide_through`.
+
+These conditions apply to a type whose flag `climb` of PHY-ORD-009 has the value `block`. With the value
+`wall`, only the climb state of PHY-GRV-021 counts, and the block at the position has no effect.
 
 A trapdoor is climbable when it is open, a ladder is below it, and both face the same direction. On
 a climbable block, the travel step changes:
@@ -1118,6 +1121,36 @@ a climbable block, the travel step changes:
    0.2 when the entity has the jump input. This step occurs before gravity and drag.
 
 On a climbable block, the fall distance changes to 0 before the move.
+
+**PHY-GRV-021** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A `spider` and a
+`cave_spider` have the climb state, a Boolean that is false at the birth.
+
+1. At the end of each tick of the spider, after the travel step, the server sets the climb state to the
+   horizontal collision flag of that tick. No other event changes it. In a tick with no horizontal
+   collision, it becomes false.
+2. While the climb state is true, the spider is on a climbable block. All effects of PHY-GRV-019, step 5
+   of FLD-PHY-002 (`entity-fluids.md`) and PHY-ORD-012 then apply.
+3. The travel step reads the climb state before step 1 of this rule changes it. Thus a tick uses the
+   collision of the tick before it.
+4. A block with the tag `climbable` does nothing to a spider. A spider falls through vines that touch no
+   wall, with no limit on its speed.
+5. The entity data entry 16 (a byte, serializer 0; TRK-DATA-014 of `entity-tracking.md`) has the climb
+   state in the bit `0x01`. The other bits are 0. The server sends the entry when the state changes.
+6. The client keeps the state and does not move the spider with it. The position packets move the
+   spider (CENTS-INTERP-001 of `client-entities.md`). The state changes no model, no pose, no rotation
+   and no animation.
+
+While a spider moves against a wall, `v.y` after each tick is `(0.2 − 0.08) · 0.98F`, about 0.1176. The
+next tick moves the spider by that velocity. Thus the spider rises by about 0.1176 blocks in each tick,
+from the third tick of the contact.
+
+Example: the gravity is 0.08, and a spider stands on the ground and pushes against a wall in each tick.
+`v.y` is −0.0784 after the first tick and 0.1176 after each later tick. Then the spider moves away from
+the wall at 0.3. The clamp gives `v.x` = 0.15 for the first tick, because the climb state is still true.
+
+The record is
+`tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`. It confirms
+items 1 to 5. Item 6 has the label `source_suggested`.
 
 ### 6.8 Attributes and effects of the motion
 
@@ -2086,13 +2119,14 @@ rule.
 | `travel_gate` | a condition that stops the travel step (PHY-ORD-002) | for a mob, the `NoAI` flag (PHY-ORD-016); else none | not used |
 | `pushable` | other entities can push the entity (PHY-ORD-012) | the condition of PHY-ORD-012 | false |
 | `push_targets` | the entities that the entity pushes in its own tick (PHY-PSH-001) | each candidate | none |
+| `climb` | what puts the entity on a climbable block (PHY-GRV-019) | `block` | not used |
 
 The exception list:
 
 | Type | Flag | Value |
 |------|------|-------|
 | `wither` | `stuck_ignore` | each block |
-| `spider` | `stuck_ignore` | the set with `cobweb` |
+| `spider`, `cave_spider` | `stuck_ignore` | the set with `cobweb` |
 | `frostbite` | `stuck_ignore` | the set with `powder_snow` |
 | `fox`, `bee` | `stuck_ignore` | the set with `sweet_berry_bush` |
 | `falling_block` | `powder_snow_solid` | true |
@@ -2106,6 +2140,7 @@ The exception list:
 | each boat and raft, each minecart | `pushable` | true |
 | `armor_stand`, `bat` | `push_targets` | none |
 | `parrot` | `push_targets` | each candidate that is not a player |
+| `spider`, `cave_spider` | `climb` | `wall` |
 
 A state of an entity, for example the flight state of a player or an effect, is not a flag of this
 table. The rules that use such a state name it.
