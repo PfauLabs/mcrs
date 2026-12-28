@@ -10,7 +10,7 @@ use crate::client_data::{
     Loot, TrialSpawnerPhase, apply_load_defaults, client_form, is_loot_container, is_modelled,
     loot_of, sent_data, with_client_values,
 };
-use crate::{JigsawFront, TypedBlockEntity};
+use crate::{ContainerData, JigsawFront, TypedBlockEntity};
 
 const AXES: [&str; 3] = ["x", "y", "z"];
 
@@ -180,14 +180,20 @@ impl ModelledBlockEntity {
     }
 
     fn check_nested(&self) -> Result<(), Error> {
-        if !TypedBlockEntity::KINDS.contains(&self.kind) {
+        let typed = TypedBlockEntity::KINDS.contains(&self.kind);
+        if !typed && !matches!(loot_of(self.kind), Loot::Stacks("Items")) {
             return Ok(());
         }
         let sent = self
             .client
             .as_deref()
             .map(|client| with_client_values(self.kind, &self.saved, client));
-        TypedBlockEntity::from_compound(sent.as_ref().unwrap_or(&self.saved)).map(drop)
+        let sent = sent.as_ref().unwrap_or(&self.saved);
+        if typed {
+            TypedBlockEntity::from_compound(sent).map(drop)
+        } else {
+            from_tag::<ContainerData>(NbtTag::Compound(sent.clone())).map(drop)
+        }
     }
 
     pub fn kind(&self) -> BlockEntityType {
