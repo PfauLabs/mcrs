@@ -810,14 +810,15 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             }
             Some(Shape::Record { fields, .. }) => {
                 for field in *fields {
-                    match walk.node(field.shape) {
-                        Some(Shape::TypedNbt(_) | Shape::Nbt(_)) => {
-                            self.rewrite_leaves(walk, field.shape, input, level, needed, rewrite)?;
-                        }
-                        _ => {
-                            let rest = core::slice::from_ref(field);
-                            walk.fields(rest, input, level, &mut CheckOnly)?;
-                        }
+                    let leaf = matches!(
+                        walk.node(field.shape),
+                        Some(Shape::TypedNbt(_) | Shape::Nbt(_))
+                    );
+                    if leaf {
+                        self.rewrite_leaves(walk, field.shape, input, level, needed, rewrite)?;
+                    } else {
+                        let rest = core::slice::from_ref(field);
+                        walk.fields(rest, input, level, &mut CheckOnly)?;
                     }
                 }
                 Ok(())
