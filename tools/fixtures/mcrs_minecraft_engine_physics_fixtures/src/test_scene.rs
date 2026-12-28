@@ -7,6 +7,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
+use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::system::SystemState;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
@@ -20,7 +21,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
 use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::{BodyRotation, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{
@@ -36,10 +37,14 @@ use crate::moving_entity::{moving_state, rest_of};
 use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_start;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
+use mcrs_minecraft_engine_section::{
+    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
+    WorldViewMut, reconcile_columns,
+};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
@@ -167,20 +172,8 @@ impl TestScene {
     pub fn empty(tables: Tables) -> Self {
         ComputeTaskPool::get_or_init(TaskPool::default);
         let mut app = App::new();
-        app.configure_sets(
-            FixedUpdate,
-            (
-                TickSet::DomainInput,
-                TickSet::ClientInput,
-                TickSet::Simulate,
-                TickSet::WorldWrite,
-                TickSet::Project,
-                TickSet::Output,
-            )
-                .chain(),
-        )
-        .insert_resource(Baked::new(tables))
-        .add_plugins(EntityPhysicsPlugin);
+        app.insert_resource(Baked::new(tables))
+            .add_plugins((DimensionPlugin, EntityPhysicsPlugin));
         app.edit_schedule(FixedUpdate, |schedule| {
             schedule.set_build_settings(ScheduleBuildSettings {
                 ambiguity_detection: LogLevel::Error,
@@ -193,6 +186,7 @@ impl TestScene {
                 Dimension,
                 DimensionTypeConfig::new(MIN_Y, HEIGHT),
                 SectionIndex::new(),
+                ColumnIndex::default(),
             ))
             .id();
         Self {
@@ -205,13 +199,21 @@ impl TestScene {
 
     pub fn load_section(&mut self, at: SectionPos, state: BlockStateId) {
         let world = self.app.world_mut();
-        let section = world.spawn_empty().id();
+        let stage = SectionStage::Loaded;
+        let section = world.spawn((at, InDimension(self.dimension), stage)).id();
         let Some(mut index) = world.get_mut::<SectionIndex>(self.dimension) else {
             return;
         };
         index.insert(at, section);
         let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
         index.land(at, section, blocks, None, Ticking::Static);
+        world.write_message(SectionStageChanged::spawned(
+            section,
+            at,
+            self.dimension,
+            stage,
+        ));
+        let _ = world.run_system_once(reconcile_columns);
     }
 
     pub fn set_block(&mut self, at: BlockPos, state: BlockStateId) -> Result<BlockStateId, Denied> {
