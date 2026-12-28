@@ -5,7 +5,6 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{
     Added, Changed, Component, Has, Local, On, Or, Populated, Query, Resource, Single, on_message,
 };
-use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
@@ -14,17 +13,15 @@ use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnAwaitsLight, ColumnCoverage, ColumnLightGate, ColumnLightSettled, ColumnLoading,
-    ColumnStage, ColumnTicket, ColumnTicketSet, ColumnTraceLog, LightGated, SectionRelit,
+    ColumnStage, ColumnTicket, ColumnTraceLog, LightGated, SectionRelit,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_section::{
-    ChunkSpawnSet, ColumnIndex, ColumnLifecycleSet, SectionStageChanged,
-};
+use mcrs_minecraft_engine_section::{ChunkSpawnSet, ColumnIndex, SectionStageChanged};
 use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
-use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
+use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::bytes::Bytes;
@@ -40,7 +37,6 @@ use crate::column_packet::{
     ColumnWire, SECTION_DATA_BYTES, StoredLight, encode_stored_column, section_direct_bits,
 };
 use crate::held_light::{HeldLight, RelitSections};
-use crate::hot_ticket::{hot_tickets_stale, track_hot_tickets};
 use crate::landed_columns::LandedColumns;
 use crate::light_codec::{build_delta_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
@@ -57,15 +53,6 @@ pub struct ColumnStreamPlugin;
 
 impl Plugin for ColumnStreamPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            FixedUpdate,
-            track_hot_tickets
-                .run_if(any_with_component::<ColumnLoading>.and_then(hot_tickets_stale))
-                .in_set(TickSet::Project)
-                .after(ColumnLifecycleSet)
-                .before(ColumnTicketSet)
-                .before(ColumnStreamSet),
-        );
         app.add_systems(
             FixedUpdate,
             (
@@ -757,6 +744,7 @@ mod tests {
     use bevy_ecs::message::Messages;
     use mcrs_minecraft_engine_column_lifecycle::TicketPlugin;
     use mcrs_minecraft_engine_session::PlayerSession;
+    use mcrs_minecraft_engine_tick::TickSet;
 
     fn store_app() -> App {
         let mut app = App::new();

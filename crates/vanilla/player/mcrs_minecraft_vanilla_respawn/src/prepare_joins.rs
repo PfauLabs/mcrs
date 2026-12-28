@@ -9,7 +9,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin};
 use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnAwaitsLight, ColumnLightSettled, ColumnLoading, ColumnTicket, HotTicket, LightGated,
+    ColumnAwaitsLight, ColumnLightSettled, ColumnTicket, HotTicket, LightGated,
 };
 use mcrs_minecraft_engine_column_streams::LandedColumns;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
@@ -294,16 +294,10 @@ pub(crate) fn load_preparations(
 pub(crate) fn release_entered(
     preparations: Query<(Entity, &JoinPreparation)>,
     players: Res<DimPlayerIndex>,
-    holding: Query<(), With<HotTicket>>,
-    loading: Query<(), With<ColumnLoading>>,
     mut commands: Commands,
 ) {
     for (entity, preparation) in &preparations {
-        let player_holds = players
-            .0
-            .get(&preparation.session)
-            .is_some_and(|&player| holding.contains(player) || loading.is_empty());
-        if player_holds {
+        if players.0.contains_key(&preparation.session) {
             commands.entity(entity).despawn();
         }
     }

@@ -22,6 +22,7 @@ pub use light_gate::SectionRelit;
 pub use load_centres::LoadCentres;
 pub use pending_spawn::PendingSpawn;
 pub use simulation::HeldSimulationArea;
+pub use simulation::PlayerSimulationPlugin;
 pub use simulation::SectionSimulation;
 pub use simulation::SimulationArea;
 pub use simulation::SimulationDistance;

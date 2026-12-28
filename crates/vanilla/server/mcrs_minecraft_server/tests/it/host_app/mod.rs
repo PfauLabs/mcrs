@@ -1,6 +1,7 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
@@ -122,6 +123,7 @@ pub fn make_host_app() -> App {
     app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);
+    app.add_plugins(LiveColumnsPlugin);
     app.add_plugins(DimInputsPlugin);
     app.add_plugins(TabListPlugin);
     app.add_plugins(DisconnectProtocolPlugin);

@@ -3,6 +3,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_channel::PrepareJoin;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTicketSet;
 use mcrs_minecraft_engine_damage::{DamageSet, RespawnRequest};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_player_flow::InboundPlayerSpawnSet;
@@ -46,7 +47,6 @@ impl Plugin for RespawnPlugin {
             .add_systems(
                 Update,
                 (
-                    release_entered.run_if(any_with_component::<JoinPreparation>),
                     begin_preparations.run_if(on_message::<PrepareJoin>),
                     cancel_preparations.run_if(on_message::<InboundPlayerDespawn>),
                     place_preparations.run_if(any_with_component::<JoinPreparation>),
@@ -54,6 +54,13 @@ impl Plugin for RespawnPlugin {
                 )
                     .chain()
                     .before(InboundPlayerSpawnSet),
+            )
+            .add_systems(
+                FixedUpdate,
+                release_entered
+                    .run_if(any_with_component::<JoinPreparation>)
+                    .in_set(TickSet::Project)
+                    .after(ColumnTicketSet),
             )
             .add_systems(
                 FixedUpdate,

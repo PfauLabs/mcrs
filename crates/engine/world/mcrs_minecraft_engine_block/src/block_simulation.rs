@@ -15,6 +15,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{BlockDrops, ItemDropped, NoBlockLoot};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
+use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
 use mcrs_minecraft_engine_world::DimensionBuilders;
@@ -119,6 +120,12 @@ where
                  them"
             );
             app.world_mut().write_message(AppExit::error());
+        }
+        if !app.is_plugin_added::<LiveColumnsPlugin>() {
+            tracing::warn!(
+                "no LiveColumnsPlugin keeps the columns around a player live; a block changes and \
+                 ticks only in a column that a HotTicket of another plugin holds"
+            );
         }
     }
 }
