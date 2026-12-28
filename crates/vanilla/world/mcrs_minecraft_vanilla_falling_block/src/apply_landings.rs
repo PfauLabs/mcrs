@@ -154,6 +154,7 @@ fn end_fall(
             commands.reborrow(),
             &rules,
             &definitions,
+            entity,
             fall.carried,
             position,
             key,

@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::Event;
-use bevy_ecs::message::MessageReader;
+use bevy_ecs::message::MessageMutator;
 use bevy_ecs::system::Commands;
 use mcrs_minecraft_engine_block_update::BlockDropsRolled;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -22,25 +22,30 @@ pub struct BlockDestroyDrops {
 }
 
 pub(crate) fn release_block_drops(
-    mut rolled: MessageReader<BlockDropsRolled>,
+    mut rolled: MessageMutator<BlockDropsRolled>,
     mut commands: Commands,
 ) {
     for drops in rolled.read() {
-        let mut stacks = DropStacks::default();
-        for stack in &drops.stacks {
-            stacks.push(commands.spawn_stack(stack.clone()).id());
-        }
+        let &mut BlockDropsRolled {
+            at, state, breaker, ..
+        } = drops;
+        let stacks = drops
+            .stacks
+            .drain(..)
+            .map(|stack| commands.spawn_stack(stack).id())
+            .collect();
         commands.queue(ReleaseDrops {
-            event: BlockDestroyDrops {
-                at: drops.at,
-                state: drops.state,
-                breaker: drops.breaker,
+            stacks,
+            event: move |stacks| BlockDestroyDrops {
+                at,
+                state,
+                breaker,
                 stacks,
             },
-            stacks: |drops| &mut drops.stacks,
+            held: |drops: &mut BlockDestroyDrops| &mut drops.stacks,
             launch: Launch {
-                source: BirthSource::Block(drops.at),
-                form: Form::Block(drops.at.as_dvec3()),
+                source: BirthSource::Block(at),
+                form: Form::Block(at.as_dvec3()),
                 values: ItemEntity::with_pickup_delay(Cause::BlockDrop.pickup_delay()),
             },
         });

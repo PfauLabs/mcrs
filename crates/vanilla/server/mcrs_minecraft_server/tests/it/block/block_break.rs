@@ -1574,9 +1574,18 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
     type Watch = fn(&mut bevy_ecs::world::World);
     let dandelion_and = |count| (Kind(Item::Dandelion.id().number()), count);
     let feather = (Kind(Item::Feather.id().number()), 1);
-    let cases: [(&str, Watch, Vec<(Kind, u8)>); 4] = [
+    let cases: [(&str, &str, Watch, Vec<(Kind, u8)>); 5] = [
+        (
+            "add to a block that rolls nothing",
+            "minecraft:glass",
+            |world| {
+                world.add_observer(add_a_feather);
+            },
+            vec![feather],
+        ),
         (
             "clear",
+            "minecraft:dandelion",
             |world| {
                 world.add_observer(clear_stacks);
             },
@@ -1584,6 +1593,7 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
         ),
         (
             "add",
+            "minecraft:dandelion",
             |world| {
                 world.add_observer(add_a_feather);
             },
@@ -1591,6 +1601,7 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
         ),
         (
             "change",
+            "minecraft:dandelion",
             |world| {
                 world.add_observer(double_the_count);
             },
@@ -1598,18 +1609,30 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
         ),
         (
             "add then clear",
+            "minecraft:dandelion",
             |world| {
                 world.add_observer(add_a_feather_then_clear);
             },
             vec![],
         ),
     ];
-    for (name, watch, mut expected) in cases {
+    for (name, block, watch, mut expected) in cases {
         let mut server = looting_server();
         watch(server.world());
-        let dandelion = default_state(&mut server, "minecraft:dandelion");
+        let block = default_state(&mut server, block);
 
-        break_at(&mut server, GameMode::Survival, dandelion, NEAR);
+        breaker_at(&mut server, GameMode::Survival, block, NEAR);
+        server
+            .world()
+            .commands()
+            .apply_blocks(BlockTurn::Break(BlockBreak {
+                pos: NEAR,
+                breaker: None,
+                drops: true,
+                expected: None,
+            }));
+        server.world().flush();
+        ticks(&mut server, 1);
 
         let mut items = item_entities(&mut server);
         items.sort_by_key(|(kind, _)| kind.0);

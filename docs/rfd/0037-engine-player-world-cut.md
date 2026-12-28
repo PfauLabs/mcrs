@@ -598,7 +598,7 @@ plugin and the systems, and has 15 entries.
 
 - The system `spawn_requested` stays in the remainder, because its plugin registers it. It moves
   from `item_spawn_request.rs` into the new file `spawn_requested.rs`, with `FixedKey`. The
-  order `launch_block_drops`, `spawn_requested`, `spawn_motions` does not change.
+  order `release_block_drops`, `spawn_requested`, `spawn_motions` does not change.
 - Each item goes to the crate of its readers. Only the remainder reads `Owner` and `FixedKey`,
   so they stay in the remainder. The launch writes `Launching` and `LaunchSequence`, so they
   move with it.

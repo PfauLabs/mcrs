@@ -254,6 +254,7 @@ where
         out,
         random_seed,
         random_listing,
+        drops,
     } = &mut *scratch;
     let now = random.now();
     let moment = Moment::of_block_tick(now);
@@ -303,7 +304,14 @@ where
     marks.mark_writes(of_events);
     let entities = stepper.block_entities(&block_entities);
     marks.send_to_newcomers(&entities, streams, &mut outlets.changes);
-    stepper.hand_off(moment, &block_entities, streams, &rolls, &mut outlets);
+    stepper.hand_off(
+        moment,
+        &block_entities,
+        streams,
+        &rolls,
+        &mut outlets,
+        drops,
+    );
 }
 
 #[cfg_attr(

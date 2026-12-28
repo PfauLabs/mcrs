@@ -21,7 +21,7 @@ use mcrs_minecraft_loot_condition::LootContext;
 use mcrs_minecraft_loot_table::LootSource;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_vanilla_item_launch::{DropStacks, Form, Launch, ReleaseDrops};
+use mcrs_minecraft_vanilla_item_launch::{Form, Launch, ReleaseDrops};
 
 use crate::death_loot_table::death_loot_table;
 use crate::mob_death_drops::MobDeathDrops;
@@ -80,20 +80,23 @@ pub(crate) fn drop_mob_loot(
                 rolled.clear();
             }
         }
-        let mut stacks = DropStacks::default();
-        for value in rolled.drain(..).flatten() {
-            stacks.push(commands.spawn_stack(value).id());
-        }
+        let stacks = rolled
+            .drain(..)
+            .flatten()
+            .map(|value| commands.spawn_stack(value).id())
+            .collect();
+        let (mob, position, source) = (death.target, death.position, death.source);
         commands.queue(ReleaseDrops {
-            event: MobDeathDrops {
-                mob: death.target,
+            stacks,
+            event: move |stacks| MobDeathDrops {
+                mob,
                 uuid,
                 entity_type,
-                position: death.position,
-                source: death.source,
+                position,
+                source,
                 stacks,
             },
-            stacks: |drops| &mut drops.stacks,
+            held: |drops: &mut MobDeathDrops| &mut drops.stacks,
             launch: Launch {
                 source: BirthSource::Entity(uuid),
                 form: Form::Default(death.position),

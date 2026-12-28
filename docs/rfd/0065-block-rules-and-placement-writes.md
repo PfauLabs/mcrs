@@ -66,8 +66,8 @@ these steps:
    "One break contract" states who gets the effects.
 3. It removes each replaced block entity.
 4. It sends `BlockPlaced` and the drops of the cascades.
-5. For a break that changed the world, it writes the message `BlockDropsRolled` for each block that
-   drops, and it triggers the event `BlockBroken`. A break that changed nothing has no event and no
+5. For a break that changed the world, it writes the message `BlockDropsRolled` for each block that can
+   drop, and it triggers the event `BlockBroken`. A break that changed nothing has no event and no
    drops. "Block drops work like mob drops" states how the stacks reach the world.
 6. It gives a `TurnReport` or a `TurnError` to the answer system of the caller, when there is one.
 
@@ -83,13 +83,14 @@ use the stack. All these events run before the next packet.
 
 **Supersedes** the field `drops` of `BlockBroken` and the message `ItemDropped`.
 
-The engine rolls the drops and writes `BlockDropsRolled`, one for each block that drops: a block that a
-turn breaks, and a block that the simulation destroys. The engine makes no item motion. The vanilla
+The engine rolls the drops and writes `BlockDropsRolled`, one for each block that can drop: a block
+that a turn breaks, and a block that the simulation destroys. The list of stacks can be empty. The engine makes no item motion. The vanilla
 item entity plugin spawns the stack entities and queues the command `ReleaseDrops`. The command
 triggers the event `BlockDestroyDrops`, and then launches the stacks that the event still holds. The
 list of the event, `DropStacks`, remembers each stack that was in it. The command despawns a removed
 stack that no slot and no place in the world took. A mob death uses the same command and the same list
-with `MobDeathDrops`.
+with `MobDeathDrops`, and so does a falling block with `FallingBlockDrops`. Only the command makes a
+`DropStacks`, so an observer cannot replace a list and lose its record.
 
 The plugin reads the message before the item motion of `TickSet::Simulate`. A block that a turn breaks
 before that set drops in the same tick. The items of a block that loses its support in such a break come

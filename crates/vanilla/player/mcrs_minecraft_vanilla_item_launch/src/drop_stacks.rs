@@ -1,15 +1,22 @@
-use alloc::vec::Vec;
 use core::slice::Iter;
 
 use bevy_ecs::entity::Entity;
+use smallvec::SmallVec;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DropStacks {
-    held: Vec<Entity>,
-    removed: Vec<Entity>,
+    held: SmallVec<[Entity; 1]>,
+    removed: SmallVec<[Entity; 1]>,
 }
 
 impl DropStacks {
+    pub(crate) fn new(held: SmallVec<[Entity; 1]>) -> Self {
+        Self {
+            held,
+            removed: SmallVec::new(),
+        }
+    }
+
     pub fn push(&mut self, stack: Entity) {
         if !self.held.contains(&stack) {
             self.held.push(stack);
@@ -18,7 +25,7 @@ impl DropStacks {
 
     pub fn retain(&mut self, mut keep: impl FnMut(Entity) -> bool) {
         let removed = &mut self.removed;
-        self.held.retain(|&stack| {
+        self.held.retain(|&mut stack| {
             let kept = keep(stack);
             if !kept {
                 removed.push(stack);
