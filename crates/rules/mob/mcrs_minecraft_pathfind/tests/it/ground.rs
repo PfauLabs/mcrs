@@ -645,7 +645,7 @@ fn nod_007_diagonals_use_closed_fences_door_types_width_and_lower_sides() {
         let position = DVec3::new(0.5, y, 0.5);
         let mut inputs = MobInputs::new(
             TestFixture::query_entity(position),
-            Aabb::of_body(position, case.width, 1.95),
+            Aabb::of_entity(position, case.width, 1.95),
             case.width,
             1.95,
         );

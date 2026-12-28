@@ -4,7 +4,7 @@ use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_body_grid::PushOutcome;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::push_entity;
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
@@ -31,7 +31,7 @@ pub struct ServerCopy<'a> {
     pub stream: KeyedStream,
 }
 
-pub fn server_part<B: BodyView, W: CollisionWorld>(
+pub fn server_part<B: EntityColliders, W: CollisionWorld>(
     view: View<'_, W, B>,
     state: &mut PlayerState,
     copy: &ServerCopy<'_>,
@@ -63,7 +63,7 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
     block_effects::apply(view, &context, &mut body, None, actions);
     state.body = body;
     push_entity(
-        view.bodies,
+        view.colliders,
         row,
         &copy.rules,
         &copy.stream,
@@ -72,7 +72,7 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
     )
 }
 
-pub fn server_jump<W: CollisionWorld, B: BodyView>(
+pub fn server_jump<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     state: &mut PlayerState,
     yaw: f32,

@@ -16,5 +16,5 @@ the players of your dimension and all players.
 | `/vanish` | Hides you from each player who is not staff, or shows you again. |
 | `/staff` | Makes you staff: you see vanished players and you have a rank. Or ends this. |
 
-A vanished player has no body for anybody yet, not even for staff. Join with two clients
+A vanished player has no entity for anybody yet, not even for staff. Join with two clients
 to see the difference in the list.

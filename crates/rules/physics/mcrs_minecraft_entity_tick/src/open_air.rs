@@ -4,8 +4,8 @@ use mcrs_voxel::SectionPos;
 use crate::MovePath;
 use crate::Moving;
 use crate::RestState;
-use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::entity_colliders;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -16,7 +16,7 @@ use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::floor_block;
 
 #[must_use]
-pub fn in_open_air<W: CollisionWorld, B: BodyView>(
+pub fn in_open_air<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     moving: &Moving<'_>,
     scratch_entities: &mut Vec<EntityCollider>,
@@ -32,7 +32,7 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
     }
     let gravity = if moving.no_gravity { 0.0 } else { row.gravity };
     let d = DVec3::new(body.velocity.x, body.velocity.y - gravity, body.velocity.z);
-    let bounds = Aabb::of_body(body.position, row.dimensions.width, row.dimensions.height);
+    let bounds = Aabb::of_entity(body.position, row.dimensions.width, row.dimensions.height);
     let zone = bounds.read_zone(d, 0.0);
     if !air_only(view.world, &zone) {
         return false;
@@ -52,7 +52,7 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
         powder_snow_solid: row.powder_snow_solid,
         walks_on_powder_snow: false,
     };
-    entity_colliders(view.bodies, &entity_query, &zone, scratch_entities);
+    entity_colliders(view.colliders, &entity_query, &zone, scratch_entities);
     scratch_entities.is_empty()
 }
 

@@ -1,7 +1,7 @@
 use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, Tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{BodyData, NameText, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
+use mcrs_minecraft_entity_visual::{KindData, NameText, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, SnifferState};
@@ -23,7 +23,7 @@ pub fn apply_entity_data<'a>(
 ) {
     for entry in entries {
         mark_interaction_size(synced, kind, entry.index);
-        if !apply_body_entry(synced, kind, entry) {
+        if !apply_kind_entry(synced, kind, entry) {
             apply_entry(synced, kind, entry);
         }
     }
@@ -35,7 +35,7 @@ fn mark_interaction_size(synced: &mut SyncedData, kind: EntityType, index: u8) {
     {
         return;
     }
-    if let BodyData::Interaction { size_received, .. } = &mut synced.body {
+    if let KindData::Interaction { size_received, .. } = &mut synced.kind_data {
         *size_received = true;
     }
 }
@@ -94,69 +94,69 @@ fn baby_index(kind: EntityType) -> Option<u8> {
     }
 }
 
-fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<'_>) -> bool {
+fn apply_kind_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<'_>) -> bool {
     use EntityType as T;
-    let body = synced.body;
+    let kind_data = synced.kind_data;
     let next = match (kind, entry.index, &entry.value) {
         (T::Phantom, 16, MetaDataValue::VarInt(size))
         | (T::Slime | T::MagmaCube | T::SulfurCube, 18, MetaDataValue::VarInt(size)) => {
-            BodyData::Size(size.0)
+            KindData::Size(size.0)
         }
         (
             T::Horse | T::Donkey | T::Mule | T::SkeletonHorse | T::ZombieHorse,
             18,
             MetaDataValue::Byte(flags),
-        ) => BodyData::HorseFlags(*flags as u8),
+        ) => KindData::HorseFlags(*flags as u8),
         (T::Camel | T::CamelHusk, 20, MetaDataValue::VarLong(tick)) => {
-            BodyData::LastPoseTick(tick.0)
+            KindData::LastPoseTick(tick.0)
         }
-        (T::Shulker, 16, MetaDataValue::Direction(face)) => match body {
-            BodyData::Shulker { peek, .. } => BodyData::Shulker {
+        (T::Shulker, 16, MetaDataValue::Direction(face)) => match kind_data {
+            KindData::Shulker { peek, .. } => KindData::Shulker {
                 attach_face: *face,
                 peek,
             },
             _ => return false,
         },
-        (T::Shulker, 17, MetaDataValue::Byte(peek)) => match body {
-            BodyData::Shulker { attach_face, .. } => BodyData::Shulker {
+        (T::Shulker, 17, MetaDataValue::Byte(peek)) => match kind_data {
+            KindData::Shulker { attach_face, .. } => KindData::Shulker {
                 attach_face,
                 peek: *peek as u8,
             },
             _ => return false,
         },
-        (T::PolarBear, 18, MetaDataValue::Boolean(standing)) => BodyData::Standing(*standing),
-        (T::Pufferfish, 17, MetaDataValue::VarInt(state)) => BodyData::PuffState(state.0),
-        (T::Salmon, 17, MetaDataValue::VarInt(size)) => BodyData::SizeType(size.0),
+        (T::PolarBear, 18, MetaDataValue::Boolean(standing)) => KindData::Standing(*standing),
+        (T::Pufferfish, 17, MetaDataValue::VarInt(state)) => KindData::PuffState(state.0),
+        (T::Salmon, 17, MetaDataValue::VarInt(size)) => KindData::SizeType(size.0),
         (T::Sniffer, 18, MetaDataValue::SnifferState(state)) => {
-            BodyData::Digging(*state == SnifferState::Digging)
+            KindData::Digging(*state == SnifferState::Digging)
         }
         (
             T::TextDisplay | T::BlockDisplay | T::ItemDisplay,
             DISPLAY_TELEPORT_DURATION,
             MetaDataValue::VarInt(ticks),
-        ) => BodyData::TeleportDuration(ticks.0),
+        ) => KindData::TeleportDuration(ticks.0),
         (T::ArmorStand, ARMOR_STAND_FLAGS, MetaDataValue::Byte(flags)) => {
             synced.baby = *flags as u8 & ARMOR_STAND_FLAG_SMALL != 0;
-            BodyData::Marker(*flags as u8 & ARMOR_STAND_FLAG_MARKER != 0)
+            KindData::Marker(*flags as u8 & ARMOR_STAND_FLAG_MARKER != 0)
         }
-        (T::Interaction, INTERACTION_WIDTH, MetaDataValue::Float(width)) => match body {
-            BodyData::Interaction {
+        (T::Interaction, INTERACTION_WIDTH, MetaDataValue::Float(width)) => match kind_data {
+            KindData::Interaction {
                 height,
                 size_received,
                 ..
-            } => BodyData::Interaction {
+            } => KindData::Interaction {
                 width: *width,
                 height,
                 size_received,
             },
             _ => return false,
         },
-        (T::Interaction, INTERACTION_HEIGHT, MetaDataValue::Float(height)) => match body {
-            BodyData::Interaction {
+        (T::Interaction, INTERACTION_HEIGHT, MetaDataValue::Float(height)) => match kind_data {
+            KindData::Interaction {
                 width,
                 size_received,
                 ..
-            } => BodyData::Interaction {
+            } => KindData::Interaction {
                 width,
                 height: *height,
                 size_received,
@@ -165,7 +165,7 @@ fn apply_body_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
         },
         _ => return false,
     };
-    synced.body = next;
+    synced.kind_data = next;
     true
 }
 
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn the_baby_flag_and_the_box_entries_follow_the_type() {
         let added = |kind| SyncedData {
-            body: BodyData::initial(kind),
+            kind_data: KindData::initial(kind),
             ..SyncedData::default()
         };
         let baby = |kind| SyncedData {
@@ -311,7 +311,7 @@ mod tests {
                 EntityType::ArmorStand,
                 entry(15, MetaDataValue::Byte(0x11)),
                 SyncedData {
-                    body: BodyData::Marker(true),
+                    kind_data: KindData::Marker(true),
                     ..baby(EntityType::ArmorStand)
                 },
             ),
@@ -319,7 +319,7 @@ mod tests {
                 EntityType::Interaction,
                 entry(9, MetaDataValue::Float(3.0)),
                 SyncedData {
-                    body: BodyData::Interaction {
+                    kind_data: KindData::Interaction {
                         width: 1.0,
                         height: 3.0,
                         size_received: true,
@@ -331,7 +331,7 @@ mod tests {
                 EntityType::Shulker,
                 entry(17, MetaDataValue::Byte(30)),
                 SyncedData {
-                    body: BodyData::Shulker {
+                    kind_data: KindData::Shulker {
                         attach_face: Direction::Down,
                         peek: 30,
                     },

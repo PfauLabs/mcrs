@@ -243,7 +243,7 @@ it is touched for another reason.
   it as a bound and production code implements it, as the trait rule of RFD 51
   asks. The empty host is not a reason for a trait. The crate that owns the
   trait owns the one empty host. A closure that a caller passes for one call is `impl Fn`, never `&dyn`.
-  `BodyView` and `NoBodies` in `mcrs_minecraft_collision_query` show a small trait with its
+  `EntityColliders` and `NoEntities` in `mcrs_minecraft_collision_query` show a small trait with its
   one empty host.
 - **No allocation on a hot path.** Scratch buffers belong to the caller. Borrow
   the input. An error is data, rendered to text at the edge. A hot path that

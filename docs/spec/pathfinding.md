@@ -477,7 +477,7 @@ health 20 confirms the limit: 16 on hard, 12 on normal and 8 on easy.
 the evaluator uses the block colliders of PHY-SHP and the world border. It does not use entity
 colliders. A shape that depends on the entity (PHY-SHP-003) uses the state of the mob when the search
 runs: its fall distance, its shift key state and the bottom of its own box, not of the tested box.
-The implementation can use `query::intersects` with `NoBodies` of `mcrs_minecraft_collision_query`.
+The implementation can use `query::intersects` with `NoEntities` of `mcrs_minecraft_collision_query`.
 
 The sweep to a node `p` starts from the box of the mob when the search runs. Let `v = (p.x - x + sx /
 2, p.y - y + sy / 2, p.z - z + sz / 2)`, where `(x, y, z)` is the position and `(sx, sy, sz)` the

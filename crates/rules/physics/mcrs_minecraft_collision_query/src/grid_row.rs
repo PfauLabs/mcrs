@@ -20,7 +20,7 @@ pub struct GridRow {
 impl GridRow {
     #[must_use]
     pub fn bounds(&self) -> Aabb {
-        Aabb::of_body(self.position, self.half_width * 2.0, self.height)
+        Aabb::of_entity(self.position, self.half_width * 2.0, self.height)
     }
 }
 

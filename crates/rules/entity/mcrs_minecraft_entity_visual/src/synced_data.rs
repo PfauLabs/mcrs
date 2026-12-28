@@ -40,7 +40,7 @@ impl VariantId {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum BodyData {
+pub enum KindData {
     #[default]
     None,
     Size(i32),
@@ -63,7 +63,7 @@ pub enum BodyData {
     TeleportDuration(i32),
 }
 
-impl BodyData {
+impl KindData {
     #[must_use]
     pub const fn initial(kind: EntityType) -> Self {
         match kind {
@@ -127,7 +127,7 @@ pub struct SyncedData {
     pub tame_flags: u8,
     pub variant: Option<VariantId>,
     pub scale: f64,
-    pub body: BodyData,
+    pub kind_data: KindData,
 }
 
 impl Default for SyncedData {
@@ -148,7 +148,7 @@ impl Default for SyncedData {
             tame_flags: 0,
             variant: None,
             scale: 1.0,
-            body: BodyData::None,
+            kind_data: KindData::None,
         }
     }
 }

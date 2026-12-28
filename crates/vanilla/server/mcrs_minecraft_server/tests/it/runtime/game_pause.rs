@@ -9,14 +9,15 @@ use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_cells::{AutosaveCadence, AutosavePlugin};
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_host::{
     GamePauseHostPlugin, ServerStateHostPlugin, WorldClockHostPlugin,
 };
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
-use mcrs_minecraft_engine_tick::{GamePause, PauseRequest, PauseWish};
+use mcrs_minecraft_engine_tick::{GamePause, PauseWish};
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -29,7 +30,7 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{WATCHER, chats, hears, stone_items};
+use crate::support::{WATCHER, chats, hears, set_host, stone_items};
 use crate::world::persistence::block_at;
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
@@ -107,9 +108,9 @@ fn snapshot(server: &mut PlayServer) -> Snapshot {
     let game_time = server.app.world().resource::<GameTime>().0;
     let world = server.world();
     let pig = world
-        .query::<&Body>()
+        .query_filtered::<&Transform, With<Contacts>>()
         .iter(world)
-        .map(|body| body.state().position.y)
+        .map(|transform| transform.translation.y)
         .next()
         .expect("the pig exists");
     let item = world
@@ -132,14 +133,6 @@ fn filled_block(server: &mut PlayServer) -> Option<BlockStateId> {
         .single(world)
         .expect("one dimension");
     block_at(world, dimension, FILLED)
-}
-
-fn set_host(server: &mut PlayServer, wish: PauseWish) {
-    server
-        .app
-        .world_mut()
-        .resource_mut::<PauseRequest>()
-        .set_host(wish);
 }
 
 #[test]

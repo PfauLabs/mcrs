@@ -4,13 +4,13 @@ use bevy_ecs::{
     system::{Query, Res, SystemParam},
 };
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{Body, body_bounds};
+use mcrs_minecraft_engine_entity_motion::{Contacts, entity_bounds};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::{ClientLevel, PlayerBody, TeleportSync};
+use mcrs_minecraft_engine_player_state::{ClientLevel, PlayerShape, TeleportSync};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -54,7 +54,7 @@ pub(crate) struct PlayerTarget {
     entity: Entity,
     key: &'static EntityUuid,
     transform: &'static Transform,
-    body: PlayerBody,
+    shape: PlayerShape,
     mode: Option<&'static PlayerGameMode>,
     dying: Has<Dying>,
 }
@@ -72,30 +72,30 @@ impl PlayerTargetItem<'_, '_> {
             alive: !self.dying,
             living: true,
             spectator: self.mode.is_some_and(|mode| mode.0 == GameMode::Spectator),
-            bounds: self.body.bounds(position),
+            bounds: self.shape.bounds(position),
         }
     }
 }
 
 #[derive(QueryData)]
-pub(crate) struct BodyTarget {
+pub(crate) struct TargetedEntity {
     entity: Entity,
     key: &'static EntityUuid,
     kind: &'static EntityType,
-    body: &'static Body,
+    transform: &'static Transform,
     attributes: Option<&'static Attributes>,
     dying: Has<Dying>,
     living: Has<Health>,
 }
 
-impl BodyTargetItem<'_, '_> {
+impl TargetedEntityItem<'_, '_> {
     fn target(&self) -> Option<Target> {
-        let bounds = body_bounds(self.body, *self.kind, self.attributes)?;
+        let bounds = entity_bounds(self.transform.translation, *self.kind, self.attributes)?;
         Some(Target {
             hit: HitTarget {
                 entity: self.entity,
                 key: *self.key,
-                position: self.body.state().position,
+                position: self.transform.translation,
             },
             kind: *self.kind,
             alive: !self.dying,
@@ -109,10 +109,10 @@ impl BodyTargetItem<'_, '_> {
 #[derive(SystemParam)]
 pub(crate) struct Targets<'w, 's> {
     players: Query<'w, 's, PlayerTarget, With<Owner>>,
-    bodies: Query<'w, 's, BodyTarget>,
+    entities: Query<'w, 's, TargetedEntity, With<Contacts>>,
     teleports: Query<'w, 's, &'static TeleportSync>,
     ids: Option<Res<'w, NetworkIds>>,
-    live: LiveBodies<'w, 's>,
+    live: NearbyEntities<'w, 's>,
 }
 
 impl Targets<'_, '_> {
@@ -131,7 +131,7 @@ impl Targets<'_, '_> {
     fn of_entity(&self, entity: Entity) -> Option<Target> {
         match self.players.get(entity) {
             Ok(player) => Some(player.target()),
-            Err(_) => self.bodies.get(entity).ok()?.target(),
+            Err(_) => self.entities.get(entity).ok()?.target(),
         }
     }
 

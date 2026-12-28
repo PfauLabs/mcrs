@@ -24,8 +24,7 @@ use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player_state::ClientOnGround;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::WorldView;
@@ -33,6 +32,7 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockDestruction, ClientboundBlockUpdate, ClientboundLevelEvent,
@@ -222,10 +222,10 @@ pub(crate) fn break_requested_block(
     mut players: Query<(
         &Owner,
         &PlayerGameMode,
-        PlayerBody,
+        PlayerShape,
         &InDimension,
         &Transform,
-        &ClientOnGround,
+        &OnGround,
         &mut BreakSession,
     )>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
@@ -239,15 +239,15 @@ pub(crate) fn break_requested_block(
         return;
     };
     let request = requested.event();
-    let Ok((&Owner(session), mode, body, dimension, transform, &on_ground, mut digging)) =
+    let Ok((&Owner(session), mode, shape, dimension, transform, &on_ground, mut digging)) =
         players.get_mut(request.entity)
     else {
         return;
     };
     let pos = request.block_pos;
-    let dimensions = body.dimensions();
+    let dimensions = shape.dimensions();
     let eye = dimensions.eye(transform.translation);
-    let limit = reach(body.attributes.map(Attributes::instances));
+    let limit = reach(shape.attributes.map(Attributes::instances));
     if !limit.is_some_and(|limit| in_reach(eye, pos, limit)) {
         let aborts = request.action == PlayerAction::AbortDestroyBlock;
         if mode.0 == GameMode::Survival && aborts && digging.dig.is_some() {

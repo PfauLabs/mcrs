@@ -6,13 +6,14 @@ use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys;
-use mcrs_minecraft_entity_data_key::registry_keys::{DAMAGE_TYPE, DamageType};
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::entity_type_tag_keys;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{Registered, ResourceKey, TagKey};
+use mcrs_minecraft_resource_id::Id;
 
 struct TagBit<R> {
     tag: TagKey<'static, R>,
@@ -89,15 +90,17 @@ pub(crate) fn switched_off(rules: &GameRules) -> DamageTags {
 pub fn damage_type_id(
     registries: &CurrentRegistries,
     key: ResourceKey<'static, DamageType>,
-) -> Option<u32> {
-    let id = registries.id_of(DAMAGE_TYPE.location(), key.location());
+) -> Option<Id<DamageType>> {
+    let id = registries
+        .entries::<DamageType>()
+        .and_then(|entries| entries.by_name(key.location()));
     if id.is_none() {
         tracing::error!(
             damage_type = %key.location(),
             "the registries hold no such damage type; its hits do not occur"
         );
     }
-    id.map(u32::from)
+    id
 }
 
 fn mark_members<R: Registered>(
@@ -150,7 +153,7 @@ impl ImmunityTable {
     #[must_use]
     pub fn immune(&self, entity_type: EntityType) -> DamageTags {
         self.rows
-            .get(entity_type.id().number() as usize)
+            .get(entity_type.id().index())
             .copied()
             .unwrap_or_default()
     }
@@ -158,7 +161,7 @@ impl ImmunityTable {
     fn baked(registries: Option<&CurrentRegistries>) -> Self {
         let mut rows = vec![DamageTags::empty(); EntityType::ALL.len()];
         for &entity_type in EntityType::ALL {
-            let Some(row) = rows.get_mut(entity_type.id().number() as usize) else {
+            let Some(row) = rows.get_mut(entity_type.id().index()) else {
                 continue;
             };
             if FireImmune::of(entity_type).0 {

@@ -6,7 +6,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Commands, Res, ResMut};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_shared::{HiddenBody, Unlisted};
+use mcrs_minecraft_engine_shared::{HiddenEntity, Unlisted};
 
 use mcrs_minecraft_lobby_scenario::ServerSetup;
 
@@ -78,7 +78,7 @@ fn show_or_hide(add: On<Add<Player>>, mut crowd: ResMut<Crowd>, mut commands: Co
         crowd.waiting.push_back(add.entity);
         commands
             .entity(add.entity)
-            .try_insert(HiddenBody(OverSight));
+            .try_insert(HiddenEntity(OverSight));
     }
 }
 
@@ -88,7 +88,9 @@ fn forget(gone: On<Remove<Player>>, mut crowd: ResMut<Crowd>, mut commands: Comm
         && let Some(next) = crowd.waiting.pop_back()
     {
         crowd.shown.push_back(next);
-        commands.entity(next).try_remove::<HiddenBody<OverSight>>();
+        commands
+            .entity(next)
+            .try_remove::<HiddenEntity<OverSight>>();
     }
 }
 
@@ -105,11 +107,13 @@ fn take_turns(mut crowd: ResMut<Crowd>, mut commands: Commands) {
     let count = shown.len().min(waiting.len());
     for _ in 0..count {
         if let Some(next) = waiting.pop_front() {
-            commands.entity(next).try_remove::<HiddenBody<OverSight>>();
+            commands
+                .entity(next)
+                .try_remove::<HiddenEntity<OverSight>>();
             shown.push_back(next);
         }
         if let Some(last) = shown.pop_front() {
-            commands.entity(last).try_insert(HiddenBody(OverSight));
+            commands.entity(last).try_insert(HiddenEntity(OverSight));
             waiting.push_back(last);
         }
     }

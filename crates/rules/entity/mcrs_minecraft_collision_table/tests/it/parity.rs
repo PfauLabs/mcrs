@@ -27,7 +27,7 @@ use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_physics_fixtures::ListedBodies;
+use mcrs_minecraft_physics_fixtures::ListedEntities;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 
 use crate::common;
@@ -79,11 +79,11 @@ fn replay(
             .enumerate()
             .filter_map(|(index, entity)| grid_row(entity, index))
             .collect();
-        let bodies = ListedBodies {
+        let colliders = ListedEntities {
             colliders: colliders.to_vec(),
             rows,
         };
-        let view = View::new(&world, &bodies, tables);
+        let view = View::new(&world, &colliders, tables);
         for (index, entity) in entities.iter_mut().enumerate() {
             if entity.failure.is_some() {
                 continue;
@@ -119,7 +119,7 @@ fn replay(
             if let Some(own) = own {
                 let stream = KeyedStream::new(&own.key, tick as u64);
                 push_entity(
-                    &bodies,
+                    &colliders,
                     &own,
                     &rules,
                     &stream,
@@ -184,7 +184,7 @@ fn server_entities_follow_the_vanilla_fixtures() {
             .filter_map(|recorded| {
                 let sample = recorded.ticks.first().copied().flatten()?;
                 Some(EntityCollider {
-                    bounds: Aabb::of_body(DVec3::from_array(sample.pos), 1.0, 1.0),
+                    bounds: Aabb::of_entity(DVec3::from_array(sample.pos), 1.0, 1.0),
                     id: EntityId(1000),
                 })
             })

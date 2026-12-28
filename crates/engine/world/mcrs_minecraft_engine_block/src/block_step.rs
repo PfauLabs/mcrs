@@ -9,12 +9,12 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{BlockDrops, BlockPlaced, DroppingBlock, ItemDropped};
-use mcrs_minecraft_engine_body_query::LiveBodies;
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::ScheduledTicks;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_section::{BlockEntities, RandomListing, WorldViewMut};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -186,7 +186,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         report_input(done);
     }
 
-    pub(crate) fn place(&mut self, now: GameTick, write: &PlaceWrite, bodies: &LiveBodies) {
+    pub(crate) fn place(&mut self, now: GameTick, write: &PlaceWrite, entities: &NearbyEntities) {
         let done = env(self.rules, &self.config).place(
             StepState {
                 shard: self.shard,
@@ -195,7 +195,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             },
             now,
             &mut self.volume,
-            PlaceInput { write, bodies },
+            PlaceInput { write, entities },
             self.out,
         );
         report_input(done);
@@ -335,7 +335,7 @@ pub(crate) struct StepOutlets<'w, 's> {
 pub(crate) struct DropRolls<'w, D: BlockDrops + Send + Sync + 'static> {
     rules: Option<Res<'w, Baked<BlockDropRules<D>>>>,
     loot: Option<Res<'w, Baked<<D as BlockDrops>::Loot>>>,
-    game_rules: Option<Res<'w, GameRules>>,
+    game_rules: Res<'w, GameRules>,
     seed: Option<Res<'w, WorldSeed>>,
 }
 
@@ -364,7 +364,7 @@ impl<D: BlockDrops + Send + Sync + 'static> DropRolls<'_, D> {
         block_at: F,
         stacks: &'a mut Vec<ItemStack>,
     ) -> impl Iterator<Item = ItemDropped> + use<'a, D, F> {
-        let on = (self.game_rules.as_deref()).is_none_or(|rules| rules.is_on(GameRule::BlockDrops));
+        let on = self.game_rules.is_on(GameRule::BlockDrops);
         if let (true, Some(loot), Some(rules)) = (on, self.loot.as_deref(), self.rules.as_deref()) {
             rules.0.drops(loot, block, block_at, stacks);
         }

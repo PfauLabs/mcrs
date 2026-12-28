@@ -28,7 +28,7 @@ pub fn camera_in_water(
     water_surface(defs, BlockPos::from(camera), &read).is_some_and(|surface| camera.y < surface)
 }
 
-pub fn body_in_water(
+pub fn entity_in_water(
     defs: &BlockDefinitions,
     min: DVec3,
     max: DVec3,
@@ -46,11 +46,11 @@ pub fn body_in_water(
 pub fn eyes_in_water(
     defs: &BlockDefinitions,
     eye: DVec3,
-    body_width: f32,
+    entity_width: f32,
     read: impl Fn(BlockPos) -> Option<BlockStateId>,
 ) -> bool {
     let cell = BlockPos::from(eye);
-    let reach = f64::from(body_width) / 2.0 - FLUID_BOX_INSET;
+    let reach = f64::from(entity_width) / 2.0 - FLUID_BOX_INSET;
     [cell, cell - IVec3::Y]
         .into_iter()
         .any(|cell| water_surface(defs, cell, &read).is_some_and(|surface| eye.y <= surface))

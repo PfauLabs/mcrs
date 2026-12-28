@@ -41,7 +41,7 @@ pub fn is_update_due(subject: EntityId, tick: u64) -> bool {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Body {
+pub enum EntityChange {
     #[default]
     Same,
     Renewed,
@@ -53,14 +53,14 @@ pub struct CrowdTable {
     records: RowTable,
     rows: HashMap<EntityId, CrowdRow>,
     spawns: HashMap<EntityId, Bytes>,
-    changed_bodies: Vec<EntityId>,
+    changed_entities: Vec<EntityId>,
     news: [u64; FILTER_WORDS],
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CrowdRow {
     parts: [Option<u32>; PARTS],
-    body: Body,
+    change: EntityChange,
 }
 
 impl CrowdRow {
@@ -76,7 +76,7 @@ impl Default for CrowdTable {
             records: RowTable::default(),
             rows: HashMap::new(),
             spawns: HashMap::new(),
-            changed_bodies: Vec::new(),
+            changed_entities: Vec::new(),
             news: [0; FILTER_WORDS],
         }
     }
@@ -86,7 +86,7 @@ impl CrowdTable {
     pub fn clear(&mut self) {
         self.rows.clear();
         self.spawns.clear();
-        self.changed_bodies.clear();
+        self.changed_entities.clear();
         self.news = [0; FILTER_WORDS];
     }
 
@@ -111,18 +111,18 @@ impl CrowdTable {
         }
     }
 
-    pub fn change_body(&mut self, subject: EntityId, body: Body) {
+    pub fn change_entity(&mut self, subject: EntityId, change: EntityChange) {
         self.note(subject);
         let row = self.rows.entry(subject).or_default();
-        if row.body == Body::Same {
-            self.changed_bodies.push(subject);
+        if row.change == EntityChange::Same {
+            self.changed_entities.push(subject);
         }
-        row.body = body;
+        row.change = change;
     }
 
     #[must_use]
-    pub fn changed_bodies(&self) -> &[EntityId] {
-        &self.changed_bodies
+    pub fn changed_entities(&self) -> &[EntityId] {
+        &self.changed_entities
     }
 
     #[must_use]
@@ -138,8 +138,10 @@ impl CrowdTable {
     }
 
     #[must_use]
-    pub fn body(&self, subject: EntityId) -> Body {
-        self.rows.get(&subject).map_or(Body::Same, |row| row.body)
+    pub fn change(&self, subject: EntityId) -> EntityChange {
+        self.rows
+            .get(&subject)
+            .map_or(EntityChange::Same, |row| row.change)
     }
 
     pub fn put_spawn(&mut self, subject: EntityId, bundle: Bytes) {

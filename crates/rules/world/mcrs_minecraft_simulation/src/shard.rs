@@ -98,7 +98,7 @@ pub struct StepAt {
 #[derive(Clone, Copy, Debug)]
 pub struct PlaceInput<'a, O> {
     pub write: &'a PlaceWrite,
-    pub bodies: &'a O,
+    pub entities: &'a O,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

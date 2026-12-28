@@ -1,6 +1,6 @@
 [package]
-name = "mcrs_minecraft_engine_body_query"
-description = "The query of the live bodies near an area: the players, the mobs and the bodies that block a placement, each with its current box"
+name = "mcrs_minecraft_engine_entity_query"
+description = "The query of the entities near an area: the players, the mobs and the entities that block a placement, each with its current box"
 version.workspace = true
 edition.workspace = true
 

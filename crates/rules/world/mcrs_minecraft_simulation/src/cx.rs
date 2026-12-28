@@ -11,7 +11,7 @@ use mcrs_minecraft_block_behaviour::{
     StepWrites, WriteKind, WriteRefusal,
 };
 use mcrs_minecraft_collision_query::Occupants;
-use mcrs_minecraft_collision_shape::Aabb as BodyBox;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, Footprints, GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
@@ -536,13 +536,13 @@ where
 
     fn resolve_place(
         &mut self,
-        PlaceInput { write, bodies }: PlaceInput<'_, impl Occupants>,
+        PlaceInput { write, entities }: PlaceInput<'_, impl Occupants>,
     ) -> Result<bool, WriteRefusal> {
         let behaviour = self.behaviour;
         let placement = behaviour.place(&write.request, |at| self.state(at))?;
         let target = placement.target;
         self.volume.access(SectionPos::from(target)).check_write()?;
-        if self.obstructed(target, placement.state, write, bodies) {
+        if self.obstructed(target, placement.state, write, entities) {
             return Err(WriteRefusal::Obstructed);
         }
         Ok(self.set(
@@ -558,32 +558,32 @@ where
         pos: BlockPos,
         state: BlockStateId,
         write: &PlaceWrite,
-        bodies: &impl Occupants,
+        entities: &impl Occupants,
     ) -> bool {
         let shape = self.facts.collision_boxes(state);
         let origin = pos.as_dvec3();
         let placed = |bounds: &ShapeBox| {
-            BodyBox::new(bounds.min.as_dvec3(), bounds.max.as_dvec3()).translate(origin)
+            Aabb::new(bounds.min.as_dvec3(), bounds.max.as_dvec3()).translate(origin)
         };
         let Some(reach) = shape
             .iter()
             .map(placed)
-            .reduce(|all, bounds| BodyBox::new(all.min.min(bounds.min), all.max.max(bounds.max)))
+            .reduce(|all, bounds| Aabb::new(all.min.min(bounds.min), all.max.max(bounds.max)))
         else {
             return false;
         };
-        let overlaps = |body: &BodyBox| {
+        let overlaps = |other: &Aabb| {
             shape
                 .iter()
                 .map(placed)
-                .any(|bounds| bounds.intersects(body))
+                .any(|bounds| bounds.intersects(other))
         };
         if overlaps(&write.bounds) {
             return true;
         }
         let occupants = &mut self.shard.occupants;
         occupants.clear();
-        bodies.occupants(reach, write.placer, occupants);
+        entities.occupants(reach, write.placer, occupants);
         occupants.iter().any(overlaps)
     }
 

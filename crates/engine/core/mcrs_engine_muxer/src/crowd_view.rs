@@ -1,5 +1,5 @@
 use bytes::Bytes;
-use mcrs_engine_tile_delta::{Body, CrowdTable, Part, ViewerId, is_update_due};
+use mcrs_engine_tile_delta::{CrowdTable, EntityChange, Part, ViewerId, is_update_due};
 use mcrs_minecraft_entity_key::{EntityId, mix};
 
 use crate::crowd_grid::CrowdGrid;
@@ -71,7 +71,7 @@ impl CrowdView {
         self.gained.clear();
     }
 
-    pub(crate) fn settle_bodies(&mut self, table: &CrowdTable) {
+    pub(crate) fn settle_entities(&mut self, table: &CrowdTable) {
         self.forget_changes();
         let Self {
             shown,
@@ -79,13 +79,13 @@ impl CrowdView {
             gained,
             ..
         } = self;
-        let changed = table.changed_bodies();
+        let changed = table.changed_entities();
         if changed.len() < shown.as_slice().len() / 8 {
             for &subject in changed {
-                match table.body(subject) {
-                    Body::Gone if shown.remove(subject) => dropped.push(subject),
-                    Body::Renewed if shown.contains(subject) => gained.push(subject),
-                    Body::Same | Body::Gone | Body::Renewed => {}
+                match table.change(subject) {
+                    EntityChange::Gone if shown.remove(subject) => dropped.push(subject),
+                    EntityChange::Renewed if shown.contains(subject) => gained.push(subject),
+                    EntityChange::Same | EntityChange::Gone | EntityChange::Renewed => {}
                 }
             }
         } else if !changed.is_empty() {
@@ -93,13 +93,13 @@ impl CrowdView {
                 if !table.may_have_news(subject) {
                     return true;
                 }
-                match table.body(subject) {
-                    Body::Same => true,
-                    Body::Gone => {
+                match table.change(subject) {
+                    EntityChange::Same => true,
+                    EntityChange::Gone => {
                         dropped.push(subject);
                         false
                     }
-                    Body::Renewed => {
+                    EntityChange::Renewed => {
                         gained.push(subject);
                         true
                     }
@@ -150,7 +150,7 @@ impl CrowdView {
         let is_respawned = || {
             viewpoint
                 .own
-                .is_some_and(|own| crowd.table.body(own) == Body::Renewed)
+                .is_some_and(|own| crowd.table.change(own) == EntityChange::Renewed)
         };
         if last.is_elsewhere(viewpoint) || is_respawned() {
             return true;

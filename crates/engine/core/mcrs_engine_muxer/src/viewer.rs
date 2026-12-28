@@ -108,7 +108,7 @@ impl Viewer {
         tile_width: NonZeroU32,
         crowd: Crowd<'_>,
     ) {
-        self.crowd.settle_bodies(crowd.table);
+        self.crowd.settle_entities(crowd.table);
         self.choose(viewer, codec, tile_width, crowd);
     }
 

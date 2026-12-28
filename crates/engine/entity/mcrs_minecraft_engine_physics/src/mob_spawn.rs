@@ -9,7 +9,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::EntityIndex;
@@ -77,7 +77,7 @@ pub(crate) fn spawn_mob_entities(
             continue;
         }
         let id = ids.allocate(|id| network_ids.as_ref().is_some_and(|live| live.is_live(id)));
-        let mut start = mob_body(request.position);
+        let mut start = mob_start(request.position);
         start.body.flags.on_ground = request.extras.on_ground;
         if request.extras.no_ai {
             start.travel = TravelState::Closed;
@@ -99,7 +99,7 @@ pub(crate) fn spawn_mob_entities(
             spawn_attributes(spawned.reborrow(), instances);
         }
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, entity_type, start);
+        spawn_server_entity(spawned.reborrow(), key, entity_type, start);
         spawned.insert((mob, CustomName(request.extras.custom_name.map(Text::text))));
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),
@@ -108,7 +108,7 @@ pub(crate) fn spawn_mob_entities(
 }
 
 #[must_use]
-pub fn mob_body(position: DVec3) -> BodyStart {
+pub fn mob_start(position: DVec3) -> BodyStart {
     BodyStart::new(BodyState {
         position,
         ..BodyState::default()

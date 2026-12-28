@@ -1,11 +1,11 @@
-mod listed_bodies;
+mod listed_entities;
 mod motion_rows;
 mod movement_speeds;
 mod recorded_ticks;
 mod test_fixture;
 mod test_world;
 
-pub use listed_bodies::ListedBodies;
+pub use listed_entities::ListedEntities;
 pub use motion_rows::armor_stand_row;
 pub use motion_rows::experience_orb_row;
 pub use motion_rows::falling_block_row;

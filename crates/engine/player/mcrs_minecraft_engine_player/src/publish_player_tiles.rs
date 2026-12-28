@@ -78,7 +78,7 @@ pub fn publish_player_tiles(
         let corpse_removed = entry_sources
             .dying
             .is_some_and(|dying| dying.state().corpse_removed());
-        let hidden = hidden_by.is_some_and(HiddenBy::hides_body);
+        let hidden = hidden_by.is_some_and(HiddenBy::hides_entity);
         let visibility = visibility(hidden || corpse_removed);
         let sight = sight(hidden_by);
         let Some(mut replicated) = replicated else {

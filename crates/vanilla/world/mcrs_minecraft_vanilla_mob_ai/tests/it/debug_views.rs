@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_mob_navigation::SearchTraces;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
 use mcrs_minecraft_engine_player::Replicated;
 use mcrs_minecraft_engine_player::Visibility;
@@ -320,7 +320,7 @@ fn dbgv_plg_001_a_value_of_a_plugin_stays_until_the_plugin_changes_or_removes_it
     let entity = errands.scene.spawn(
         PIG,
         EntityUuid::from_u128(1),
-        mob_body(Errands::block([0, 0, 0]).bottom_centre()),
+        mob_start(Errands::block([0, 0, 0]).bottom_centre()),
         EntityType::Cow,
     );
     for (case, act, expected) in cases {

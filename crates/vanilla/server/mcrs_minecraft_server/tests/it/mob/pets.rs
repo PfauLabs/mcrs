@@ -3,7 +3,6 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -45,9 +44,9 @@ fn take_over(add: On<Add<Pet>>, mut commands: Commands) {
 
 fn follow_owner(
     owners: Query<(&Transform, &EntityUuid)>,
-    mut pets: Query<(&mut Pet, &Body, &mut MobGoals, &mut Navigation)>,
+    mut pets: Query<(&mut Pet, &Transform, &mut MobGoals, &mut Navigation)>,
 ) {
-    for (mut pet, body, mut goals, mut navigation) in &mut pets {
+    for (mut pet, transform, mut goals, mut navigation) in &mut pets {
         goals.want(FOLLOW_OWNER, true);
         if pet.rest > 0 {
             pet.rest -= 1;
@@ -56,7 +55,7 @@ fn follow_owner(
         let Ok((at, &owner)) = owners.get(pet.owner) else {
             continue;
         };
-        let distance = at.translation.distance(body.state().position);
+        let distance = at.translation.distance(transform.translation);
         if distance > 4.0 && navigation.order().is_none() {
             let mut order = PathOrder::to(PathTarget::Entity(owner));
             order.reach = 2;

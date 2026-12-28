@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -30,12 +30,12 @@ use mcrs_minecraft_vanilla_item_launch::Launch;
 
 pub(crate) fn drop_inventory(
     mut deaths: MessageReader<Died>,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     effects: Res<EnchantmentEffects>,
     players: Query<
         (
             &Slots,
-            PlayerBody,
+            PlayerShape,
             Option<&EntityUuid>,
             Option<&PlayerGameMode>,
         ),
@@ -44,13 +44,12 @@ pub(crate) fn drop_inventory(
     stacks: Stacks,
     mut commands: Commands,
 ) {
-    let keep = rules.is_some_and(|rules| rules.is_on(GameRule::KeepInventory));
-    if keep {
+    if rules.is_on(GameRule::KeepInventory) {
         deaths.clear();
         return;
     }
     for death in deaths.read() {
-        let Ok((slots, body, uuid, game_mode)) = players.get(death.target) else {
+        let Ok((slots, shape, uuid, game_mode)) = players.get(death.target) else {
             continue;
         };
         if game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator) {
@@ -60,7 +59,7 @@ pub(crate) fn drop_inventory(
             source: BirthSource::Entity(uuid.copied().unwrap_or_default()),
             form: Form::Hand {
                 feet: death.position,
-                eye_height: body.dimensions().eye_height,
+                eye_height: shape.dimensions().eye_height,
                 velocity: HandVelocity::Scatter,
             },
             values: ItemEntity::with_pickup_delay(Cause::PlayerDeath.pickup_delay()),

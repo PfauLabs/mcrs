@@ -11,7 +11,8 @@ use bevy_ecs::world::Ref;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
@@ -42,11 +43,11 @@ pub(crate) fn step_items(
             Entity,
             &mut ItemEntity,
             &EntityUuid,
-            &Body,
+            &Transform,
             Ref<Age>,
             &StepOutcome,
         ),
-        With<MotionId>,
+        (With<MotionId>, With<Contacts>),
     >,
     dimension: Option<Single<&DimensionTypeConfig, With<Dimension>>>,
     mut stepped: ResMut<Stepped>,
@@ -55,8 +56,8 @@ pub(crate) fn step_items(
     let floor = dimension.map_or(f64::NEG_INFINITY, |config| {
         f64::from(config.min_y) - VOID_DEPTH
     });
-    for (stack, mut item, key, body, age, outcome) in &mut items {
-        let position = body.state().position;
+    for (stack, mut item, key, transform, age, outcome) in &mut items {
+        let position = transform.translation;
         let before = if ticked(&age) {
             outcome.start
         } else {

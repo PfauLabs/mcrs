@@ -6,7 +6,7 @@ use mcrs_minecraft_physics_fixtures::TestFixture;
 pub fn mob(position: DVec3) -> MobInputs {
     MobInputs::new(
         TestFixture::query_entity(position),
-        Aabb::of_body(position, 0.6, 1.95),
+        Aabb::of_entity(position, 0.6, 1.95),
         0.6,
         1.95,
     )

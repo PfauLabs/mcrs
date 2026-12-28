@@ -264,9 +264,9 @@ Rules:
   the effect tick of its step (ENV-ORD-001, EFX-TCK-001), so no later change of the same tick
   reaches it in the reference either.
 - The order of the queue does not depend on the thread order or on the spawn order.
-- A death removes nothing by itself. The motion pass appends the removal of a body that is not a
+- A death removes nothing by itself. The motion pass appends the removal of an entity that is not a
   player when its death time is 20 or more, before its step. The drain of the pass despawns the
-  removed bodies in key order (DMG-DTH-003; RFD 58, section "The health and the
+  removed entities in key order (DMG-DTH-003; RFD 58, section "The health and the
   timers"). No other plugin removes a dead mob. A dead player keeps its entity and its connection.
   When its death time reaches 20, the server removes it from its viewers, also in a frozen game
   (PLD-DTH-002, CMD-TICK-012). It respawns only from a `RespawnRequest`.

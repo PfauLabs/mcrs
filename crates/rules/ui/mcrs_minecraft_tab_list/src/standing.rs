@@ -21,7 +21,7 @@ struct Owned {
 #[derive(Clone, Copy, Debug)]
 struct LastPlace {
     place: usize,
-    has_body: bool,
+    has_entity: bool,
 }
 
 #[derive(Debug, Default)]
@@ -64,7 +64,7 @@ impl Standings {
                     viewer: None,
                     ..owned
                 });
-                let taken = last.iter().chain(common).any(|earlier| earlier.has_body);
+                let taken = last.iter().chain(common).any(|earlier| earlier.has_entity);
                 *standing = if taken || row.entry == RowEntry::Made {
                     Standing::Made
                 } else {
@@ -72,7 +72,7 @@ impl Standings {
                 };
                 let last = LastPlace {
                     place: index,
-                    has_body: taken || *standing == Standing::Real,
+                    has_entity: taken || *standing == Standing::Real,
                 };
                 self.last_places.insert(owned, last);
             }

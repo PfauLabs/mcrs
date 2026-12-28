@@ -4,10 +4,11 @@ use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyTicks, ClientEntity, Living, Motion, Seat, SeatBody, SeatSlot, SyncedData,
+    ClientEntity, KindTicks, Living, Motion, Seat, SeatSlot, SeatVehicle, SyncedData,
 };
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_pose::Pose;
@@ -17,7 +18,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 
 use crate::network_entities::NetworkEntities;
 use crate::remembered_vehicle::RememberedVehicle;
-use crate::tracked_velocity::TrackedVelocity;
+use crate::velocity_approach::VelocityApproach;
 
 pub(crate) fn on_set_passengers(
     event: On<Received<ClientboundSetPassengers>>,
@@ -124,9 +125,17 @@ pub(crate) fn teleport_of(packet: &ClientboundTeleportEntity) -> Teleport {
     }
 }
 
-pub(crate) fn stop_passengers(mut passengers: Query<&mut TrackedVelocity, With<Riding>>) {
-    for mut velocity in &mut passengers {
-        velocity.set_if_neq(TrackedVelocity::default());
+pub(crate) fn stop_passengers(
+    mut passengers: Query<
+        (&mut Velocity, Option<&mut VelocityApproach>),
+        (With<Riding>, With<ClientEntity>, Without<Contacts>),
+    >,
+) {
+    for (mut velocity, approach) in &mut passengers {
+        velocity.set_if_neq(Velocity::default());
+        if let Some(mut approach) = approach {
+            approach.set_if_neq(VelocityApproach::default());
+        }
     }
 }
 
@@ -156,7 +165,7 @@ pub(crate) fn seat_local_player(
     vehicles: Query<(
         &ClientEntity,
         &SyncedData,
-        &BodyTicks,
+        &KindTicks,
         Option<&Living>,
         &Motion,
         &Passengers,
@@ -173,7 +182,7 @@ pub(crate) fn seat_local_player(
         return;
     };
     let seat = Seat::of(
-        SeatBody {
+        SeatVehicle {
             kind: vehicle.kind,
             data: vehicle_data,
             ticks: *ticks,
@@ -186,10 +195,10 @@ pub(crate) fn seat_local_player(
         index,
         count: passengers.len(),
     };
-    let rider = SeatBody {
+    let rider = SeatVehicle {
         kind: EntityType::Player,
         data,
-        ticks: BodyTicks::default(),
+        ticks: KindTicks::default(),
         walk: None,
     };
     let seat = seat.position(rider, slot);

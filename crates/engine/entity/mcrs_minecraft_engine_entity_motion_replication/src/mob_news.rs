@@ -8,13 +8,16 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::{EntityTeleported, Transform, Velocity};
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::MobSwing;
 use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_entity_kind::{ClientMotion, UpdateInterval};
 use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_swing::SwingModifiers;
 
@@ -58,7 +61,19 @@ pub(crate) fn take_mob_news(
     mut spawned: MessageReader<MobSpawned>,
     mut swung: MessageReader<MobSwung>,
     mut damaged: MessageReader<Damaged>,
-    targets: Query<(&MotionId, &Body)>,
+    mut teleported: MessageReader<EntityTeleported>,
+    jumpers: Query<
+        (
+            &MotionId,
+            &Transform,
+            &Velocity,
+            &OnGround,
+            &ClientMotion,
+            &UpdateInterval,
+        ),
+        With<Contacts>,
+    >,
+    targets: Query<(&MotionId, &Transform), With<Contacts>>,
     mut swingers: Query<
         (
             &MotionId,
@@ -66,7 +81,7 @@ pub(crate) fn take_mob_news(
             Option<&ActiveEffects>,
             Option<&Dying>,
         ),
-        With<Body>,
+        With<Contacts>,
     >,
     clock: Res<BirthClock>,
     mut news: ResMut<MobNews>,
@@ -78,7 +93,7 @@ pub(crate) fn take_mob_news(
         let Ok((id, state)) = targets.get(struck.target) else {
             continue;
         };
-        let tile = TileKey::at(state.state().position);
+        let tile = TileKey::at(state.translation);
         let subject = Subject {
             id: id.0,
             entity: struck.target,
@@ -104,6 +119,25 @@ pub(crate) fn take_mob_news(
         if !full && !struck.report.died {
             signal(None);
         }
+    }
+    for &EntityTeleported { entity } in teleported.read() {
+        let Ok((id, transform, velocity, on_ground, motion, interval)) = jumpers.get(entity) else {
+            continue;
+        };
+        if !matches!(motion, ClientMotion::Simulated(_)) && *interval != UpdateInterval::Never {
+            continue;
+        }
+        news.strikes.push(Strike {
+            subject: Subject { id: id.0, entity },
+            order: news.strikes.len(),
+            tile: TileKey::at(transform.translation),
+            signal: Some(MobSignal::Teleported {
+                position: transform.translation,
+                velocity: velocity.0,
+                look: transform.rotation.into(),
+                on_ground: on_ground.0,
+            }),
+        });
     }
     news.strikes
         .sort_unstable_by_key(|strike| (strike.subject, strike.order));

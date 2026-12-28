@@ -28,6 +28,7 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_goals::MobGoals;
@@ -80,7 +81,7 @@ pub(crate) fn think_mobs<A>(
     tables: Res<Baked<Tables>>,
     players: Players,
     panic_causes: Res<AiPanicCauses<A>>,
-    mut thinkers: Query<Thinker<A>>,
+    mut thinkers: Query<Thinker<A>, With<Contacts>>,
     mut targeting: Targeting,
     mut last_pass: Local<Option<u64>>,
 ) where
@@ -160,7 +161,7 @@ where
         let Some(sensed) = senses.sensed() else {
             return;
         };
-        let step = if self.blocks.takes_step(sensed.body.position, sensed.held) {
+        let step = if self.blocks.takes_step(sensed.position, sensed.held) {
             AiStep::Run {
                 tick_count: u64::from(senses.age.get()).saturating_add(1),
             }

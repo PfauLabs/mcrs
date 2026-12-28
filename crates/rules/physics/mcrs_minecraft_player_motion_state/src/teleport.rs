@@ -58,6 +58,32 @@ pub fn apply_teleport(body: &mut BodyState, rotation: &mut OrientationState, pac
     rotation.pitch = pitch;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Teleported {
+    pub position: DVec3,
+    pub velocity: DVec3,
+    pub look: Look,
+}
+
+#[must_use]
+pub fn teleported(position: DVec3, velocity: DVec3, look: Look, packet: &Teleport) -> Teleported {
+    let mut body = BodyState {
+        position,
+        velocity,
+        ..BodyState::default()
+    };
+    let mut rotation = OrientationState::facing(look.yaw, look.pitch);
+    apply_teleport(&mut body, &mut rotation, packet);
+    Teleported {
+        position: body.position,
+        velocity: body.velocity,
+        look: Look {
+            yaw: rotation.yaw,
+            pitch: rotation.pitch,
+        },
+    }
+}
+
 fn radians(degrees: f32) -> f64 {
     f64::from((f64::from(degrees) * RADIANS_PER_DEGREE) as f32)
 }

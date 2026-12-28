@@ -2,7 +2,7 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
+use mcrs_minecraft_collision_query::{NoEntities, Scratch, View};
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_entity_tick::BlockAction;
@@ -71,7 +71,7 @@ pub(crate) fn walk(
     let mut next = start;
     let WalkBuffers { scratch, actions } = &mut *buffers;
     let ticked = tick_player(
-        View::new(&world, &NoBodies, tables),
+        View::new(&world, &NoEntities, tables),
         Side::OwnClient,
         &start,
         &player_input,

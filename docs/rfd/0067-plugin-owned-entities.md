@@ -22,7 +22,7 @@ goes away. The other choices are proposals of the author, and the maintainer acc
 ## Problem
 
 A plugin can show an entity today, but only as a side effect of the physics. It calls
-`spawn_server_body`, adds an `Appearance`, and the replication sends the spawn. Three things are
+`spawn_server_entity`, adds an `Appearance`, and the replication sends the spawn. Three things are
 missing:
 
 1. A change of an entry after the spawn reaches no viewer.
@@ -81,6 +81,18 @@ It leaves out four:
 - **Switches for gravity and AI** of Paper API and Minestom. The absence of a component does it.
 
 ## Proposal
+
+This RFD uses the names `Body`, `Orientation`, `still_body`, `apply_body_requests` and
+`BodyRequest`. The text about these names is superseded in each section, because the types and
+functions no longer exist. The term "still body" now means a still entity.
+
+- `still_entity` of `mcrs_minecraft_engine_entity_motion` makes it: `Transform`, `BodyRotation`,
+  `Contacts`, `EntityUuid` and `Still`.
+- A mob comes from `spawn_server_entity` of the same crate.
+- The replication gives a `MotionId` to each entity with `Appearance` and motion. It publishes the
+  removal when `Contacts` is removed, for example by a despawn.
+- A plugin writes the motion components with a plain write. The teleport command writes them too.
+  See RFD 58, "Writes of the motion components".
 
 ```rust
 let hologram = commands

@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
@@ -21,9 +22,9 @@ use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
 use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{BodyRotation, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, Orientation, moves_as_living, spawn_server_body,
+    BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_entity,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -33,10 +34,10 @@ use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
 
-use crate::moving_body::{body_of, rest_of};
+use crate::moving_entity::{moving_state, rest_of};
 use crate::still_ai::still_ai;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -281,7 +282,7 @@ impl TestScene {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, entity_type, start);
+        spawn_server_entity(spawned.reborrow(), key, entity_type, start);
         spawned.insert(mob);
         let entity = spawned.id();
         world.flush();
@@ -308,6 +309,11 @@ impl TestScene {
             .get(EntityUuid::from_u128(uuid))
     }
 
+    #[must_use]
+    pub fn velocity_mut(&mut self, entity: Entity) -> Option<Mut<'_, Velocity>> {
+        self.app.world_mut().get_mut::<Velocity>(entity)
+    }
+
     pub fn spawn_player(&mut self, uuid: u128, at: DVec3) -> Entity {
         self.app
             .world_mut()
@@ -325,13 +331,16 @@ impl TestScene {
     }
 
     #[must_use]
-    pub fn body(&self, entity: Entity) -> Option<BodyState> {
-        body_of(self.app.world(), entity)
+    pub fn state(&self, entity: Entity) -> Option<BodyState> {
+        moving_state(self.app.world(), entity)
     }
 
     #[must_use]
     pub fn orientation(&self, entity: Entity) -> Option<OrientationState> {
-        (self.app.world().get::<Orientation>(entity)).map(|orientation| *orientation.state())
+        let held = self.app.world().get_entity(entity).ok()?;
+        held.get::<Transform>()
+            .zip(held.get::<BodyRotation>())
+            .map(|(transform, rotation)| orientation_state(transform, rotation))
     }
 
     #[must_use]
@@ -343,11 +352,11 @@ impl TestScene {
     pub fn hit(&mut self, entity: Entity, hit: Hit) -> Option<HitTarget> {
         let world = self.app.world_mut();
         let key = *world.get::<EntityUuid>(entity)?;
-        let body = body_of(world, entity)?;
+        let state = moving_state(world, entity)?;
         let target = HitTarget {
             entity,
             key,
-            position: body.position,
+            position: state.position,
         };
         world.resource_mut::<PendingHits>().push(
             target,
@@ -358,15 +367,15 @@ impl TestScene {
         Some(target)
     }
 
-    pub fn bodies(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
+    pub fn states(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
         let world = self.app.world_mut();
-        let mut query = world.query::<(Entity, &EntityUuid, &Body)>();
-        let mut bodies: Vec<(Entity, EntityUuid, BodyState)> = query
+        let mut query = world.query::<(Entity, &EntityUuid, Kinematics)>();
+        let mut states: Vec<(Entity, EntityUuid, BodyState)> = query
             .iter(world)
-            .map(|(entity, key, body)| (entity, *key, *body.state()))
+            .map(|(entity, key, kinematics)| (entity, *key, kinematics.state()))
             .collect();
-        bodies.sort_by_key(|(_, key, _)| *key);
-        bodies
+        states.sort_by_key(|(_, key, _)| *key);
+        states
     }
 
     pub fn step(&mut self) {
@@ -542,7 +551,7 @@ impl TestScene {
                 let pig = self.spawn_with_health(
                     id,
                     key,
-                    mob_body(position),
+                    mob_start(position),
                     EntityType::Pig,
                     type_max_health(EntityType::Pig),
                 );

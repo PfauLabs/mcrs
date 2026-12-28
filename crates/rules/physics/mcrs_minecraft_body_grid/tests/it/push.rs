@@ -8,14 +8,14 @@ use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_physics_fixtures::ListedBodies;
+use mcrs_minecraft_physics_fixtures::ListedEntities;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestRng;
 
 const CASES: u32 = if cfg!(debug_assertions) { 300 } else { 20_000 };
 
 fn pushed(rows: &[GridRow], of: &GridRow, rules: &PushRules) -> (DVec3, PushOutcome) {
-    let bodies = ListedBodies {
+    let bodies = ListedEntities {
         colliders: Vec::new(),
         rows: rows.to_vec(),
     };
@@ -206,7 +206,7 @@ fn psh_007_crowd_damage_draws_one_in_four_from_the_keyed_stream() {
     let rows: Vec<GridRow> = (0..30)
         .map(|index| TestFixture::mob(index, 0.5 + f64::from(index) * 0.001, 0.5))
         .collect();
-    let bodies = ListedBodies {
+    let bodies = ListedEntities {
         colliders: Vec::new(),
         rows: rows.clone(),
     };

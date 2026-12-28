@@ -1,11 +1,12 @@
 use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut, Ref, Tick};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter, Messages};
+use bevy_ecs::query::With;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy_ecs::world::Mut;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::RequestRun;
 
@@ -62,6 +63,7 @@ type Targets<'w, 's> = Query<
         Option<(Mut<'static, Transform>, Mut<'static, TeleportSync>)>,
         Option<Ref<'static, PlayerSprinting>>,
     ),
+    With<Player>,
 >;
 
 pub(crate) fn apply_player_requests(

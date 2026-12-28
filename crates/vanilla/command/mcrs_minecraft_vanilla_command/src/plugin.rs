@@ -6,6 +6,7 @@ use crate::{
 };
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_command_effects::AppCommandsExt;
+use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_mob::MobPlugin;
 
@@ -14,6 +15,7 @@ pub struct VanillaCommandsPlugin;
 impl Plugin for VanillaCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(teleport::apply)
+            .add_command_effect(teleport::apply_entity)
             .add_command_effect(gamemode::apply)
             .add_command_effect(summon::apply)
             .add_command_effect(summon::apply_item)
@@ -34,28 +36,22 @@ impl Plugin for VanillaCommandsPlugin {
         data::add(app);
         fill::add(app);
         forceload::add(app);
-        app.add_dimension_plugin(ForcedColumnsPlugin);
-        app.add_dimension_plugin(SummonOrderPlugin);
+        app.add_dimension_plugin(CommandStatePlugin);
     }
 }
 
 #[derive(Clone)]
-struct ForcedColumnsPlugin;
+struct CommandStatePlugin;
 
-impl Plugin for ForcedColumnsPlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<ForcedColumns>();
-    }
-}
-
-#[derive(Clone)]
-struct SummonOrderPlugin;
-
-impl Plugin for SummonOrderPlugin {
+impl Plugin for CommandStatePlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<MobPlugin>() {
             app.add_plugins(MobPlugin);
         }
+        if !app.is_plugin_added::<DamagePlugin>() {
+            app.add_plugins(DamagePlugin);
+        }
+        app.init_resource::<ForcedColumns>();
         app.init_resource::<SummonOrder>();
     }
 }

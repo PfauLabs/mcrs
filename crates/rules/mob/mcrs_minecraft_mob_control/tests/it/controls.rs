@@ -106,7 +106,7 @@ impl Walker {
             input.position.z + radians.cos() * step,
         );
         let moved = DVec2::new(end.x - input.position.x, end.z - input.position.z);
-        let limit = input.body.head_yaw_limit;
+        let limit = input.shape.head_yaw_limit;
         turn_body(moved, limit, &mut rotations, &mut self.gait);
         input.rotations = rotations;
         input.position = end;

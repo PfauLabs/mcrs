@@ -13,9 +13,11 @@ use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_entity::{ClientEntityPlugin, NetworkEntities};
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_client_session_fixtures::receive;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::TickRun;
 use mcrs_minecraft_entity_visual_frame::{RenderInputs, RenderInputsQuery};
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundAddEntity;
@@ -90,6 +92,15 @@ impl Client {
             .world()
             .resource::<NetworkEntities>()
             .get(network_id)
+    }
+
+    pub fn motion(&mut self, network_id: i32) -> BodyState {
+        let entity = self.entity(network_id).expect("the entity was added");
+        let mut query = self.app.world_mut().query::<Kinematics>();
+        query
+            .get(self.app.world(), entity)
+            .expect("a simulated entity has a motion")
+            .state()
     }
 
     pub fn inputs<T>(&mut self, network_id: i32, read: impl FnOnce(RenderInputs<'_>) -> T) -> T {

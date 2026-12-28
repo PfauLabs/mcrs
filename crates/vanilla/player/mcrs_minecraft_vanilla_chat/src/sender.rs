@@ -43,8 +43,8 @@ pub(crate) fn source(
             (player.entity, sender, Some(session))
         }
         (None, Some(mob)) => {
-            let body = context.lookup().body(mob);
-            let name = body.map(|view| view.display_name()).unwrap_or_default();
+            let snapshot = context.lookup().snapshot(mob);
+            let name = snapshot.map(|view| view.display_name()).unwrap_or_default();
             (None, ChatSender { uuid: None, name }, None)
         }
         (None, None) => {

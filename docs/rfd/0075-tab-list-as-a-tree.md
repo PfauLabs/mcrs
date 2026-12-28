@@ -78,7 +78,7 @@ The other platforms do not give a model to copy:
    A plugin removes only its own reason. `Sees<R>` travels with the player as `Hidden<R>` does. A player
    always sees itself. A `TabPlayer` of a hidden player has no row for the other viewers, also with a
    `TabName`. `Unlisted<R>` hides only the
-   row, and `HiddenBody<R>` hides only the body.
+   row, and `HiddenEntity<R>` hides only the entity.
 9. **A plugin registers nothing.** The engine writes the hooks of these components. The hooks keep
    one private component of the engine on the player: for each reason its `TypeId` and two `fn`
    pointers that insert and remove the typed component. The set goes to the next dimension as a

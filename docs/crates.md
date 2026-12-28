@@ -298,7 +298,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### collision
 
-- `mcrs_minecraft_collision_query`: How a kernel reads the bodies of a world, and the queries and the move resolution over blocks and bodies
+- `mcrs_minecraft_collision_query`: How a kernel reads the entities of a world, and the queries and the move resolution over blocks and entities
 - `mcrs_minecraft_collision_shape`: Boxes, voxel shapes, colliders and the collision table of the block states
 - `mcrs_minecraft_collision_table`: Builds the collision table of the physics kernel from the block definitions and the block tags
 - `mcrs_minecraft_collision_world`: How a kernel reads the blocks of a world, and the queries that read only blocks
@@ -448,7 +448,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_access`: The ban list and the whitelist of the server, their files and the messages that edit and enforce them
 - `mcrs_minecraft_engine_block`: The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels
 - `mcrs_minecraft_engine_block_update`: The block set request, the voxel update and the block drops
-- `mcrs_minecraft_engine_body_query`: The query of the live bodies near an area: the players, the mobs and the bodies that block a placement, each with its current box
 - `mcrs_minecraft_engine_bridge`: The session side of the network edge: the bridge between the connections and the host, sessions, disconnects, dimension inputs and latency
 - `mcrs_minecraft_engine_bus`: The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time
 - `mcrs_minecraft_engine_cells`: The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the roster, join placement, the chunk write settings and the autosave cadence
@@ -466,7 +465,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_entity_data`: The kind of an entity type, the synced values of a still entity as Bevy components and the table that binds each value to its entry on the wire
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
-- `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the body requests, the step outcome, the movers of a tick, the bodies that left their row of the body grid and the sets of the motion pass
+- `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the step outcome, the hold and the id of an entity, the movers of a tick, the entities that left their row of the body grid and the sets of the motion pass
+- `mcrs_minecraft_engine_entity_query`: The query of the entities near an area: the players, the mobs and the entities that block a placement, each with its current box
 - `mcrs_minecraft_engine_entity_visual`: The Bevy side of the entity state that a viewer draws: the tick plugin and its systems, which stop the entities that no player rides while the world does not run (without the world tick plugin of a client, the world always runs), the ticking area, the host entity and the camera mode
 - `mcrs_minecraft_engine_generation`: The plugin point of a column generator: the column requests and answers of a dimension, its claim, the routing and the delivery systems, and the stored form of a generated column
 - `mcrs_minecraft_engine_host`: The server-wide state of the host: the coordinator plugin, world state, the birth clock, and the host plugins of the game pause, the world clock, the server state and the op list
@@ -488,7 +488,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_player`: The player plugin of a dimension world: movement, pose and the replication of a player
 - `mcrs_minecraft_engine_player_death`: The health state of the players of a dimension world: each player gets its health, hit record and defence when it spawns
 - `mcrs_minecraft_engine_player_flow`: How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries
-- `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state
+- `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the shape and the player file state
 - `mcrs_minecraft_engine_player_swing`: The swing of a player: the request, the cooldown and the plugin that applies it
 - `mcrs_minecraft_engine_registries`: The RegistryLoadPlugin: loads the registries and items from the pack files, bakes the collision tables, walks the app to playing, and copies all of them to each dimension world
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
@@ -542,6 +542,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_item_launch`: The launch of a vanilla item entity: how another crate asks for a dropped stack
 - `mcrs_minecraft_vanilla_light`: Vanilla light wired into the dimension worlds: the block light table, the light engine driver of each dimension and the light updates sent to the players
 - `mcrs_minecraft_vanilla_mob_ai`: The vanilla AI of passive mobs: float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the farm animals, the AI of each mob type with goals, and the plugin that adds it to each dimension
+- `mcrs_minecraft_vanilla_mob_loot`: Vanilla mob loot: a mob that dies rolls the loot table of its kind and drops the stacks
 - `mcrs_minecraft_vanilla_player_attack`: The melee attack of a player on an entity: the damage amount, the hit request from the attack packet and the knockback of the hit
 - `mcrs_minecraft_vanilla_respawn`: Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules
 - `mcrs_minecraft_vanilla_server_state`: The vanilla rules of the server-wide state: the rule advance_time, the count of the clear weather and the sprint report, and the commands time, gamerule, weather, tick and list
@@ -688,7 +689,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list, the enchanted stack builder and the recorded golden cases that the item stack tests and benches share, and the raw form of a text
 - `mcrs_minecraft_keys_generator`: Writes the registry key sources from the stored reports, the registry definitions and the shape file
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
-- `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches
+- `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed entities and the state of a recorded player tick for the physics tests and benches
 - `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
 - `mcrs_minecraft_protocol_translation_fixtures`: The translation of one protocol hop, level chunk included, that the tests of the hop crates share
 - `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share

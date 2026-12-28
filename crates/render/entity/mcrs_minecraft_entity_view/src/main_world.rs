@@ -18,7 +18,7 @@ use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, OnGround};
 use mcrs_minecraft_pose::Pose as DataPose;
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
 use mcrs_molang::{Value, string_hash};
@@ -574,7 +574,7 @@ pub(crate) fn write_layers(
             }
         }
         for row in &holds_properties {
-            let (entity, slot, _, _, properties, run, (_, _, age, ..)) = row;
+            let (entity, slot, _, _, properties, run, (_, _, _, age, ..)) = row;
             let read = assets.layer_properties(
                 slot.definition,
                 TickProperties {
@@ -611,7 +611,7 @@ type InputRows = (
 type InputChanged = Or<(
     Added<EntitySlot>,
     Changed<TickRun>,
-    Changed<Motion>,
+    Or<(Changed<Motion>, Changed<OnGround>)>,
     Changed<Age>,
     Changed<SyncedData>,
     Changed<Living>,

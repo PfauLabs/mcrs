@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::PushTargets;
@@ -112,7 +112,7 @@ fn staggered_push(of: &GridRow, other: &GridRow) -> Option<DVec3> {
     Some(if first { push } else { -push })
 }
 
-pub fn push_entity<B: BodyView>(
+pub fn push_entity<B: EntityColliders>(
     bodies: &B,
     of: &GridRow,
     rules: &PushRules,
@@ -181,7 +181,7 @@ pub fn push_entity<B: BodyView>(
     outcome
 }
 
-fn mutual_nearest<B: BodyView>(
+fn mutual_nearest<B: EntityColliders>(
     bodies: &B,
     of: &GridRow,
     other: &GridRow,

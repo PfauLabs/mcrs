@@ -4,6 +4,7 @@ use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_channel::PrepareJoin;
 use mcrs_minecraft_engine_damage::{DamageSet, RespawnRequest};
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_player_flow::InboundPlayerSpawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -27,6 +28,7 @@ pub(crate) struct RespawnPlugin {
 
 impl Plugin for RespawnPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         if self.residency == SpawnResidency::Resident {
             app.add_systems(
                 Update,

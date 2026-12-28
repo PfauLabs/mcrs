@@ -154,7 +154,7 @@ fn generate_mob(random: &mut XoroshiroRandom) -> MobInputs {
     let position = DVec3::new(0.5, y, 0.5);
     let mut mob = MobInputs::new(
         TestFixture::query_entity(position),
-        Aabb::of_body(position, width, height),
+        Aabb::of_entity(position, width, height),
         width,
         height,
     );

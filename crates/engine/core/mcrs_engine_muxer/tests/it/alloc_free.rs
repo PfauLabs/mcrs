@@ -24,7 +24,7 @@ impl ReplicationCodec for SilentCodec {
 
     fn apply(&mut self, _tick: u64, _delta: &TileDelta<()>) {}
 
-    fn start_body(&mut self, _subject: EntityId) {}
+    fn start_entity(&mut self, _subject: EntityId) {}
 
     fn write_news(&mut self, tick: u64, table: &mut CrowdTable) {
         for subject in (0..self.movers).map(EntityId) {

@@ -10,4 +10,6 @@ pub use relative_move::DimensionChange;
 pub use relative_move::RelativeRotation;
 pub use relative_move::relative_move;
 pub use teleport::Teleport;
+pub use teleport::Teleported;
 pub use teleport::apply_teleport;
+pub use teleport::teleported;

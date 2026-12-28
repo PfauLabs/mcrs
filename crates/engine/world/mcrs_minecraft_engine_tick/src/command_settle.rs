@@ -7,7 +7,6 @@ pub struct CommandSettle;
 pub enum SettleSet {
     Hits,
     Report,
-    Body,
     Player,
     Effects,
 }

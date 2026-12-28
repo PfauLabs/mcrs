@@ -1,3 +1,5 @@
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_resource_id::Id;
 use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -14,10 +16,9 @@ use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::Gait;
-use mcrs_minecraft_engine_entity_motion::Orientation;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
+use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
@@ -26,10 +27,10 @@ use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
-use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
-use mcrs_minecraft_engine_physics_fixtures::body_of;
+use mcrs_minecraft_engine_physics_fixtures::moving_state;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity::attribute_bases;
@@ -66,7 +67,7 @@ use crate::pig_mind::pig_mind;
 const PIGS: u32 = 2000;
 const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
-const CACTUS: u32 = 7;
+const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
 const HIT_TICK: u64 = 50;
 const SHORT_GOLDEN: u64 = 15_498_215_322_268_072_521;
 
@@ -192,11 +193,11 @@ impl Run {
             };
             let key = EntityUuid::from_u128(u128::from(index));
             let entity = world.spawn((Age::new(0), MotionId(EntityId(index)))).id();
-            spawn_server_body(
+            spawn_server_entity(
                 world.commands().entity(entity),
                 key,
                 EntityType::Pig,
-                mob_body(position),
+                mob_start(position),
             );
             world.commands().entity(entity).insert(pig_mob());
             spawn_pig_attributes(world.commands().entity(entity));
@@ -234,23 +235,33 @@ impl Run {
 
     fn mobs(&mut self) -> Vec<(EntityId, BodyState, OrientationState)> {
         let world = self.scene.app.world_mut();
-        let mut query =
-            world.query_filtered::<(&MotionId, &EntityUuid, &Body, &Orientation), With<Gait>>();
+        let mut query = world.query_filtered::<(&MotionId, &EntityUuid, Kinematics), With<Gait>>();
         let mut mobs: Vec<(EntityUuid, EntityId, BodyState, OrientationState)> = query
             .iter(world)
-            .map(|(id, key, body, orientation)| (*key, id.0, *body.state(), *orientation.state()))
+            .map(|(id, key, kinematics)| {
+                (
+                    *key,
+                    id.0,
+                    kinematics.state(),
+                    kinematics.orientation().expect("a mob turns"),
+                )
+            })
             .collect();
         mobs.sort_by_key(|(key, ..)| *key);
         mobs.into_iter()
-            .map(|(_, id, body, orientation)| (id, body, orientation))
+            .map(|(_, id, kinematics, orientation)| (id, kinematics, orientation))
             .collect()
     }
 
     fn hash(&mut self) -> u64 {
         let mut hasher = DefaultHasher::new();
-        for (id, body, orientation) in self.mobs() {
+        for (id, state, orientation) in self.mobs() {
             id.hash(&mut hasher);
-            body.position.to_array().map(f64::to_bits).hash(&mut hasher);
+            state
+                .position
+                .to_array()
+                .map(f64::to_bits)
+                .hash(&mut hasher);
             [
                 orientation.yaw,
                 orientation.pitch,
@@ -280,7 +291,7 @@ impl Run {
     fn positions(&mut self) -> Vec<DVec3> {
         self.mobs()
             .into_iter()
-            .map(|(_, body, _)| body.position)
+            .map(|(_, state, _)| state.position)
             .collect()
     }
 }
@@ -374,8 +385,8 @@ fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
     if held {
         world.entity_mut(pig).insert(MotionHold);
     }
-    let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
-    spawn_server_body(
+    let start = mob_start(DVec3::new(0.5, f64::from(FLOOR), 0.5));
+    spawn_server_entity(
         world.commands().entity(pig),
         EntityUuid::from_u128(1),
         EntityType::Pig,
@@ -547,7 +558,7 @@ impl Run {
                 panicking: world
                     .get::<MobGoals>(pig)
                     .is_some_and(|goals| goals.is_running(PANIC)),
-                position: body_of(world, pig).map_or(DVec3::ZERO, |body| body.position),
+                position: moving_state(world, pig).map_or(DVec3::ZERO, |state| state.position),
             })
             .collect()
     }

@@ -28,11 +28,11 @@ pub struct Unlisted<R: Default + Send + Sync + 'static>(pub R);
 #[component(
     immutable,
     storage = "SparseSet",
-    on_insert = record::<HiddenBody<R>>,
-    on_remove = record::<HiddenBody<R>>
+    on_insert = record::<HiddenEntity<R>>,
+    on_remove = record::<HiddenEntity<R>>
 )]
 #[require(HiddenBy)]
-pub struct HiddenBody<R: Default + Send + Sync + 'static>(pub R);
+pub struct HiddenEntity<R: Default + Send + Sync + 'static>(pub R);
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[component(
@@ -55,10 +55,10 @@ impl HiddenBy {
     }
 
     #[must_use]
-    pub fn hides_body(&self) -> bool {
+    pub fn hides_entity(&self) -> bool {
         self.0
             .iter()
-            .any(|entry| matches!(entry.scope, Scope::BodyAndRow | Scope::Body))
+            .any(|entry| matches!(entry.scope, Scope::EntityAndRow | Scope::Entity))
     }
 
     #[must_use]
@@ -154,15 +154,15 @@ impl Entry {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Scope {
-    BodyAndRow,
+    EntityAndRow,
     Row,
-    Body,
+    Entity,
     Seen,
 }
 
 impl Scope {
     fn hides_row(self) -> bool {
-        matches!(self, Self::BodyAndRow | Self::Row)
+        matches!(self, Self::EntityAndRow | Self::Row)
     }
 }
 
@@ -173,7 +173,7 @@ trait Mark: Component + Default {
 
 impl<R: Default + Send + Sync + 'static> Mark for Hidden<R> {
     type Reason = R;
-    const SCOPE: Scope = Scope::BodyAndRow;
+    const SCOPE: Scope = Scope::EntityAndRow;
 }
 
 impl<R: Default + Send + Sync + 'static> Mark for Unlisted<R> {
@@ -181,9 +181,9 @@ impl<R: Default + Send + Sync + 'static> Mark for Unlisted<R> {
     const SCOPE: Scope = Scope::Row;
 }
 
-impl<R: Default + Send + Sync + 'static> Mark for HiddenBody<R> {
+impl<R: Default + Send + Sync + 'static> Mark for HiddenEntity<R> {
     type Reason = R;
-    const SCOPE: Scope = Scope::Body;
+    const SCOPE: Scope = Scope::Entity;
 }
 
 impl<R: Default + Send + Sync + 'static> Mark for Sees<R> {
@@ -224,7 +224,7 @@ mod tests {
 
     fn hides(world: &World, player: bevy_ecs::entity::Entity) -> (bool, bool) {
         let reasons = world.get::<HiddenBy>(player).unwrap();
-        (reasons.hides_body(), reasons.hides_row())
+        (reasons.hides_entity(), reasons.hides_row())
     }
 
     #[test]
@@ -240,10 +240,10 @@ mod tests {
         assert_eq!(hides(&world, player), (false, true));
         world
             .entity_mut(player)
-            .insert(HiddenBody(Crowd))
+            .insert(HiddenEntity(Crowd))
             .remove::<Unlisted<Vanish>>();
         assert_eq!(hides(&world, player), (true, false));
-        world.entity_mut(player).remove::<HiddenBody<Crowd>>();
+        world.entity_mut(player).remove::<HiddenEntity<Crowd>>();
         assert_eq!(hides(&world, player), (false, false));
     }
 }

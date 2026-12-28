@@ -13,13 +13,12 @@ use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_damage::{Dying, PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{GameRules, InDimension};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{FallDistance, Transform};
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{
-    ClientLevel, ClientOnGround, LastMove, PlayerBody, PlayerFileState, PlayerSprinting,
-    UnloadedClient,
+    ClientLevel, LastMove, PlayerShape, PlayerSprinting, UnloadedClient,
 };
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -31,6 +30,7 @@ use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAttack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
@@ -59,7 +59,7 @@ type Attackers<'w, 's> = Query<
         &'static Attributes,
         &'static mut AttackCounter,
         &'static Transform,
-        PlayerBody,
+        PlayerShape,
         Ref<'static, PlayerSprinting>,
         Motion,
         HeldStack,
@@ -70,19 +70,16 @@ type Attackers<'w, 's> = Query<
 
 #[derive(QueryData)]
 pub(crate) struct Motion {
-    on_ground: &'static ClientOnGround,
+    on_ground: &'static OnGround,
     last_move: &'static LastMove,
-    file_state: Option<&'static PlayerFileState>,
+    fall_distance: &'static FallDistance,
     dimension: &'static InDimension,
     effects: Option<&'static ActiveEffects>,
 }
 
 impl MotionItem<'_, '_> {
     fn falls(&self) -> bool {
-        !self.on_ground.0
-            && self
-                .file_state
-                .is_some_and(|state| state.fall_distance > 0.0)
+        !self.on_ground.0 && self.fall_distance.0 > 0.0
     }
 
     fn allows_critical(&self, surroundings: &Surroundings, position: DVec3, bounds: Aabb) -> bool {
@@ -189,7 +186,7 @@ pub(crate) fn on_attack(
     targets: Targets,
     stacks: Option<Stacks>,
     surroundings: Surroundings,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     registries: Option<Res<CurrentRegistries>>,
     clock: Res<BirthClock>,
     mut pending: ResMut<PendingHits>,
@@ -210,7 +207,7 @@ pub(crate) fn on_attack(
         attributes,
         mut counter,
         transform,
-        body,
+        shape,
         sprinting,
         motion,
         held,
@@ -225,7 +222,7 @@ pub(crate) fn on_attack(
     }
     let attributes = attributes.instances();
     let at = transform.translation;
-    let eye = body.dimensions().eye(at);
+    let eye = shape.dimensions().eye(at);
     if !reaches(attributes, eye, &target) || held.is_piercing(stacks.as_ref()) {
         return;
     }
@@ -240,9 +237,7 @@ pub(crate) fn on_attack(
     let now = clock.0;
     let previous = *counter;
     counter.set_if_neq(AttackCounter { reset_at: now });
-    let pvp = rules
-        .as_deref()
-        .is_none_or(|rules| rules.is_on(GameRule::Pvp));
+    let pvp = rules.is_on(GameRule::Pvp);
     if target.kind == EntityType::Player && !pvp {
         return;
     }
@@ -258,7 +253,7 @@ pub(crate) fn on_attack(
         sprinting.is_sprinting(),
         &motion,
         attributes,
-        || target.living && motion.allows_critical(&surroundings, at, body.bounds(at)),
+        || target.living && motion.allows_critical(&surroundings, at, shape.bounds(at)),
         || is_sword(registries, held.kind(stacks.as_ref())),
     );
     let primary = pending.push(

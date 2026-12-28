@@ -7,7 +7,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
-use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_body};
+use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_entity};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::BirthSequences;
@@ -81,5 +81,5 @@ fn begin(
             },
         },
     ));
-    spawn_server_body(fall, key, EntityType::FallingBlock, BodyStart::new(body));
+    spawn_server_entity(fall, key, EntityType::FallingBlock, BodyStart::new(body));
 }

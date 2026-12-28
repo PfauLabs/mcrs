@@ -2,6 +2,7 @@ mod appearance;
 mod assign_ids;
 mod departures;
 mod entity_motion_replication_plugin;
+mod list_movers;
 mod mob_news;
 mod network_ids;
 mod publish_entity_data;

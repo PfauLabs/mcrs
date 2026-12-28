@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_entity_data::{
     InterpolationStart, ItemDisplayContext, ItemRotation, NameVisible, NoBasePlate, RightArmPose,
     ShowArms, ShownBlock, ShownItem, TextShadow, Translation,
 };
-use mcrs_minecraft_engine_entity_motion::still_body;
+use mcrs_minecraft_engine_entity_motion::still_entity;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -137,7 +137,7 @@ fn spawn_holograms(
     commands.spawn((
         Hologram,
         TextDisplay,
-        still_body(uuid(), place(0.0, 2.5, 5.0), facing_player),
+        still_entity(uuid(), place(0.0, 2.5, 5.0), facing_player),
         Age::default(),
         DisplayText("Hologram".into_text()),
         Billboard::Center,
@@ -152,7 +152,7 @@ fn spawn_holograms(
     commands.spawn((
         Hologram,
         BlockDisplay,
-        still_body(uuid(), place(-1.5, 1.0, 5.0), OrientationState::default()),
+        still_entity(uuid(), place(-1.5, 1.0, 5.0), OrientationState::default()),
         Age::default(),
         ShownBlock(grass),
         DisplayScale(Vec3::splat(0.5)),
@@ -172,7 +172,7 @@ fn spawn_holograms(
     commands.spawn((
         Hologram,
         ItemDisplay,
-        still_body(uuid(), place(1.5, 1.0, 5.0), OrientationState::default()),
+        still_entity(uuid(), place(1.5, 1.0, 5.0), OrientationState::default()),
         ShownItem(diamond.clone()),
         ItemDisplayContext::Ground,
     ));
@@ -181,7 +181,7 @@ fn spawn_holograms(
     commands.spawn((
         Hologram,
         ItemFrame,
-        still_body(
+        still_entity(
             uuid(),
             place(0.0, 0.0, 3.0).floor(),
             OrientationState::default(),
@@ -194,7 +194,7 @@ fn spawn_holograms(
     commands.spawn((
         Hologram,
         ArmorStand,
-        still_body(uuid(), place(3.0, 0.0, 5.0), facing_player),
+        still_entity(uuid(), place(3.0, 0.0, 5.0), facing_player),
         ShowArms(true),
         NoBasePlate(true),
         RightArmPose(Vec3::new(-110.0, 0.0, 0.0)),
@@ -206,7 +206,7 @@ fn spawn_holograms(
     commands.spawn((
         Hologram,
         Pig,
-        still_body(uuid(), place(-3.0, 0.0, 5.0), facing_player),
+        still_entity(uuid(), place(-3.0, 0.0, 5.0), facing_player),
         CustomName(Some("Statue".into_text())),
         NameVisible(true),
         FrozenTicks(140),
@@ -215,7 +215,7 @@ fn spawn_holograms(
     commands.spawn((
         Hologram,
         Interaction,
-        still_body(uuid(), place(0.0, 0.0, 5.0), OrientationState::default()),
+        still_entity(uuid(), place(0.0, 0.0, 5.0), OrientationState::default()),
         InteractionWidth(1.0),
         InteractionHeight(2.5),
     ));

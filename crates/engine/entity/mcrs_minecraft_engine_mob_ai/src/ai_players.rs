@@ -4,7 +4,7 @@ use bevy_ecs::system::Query;
 use glam::DVec3;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_player_state::ShiftKey;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
@@ -29,7 +29,7 @@ type PlayerData = (
     &'static Transform,
     Option<&'static PlayerGameMode>,
     Option<&'static Health>,
-    PlayerBody,
+    PlayerShape,
     Option<&'static ShiftKey>,
     Option<&'static ActiveEffects>,
     Option<&'static Slots>,
@@ -57,13 +57,13 @@ impl PlayerRows for AiPlayers<'_, '_, '_> {
 }
 
 pub(crate) fn player_row(
-    (owner, uuid, transform, mode, health, body, shift, effects, slots): PlayerItem<'_>,
+    (owner, uuid, transform, mode, health, shape, shift, effects, slots): PlayerItem<'_>,
 ) -> PlayerRow {
     PlayerRow {
         player: EntityId(player_network_id(owner.0).cast_unsigned()),
         key: *uuid,
         position: transform.translation,
-        eye_height: body.dimensions().eye_height,
+        eye_height: shape.dimensions().eye_height,
         flags: candidate_flags(mode, player_alive(health)),
         visibility: visibility(shift.is_some_and(|shift| shift.0), effects, slots),
         vehicle: None,

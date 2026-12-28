@@ -13,7 +13,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_player::{
-    LocalMotion, LocalPlayerBody, LocalPlayerTick, PreviousPosition, Sprint, local_dimensions,
+    LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition, Sprint, local_dimensions,
 };
 use mcrs_minecraft_client_session::{
     ChunkCacheRadius, LocalPlayer, RequestedViewDistance, look_direction,
@@ -210,8 +210,8 @@ fn field_of_view(
 }
 
 #[must_use]
-fn death_time(body: &Query<(&Living, &SyncedData), With<LocalPlayerBody>>) -> Option<u32> {
-    let (living, data) = body.single().ok()?;
+fn death_time(avatar: &Query<(&Living, &SyncedData), With<LocalPlayerAvatar>>) -> Option<u32> {
+    let (living, data) = avatar.single().ok()?;
     data.is_dying().then_some(living.death_time)
 }
 
@@ -364,7 +364,7 @@ fn place_camera(
         With<LocalPlayer>,
     >,
     third_person: ThirdPerson,
-    body: Query<(&Living, &SyncedData), With<LocalPlayerBody>>,
+    avatar: Query<(&Living, &SyncedData), With<LocalPlayerAvatar>>,
     camera: Single<
         (
             &mut CameraFilters,
@@ -376,7 +376,7 @@ fn place_camera(
     >,
     origin: Option<ResMut<CameraOrigin>>,
 ) {
-    let (current, previous, motion, speeds, &sprint, attributes, mut body_transform) =
+    let (current, previous, motion, speeds, &sprint, attributes, mut player_transform) =
         player.into_inner();
     let (mut filters, mut camera, mut projection, &previous_medium) = camera.into_inner();
     let flight = Motion {
@@ -395,7 +395,7 @@ fn place_camera(
         *options,
         filters.zoom,
         partial_tick,
-        death_time(&body),
+        death_time(&avatar),
         previous_medium,
     );
     let mode = third_person.mode();
@@ -423,7 +423,7 @@ fn place_camera(
         ..Transform::IDENTITY
     };
     camera.set_if_neq(placed);
-    body_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
+    player_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
     if let Some(mut origin) = origin {
         origin.set_if_neq(CameraOrigin::of(position));
     }

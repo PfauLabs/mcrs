@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::ConnectionEnded;
-use mcrs_minecraft_client_player::LocalPlayerBody;
+use mcrs_minecraft_client_player::LocalPlayerAvatar;
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -99,7 +99,7 @@ fn on_player_info_remove(
 type Dressed = Or<(
     Without<HostEntity>,
     With<InventoryFigure>,
-    With<LocalPlayerBody>,
+    With<LocalPlayerAvatar>,
 )>;
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]

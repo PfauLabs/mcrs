@@ -2,7 +2,7 @@ use crate::fall_limit::SAFE_FALL;
 use crate::region_world::RegionWorld;
 use crate::{MobFlags, PathInputs, PathQueries, SearchRegion, SearchScratch, SectionCache};
 use glam::DVec3;
-use mcrs_minecraft_collision_query::{NoBodies, Tables, View};
+use mcrs_minecraft_collision_query::{NoEntities, Tables, View};
 use mcrs_minecraft_collision_shape::{Aabb, BlockFlags, PathType, Shape, StateCollision};
 use mcrs_minecraft_collision_world::{CollisionWorld, QueryEntity};
 use mcrs_minecraft_path::NodeId;
@@ -418,7 +418,7 @@ impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
             sections: &self.sections,
         };
         let hit = mcrs_minecraft_collision_query::intersects(
-            View::new(&world, &NoBodies, self.tables),
+            View::new(&world, &NoEntities, self.tables),
             &self.mob.entity,
             bounds,
             &mut entities,

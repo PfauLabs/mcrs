@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_block::reach;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -27,7 +27,7 @@ use crate::pick_components::{DataCopy, PickNames, needs_block_entity};
 
 type PickerItem<'a> = (
     &'a PlayerGameMode,
-    PlayerBody,
+    PlayerShape,
     &'a InDimension,
     &'a Transform,
 );
@@ -51,14 +51,14 @@ pub(crate) fn pick_block(
     };
     let table = table.get_or_insert_with(|| BlockPickItems::new(&blocks, &items));
     let request = requested.event();
-    let Ok((mode, body, dimension, transform)) = pickers.get(request.player) else {
+    let Ok((mode, shape, dimension, transform)) = pickers.get(request.player) else {
         return;
     };
     if mode.0 == GameMode::Spectator {
         return;
     }
-    let eye = body.dimensions().eye(transform.translation);
-    if !reach(body.attributes.map(Attributes::instances))
+    let eye = shape.dimensions().eye(transform.translation);
+    if !reach(shape.attributes.map(Attributes::instances))
         .is_some_and(|limit| in_reach(eye, request.pos, limit))
     {
         return;

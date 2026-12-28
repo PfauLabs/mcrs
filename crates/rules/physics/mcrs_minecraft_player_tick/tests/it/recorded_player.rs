@@ -3,7 +3,7 @@ use std::fs;
 use glam::DVec3;
 use mcrs_minecraft_client_ticks::Event;
 use mcrs_minecraft_client_ticks::Recording;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
@@ -123,7 +123,7 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
         }
         let view = View {
             world: &world,
-            bodies: &NoBodies,
+            colliders: &NoEntities,
             tables: &tables,
         };
         let start = state;

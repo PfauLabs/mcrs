@@ -12,7 +12,6 @@ use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, MobSpawned, SpawnSetup};
 use mcrs_minecraft_engine_mob_ai::{MindCommandsExt, MobGoalAppExt};
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -150,10 +149,10 @@ fn give_roles(
 
 fn follow_player(
     players: Query<(&Transform, &EntityUuid), With<Player>>,
-    mut pets: Query<(&mut Pet, &Body, &mut MobGoals, &mut Navigation)>,
+    mut pets: Query<(&mut Pet, &Transform, &mut MobGoals, &mut Navigation)>,
 ) {
-    for (mut pet, body, mut goals, mut navigation) in &mut pets {
-        let position = body.state().position;
+    for (mut pet, transform, mut goals, mut navigation) in &mut pets {
+        let position = transform.translation;
         let far = players
             .iter()
             .map(|(at, &uuid)| (at.translation.distance(position), uuid))
