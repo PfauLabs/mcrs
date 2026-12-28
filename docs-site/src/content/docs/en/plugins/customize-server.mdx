@@ -13,7 +13,7 @@ sources:
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
-  - crates/engine/host/mcrs_minecraft_engine_server/src/require.rs
+  - crates/engine/world/mcrs_minecraft_engine_dimension/src/refuse_start.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_thread.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs
   - crates/app/client/mcrs_minecraft_client_local_server/src/local_server.rs
@@ -69,7 +69,7 @@ In Paper you start from a finished server and add plugins. In mcrs you start fro
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl PluginGroup for MinecraftServerPlugins" title="The members of the group" />
 
-You can disable or replace each member without editing the server crate. A member that needs another one names the missing plugin and stops the start: some members panic when the group builds, the others write an error to the log and end the server before a world opens. You get the error at start, so you do not have to trace a missing resource at the first tick.
+You can disable or replace each member without editing the server crate. A member that needs another one names the missing plugin in an error of the log and ends the server before a world opens. You get the error at start, so you do not have to trace a missing resource at the first tick.
 
 The vanilla gameplay lives in plugins above the engine. Each of them is removable on its own, and most of them reach every dimension world through `add_dimension_plugin`.[^282]
 
