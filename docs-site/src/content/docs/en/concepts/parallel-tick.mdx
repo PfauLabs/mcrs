@@ -70,7 +70,7 @@ One system can still have many entities to process. The motion pass splits its B
 2. `MotionStep` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the blocks without changing them, and writes its own motion components.
 3. The pass collects movers and expiries. Later systems consume these results and the crowd damage candidates of the push; this damage applies after the pass.
 
-The push system only reads positions, and it finishes before the pass moves anything. So all entities read the same positions from the start of the step. The design note calls this Jacobi. No copy of the positions is made. To find entities near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position. Tiles group replication interest and wake resting entities near a changed block.
+The push system only reads positions, and it finishes before the pass moves anything. So all entities read the same positions from the start of the step. The design note calls this Jacobi. No copy of the positions is made. To find entities near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position. Tiles group replication interest. A changed block wakes the resting entities in the sections near it.
 
 The cost of a search grows with the number of entities in the sections that it visits, not with the number of entities that are close. In one measurement on 16 threads, a tick with 1000 mobs in one section took 0.72 ms. The earlier design with a separate grid took 0.30 ms.
 

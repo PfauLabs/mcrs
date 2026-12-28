@@ -537,8 +537,7 @@ is `#![no_std]` with `alloc`. Its dependencies are `bevy_ecs`, `glam`, `collisio
   `MotionEffects`. A set is a name that crates order against. It lives in the lowest crate that
   its users share. The pass plugin still configures the order of the sets.
 - `Movers` is the sorted list of the entities that moved in the tick. It has the reader
-  `entities` and the writer `replace`, as `StirredTiles` has. `replace` keeps the order
-  invariant. The queues of the worker threads are a crate-private resource of the pass. The
+  `entities` and the writer `replace`. `replace` keeps the order invariant. The queues of the worker threads are a crate-private resource of the pass. The
   system drains each queue in place, so a queue keeps its capacity.
 - `GridSlot` loses its remove hook, because the hook writes `Regrids`. The pass plugin adds an
   observer of the removal of `GridSlot` with the same effect. The observer lives in
