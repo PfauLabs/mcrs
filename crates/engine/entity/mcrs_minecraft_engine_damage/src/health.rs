@@ -12,6 +12,7 @@ use mcrs_minecraft_damage::{
 use mcrs_minecraft_engine_entity::Player;
 
 use crate::DamageRequest;
+use crate::shown_health::ShownHealth;
 
 #[derive(Component, Debug, PartialEq)]
 #[require(
@@ -196,6 +197,7 @@ pub(crate) struct HealthParts {
     record: &'static mut HitRecord,
     pub(crate) dying: Option<&'static Dying>,
     pub(crate) player: Option<&'static Player>,
+    pub(crate) shown: Option<&'static ShownHealth>,
 }
 
 #[derive(Clone, Copy)]

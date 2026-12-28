@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::HealthRequest;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -63,6 +64,7 @@ pub(crate) fn on_set_entity_data(
     connections: Query<&JoinedGame>,
     mut player: Query<(Entity, &mut HealthPackets), With<LocalPlayer>>,
     mut requests: MessageWriter<HealthRequest>,
+    mut commands: Commands,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -85,7 +87,7 @@ pub(crate) fn on_set_entity_data(
         requests.write(HealthRequest::set_absorption(entity, absorption));
     }
     if let Some(ticks) = last_entry(entries, AIR_SUPPLY, air_ticks) {
-        requests.write(HealthRequest::set_air(entity, ticks));
+        commands.entity(entity).insert(Air::new(ticks));
     }
 }
 
@@ -148,6 +150,7 @@ pub(crate) fn on_local_player_spawned(
     event: On<LocalPlayerSpawned>,
     mut player: Query<(&mut FoodLevel, &mut HealthPackets)>,
     mut requests: MessageWriter<HealthRequest>,
+    mut commands: Commands,
 ) {
     let Ok((mut food_level, mut packets)) = player.get_mut(event.entity) else {
         return;
@@ -158,5 +161,6 @@ pub(crate) fn on_local_player_spawned(
         requests.write(HealthRequest::set_damage_cooldown(event.entity, 0));
     } else {
         new_local_player(event.entity, food_level, packets, &mut requests);
+        commands.entity(event.entity).insert(Air::default());
     }
 }

@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_replication::{
-    PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose, ReplicationData,
+    EntryBytes, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose, ReplicationData,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_wire::Decode;
@@ -52,6 +52,7 @@ fn spawn(raw: u32, spawn_profile: Option<PlayerProfile>) -> SubjectEvent<Replica
                 spawn_profile,
                 attributes: Vec::new(),
                 entries: PlayerEntries::default(),
+                held: EntryBytes::default(),
             })
             .into(),
         ),

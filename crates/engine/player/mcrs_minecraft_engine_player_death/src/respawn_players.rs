@@ -2,7 +2,7 @@ use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut, Ref};
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query, Res};
-use mcrs_minecraft_damage::max_health;
+use mcrs_minecraft_damage::{Air, max_health};
 use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
@@ -34,8 +34,9 @@ type RespawnedPlayer<'a> = (
     &'a Attributes,
     Option<&'a mut UnloadedClient>,
     Option<Ref<'a, PlayerSprinting>>,
-    Option<&'a mut ShiftKey>,
+    Option<&'a ShiftKey>,
     Option<&'a Dying>,
+    Option<&'a Air>,
 );
 
 pub(crate) fn respawn_players(
@@ -65,6 +66,7 @@ pub(crate) fn respawn_players(
             sprinting,
             shift,
             dying,
+            air,
         )) = players.get_mut(player)
         else {
             continue;
@@ -99,8 +101,11 @@ pub(crate) fn respawn_players(
         if let Some(sprinting) = sprinting.filter(|sprinting| sprinting.is_sprinting()) {
             placements.write(PlayerRequest::stop_sprint(player, sprinting.last_changed()));
         }
-        if let Some(mut shift) = shift {
-            shift.set_if_neq(ShiftKey(false));
+        if air.is_some_and(|air| *air != Air::default()) {
+            commands.entity(player).insert(Air::default());
+        }
+        if shift.is_some_and(|shift| shift.0) {
+            commands.entity(player).insert(ShiftKey(false));
         }
         match unloaded {
             Some(mut unloaded) => {

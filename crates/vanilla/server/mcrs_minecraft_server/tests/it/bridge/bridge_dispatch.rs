@@ -64,7 +64,7 @@ use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_replication::{
-    AttributeState, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
+    AttributeState, EntryBytes, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_resource_id::Id;
@@ -1539,6 +1539,7 @@ fn spawn_at(x: f64) -> PlayerSpawn {
         spawn_profile: None,
         attributes: Vec::new(),
         entries: PlayerEntries::default(),
+        held: EntryBytes::default(),
     }
 }
 

@@ -1,8 +1,7 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{QueryData, With, Without};
-use bevy_ecs::system::{Populated, Res, ResMut};
+use bevy_ecs::system::{Commands, Populated, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::eyes_in_water;
@@ -28,7 +27,6 @@ use crate::drowning_types::DrowningTypes;
 const DROWN_DAMAGE: f32 = 2.0;
 
 #[derive(QueryData)]
-#[query_data(mutable)]
 pub(crate) struct Breather {
     entity: Entity,
     uuid: &'static EntityUuid,
@@ -38,7 +36,7 @@ pub(crate) struct Breather {
     mode: &'static PlayerGameMode,
     attributes: Option<&'static Attributes>,
     effects: Option<&'static ActiveEffects>,
-    air: &'static mut Air,
+    air: &'static Air,
 }
 
 impl BreatherItem<'_, '_> {
@@ -64,15 +62,16 @@ impl BreatherItem<'_, '_> {
 }
 
 pub(crate) fn tick_player_air(
-    mut players: Populated<Breather, (With<Player>, Without<Dying>)>,
+    players: Populated<Breather, (With<Player>, Without<Dying>)>,
     world: WorldView,
     blocks: Res<Blocks>,
     clock: Res<BirthClock>,
     types: Res<DrowningTypes>,
     mut pending: ResMut<PendingHits>,
     mut signals: MessageWriter<PlayerSignal>,
+    mut commands: Commands,
 ) {
-    for mut player in &mut players {
+    for player in &players {
         let under_water = player.lungs(types.player_breathes_water).under_water();
         let breath = if under_water == Breath::Refill || !player.submerged(&blocks, &world) {
             Breath::Refill
@@ -85,7 +84,9 @@ pub(crate) fn tick_player_air(
             .unwrap_or(0.0);
         let mut air = *player.air;
         let step = air.breathe(breath, oxygen_bonus, player.uuid, clock.0);
-        player.air.set_if_neq(air);
+        if air != *player.air {
+            commands.entity(player.entity).insert(air);
+        }
         if step == AirStep::Breathes {
             continue;
         }

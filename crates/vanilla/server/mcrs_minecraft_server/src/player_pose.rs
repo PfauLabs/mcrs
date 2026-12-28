@@ -1,7 +1,7 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{DetectChangesMut, Local, Query, Res, Single, With};
+use bevy_ecs::prelude::{Local, ParallelCommands, Query, Res, Single, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_utils::Parallel;
@@ -43,19 +43,21 @@ fn select_player_poses(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     tables: Res<Baked<Tables>>,
-    mut players: Query<
+    players: Query<
         (
+            Entity,
             &Transform,
             &ShiftKey,
             &PlayerFlying,
             &PlayerGameMode,
             Option<&Attributes>,
             Option<&MoveRules>,
-            &mut Pose,
+            &Pose,
         ),
         With<Player>,
     >,
     scratches: Local<Parallel<Scratch>>,
+    commands: ParallelCommands,
 ) {
     let Some(blocks) = world.get(*dimension) else {
         return;
@@ -70,22 +72,23 @@ fn select_player_poses(
         .batches_per_thread(BATCHES_PER_THREAD)
         .min_batch_size(MIN_PLAYERS_PER_BATCH);
     players
-        .par_iter_mut()
+        .par_iter()
         .batching_strategy(batching)
         .for_each_init(
             || scratches.borrow_local_mut(),
             |scratch,
              (
+                player,
                 transform,
                 &ShiftKey(shift),
                 &PlayerFlying(flight),
                 mode,
                 attributes,
                 rules,
-                mut pose,
+                &pose,
             )| {
                 let inputs = PoseInputs {
-                    current: *pose,
+                    current: pose,
                     entity: QueryEntity {
                         key: EntityUuid::default(),
                         position: transform.translation,
@@ -108,7 +111,11 @@ fn select_player_poses(
                     Some(forced) => forced,
                     None => select_pose(view, &inputs, scratch),
                 };
-                pose.set_if_neq(selected);
+                if selected != pose {
+                    commands.command_scope(|mut commands| {
+                        commands.entity(player).insert(selected);
+                    });
+                }
             },
         );
 }

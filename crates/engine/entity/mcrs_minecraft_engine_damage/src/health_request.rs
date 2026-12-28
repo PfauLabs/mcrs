@@ -5,7 +5,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{
-    Air, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
+    HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
 };
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
@@ -13,6 +13,7 @@ use mcrs_minecraft_entity_key::RequestRun;
 
 use crate::health::{Dying, Health, HealthParts, HealthSnapshot, HurtTimers, follow_health};
 use crate::health::{TimerList, TimerWork, stated_amount};
+use crate::shown_health::{ShownHealth, show_health};
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct HealthRequest {
@@ -59,14 +60,6 @@ impl HealthRequest {
     }
 
     #[must_use]
-    pub const fn set_air(target: Entity, ticks: i16) -> Self {
-        Self {
-            target,
-            write: HealthWrite::SetAir { ticks },
-        }
-    }
-
-    #[must_use]
     pub const fn reset(target: Entity, max_health: f32) -> Self {
         Self {
             target,
@@ -82,20 +75,17 @@ pub enum HealthWrite {
     Received { health: f32 },
     SetDamageCooldown { ticks: u8 },
     SetAbsorption { absorption: f32 },
-    SetAir { ticks: i16 },
 }
-
-type Targets<'w, 's> = Query<'w, 's, (HealthParts, Option<&'static mut Air>)>;
 
 pub(crate) fn apply_health_requests(
     mut messages: ResMut<Messages<HealthRequest>>,
     mut run: Local<RequestRun<HealthRequest>>,
-    mut targets: Targets,
+    mut targets: Query<HealthParts>,
     mut work: ResMut<TimerWork>,
     mut commands: Commands,
 ) {
     for (target, group) in run.groups(messages.drain(), |request| request.target) {
-        let Ok((mut parts, mut air)) = targets.get_mut(target) else {
+        let Ok(mut parts) = targets.get_mut(target) else {
             continue;
         };
         let mut next = parts.load();
@@ -107,9 +97,6 @@ pub(crate) fn apply_health_requests(
                         continue;
                     };
                     reset = true;
-                    if let Some(air) = &mut air {
-                        air.set_if_neq(Air::default());
-                    }
                     next = HealthSnapshot {
                         health: HealthState::new(max_health),
                         timers: HurtTimersState::default(),
@@ -132,11 +119,6 @@ pub(crate) fn apply_health_requests(
                     next.health.absorption =
                         stated_amount(absorption).unwrap_or(next.health.absorption);
                 }
-                HealthWrite::SetAir { ticks } => {
-                    if let Some(air) = &mut air {
-                        air.set_if_neq(Air::new(ticks));
-                    }
-                }
             }
         }
         parts.store(&next);
@@ -149,6 +131,7 @@ pub(crate) fn apply_health_requests(
             &next.timers,
             parts.dying.filter(|_| !reset || next.health.has_health()),
         );
+        show_health(commands.reborrow(), target, parts.shown, &next.health);
     }
 }
 
@@ -164,6 +147,7 @@ type ClampTargets<'w, 's> = Query<
         &'static Attributes,
         Option<&'static Dying>,
         Option<&'static Player>,
+        Option<&'static ShownHealth>,
     ),
 >;
 
@@ -178,7 +162,8 @@ pub(crate) fn clamp_health(
         if change.attribute != Attribute::MaxHealth {
             continue;
         }
-        let Ok((mut health, timers, attributes, dying, player)) = targets.get_mut(change.target)
+        let Ok((mut health, timers, attributes, dying, player, shown)) =
+            targets.get_mut(change.target)
         else {
             continue;
         };
@@ -199,6 +184,7 @@ pub(crate) fn clamp_health(
                 timers.state(),
                 dying,
             );
+            show_health(commands.reborrow(), change.target, shown, &next);
         }
     }
 }

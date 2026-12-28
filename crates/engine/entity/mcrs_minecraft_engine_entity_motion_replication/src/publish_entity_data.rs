@@ -1,4 +1,4 @@
-use bevy_ecs::query::{Or, QueryBuilder, QueryData, With};
+use bevy_ecs::query::{Or, With};
 use bevy_ecs::system::{Local, Query, Res, ResMut};
 use bevy_ecs::world::FilteredEntityRef;
 use mcrs_engine_tile_delta::EntityEvent;
@@ -16,22 +16,6 @@ use crate::assign_ids::Assigned;
 use crate::mob_news::MobNews;
 
 type CanCarryEntries = Or<(With<Still>, With<Mob>)>;
-
-pub(crate) fn read_entry_components<D: QueryData>(
-    builder: &mut QueryBuilder<'_, D, CanCarryEntries>,
-) {
-    let components: Vec<_> = builder
-        .world()
-        .get_resource::<EntryTable>()
-        .into_iter()
-        .flat_map(EntryTable::components)
-        .collect();
-    builder.optional(|builder| {
-        for component in components {
-            builder.ref_id(component);
-        }
-    });
-}
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn ids_assigned(assigned: Res<Assigned>) -> bool {
@@ -81,7 +65,9 @@ pub(crate) fn publish_entity_data(
         let Some(tile) = published.tile() else {
             return;
         };
-        let entries = table.changed_entries(entity_type, &entity, changes, &names, &mut scratch);
+        let entries: Vec<_> = table
+            .changed_entries(entity_type, &entity, changes, &names, &mut scratch)
+            .collect();
         if !entries.is_empty() {
             events.push(
                 tile,

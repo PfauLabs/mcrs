@@ -33,6 +33,7 @@ use crate::bake_damage_types::{ImmunityTable, switched_off};
 use crate::health::{HealthParts, HealthSnapshot, follow_health, note_attacker};
 use crate::health::{TimerList, TimerWork};
 use crate::pending_hits::CommandHits;
+use crate::shown_health::show_health;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct HitOrder {
@@ -254,6 +255,12 @@ impl HitApply<'_, '_> {
                 &next_health,
                 &next_timers,
                 parts.dying,
+            );
+            show_health(
+                commands.reborrow(),
+                request.target.entity,
+                parts.shown,
+                &next_health,
             );
             let source = request.hit.source;
             damaged.write(Damaged {

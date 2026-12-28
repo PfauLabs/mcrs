@@ -1,5 +1,6 @@
 use crate::despawn_inbound_player::despawn_inbound_player;
 use crate::pose_systems::PoseSystems;
+use crate::publish_player_data::{ShownPose, publish_player_data};
 use crate::publish_player_entries::{
     EntrySourceChanged, PublishPlayerEntries, publish_player_entries,
 };
@@ -10,12 +11,17 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
-use bevy_ecs::system::{Commands, Deferred, Local, Res};
+use bevy_ecs::system::{
+    Commands, Deferred, Local, ParamBuilder, QueryParamBuilder, Res, SystemParamBuilder,
+};
 use bevy_ecs::world::CommandQueue;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity_data::{
+    EntityDataAppExt, player_entries_changed, read_entry_components,
+};
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_player_flow::{
@@ -30,8 +36,10 @@ use mcrs_minecraft_engine_shared::{
     DimInboxDrain, InboundPlayerDespawn, InboundPlayerPacket, PlayerEnteredWorld,
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 
 pub struct DimPlayerPlugin;
 
@@ -72,6 +80,25 @@ impl Plugin for DimPlayerPlugin {
         app.configure_sets(
             FixedPostUpdate,
             PlayerMotionSet::Teleport.before(VoxelUpdateSet::NetworkSync),
+        );
+        app.entity_data(&[EntityType::Player])
+            .entry::<ShownPose>(POSE);
+        app.add_systems(
+            FixedUpdate,
+            (
+                QueryParamBuilder::new(read_entry_components),
+                ParamBuilder,
+                ParamBuilder,
+                ParamBuilder,
+                ParamBuilder,
+                ParamBuilder,
+                ParamBuilder,
+                ParamBuilder,
+                ParamBuilder,
+            )
+                .build_system(publish_player_data)
+                .run_if(player_entries_changed.or_else(on_message::<PlayerEnteredWorld>))
+                .in_set(PublishPlayerEntries),
         );
         app.add_systems(
             FixedUpdate,

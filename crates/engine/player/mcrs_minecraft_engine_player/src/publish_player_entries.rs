@@ -36,7 +36,7 @@ pub(crate) struct EntrySources {
     sprinting: Ref<'static, PlayerSprinting>,
     health: Option<Ref<'static, Health>>,
     air: Option<Ref<'static, Air>>,
-    pub(crate) dying: Option<&'static Dying>,
+    dying: Option<&'static Dying>,
     info: Option<Ref<'static, ClientInfo>>,
 }
 

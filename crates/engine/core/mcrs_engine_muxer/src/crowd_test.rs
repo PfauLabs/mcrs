@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind, position_delta};
 use mcrs_minecraft_random::{Random, legacy::LegacyRandom};
 use mcrs_minecraft_replication::{
-    PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients, ReplicationData, wire_id,
+    EntryBytes, PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients, ReplicationData, wire_id,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_test_alloc::{CountingAllocator, allocations};
@@ -223,6 +223,7 @@ impl World {
             spawn_profile: None,
             attributes: Vec::new(),
             entries: PlayerEntries::default(),
+            held: EntryBytes::default(),
         };
         let spawn = EntityEvent::Spawn(PlayerData::Spawn(spawn).into());
         self.event(TileKey::at(pose.position), subject, spawn);

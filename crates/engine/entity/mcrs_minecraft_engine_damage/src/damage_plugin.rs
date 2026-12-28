@@ -11,12 +11,15 @@ use mcrs_minecraft_damage::{Air, DamageTypeRules, HurtBy};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity_data::EntityDataAppExt;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, MobAttributesPlugin};
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
 };
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_protocol_field::entity_data_index as index;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::DamageSet;
@@ -35,6 +38,10 @@ use crate::forget_attackers::forget_attackers;
 use crate::health::TimerWork;
 use crate::health_request::{ClampCursor, apply_health_requests, clamp_health};
 use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
+use crate::shown_health::{
+    DeathPose, ShownAir, ShownHealth, hide_death, hide_removed_health, show_death,
+    show_inserted_health,
+};
 use crate::spawn_health::give_start_health;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -112,6 +119,14 @@ impl Plugin for DamagePlugin {
         if !app.is_plugin_added::<MobPlugin>() {
             app.add_plugins(MobPlugin);
         }
+        app.entity_data(&[EntityType::Player])
+            .entry::<ShownHealth>(index::HEALTH)
+            .entry::<ShownAir>(index::AIR_SUPPLY)
+            .over::<DeathPose>(index::POSE);
+        app.add_observer(show_inserted_health);
+        app.add_observer(hide_removed_health);
+        app.add_observer(show_death);
+        app.add_observer(hide_death);
         app.add_observer(give_start_health);
         app.init_resource::<GameTime>();
         app.init_resource::<PendingHits>();

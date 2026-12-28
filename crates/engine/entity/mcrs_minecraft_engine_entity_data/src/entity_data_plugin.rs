@@ -33,7 +33,8 @@ pub struct EntityDataPlugin;
 impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.entity_data(EntityType::ALL)
-            .bits::<(Invisible, Glowing)>(index::SHARED_FLAGS)
+            .bit::<Invisible>(index::SHARED_FLAGS)
+            .bit::<Glowing>(index::SHARED_FLAGS)
             .entry::<CustomName>(index::CUSTOM_NAME)
             .entry::<NameVisible>(index::NAME_VISIBLE);
         app.entity_data(&DISPLAYS)
@@ -62,9 +63,10 @@ impl Plugin for EntityDataPlugin {
             .entry::<LineWidth>(index::TEXT_DISPLAY_LINE_WIDTH)
             .entry::<TextBackground>(index::TEXT_DISPLAY_BACKGROUND)
             .entry::<TextOpacity>(index::TEXT_DISPLAY_OPACITY)
-            .bits::<(TextShadow, SeeThrough, DefaultBackground, TextAlignment)>(
-                index::TEXT_DISPLAY_FLAGS,
-            );
+            .bit::<TextShadow>(index::TEXT_DISPLAY_FLAGS)
+            .bit::<SeeThrough>(index::TEXT_DISPLAY_FLAGS)
+            .bit::<DefaultBackground>(index::TEXT_DISPLAY_FLAGS)
+            .bit::<TextAlignment>(index::TEXT_DISPLAY_FLAGS);
         app.entity_data(&[EntityType::Interaction])
             .entry::<InteractionWidth>(index::INTERACTION_WIDTH)
             .entry::<InteractionHeight>(index::INTERACTION_HEIGHT)
@@ -75,7 +77,10 @@ impl Plugin for EntityDataPlugin {
             .entry::<ShownItem>(index::ITEM_FRAME_ITEM)
             .entry::<ItemRotation>(index::ITEM_FRAME_ROTATION);
         app.entity_data(&[EntityType::ArmorStand])
-            .bits::<(Small, ShowArms, NoBasePlate, Marker)>(index::ARMOR_STAND_FLAGS)
+            .bit::<Small>(index::ARMOR_STAND_FLAGS)
+            .bit::<ShowArms>(index::ARMOR_STAND_FLAGS)
+            .bit::<NoBasePlate>(index::ARMOR_STAND_FLAGS)
+            .bit::<Marker>(index::ARMOR_STAND_FLAGS)
             .entry::<HeadPose>(index::ARMOR_STAND_HEAD)
             .entry::<BodyPose>(index::ARMOR_STAND_BODY)
             .entry::<LeftArmPose>(index::ARMOR_STAND_LEFT_ARM)

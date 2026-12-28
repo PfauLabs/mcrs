@@ -92,7 +92,7 @@ fn phy_box_006_a_crawling_player_with_free_space_above_stands_up_without_a_new_i
     let anchor = server.admit(dim, Uuid::from_u128(1), "Crawler");
     server.ticks_all(3);
     let player = server.player(anchor);
-    *server.world().get_mut::<Pose>(player).unwrap() = Pose::Swimming;
+    server.world().entity_mut(player).insert(Pose::Swimming);
 
     server.ticks_all(1);
 

@@ -6,6 +6,7 @@ const OXYGEN_BONUS_DRAW: u64 = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[cfg_attr(feature = "bevy", component(immutable))]
 pub struct Air(i16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

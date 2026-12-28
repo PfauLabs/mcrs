@@ -24,8 +24,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_replication::{
-    MobReport, MobSignal, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Recipients,
-    ReplicationData, record, wire_id,
+    EntityDataRecord, EntryBytes, MobReport, MobSignal, PlayerData, PlayerEntries, PlayerProfile,
+    PlayerSpawn, Recipients, ReplicationData, record, wire_id,
 };
 use std::collections::BTreeMap;
 use std::mem;
@@ -46,9 +46,16 @@ pub struct EntityCodec {
     debug: DebugLedger,
     moving: Vec<EntityId>,
     restated: Vec<EntityId>,
+    unsent: Vec<UnsentEntries>,
     signals: BTreeMap<SignalKey, PendingSignal>,
     next_signal: usize,
     ended_entities: BTreeMap<EntityId, EntityEnds>,
+}
+
+#[derive(Clone, Debug)]
+struct UnsentEntries {
+    subject: EntityId,
+    entries: EntryBytes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +97,7 @@ struct Subject {
     attributes: SubjectAttributes,
     entries: PlayerEntries,
     sent_entries: PlayerEntries,
+    held: EntryBytes,
     spawn_profile: Option<PlayerProfile>,
     is_hidden: bool,
 }
@@ -103,6 +111,17 @@ impl Subject {
             tracing::warn!("the pose entries of a player did not encode: {error:#}");
         }
         self.mark_sent();
+    }
+
+    fn write_entries(&self, id: VarInt, unsent: &[UnsentEntries], bytes: &mut BytesMut) {
+        for UnsentEntries { entries, .. } in unsent {
+            if let Err(error) = write_record_of(id, entries, bytes) {
+                tracing::warn!(
+                    viewer = ?self.viewer,
+                    "the entries of a player did not encode: {error:#}"
+                );
+            }
+        }
     }
 
     fn mark_sent(&mut self) {
@@ -123,6 +142,7 @@ impl EntityCodec {
     }
 
     fn join(&mut self, subject: EntityId, spawn: &PlayerSpawn) {
+        self.unsent.retain(|unsent| unsent.subject != subject);
         self.owners.insert(spawn.viewer, subject);
         self.debug.remove_viewer(spawn.viewer);
         self.delivery.remember(spawn.viewer);
@@ -138,6 +158,7 @@ impl EntityCodec {
                 ),
                 entries: spawn.entries,
                 sent_entries: spawn.entries,
+                held: spawn.held.clone(),
                 spawn_profile: spawn.spawn_profile.clone(),
                 is_hidden: false,
             },
@@ -236,6 +257,16 @@ impl EntityCodec {
             PlayerData::Entries(entries) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.entries = *entries;
+                    self.restated.push(subject);
+                }
+            }
+            PlayerData::Reported(report) => {
+                if let Some(state) = self.subjects.get_mut(&subject) {
+                    state.held.clone_from(&report.held);
+                    self.unsent.push(UnsentEntries {
+                        subject,
+                        entries: report.changed.clone(),
+                    });
                     self.restated.push(subject);
                 }
             }
@@ -393,6 +424,7 @@ impl EntityCodec {
     fn write_state(&mut self, table: &mut CrowdTable) {
         self.restated.sort_unstable();
         self.restated.dedup();
+        self.unsent.sort_by_key(|unsent| unsent.subject);
         for subject in self.restated.drain(..) {
             let Some(state) = self.subjects.get_mut(&subject) else {
                 continue;
@@ -403,8 +435,10 @@ impl EntityCodec {
             }
             table.write(subject, Part::State, |bytes| {
                 state.write_change(wire_id(subject), bytes);
+                state.write_entries(wire_id(subject), unsent_of(&self.unsent, subject), bytes);
             });
         }
+        self.unsent.clear();
     }
 
     fn last_signals(&mut self, subject: EntityId) -> impl Iterator<Item = Bytes> {
@@ -454,6 +488,7 @@ impl EntityCodec {
             &add_player(id, state.uuid, state.motion.spawn_base()),
         )?;
         write_entries(id, state.entries, PlayerEntries::default(), &mut bundle)?;
+        write_record_of(id, &state.held, &mut bundle)?;
         state.attributes.write_spawn(id, &mut bundle)?;
         bundle.extend_from_slice(&delimiter);
         Ok(Some(bundle.freeze()))
@@ -568,6 +603,19 @@ impl ReplicationCodec for EntityCodec {
 
     fn is_behind(&self, viewer: ViewerId) -> bool {
         self.mobs.is_behind(viewer)
+    }
+}
+
+fn unsent_of(unsent: &[UnsentEntries], subject: EntityId) -> &[UnsentEntries] {
+    let from = unsent.partition_point(|unsent| unsent.subject < subject);
+    let to = unsent.partition_point(|unsent| unsent.subject <= subject);
+    unsent.get(from..to).unwrap_or_default()
+}
+
+fn write_record_of(id: VarInt, entries: &EntryBytes, bytes: &mut BytesMut) -> Result<()> {
+    match EntityDataRecord::of(id, entries) {
+        Some(record) => write_record(bytes, &record),
+        None => Ok(()),
     }
 }
 
@@ -741,6 +789,7 @@ mod tests {
             spawn_profile: None,
             attributes: Vec::new(),
             entries: PlayerEntries::default(),
+            held: EntryBytes::default(),
         };
         codec.apply(
             0,

@@ -12,6 +12,7 @@ mod health;
 mod health_request;
 mod pending_hits;
 mod respawn_request;
+mod shown_health;
 mod spawn_health;
 
 pub use apply_hits::{Defences, TargetDefences};
