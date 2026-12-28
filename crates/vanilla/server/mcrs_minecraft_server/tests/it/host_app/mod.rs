@@ -1,6 +1,6 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
 use crate::world::world_server::tick_until;
-use mcrs_minecraft_engine_block::BlockBreakPlugin;
+use mcrs_minecraft_engine_block::{BlockBreakPlugin, BlockTablesPlugin};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
@@ -126,6 +126,7 @@ pub fn make_host_app() -> App {
     app.add_plugins(DimCellsPlugin);
     app.add_plugins(LiveColumnsPlugin);
     app.add_plugins(BlockBreakPlugin);
+    app.add_plugins(BlockTablesPlugin::INERT);
     app.add_plugins(DimInputsPlugin);
     app.add_plugins(TabListPlugin);
     app.add_plugins(DisconnectProtocolPlugin);

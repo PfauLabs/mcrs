@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_digs::{advance_digs, any_digger};
 use crate::block_break::break_requested_block;
+use crate::block_simulation::DimensionBlockRules;
 use crate::break_session::BreakSession;
 use crate::diggers::Diggers;
 
@@ -15,6 +16,10 @@ pub struct BlockBreakPlugin;
 impl Plugin for BlockBreakPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(BlockBreakDimensionPlugin);
+    }
+
+    fn finish(&self, app: &mut App) {
+        DimensionBlockRules::require(app, "BlockBreakPlugin");
     }
 }
 

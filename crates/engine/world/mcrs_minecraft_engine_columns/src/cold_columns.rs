@@ -111,7 +111,7 @@ pub(crate) fn write_cold_columns(
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    mut scheduled: ResMut<ScheduledTicks>,
     time: Res<GameTime>,
     mut cold: Local<Vec<ColumnPos>>,
 ) {
@@ -132,15 +132,12 @@ pub(crate) fn write_cold_columns(
         let Some(rows) = section_rows(column_sections) else {
             continue;
         };
-        let taken = scheduled
-            .as_deref_mut()
-            .map(|scheduled| scheduled.take_column(column, rows, now));
+        let taken = scheduled.take_column(column, rows, now);
         let Some(origin) = origin(column_sections, &marks) else {
             continue;
         };
-        let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
         match origin {
-            Origin::Unchanged if !ticks_changed => continue,
+            Origin::Unchanged if !taken.changed => continue,
             Origin::Unchanged | Origin::Generated | Origin::Kept => {}
         }
         if let Some(stored) = snapshots.take_unlit(slot.entity) {
@@ -149,11 +146,9 @@ pub(crate) fn write_cold_columns(
     }
 }
 
-fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) -> StoredColumn {
+fn restamp(mut stored: StoredColumn, handed: HandedTicks, now: GameTick) -> StoredColumn {
     stored.last_update = now.0;
-    if let Some(ticks) = ticks {
-        stored.ticks = ticks.ticks;
-    }
+    stored.ticks = handed.ticks;
     stored
 }
 
@@ -170,7 +165,7 @@ pub(crate) fn save_loaded_columns(
     columns: Query<&ColumnSections>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    mut scheduled: ResMut<ScheduledTicks>,
     time: Res<GameTime>,
     mut marks: Query<(
         &'static SectionStage,
@@ -192,25 +187,20 @@ pub(crate) fn save_loaded_columns(
             let Some(rows) = section_rows(column_sections) else {
                 continue;
             };
-            let copied = scheduled
-                .as_deref()
-                .map(|scheduled| scheduled.copy_column(column, rows, now));
-            let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
+            let copied = scheduled.copy_column(column, rows, now);
             let unchanged = match *request {
                 SaveRequest::Dirty => !has_unsaved(column_sections, &marks.as_readonly()),
                 SaveRequest::All | SaveRequest::Last => {
                     origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
                 }
             };
-            if unchanged && !ticks_changed {
+            if unchanged && !copied.changed {
                 continue;
             }
             let Some(stored) = snapshots.take_unlit(slot.entity) else {
                 continue;
             };
-            if let (Some(scheduled), Some(copied)) = (scheduled.as_deref_mut(), &copied) {
-                scheduled.note_recorded(column, &copied.ticks);
-            }
+            scheduled.note_recorded(column, &copied.ticks);
             store.put(column, restamp(stored, copied, now));
             for lookup in column_sections.iter() {
                 if let SectionLookup::Loaded(section) = lookup

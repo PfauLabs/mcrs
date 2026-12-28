@@ -59,6 +59,16 @@ impl DimensionBlockRules {
     pub fn add_to(self, sub_app: &mut SubApp) {
         (self.0)(sub_app);
     }
+
+    pub fn require(app: &mut App, plugin: &str) {
+        if !app.world().contains_resource::<Self>() {
+            tracing::error!(
+                "{plugin} changes blocks through the block simulation, and no plugin selected it; \
+                 add VanillaBlocksPlugin or BlockTablesPlugin::INERT, or leave out {plugin}"
+            );
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
 }
 
 pub struct BakedDrops<D: BlockDrops> {
@@ -103,6 +113,8 @@ where
     fn build(&self, app: &mut App) {
         app.init_resource::<GameRules>();
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.share::<BlockSimulationConfig>();
+        builders.share::<RandomTickSpeed>();
         builders.share::<Baked<BlockRules<B>>>();
         builders.share::<Baked<RandomTickTable>>();
         builders.share::<Baked<BlockDropRules<D>>>();

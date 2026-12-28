@@ -11,6 +11,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block::DimensionBlockRules;
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::GameRules;
@@ -59,6 +60,7 @@ impl Plugin for FallingBlockPlugin {
     }
 
     fn finish(&self, app: &mut App) {
+        DimensionBlockRules::require(app, "FallingBlockPlugin");
         if let Err(error) = self.bake_tables(app.world_mut()) {
             tracing::error!("the falling block rules cannot be baked: {error}");
             app.world_mut().write_message(AppExit::error());

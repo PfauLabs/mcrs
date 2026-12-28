@@ -11,6 +11,7 @@ use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::MaxViewDistance;
+use mcrs_minecraft_engine_block::BlockTablesPlugin;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
 use mcrs_minecraft_engine_columns::LandingPace;
@@ -58,6 +59,7 @@ impl WorldServer {
         plugins.worlds.world = self.world;
         let mut app = App::new();
         app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
+        app.add_plugins(BlockTablesPlugin::INERT);
         app.finish();
         app.cleanup();
         crate::support::update_until_playing(&mut app);

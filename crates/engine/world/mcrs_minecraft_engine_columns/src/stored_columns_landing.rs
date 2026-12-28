@@ -154,7 +154,7 @@ pub(crate) fn land_stored_columns(
     mut pending_heightmaps: ResMut<PendingColumnHeightmaps>,
     mut pending_facts: ResMut<PendingColumnFacts>,
     mut commands: Commands,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    mut scheduled: ResMut<ScheduledTicks>,
     mut answers: Local<Vec<Arrived>>,
     mut pace: ResMut<LandingPace>,
     centres: Option<Res<LoadCentres>>,
@@ -199,7 +199,7 @@ pub(crate) fn land_stored_columns(
                 &positions,
                 commands.reborrow(),
                 &mut pending_heightmaps,
-                scheduled.as_deref_mut(),
+                &mut scheduled,
             );
             store.note_landed();
             if reads_store {
@@ -360,7 +360,7 @@ fn land_column(
     positions: &Query<&SectionPos>,
     mut commands: Commands<'_, '_>,
     pending_heightmaps: &mut PendingColumnHeightmaps,
-    scheduled: Option<&mut ScheduledTicks>,
+    scheduled: &mut ScheduledTicks,
 ) {
     let StoredColumn {
         min_section_y,
@@ -450,10 +450,8 @@ fn land_column(
             ),
         );
     }
-    if let Some(scheduled) = scheduled {
-        ticks.retain_rows(&landed_rows);
-        scheduled.hold(&ticks);
-    }
+    ticks.retain_rows(&landed_rows);
+    scheduled.hold(&ticks);
     if !landing.sections.is_empty() {
         pending_heightmaps
             .0
@@ -509,6 +507,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
         let sections: Vec<Entity> = (0..ROWS)
@@ -600,6 +599,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
         let sections: Vec<Entity> = (0..2)
@@ -673,6 +673,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let dim = world.spawn_empty().id();
         world
             .entity_mut(dim)
@@ -705,6 +706,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         world.init_resource::<ColumnProduction>();
         let dim = world.spawn_empty().id();
         let gone = world
@@ -783,6 +785,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
         let [first, second] = [0, 1].map(|y| {
@@ -873,6 +876,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         world.init_resource::<ColumnProduction>();
         world.spawn((Dimension, SectionIndex::new()));
         let section = world.spawn(SectionStage::Fetching).id();
@@ -921,6 +925,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut stored = empty_column();
         stored.sections = vec![StoredSection::new(
             mcrs_minecraft_chunk::ChunkBlocks::new(
@@ -1037,6 +1042,7 @@ pub(crate) mod tests {
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
+        world.init_resource::<ScheduledTicks>();
         world.insert_resource(LandingPace {
             nanos_per_unit: nanos(LANDING_TARGET),
             ..LandingPace::default()
@@ -1136,6 +1142,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let dim = world.spawn_empty().id();
         let pos = SectionPos::new(column.x, 0, column.z);
         let section = world
