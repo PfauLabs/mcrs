@@ -67,6 +67,13 @@ version above. Each rule states its kind, as `docs/spec/README.md` defines it.
   `dispensers/trial_chambers/corridor` and `dispensers/trial_chambers/chamber`. The pots name the
   table `pots/trial_chambers/corridor`. These tables have the type `chest`. Thus a template gives a
   table to a dispenser and to a decorated pot, and not only to a chest or a barrel.
+- The data markers of CTL-GEN-005 in the same templates. The templates `shipwreck`, `igloo` and
+  `end_city` have 44, 1 and 5 markers for a container. The block below each of them is a
+  `minecraft:chest` with a compound and no `LootTable`. Each block of a type of CTL-HLD-001 in a
+  vanilla template has a compound.
+- `crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures/template_placement.bin`:
+  its census of the blocks with a block entity marks each block whose placement takes the draw of
+  CTL-GEN-002. The 33 blocks have the 9 block entity types of CTL-HLD-001.
 - `assets/mcrs/reports/registries.json`: the entries of `minecraft:block_entity_type`,
   `minecraft:entity_type` and `minecraft:trigger_type`.
 - The loot fixture `crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla/loot.bin` of the loot
@@ -389,7 +396,8 @@ of section 2. These vanilla sources do this:
 
 The generator of each source, the order of its draws and the positions belong to the documents of
 the structures and the features. Thus the seed of each container depends on the world
-seed and on the position of the structure.
+seed and on the position of the structure. For a container of a data marker, CTL-GEN-005 states the
+draw and its order.
 
 **CTL-GEN-002** (`source_suggested`, semantic, confidence medium). The placement of a template puts
 its blocks in this order:
@@ -402,7 +410,11 @@ In each group, the order is ascending by `y`, then by `x`, then by `z`, in the c
 template before the rotation. The block entity of a block with a compound can be a loot container.
 For each such block that the placement puts, the placement takes one 64-bit draw from its
 generator. In a compound with `LootTable`, the draw replaces the field `LootTableSeed`. Then the block
-entity loads the compound (CTL-HLD-002, CTL-GEN-004). Thus:
+entity loads the compound (CTL-HLD-002, CTL-GEN-004).
+
+The draw applies to each of the 9 block entity types of CTL-HLD-001, and to no other type. The block
+that the placement puts gives the type. This is the block after the processors, and not the block of
+the template. Thus:
 
 - a compound with `LootTable` gives an unrolled container with the table of the compound and a new
   seed. The vanilla templates give tables to chests, barrels, dispensers and decorated pots
@@ -411,7 +423,23 @@ entity loads the compound (CTL-HLD-002, CTL-GEN-004). Thus:
   the seeds of the later containers of the placement;
 - a compound that does not decode also takes its draw;
 - a block that the placement does not put takes no draw. Such a block is outside the bounding box
-  of the placement, or outside the build height, or a processor removes it.
+  of the placement, or outside the build height, or a processor removes it;
+- a block of a loot container with no compound takes no draw of this rule;
+- a `minecraft:brushable_block` takes no draw, also when its compound has `LootTable`.
+
+The placement takes the draws in the order of the blocks. These parts of a placement have a fixed
+relation to the draws:
+
+- **Processors:** they run on all blocks before the placement puts the first block. A processor that
+  takes draws from the generator of the placement thus takes them before the first 64-bit draw.
+- **Modifier `append_loot`:** its seed comes from a separate generator for the block position. It
+  takes no draw from the generator of the placement. When the block is a loot container, the 64-bit
+  draw then replaces that seed. A `minecraft:brushable_block` keeps that seed.
+- **Water and entities:** the water of a block and the entities of the template take no draw from
+  the generator of the placement.
+- **Data markers:** CTL-GEN-005 states their draws, which come after all draws of this rule.
+
+The census of `template_placement.bin` confirms the types (section 0.3).
 
 The generator of the placement is as follows:
 
@@ -501,6 +529,60 @@ Reason for one rule: a compound that does not decode has the same result in a te
 chunk. The owner of the data finds the value in the log and in the save, and the world loads.
 SAVE-DEV-022 records the reference. Evidence: `record.jsonl` and, for a jigsaw block and a structure
 block, `jigsaw.jsonl` in `tools/vanilla-server/experiments/block-entity-invalid/`.
+
+**CTL-GEN-005** (`source_suggested`, `design` for the kept entry, semantic, confidence medium). The
+observers are a player and a data pack, through the stacks of the containers. In world generation, a
+structure of a fixed type (CTL-GEN-004) places its template. Then it reads the data markers in its
+bounding box, in the order of group 3 of CTL-GEN-002. The text of a marker is its field `metadata`.
+A marker for a container has one of these forms. The comparison of the text is exact and does not
+ignore case.
+
+| Structure type | Text of the marker | Position of the container | Types that get the table | Table |
+|----------------|--------------------|---------------------------|--------------------------|-------|
+| `minecraft:shipwreck` | is `map_chest`, `treasure_chest` or `supply_chest` | the block below the marker | each block entity type of CTL-HLD-001 | `chests/shipwreck_map`, `chests/shipwreck_treasure` or `chests/shipwreck_supply` |
+| `minecraft:end_city` | starts with `Chest` | the block below the marker | each block entity type of CTL-HLD-001 | `chests/end_city_treasure` |
+| `minecraft:igloo` | is `chest` | the block below the marker | only `minecraft:chest` and `minecraft:trapped_chest` | `chests/igloo_chest` |
+| `minecraft:ocean_ruin` | is `chest` | the position of the marker, where the structure puts a `minecraft:chest` | that chest | `chests/underwater_ruin_big` for a large ruin, `chests/underwater_ruin_small` for a small ruin |
+| `minecraft:woodland_mansion` | starts with `Chest` | the position of the marker, where the structure puts a `minecraft:chest` | that chest | `chests/woodland_mansion` |
+
+- **Draw:** the structure takes one 64-bit draw for each container that gets a table. The draw comes
+  from the generator of the placement, and it becomes the seed. It comes after all draws of
+  CTL-GEN-002 for the template, and before the next marker.
+- **Second draw:** a container of the template with a compound already took a draw of CTL-GEN-002.
+  The marker takes one more draw. The table and the seed of the marker replace those of the compound,
+  and the container holds no stack (CTL-HLD-002).
+- **Table of the compound:** the container gets the table and takes the draw also when its compound
+  has no `LootTable`, or when the template has no compound for it.
+- **No draw:** a marker takes no draw in these cases:
+  - its text has no row in the table;
+  - the block below it has no block entity, or a block entity of a type that does not get the table.
+    Example: a `minecraft:barrel` below the marker of an igloo gets no table and takes no draw;
+  - the position of a marker of a woodland mansion already holds the block `minecraft:chest`.
+- **Kept entry:** the compound of the container can be a kept entry (CTL-GEN-004). The marker takes
+  its draw, and the kept entry does not change.
+- **Entities:** a marker that makes an entity takes no draw from the generator of the placement. The
+  entity uses a different generator. Examples are `drowned` of an ocean ruin, `Mage`, `Warrior` and
+  `Group of Allays` of a woodland mansion, and `Sentry` and `Elytra` of an end city. Thus such a
+  marker does not change the seed of a later container.
+- **Other structures:** a data marker in a template of a pool element, of a `minecraft:ruined_portal`
+  or of a `minecraft:nether_fossil` has no effect and takes no draw.
+
+Each draw changes the later draws of the same generator, and thus the seeds of the later containers.
+In the vanilla templates, each marker of the first three rows is above a `minecraft:chest` (section
+0.3). Only a data pack thus shows the difference between their types.
+
+Experiment, which did not run:
+
+1. Make a data pack that replaces the template of the igloo and each template of the shipwrecks.
+2. In each template, put one marker above each of the 9 block entity types of CTL-HLD-001.
+3. Give each container a compound with no `LootTable`.
+4. Put one more container of the type `minecraft:chest` below the last marker in the order.
+5. Generate one structure of each type with a known world seed.
+6. Read `LootTable` and `LootTableSeed` of each container with `data get block`.
+
+The rule expects a table in each container of the shipwreck. In the igloo, only the chests and the
+trapped chest have a table. The seeds are successive 64-bit draws, with no draw for the other
+containers.
 
 ## 5. Intentional deviations, unresolved items
 

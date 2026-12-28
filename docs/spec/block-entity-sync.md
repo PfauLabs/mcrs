@@ -185,10 +185,12 @@ agrees for the writer.
 - **Other packets:** BES-KEY-002 is the only `block_entity_data` that the server sends for a type
   with "no".
 
-Provenance: `source_suggested_black_box_confirmed`, `source_suggested` for `minecraft:piston`.
+Provenance: `source_suggested_black_box_confirmed`, `source_suggested` for `minecraft:chest`,
+`minecraft:piston` and the types of experiment E8.
 Kind: wire. Confidence: high. Experiment E2 agrees for each type that it places. Its types with
 "no" are `minecraft:barrel`, `minecraft:command_block`, `minecraft:furnace` and
-`minecraft:potent_sulfur`. E2 does not place `minecraft:piston`.
+`minecraft:potent_sulfur`. E2 does not place `minecraft:chest`, `minecraft:piston` or the types of
+experiment E8.
 
 ### BES-NET-006: Value that does not decode in the client data
 
@@ -293,6 +295,12 @@ Experiment E7.
 | `minecraft:potent_sulfur` | none | each key | no |
 
 - **Each key:** "each key" in the column "Keys never sent" means each key of the saved data.
+- **Complete table:** the table has each of the 49 block entity types of the registry. Each type with
+  "none" in the column "Keys sent" has client data with no keys, in each state of the block.
+- **Hidden data:** for a type with "none", these two packets never carry a command, a loot table, a
+  seed, a stack, a name or a lock. The only exception is the packet of BES-KEY-002, which a use by a
+  game master causes. The stacks of a container reach a client only through the menu that the player
+  opens.
 - **Whole value:** a key that is sent carries its whole value, without the unknown keys
   (BES-KEY-006). For example, `shared_data` of a `minecraft:vault` has each known key that the
   same key has in the saved data.
@@ -302,10 +310,11 @@ Experiment E7.
 
 Provenance: `source_suggested_black_box_confirmed`; `design` for `LootTable` and `LootTableSeed`
 of `minecraft:decorated_pot` and `lock` of `minecraft:beacon` (section 5); `source_suggested` for
-the keys `Target` and `creaking`. Kind: wire, deviation for the
+the keys `Target` and `creaking`, and for the types of experiment E8. Kind: wire, deviation for the
 three keys of section 5. Confidence: high, medium for the `source_suggested` parts. Experiment E1
 agrees for `minecraft:chest` and `minecraft:mob_spawner`. Experiment E6 agrees for
-`minecraft:piston`. Experiment E2 agrees for each other type and key.
+`minecraft:piston`. Experiment E2 agrees for each other type and key, except the types of experiment
+E8.
 
 ### BES-KEY-002: Data of a command block for its edit screen
 
@@ -654,6 +663,7 @@ For E5 and E6, the script starts the server and a scripted client.
 | E5 | Run `tools/vanilla-server/experiments/sign-invalid-side/run.py` with the path of an output file. It places signs with an invalid front text with `setblock` and from a structure template. It places chests that hold a sign stack with the same value in `minecraft:sign_text_front`. Then it stops the server, changes a colour to an unknown name in the region file and starts the server again. A row of the output holds the client data from the chunk packet and the data from the next save. Result: `record.jsonl` in the same directory. Each side text has the value of BES-KEY-005. The client data and the save are equal. The back text and `is_waxed` do not change. | BES-KEY-005 |
 | E6 | Run `tools/vanilla-server/experiments/block-entity-nested-keys/nested.py` with the path of an output file. It places one block entity of each type of BES-KEY-006 with an unknown key at each depth, and block entities with an invalid value. It also places a sign with an inline dialog, and command blocks with and without data. A piston moves one block, and `tick freeze` keeps the two moving blocks. Then the script stops the server, renames known keys in the region file to unknown keys and starts the server again. A row of the output holds the client data, the data of the next save and the paths of the unknown keys in each of them. Result: `record.jsonl` in the same directory. The client data and the next save have an unknown key only in a free compound. The unknown keys of the first level are also absent from the next save. | BES-KEY-006, BES-KEY-001, BES-KEY-002, BES-KEY-003 |
 | E7 | Put a relay between the vanilla server and the vanilla client. In a chunk entry and in a `block_entity_data` packet, replace the `CustomName` of a `minecraft:banner`, one line of a sign and one of two stacks of a campfire. For each text, use a text with a hover event of an unknown item, and then the map `{bold:1b}`. For the stack, use an unknown item. Expected: the session stays in each case. The sign shows each line for the first text, and four empty lines for the second value. The campfire shows the other stack. | BES-NET-006 |
+| E8 | This experiment did not run. Do the steps of E2 with these 23 types: `minecraft:trapped_chest`, `minecraft:ender_chest`, `minecraft:jukebox`, `minecraft:dispenser`, `minecraft:dropper`, `minecraft:brewing_stand`, `minecraft:enchanting_table`, `minecraft:end_portal`, `minecraft:daylight_detector`, `minecraft:hopper`, `minecraft:comparator`, `minecraft:shulker_box`, `minecraft:smoker`, `minecraft:blast_furnace`, `minecraft:lectern`, `minecraft:bell`, `minecraft:beehive`, `minecraft:sculk_sensor`, `minecraft:calibrated_sculk_sensor`, `minecraft:sculk_catalyst`, `minecraft:sculk_shrieker`, `minecraft:chiseled_bookshelf` and `minecraft:crafter`. Give each container a stack, a `CustomName` and a `lock`. Give a second container of each type of CTL-HLD-001 a `LootTable` and a `LootTableSeed`. Expected: the entry data of each type is the end tag, and no type gets a `block_entity_data`. | BES-KEY-001, BES-NET-005 |
 
 ## 5. Intentional deviations
 
