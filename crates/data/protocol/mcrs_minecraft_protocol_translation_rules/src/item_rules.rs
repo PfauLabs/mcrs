@@ -180,7 +180,9 @@ pub(crate) fn source_only_name(layouts: Option<LayoutPair>, table: NameTable, ke
     let Some((pair, key)) = layouts.zip(ResourceLocation::parse(key)) else {
         return false;
     };
-    pair.older.id(table, key).is_none() && pair.newer.id(table, key).is_some()
+    pair.older.names(table).is_some()
+        && pair.older.id(table, key).is_none()
+        && pair.newer.id(table, key).is_some()
 }
 
 fn holds_key(known: &[&str], key: &str) -> bool {

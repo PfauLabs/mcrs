@@ -395,7 +395,8 @@ impl Layouts {
         }
     }
 
-    fn names(&self, table: NameTable) -> Option<&'static [&'static str]> {
+    #[must_use]
+    pub fn names(&self, table: NameTable) -> Option<&'static [&'static str]> {
         match table {
             NameTable::Attribute => self.attributes.map(KeyOrder::names),
             NameTable::BlockEntityType => self.block_entity_types.map(KeyOrder::names),
