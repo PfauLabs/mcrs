@@ -1,6 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
-use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_channel::PrepareJoin;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTicketSet;
@@ -10,7 +10,10 @@ use mcrs_minecraft_engine_player_flow::InboundPlayerSpawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::TickSet;
 
-use crate::pending_spawn_search::{PendingSpawnSearch, cancel_spawn_search, finish_spawn_searches};
+use crate::pending_spawn_search::{
+    PendingSpawnSearch, SearchedSpawn, cancel_spawn_search, finish_spawn_searches,
+    hold_searched_spawn,
+};
 use crate::prepare_joins::{
     JoinDistance, JoinPreparation, begin_preparations, cancel_preparations, keep_spawn_resident,
     load_preparations, place_preparations, release_entered, spawn_site_changed,
@@ -65,6 +68,10 @@ impl Plugin for RespawnPlugin {
             .add_systems(
                 FixedUpdate,
                 (
+                    hold_searched_spawn.run_if(
+                        any_with_component::<PendingSpawnSearch>
+                            .or_else(any_with_component::<SearchedSpawn>),
+                    ),
                     finish_spawn_searches.run_if(any_with_component::<PendingSpawnSearch>),
                     request_respawns.run_if(on_message::<RespawnCommand>),
                 )

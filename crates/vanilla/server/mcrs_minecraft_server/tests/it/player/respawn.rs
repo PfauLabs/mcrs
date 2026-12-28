@@ -576,12 +576,12 @@ fn a_player_enters_at_the_world_spawn_of_an_empty_dimension_without_a_generator(
 }
 
 #[test]
-fn a_join_leaves_the_columns_of_a_player_live_only_with_the_live_columns_plugin() {
+fn a_join_and_a_respawn_leave_the_columns_of_a_player_live_only_with_the_live_columns_plugin() {
     for (name, app, live) in [
         ("live columns", host_app::make_host_app(), true),
         ("no live columns", host_app::make_bare_host_app(), false),
     ] {
-        let mut server = PlayServer::start(respawn_app_on(app), &[], 0);
+        let mut server = PlayServer::start(respawn_app_on(app), &[(PLAYER, 2)], 0);
         let dim = server.dim;
         server.world().insert_resource(SavedSpawn(RespawnData {
             pos: [0, 64, 0],
@@ -624,6 +624,25 @@ fn a_join_leaves_the_columns_of_a_player_live_only_with_the_live_columns_plugin(
                 }),
             ),
             "{name}: the hold of the join passes to the player without a gap, or ends"
+        );
+
+        kill_and_respawn(&mut server, dim, anchor);
+        server.ticks_all(1);
+        server.land_stored_columns(SPAWN_COLUMNS);
+        server.ticks_all(6);
+
+        let player = server.player_in(dim, anchor).unwrap();
+        let at = server.world().get::<Transform>(player).unwrap().translation;
+        assert_eq!(
+            (at, holds(&mut server)),
+            (
+                arrival.position,
+                Holds {
+                    tickets: usize::from(live),
+                    spawn_loaded: live
+                }
+            ),
+            "{name}: PLD-RSP-004: the search loads the spawn columns, places the player and lets them go"
         );
     }
 }

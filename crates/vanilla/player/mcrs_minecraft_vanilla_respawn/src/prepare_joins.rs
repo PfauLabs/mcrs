@@ -97,14 +97,26 @@ pub(crate) fn spawn_site_changed(
 pub(crate) fn keep_spawn_resident(
     site: SpawnSite,
     distance: Res<JoinDistance>,
-    mut resident: Query<(Entity, &mut HotTicket), With<ResidentSpawn>>,
+    resident: Query<(Entity, &mut HotTicket), With<ResidentSpawn>>,
+    tickets: MessageWriter<ColumnTicket>,
+    commands: Commands,
+) {
+    let wanted = site
+        .spawn_hold()
+        .map(|hold| hold.reaching(i32::from(distance.0)));
+    hold_spawn(ResidentSpawn, wanted, resident, tickets, commands);
+}
+
+pub(crate) fn hold_spawn<M: Component>(
+    holder: M,
+    wanted: Option<HotTicket>,
+    mut held: Query<(Entity, &mut HotTicket), With<M>>,
     mut tickets: MessageWriter<ColumnTicket>,
     mut commands: Commands,
 ) {
-    let wanted = site.resident_hold(i32::from(distance.0));
-    let Ok((entity, mut hold)) = resident.single_mut() else {
+    let Ok((entity, mut hold)) = held.single_mut() else {
         if let Some(wanted) = wanted {
-            commands.spawn((ResidentSpawn, wanted));
+            commands.spawn((holder, wanted));
         }
         return;
     };
