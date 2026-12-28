@@ -678,7 +678,10 @@ fn jigsaw_block(
         warn("it has no compound");
         return None;
     };
-    let (front, top) = state.orientation?;
+    let Some((front, top)) = state.orientation else {
+        warn("it has no orientation");
+        return None;
+    };
     let mut compound = placed_compound(pos, nbt);
     compound.child_tags.retain(|(key, _)| key != "components");
     compound.put_string("id", BlockEntityType::Jigsaw.as_static_str().to_owned());
