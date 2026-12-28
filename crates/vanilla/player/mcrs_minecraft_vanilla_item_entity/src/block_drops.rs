@@ -1,13 +1,13 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::Event;
-use bevy_ecs::message::{MessageCursor, Messages};
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Commands, Res, ResMut};
+use bevy_ecs::message::MessageReader;
+use bevy_ecs::system::Commands;
 use mcrs_minecraft_engine_block_update::BlockDropsRolled;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_vanilla_item_launch::DropStacks;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_minecraft_vanilla_item_launch::ReleaseDrops;
@@ -18,18 +18,14 @@ pub struct BlockDestroyDrops {
     pub at: BlockPos,
     pub state: BlockStateId,
     pub breaker: Option<Entity>,
-    pub stacks: Vec<Entity>,
+    pub stacks: DropStacks,
 }
 
-#[derive(Resource, Default)]
-pub(crate) struct RolledDrops(MessageCursor<BlockDropsRolled>);
-
 pub(crate) fn release_block_drops(
-    rolled: Res<Messages<BlockDropsRolled>>,
-    mut read: ResMut<RolledDrops>,
+    mut rolled: MessageReader<BlockDropsRolled>,
     mut commands: Commands,
 ) {
-    for drops in read.0.read(&rolled) {
+    for drops in rolled.read() {
         let stacks = drops
             .stacks
             .iter()

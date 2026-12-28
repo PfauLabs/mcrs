@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{DetectChangesMut, Query, With};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Commands, If, Local, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Commands, If, Res, ResMut, SystemParam};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts, WorldKinds};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -19,7 +19,6 @@ use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_section::{BlockEntities, RandomListing, WorldViewMut};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_random::WorldSeed;
@@ -308,8 +307,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         }
         for block in self.out.destroyed.iter().filter(|block| block.drops) {
             let dropping = rolls.dropping(block.pos, block.state, None, moment);
-            let stacks = &mut *outlets.stacks;
-            if let Some(rolled) = rolls.roll(&dropping, |pos| view.block(pos).ok(), stacks) {
+            if let Some(rolled) = rolls.roll(&dropping, |pos| view.block(pos).ok()) {
                 outlets.dropped.write(rolled);
             }
         }
@@ -338,7 +336,6 @@ pub(crate) struct StepOutlets<'w, 's> {
     placed: MessageWriter<'w, BlockPlaced>,
     pub(crate) dropped: MessageWriter<'w, BlockDropsRolled>,
     falls: MessageWriter<'w, FallRequest>,
-    pub(crate) stacks: Local<'s, Vec<ItemStack>>,
 }
 
 #[derive(SystemParam)]
@@ -371,18 +368,18 @@ impl<D: BlockDrops + Send + Sync + 'static> DropRolls<'_, D> {
         &self,
         block: &DroppingBlock,
         block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
-        stacks: &mut Vec<ItemStack>,
     ) -> Option<BlockDropsRolled> {
-        let on = self.game_rules.is_on(GameRule::BlockDrops);
-        if let (true, Some(rules)) = (on, self.rules.as_deref()) {
-            rules.0.drops(block, block_at, stacks);
-        }
-        (!stacks.is_empty()).then(|| BlockDropsRolled {
+        let mut rolled = BlockDropsRolled {
             at: block.at,
             state: block.state,
             breaker: block.breaker,
-            stacks: core::mem::take(stacks),
-        })
+            stacks: Vec::new(),
+        };
+        let on = self.game_rules.is_on(GameRule::BlockDrops);
+        if let (true, Some(rules)) = (on, self.rules.as_deref()) {
+            rules.0.drops(block, block_at, &mut rolled.stacks);
+        }
+        (!rolled.stacks.is_empty()).then_some(rolled)
     }
 }
 

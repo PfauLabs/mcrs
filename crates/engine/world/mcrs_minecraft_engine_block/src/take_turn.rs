@@ -6,7 +6,6 @@ use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops, BlockDropsRoll
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_simulation::Broken;
 
 use crate::block_break::send_break_events;
@@ -58,8 +57,7 @@ where
             if let Some(broken) = &stepper.out.broken {
                 send_break_events(broken, breaker, &mut packets, &mut outlets.changes);
                 if stepper.out.report.changed_writes > 0 {
-                    let stacks = &mut *outlets.stacks;
-                    rolled = roll_break(hit, broken, &stepper, &rolls, moment, stacks);
+                    rolled = roll_break(hit, broken, &stepper, &rolls, moment);
                     broken_blocks.push(BlockBroken {
                         at: hit.pos,
                         state: broken.hit.state,
@@ -88,7 +86,6 @@ fn roll_break<B, D>(
     stepper: &Stepper<B>,
     rolls: &DropRolls<D>,
     moment: Moment,
-    stacks: &mut Vec<ItemStack>,
 ) -> [Option<BlockDropsRolled>; 2]
 where
     B: BlockBehaviour<WorldKinds>,
@@ -106,7 +103,7 @@ where
                 stepper.block_before(at)
             }
         };
-        let rolled = rolls.roll(&block, after_hit, stacks)?;
+        let rolled = rolls.roll(&block, after_hit)?;
         Some(BlockDropsRolled {
             breaker: hit.breaker,
             ..rolled
@@ -114,6 +111,6 @@ where
     });
     let of_hit = (hit.breaker.is_none() || harvests(stepper.definitions, broken.hit.state))
         .then(|| rolls.dropping(hit.pos, broken.hit.state, hit.breaker, moment))
-        .and_then(|block| rolls.roll(&block, |at| stepper.block_before(at), stacks));
+        .and_then(|block| rolls.roll(&block, |at| stepper.block_before(at)));
     [of_other, of_hit]
 }

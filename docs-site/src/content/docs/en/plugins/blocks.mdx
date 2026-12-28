@@ -117,20 +117,21 @@ The engine handles a break request when its packet arrives, and the break comple
 
 After this set, the breaks of the tick are decided, so order your own system with `.after(TickSet::ClientInput)`. For each block that a break turn removes, the engine triggers the public event `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the state that broke and the breaker. The field `breaker` is an `Option<Entity>`: it is `None` when a plugin breaks the block with no player, for example for its own explosion, and every nearby player then gets the break effect. Add an observer with the parameter `On<BlockBroken>` to react to it. The event runs just after the write, so `WorldView` already holds the new block, and a break that changed nothing has no event. Your observer can queue its own block commands, for example to break the rest of a tree.[^pr770]
 
-For each block that drops, the server triggers the public event `BlockDestroyDrops` from `mcrs_minecraft_vanilla_item_entity`, with the position, the state, the breaker and the stacks. A block that a break turn removes has it, and so does a block that the simulation destroys, such as a flower whose ground is removed. Each half of a door that drops has its own event. A block that drops nothing has no event. So there is none in creative mode, with the game rule `minecraft:block_drops` off, and when a player breaks a block that needs the correct tool. The engine does not check the tool in the hand yet, so such a block drops nothing for a player with any tool. With no breaker, such a block does drop its items.
+For each block that drops, the server triggers the public event `BlockDestroyDrops` from `mcrs_minecraft_vanilla_item_entity`, with the position, the state, the breaker and the stacks. A block that a break turn removes has it, and so does a block that the simulation destroys, such as a flower whose ground is removed. Each half of a door that drops has its own event. A block that drops nothing has no event. So a block that a player breaks in creative mode has none, but a block that loses its support in that break still drops and has the event. There is also none with the game rule `minecraft:block_drops` off, and when a player breaks a block that needs the correct tool. The engine does not check the tool in the hand yet, so such a block drops nothing for a player with any tool. With no breaker, such a block does drop its items.
 
-The field `stacks` holds the stacks as entities that are not in the world yet. An observer can add, change, remove or take stacks, or clear the list. After all observers have run, the server launches the stacks in the list and despawns a removed stack that no slot took. This observer gives two items in each stack:
+The field `stacks` is a `DropStacks` of `mcrs_minecraft_vanilla_item_launch`. It holds the stacks as entities that are not in the world yet. An observer can iterate it, add a stack with `push`, remove stacks by a condition with `retain`, or empty it with `clear`. An observer can also change a stack or take it. After all observers have run, the server launches the stacks in the list. It despawns a stack that was in the list and is not in it now, unless a slot took the stack or an observer placed it in the world. This observer doubles the count of each stack, up to `Count::MAX`:
 
 ```rust
 use bevy_ecs::observer::On;
-use bevy_ecs::system::Commands;
+use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_vanilla_item_entity::BlockDestroyDrops;
 
-fn double_drops(drops: On<BlockDestroyDrops>, mut commands: Commands) {
+fn double_drops(drops: On<BlockDestroyDrops>, counts: Query<&Count>, mut commands: Commands) {
     for &stack in &drops.stacks {
-        if let Some(two) = Count::new(2) {
-            commands.entity(stack).insert(two);
+        let count = counts.get(stack).ok();
+        if let Some(double) = count.and_then(|c| Count::new((c.get() * 2).min(Count::MAX))) {
+            commands.entity(stack).insert(double);
         }
     }
 }
@@ -142,7 +143,7 @@ To break a block yourself, queue `BlockTurn::Break` with a `BlockBreak`. Its fie
 
 ## Drops come from the loot tables of the data pack
 
-`VanillaBlocksPlugin` gives the block simulation of each dimension world its block rules. When a survival player breaks a block, the rules roll the loot table of that block, and the items appear as item entities.[^pr768] When a block loses its support, for example a flower whose ground is removed, the rules turn it into air and its items drop the same way.[^pr774] A creative break drops nothing, and the game rule `minecraft:block_drops` turned off stops all drops.
+`VanillaBlocksPlugin` gives the block simulation of each dimension world its block rules. When a survival player breaks a block, the rules roll the loot table of that block, and the items appear as item entities.[^pr768] When a block loses its support, for example a flower whose ground is removed, the rules turn it into air and its items drop the same way.[^pr774] In a creative break the broken block itself drops nothing, and the game rule `minecraft:block_drops` turned off stops all drops.
 
 The drops are data. A data pack that changes the loot table of a block changes what the block drops, without a code change. The server bakes the tables once, at start, so a change to a data pack needs a restart of the server.[^316] The specifications of loot tables, conditions and functions are in the row "Loot and predicates" of the [Specification index](/docs/en/reference/specs/#files-by-domain).
 

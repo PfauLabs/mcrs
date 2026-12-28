@@ -1,11 +1,10 @@
-use alloc::vec::Vec;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_vanilla_item_launch::DropStacks;
 
 #[derive(EntityEvent, Debug)]
 pub struct MobDeathDrops {
@@ -15,5 +14,5 @@ pub struct MobDeathDrops {
     pub entity_type: EntityType,
     pub position: DVec3,
     pub source: DamageSource,
-    pub stacks: Vec<Entity>,
+    pub stacks: DropStacks,
 }

@@ -160,6 +160,8 @@ The search is for mobs that walk. Mobs that swim or fly and doors that a mob ope
 
 `MobLootPlugin` of the vanilla server rolls a loot table when a mob dies. By default the table is `<namespace>:entities/<kind>`. To choose another table for one mob, insert the component `DeathLootTable` of `mcrs_minecraft_engine_mob` on the mob. Each mob has this component. Its field `table` is `DeathTable::OfKind` for the table of the kind, `DeathTable::Table(id)` for a table of your choice, or `DeathTable::Nothing` for no drops. Its field `seed` makes the roll repeat: `Some(seed)`, a `NonZeroI64`, gives the same stacks each time, and `None` gives a new roll. `/summon` sets the same component from `DeathLootTable` and `DeathLootTableSeed`. The command fails when the table does not exist or the seed is not a number.
 
+Before the stacks of a death reach the world, the server triggers the event `MobDeathDrops` of `mcrs_minecraft_vanilla_mob_loot` on the mob. Its field `stacks` is the same list as in the [drops event of a block](/docs/en/plugins/blocks/#react-to-a-broken-block), with the same rules.
+
 To roll a loot table in your own system, take the system parameter `LootHost` of `mcrs_minecraft_engine_loot` in a dimension world. It reads the blocks, weather, clocks and entities that the conditions of a table ask about. `view` gives that reader, for example for a predicate check. Call `roll` with a `LootRoll`: the table, the `LootContext`, the random stream (`LootStream::Keyed` or `LootStream::Seeded`) and `placed`, which gives one entity another position for this roll, such as the position of a death. The app needs `LootBakePlugin`, which the vanilla server adds. Without it, a system that takes `LootHost` cannot run.
 
 ## See what a mob does

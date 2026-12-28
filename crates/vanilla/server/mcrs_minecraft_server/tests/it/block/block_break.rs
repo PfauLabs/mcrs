@@ -1583,6 +1583,12 @@ fn add_a_feather(mut drops: On<BlockDestroyDrops>, mut commands: Commands) {
     drops.stacks.push(commands.spawn_stack(feather).id());
 }
 
+fn add_a_feather_then_clear(mut drops: On<BlockDestroyDrops>, mut commands: Commands) {
+    let feather = ItemStack::new(Kind(Item::Feather.id().number()), Count::ONE);
+    drops.stacks.push(commands.spawn_stack(feather).id());
+    drops.stacks.clear();
+}
+
 fn double_the_count(drops: On<BlockDestroyDrops>, mut commands: Commands) {
     for &stack in &drops.stacks {
         commands.entity(stack).insert(Count::new(2).unwrap());
@@ -1593,7 +1599,7 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
     type Watch = fn(&mut bevy_ecs::world::World);
     let dandelion_and = |count| (Kind(Item::Dandelion.id().number()), count);
     let feather = (Kind(Item::Feather.id().number()), 1);
-    let cases: [(&str, Watch, Vec<(Kind, u8)>); 3] = [
+    let cases: [(&str, Watch, Vec<(Kind, u8)>); 4] = [
         (
             "clear",
             |world| {
@@ -1615,6 +1621,13 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
             },
             vec![dandelion_and(2)],
         ),
+        (
+            "add then clear",
+            |world| {
+                world.add_observer(add_a_feather_then_clear);
+            },
+            vec![],
+        ),
     ];
     for (name, watch, mut expected) in cases {
         let mut server = looting_server();
@@ -1627,6 +1640,9 @@ fn an_observer_edits_the_stacks_of_a_broken_block() {
         items.sort_by_key(|(kind, _)| kind.0);
         expected.sort_by_key(|(kind, _)| kind.0);
         assert_eq!(items, expected, "{name}");
+        let world = server.world();
+        let stacks = world.query::<&Kind>().iter(world).count();
+        assert_eq!(stacks, expected.len(), "{name}");
     }
 }
 

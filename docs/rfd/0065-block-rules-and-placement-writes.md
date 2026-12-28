@@ -86,13 +86,15 @@ use the stack. All these events run before the next packet.
 The engine rolls the drops and writes `BlockDropsRolled`, one for each block that drops: a block that a
 turn breaks, and a block that the simulation destroys. The engine makes no item motion. The vanilla
 item entity plugin spawns the stack entities and queues the command `ReleaseDrops`. The command
-triggers the event `BlockDestroyDrops`, and then launches the stacks that the event still holds. It
-despawns a removed stack that no slot and no place in the world took. A mob death uses the same
-command with `MobDeathDrops`.
+triggers the event `BlockDestroyDrops`, and then launches the stacks that the event still holds. The
+list of the event, `DropStacks`, remembers each stack that was in it. The command despawns a removed
+stack that no slot and no place in the world took. A mob death uses the same command and the same list
+with `MobDeathDrops`.
 
-The plugin reads the message before the item motion of `TickSet::Simulate`, for the breaks of the
-players, and after `BlockSimulationSet`, for the blocks that the simulation destroys (BRK-LOOT-003).
-Both systems share one cursor.
+The plugin reads the message before the item motion of `TickSet::Simulate`. A block that a turn breaks
+before that set drops in the same tick. The items of a block that loses its support in such a break come
+before the items of the broken block (BRK-LOOT-003). A block that the simulation destroys in
+`BlockSimulationSet` gets its item entity in the next tick.
 
 An earlier version had the drops in `BlockBroken` and one message for each stack. A block that the
 simulation destroyed had no event, so a plugin could not change its drops.
