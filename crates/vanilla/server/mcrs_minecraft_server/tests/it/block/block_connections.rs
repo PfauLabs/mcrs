@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
@@ -150,6 +151,7 @@ fn wall_above_honey_block_and_e8_stacked_wall_with_post() {
 }
 
 fn nether_fences_are_wooden(additions: &mut RegistryAdditions) {
+    add_loot_tables(additions);
     additions.files.insert(
         "nether_fences",
         "data/minecraft/tags/block/wooden_fences.json",
