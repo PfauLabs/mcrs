@@ -486,37 +486,39 @@ pub(crate) fn apply(
         invocation,
     }: TeleportVictims,
 ) {
-    let moved: Vec<(Text, Moved)> = victims
+    let moved: Vec<(Text, Place)> = victims
         .into_iter()
         .filter_map(|Victim { mover, name }| {
             let done = match mover {
                 Mover::Player(player) => move_player(worlds, player, destination.to),
                 Mover::Entity(entity) => move_entity(worlds, entity, destination.to),
             };
-            done.map(|moved| (name, moved))
+            done.map(|place| (name, place))
         })
         .collect();
     let count = moved.len();
-    let redirected = moved
-        .iter()
-        .any(|(_, moved)| matches!(moved, Moved::Redirected(_)));
+    let asked = Place {
+        dimension: destination.to.dimension,
+        position: destination.to.position,
+    };
+    let as_asked = moved.iter().all(|&(_, place)| place == asked);
     match moved.into_iter().next() {
-        Some((first, Moved::AsAsked(at) | Moved::Redirected(at))) => {
-            let to_entity = destination.to_entity.filter(|_| !redirected);
-            let message = success_message(first, count, at, to_entity);
+        Some((first, place)) => {
+            let to_entity = destination.to_entity.filter(|_| as_asked);
+            let message = success_message(first, count, place.position, to_entity);
             worlds.success(&invocation, message, Feedback::SourceAndOperators);
         }
         None => worlds.fail(&invocation, CommandFailure::failed()),
     }
 }
 
-#[derive(Clone, Copy)]
-enum Moved {
-    AsAsked(DVec3),
-    Redirected(DVec3),
+#[derive(Clone, Copy, PartialEq)]
+struct Place {
+    dimension: Entity,
+    position: DVec3,
 }
 
-fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Option<Moved> {
+fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Option<Place> {
     let targets = worlds.targets();
     let (Some(victim), Some(destination)) = (
         targets.players.get(player),
@@ -558,17 +560,14 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
         }),
         ..Arrival::absolute(transform)
     };
-    let asked = worlds.targets().dimensions.get(destination)?.key.clone();
     match worlds.teleport(player, destination, arrival) {
         Ok(accepted) => {
-            let at = accepted.arrival.transform.translation;
-            Some(
-                if accepted.to == asked && accepted.arrival.transform == transform {
-                    Moved::AsAsked(at)
-                } else {
-                    Moved::Redirected(at)
-                },
-            )
+            let mut dimensions = worlds.targets().dimensions.iter();
+            let entry = dimensions.find(|entry| entry.key == accepted.to)?;
+            Some(Place {
+                dimension: entry.label,
+                position: accepted.arrival.transform.translation,
+            })
         }
         Err(error @ PlayerChangeError::Cancelled) => {
             tracing::debug!(?player, "a teleport did not move its victim: {error}");
@@ -581,7 +580,7 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
     }
 }
 
-fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Moved> {
+fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Place> {
     let facing = to
         .facing
         .and_then(|target| facing(worlds, Mover::Entity(entity), to.position, target));
@@ -629,14 +628,9 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Move
         }
     }
     outcome.ok()?;
-    let asked = Transform {
-        translation: to.position,
-        rotation,
-    };
-    let arrived = world.get::<Transform>(entity).map_or(asked, |held| *held);
-    Some(if arrived == asked {
-        Moved::AsAsked(arrived.translation)
-    } else {
-        Moved::Redirected(arrived.translation)
+    let arrived = world.get::<Transform>(entity);
+    Some(Place {
+        dimension: to.dimension,
+        position: arrived.map_or(to.position, |held| held.translation),
     })
 }
