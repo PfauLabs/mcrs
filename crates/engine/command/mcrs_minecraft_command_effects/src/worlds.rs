@@ -1,5 +1,6 @@
+use crate::command_messages::{CommandMessages, Feedback};
 use bevy_ecs::world::World;
-use mcrs_minecraft_command_context::CommandTargets;
+use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation};
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
@@ -9,6 +10,7 @@ use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PlayerChangeError {
@@ -36,6 +38,18 @@ impl<'w> Worlds<'w> {
 
     pub fn world_mut(&mut self) -> &mut World {
         self.world
+    }
+
+    pub fn success(&mut self, invocation: &Invocation, message: Text, feedback: Feedback) {
+        if let Some(mut messages) = self.world.get_resource_mut::<CommandMessages>() {
+            messages.success(self.targets, invocation, message, feedback);
+        }
+    }
+
+    pub fn fail(&mut self, invocation: &Invocation, failure: CommandFailure) {
+        if let Some(mut messages) = self.world.get_resource_mut::<CommandMessages>() {
+            messages.fail(invocation, failure);
+        }
     }
 
     pub fn teleport(
