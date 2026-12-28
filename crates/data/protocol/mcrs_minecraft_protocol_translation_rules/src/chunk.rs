@@ -552,15 +552,15 @@ pub(crate) fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateErr
 pub(crate) fn block_entity_counted(
     e: &mut Editor<'_, '_>,
     degraded: &mut u64,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
 ) -> Result<(), TranslateError> {
-    *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
+    *degraded = degraded.saturating_add(block_entity_nbt(e, saved)?);
     Ok(())
 }
 
 pub(crate) fn block_entity_nbt(
     e: &mut Editor<'_, '_>,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
 ) -> Result<u64, TranslateError> {
     let mut rest = e.rest();
     if rest.first() == Some(&END_ID) {
@@ -570,7 +570,7 @@ pub(crate) fn block_entity_nbt(
         without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
     let mut tag = NbtTag::Compound(core::mem::replace(&mut compound, NbtCompound::new()));
-    let dropped = keys(&mut tag);
+    let dropped = saved(&mut tag);
     if let NbtTag::Compound(mapped) = tag {
         compound = mapped;
     }

@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     level_event, level_particles, map_particle, registry_data, section_blocks_update, update_tags,
 };
 
-use crate::body::{self, HOVERS};
+use crate::body;
 use crate::state::State;
 use crate::{clientbound, configuration, entity, serverbound, stack};
 
@@ -20,7 +20,7 @@ const CHUNK: ChunkRules = ChunkRules {
         read: SECTION_COUNTS_BYTES,
         kept: NON_AIR_COUNT_BYTES,
     },
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -28,7 +28,6 @@ pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_11,
     session: &[source::SET_TIME],
     entities: &[source::SET_ENTITY_DATA],
-    hovers: &HOVERS,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,
@@ -72,7 +71,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::GAME_RULE_VALUES, dropped),
     HookRow::play(source::LOW_DISK_SPACE_WARNING, clientbound::low_disk_space),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
-        block_entity_data_counted(c, f, body::keys)
+        block_entity_data_counted(c, f, body::saved)
     }),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),
     HookRow::play(source::LEVEL_EVENT, |c, f| {

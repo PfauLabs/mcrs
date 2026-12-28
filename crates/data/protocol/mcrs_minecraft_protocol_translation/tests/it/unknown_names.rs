@@ -10,8 +10,8 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, PatchEntry, RootId, SavedNbt, Shape,
-    ShapeError, ShapeTable, Token, WireCheck, WireSink,
+    Cut, Fate, IdForm, NameLookup, NameTable, NodeId, Patch, RootId, Shape, ShapeError, ShapeTable,
+    Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
     Saved, SavedPlace, SavedSeed, SavedSink, TextPlace, read_wire, walk_saved, walk_stack,
@@ -1065,10 +1065,6 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         true
     }
 
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        Ok(Patch::Keep(i32::from(entry.component.0)))
-    }
-
     fn value(
         &mut self,
         walk: WireCheck<'_>,
@@ -1076,12 +1072,12 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let start = *input;
         let patched = self.0.patched;
         let values = self.0.values;
         let items = self.0.items;
-        walk.value(root, input, level, self)?;
+        let fate = walk.value(root, input, level, self)?;
         let seen = Walked {
             patched: self.0.patched != patched,
             counted: self.0.values != values,
@@ -1089,7 +1085,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         };
         let wire = &start[..start.len() - input.len()];
         self.0.component(component, wire, seen);
-        Ok(())
+        Ok(fate)
     }
 
     fn hold(&mut self, _count: Token<'a>) -> Result<(), ShapeError> {
@@ -1110,7 +1106,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         Ok(())
     }
 
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError> {
         let mut tag = token_tag(nbt)?;
         self.0.nbt(&tag);
         let table = self.0.layouts.stacks;
@@ -1118,7 +1114,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
             let names = ClientNames(self.0.protocol);
             walk_saved(table, root, &mut tag, &names, &mut Sink(self.0))?;
         }
-        Ok(SavedNbt::Kept)
+        Ok(Fate::Kept)
     }
 }
 

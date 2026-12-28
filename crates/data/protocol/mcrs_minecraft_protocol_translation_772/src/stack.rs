@@ -1,11 +1,12 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::Fate;
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::SavedNbt;
-use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
-};
+use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
@@ -16,11 +17,11 @@ use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
+    AdvancementPosition, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
     StackSplice, Stacks, TagForm, item_packet, item_route, mapped_component, no_prelude,
 };
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::profile;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
@@ -32,6 +33,7 @@ const PARTIAL: bool = false;
 const OCCUPANT_NBT_DEPTH: u32 = 2;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -43,7 +45,6 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| HOVERS.text(e, field),
 };
 
 pub(crate) fn item_packets(
@@ -62,7 +63,7 @@ pub(crate) fn item_packets(
         &session.registries.writer.get().holder_ids,
         &mut session.counters.degraded,
     );
-    item_packet(&RULES, HOVERS.keys, route, &mut stacks, rebuilt, body, out).map(|()| true)
+    item_packet(&RULES, route, &mut stacks, rebuilt, body, out).map(|()| true)
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -78,8 +79,7 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice { core })
+    hop_patch(core, input, level, Cases)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -118,6 +118,8 @@ fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
     let index = keys.iter().position(|known| same_key(known, key))?;
     i32::try_from(index).ok()
 }
+
+struct Cases;
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
@@ -235,14 +237,14 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         keys: &[&str],
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let at = *input;
         let span = split_wire_below(input, level.saturating_sub(1))
             .map_err(|_| self.core.fail(malformed()))?;
         let typed =
             compound(span).and_then(|compound| type_id(&compound, keys).map(|id| (id, compound)));
         let Some((id, mut compound)) = typed else {
-            return self.core.remove_later(at);
+            return Ok(Fate::Removed);
         };
         compound.child_tags.retain(|(name, _)| name != ID);
         let mut lost = 0;
@@ -250,7 +252,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.count(lost);
         self.core
             .replace(at, input, &(VarInt(id), &compound))
-            .map(drop)
+            .map(|_| Fate::Kept)
     }
 
     fn profile_id(&mut self) -> Result<u16, ShapeError> {
@@ -315,93 +317,63 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
 fn older_forms(compound: NbtCompound, lost: &mut u64) -> NbtCompound {
     let mut tag = NbtTag::Compound(compound);
-    *lost = lost.saturating_add(HOVERS.tree(Direction::Up, &mut tag));
+    *lost = lost.saturating_add(NBT_RULES.tree(Direction::Up, &mut tag));
     match tag {
         NbtTag::Compound(compound) => compound,
         _ => NbtCompound::new(),
     }
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.core.retarget_component(raw, token)
-    }
-
-    fn takes(&self, component: ComponentType) -> bool {
-        special(self.core, component).is_some() || self.core.filters(component)
-    }
-
-    fn value(
-        &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        if self.core.filters(component) {
-            return self
-                .core
-                .filter(&HOVERS, walk, component, root, input, level);
-        }
-        match (special(self.core, component), self.hop()) {
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Option<Fate>, ShapeError> {
+        let ComponentAt {
+            component,
+            input,
+            level,
+            ..
+        } = at;
+        let mut splice = Splice { core };
+        let fate = match (special(splice.core, component), splice.hop()) {
             (Some(Special::EntityData), Direction::Down) => {
-                let keys = self.entity_names()?;
-                self.typed_down(keys, input, level)
+                let keys = splice.entity_names()?;
+                splice.typed_down(keys, input, level)?;
+                Fate::Kept
             }
             (Some(Special::EntityData), Direction::Up) => {
-                let keys = self.entity_names()?;
-                self.typed_up(keys, input, level)
+                let keys = splice.entity_names()?;
+                splice.typed_up(keys, input, level)?
             }
             (Some(Special::BlockEntityData), Direction::Down) => {
-                let keys = self.block_entity_names()?;
-                self.typed_down(keys, input, level)
+                let keys = splice.block_entity_names()?;
+                splice.typed_down(keys, input, level)?;
+                Fate::Kept
             }
             (Some(Special::BlockEntityData), Direction::Up) => {
-                let keys = self.block_entity_names()?;
-                self.typed_up(keys, input, level)
+                let keys = splice.block_entity_names()?;
+                splice.typed_up(keys, input, level)?
             }
-            (Some(Special::Bees), Direction::Down) => self.bees_down(input, level),
-            (Some(Special::Bees), Direction::Up) => self.bees_up(input, level),
-            (Some(Special::Profile), Direction::Down) => self.profile_down(input, level),
-            (Some(Special::Profile), Direction::Up) => self.profile_up(input, level),
-            (None, _) => walk.value(root, input, level, self),
-        }
-    }
-
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&HOVERS, node, nbt)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&HOVERS, token)
+            (Some(Special::Bees), Direction::Down) => {
+                splice.bees_down(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Bees), Direction::Up) => {
+                splice.bees_up(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Profile), Direction::Down) => {
+                splice.profile_down(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Profile), Direction::Up) => {
+                splice.profile_up(input, level)?;
+                Fate::Kept
+            }
+            (None, _) => return Ok(None),
+        };
+        Ok(Some(fate))
     }
 }

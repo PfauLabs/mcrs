@@ -14,7 +14,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::data::KEY_SUBSTITUTES;
-use crate::saved::HOVERS;
 use crate::stack::{RULES, advancements_tail};
 use crate::state::State;
 use crate::{block_entity, chunk, clientbound, commands, configuration, entity, serverbound};
@@ -37,7 +36,6 @@ pub static HOP: Hop<State> = Hop {
         newer::SET_ENTITY_MOTION,
         newer::SET_EQUIPMENT,
     ],
-    hovers: &HOVERS,
     stacks: &RULES,
     chunk: CHUNK,
     quarts: None,

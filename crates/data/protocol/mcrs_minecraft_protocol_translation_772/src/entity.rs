@@ -22,7 +22,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     DataEntry, DataPacket, Walks, entity_ref, map_entity_data_with, map_entity_value, map_particle,
 };
 
-use crate::body::HOVERS;
 use crate::profile;
 use crate::stack;
 use crate::state::Entries;
@@ -283,9 +282,8 @@ fn mapped_value(
         stacks,
         e,
         serializer,
-        &HOVERS,
         Walks {
-            stack: stack::down,
+            rules: &stack::RULES,
             particle,
         },
     )

@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::substitute_of;
+use mcrs_minecraft_protocol_translation_rules::KeySubstitute;
 use mcrs_minecraft_text::field_name::{
     ACTION, CLICK_EVENT, COMPONENTS, HOVER_EVENT, ID, NAME, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
     TYPE, UUID, VALUE,
@@ -203,7 +203,7 @@ fn move_field(from: &mut NbtCompound, to: &mut NbtCompound, name: &str) {
 }
 
 pub(crate) fn entity_type_up(key: &mut String) {
-    if let Some(newer) = substitute_of(&KEY_RENAMES, key) {
-        *key = newer.to_string();
+    if let Some(row) = KeySubstitute::rows(&KEY_RENAMES, key).first() {
+        *key = row.substitute.to_string();
     }
 }

@@ -12,13 +12,12 @@ use mcrs_minecraft_protocol_translation_rules::{
     no_before, registry_data, section_blocks_update, update_tags,
 };
 
-use crate::body::HOVERS;
 use crate::state::State;
 use crate::{body, chunk, clientbound, configuration, entity, npc, serverbound, stack};
 
 const CHUNK: ChunkRules = ChunkRules {
     types: BlockEntityTypes::Mapped,
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -38,7 +37,6 @@ pub static HOP: Hop<State> = Hop {
         source::TELEPORT_ENTITY,
         source::BUNDLE_DELIMITER,
     ],
-    hovers: &HOVERS,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

@@ -23,6 +23,7 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
+use mcrs_minecraft_snbt::parse_tag;
 
 use crate::capture::{Record, capture, packets, split};
 
@@ -276,7 +277,7 @@ fn the_26_2_only_components_and_attributes_leave_a_stack_going_down() {
 }
 
 #[test]
-fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
+fn each_26_2_only_value_of_a_block_predicate_and_of_a_patch_is_removed_and_counted() {
     let apple = |protocol| item(protocol, "minecraft:apple");
     let sulfur = newer_id(DataComponentType::SulfurCubeContent);
     let can_break = |protocol| match protocol {
@@ -297,6 +298,20 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
     };
     let exact = [var(i32::from(sulfur)), nested_stack_of(apple(776), &[])].concat();
     let presence = [vec![0], var(i32::from(sulfur)), vec![10, 0]].concat();
+    let attributes = |keys: &str| {
+        let value = parse_tag(&format!(
+            "{{modifiers: {{contains: [{{attribute: {keys}}}]}}}}"
+        ))
+        .unwrap();
+        let kind = id(
+            776,
+            "minecraft:data_component_predicate_type",
+            "minecraft:attribute_modifiers",
+        );
+        let mut partial = [vec![1], var(kind)].concat();
+        value.encode(&mut partial).unwrap();
+        partial
+    };
     let named_sulfur = typed_nbt(
         776,
         "minecraft:chest",
@@ -307,6 +322,15 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
         (
             predicate(776, &[], &[presence]),
             predicate(775, &[], &[]),
+            1,
+        ),
+        (
+            predicate(
+                776,
+                &[],
+                &[attributes(r#"["minecraft:bounciness", "minecraft:armor"]"#)],
+            ),
+            predicate(775, &[], &[attributes(r#"["minecraft:armor"]"#)]),
             1,
         ),
         (

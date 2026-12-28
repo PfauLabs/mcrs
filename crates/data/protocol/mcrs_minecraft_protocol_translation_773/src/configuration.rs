@@ -18,9 +18,9 @@ use mcrs_minecraft_protocol_translation_rules::{drop_source_only_effects, transl
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, map_tags, no_before, no_claim};
 
 use crate::biome;
+use crate::body;
 use crate::climate::Climate;
 use crate::dimension;
-use crate::saved;
 use crate::state::State;
 
 const BIOME: &str = "minecraft:worldgen/biome";
@@ -126,14 +126,14 @@ fn rewrite(
             pruned
         }
         ENCHANTMENT => {
-            let lost = drop_source_only_effects(saved::HOVERS.layouts, tag);
+            let lost = drop_source_only_effects(body::NBT_RULES.layouts, tag);
             c.session.count_degraded(lost);
             0
         }
         _ => 0,
     };
     c.session.count_pruned(pruned);
-    c.session.count_degraded(saved::keys(&saved::HOVERS, tag));
+    c.session.count_degraded(body::saved(tag));
     Ok(())
 }
 

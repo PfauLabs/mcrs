@@ -3,10 +3,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::{Direction, Schema, source_only_sound};
 
-use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, NbtRules, ObjectContent, TextForm, child_mut, direct_sound,
-    substitute_key,
-};
+use mcrs_minecraft_protocol_translation_rules::{NbtRules, child_mut, direct_sound};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
@@ -15,25 +12,11 @@ const SOUND_EVENT: &str = "sound_event";
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_6);
 
-static WALK: CompoundWalk<()> = CompoundWalk {
-    keys: KeyWalk::flat(|(), key| substitute_key(&KEY_SUBSTITUTES, key), None),
-    field: |_, _, _| None,
-};
-
-pub(crate) static HOVERS: NbtRules = NbtRules {
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_6),
     keys: &KEY_SUBSTITUTES,
-    texts: TextForm::Nbt,
-    stack: None,
-    conversions: &[],
-    fields: &[],
-    atlases: &[],
-    objects: ObjectContent::Keep,
-    removed_clicks: &[],
-    events: None,
     blocks: &BLOCK_RULES,
-    renames: &[],
-    key_renames: &[],
+    ..NbtRules::EMPTY
 };
 
 pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
@@ -45,9 +28,9 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
     {
         *sound = direct_sound(key);
     }
-    keys(body)
+    saved(body)
 }
 
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, Direction::Down, tag, ())
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    NBT_RULES.body(Direction::Down, tag)
 }

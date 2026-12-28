@@ -47,6 +47,11 @@ fn a_body_of_a_synchronized_registry_takes_the_26_1_form() {
             r#"{sound_event: {sound_id: "minecraft:music_disc.bounce"}, length_in_seconds: 9.0f}"#,
         ),
         (
+            "minecraft:jukebox_song",
+            r#"{description: {text: "a", extra: ["minecraft:block.cinnabar.break"]}}"#,
+            r#"{description: {text: "a", extra: ["minecraft:block.cinnabar.break"]}}"#,
+        ),
+        (
             "minecraft:worldgen/biome",
             r#"{music: [{data: {sound: "minecraft:music.overworld.sulfur_caves"}}], sounds: ["minecraft:music_disc.bounce", "minecraft:block.cinnabar.break"]}"#,
             r#"{music: [{data: {sound: "minecraft:music.overworld.dripstone_caves"}}], sounds: [{sound_id: "minecraft:music_disc.bounce"}, {sound_id: "minecraft:block.stone.break"}]}"#,

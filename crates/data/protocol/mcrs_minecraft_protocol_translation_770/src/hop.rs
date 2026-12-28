@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 
 use crate::data::KEY_SUBSTITUTES;
 
-use crate::body::{self, HOVERS};
+use crate::body;
 use crate::state::State;
 use crate::{clientbound, commands, configuration, dialog, entity, serverbound, stack};
 
@@ -32,7 +32,6 @@ pub static HOP: Hop<State> = Hop {
         source::SET_ENTITY_DATA,
         source::UPDATE_ATTRIBUTES,
     ],
-    hovers: &HOVERS,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

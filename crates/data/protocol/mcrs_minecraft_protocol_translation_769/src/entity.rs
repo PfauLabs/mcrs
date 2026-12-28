@@ -15,7 +15,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
-use crate::saved::HOVERS;
 use crate::stack::RULES;
 use crate::state::{HeldOrb, Mount, State};
 
@@ -394,9 +393,8 @@ fn map_value(
         stacks,
         e,
         serializer,
-        &HOVERS,
         Walks {
-            stack: |stacks, e| RULES.down(stacks, e),
+            rules: &RULES,
             particle: |stacks, e| map_particle(stacks, e, |s, e| RULES.down(s, e)),
         },
     )?;

@@ -2,9 +2,7 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, TextForm,
-};
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, KeySubstitute, NbtRules};
 
 static KEYS: [KeySubstitute; 2] = [
     KeySubstitute {
@@ -35,20 +33,12 @@ fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRul
     NbtRules {
         layouts: LayoutPair::above(PROTOCOL_1_21_4),
         keys: &KEYS,
-        texts: TextForm::Nbt,
         stack: Some(stack),
-        conversions: &[],
-        fields: &[],
         atlases: &[AtlasSubstitute {
             atlas: "minecraft:new_atlas",
             substitute: "minecraft:old_atlas",
         }],
-        objects: ObjectContent::Keep,
-        removed_clicks: &[],
-        events: None,
-        blocks: &[],
-        renames: &[],
-        key_renames: &[],
+        ..NbtRules::EMPTY
     }
 }
 
@@ -104,6 +94,19 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
             hovers(keep),
             show_entity("minecraft:new_mob"),
             show_entity("minecraft:old_mob"),
+            0,
+        ),
+        (
+            "a fallback that is a text",
+            hovers(keep),
+            compound(vec![
+                ("sprite", string("minecraft:x")),
+                ("fallback", show_item("minecraft:new_item", &[])),
+            ]),
+            compound(vec![
+                ("sprite", string("minecraft:x")),
+                ("fallback", show_item("minecraft:old_item", &[])),
+            ]),
             0,
         ),
         (

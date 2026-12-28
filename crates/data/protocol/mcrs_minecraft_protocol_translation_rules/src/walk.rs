@@ -10,7 +10,6 @@ use mcrs_minecraft_protocol_translation_core::{
 
 use crate::particles::replace_holder;
 use crate::stack::{StackRules, Stacks};
-use crate::text::NbtRules;
 
 struct Failed(TranslateError);
 
@@ -28,7 +27,6 @@ impl From<TranslateError> for Failed {
 
 struct Leaves<'w, 'a, 'e, 's> {
     editor: &'w mut Editor<'a, 'e>,
-    hovers: &'w NbtRules,
     rules: &'w StackRules,
     stacks: Stacks<'s>,
     degraded: &'w mut u64,
@@ -37,7 +35,6 @@ struct Leaves<'w, 'a, 'e, 's> {
 pub(crate) fn walk(
     layouts: &Layouts,
     layout: &Layout,
-    hovers: &NbtRules,
     rules: &StackRules,
     stacks: Stacks<'_>,
     editor: &mut Editor<'_, '_>,
@@ -48,7 +45,6 @@ pub(crate) fn walk(
         layouts.stacks,
         Leaves {
             editor,
-            hovers,
             rules,
             stacks,
             degraded: &mut degraded,
@@ -102,17 +98,17 @@ impl<'a> Visit<'a> for Leaves<'_, 'a, '_, '_> {
         let visited = match leaf {
             Leaf::Text(TextForm::Component) => {
                 let text = self.editor.read::<WireNbt>()?;
-                let count = self.hovers.text(self.editor, &text)?;
+                let count = self.rules.nbt.text(self.editor, &text)?;
                 *self.degraded = self.degraded.saturating_add(count);
                 Visited::Read
             }
             Leaf::Text(TextForm::Json) => {
-                let count = self.hovers.json_text(self.editor)?;
+                let count = self.rules.nbt.json_text(self.editor)?;
                 *self.degraded = self.degraded.saturating_add(count);
                 Visited::Read
             }
             Leaf::Text(TextForm::Dialog) => {
-                let count = self.hovers.dialog_nbt(self.editor)?;
+                let count = self.rules.nbt.dialog_nbt(self.editor)?;
                 *self.degraded = self.degraded.saturating_add(count);
                 Visited::Read
             }

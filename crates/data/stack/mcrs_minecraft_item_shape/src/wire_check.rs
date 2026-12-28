@@ -24,11 +24,10 @@ use crate::tape::read_byte;
 use crate::tape::read_bytes;
 use crate::tape::read_var_int;
 use crate::wire_sink::Cut;
+use crate::wire_sink::Fate;
 use crate::wire_sink::IdForm;
 use crate::wire_sink::Patch;
-use crate::wire_sink::PatchEntry;
-use crate::wire_sink::SavedNbt;
-use crate::wire_sink::Section;
+use crate::wire_sink::StackSite;
 use crate::wire_sink::Token;
 
 pub trait WireSink<'a> {
@@ -59,6 +58,19 @@ pub trait WireSink<'a> {
         .map(Patch::Keep)
     }
 
+    fn stack(
+        &mut self,
+        walk: WireCheck<'_>,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError>
+    where
+        Self: Sized,
+    {
+        walk.walk_stack(site, input, level, self)
+    }
+
     fn takes(&self, _component: ComponentType) -> bool {
         false
     }
@@ -70,7 +82,7 @@ pub trait WireSink<'a> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError>
+    ) -> Result<Fate, ShapeError>
     where
         Self: Sized,
     {
@@ -85,9 +97,7 @@ pub trait WireSink<'a> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError>;
 
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError>;
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError>;
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError>;
 }
 
 pub struct CheckOnly;
@@ -116,13 +126,8 @@ impl<'a> WireSink<'a> for CheckOnly {
         Ok(())
     }
 
-    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        Ok(SavedNbt::Kept)
-    }
-
-    #[inline]
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        Ok(Patch::Keep(i32::from(entry.component.0)))
+    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<Fate, ShapeError> {
+        Ok(Fate::Kept)
     }
 
     fn hold(&mut self, _count: Token<'a>) -> Result<(), ShapeError> {
@@ -194,19 +199,55 @@ impl<'t> WireCheck<'t> {
         input: &mut &'a [u8],
         level: u32,
         sink: &mut S,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let shape = self
             .nodes
             .get(usize::from(node.0))
             .ok_or_else(|| self.bad())?;
+        match shape {
+            Shape::SavedNbt(inner) => {
+                let at = *input;
+                self.nbt(input, level.saturating_sub(1))?;
+                sink.saved(*inner, token(at, input))
+            }
+            _ => self.kept(shape, input, level, sink).map(|()| Fate::Kept),
+        }
+    }
+
+    pub fn nested<'a, S: WireSink<'a>>(
+        &self,
+        node: NodeId,
+        input: &mut &'a [u8],
+        level: u32,
+        sink: &mut S,
+    ) -> Result<(), ShapeError> {
+        match self.value(node, input, level, sink)? {
+            Fate::Kept => Ok(()),
+            Fate::Removed => Err(self.bad()),
+        }
+    }
+
+    fn kept<'a, S: WireSink<'a>>(
+        &self,
+        shape: &Shape,
+        input: &mut &'a [u8],
+        level: u32,
+        sink: &mut S,
+    ) -> Result<(), ShapeError> {
         match shape {
             Shape::Optional(item) => self.optional(*item, input, level, sink),
             Shape::EntryOrInline {
                 registry, inline, ..
             } => self.entry_or_inline(*registry, *inline, input, level, sink),
             Shape::Choice { tag, cases, .. } => self.choice(*tag, cases, input, level, sink),
-            Shape::Stack => self.stack(input, level, sink),
-            Shape::WireStack(empty) => self.wire_stack(*empty, input, level, sink),
+            Shape::Stack => sink.stack(*self, StackSite::Template, input, level),
+            Shape::WireStack(empty) => {
+                let mut peek = *input;
+                if *empty == EmptyStack::Refused && frame_var_int(&mut peek)? <= 0 {
+                    return Err(self.bad());
+                }
+                sink.stack(*self, StackSite::Wire(*empty), input, level)
+            }
             Shape::List {
                 item, max, single, ..
             } => self.list(*item, *max, *single, input, level, sink),
@@ -290,11 +331,6 @@ impl<'t> WireCheck<'t> {
                 self.nbt(input, level.saturating_sub(1))?;
                 sink.text(token(at, input))
             }
-            Shape::SavedNbt(inner) => {
-                let at = *input;
-                self.nbt(input, level.saturating_sub(1))?;
-                sink.saved(*inner, token(at, input)).map(drop)
-            }
             Shape::Nbt(NbtForm::Compound) if input.first() != Some(&10) => Err(self.bad()),
             Shape::Nbt(_) => self.nbt(input, level.saturating_sub(1)),
             Shape::TypedNbt(table) => {
@@ -313,7 +349,8 @@ impl<'t> WireCheck<'t> {
                 }
                 _ => Err(self.bad()),
             },
-            Shape::Bounds(_)
+            Shape::SavedNbt(_)
+            | Shape::Bounds(_)
             | Shape::Optional(_)
             | Shape::List { .. }
             | Shape::Repeat { .. }
@@ -349,7 +386,7 @@ impl<'t> WireCheck<'t> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         if self.boolean(input)? {
-            self.value(item, input, level, sink)?;
+            self.nested(item, input, level, sink)?;
         }
         Ok(())
     }
@@ -370,7 +407,7 @@ impl<'t> WireCheck<'t> {
             Tag::Word { .. } => usize::try_from(self.count(input)?).map_err(|_| self.bad())?,
         };
         let case = cases.get(index).ok_or(self.bad())?;
-        self.value(*case, input, level, sink)
+        self.nested(*case, input, level, sink)
     }
 
     fn list<'a, S: WireSink<'a>>(
@@ -444,7 +481,7 @@ impl<'t> WireCheck<'t> {
     ) -> Result<(), ShapeError> {
         match self.omitted(field, input) {
             Some(rest) => *input = rest,
-            None => self.value(field.shape, input, level, sink)?,
+            None => self.nested(field.shape, input, level, sink)?,
         }
         Ok(())
     }
@@ -477,7 +514,7 @@ impl<'t> WireCheck<'t> {
                     }
                     node = start;
                 }
-                _ => return self.value(node, input, level, sink),
+                _ => return self.nested(node, input, level, sink),
             }
         }
     }
@@ -504,8 +541,8 @@ impl<'t> WireCheck<'t> {
     ) -> Result<(), ShapeError> {
         let inner = enter(level)?;
         for _ in 0..self.count(input)? {
-            self.value(key, input, inner, sink)?;
-            self.value(value, input, inner, sink)?;
+            self.nested(key, input, inner, sink)?;
+            self.nested(value, input, inner, sink)?;
         }
         Ok(())
     }
@@ -551,8 +588,9 @@ impl<'t> WireCheck<'t> {
         }
         let stack = enter(enter(level)?)?;
         for _ in 0..count {
+            let at = *input;
             if self.boolean(input)? {
-                self.stack(input, stack, sink)?;
+                sink.stack(*self, StackSite::Slot(at), input, stack)?;
             }
         }
         Ok(())
@@ -567,7 +605,7 @@ impl<'t> WireCheck<'t> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         for _ in 0..count {
-            self.value(item, input, level, sink)?;
+            self.nested(item, input, level, sink)?;
         }
         Ok(())
     }
@@ -582,7 +620,7 @@ impl<'t> WireCheck<'t> {
     ) -> Result<(), ShapeError> {
         let at = *input;
         match (self.var_int(input)?, inline) {
-            (0, Some(inline)) => self.value(inline, input, level, sink),
+            (0, Some(inline)) => self.nested(inline, input, level, sink),
             (id, _) if id > 0 => sink
                 .entry(
                     registry,
@@ -609,23 +647,24 @@ impl<'t> WireCheck<'t> {
         let component = self.component_type(kept)?;
         let root = self.root(component).ok_or_else(|| self.bad())?;
         let walk = self.of(component);
-        match patch {
+        let fate = match patch {
             Patch::Keep(_) if sink.takes(component) => {
-                sink.value(walk, component, root, input, level)?;
+                sink.value(walk, component, root, input, level)?
             }
             Patch::Keep(_) => walk.value(root, input, level, sink)?,
             Patch::Drop(_) => {
-                walk.value(root, input, level, &mut CheckOnly)?;
+                walk.nested(root, input, level, &mut CheckOnly)?;
                 sink.cut(start, input, Cut::Value)?;
                 return Ok(patch);
             }
+        };
+        match fate {
+            Fate::Kept => Ok(patch),
+            Fate::Removed => {
+                sink.cut(start, input, Cut::Refused)?;
+                Ok(Patch::Drop(kept))
+            }
         }
-        sink.walked(PatchEntry {
-            section: Section::Values,
-            component,
-            id,
-            end: input,
-        })
     }
 
     fn predicate<'a, S: WireSink<'a>>(
@@ -660,7 +699,7 @@ impl<'t> WireCheck<'t> {
             (Patch::Drop(_), _) => sink.cut(start, input, Cut::Entry)?,
             (Patch::Keep(_), true) => {
                 let root = self.predicates.get(index).ok_or_else(|| self.bad())?;
-                if sink.saved(*root, token(nbt, input))? == SavedNbt::Removed {
+                if sink.saved(*root, token(nbt, input))? == Fate::Removed {
                     sink.cut(start, input, Cut::Entry)?;
                     return Ok(Patch::Drop(id));
                 }
@@ -668,6 +707,19 @@ impl<'t> WireCheck<'t> {
             (Patch::Keep(_), false) => {}
         }
         Ok(patch)
+    }
+
+    pub(crate) fn walk_stack<'a, S: WireSink<'a>>(
+        &self,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+        sink: &mut S,
+    ) -> Result<(), ShapeError> {
+        match site {
+            StackSite::Template | StackSite::Slot(_) => self.stack(input, level, sink),
+            StackSite::Wire(empty) => self.wire_stack(empty, input, level, sink),
+        }
     }
 
     fn stack<'a, S: WireSink<'a>>(
@@ -737,15 +789,8 @@ impl<'t> WireCheck<'t> {
             let id = token(at, input);
             match sink.component(raw, id)? {
                 Patch::Keep(kept) => {
-                    let entry = PatchEntry {
-                        section: Section::Removals,
-                        component: self.component_type(kept)?,
-                        id,
-                        end: input,
-                    };
-                    if let Patch::Keep(_) = sink.walked(entry)? {
-                        removed = removed.checked_add(1).ok_or(ShapeError::Malformed)?;
-                    }
+                    self.component_type(kept)?;
+                    removed = removed.checked_add(1).ok_or(ShapeError::Malformed)?;
                 }
                 Patch::Drop(id) => {
                     let component = self.component_type(id)?;

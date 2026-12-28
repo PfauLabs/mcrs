@@ -3,12 +3,12 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, full_key, same_key};
+use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
+use crate::body::{self, NBT_RULES};
 use crate::data::KEY_SUBSTITUTES;
 use crate::entity::{Saddle, saddle_of};
-use crate::saved::{self, HOVERS};
 use crate::text::take;
 
 const SIDES: [&str; 2] = ["front_text", "back_text"];
@@ -32,7 +32,7 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
     let mut lost = spawns(block);
     lost = lost.saturating_add(texts(block));
     let lock = take(block, LOCK).and_then(|mut lock| {
-        HOVERS
+        NBT_RULES
             .keeps_lock(Direction::Down, &mut lock, &mut lost)
             .then_some(lock)
     });
@@ -40,10 +40,10 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
         let mut item = NbtCompound::new();
         item.put_string(ID, PATCHED_ITEM.into());
         item.put(COMPONENTS, components);
-        lost = lost.saturating_add(saved::stack(&mut item));
+        lost = lost.saturating_add(body::stack(&mut item));
         take(&mut item, COMPONENTS)
     });
-    lost = lost.saturating_add(saved::compound(block));
+    lost = lost.saturating_add(body::compound(block));
     if let Some(lock) = lock {
         block.put(LOCK, lock);
     }
@@ -57,7 +57,7 @@ fn texts(block: &mut NbtCompound) -> u64 {
     let mut lost = 0u64;
     for name in NAMES {
         if let Some(name) = child_mut(block, name) {
-            lost = lost.saturating_add(saved::json(name));
+            lost = lost.saturating_add(body::json(name));
         }
     }
     for side in SIDES {
@@ -67,7 +67,7 @@ fn texts(block: &mut NbtCompound) -> u64 {
         for messages in MESSAGES {
             if let Some(NbtTag::List(lines)) = child_mut(side, messages) {
                 for line in lines {
-                    lost = lost.saturating_add(saved::json(line));
+                    lost = lost.saturating_add(body::json(line));
                 }
             }
         }
@@ -108,7 +108,7 @@ fn spawn(data: &mut NbtCompound) -> u64 {
 fn spawned(entity: &mut NbtCompound) -> u64 {
     let id = entity.get_string("id").map(ToString::to_string);
     if let Some(id) = &id
-        && let Some(row) = KeySubstitute::rows(&KEY_SUBSTITUTES, &full_key(id))
+        && let Some(row) = KeySubstitute::rows(&KEY_SUBSTITUTES, id)
             .iter()
             .find(|row| row.registry == ENTITY_TYPE)
     {
@@ -116,12 +116,12 @@ fn spawned(entity: &mut NbtCompound) -> u64 {
     }
     let mut lost = 0u64;
     if let Some(name) = child_mut(entity, "CustomName") {
-        lost = saved::json(name);
+        lost = body::json(name);
     }
     if id.as_deref().is_some_and(|id| same_key(TEXT_DISPLAY, id))
         && let Some(shown) = child_mut(entity, "text")
     {
-        lost = lost.saturating_add(saved::json(shown));
+        lost = lost.saturating_add(body::json(shown));
     }
     if let Some(NbtTag::List(passengers)) = child_mut(entity, "Passengers") {
         for passenger in passengers {

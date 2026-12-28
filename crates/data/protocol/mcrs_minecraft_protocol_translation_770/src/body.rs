@@ -3,58 +3,36 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::PROTOCOL_1_21_5;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, SoundIdKey,
-    SoundRule, TEXT_FIELDS, TEXT_LISTS, TextForm, ValueRule, attribute_modifiers, child_mut,
-    drop_source_only_effects, holds_text, names_source_only_attribute, same_key, substitute_key,
+    BodyFields, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, ValueRule,
+    attribute_modifiers, child_mut, drop_source_only_effects, names_source_only_attribute,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
 const SHEARING_SOUND: &str = "shearing_sound";
-const KEPT: [&str; 5] = [
-    "minecraft:custom_data",
-    "minecraft:entity_data",
-    "minecraft:block_entity_data",
-    "minecraft:bucket_entity_data",
-    "minecraft:bees",
-];
 const ENCHANTMENT: &str = "minecraft:enchantment";
 
-static WALK: CompoundWalk<()> = CompoundWalk {
-    keys: KeyWalk::flat(
-        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-        SoundRule::of(
-            Schema::of(PROTOCOL_1_21_5),
-            0,
-            ListSounds::PerString,
-            SoundIdKey::Substitute,
-        ),
-    ),
-    field,
-};
-
-pub(crate) static HOVERS: NbtRules = NbtRules {
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_5),
     keys: &KEY_SUBSTITUTES,
-    texts: TextForm::Nbt,
-    stack: None,
     conversions: &CONVERSIONS,
-    fields: &[],
-    atlases: &[],
-    objects: ObjectContent::Keep,
     removed_clicks: &["show_dialog", "custom"],
-    events: None,
     blocks: &BLOCK_RULES,
-    renames: &[],
-    key_renames: &[],
+    sound: Some(SoundRule {
+        degraded: 0,
+        lists: ListSounds::PerString,
+        sound_id: SoundIdKey::Substitute,
+    }),
+    bodies: BodyFields::TextsAndKeys,
+    ..NbtRules::EMPTY
 };
 
 static CONVERSIONS: [ValueRule; 3] = [
     ValueRule {
         place: Place::Component(DataComponentType::AttributeModifiers),
-        convert: |hop, value| attribute_modifiers(HOVERS.layouts, hop, value),
+        convert: |hop, value| attribute_modifiers(NBT_RULES.layouts, hop, value),
     },
     ValueRule {
         place: Place::Component(DataComponentType::Equippable),
@@ -71,37 +49,15 @@ pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
     if registry != ENCHANTMENT {
         return lost;
     }
-    lost.saturating_add(drop_source_only_effects(HOVERS.layouts, body))
-}
-
-fn field(hovers: &NbtRules, name: &str, child: &mut NbtTag) -> Option<u64> {
-    if KEPT.iter().any(|kept| same_key(kept, name)) {
-        return Some(0);
-    }
-    if holds_text(&TEXT_FIELDS, name) {
-        return Some(hovers.tree(Direction::Down, child));
-    }
-    if holds_text(&TEXT_LISTS, name) {
-        return Some(texts(hovers, child));
-    }
-    None
-}
-
-fn texts(hovers: &NbtRules, list: &mut NbtTag) -> u64 {
-    let NbtTag::List(texts) = list else {
-        return 0;
-    };
-    texts.iter_mut().fold(0u64, |lost, text| {
-        lost.saturating_add(hovers.tree(Direction::Down, text))
-    })
+    lost.saturating_add(drop_source_only_effects(NBT_RULES.layouts, body))
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, Direction::Down, tag, ())
+    NBT_RULES.body(Direction::Down, tag)
 }
 
 fn attribute_predicate(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused> {
-    if hop == Direction::Down && names_source_only_attribute(HOVERS.layouts, predicate) {
+    if hop == Direction::Down && names_source_only_attribute(NBT_RULES.layouts, predicate) {
         return Err(Refused);
     }
     Ok(0)
@@ -117,7 +73,7 @@ fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Result<u64, Refuse
     if hop == Direction::Up {
         return Ok(0);
     }
-    Ok(WALK.keys.child(SHEARING_SOUND, sound, &mut |inner| {
-        WALK.compound(&HOVERS, inner)
+    Ok(NBT_RULES.body_field(SHEARING_SOUND, sound, &mut |inner| {
+        NBT_RULES.body_compound(inner)
     }))
 }

@@ -1099,7 +1099,8 @@ wire. Confidence: high.
   `minecraft:sulfur` and the key `item.minecraft.sulfur_cube_bucket` of a translation.
 - **No default values:** a hover item is an item stack in NBT, so TR775-SUB-013 does not apply.
 - **Depth:** the rule applies to each text in a text. These are the elements of `extra` and of
-  `with`, `separator`, `value` of `show_text` and `name` of `show_entity`.
+  `with`, `separator`, `fallback` of an object content, `value` of `show_text` and `name` of
+  `show_entity`.
 - **Dialog in a click event:** a click event with the action `show_dialog` holds a dialog. The
   dialog is a registry key or an inline dialog. The rule applies to each text and each item of an
   inline dialog, as TR775-SUB-016, item "Dialog", states.

@@ -5,54 +5,39 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
+use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
+use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, FieldRule, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused,
-    SoundIdKey, SoundRule, TextForm, ValueRule, attribute_modifiers, child_mut,
-    drop_source_only_effects, keeps_member, retain_counted,
+    FieldRule, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, TypedData, ValueRule,
+    attribute_modifiers, child_mut, drop_source_only_effects, keeps_member, retain_counted,
 };
-use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType;
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
-pub(crate) static WALK: CompoundWalk<()> = CompoundWalk {
-    keys: KeyWalk::flat(
-        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-        SoundRule::of(
-            Schema::of(PROTOCOL_26_1),
-            0,
-            ListSounds::AnyDirectsAll,
-            SoundIdKey::Skip,
-        ),
-    ),
-    field: |_, _, _| None,
-};
-
-pub(crate) static HOVERS: NbtRules = NbtRules {
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_1),
     keys: &KEY_SUBSTITUTES,
-    texts: TextForm::Nbt,
-    stack: None,
     conversions: &CONVERSIONS,
     fields: &[FieldRule {
         holds: |key| part_index(key).is_some(),
         convert: reshape_entity_predicate,
     }],
-    atlases: &[],
-    objects: ObjectContent::Keep,
-    removed_clicks: &[],
-    events: None,
     blocks: &BLOCK_RULES,
-    renames: &[],
-    key_renames: &[],
+    sound: Some(SoundRule {
+        degraded: 0,
+        lists: ListSounds::AnyDirectsAll,
+        sound_id: SoundIdKey::Skip,
+    }),
+    typed: TypedData::Walked,
+    ..NbtRules::EMPTY
 };
 
-static CONVERSIONS: [ValueRule; 5] = [
+static CONVERSIONS: [ValueRule; 3] = [
     ValueRule {
         place: Place::Predicate(DataComponentPredicateType::AttributeModifiers),
         convert: |hop, value| {
@@ -64,19 +49,11 @@ static CONVERSIONS: [ValueRule; 5] = [
     },
     ValueRule {
         place: Place::Component(DataComponentType::AttributeModifiers),
-        convert: |hop, value| attribute_modifiers(HOVERS.layouts, hop, value),
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::EntityData),
-        convert: nbt_data,
+        convert: |hop, value| attribute_modifiers(NBT_RULES.layouts, hop, value),
     },
     ValueRule {
         place: Place::Component(DataComponentType::BlockEntityData),
         convert: block_entity_data,
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::Bees),
-        convert: nbt_data,
     },
 ];
 
@@ -108,11 +85,11 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
         TEST_ENVIRONMENT => difficulty(body),
         _ => {}
     }
-    let dropped = keys(body);
+    let dropped = saved(body);
     if registry != ENCHANTMENT {
         return dropped;
     }
-    dropped.saturating_add(drop_source_only_effects(HOVERS.layouts, body))
+    dropped.saturating_add(drop_source_only_effects(NBT_RULES.layouts, body))
 }
 
 fn infiniburn(body: &mut NbtTag) {
@@ -146,24 +123,20 @@ fn difficulty(tag: &mut NbtTag) {
     }
 }
 
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, Direction::Down, tag, ())
-}
-
-fn nbt_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    Ok(WALK.tag(&HOVERS, hop, value, ()))
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    NBT_RULES.body(Direction::Down, tag)
 }
 
 fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     if hop == Direction::Down && source_only_block_entity(value) {
         Err(Refused)
     } else {
-        nbt_data(hop, value)
+        Ok(0)
     }
 }
 
 fn attribute_sets(tag: &mut NbtTag) -> u64 {
-    let kept = |member: &NbtTag| keeps_member(HOVERS.layouts, NameTable::Attribute, member);
+    let kept = |member: &NbtTag| keeps_member(NBT_RULES.layouts, NameTable::Attribute, member);
     match tag {
         NbtTag::Compound(compound) => {
             let mut dropped = 0u64;
@@ -191,7 +164,7 @@ fn attribute_sets(tag: &mut NbtTag) -> u64 {
 fn source_only_block_entity(data: &NbtTag) -> bool {
     matches!(data, NbtTag::Compound(data) if data.get_string(ID).is_some_and(|id| {
         source_only_in(
-            HOVERS.layouts,
+            NBT_RULES.layouts,
             KeyTable::BlockEntityType,
             id,
         )
@@ -203,7 +176,7 @@ fn part_index(key: &str) -> Option<usize> {
         return None;
     }
     let part = EntitySubPredicateType::read(key)?;
-    HOVERS
+    NBT_RULES
         .layouts?
         .newer
         .entity_sub_predicate_types?

@@ -4,10 +4,10 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::PROTOCOL_1_21_7;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, SoundIdKey,
-    SoundRule, TextForm, ValueRule, full_key, substitute_key,
+    ListSounds, NbtRules, ObjectContent, Place, Refused, SoundIdKey, SoundRule, TypedData,
+    ValueRule, full_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_RENAMES, KEY_SUBSTITUTES};
@@ -17,31 +17,23 @@ const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 const ENTITY_DATA: &str = "entity_data";
 const ID: &str = "id";
 
-pub(crate) static HOVERS: NbtRules = NbtRules {
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_7),
     keys: &KEY_SUBSTITUTES,
-    texts: TextForm::Nbt,
-    stack: None,
     conversions: &CONVERSIONS,
-    fields: &[],
-    atlases: &[],
     objects: ObjectContent::Literal,
-    removed_clicks: &[],
-    events: None,
     blocks: &BLOCK_RULES,
-    renames: &[],
     key_renames: &KEY_RENAMES,
+    sound: Some(SoundRule {
+        degraded: 0,
+        lists: ListSounds::PerString,
+        sound_id: SoundIdKey::Skip,
+    }),
+    typed: TypedData::UpForms,
+    ..NbtRules::EMPTY
 };
 
-static CONVERSIONS: [ValueRule; 5] = [
-    ValueRule {
-        place: Place::Component(DataComponentType::EntityData),
-        convert: older_forms,
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::BlockEntityData),
-        convert: older_forms,
-    },
+static CONVERSIONS: [ValueRule; 3] = [
     ValueRule {
         place: Place::Component(DataComponentType::Profile),
         convert: skin_patch,
@@ -56,21 +48,8 @@ static CONVERSIONS: [ValueRule; 5] = [
     },
 ];
 
-static WALK: CompoundWalk<()> = CompoundWalk {
-    keys: KeyWalk::flat(
-        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-        SoundRule::of(
-            Schema::of(PROTOCOL_1_21_7),
-            0,
-            ListSounds::PerString,
-            SoundIdKey::Skip,
-        ),
-    ),
-    field: |_, _, _| None,
-};
-
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, Direction::Down, tag, ())
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    NBT_RULES.body(Direction::Down, tag)
 }
 
 fn skin_patch(hop: Direction, profile: &mut NbtTag) -> Result<u64, Refused> {
@@ -101,18 +80,7 @@ fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
             .get_compound(ENTITY_DATA)
             .is_some_and(|entity| entity.get_string(ID).is_some()))
     });
-    let mut lost = listed.saturating_sub(occupants.len()) as u64;
-    for occupant in occupants {
-        lost = lost.saturating_add(HOVERS.tree(hop, occupant));
-    }
-    Ok(lost)
-}
-
-fn older_forms(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    Ok(match hop {
-        Direction::Down => 0,
-        Direction::Up => HOVERS.tree(hop, value),
-    })
+    Ok(listed.saturating_sub(occupants.len()) as u64)
 }
 
 fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
