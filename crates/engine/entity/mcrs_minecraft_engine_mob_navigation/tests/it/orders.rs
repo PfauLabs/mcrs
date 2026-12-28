@@ -668,7 +668,7 @@ fn an_observer_redirects_a_teleport() {
         .app
         .init_resource::<Arrivals>()
         .add_observer(move |mut change: On<EntityTeleportChange>| {
-            change.event_mut().to = redirected
+            change.event_mut().to = redirected;
         })
         .add_observer(
             |teleported: On<EntityTeleported>,
