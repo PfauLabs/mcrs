@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, MobAttributesPlugin
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
 };
+use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -119,10 +120,16 @@ impl Plugin for DamagePlugin {
         if !app.is_plugin_added::<MobPlugin>() {
             app.add_plugins(MobPlugin);
         }
-        app.entity_data(&[EntityType::Player])
+        let living: Vec<EntityType> = EntityType::ALL
+            .iter()
+            .copied()
+            .filter(|&kind| LivingKind::of(kind).is_some())
+            .collect();
+        app.entity_data(&living)
             .entry::<ShownHealth>(index::HEALTH)
-            .entry::<ShownAir>(index::AIR_SUPPLY)
             .over::<DeathPose>(index::POSE);
+        app.entity_data(&[EntityType::Player])
+            .entry::<ShownAir>(index::AIR_SUPPLY);
         app.add_observer(show_inserted_health);
         app.add_observer(hide_removed_health);
         app.add_observer(show_death);

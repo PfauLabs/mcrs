@@ -49,10 +49,7 @@ impl MobTrackers {
 
     pub(crate) fn spawn(&mut self, subject: EntityId, spawn: &MobSpawn, tick: u64) {
         let (entries, spawn_data) = match &spawn.look {
-            SpawnLook::Mob(looks) => (
-                Entries::living(&spawn.state, looks, &spawn.entries),
-                VarInt(0),
-            ),
+            SpawnLook::Mob(looks) => (Entries::living(looks, &spawn.entries), VarInt(0)),
             SpawnLook::Item(stack) => (Entries::Item(stack.clone()), VarInt(0)),
             SpawnLook::FallingBlock { state, start } => (
                 Entries::FallingBlock(*start),
@@ -268,6 +265,7 @@ mod tests {
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
+    use mcrs_minecraft_replication::health_entry;
 
     const MOB: EntityId = EntityId(8);
     const KEEPS_UP: ViewerId = ViewerId(1);
@@ -277,7 +275,6 @@ mod tests {
         MobState {
             position: DVec3::new(x, -60.0, 0.5),
             on_ground: true,
-            health: 10.0,
             ..MobState::default()
         }
     }
@@ -305,7 +302,15 @@ mod tests {
     impl World {
         fn spawned(state: MobState) -> Self {
             let mut world = Self::default();
-            world.mobs.spawn(MOB, &mob_spawn(EntityType::Pig, state), 0);
+            let spawn = MobSpawn {
+                entries: vec![ReportedEntry {
+                    entry: health_entry(10.0),
+                    restart: false,
+                    at_default: false,
+                }],
+                ..mob_spawn(EntityType::Pig, state)
+            };
+            world.mobs.spawn(MOB, &spawn, 0);
             world
         }
 

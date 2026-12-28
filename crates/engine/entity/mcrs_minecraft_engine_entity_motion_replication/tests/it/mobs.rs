@@ -37,6 +37,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -49,6 +50,7 @@ use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_replication::SpawnLook;
+use mcrs_minecraft_replication::{health_entry, pose_entry};
 use mcrs_minecraft_resource_id::Id;
 
 const DAMAGE: Id<DamageType> = Id::checked(7, 8).expect("an id");
@@ -62,14 +64,16 @@ enum Seen {
         id: EntityId,
         position: DVec3,
         velocity: DVec3,
-        health: f32,
+        entries: Vec<ReportedEntry>,
     },
     Move {
         id: EntityId,
         position: DVec3,
         on_ground: bool,
-        health: f32,
-        dying: bool,
+    },
+    Entries {
+        id: EntityId,
+        entries: Vec<ReportedEntry>,
     },
     Signal {
         id: EntityId,
@@ -84,6 +88,14 @@ enum Seen {
         id: EntityId,
     },
     Other,
+}
+
+fn held(entry: MetadataEntry<'static>) -> ReportedEntry {
+    ReportedEntry {
+        entry,
+        restart: false,
+        at_default: false,
+    }
 }
 
 fn scene() -> TestScene {
@@ -133,15 +145,16 @@ fn tick(scene: &mut TestScene) -> Vec<Seen> {
                     id,
                     position: spawn.state.position,
                     velocity: spawn.state.velocity,
-                    health: spawn.state.health,
+                    entries: spawn.entries,
                 },
                 EntityEvent::Move(ReplicationData::Mob(MobReport::Move(state))) => Seen::Move {
                     id,
                     position: state.position,
                     on_ground: state.on_ground,
-                    health: state.health,
-                    dying: state.dying,
                 },
+                EntityEvent::Data(ReplicationData::Mob(MobReport::Entries(entries))) => {
+                    Seen::Entries { id, entries }
+                }
                 EntityEvent::Data(ReplicationData::Mob(MobReport::Signal(signal))) => {
                     Seen::Signal { id, signal }
                 }
@@ -214,7 +227,7 @@ fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_stat
             id: FIRST_ID,
             position: state.position,
             velocity: state.velocity,
-            health: 10.0,
+            entries: vec![held(health_entry(10.0))],
         }),
         "{first:#?}"
     );
@@ -286,9 +299,13 @@ fn a_killed_mob_is_hurt_dies_and_is_removed_after_its_death_time() {
     let hurt_tick = tick(&mut scene);
     assert_eq!(outcome(&scene, pig), Some(HitOutcome::Full));
     assert_eq!(
-        hurt_tick.get(..2),
+        hurt_tick.get(..3),
         Some(
             &[
+                Seen::Entries {
+                    id: FIRST_ID,
+                    entries: vec![held(health_entry(9.0))],
+                },
                 Seen::Signal {
                     id: FIRST_ID,
                     signal: MobSignal::Hurt {
@@ -299,31 +316,27 @@ fn a_killed_mob_is_hurt_dies_and_is_removed_after_its_death_time() {
                     id: FIRST_ID,
                     position: DVec3::new(4.5, f64::from(FLOOR), 4.5),
                     on_ground: true,
-                    health: 9.0,
-                    dying: false,
                 },
             ][..]
         ),
-        "the hit precedes the state that holds it: {hurt_tick:#?}"
+        "the health, the hit and the state of one tick: {hurt_tick:#?}"
     );
     ticks(&mut scene, 25);
 
     hurt(&mut scene, pig, f32::MAX);
     let death = tick(&mut scene);
-    let died = death.iter().position(|seen| {
-        *seen
-            == Seen::Signal {
-                id: FIRST_ID,
-                signal: MobSignal::Died,
-            }
-    });
-    let dying = death
-        .iter()
-        .position(|seen| matches!(seen, Seen::Move { health, dying: true, .. } if *health == 0.0));
-    assert!(
-        died.is_some() && died < dying,
-        "the death event, then the dying state: {death:#?}"
-    );
+    for expected in [
+        Seen::Entries {
+            id: FIRST_ID,
+            entries: vec![held(pose_entry(Pose::Dying)), held(health_entry(0.0))],
+        },
+        Seen::Signal {
+            id: FIRST_ID,
+            signal: MobSignal::Died,
+        },
+    ] {
+        assert!(death.contains(&expected), "{expected:?}: {death:#?}");
+    }
 
     let rest = ticks(&mut scene, 25);
     let gone: Vec<&Seen> = rest
