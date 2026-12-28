@@ -3,8 +3,8 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
+use crate::CandidateState;
 use crate::PlayerRow;
-use crate::TargetFlags;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Candidate {
@@ -12,13 +12,14 @@ pub struct Candidate {
     pub kind: EntityType,
     pub position: DVec3,
     pub eye_height: f32,
-    pub flags: TargetFlags,
+    pub state: CandidateState,
     pub visibility: f32,
     pub attack_target: Option<EntityUuid>,
 }
 
 impl Candidate {
-    pub(crate) fn eye(&self) -> DVec3 {
+    #[must_use]
+    pub fn eye(&self) -> DVec3 {
         self.position + DVec3::Y * f64::from(self.eye_height)
     }
 }
@@ -30,7 +31,7 @@ impl From<PlayerRow> for Candidate {
             kind: EntityType::Player,
             position: row.position,
             eye_height: row.eye_height,
-            flags: row.flags,
+            state: row.state,
             visibility: row.visibility,
             attack_target: None,
         }

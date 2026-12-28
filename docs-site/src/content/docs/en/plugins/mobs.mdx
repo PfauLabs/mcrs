@@ -10,6 +10,11 @@ tracking: [228, 231, 1203, 1218]
 sources:
   - examples/pets/src/pets_plugin.rs
   - examples/pets/src/main.rs
+  - examples/pets/src/unafraid_mind.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/alert_mobs.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/anger_mobs.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/block_goal_world.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/src/idle_goals.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/navigation.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/path_walk.rs
   - crates/rules/mob/mcrs_minecraft_mob_view/src/intent.rs
@@ -47,7 +52,7 @@ This page is for a plugin that sends a mob to a place, follows a player with it,
 
 A mob that walks to a target has the component `Navigation`. It belongs to the mob and not to its AI, so each system of the dimension world can use it.[^1203] The minds of the vanilla animals use the same component.
 
-The code on this page comes from the example server [`examples/pets`](https://github.com/PfauLabs/mcrs/tree/main/examples/pets) and from the repository tests. Run the example with `cargo run -p mcrs_minecraft_pets -- 25565`. Three pigs stand in front of the spawn point: one follows the nearest player when that player is more than 4 blocks away, one does not stroll, and one is unchanged.
+The code on this page comes from the example server [`examples/pets`](https://github.com/PfauLabs/mcrs/tree/main/examples/pets) and from the repository tests. Run the example with `cargo run -p mcrs_minecraft_pets -- 25565`. Four pigs stand in front of the spawn point. One follows the nearest player when that player is more than 4 blocks away, and watches for zombies. One does not stroll. One is unchanged. One has a mind of the plugin and does not panic.
 
 ## Give a goal to one mob
 
@@ -59,13 +64,15 @@ A goal is one behaviour that competes with the other goals of a mob. A plugin ad
 
 A goal has a name (`GoalKey`), a priority and control flags. Two goals cannot have one name, and a mob holds at most 32 goals. The server reports both errors in the log.
 
-<Example file="examples/pets/src/pets_plugin.rs" from="const FOLLOW_PLAYER" to="const REST_TICKS" title="The name and the priority" />
+<Example file="examples/pets/src/pets_plugin.rs" from="const FOLLOW_PLAYER" to="const FOLLOW_PRIORITY" title="The name and the priority" />
 
 <Example file="examples/pets/src/pets_plugin.rs" from="impl Plugin for DimensionPetsPlugin {" title="The registration and the schedule" />
 
 <Example file="examples/pets/src/pets_plugin.rs" from="struct Pet {" title="The component that carries the goal" />
 
-<Example file="examples/pets/src/pets_plugin.rs" from="fn follow_player(" to={"    pet\n}"} title="The system that does the work of the goal" />
+<Example file="examples/pets/src/pets_plugin.rs" from="fn follow_player(" title="The system that does the work of the goal" />
+
+<Example file="examples/pets/src/pets_plugin.rs" from="fn follow(" title="One step of the goal" />
 
 The wish of a new goal is false. It stays as you set it, also while another goal interrupts yours. The goal starts at the next full evaluation of the mob, 1 or 2 ticks after the wish. `go` returns `None` until the goal runs, and the order of the mob does not change. When the goal stops or leaves the mob, its order is taken away. Set the wish back to false when the work is done. `MobGoals::is_running(key)` tells whether the goal runs.
 
@@ -73,7 +80,7 @@ A mob without a mind also runs the goals of plugins.
 
 ## Priorities and control flags
 
-The flags say what a goal controls: `move`, `look`, or nothing. One flag has one running goal at a time.
+The flags say what a goal controls: `move`, `look`, `target`, or nothing. One flag has one running goal at a time.
 
 - A smaller priority number wins. A goal takes a flag from a running goal only when its number is smaller.
 - At the same priority, the goals of the mind come first, then the goals of plugins in the order of their registration.
@@ -84,7 +91,7 @@ The panic of a pig has the priority 1 and its stroll has 6. The pet goal above h
 
 ## Remove a goal of the mind
 
-`remove_goal` takes one goal of the mind from one mob. `restore_goal` gives it back. Both are commands of `MindCommandsExt`. Four names are public in `mcrs_minecraft_vanilla_mob_ai`:
+`remove_goal` takes one goal of the mind from one mob. `restore_goal` gives it back. Both are commands of `MindCommandsExt`. These names are public in `mcrs_minecraft_vanilla_mob_ai`:
 
 | Name | Goal |
 |---|---|
@@ -92,10 +99,49 @@ The panic of a pig has the priority 1 and its stroll has 6. The pet goal above h
 | `STROLL` | Walks to a random place |
 | `LOOK_AT_PLAYER` | Looks at a player |
 | `LOOK_AROUND` | Looks around |
+| `HURT_BY_TARGET` | Wolf: takes the last attacker as its target |
+| `ANGRY_PLAYER_TARGET` | Wolf: takes a player that it is angry at as its target |
+| `PREY_TARGET` | Wolf: hunts sheep, rabbits and foxes |
+| `SKELETON_TARGET` | Wolf: hunts skeletons |
+| `RESET_UNIVERSAL_ANGER` | Wolf: renews the universal anger after a hit of a player |
 
-<Example file="examples/pets/src/pets_plugin.rs" from="fn give_roles(" title="One pig follows, one does not stroll" />
+<Example file="examples/pets/src/pets_plugin.rs" from="fn give_roles(" title="The roles of the pigs" />
 
 The removal acts at the next full evaluation: a goal that runs stops, and it does not start again. It also holds after a change of the mind. A save does not keep it. A goal of a plugin goes away with its component, not with `remove_goal`.
+
+## Use the idle goals in your mind
+
+The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without `VanillaMobAiPlugin`. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
+
+<Example file="examples/pets/src/unafraid_mind.rs" from="const GOALS" title="The goals of the mind" />
+
+<Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="The mind passes each call to IdleGoals" />
+
+## Find and hold a target
+
+The attack target of a mob is the component `AttackTarget`. Queue `AttackTargetRequest` to change it. An observer of `AttackTargetChange` can refuse the change. The cause of a change by a goal is `TargetCause::HurtBy` for revenge and `TargetCause::Nearest` for a hunt. It is the same when the goal stops and clears its target.
+
+`MobTargets` is a system parameter of the dimension world. `nearest(mob, types, range, accepts)` gives the nearest entity that the vanilla target goals would take: it can be attacked, and the mob sees it within the range. Your condition `accepts(entity, candidate)` gets each entity that can be attacked within the range, also one that the mob does not see. The search tests the line of sight after your condition. Thus only the returned entity is sure to be visible.
+
+A search costs a pass over the near entities. You choose the rate of your searches. The pet below searches each 10th tick, and the wish of its goal stays between two searches.
+
+To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and queue the request while that goal runs. The server keeps the target when the goal stops. To clear it, queue a request with no target, and state the target that you took in `expected`. Then the request does not clear a target that another writer set.
+
+<Example file="examples/pets/src/pets_plugin.rs" from="fn watch_zombies(" title="A pet watches for zombies" />
+
+## Alert the mobs near a mob
+
+The message `TargetAlert { mob, attacker, range }` tells the mobs of the same type near `mob` about `attacker`. Each of them that has no valid target takes the attacker. The alert reaches `range` blocks to each side and 10 blocks up and down. It has an effect only while `mob` holds `attacker` as its target.
+
+An alert applies in `MobSet::Alert`. While the ticks run, an alert that you write before that set takes effect in the same tick. A later alert takes effect in the next tick. The set does not run while the ticks are frozen or the game is paused. An alert that you write then can be lost.
+
+## Calm a mob
+
+`commands.entity(mob).calm()` removes the anger and the memory of the last attacker, and asks for no attack target. The cause of the change is `TargetCause::Plugin`. An observer can refuse this change. Then a mob whose mind states an anger duration (`MobAi::anger`) gets angry again. A mob of another mind has no anger, and only keeps its target.
+
+## Universal anger
+
+Turn on the game rule `minecraft:universal_anger`. Then a wolf that a player hurts gets angry at every player, not only at that one, and so do the wolves near it. The server drops the old attack target for this with the cause `TargetCause::Anger`.
 
 ## A direct order or a goal
 
@@ -164,11 +210,12 @@ A goal that asked for a different target stops and keeps your target. The neares
 
 ## Choose the phase of your system
 
-The tick of the mobs has four sets, in this order. No set runs while the ticks are frozen or the game is paused:
+The tick of the mobs has five sets, in this order. No set runs while the ticks are frozen or the game is paused:
 
 | Set | What runs there |
 |---|---|
 | `MobSet::Think` | The minds and the selection of goals. The minds give their orders |
+| `MobSet::Alert` | The engine applies the alerts and the universal anger |
 | `MobSet::Order` | Your systems that write wishes and send or stop mobs. An order here replaces the order of a mind of the same tick |
 | `MobSet::Override` | Your systems that must have the last word, for example to stop the mob of another plugin |
 | `MobSet::Walk` | The engine follows the paths and searches new ones |
@@ -181,7 +228,7 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 ## Choose the mind of one mob
 
-`MobAiPlugin::new(ai_for, panic_causes)` names a mind for each mob of a type. The first registered plugin that names one wins. Two commands of `MindCommandsExt` choose for one mob:
+`MobAiPlugin::new(ai_for, panic_causes)` names a mind for each mob of a type. The first registered plugin that names one wins. `panic_causes` names the damage types that make these mobs panic. `MobAiPlugin::<M>::default()` names a mind for no type: only `set_mind` gives it, and no damage makes such a mob panic. Two commands of `MindCommandsExt` choose for one mob:
 
 | Command | Result |
 |---|---|

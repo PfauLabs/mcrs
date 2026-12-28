@@ -2,11 +2,13 @@ use crate::GoalWorld;
 use crate::TargetCandidates;
 use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_view::AlertIntent;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::TargetGoalKind;
 
 use crate::Sight;
-use crate::combat_test::combat_test;
+use crate::combat_test::passes_combat_test;
 use crate::target_goal::TargetGoal;
 
 const UNSEEN_LIMIT: u32 = 150;
@@ -35,7 +37,10 @@ impl HurtByTarget {
             .hurt_by
             .filter(|hurt_by| hurt_by.tick != self.kept_attack_time)
             .and_then(|hurt_by| turn.world.candidate(hurt_by.attacker))
-            .filter(|attacker| combat_test(turn.view, turn.combat.difficulty, attacker, None))
+            .filter(|attacker| {
+                !(turn.combat.universal_anger && attacker.kind == EntityType::Player)
+                    && passes_combat_test(turn, attacker, None)
+            })
             .map(|attacker| attacker.key);
         self.attacker.is_some()
     }
@@ -56,7 +61,7 @@ impl HurtByTarget {
                 range: turn.combat.follow_range,
             });
         }
-        self.base.start(attacker, intents);
+        self.base.start(attacker, TargetGoalKind::HurtBy, intents);
     }
 
     pub(crate) fn can_continue<W, P>(&mut self, turn: &Turn<'_, W, P>) -> bool
@@ -72,6 +77,6 @@ impl HurtByTarget {
         turn: &Turn<'_, W, P>,
         intents: &mut Intents,
     ) {
-        self.base.stop(turn, intents);
+        self.base.stop(turn, TargetGoalKind::HurtBy, intents);
     }
 }

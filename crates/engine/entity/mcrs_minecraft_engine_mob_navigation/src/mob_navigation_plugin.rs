@@ -74,7 +74,13 @@ impl Plugin for MobNavigationPlugin {
                     .run_if(resource_exists::<Baked<Tables>>)
                     .run_if(tick_runs_normally)
                     .in_set(GameTickSystems),
-                (MobSet::Think, MobSet::Order, MobSet::Override, MobSet::Walk)
+                (
+                    MobSet::Think,
+                    MobSet::Alert,
+                    MobSet::Order,
+                    MobSet::Override,
+                    MobSet::Walk,
+                )
                     .chain()
                     .in_set(MobTick),
             ),

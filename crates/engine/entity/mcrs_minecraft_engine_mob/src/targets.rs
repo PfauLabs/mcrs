@@ -21,7 +21,8 @@ impl AttackTarget {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TargetCause {
-    Goal,
+    HurtBy,
+    Nearest,
     Alert,
     Anger,
     Plugin,
