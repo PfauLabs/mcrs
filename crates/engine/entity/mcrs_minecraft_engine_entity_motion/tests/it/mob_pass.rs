@@ -30,6 +30,7 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::{BodyRotation, FallDistance, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
@@ -52,7 +53,10 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
+use mcrs_minecraft_engine_physics_fixtures::load_section;
+use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
@@ -70,6 +74,7 @@ use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_voxel::{BlockStateId, SectionPos};
 
 const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");
 
@@ -95,8 +100,32 @@ fn advance_clock(mut clock: ResMut<BirthClock>) {
 fn grid_app() -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let mut app = App::new();
-    app.add_plugins((MotionPassPlugin, DamagePlugin));
+    app.add_plugins((DimensionPlugin, MotionPassPlugin, DamagePlugin));
+    load_columns(app.world_mut());
     app
+}
+
+fn load_columns(world: &mut World) {
+    let dimension = world
+        .spawn((
+            Dimension,
+            DimensionTypeConfig::new(-64, 384),
+            SectionIndex::new(),
+            ColumnIndex::default(),
+        ))
+        .id();
+    for x in -1..=4 {
+        for z in -1..=0 {
+            for y in 3..=4 {
+                load_section(
+                    world,
+                    dimension,
+                    SectionPos::new(x, y, z),
+                    BlockStateId::AIR,
+                );
+            }
+        }
+    }
 }
 
 fn app(crowding: Crowding) -> App {
