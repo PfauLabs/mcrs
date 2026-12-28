@@ -12897,6 +12897,7 @@ dependencies = [
  "bevy_ecs",
  "glam",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_stack",

@@ -156,6 +156,12 @@ The path costs are also a value of the mob: insert a `MalusTable` to let a mob c
 
 The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
 
+## Drops of a mob
+
+`MobLootPlugin` of the vanilla server rolls a loot table when a mob dies. By default the table is `<namespace>:entities/<kind>`. To choose another table for one mob, insert the component `DeathLootTable` of `mcrs_minecraft_engine_mob` on the mob. Its field `table` is `DeathTable::OfKind` for the table of the kind, `DeathTable::Table(id)` for a table of your choice, or `DeathTable::Unknown` for no drops. Its field `seed` makes the roll repeat: `Some(seed)` gives the same stacks each time, and `None` gives a new roll. `/summon` sets the same component from `DeathLootTable` and `DeathLootTableSeed`.
+
+To roll a loot table in your own system, take the system parameter `LootHost` of `mcrs_minecraft_engine_loot` in a dimension world. It answers the questions that the conditions of a table ask about blocks, weather, clocks and entities. Call `roll` with a `LootRoll`: the table, the `LootContext`, the random stream (`LootStream::Keyed` or `LootStream::Seeded`) and `placed`, which gives one entity another position for this roll, such as the position of a death. The app needs `LootBakePlugin`, which the vanilla server adds. Without it `roll` returns `LootRollError::NotBaked`.
+
 ## See what a mob does
 
 A vanilla client has debug screens for the path and the goals of a mob. The server sends the data only when debug views are on, and only to operators.[^1218]

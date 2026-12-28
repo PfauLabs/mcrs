@@ -13,7 +13,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{BlockDrops, ItemDropped, NoBlockLoot};
+use mcrs_minecraft_engine_block_update::{BlockDrops, ItemDropped};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
 use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
@@ -46,9 +46,7 @@ pub struct InertBlocks;
 
 impl BlockBehaviour<WorldKinds> for InertBlocks {}
 
-impl BlockDrops for InertBlocks {
-    type Loot = NoBlockLoot;
-}
+impl BlockDrops for InertBlocks {}
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct DimensionBlockRules(fn(&mut SubApp));
@@ -69,14 +67,14 @@ impl<B, D> Default for BlockSimulationPlugin<B, D> {
 
 pub struct BlockBake<B: 'static, D: BlockDrops + 'static> {
     pub rules: fn(&Blocks, &Registries) -> B,
-    pub drops: fn(&Blocks, &Registries) -> D,
+    pub drops: fn(&World) -> Result<D, &'static str>,
 }
 
 impl BlockTablesPlugin<InertBlocks, InertBlocks> {
     pub const INERT: Self = Self {
         bake: BlockBake {
             rules: |_, _| InertBlocks,
-            drops: |_, _| InertBlocks,
+            drops: |_| Ok(InertBlocks),
         },
     };
 }
@@ -124,7 +122,7 @@ where
             .get_resource::<CurrentRegistries>()
             .ok_or("CurrentRegistries")?;
         let rules = (self.bake.rules)(blocks, registries);
-        let drops = (self.bake.drops)(blocks, registries);
+        let drops = (self.bake.drops)(world)?;
         let random_ticks = RandomTickTable::new(blocks.states(), |state| rules.random_ticks(state));
         let rules = BlockRules::new(rules, blocks).ok_or("a number for each distinct state")?;
         world.insert_resource(Baked::new(random_ticks));

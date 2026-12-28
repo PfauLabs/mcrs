@@ -1,12 +1,15 @@
 use bevy_app::{App, Plugin};
+use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::{BlockBake, BlockSimulationConfig, BlockTablesPlugin};
 use mcrs_minecraft_engine_loot::LootBakePlugin;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_loot_table::BakedLoot;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
 
@@ -28,21 +31,32 @@ impl Plugin for VanillaBlocksPlugin {
             chain_limit: self.chain_limit,
             ..KernelConfig::default()
         }));
+        if !app.is_plugin_added::<LootBakePlugin>() {
+            app.add_plugins(LootBakePlugin);
+        }
         app.add_plugins(BlockTablesPlugin {
             bake: BlockBake {
                 rules: bake_rules,
                 drops: bake_drops,
             },
         });
-        if !app.is_plugin_added::<LootBakePlugin>() {
-            app.add_plugins(LootBakePlugin);
-        }
     }
 }
 
-fn bake_drops(blocks: &Blocks, registries: &Registries) -> VanillaBlockDrops {
+fn bake_drops(world: &World) -> Result<VanillaBlockDrops, &'static str> {
+    let blocks = world.get_resource::<Blocks>().ok_or("Blocks")?;
+    let registries = world
+        .get_resource::<CurrentRegistries>()
+        .ok_or("CurrentRegistries")?;
+    let loot = world
+        .get_resource::<Baked<BakedLoot>>()
+        .ok_or("the baked loot")?;
     let item_count = registries.entries::<Item>().map_or(0, |items| items.len());
-    VanillaBlockDrops::new(item_count, blocks.clone())
+    Ok(VanillaBlockDrops::new(
+        item_count,
+        blocks.clone(),
+        loot.clone(),
+    ))
 }
 
 fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections {

@@ -139,7 +139,7 @@ To break a block yourself, queue `BlockTurn::Break` with a `BlockBreak`. Its fie
 
 The drops are data. A data pack that changes the loot table of a block changes what the block drops, without a code change. The server bakes the tables once, at start, so a change to a data pack needs a restart of the server.[^316] The specifications of loot tables, conditions and functions are in the row "Loot and predicates" of the [Specification index](/docs/en/reference/specs/#files-by-domain).
 
-`VanillaBlocksPlugin` adds `BlockTablesPlugin` of `mcrs_minecraft_engine_block`. That plugin takes a `BlockBake` with two functions: `rules` makes the behaviour, and `drops` makes the drops and their loot data:
+`VanillaBlocksPlugin` adds `BlockTablesPlugin` of `mcrs_minecraft_engine_block`. That plugin takes a `BlockBake` with two functions: `rules` makes the behaviour, and `drops` makes the drops. The value that `drops` returns holds the loot that your drops need. `drops` reads that loot from the world, or makes it. When the loot is not there, it returns `Err` with the name of the missing value, and the server logs an error and stops:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
@@ -149,21 +149,19 @@ The behaviour implements `BlockBehaviour`, and the drops implement `BlockDrops`.
 
 ```rust
 use bevy_app::PluginGroup;
+use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
-use mcrs_minecraft_engine_block::{BakedDrops, BlockBake, BlockTablesPlugin};
-use mcrs_minecraft_engine_block_update::{BlockDrops, NoBlockLoot};
-use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_engine_block::{BlockBake, BlockTablesPlugin};
+use mcrs_minecraft_engine_block_update::BlockDrops;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
 
 struct NoDrops;
 
-impl BlockDrops for NoDrops {
-    type Loot = NoBlockLoot;
-}
+impl BlockDrops for NoDrops {}
 
 fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections {
     let (support, _issues) = BlockSupport::bake(blocks, registries);
@@ -175,11 +173,8 @@ fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections
     }
 }
 
-fn bake_drops(_: &Blocks, _: &Registries, _: &ItemTable) -> BakedDrops<NoDrops> {
-    BakedDrops {
-        drops: NoDrops,
-        loot: NoBlockLoot,
-    }
+fn bake_drops(_: &World) -> Result<NoDrops, &'static str> {
+    Ok(NoDrops)
 }
 
 app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlocksPlugin>())
@@ -190,6 +185,7 @@ app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlock
         },
     });
 ```
+
 
 To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is the only way to select the block rules. If no plugin selects them, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
 

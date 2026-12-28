@@ -84,7 +84,7 @@ app.add_observer(double_drops);
 
 Дроп задается данными. Датапак, который меняет таблицу лута блока, меняет и то, что из блока выпадает, без правки кода. Сервер собирает таблицы один раз при запуске, поэтому после изменения датапака его нужно перезапустить.[^316] Спецификации таблиц лута, условий и функций перечислены в строке "Лут и предикаты" на странице [Индекс спецификаций](/docs/ru/reference/specs/#файлы-по-доменам).
 
-`VanillaBlocksPlugin` добавляет `BlockTablesPlugin` из `mcrs_minecraft_engine_block`. Этот плагин принимает `BlockBake` с двумя функциями: `rules` создает поведение, а `drops` - дроп и его данные лута:
+`VanillaBlocksPlugin` добавляет `BlockTablesPlugin` из `mcrs_minecraft_engine_block`. Этот плагин принимает `BlockBake` с двумя функциями: `rules` создает поведение, а `drops` - дроп. Значение, которое возвращает `drops`, хранит лут, нужный вашему дропу. `drops` читает этот лут из мира или создает его. Если лута нет, функция возвращает `Err` с именем отсутствующего значения, а сервер пишет ошибку в лог и останавливается:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
@@ -94,21 +94,19 @@ app.add_observer(double_drops);
 
 ```rust
 use bevy_app::PluginGroup;
+use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::{
     BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
-use mcrs_minecraft_engine_block::{BakedDrops, BlockBake, BlockTablesPlugin};
-use mcrs_minecraft_engine_block_update::{BlockDrops, NoBlockLoot};
-use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_engine_block::{BlockBake, BlockTablesPlugin};
+use mcrs_minecraft_engine_block_update::BlockDrops;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
 
 struct NoDrops;
 
-impl BlockDrops for NoDrops {
-    type Loot = NoBlockLoot;
-}
+impl BlockDrops for NoDrops {}
 
 fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections {
     let (support, _issues) = BlockSupport::bake(blocks, registries);
@@ -120,11 +118,8 @@ fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections
     }
 }
 
-fn bake_drops(_: &Blocks, _: &Registries, _: &ItemTable) -> BakedDrops<NoDrops> {
-    BakedDrops {
-        drops: NoDrops,
-        loot: NoBlockLoot,
-    }
+fn bake_drops(_: &World) -> Result<NoDrops, &'static str> {
+    Ok(NoDrops)
 }
 
 app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlocksPlugin>())
@@ -135,6 +130,7 @@ app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlock
         },
     });
 ```
+
 
 Чтобы предметы выпадали, напишите метод `drops` трейта `BlockDrops`. Выбрать правила блоков можно только через `BlockTablesPlugin`. Если ни один плагин их не выбрал, мир измерения работает с инертными блоками: ничего не выпадает, а блок без опоры остается на месте. Выпавшие стеки уходят публичным сообщением `ItemDropped`: по нему плагин сущностей предметов создает сами сущности, а ваша система может его прочитать.
 

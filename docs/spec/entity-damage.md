@@ -1143,7 +1143,6 @@ Kind: semantic. Confidence: medium.
   fails (`predicates.md`, PRED-GEN-004).
 - **Facts that mcrs has, but that the loot roll does not read yet:**
   - The environment attributes.
-  - The tags that a command gives to a mob.
 - **Facts that mcrs does not have yet:**
   - The equipment of a mob.
   - The fire state. Thus the meat drops raw.
