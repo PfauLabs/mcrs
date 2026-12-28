@@ -16,10 +16,13 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_dimension::{DimensionList, InDimension};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
+use mcrs_minecraft_engine_section::{
+    RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking, air_section,
+};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -73,7 +76,7 @@ use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::{self, PlayServer};
 
@@ -563,4 +566,39 @@ pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
         &mut PacketEncoder::default(),
     )
     .expect("the packet packs")
+}
+
+pub fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
+    let section_pos = SectionPos::from(pos);
+    let world = server.world();
+    if world
+        .get::<SectionIndex>(dimension)
+        .unwrap()
+        .blocks(section_pos)
+        .is_some()
+    {
+        return;
+    }
+    let section = world
+        .spawn((section_pos, InDimension(dimension), SectionStage::Loaded))
+        .id();
+    let mut random_ticks = world.remove_resource::<RandomTickIndex>();
+    let mut index = world.get_mut::<SectionIndex>(dimension).unwrap();
+    index.insert(section_pos, section);
+    index.land(
+        section_pos,
+        section,
+        air_section(),
+        random_ticks.as_mut(),
+        Ticking::Static,
+    );
+    if let Some(random_ticks) = random_ticks {
+        world.insert_resource(random_ticks);
+    }
+    world.write_message(SectionStageChanged::spawned(
+        section,
+        section_pos,
+        dimension,
+        SectionStage::Loaded,
+    ));
 }
