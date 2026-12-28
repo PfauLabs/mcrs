@@ -1287,6 +1287,21 @@ of `registry_data` and of a block entity have the provenance of TRN-CLS-001. Rea
 decodes each text and each style of a packet, so each can close the session. Kind: wire.
 Confidence: high.
 
+### TR775-SUB-017: Source-only attribute in a partial predicate
+
+- **Observer:** the 26.1 client and a player.
+- **Scope:** the partial predicate `minecraft:attribute_modifiers` of an item predicate. The rule
+  applies to the network form and to NBT.
+- **Behavior:** the down hop removes each source-only attribute of TR775-SUB-007 from each
+  attribute set of the partial predicate. Each removed attribute adds 1 to `degraded`.
+- **Kept predicate:** the down hop keeps the partial predicate, also when an attribute set has no
+  element.
+- **Difference:** the hop to 770 removes the whole partial predicate (`translation-770.md`,
+  TR770-ITEM-006, item "Source-only attribute in a partial predicate").
+
+Provenance: `design`. Reason: the rest of the predicate keeps its meaning. The server decides the
+result of the predicate, so the client only shows the condition. Kind: wire. Confidence: high.
+
 ---
 
 ## 4. Chunk data
