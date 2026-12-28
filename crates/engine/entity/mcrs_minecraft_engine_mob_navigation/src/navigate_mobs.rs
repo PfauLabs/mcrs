@@ -21,6 +21,7 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_mob::EntityIndex;
@@ -62,7 +63,7 @@ pub(crate) fn decay_steering(
     world: WorldView,
     tables: Res<Baked<Tables>>,
     mut mobs: Query<
-        (&Transform, Has<MotionHold>, &mut Steering),
+        (&Transform, Has<MotionHold>, Option<&NoAi>, &mut Steering),
         (With<Mob>, With<Contacts>, Without<Dying>),
     >,
 ) {
@@ -74,10 +75,11 @@ pub(crate) fn decay_steering(
         table: &tables.collision,
     };
     mobs.par_iter_mut()
-        .for_each(|(transform, held, mut steering)| {
+        .for_each(|(transform, held, no_ai, mut steering)| {
             if blocks.takes_step(transform.translation, held) {
                 let mut next = *steering;
                 next.decay();
+                next.jump &= no_ai != Some(&NoAi(true));
                 steering.set_if_neq(next);
             }
         });

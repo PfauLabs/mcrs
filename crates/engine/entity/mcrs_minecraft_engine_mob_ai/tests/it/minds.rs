@@ -12,7 +12,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetChange;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
@@ -53,7 +53,6 @@ use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_mob_view::TargetGoalKind;
 use mcrs_minecraft_mob_view::TargetIntent;
-use mcrs_minecraft_motion_state::TravelState;
 
 const EAST: i32 = 9;
 const WEST: i32 = -9;
@@ -259,26 +258,23 @@ fn ord_010_a_mob_that_loses_its_mind_does_not_look_where_the_mind_looked() {
 
 #[test]
 fn ord_010_a_mob_without_ai_does_not_evaluate_the_mind_that_a_plugin_gives_it() {
-    for (travel, progress) in [
-        (TravelState::Open, Progress::Running),
-        (TravelState::Closed, Progress::Idle),
-    ] {
+    for (no_ai, progress) in [(false, Progress::Running), (true, Progress::Idle)] {
         let mut errands = errands_with(|app| {
             app.add_plugins(MobAiPlugin::new(no_type::<EAST>, PANIC_CAUSES));
         });
-        let start = BodyStart {
-            travel,
-            ..mob_start(Errands::block([0, 0, 0]).bottom_centre())
-        };
+        let start = mob_start(Errands::block([0, 0, 0]).bottom_centre());
         let key = EntityUuid::from_u128(1);
         let pig = errands
             .scene
             .spawn(EntityId(1), key, start, EntityType::Pig);
         let world = errands.scene.app.world_mut();
+        if no_ai {
+            world.entity_mut(pig).insert(NoAi(true));
+        }
         world.commands().entity(pig).set_mind(Walk::<EAST>);
         world.flush();
         errands.steps(5);
-        assert_eq!(errands.progress(pig), Some(progress), "{travel:?}");
+        assert_eq!(errands.progress(pig), Some(progress), "without AI: {no_ai}");
     }
 }
 

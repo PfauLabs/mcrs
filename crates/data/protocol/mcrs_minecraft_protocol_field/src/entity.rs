@@ -57,8 +57,6 @@ pub const METADATA_END: u8 = 0xFF;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MobLooks {
-    pub no_ai: bool,
-    pub left_handed: bool,
     pub type_entries: Vec<MetadataEntry<'static>>,
 }
 
