@@ -17,6 +17,7 @@ sources:
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/src/idle_goals.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/navigation.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/path_walk.rs
+  - crates/rules/mob/mcrs_minecraft_pathfind/src/path_flags.rs
   - crates/rules/mob/mcrs_minecraft_mob_view/src/intent.rs
   - crates/rules/mob/mcrs_minecraft_mob_view/src/mob_view.rs
   - crates/rules/mob/mcrs_minecraft_goals/src/mob_goals.rs
@@ -240,6 +241,21 @@ An explicit choice wins over the choice by type, whichever comes first, and the 
 A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as one from `spawn_server_entity`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob that was summoned with `NoAI` does not think or walk, whatever you give it, and its order stays `Running`.
 
 The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
+
+The component `PathFlags` of `mcrs_minecraft_pathfind` says which ways the path of one mob accepts. A mob without it has `PathFlags::default()`, which is `PASS_DOORS`.
+
+| Flag | The path of the mob |
+|---|---|
+| `PASS_DOORS` | Goes through an open door. Without the flag, an open door blocks |
+| `CLOSED_DOORS` | Goes through a closed wooden door, together with `PASS_DOORS`. The mob does not open the door: it walks against it unless your plugin opens it |
+| `WATER_SURFACE` | Stays on the surface of water, not on the bottom. The mob does not stay afloat by itself: your plugin must hold it up |
+| `WALK_OVER_FENCES` | Accepts a node on top of a fence |
+
+```rust
+commands.entity(mob).insert(PathFlags::default().without(PathFlags::PASS_DOORS));
+```
+
+The next search reads the new flags. A change does not start a search, and a new order for the same target can keep the old path. To search at once, call `Navigation::stop`, and give the order in a later tick.
 
 The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
 

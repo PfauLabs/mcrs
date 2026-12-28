@@ -25,6 +25,7 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_pathfind::PathFlags;
 use mcrs_minecraft_pose::Dimensions;
 
 #[derive(QueryData)]
@@ -51,6 +52,7 @@ pub(crate) struct Senses {
     head_limits: Option<&'static HeadLimits>,
     pub(crate) attributes: Option<&'static Attributes>,
     malus: Option<&'static MalusTable>,
+    path_flags: Option<&'static PathFlags>,
     dying: Has<Dying>,
     held: Has<MotionHold>,
 }
@@ -70,6 +72,7 @@ pub(crate) struct WalkerFacts<'a> {
     pub(crate) state: BodyState,
     pub(crate) orientation: OrientationState,
     pub(crate) malus: Option<&'a MalusTable>,
+    pub(crate) path_flags: PathFlags,
     pub(crate) step_height: f32,
     pub(crate) movement_speed: f64,
     pub(crate) follow_range: f64,
@@ -89,6 +92,7 @@ impl SensesItem<'_, '_> {
                 .orientation()
                 .ok_or(MissingPart(type_name::<BodyRotation>()))?,
             malus: self.malus,
+            path_flags: self.path_flags.copied().unwrap_or_default(),
             step_height: attribute_value(self.attributes, Attribute::StepHeight) as f32,
             movement_speed: attribute_value(self.attributes, Attribute::MovementSpeed),
             follow_range: attribute_value(self.attributes, Attribute::FollowRange),

@@ -32,6 +32,7 @@ use mcrs_minecraft_pathfind::SearchScratch;
 use mcrs_minecraft_pathfind::fall_limit;
 use mcrs_minecraft_pathfind::find_path;
 use mcrs_minecraft_volume::Volume;
+use mcrs_voxel::BlockPos;
 
 use crate::MobBlocks;
 use crate::PathBudget;
@@ -185,6 +186,8 @@ impl SearchPass<'_> {
         );
         mob.on_ground = state.flags.on_ground;
         mob.step_height = walker.step_height;
+        mob.in_floatable_fluid = blocks.holds(BlockPos::from(state.position), BlockFlags::WATER);
+        mob.path.flags = walker.path_flags;
         if let Some(malus) = walker.malus {
             mob.path.malus = malus.clone();
         }

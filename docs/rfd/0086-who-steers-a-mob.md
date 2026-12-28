@@ -47,6 +47,16 @@ The component has two parts. `Navigation` is for each system: the order and its 
 for the engine: the path, the search request and the timers. A plugin that sends a mob cannot break the
 walk.
 
+### The path flags are a component of the mob
+
+`PathFlags` says which ways the path search of one mob accepts: open doors, closed wooden doors, the
+surface of water and fences. A mob without the component passes open doors only. The flags change
+the path, not the body. No goal opens a door or keeps a mob afloat. A plugin that sets these flags
+does that work itself.
+
+The flags act at the next search, the same as the path costs (PATH-MAL-002). A change does not start
+a search, so no system watches the component.
+
 ### The goal selector is the only arbiter
 
 The selector already has priorities and controls. It moves from the mind to the component `MobGoals`
