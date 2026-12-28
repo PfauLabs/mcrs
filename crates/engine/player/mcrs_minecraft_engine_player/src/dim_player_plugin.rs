@@ -10,8 +10,8 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
-use bevy_ecs::system::Commands;
-use bevy_ecs::system::Res;
+use bevy_ecs::system::{Commands, Deferred, Local, Res};
+use bevy_ecs::world::CommandQueue;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -32,6 +32,7 @@ use mcrs_minecraft_engine_shared::{
     DimInboxDrain, InboundPlayerDespawn, InboundPlayerPacket, PlayerEnteredWorld,
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_pose::Pose;
 
 pub struct DimPlayerPlugin;
@@ -116,8 +117,17 @@ impl Plugin for DimPlayerPlugin {
 fn dispatch_inbound_to_dim(
     mut reader: MessageReader<InboundPlayerPacket>,
     index: Res<DimPlayerIndex>,
-    mut commands: Commands,
+    commands: Commands,
+    mut queue: Deferred<CommandQueue>,
+    mut queued: Local<usize>,
+    mut queue_held: Local<usize>,
 ) {
+    if scratch_capacity(*queued, *queue_held) < *queue_held {
+        *queue = CommandQueue::default();
+        *queue_held = 0;
+    }
+    *queued = 0;
+    let mut commands = commands.rebound_to(&mut queue);
     for msg in reader.read() {
         let Some(&in_dim_entity) = index.0.get(&msg.session) else {
             continue;
@@ -129,7 +139,9 @@ fn dispatch_inbound_to_dim(
         );
         msg.trigger
             .raise(commands.reborrow(), in_dim_entity, msg.data.clone());
+        *queued = queued.saturating_add(1);
     }
+    *queue_held = (*queue_held).max(*queued);
 }
 
 #[cfg(test)]
