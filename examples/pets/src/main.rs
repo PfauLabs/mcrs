@@ -1,4 +1,6 @@
+mod pasture_plugin;
 mod pets_plugin;
+mod unafraid_mind;
 
 use bevy_app::{App, AppExit};
 use bevy_log::LogPlugin;
@@ -8,6 +10,7 @@ use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
+use crate::pasture_plugin::pasture_plugin;
 use crate::pets_plugin::PetsPlugin;
 
 // The surface of the flat preset. A player joins here and looks to positive z.
@@ -45,6 +48,7 @@ fn main() -> AppExit {
         // An operator sees the path and the goals of each pet in the debug screens of the client.
         MobDebugPlugin,
         PetsPlugin { origin: SPAWN },
+        pasture_plugin,
     ));
     run_server_loop(app)
 }

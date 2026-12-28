@@ -1,3 +1,4 @@
+use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -5,12 +6,25 @@ use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::Candidate;
-use crate::TargetFlags;
-use crate::alert_box;
+use crate::CandidateState;
 
 const DEATH_NOTICE_REACH: f64 = 32.0;
+const DEATH_NOTICE_HEIGHT_REACH: f64 = 10.0;
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+fn death_notice_area(feet: DVec3) -> Aabb {
+    let reach = DVec3::new(
+        DEATH_NOTICE_REACH,
+        DEATH_NOTICE_HEIGHT_REACH,
+        DEATH_NOTICE_REACH,
+    );
+    Aabb::new(feet, feet + DVec3::ONE).inflate(reach)
+}
+
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    component(immutable)
+)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Anger {
     pub end_time: Option<u64>,
@@ -29,6 +43,13 @@ impl AngerDuration {
         let count = self.longest.saturating_sub(self.shortest).saturating_add(1);
         u64::from(self.shortest) + u64::from(stream.below(count))
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AngryAt {
+    Nobody,
+    One(EntityUuid),
+    AnyPlayer,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +73,23 @@ impl Anger {
     }
 
     #[must_use]
+    pub fn angry_at(&self, universal_anger: bool, game_time: u64) -> AngryAt {
+        match self.target {
+            Some(target) => AngryAt::One(target),
+            None if universal_anger && self.is_angry(game_time) => AngryAt::AnyPlayer,
+            None => AngryAt::Nobody,
+        }
+    }
+
+    #[must_use]
+    pub fn at_every_player(game_time: u64, duration: AngerDuration, stream: &KeyedStream) -> Self {
+        Self {
+            end_time: Some(game_time.saturating_add(duration.draw(stream))),
+            target: None,
+        }
+    }
+
+    #[must_use]
     pub fn update(
         &mut self,
         game_time: u64,
@@ -63,11 +101,11 @@ impl Anger {
         let dead = senses.angry_at.is_some_and(|angry_at| {
             let ends_anger = if angry_at.kind == EntityType::Player {
                 senses.forgive_dead_players
-                    && alert_box(angry_at.position, DEATH_NOTICE_REACH).intersects(&senses.bounds)
+                    && death_notice_area(angry_at.position).intersects(&senses.bounds)
             } else {
                 senses.attack_target.is_none()
             };
-            !angry_at.flags.contains(TargetFlags::ALIVE) && ends_anger
+            !angry_at.state.contains(CandidateState::ALIVE) && ends_anger
         });
         if dead {
             return self.stop();
@@ -80,7 +118,7 @@ impl Anger {
             before.is_some() && !self.is_angry(game_time) && senses.attack_target.is_none();
         let forgiven = senses.angry_at.is_some_and(|angry_at| {
             angry_at.kind == EntityType::Player
-                && (angry_at.flags.contains(TargetFlags::INVULNERABLE)
+                && (angry_at.state.contains(CandidateState::INVULNERABLE)
                     || senses.difficulty == Difficulty::Peaceful)
         });
         if calmed || forgiven {

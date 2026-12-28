@@ -551,7 +551,9 @@ A plugin adds a kind in these steps:
 6. End the entity: despawn it, or remove its motion with `remove_transform_and_motion`. Only the row
    of an experience orb has a lifetime; the pass ends no other kind. The replication plugin observes the
    removal of `Contacts`, publishes the removal and removes the `MotionId`. A later insert of the
-   motion components gets a new id and a new spawn.
+   motion components gets a new id and a new spawn. `Contacts` marks an entity that has a motion state,
+   and it brings the parts that have a default. The motion pass moves such an entity only when it also
+   has a `StepOutcome`, so a still entity stays in its place.
 7. Show the entity with `Appearance { kind, look }`. `kind` is the type data of the entity, with its
    `ClientMotion` and its `PreciseSync`. For a kind that `mcrs_minecraft_replication` does not know,
    `look` is `SpawnLook::Custom` with the data of `add_entity` and the entries that differ from

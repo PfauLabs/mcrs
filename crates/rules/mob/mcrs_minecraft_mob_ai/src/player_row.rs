@@ -8,7 +8,7 @@ pub struct PlayerRow {
     pub key: EntityUuid,
     pub position: DVec3,
     pub eye_height: f32,
-    pub flags: TargetFlags,
+    pub state: CandidateState,
     pub visibility: f32,
     pub vehicle: Option<EntityUuid>,
 }
@@ -25,14 +25,14 @@ impl PlayerRow {
 
     #[must_use]
     pub fn is_qualified(&self) -> bool {
-        self.flags.is_qualified()
+        self.state.is_qualified()
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct TargetFlags(u8);
+pub struct CandidateState(u8);
 
-impl TargetFlags {
+impl CandidateState {
     pub const NONE: Self = Self(0);
     pub const ALIVE: Self = Self(1);
     pub const SPECTATOR: Self = Self(1 << 1);

@@ -6,10 +6,13 @@ use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::ai_players::Players;
 use crate::alert_mobs::TargetAlert;
+use crate::anger_mobs::UniversalAngerSpread;
 use crate::block_goal_world::BlockGoalWorld;
 use crate::senses::Senses;
 use crate::target_outbox::OrderedRequest;
 use crate::target_outbox::TargetOutbox;
+use crate::target_outbox::plugin_release;
+use crate::target_outbox::plugin_take;
 use crate::target_outbox::queue_in_order;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
@@ -28,9 +31,11 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::MobAi;
@@ -61,11 +66,13 @@ pub(crate) struct Targeting<'w, 's> {
     requests: Local<'s, Vec<OrderedRequest>>,
     commands: Commands<'w, 's>,
     alerts: MessageWriter<'w, TargetAlert>,
+    spreads: MessageWriter<'w, UniversalAngerSpread>,
 }
 
 struct ThinkPass<'a, A: 'static> {
     candidates: &'a AiCandidates<'a, 'a>,
     difficulty: Difficulty,
+    universal_anger: bool,
     tick: u64,
     seed: WorldSeed,
     blocks: MobBlocks<'a>,
@@ -79,6 +86,7 @@ pub(crate) fn think_mobs<A>(
     time: Res<GameTime>,
     seed: Res<WorldSeed>,
     tables: Res<Baked<Tables>>,
+    rules: Res<GameRules>,
     players: Players,
     panic_causes: Res<AiPanicCauses<A>>,
     mut thinkers: Query<Thinker<A>, With<Contacts>>,
@@ -112,10 +120,12 @@ pub(crate) fn think_mobs<A>(
         requests,
         commands,
         alerts,
+        spreads,
     } = &mut targeting;
     let pass = ThinkPass {
         candidates,
         difficulty: difficulty.difficulty(),
+        universal_anger: rules.is_on(GameRule::UniversalAnger),
         tick: now,
         seed: *seed,
         blocks: MobBlocks {
@@ -134,7 +144,7 @@ pub(crate) fn think_mobs<A>(
         },
     );
     for (outbox, _) in buffers.iter_mut() {
-        outbox.drain_into(requests, alerts);
+        outbox.drain_into(requests, alerts, spreads);
     }
     queue_in_order(requests, commands.reborrow());
 }
@@ -195,14 +205,22 @@ where
             view: &view,
             players: &self.players,
             world: &world,
-            combat: senses.combat_facts(&sensed, self.difficulty),
+            combat: senses.combat_facts(&sensed, self.difficulty, self.universal_anger, self.tick),
         };
         let mut intents = Intents::default();
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
+        let key = sensed.key;
+        goals.begin_evaluation(turn.combat.attack_target);
         mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
-        outbox.post(entity, sensed.key, &intents);
-        goals.finish_evaluation(navigation, view.disabled, &mut intents);
+        let change = goals.finish_evaluation(navigation, view.disabled, &mut intents);
+        if let Some(target) = change.release {
+            outbox.push(key, plugin_release(entity, target));
+        }
+        outbox.post(entity, key, &intents);
+        if let Some(target) = change.take {
+            outbox.push(key, plugin_take(entity, target));
+        }
         if let Some(look) = &intents.look {
             control.into_inner().look(look);
         }

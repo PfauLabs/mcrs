@@ -30,6 +30,8 @@ mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -61,6 +63,3 @@ mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 rand.workspace = true
-
-[dev-dependencies]
-mcrs_minecraft_pose.workspace = true

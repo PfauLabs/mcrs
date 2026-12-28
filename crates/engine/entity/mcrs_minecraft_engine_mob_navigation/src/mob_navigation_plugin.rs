@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity::EntityTeleported;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::orientation_state;
 use mcrs_minecraft_engine_mob::MobPlugin;
@@ -37,6 +38,8 @@ use crate::MobSet;
 use crate::PathBudget;
 use crate::navigate_mobs::decay_steering;
 use crate::navigate_mobs::navigate_mobs;
+use crate::path_order_request::check_path_orders;
+use crate::path_order_request::path_orders_observed;
 use crate::search_paths::search_paths;
 use crate::search_queue::SearchQueue;
 use crate::search_queue::searches_wait;
@@ -62,6 +65,7 @@ impl Plugin for MobNavigationPlugin {
         app.add_message::<BlockPlaced>();
         app.add_observer(steer_navigated_mob);
         app.add_observer(release_mob);
+        app.add_observer(stop_teleported_mob);
         app.configure_sets(
             FixedUpdate,
             (
@@ -72,7 +76,13 @@ impl Plugin for MobNavigationPlugin {
                     .run_if(resource_exists::<Baked<Tables>>)
                     .run_if(tick_runs_normally)
                     .in_set(GameTickSystems),
-                (MobSet::Think, MobSet::Order, MobSet::Override, MobSet::Walk)
+                (
+                    MobSet::Think,
+                    MobSet::Alert,
+                    MobSet::Order,
+                    MobSet::Override,
+                    MobSet::Walk,
+                )
                     .chain()
                     .in_set(MobTick),
             ),
@@ -84,6 +94,11 @@ impl Plugin for MobNavigationPlugin {
                     .run_if(on_message::<BlockPlaced>)
                     .in_set(TickSet::DomainInput),
                 decay_steering.in_set(MobTick).before(MobSet::Think),
+                check_path_orders
+                    .run_if(path_orders_observed)
+                    .in_set(MobTick)
+                    .after(MobSet::Override)
+                    .before(MobSet::Walk),
                 (
                     navigate_mobs.run_if(resource_exists::<GameTime>),
                     (
@@ -129,4 +144,10 @@ fn release_mob(
         steering.set_if_neq(released);
     }
     commands.entity(mob).try_remove::<(MobControl, PathWalk)>();
+}
+
+fn stop_teleported_mob(teleported: On<EntityTeleported>, mut mobs: Query<&mut Navigation>) {
+    if let Ok(mut navigation) = mobs.get_mut(teleported.event().entity) {
+        navigation.stop();
+    }
 }

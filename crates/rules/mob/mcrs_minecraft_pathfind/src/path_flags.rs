@@ -1,15 +1,16 @@
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MobFlags(u8);
+pub struct PathFlags(u8);
 
-impl Default for MobFlags {
+impl Default for PathFlags {
     fn default() -> Self {
         Self::PASS_DOORS
     }
 }
-impl MobFlags {
-    pub const OPEN_DOORS: Self = Self(1);
+impl PathFlags {
+    pub const CLOSED_DOORS: Self = Self(1);
     pub const PASS_DOORS: Self = Self(2);
-    pub const FLOAT: Self = Self(4);
+    pub const WATER_SURFACE: Self = Self(4);
     pub const WALK_OVER_FENCES: Self = Self(8);
     #[must_use]
     pub const fn union(self, other: Self) -> Self {

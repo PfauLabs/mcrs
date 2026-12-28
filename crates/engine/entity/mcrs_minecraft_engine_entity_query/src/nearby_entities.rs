@@ -59,7 +59,7 @@ pub struct NearbyEntities<'w, 's> {
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
     entities: Query<'w, 's, NearbyEntity<'static>, Blocker>,
-    blockers: Query<'w, 's, (Entity, &'static Transform, &'static EntitySize), OffGridBlocker>,
+    blockers: Query<'w, 's, (Entity, &'static Transform, &'static EntityType), OffGridBlocker>,
     living: Query<'w, 's, (Entity, Ref<'static, Transform>), With<Gait>>,
     ticks: SystemChangeTick,
 }
@@ -165,7 +165,8 @@ impl Occupants for NearbyEntities<'_, '_> {
         self.mobs_near(query, |mob| {
             occupy(self.entities.get(mob).ok().and_then(other));
         });
-        for (blocker, transform, size) in &self.blockers {
+        for (blocker, transform, &kind) in &self.blockers {
+            let size = EntitySize::of(kind);
             let reach = Reach::of(query, size.width, size.height);
             if reach.holds(transform.translation) {
                 occupy(self.entities.get(blocker).ok().and_then(other));

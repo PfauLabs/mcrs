@@ -16,8 +16,8 @@ pub trait MobAi {
         &[]
     }
 
-    fn temperament(&self) -> Temperament {
-        Temperament::Passive
+    fn anger(&self) -> Option<AngerDuration> {
+        None
     }
 
     fn evaluate<W, P>(
@@ -29,12 +29,6 @@ pub trait MobAi {
     ) where
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized;
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Temperament {
-    Passive,
-    Neutral(AngerDuration),
 }
 
 #[derive(Debug)]

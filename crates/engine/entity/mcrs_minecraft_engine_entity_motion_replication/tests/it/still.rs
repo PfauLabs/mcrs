@@ -48,6 +48,7 @@ fn entry(index: u8, value: MetaDataValue<'static>) -> ReportedEntry {
     ReportedEntry {
         entry: MetadataEntry { index, value },
         restart: false,
+        at_default: false,
     }
 }
 

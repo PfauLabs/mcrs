@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob::EntityIndex;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSwung;
@@ -33,14 +34,20 @@ use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity_data_index as index;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::ReplicationData;
+use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_resource_id::Id;
 
@@ -420,4 +427,63 @@ fn a_network_id_names_its_entity_until_the_entity_despawns() {
         world.despawn(entity);
         assert_eq!(world.resource::<NetworkIds>().get(id), None, "{name}");
     }
+}
+
+#[test]
+fn a_bound_entry_of_a_mob_is_in_its_spawn_and_each_change_is_published_once() {
+    let angry_until = |end_time| Anger {
+        end_time: Some(end_time),
+        target: None,
+    };
+    let reported = |end_time| {
+        vec![ReportedEntry {
+            entry: MetadataEntry {
+                index: index::WOLF_ANGER_END,
+                value: MetaDataValue::VarLong(VarLong(end_time)),
+            },
+            restart: false,
+            at_default: false,
+        }]
+    };
+    let mut scene = scene();
+    scene
+        .app
+        .register_required_components_with::<Mob, Anger>(move || angry_until(400));
+    let entries = |scene: &mut TestScene| -> Vec<Vec<ReportedEntry>> {
+        scene.step();
+        let deltas = scene.app.world_mut().resource_mut::<TileEvents>().take();
+        deltas
+            .tiles
+            .into_iter()
+            .flat_map(|delta| delta.events)
+            .filter_map(|event| match event.event {
+                EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
+                    Some(spawn.entries)
+                }
+                EntityEvent::Data(ReplicationData::Mob(MobReport::Entries(entries))) => {
+                    Some(entries)
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    scene.app.world_mut().write_message(MobSpawnRequest {
+        entity_type: EntityType::Wolf,
+        position: DVec3::new(4.5, f64::from(FLOOR), 4.5),
+        uuid: PIG,
+        setup: SpawnSetup::None,
+        extras: MobExtras::default(),
+    });
+
+    assert_eq!(entries(&mut scene), [reported(400)]);
+    let wolf = (scene.app.world().resource::<EntityIndex>())
+        .get(EntityUuid::from_u128(PIG))
+        .expect("the wolf is indexed");
+    scene
+        .app
+        .world_mut()
+        .entity_mut(wolf)
+        .insert(angry_until(401));
+    assert_eq!(entries(&mut scene), [reported(401)]);
+    assert_eq!(entries(&mut scene), Vec::<Vec<ReportedEntry>>::new());
 }

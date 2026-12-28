@@ -104,6 +104,10 @@ see the change. Then:
   departure of the tick. That world applies the order at its sync point, after the arrivals of
   the tick.
 
+The world of the player triggers `PlayerTeleportChange` when it applies a teleport. An observer
+can cancel the teleport or change its destination. A player of another world gets that event
+after the run, so the later effects and lines of the tick see the requested place.
+
 `Worlds::edit_clock` changes the copy of the clocks in this world at once, so the rest of the
 tick reads the new time. The world sends the change in its output. The coordinator applies it to
 the clocks that it owns, sends `set_time` to every player, and sends the clocks to every world

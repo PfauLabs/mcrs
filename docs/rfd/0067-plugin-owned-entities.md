@@ -146,10 +146,16 @@ pub struct TextDisplay;
 | `life` | `LivingKind`, `Tame`, `HeadLimits` |
 | `variant_indices` | none: `VariantIndices::of(EntityType)` stays until the looks of mobs move |
 
+Superseded: the text of this section that makes `EntitySize` a component that a plugin overrides.
+This is the `EntitySize` line of the block above, its row of the table, and the sentence below about
+its override. `EntitySize` is not a component. It states the size of a type, and
+`EntitySize::of(EntityType)` gives it. A server reader of the size of an entity computes the size
+from the type and the attributes.
+
 A value in the spawn bundle wins over the value of the kind, as `TrackingRange(4)` does above. The
-codec reads the values at the spawn only, so a later change of `TrackingRange` has no effect. An
-override of `EntitySize` changes the selectors of commands, and neither the physics nor the client.
-`EntityType` follows from the kind, and a plugin must not override it.
+codec reads the values at the spawn only, so a later change of `TrackingRange` has no effect.
+(Superseded: an override of `EntitySize` changes the selectors of commands, and neither the physics
+nor the client.) `EntityType` follows from the kind, and a plugin must not override it.
 
 **The constants of a type stay functions.** Some callers have a type and no entity: the bake of the
 damage types, the motion row before a spawn, and the client when it loads its models. They call
@@ -200,9 +206,11 @@ app.entity_data(&[EntityType::TextDisplay])
 - `restart` is an `entry` that goes out on each insert, also with an equal value. Entry 8 of a
   display needs this, because each arrival starts a transition (SED-NET-002).
 
-The system reads only entities with `Still`. A mob, an item and a falling block keep their present
-path, and the table does not change what they send. The custom name moves from `Mob` to the new
-component, so that the selectors of commands find a named entity of each kind. The component holds a
+The system reads entities with `Still` and mobs. An item and a falling block keep their present
+path, and the table does not change what they send. A mob keeps the path of its health and pose.
+Its tracker holds the entries of the table next to them, and a new viewer gets such an entry only
+when its value differs from the default. The custom name moves from `Mob` to the new component, so
+that the selectors of commands find a named entity of each kind. The component holds a
 styled text, and the selectors compare its plain text.
 
 A component of this table is immutable in the sense of Bevy: a system replaces it with `insert` and
@@ -216,8 +224,7 @@ holds a copy of the entries.
 - **The spawn reads the current components.** The system drops a change of an entity that has no
   published tile yet, or that is gone.
 - **Absent means default.** The spawn bundle holds only the values that the entity has and that
-  differ from the default (SED-SPN-003). A viewer that arrives after a `remove` can also get the
-  default value (deviation D3 of the specification).
+  differ from the default (SED-SPN-003).
 - **`remove` restores the default.** The table sends the default value of the component. The
   `remove` of a `restart` component sends nothing, because its arrival would start a transition
   (SED-NET-002).

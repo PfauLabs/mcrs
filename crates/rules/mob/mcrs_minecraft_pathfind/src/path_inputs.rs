@@ -1,4 +1,4 @@
-use crate::{MalusTable, MobFlags};
+use crate::{MalusTable, PathFlags};
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug)]
@@ -8,7 +8,7 @@ pub struct PathInputs {
     pub height: f32,
     pub malus: MalusTable,
     pub block_position: BlockPos,
-    pub flags: MobFlags,
+    pub flags: PathFlags,
 }
 
 impl PathInputs {
@@ -19,7 +19,7 @@ impl PathInputs {
             height,
             malus: MalusTable::default(),
             block_position,
-            flags: MobFlags::default(),
+            flags: PathFlags::default(),
         }
     }
 }

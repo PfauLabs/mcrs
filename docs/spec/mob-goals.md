@@ -47,8 +47,8 @@ each animal type, for example its attributes, its food items, its love state and
 - **Goal of the mind**: a goal that the mind of a mob evaluates. Each goal of section 4 is one.
 - **Plugin goal**: a goal that a plugin gives to one mob beside its mind (GOAL-PLG-001).
 - **Goal name**: the resource location that names one goal, for example `minecraft:stroll`.
-- **Wish**: the value, true or false, with which a plugin tells its plugin goal to run
-  (GOAL-PLG-003).
+- **Wish**: the value with which a plugin tells its plugin goal to run. It is no wish, a wish, or a wish
+  with a target (GOAL-PLG-003, GOAL-PLG-009).
 - **Direct order**: an order that comes from neither a mind nor a plugin goal (GOAL-PLG-006).
 - **Active goal**: a goal that started and did not stop.
 - **Holder**: the active goal that holds a control flag.
@@ -372,9 +372,10 @@ The order of the goals of the mind does not change. Thus a plugin goal needs a s
 interrupt a goal of the mind (GOAL-FRM-002).
 
 **GOAL-PLG-003** (`design`, semantic, confidence: medium, fidelity: exact). A plugin writes the wish of its
-plugin goal in phase 2. The start condition and the continue condition of the goal are both the wish. The
-wish of a new plugin goal is false. The wish stays until the plugin changes it, also when another goal
-interrupts the plugin goal.
+plugin goal in phase 2. The start condition and the continue condition of the goal are both that the wish
+is not "no wish". A new plugin goal has no wish. The wish stays until the plugin changes it, also when
+another goal interrupts the plugin goal. GOAL-PLG-009 states when the server drops a wish. A wish with a
+target and a wish with no target are one value, and the last write of it acts.
 
 The next full evaluation of the mob reads the wish. It is 1 or 2 ticks later when the mob does each AI
 step. A wish is not a start: the goal starts only when GOAL-FRM-002 permits it.
@@ -420,7 +421,8 @@ accepts the loss of its order. A plugin that must drive the mob for longer uses 
 
 **GOAL-PLG-007** (`design`, semantic, confidence: medium, fidelity: exact). A plugin can remove one goal of
 the mind for one mob, by its goal name. The panic, the stroll, the look at a player and the look around have
-public goal names. The removal acts in the next full evaluation of the mob:
+public goal names. The target goals of the wolf also have public goal names. The removal acts in the
+next full evaluation of the mob:
 
 - When the goal runs, it stops in step 1 of GOAL-FRM-002 and does its stop action.
 - The goal is not examined.
@@ -432,6 +434,24 @@ next full evaluation. A save does not hold a removal, as it holds no goal (AIT-D
 **GOAL-PLG-008** (`design`, semantic, confidence: medium, fidelity: exact). The goal list of one mob holds at
 most 32 goals. The goals of the mind and the plugin goals count together. A goal that gets no place does
 not run, and the server must report an error.
+
+**GOAL-PLG-009** (`design`, semantic, confidence: medium, fidelity: exact). A plugin can give a wish with a
+target to a plugin goal of the target list that has the control `target`. For each other goal, such a write
+does nothing. The attack target of the mob then follows these rules. The server applies them in each full
+evaluation of the mob:
+
+- Take: when the goal starts, and when the target of its wish changes while it runs, the server asks for
+  that target with the cause of a plugin. The goal then has a taken target.
+- Release: when the goal stops or leaves the goal list, the server asks for no attack target. It does this
+  only if the attack target is still the taken target. A change of the target of a wish is a release and
+  then a take.
+- Drop: the attack target can differ from the taken target at the start of a full evaluation. Then the
+  server drops each wish that still has the taken target. A goal with such a wish stops. A wish with another
+  target stays.
+
+The server does not know which writer set the attack target. Thus a release also removes a target that
+another writer set, when it is the same entity as the taken target. The target goals of the mobs do the
+same. A take of the entity that the mob already has as its attack target asks for no change.
 
 ## 2. The controls
 

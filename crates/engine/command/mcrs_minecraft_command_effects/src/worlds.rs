@@ -1,5 +1,6 @@
+use crate::command_messages::{CommandMessages, Feedback};
 use bevy_ecs::world::World;
-use mcrs_minecraft_command_context::CommandTargets;
+use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation};
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
@@ -9,6 +10,7 @@ use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PlayerChangeError {
@@ -18,6 +20,8 @@ pub enum PlayerChangeError {
     NoDimension,
     #[error("the player did not change: {0}")]
     Change(DimensionChangeError),
+    #[error("an observer cancelled the change")]
+    Cancelled,
 }
 
 pub struct Worlds<'w> {
@@ -38,12 +42,24 @@ impl<'w> Worlds<'w> {
         self.world
     }
 
+    pub fn success(&mut self, invocation: &Invocation, message: Text, feedback: Feedback) {
+        if let Some(mut messages) = self.world.get_resource_mut::<CommandMessages>() {
+            messages.success(self.targets, invocation, message, feedback);
+        }
+    }
+
+    pub fn fail(&mut self, invocation: &Invocation, failure: CommandFailure) {
+        if let Some(mut messages) = self.world.get_resource_mut::<CommandMessages>() {
+            messages.fail(invocation, failure);
+        }
+    }
+
     pub fn teleport(
         &mut self,
         player: PlayerSession,
         destination: usize,
         arrival: Arrival,
-    ) -> Result<(), PlayerChangeError> {
+    ) -> Result<TeleportOrder, PlayerChangeError> {
         let to = self
             .targets
             .dimensions
@@ -56,17 +72,26 @@ impl<'w> Worlds<'w> {
             .players
             .get_mut(player)
             .ok_or(PlayerChangeError::NotOnline)?;
-        let transform = arrival.transform;
         let order = TeleportOrder { to, arrival };
-        if let Some(entity) = entry.entity {
-            mcrs_minecraft_engine_player_flow::teleport(self.world, entity, order)
-                .map_err(PlayerChangeError::Change)?;
+        let accepted = if let Some(entity) = entry.entity {
+            mcrs_minecraft_engine_player_flow::teleport(self.world, entity, order).map_err(
+                |error| match error {
+                    DimensionChangeError::Cancelled => PlayerChangeError::Cancelled,
+                    error => PlayerChangeError::Change(error),
+                },
+            )?
         } else {
-            send(self.world, player, PlayerOrder::Teleport(order));
-        }
-        entry.dimension = destination;
-        entry.transform = transform;
-        Ok(())
+            send(self.world, player, PlayerOrder::Teleport(order.clone()));
+            order
+        };
+        entry.dimension = self
+            .targets
+            .dimensions
+            .iter()
+            .position(|dimension| dimension.key == accepted.to)
+            .ok_or(PlayerChangeError::NoDimension)?;
+        entry.transform = accepted.arrival.transform;
+        Ok(accepted)
     }
 
     pub fn set_game_mode(

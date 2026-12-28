@@ -1,5 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
@@ -19,6 +20,7 @@ use mcrs_minecraft_entity_kind::{ClientMotion, UpdateInterval};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_replication::MobSignal;
+use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_swing::SwingModifiers;
 
 use crate::subject::Subject;
@@ -26,9 +28,16 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct MobNews {
-    pub(crate) spawned: Vec<Entity>,
+    pub(crate) spawned: Vec<NewMob>,
+    pub(crate) teleported: Vec<Entity>,
     pub(crate) strikes: Vec<Strike>,
     pub(crate) swings: Vec<Swing>,
+}
+
+#[derive(Debug)]
+pub(crate) struct NewMob {
+    pub(crate) entity: Entity,
+    pub(crate) entries: Vec<ReportedEntry>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -57,11 +66,18 @@ impl MobNews {
     }
 }
 
+pub(crate) fn note_teleport(teleported: On<EntityTeleported>, mut news: ResMut<MobNews>) {
+    news.teleported.push(teleported.entity);
+}
+
+pub(crate) fn teleports_waiting(news: Res<MobNews>) -> bool {
+    !news.teleported.is_empty()
+}
+
 pub(crate) fn take_mob_news(
     mut spawned: MessageReader<MobSpawned>,
     mut swung: MessageReader<MobSwung>,
     mut damaged: MessageReader<Damaged>,
-    mut teleported: MessageReader<EntityTeleported>,
     jumpers: Query<
         (
             &MotionId,
@@ -87,8 +103,10 @@ pub(crate) fn take_mob_news(
     mut news: ResMut<MobNews>,
 ) {
     let news = &mut *news;
-    news.spawned
-        .extend(spawned.read().map(|spawned| spawned.entity));
+    news.spawned.extend(spawned.read().map(|spawned| NewMob {
+        entity: spawned.entity,
+        entries: Vec::new(),
+    }));
     for struck in damaged.read() {
         let Ok((id, state)) = targets.get(struck.target) else {
             continue;
@@ -120,7 +138,7 @@ pub(crate) fn take_mob_news(
             signal(None);
         }
     }
-    for &EntityTeleported { entity } in teleported.read() {
+    for entity in news.teleported.drain(..) {
         let Ok((id, transform, velocity, on_ground, motion, interval)) = jumpers.get(entity) else {
             continue;
         };

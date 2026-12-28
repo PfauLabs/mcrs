@@ -1,9 +1,12 @@
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::senses::Sensed;
+use crate::target_outbox::plugin_release;
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_goals::MobGoals;
@@ -94,9 +97,13 @@ pub(crate) fn forget_orders(discard: On<Discard<Navigation>>, mut mobs: Query<&m
 
 pub(crate) fn end_orders(
     discard: On<Discard<MobGoals>>,
-    mut mobs: Query<(&mut MobGoals, &mut Navigation)>,
+    mut mobs: Query<(&mut MobGoals, Option<&mut Navigation>)>,
+    mut commands: Commands,
 ) {
-    if let Ok((mut goals, mut navigation)) = mobs.get_mut(discard.event().entity) {
-        goals.end_orders(&mut navigation);
+    let mob = discard.event().entity;
+    if let Ok((mut goals, navigation)) = mobs.get_mut(mob)
+        && let Some(target) = goals.end_orders(navigation.map(Mut::into_inner))
+    {
+        commands.queue(plugin_release(mob, target));
     }
 }
