@@ -45,8 +45,6 @@ use crate::plain_golden::json_of;
 use crate::plain_golden::read_json;
 use crate::plain_golden::type_of;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_item_stack_fixtures::same;
-use mcrs_minecraft_item_stack_fixtures::same_map;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;
@@ -74,7 +72,7 @@ fn with_components(components: &str) -> NbtCompound {
 
 fn assert_same(actual: &NbtCompound, expected: &NbtCompound, case: &str) {
     assert!(
-        same_map(actual, expected),
+        actual.eq_unordered(expected),
         "{case}: wrote {}, expected {}",
         write_compound(actual),
         write_compound(expected)
@@ -835,7 +833,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let written = patch.get(&key).expect("the writer wrote the component");
         let expected = tag_of(&bytes);
         if matches!(expected, NbtTag::Compound(_) | NbtTag::List(_)) {
-            assert!(same(written, &expected), "{} {hex}", value.kind);
+            assert!(written.eq_unordered(&expected), "{} {hex}", value.kind);
         } else {
             assert_eq!(bytes_of(written), bytes, "{} {hex}", value.kind);
         }

@@ -11,7 +11,6 @@ use mcrs_minecraft_item_shape_codec::{Saved, read_wire, write_wire};
 use mcrs_minecraft_item_stack::{
     Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
 };
-use mcrs_minecraft_item_stack_fixtures::same_map;
 use mcrs_minecraft_item_table::ItemDefinitionFile;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -74,7 +73,7 @@ fn every_prototype_writes_the_components_of_its_file() {
                 .collect(),
         };
         assert!(
-            same_map(&written, &expected),
+            written.eq_unordered(&expected),
             "{path}\n{written:?}\n{expected:?}"
         );
     }

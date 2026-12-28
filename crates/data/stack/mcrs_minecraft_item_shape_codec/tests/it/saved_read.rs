@@ -12,7 +12,7 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_shape_codec::read_wire;
-use mcrs_minecraft_item_stack_fixtures::{report_names, same};
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
@@ -85,7 +85,7 @@ fn same_value(kind: &str, value: &[u8], expected: &[u8]) -> bool {
     value == expected
         || saved_tree(kind, value)
             .zip(saved_tree(kind, expected))
-            .is_some_and(|(left, right)| same(&left, &right))
+            .is_some_and(|(left, right)| left.eq_unordered(&right))
 }
 
 #[test]

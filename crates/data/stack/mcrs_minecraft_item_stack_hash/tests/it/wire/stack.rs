@@ -68,7 +68,6 @@ use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
 use crate::common::without;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_item_stack_fixtures::same;
 
 const NO_PROTOTYPES: &[Prototype] = &[];
 const AIR: u16 = 0;
@@ -744,7 +743,7 @@ fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: us
     assert_eq!(hex(written_header), hex(expected_header), "{kind}");
     assert_eq!(written_tree.len(), expected_tree.len(), "{kind}");
     assert!(
-        same(&tree(written_tree), &tree(expected_tree)),
+        tree(written_tree).eq_unordered(&tree(expected_tree)),
         "{kind}: wrote {}, expected {}",
         hex(written_tree),
         hex(expected_tree)
@@ -1047,7 +1046,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             assert!(
                 written
                     .get("components")
-                    .is_some_and(|written| same(written, &NbtTag::Compound(patch))),
+                    .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
                 "{component}"
             );
             checked += 1;
@@ -1096,7 +1095,7 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
         assert!(
             written
                 .get("components")
-                .is_some_and(|written| same(written, &NbtTag::Compound(patch))),
+                .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
             "{case}"
         );
     }
@@ -1543,7 +1542,7 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
         .get("minecraft:block_state")
         .expect("the block state is saved");
     assert!(
-        same(state, &NbtTag::Compound(saved(r#"{a:"2"}"#))),
+        state.eq_unordered(&NbtTag::Compound(saved(r#"{a:"2"}"#))),
         "{state:?}"
     );
 }

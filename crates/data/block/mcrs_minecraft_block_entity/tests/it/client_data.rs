@@ -17,16 +17,12 @@ fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
     compound
 }
 
-fn sorted(compound: NbtCompound) -> Vec<(String, NbtTag)> {
-    ordered_compound(compound).child_tags
-}
-
-fn expected(tags: &[(&str, NbtTag)]) -> Vec<(String, NbtTag)> {
+fn expected(tags: &[(&str, NbtTag)]) -> NbtCompound {
     let mut compound = NbtCompound::new();
     for (name, tag) in tags {
         compound.put(name, tag.clone());
     }
-    sorted(compound)
+    compound
 }
 
 fn text(value: &str) -> NbtTag {
@@ -49,7 +45,7 @@ fn blank_sign_text() -> NbtTag {
     NbtTag::Compound(side)
 }
 
-fn jigsaw(name: &str, joint: &str) -> Vec<(String, NbtTag)> {
+fn jigsaw(name: &str, joint: &str) -> NbtCompound {
     expected(&[
         ("name", text(name)),
         ("target", text("minecraft:empty")),
@@ -67,15 +63,10 @@ struct Case {
     front: JigsawFront,
     phase: TrialSpawnerPhase,
     input: NbtCompound,
-    want: Vec<(String, NbtTag)>,
+    want: NbtCompound,
 }
 
-fn case(
-    name: &'static str,
-    kind: BlockEntityType,
-    input: NbtCompound,
-    want: Vec<(String, NbtTag)>,
-) -> Case {
+fn case(name: &'static str, kind: BlockEntityType, input: NbtCompound, want: NbtCompound) -> Case {
     Case {
         name,
         kind,
@@ -91,8 +82,13 @@ fn check(cases: Vec<Case>) {
         case.input
             .put_string("id", case.kind.as_static_str().to_owned());
         let entry = SavedBlockEntity::read(case.input, |_| case.front).entity;
-        let sent = sorted(modelled(&entry, case.name).client_data(case.phase));
-        assert_eq!(sent, case.want, "{}", case.name);
+        let sent = modelled(&entry, case.name).client_data(case.phase);
+        assert!(
+            sent.eq_unordered(&case.want),
+            "{}: {sent:?} != {:?}",
+            case.name,
+            case.want
+        );
     }
 }
 
@@ -429,22 +425,6 @@ fn parse(text: &str) -> Option<NbtTag> {
     mcrs_minecraft_snbt::parse_tag(text).ok()
 }
 
-fn ordered_compound(mut compound: NbtCompound) -> NbtCompound {
-    for (_, child) in &mut compound.child_tags {
-        *child = ordered(std::mem::replace(child, NbtTag::Byte(0)));
-    }
-    compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-    compound
-}
-
-fn ordered(tag: NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => NbtTag::Compound(ordered_compound(compound)),
-        NbtTag::List(list) => NbtTag::List(list.into_iter().map(ordered).collect()),
-        tag => tag,
-    }
-}
-
 const TEXT: &str = r#"{text:"t",bold:1b,secret:"x"}"#;
 const KNOWN_TEXT: &str = r#"{text:"t",bold:1b}"#;
 const STACK: &str = r#"id:"minecraft:apple",count:1,secret:"x",components:{"minecraft:custom_data":{secret:"x"},"minecraft:custom_name":TEXT,"minecraft:food":{nutrition:1,saturation:1.0f,secret:"x"},"mcrs:secret":{a:1}}"#;
@@ -596,15 +576,16 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
         }
         let loaded = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).entity;
         for (name, tag) in input.child_tags {
-            let kept = loaded.saved().get(&name).cloned().map(ordered);
-            assert_eq!(kept, Some(ordered(tag)), "{case}: the save of {name}");
+            let kept = loaded.saved().get(&name);
+            assert!(
+                kept.is_some_and(|kept| kept.eq_unordered(&tag)),
+                "{case}: the save of {name}: {kept:?}"
+            );
         }
         let sent = modelled(&loaded, case).client_data(TrialSpawnerPhase::Other);
-        assert_eq!(
-            ordered(NbtTag::Compound(sent)),
-            ordered(parse(&filled(want)).expect(case)),
-            "{case}"
-        );
+        let want = parse(&filled(want)).expect(case);
+        let sent = NbtTag::Compound(sent);
+        assert!(sent.eq_unordered(&want), "{case}: {sent:?} != {want:?}");
     }
 }
 
@@ -767,10 +748,8 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
             assert_eq!(entry.saved().get(&name), Some(&tag), "{saved}: {name}");
         }
         let sent = modelled(&entry, saved).client_data(TrialSpawnerPhase::Other);
-        assert_eq!(
-            ordered(NbtTag::Compound(sent)),
-            ordered(parse(&filled(want)).expect(want)),
-            "{saved}"
-        );
+        let want = parse(&filled(want)).expect(want);
+        let sent = NbtTag::Compound(sent);
+        assert!(sent.eq_unordered(&want), "{saved}: {sent:?} != {want:?}");
     }
 }

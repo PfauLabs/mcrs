@@ -122,7 +122,7 @@ impl Family {
             Form::Patch | Form::ItemPredicate => source.clone(),
         };
         match back.and_then(|back| Ok((as_json(&back)?, as_json(&expected)?))) {
-            Ok((back, expected)) if mcrs_minecraft_item_stack_fixtures::same(&back, &expected) => {}
+            Ok((back, expected)) if back.eq_unordered(&expected) => {}
             Ok((back, expected)) => self.failures.push(format!(
                 "{file} {at}: re-serialised as {back:?} but the asset has {expected:?}"
             )),

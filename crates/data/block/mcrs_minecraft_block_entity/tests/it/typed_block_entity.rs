@@ -671,29 +671,10 @@ fn with_unknown_keys_in(compound: &mut NbtCompound) {
     compound.put_int("unmodelled", 7);
 }
 
-fn sorted(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => {
-            let mut children: Vec<_> = compound
-                .child_tags
-                .iter()
-                .map(|(key, child)| (key.clone(), sorted(child)))
-                .collect();
-            children.sort_by(|a, b| a.0.cmp(&b.0));
-            let mut compound = NbtCompound::new();
-            compound.child_tags = children;
-            NbtTag::Compound(compound)
-        }
-        NbtTag::List(entries) => NbtTag::List(entries.iter().map(sorted).collect()),
-        other => other.clone(),
-    }
-}
-
 fn assert_same(actual: &NbtCompound, expected: &NbtCompound, id: &str) {
-    assert_eq!(
-        sorted(&NbtTag::Compound(actual.clone())),
-        sorted(&NbtTag::Compound(expected.clone())),
-        "{id}"
+    assert!(
+        actual.eq_unordered(expected),
+        "{id}: {actual:?} != {expected:?}"
     );
 }
 

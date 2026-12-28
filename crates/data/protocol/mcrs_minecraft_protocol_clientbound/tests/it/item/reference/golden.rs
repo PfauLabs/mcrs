@@ -5,7 +5,6 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_item_stack_fixtures::same_map;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_hash::matches_hashed;
@@ -60,7 +59,7 @@ fn assert_same_saved(read: &ItemTemplate, expected: &ItemTemplate, names: &Regis
     let read = write_saved(read, names).unwrap();
     let expected = write_saved(expected, names).unwrap();
     assert!(
-        same_map(&read, &expected),
+        read.eq_unordered(&expected),
         "read {}, expected {}",
         write_compound(&read),
         write_compound(&expected)

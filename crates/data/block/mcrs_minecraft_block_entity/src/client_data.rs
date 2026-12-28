@@ -598,7 +598,7 @@ pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientF
             Rule::Always(fill) => fill.build(),
             _ => None,
         });
-        differs |= value.as_ref().is_none_or(|value| !same(value, tag));
+        differs |= value.as_ref().is_none_or(|value| !value.eq_unordered(tag));
         if let Some(value) = value {
             filtered.put(name, value);
         }
@@ -620,24 +620,4 @@ pub(crate) fn with_client_values(
         .retain(|(name, _)| row_of(kind).sent.iter().all(|key| key.name != name));
     known.child_tags.extend(client.child_tags.iter().cloned());
     known
-}
-
-fn same(left: &NbtTag, right: &NbtTag) -> bool {
-    match (left, right) {
-        (NbtTag::Compound(left), NbtTag::Compound(right)) => {
-            left.child_tags.len() == right.child_tags.len()
-                && left
-                    .child_tags
-                    .iter()
-                    .all(|(key, value)| right.get(key).is_some_and(|other| same(value, other)))
-        }
-        (NbtTag::List(left), NbtTag::List(right)) => {
-            left.len() == right.len()
-                && left
-                    .iter()
-                    .zip(right)
-                    .all(|(left, right)| same(left, right))
-        }
-        _ => left == right,
-    }
 }
