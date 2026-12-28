@@ -14,7 +14,6 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::block_or_void;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_section::WorldView;
@@ -43,24 +42,21 @@ use crate::falling_block_rules::FallingBlockRules;
 
 pub(crate) fn decide_falls(
     mut commands: Commands,
-    falls: Query<
-        (
-            Entity,
-            &Falling,
-            &EntityUuid,
-            &Transform,
-            &Velocity,
-            &OnGround,
-            Ref<Age>,
-            &StepOutcome,
-        ),
-        With<Contacts>,
-    >,
+    falls: Query<(
+        Entity,
+        &Falling,
+        &EntityUuid,
+        &Transform,
+        &Velocity,
+        &OnGround,
+        Ref<Age>,
+        &StepOutcome,
+    )>,
     dimension: Single<(Entity, &DimensionTypeConfig), With<Dimension>>,
     world: WorldView,
     rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
 ) {
     let (dimension, config) = *dimension;
     let Some(view) = world.get(dimension) else {
@@ -75,7 +71,7 @@ pub(crate) fn decide_falls(
             min_y: config.min_y,
             height: config.height,
         },
-        entity_drops: entity_drops(game_rules.as_deref()),
+        entity_drops: entity_drops(&game_rules),
     };
     for (entity, Falling(fall), key, transform, velocity, on_ground, age, outcome) in &falls {
         if ticked(&age)
@@ -107,8 +103,8 @@ pub(crate) fn decide_falls(
     }
 }
 
-pub(crate) fn entity_drops(game_rules: Option<&GameRules>) -> EntityDrops {
-    if game_rules.is_none_or(|rules| rules.is_on(GameRule::EntityDrops)) {
+pub(crate) fn entity_drops(game_rules: &GameRules) -> EntityDrops {
+    if game_rules.is_on(GameRule::EntityDrops) {
         EntityDrops::On
     } else {
         EntityDrops::Off

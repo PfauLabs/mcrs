@@ -5,6 +5,7 @@ use bevy_ecs::system::Command;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
+use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
@@ -15,7 +16,6 @@ use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::AngerDuration;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_mob_ai::Temperament;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::LookIntent;
@@ -32,6 +32,8 @@ pub trait MindCommandsExt {
     fn remove_goal(&mut self, key: GoalKey) -> &mut Self;
 
     fn restore_goal(&mut self, key: GoalKey) -> &mut Self;
+
+    fn calm(&mut self) -> &mut Self;
 }
 
 impl MindCommandsExt for EntityCommands<'_> {
@@ -59,6 +61,31 @@ impl MindCommandsExt for EntityCommands<'_> {
     fn restore_goal(&mut self, key: GoalKey) -> &mut Self {
         self.queue(move |mut mob: EntityWorldMut| edit_goals(&mut mob, |goals| goals.restore(key)))
     }
+
+    fn calm(&mut self) -> &mut Self {
+        self.queue(|mob: EntityWorldMut| calm_mob(mob, TargetCause::Plugin))
+    }
+}
+
+pub(crate) fn calm_mob(mut mob: EntityWorldMut, cause: TargetCause) {
+    if mob
+        .get::<Anger>()
+        .is_some_and(|anger| *anger != Anger::default())
+    {
+        mob.insert(Anger::default());
+    }
+    drop_grudge(mob, cause);
+}
+
+pub(crate) fn drop_grudge(mut mob: EntityWorldMut, cause: TargetCause) {
+    mob.remove::<HurtBy>();
+    let request = AttackTargetRequest {
+        mob: mob.id(),
+        target: None,
+        expected: ExpectedTarget::Any,
+        cause,
+    };
+    mob.world_scope(|world| request.apply(world));
 }
 
 pub(crate) fn edit_goals(mob: &mut EntityWorldMut, edit: impl FnOnce(&mut MobGoals)) {
@@ -118,11 +145,8 @@ fn give_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, claim: 
         mob.remove::<(Anger, AngerDuration)>();
     }
     mob.insert_if_new(MobGoals::default());
-    match mind.temperament() {
-        Temperament::Passive => {}
-        Temperament::Neutral(duration) => {
-            mob.insert_if_new(Anger::default()).insert(duration);
-        }
+    if let Some(duration) = mind.anger() {
+        mob.insert_if_new(Anger::default()).insert(duration);
     }
     if let Ok((mut goals, navigation)) =
         mob.get_components_mut::<(&mut MobGoals, Option<&mut Navigation>)>()

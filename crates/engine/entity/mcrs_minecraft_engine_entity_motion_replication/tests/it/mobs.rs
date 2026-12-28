@@ -30,6 +30,7 @@ use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -48,6 +49,9 @@ use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_replication::SpawnLook;
+use mcrs_minecraft_resource_id::Id;
+
+const DAMAGE: Id<DamageType> = Id::checked(7, 8).expect("an id");
 
 const PIG: u128 = 0x006d_6273_0000_0000_0000_0000_0000_0002;
 const FIRST_ID: EntityId = EntityId(2);
@@ -163,7 +167,7 @@ fn ticks(scene: &mut TestScene, count: usize) -> Vec<Seen> {
 
 fn hurt(scene: &mut TestScene, pig: Entity, amount: f32) {
     scene
-        .hit(pig, Hit::new(amount, DamageSource::of(7)))
+        .hit(pig, Hit::new(amount, DamageSource::of(DAMAGE)))
         .expect("the pig has a key and a body");
 }
 
@@ -287,7 +291,9 @@ fn a_killed_mob_is_hurt_dies_and_is_removed_after_its_death_time() {
             &[
                 Seen::Signal {
                     id: FIRST_ID,
-                    signal: MobSignal::Hurt { damage_type: 7 },
+                    signal: MobSignal::Hurt {
+                        damage_type: DAMAGE,
+                    },
                 },
                 Seen::Move {
                     id: FIRST_ID,

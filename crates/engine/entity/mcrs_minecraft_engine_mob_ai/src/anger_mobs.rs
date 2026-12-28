@@ -1,27 +1,39 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::Has;
+use bevy_ecs::message::Message;
+use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
+use bevy_ecs::system::Local;
+use bevy_ecs::system::Populated;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use bevy_ecs::system::SystemParam;
+use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_core::WorldDifficulty;
-use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::AngerDuration;
 use mcrs_minecraft_mob_ai::AngerSenses;
 use mcrs_minecraft_mob_ai::AngerUpdate;
 use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_ai::alert_box;
 use mcrs_minecraft_mob_ai::is_valid_target;
+use mcrs_minecraft_mob_view::UniversalAngerIntent;
 
 use crate::ai_candidates::AiCandidates;
+use crate::mind_commands::calm_mob;
+use crate::mind_commands::drop_grudge;
 
 type AngryMob = (
     Entity,
@@ -29,13 +41,75 @@ type AngryMob = (
     &'static Anger,
     &'static AngerDuration,
     &'static AttackTarget,
-    Has<HurtBy>,
 );
+
+#[derive(Message, Clone, Copy, Debug, PartialEq)]
+pub(crate) struct UniversalAngerSpread {
+    pub(crate) mob: Entity,
+    pub(crate) intent: UniversalAngerIntent,
+}
+
+#[derive(SystemParam)]
+pub(crate) struct AngryMobs<'w, 's> {
+    time: Res<'w, GameTime>,
+    mobs: Query<'w, 's, (&'static Anger, &'static AngerDuration)>,
+    commands: Commands<'w, 's>,
+}
+
+impl AngryMobs<'_, '_> {
+    fn anger_at_every_player(&mut self, mob: Entity, key: EntityUuid) {
+        let Ok(now) = u64::try_from(self.time.0) else {
+            return;
+        };
+        let Ok((&anger, &duration)) = self.mobs.get(mob) else {
+            return;
+        };
+        let next = Anger::at_every_player(now, duration, &KeyedStream::new(&key, now));
+        if next != anger {
+            self.commands.entity(mob).try_insert(next);
+        }
+        self.commands
+            .entity(mob)
+            .queue_silenced(|mob: EntityWorldMut| drop_grudge(mob, TargetCause::Anger));
+    }
+}
+
+pub(crate) fn spread_universal_anger(
+    mut spreads: MessageReader<UniversalAngerSpread>,
+    candidates: AiCandidates,
+    mobs: Query<(&EntityUuid, &EntityType, &Transform), With<Contacts>>,
+    mut sorted: Local<Vec<(EntityUuid, UniversalAngerSpread)>>,
+    mut angry: AngryMobs,
+) {
+    sorted.extend(
+        spreads
+            .read()
+            .filter_map(|&spread| Some((*mobs.get(spread.mob).ok()?.0, spread))),
+    );
+    sorted.sort_unstable_by_key(|(proposer, _)| *proposer);
+    for (proposer, UniversalAngerSpread { mob, intent }) in sorted.drain(..) {
+        let Ok((_, &kind, transform)) = mobs.get(mob) else {
+            continue;
+        };
+        angry.anger_at_every_player(mob, proposer);
+        let Some(range) = intent.others_within else {
+            continue;
+        };
+        let bounds = alert_box(transform.translation, range);
+        candidates.each_of_types(bounds, &[kind], |receiver| {
+            if receiver.key != proposer
+                && let Some(mob) = candidates.entity(receiver.key)
+            {
+                angry.anger_at_every_player(mob, receiver.key);
+            }
+        });
+    }
+}
 
 pub(crate) fn update_anger(
     time: Res<GameTime>,
     difficulty: Res<WorldDifficulty>,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     candidates: AiCandidates,
     mobs: Query<AngryMob>,
     mut commands: Commands,
@@ -44,8 +118,8 @@ pub(crate) fn update_anger(
         return;
     };
     let difficulty = difficulty.difficulty();
-    let forgives = rules.is_none_or(|rules| rules.is_on(GameRule::ForgiveDeadPlayers));
-    for (mob, key, anger, &duration, target, hurt) in &mobs {
+    let forgives = rules.is_on(GameRule::ForgiveDeadPlayers);
+    for (mob, key, anger, &duration, target) in &mobs {
         let stored = target.get();
         if anger.target.is_none() && anger.end_time.is_none() && stored.is_none() {
             continue;
@@ -73,31 +147,18 @@ pub(crate) fn update_anger(
         if next != *anger {
             commands.entity(mob).insert(next);
         }
-        if update != AngerUpdate::Stop {
-            continue;
-        }
-        if stored.is_some() {
-            commands.queue(AttackTargetRequest {
-                mob,
-                target: None,
-                expected: ExpectedTarget::Any,
-                cause: TargetCause::Anger,
-            });
-        }
-        if hurt {
-            commands.entity(mob).remove::<HurtBy>();
+        if update == AngerUpdate::Stop {
+            commands
+                .entity(mob)
+                .queue(|mob: EntityWorldMut| calm_mob(mob, TargetCause::Anger));
         }
     }
-}
-
-pub(crate) fn holds_a_target(mobs: Query<&AttackTarget>) -> bool {
-    mobs.iter().any(|target| target.get().is_some())
 }
 
 pub(crate) fn drop_lost_targets(
     difficulty: Res<WorldDifficulty>,
     candidates: AiCandidates,
-    mobs: Query<(Entity, &AttackTarget)>,
+    mobs: Populated<(Entity, &AttackTarget)>,
     mut commands: Commands,
 ) {
     let difficulty = difficulty.difficulty();

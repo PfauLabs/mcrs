@@ -3,6 +3,7 @@ use crate::TargetCandidates;
 use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::TargetGoalKind;
 use mcrs_minecraft_mob_view::TargetIntent;
 
 use crate::combat_test::is_valid_target;
@@ -25,10 +26,18 @@ impl TargetGoal {
         self.target
     }
 
-    pub(crate) fn start(&mut self, target: EntityUuid, intents: &mut Intents) {
+    pub(crate) fn start(
+        &mut self,
+        target: EntityUuid,
+        goal: TargetGoalKind,
+        intents: &mut Intents,
+    ) {
         self.unseen = 0;
         self.target = Some(target);
-        intents.target = Some(TargetIntent::Set(target));
+        intents.target = Some(TargetIntent {
+            target: self.target,
+            goal,
+        });
     }
 
     pub(crate) fn holds<W: ?Sized, P: ?Sized>(&self, turn: &Turn<'_, W, P>) -> bool {
@@ -71,10 +80,11 @@ impl TargetGoal {
     pub(crate) fn stop<W: ?Sized, P: ?Sized>(
         &mut self,
         turn: &Turn<'_, W, P>,
+        goal: TargetGoalKind,
         intents: &mut Intents,
     ) {
         if self.holds(turn) {
-            intents.target = Some(TargetIntent::Clear);
+            intents.target = Some(TargetIntent { target: None, goal });
         }
         self.target = None;
     }

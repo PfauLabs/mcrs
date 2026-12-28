@@ -1,6 +1,4 @@
-use bevy_ecs::query::Without;
 use core::ops::DerefMut;
-use mcrs_minecraft_engine_entity::Player;
 
 use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::change_detection::DetectChanges;
@@ -55,6 +53,7 @@ use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::TileKey;
@@ -80,6 +79,7 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -105,7 +105,7 @@ use crate::pass_queue::PassQueue;
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Crowding {
     pub rules: PushRules,
-    pub damage_type: Option<u32>,
+    pub damage_type: Option<Id<DamageType>>,
 }
 
 pub trait BlockSource: ReadOnlySystemParam {
@@ -186,10 +186,9 @@ type ServerEntities<'w, 's> = Populated<
         &'static mut Age,
         &'static EntityType,
     ),
-    Without<Player>,
 >;
 type ViewerEntities<'w, 's> =
-    Populated<'w, 's, (Drifter, &'static ClientEntity, Ref<'static, Age>), Without<Player>>;
+    Populated<'w, 's, (Drifter, &'static ClientEntity, Ref<'static, Age>)>;
 
 pub(crate) fn step_server_entities<S: BlockSource>(
     source: StaticSystemParam<S>,

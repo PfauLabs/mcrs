@@ -1,7 +1,6 @@
 use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_entity_data_key::damage_type_keys;
-use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -19,9 +18,10 @@ fn the_bake_sets_the_bits_of_the_damage_type_tags() {
     let rules = app.world().resource::<DamageTypeRules>();
     let tags = |key: ResourceKey<'static, DamageType>| {
         let id = registries
-            .id_of(DAMAGE_TYPE.location(), key.location())
+            .entries::<DamageType>()
+            .and_then(|entries| entries.by_name(key.location()))
             .expect("a vanilla damage type");
-        rules.tags(u32::from(id))
+        rules.tags(id)
     };
     let fall = tags(damage_type_keys::FALL);
     assert!(fall.contains(DamageTags::IS_FALL), "fall is in is_fall");

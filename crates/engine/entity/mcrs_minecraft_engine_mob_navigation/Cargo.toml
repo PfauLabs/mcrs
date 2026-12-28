@@ -47,6 +47,7 @@ mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_resource_id.workspace = true
 criterion.workspace = true
 mcrs_minecraft_damage.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true

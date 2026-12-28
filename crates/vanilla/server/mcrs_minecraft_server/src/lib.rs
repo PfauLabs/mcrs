@@ -19,7 +19,7 @@ pub use falling_blocks::VanillaFallingBlockPlugin;
 #[cfg(feature = "gameplay")]
 pub use gameplay_plugins::{
     VanillaBlockPlacePlugin, VanillaDeathDropsPlugin, VanillaDeathMessagesPlugin,
-    VanillaEnvironmentDamagePlugin, VanillaPlayerAttackPlugin,
+    VanillaEnvironmentDamagePlugin, VanillaMobLootPlugin, VanillaPlayerAttackPlugin,
 };
 #[cfg(feature = "worldgen")]
 pub use generator_order::GeneratorOrderPlugin;

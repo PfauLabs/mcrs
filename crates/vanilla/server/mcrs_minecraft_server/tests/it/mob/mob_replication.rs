@@ -788,6 +788,16 @@ fn teleport_goes_to_a_mob_and_moves_it() {
     let turned = server.world().get::<Transform>(pig);
     let pitch = turned.expect("the pig has a place").rotation.pitch();
     assert!(pitch.abs() < 1e-3, "the scaled eyes look level: {pitch}");
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        "execute if entity @e[type=minecraft:pig,x=8,y=71,z=8,dx=0,dy=0,dz=0]",
+    );
+    assert_eq!(
+        key, "commands.execute.conditional.pass_count",
+        "a volume holds a scaled pig above the height of its type"
+    );
 }
 
 #[derive(Debug, PartialEq)]

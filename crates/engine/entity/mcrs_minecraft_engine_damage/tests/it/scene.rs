@@ -32,8 +32,12 @@ use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_resource_id::Id;
+
+pub(crate) const ANY_DAMAGE: Id<DamageType> = Id::checked(0, 64).expect("an id");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Executor {
@@ -116,7 +120,12 @@ pub(crate) struct CrowdHit {
     pub(crate) limit: i64,
 }
 
-pub(crate) fn request(target: Entity, amount: f32, damage_type: u32, writer: WriterKey) -> Request {
+pub(crate) fn request(
+    target: Entity,
+    amount: f32,
+    damage_type: Id<DamageType>,
+    writer: WriterKey,
+) -> Request {
     Request {
         target,
         hit: Hit::new(amount, DamageSource::of(damage_type)),

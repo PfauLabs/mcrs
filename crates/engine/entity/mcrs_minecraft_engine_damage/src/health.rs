@@ -108,6 +108,10 @@ impl HitRecord {
     }
 }
 
+pub(crate) fn stated_amount(amount: f32) -> Option<f32> {
+    amount.is_finite().then(|| amount.max(0.0))
+}
+
 pub(crate) fn note_attacker(
     mut commands: Commands,
     request: &DamageRequest,

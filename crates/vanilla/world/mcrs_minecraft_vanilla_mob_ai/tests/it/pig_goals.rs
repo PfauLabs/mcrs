@@ -5,10 +5,11 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiScratch;
+use mcrs_minecraft_mob_ai::AngryAt;
+use mcrs_minecraft_mob_ai::CandidateState;
 use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRow;
-use mcrs_minecraft_mob_ai::TargetFlags;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_fixtures::FlatGround;
 use mcrs_minecraft_mob_fixtures::Pond;
@@ -71,7 +72,8 @@ fn decide(
             difficulty: Difficulty::Normal,
             attack_target: None,
             hurt_by: None,
-            angry_at: None,
+            angry_at: AngryAt::Nobody,
+            universal_anger: false,
         },
     };
     let mut intents = Intents::default();
@@ -141,7 +143,7 @@ fn player(key: u128, position: DVec3) -> PlayerRow {
         key: EntityUuid::from_u128(key << 64 | key),
         position,
         eye_height: 1.62,
-        flags: TargetFlags::ALIVE,
+        state: CandidateState::ALIVE,
         visibility: 1.0,
         vehicle: None,
     }
