@@ -1,3 +1,4 @@
+use crate::unknown_names::compound;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::{add_lengths, strip_lengths};
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
@@ -28,14 +29,6 @@ fn strings(values: &[&str]) -> NbtTag {
             .map(|value| NbtTag::String((*value).to_owned()))
             .collect(),
     )
-}
-
-fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
-    let mut compound = NbtCompound::new();
-    for (name, value) in entries {
-        compound.put(name, value);
-    }
-    NbtTag::Compound(compound)
 }
 
 fn lock(items: &[&str], attributes: NbtTag) -> NbtTag {

@@ -1,8 +1,9 @@
+use crate::unknown_names::compound;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::table::row_of;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
@@ -111,14 +112,6 @@ fn chat_with_a_player_hover() -> Vec<u8> {
     .concat();
     let text = [vec![10], string_field("text", "Bob"), hover, vec![0, 0]].concat();
     packet(clientbound_v778::play_clientbound::SYSTEM_CHAT, &text)
-}
-
-fn compound(fields: Vec<(&str, NbtTag)>) -> NbtTag {
-    let mut compound = NbtCompound::new();
-    for (name, value) in fields {
-        compound.put(name, value);
-    }
-    NbtTag::Compound(compound)
 }
 
 fn cursor_with_nbt() -> Vec<u8> {
