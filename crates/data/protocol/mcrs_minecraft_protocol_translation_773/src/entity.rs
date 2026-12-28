@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     entity_ref, entity_type, hidden_window, map_entity_data, map_entity_value, map_particle,
 };
 
-use crate::saved::HOVERS;
+use crate::body::NBT_RULES;
 use crate::stack;
 use crate::state::{Anger, State};
 
@@ -244,7 +244,7 @@ fn mapped_value(
         stacks,
         e,
         serializer,
-        &HOVERS,
+        &NBT_RULES,
         Walks {
             stack: stack::down,
             particle: |stacks, e| map_particle(stacks, e, stack::down),

@@ -20,7 +20,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     StackSplice, Stacks, TagForm, item_packet, item_route, mapped_component, no_prelude,
 };
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::profile;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
@@ -43,7 +43,7 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| HOVERS.text(e, field),
+    text: |e, field| NBT_RULES.text(e, field),
 };
 
 pub(crate) fn item_packets(
@@ -62,7 +62,16 @@ pub(crate) fn item_packets(
         &session.registries.writer.get().holder_ids,
         &mut session.counters.degraded,
     );
-    item_packet(&RULES, HOVERS.keys, route, &mut stacks, rebuilt, body, out).map(|()| true)
+    item_packet(
+        &RULES,
+        NBT_RULES.keys,
+        route,
+        &mut stacks,
+        rebuilt,
+        body,
+        out,
+    )
+    .map(|()| true)
 }
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -315,7 +324,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
 fn older_forms(compound: NbtCompound, lost: &mut u64) -> NbtCompound {
     let mut tag = NbtTag::Compound(compound);
-    *lost = lost.saturating_add(HOVERS.tree(Direction::Up, &mut tag));
+    *lost = lost.saturating_add(NBT_RULES.tree(Direction::Up, &mut tag));
     match tag {
         NbtTag::Compound(compound) => compound,
         _ => NbtCompound::new(),
@@ -354,7 +363,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         if self.core.filters(component) {
             return self
                 .core
-                .filter(&HOVERS, walk, component, root, input, level);
+                .filter(&NBT_RULES, walk, component, root, input, level);
         }
         match (special(self.core, component), self.hop()) {
             (Some(Special::EntityData), Direction::Down) => {
@@ -386,7 +395,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&HOVERS, node, nbt)
+        self.core.saved_nbt(&NBT_RULES, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
@@ -402,6 +411,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&HOVERS, token)
+        self.core.text(&NBT_RULES, token)
     }
 }

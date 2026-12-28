@@ -10,12 +10,12 @@ use mcrs_minecraft_protocol_translation_rules::{
     creative_slot_packet, explode, level_particles, map_particle,
 };
 
-use crate::saved::{self, HOVERS};
+use crate::body::{self, NBT_RULES};
 use crate::state::State;
 use crate::{clientbound, configuration, entity, stack};
 
 const CHUNK: ChunkRules = ChunkRules {
-    saved: Some(|tag| saved::keys(&saved::HOVERS, tag)),
+    saved: Some(body::keys),
     ..ChunkRules::KEPT
 };
 
@@ -35,7 +35,7 @@ pub static HOP: Hop<State> = Hop {
         source::REMOVE_ENTITIES,
         source::SET_ENTITY_DATA,
     ],
-    hovers: &HOVERS,
+    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,
@@ -79,7 +79,7 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::CONTAINER_SET_DATA, entity::container),
     HookRow::play(source::CONTAINER_SET_SLOT, entity::container),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
-        block_entity_data_counted(c, f, |tag| saved::keys(&saved::HOVERS, tag))
+        block_entity_data_counted(c, f, body::keys)
     }),
     HookRow::play(source::ADD_ENTITY, entity::add_entity_packet),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),

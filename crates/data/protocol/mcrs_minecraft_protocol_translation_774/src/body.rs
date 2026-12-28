@@ -3,46 +3,29 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_11;
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
+use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
+use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, KeyWalk, ListSounds, NbtRules, ObjectContent, Place, Refused, SoundIdKey,
-    SoundRule, TextForm, ValueRule, retain_counted,
+    ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, ValueRule, retain_counted,
 };
-use mcrs_minecraft_protocol_translation_rules::{source_only_in, substitute_key};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 
-static WALK: CompoundWalk<()> = CompoundWalk {
-    keys: KeyWalk::flat(
-        |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-        SoundRule::of(
-            Schema::of(PROTOCOL_1_21_11),
-            0,
-            ListSounds::Skip,
-            SoundIdKey::Skip,
-        ),
-    ),
-    field: |_, _, _| None,
-};
-
-pub(crate) static HOVERS: NbtRules = NbtRules {
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_11),
     keys: &KEY_SUBSTITUTES,
-    texts: TextForm::Nbt,
-    stack: None,
     conversions: &CONVERSIONS,
-    fields: &[],
-    atlases: &[],
-    objects: ObjectContent::Keep,
-    removed_clicks: &[],
-    events: None,
     blocks: &BLOCK_RULES,
-    renames: &[],
-    key_renames: &[],
+    sound: Some(SoundRule {
+        degraded: 0,
+        lists: ListSounds::Skip,
+        sound_id: SoundIdKey::Skip,
+    }),
+    ..NbtRules::EMPTY
 };
 
 static CONVERSIONS: [ValueRule; 1] = [ValueRule {
@@ -247,16 +230,16 @@ fn attributes(tag: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(&HOVERS, Direction::Down, tag, ())
+    NBT_RULES.body(Direction::Down, tag)
 }
 
 fn source_only_attribute(name: &str) -> bool {
-    source_only_in(HOVERS.layouts, KeyTable::EnvironmentAttribute, name)
+    source_only_in(NBT_RULES.layouts, KeyTable::EnvironmentAttribute, name)
 }
 
 fn source_only_test_environment(name: &str) -> bool {
     source_only_in(
-        HOVERS.layouts,
+        NBT_RULES.layouts,
         KeyTable::TestEnvironmentDefinitionType,
         name,
     )

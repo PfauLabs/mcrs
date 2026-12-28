@@ -52,7 +52,7 @@ pub(crate) fn block_entity_data(
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     match tag {
-        NbtTag::Compound(compound) => body::WALK.compound(&body::HOVERS, compound),
+        NbtTag::Compound(compound) => body::NBT_RULES.body_compound(compound),
         _ => 0,
     }
 }
@@ -65,7 +65,7 @@ fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError>
     let mut compound =
         without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
-    *degraded = degraded.saturating_add(body::WALK.compound(&body::HOVERS, &mut compound));
+    *degraded = degraded.saturating_add(body::NBT_RULES.body_compound(&mut compound));
     e.replace_changed(&field, &compound)
 }
 

@@ -25,7 +25,7 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| body::HOVERS.text(e, field),
+    text: |e, field| body::NBT_RULES.text(e, field),
 };
 
 pub(crate) fn down(
@@ -95,7 +95,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         if self.core.filters(component) {
             return self
                 .core
-                .filter(&body::HOVERS, walk, component, root, input, level);
+                .filter(&body::NBT_RULES, walk, component, root, input, level);
         }
         if self.holds_stacks(component) {
             return self.core.holder(walk, root, input, level);
@@ -108,7 +108,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&body::HOVERS, node, nbt)
+        self.core.saved_nbt(&body::NBT_RULES, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
@@ -124,6 +124,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&body::HOVERS, token)
+        self.core.text(&body::NBT_RULES, token)
     }
 }

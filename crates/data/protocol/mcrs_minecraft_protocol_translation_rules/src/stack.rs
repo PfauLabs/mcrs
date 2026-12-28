@@ -899,11 +899,11 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             _ => return None,
         };
         let place = Place::Component(key);
-        rules
+        let converted = rules
             .conversions
             .iter()
-            .any(|conversion| conversion.place == place)
-            .then_some(NbtComponent { place, form })
+            .any(|conversion| conversion.place == place);
+        (converted || rules.walks_typed_data(key)).then_some(NbtComponent { place, form })
     }
 
     pub fn convert_nbt(
@@ -920,7 +920,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let mut refused = false;
         let rewrite = |compound: &mut NbtCompound| {
             let mut tag = NbtTag::Compound(core::mem::replace(compound, NbtCompound::new()));
-            let lost = rules.convert(hop, Some(component.place), &mut tag).ok();
+            let lost = rules
+                .convert_component(hop, Some(component.place), &mut tag)
+                .ok();
             refused |= lost.is_none();
             if let NbtTag::Compound(converted) = tag {
                 *compound = converted;

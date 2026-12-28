@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     entity_ref, filter_entity_data, map_added_entity, map_entity_value, map_particle,
 };
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::stack;
 use crate::state::{Ghast, State};
 
@@ -66,7 +66,7 @@ fn value(
         stacks,
         e,
         serializer,
-        &HOVERS,
+        &NBT_RULES,
         Walks {
             stack: stack::down,
             particle: |stacks, e| map_particle(stacks, e, stack::down),

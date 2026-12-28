@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     no_before, registry_data, section_blocks_update, update_tags,
 };
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::state::State;
 use crate::{body, chunk, clientbound, configuration, entity, npc, serverbound, stack};
 
@@ -38,7 +38,7 @@ pub static HOP: Hop<State> = Hop {
         source::TELEPORT_ENTITY,
         source::BUNDLE_DELIMITER,
     ],
-    hovers: &HOVERS,
+    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

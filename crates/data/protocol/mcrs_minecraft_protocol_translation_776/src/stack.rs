@@ -150,7 +150,7 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Template,
     advancement: AdvancementPosition::AfterRequirements,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| body::HOVERS.text(e, field),
+    text: |e, field| body::NBT_RULES.text(e, field),
 };
 
 pub(crate) fn down(
@@ -554,7 +554,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn takes(&self, component: ComponentType) -> bool {
         self.special(component).is_some()
-            || self.core.nbt_component(&body::HOVERS, component).is_some()
+            || self
+                .core
+                .nbt_component(&body::NBT_RULES, component)
+                .is_some()
             || self.core.filters(component)
     }
 
@@ -569,7 +572,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         if self.core.filters(component) {
             return self
                 .core
-                .filter(&body::HOVERS, walk, component, root, input, level);
+                .filter(&body::NBT_RULES, walk, component, root, input, level);
         }
         match (self.special(component), self.hop) {
             (Some(Special::PotDecorations), Direction::Down) => self.pots(walk, root, input, level),
@@ -590,10 +593,10 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 },
             ),
             (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
-            (None, _) => match self.core.nbt_component(&body::HOVERS, component) {
+            (None, _) => match self.core.nbt_component(&body::NBT_RULES, component) {
                 Some(nbt) => self
                     .core
-                    .convert_nbt(&body::HOVERS, nbt, walk, root, input, level),
+                    .convert_nbt(&body::NBT_RULES, nbt, walk, root, input, level),
                 None => walk.value(root, input, level, self),
             },
         }
@@ -604,7 +607,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&body::HOVERS, node, nbt)
+        self.core.saved_nbt(&body::NBT_RULES, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
@@ -620,6 +623,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&body::HOVERS, token)
+        self.core.text(&body::NBT_RULES, token)
     }
 }

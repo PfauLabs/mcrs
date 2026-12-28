@@ -14,8 +14,8 @@ use mcrs_minecraft_protocol_translation_rules::{
     insert_packet, map_added_entity, map_entity_value, map_particle,
 };
 
+use crate::body::NBT_RULES;
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
-use crate::saved::HOVERS;
 use crate::stack::RULES;
 use crate::state::{HeldOrb, Mount, State};
 
@@ -394,7 +394,7 @@ fn map_value(
         stacks,
         e,
         serializer,
-        &HOVERS,
+        &NBT_RULES,
         Walks {
             stack: |stacks, e| RULES.down(stacks, e),
             particle: |stacks, e| map_particle(stacks, e, |s, e| RULES.down(s, e)),

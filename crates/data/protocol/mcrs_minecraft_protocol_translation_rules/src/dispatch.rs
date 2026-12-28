@@ -392,7 +392,7 @@ pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
     pub entities: &'static [i32],
-    pub hovers: &'static NbtRules,
+    pub nbt_rules: &'static NbtRules,
     pub stacks: &'static StackRules,
     pub chunk: ChunkRules,
     pub quarts: Option<QuartWalk<S>>,
@@ -631,7 +631,7 @@ fn items<S>(
     } = ctx.down_walk();
     item_packet(
         hop.stacks,
-        hop.hovers.keys,
+        hop.nbt_rules.keys,
         route,
         &mut stacks,
         rebuilt,
@@ -644,7 +644,7 @@ fn items<S>(
 pub fn walk_after_leading_var_int<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    hovers: &NbtRules,
+    nbt_rules: &NbtRules,
     rules: &StackRules,
 ) -> Result<Handled, TranslateError> {
     let layouts = c.hop.down.from;
@@ -661,7 +661,7 @@ pub fn walk_after_leading_var_int<S>(
     out.edit(target, frame.body, |e| {
         let leading = e.read::<VarInt>()?;
         e.remove(&leading)?;
-        degraded = walk(layouts, &tail, hovers, rules, stacks, e)?;
+        degraded = walk(layouts, &tail, nbt_rules, rules, stacks, e)?;
         Ok(())
     })?;
     c.session.count_degraded(degraded);
@@ -697,7 +697,14 @@ fn leaves<S>(
     let DownWalk { stacks, out, .. } = ctx.down_walk();
     let mut degraded = 0;
     let changed = out.edit_changed(target, frame.body, |e| {
-        degraded = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
+        degraded = walk(
+            layouts,
+            &packet.layout,
+            hop.nbt_rules,
+            hop.stacks,
+            stacks,
+            e,
+        )?;
         Ok(())
     })?;
     if changed {

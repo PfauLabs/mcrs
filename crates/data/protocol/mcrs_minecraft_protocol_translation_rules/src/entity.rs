@@ -271,7 +271,7 @@ pub fn map_entity_value(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     serializer: i32,
-    hovers: &NbtRules,
+    nbt_rules: &NbtRules,
     walks: Walks,
 ) -> Result<u64, TranslateError> {
     let down = stacks.remaps();
@@ -279,7 +279,7 @@ pub fn map_entity_value(
         e,
         &down.from.entity_data,
         serializer,
-        hovers,
+        nbt_rules,
         |e, value| match value {
             IdValue::Stack => (walks.stack)(stacks, e),
             IdValue::Profile => {
@@ -309,7 +309,7 @@ fn entity_value<'a>(
     e: &mut Editor<'a, '_>,
     table: &EntityDataTable,
     serializer: i32,
-    hovers: &NbtRules,
+    nbt_rules: &NbtRules,
     mut ids: impl FnMut(&mut Editor<'a, '_>, IdValue) -> Result<(), TranslateError>,
 ) -> Result<u64, TranslateError> {
     match table.value(serializer).ok_or(MALFORMED)? {
@@ -329,17 +329,17 @@ fn entity_value<'a>(
         EntityDataValue::String => e.read::<&[u8]>().map(drop),
         EntityDataValue::Text => {
             let text = e.read::<WireNbt>()?;
-            return hovers.text(e, &text);
+            return nbt_rules.text(e, &text);
         }
-        EntityDataValue::OptionalText => return hovers.optional_text(e),
+        EntityDataValue::OptionalText => return nbt_rules.optional_text(e),
         EntityDataValue::Compound => e.read::<WireNbt>().map(drop),
         EntityDataValue::InlinePaintingVariant => {
             if e.read::<VarInt>()?.value().0 == 0 {
                 e.read::<VarInt>()?;
                 e.read::<VarInt>()?;
                 e.read::<&[u8]>()?;
-                let title = hovers.optional_text(e)?;
-                return Ok(title.saturating_add(hovers.optional_text(e)?));
+                let title = nbt_rules.optional_text(e)?;
+                return Ok(title.saturating_add(nbt_rules.optional_text(e)?));
             }
             Ok(())
         }

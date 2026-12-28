@@ -18,7 +18,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     slot_display, substitute_key,
 };
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOUND_IDS};
 
 const ENTITY_TYPE: &str = "minecraft:entity_type";
@@ -41,7 +41,7 @@ pub(crate) static RULES: StackRules = StackRules {
         repeated: RepeatedIds::Drop,
         ..RecipeRules::NATIVE
     },
-    text: |e, field| HOVERS.text(e, field),
+    text: |e, field| NBT_RULES.text(e, field),
 };
 
 pub(crate) fn down(
@@ -307,7 +307,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         if self.core.filters(component) {
             return self
                 .core
-                .filter(&HOVERS, walk, component, root, input, level);
+                .filter(&NBT_RULES, walk, component, root, input, level);
         }
         match self.special(component) {
             Some(Special::AttributeModifiers) => self.attribute_modifiers(input, level),
@@ -325,7 +325,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         if self.core.direction() == Direction::Up {
             return Ok(SavedNbt::Kept);
         }
-        self.core.saved_nbt(&HOVERS, node, nbt)
+        self.core.saved_nbt(&NBT_RULES, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
@@ -341,6 +341,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&HOVERS, token)
+        self.core.text(&NBT_RULES, token)
     }
 }

@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     map_particle,
 };
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::stack;
 use crate::state::State;
 
@@ -139,7 +139,7 @@ pub(crate) fn entity_data(
             stacks,
             e,
             source,
-            &HOVERS,
+            &NBT_RULES,
             Walks {
                 stack: stack::down,
                 particle: |stacks, e| map_particle(stacks, e, stack::template_down),

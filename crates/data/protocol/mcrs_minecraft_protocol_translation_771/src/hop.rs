@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body;
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::{configuration, entity, stack};
 
 const CHUNK: ChunkRules = ChunkRules {
@@ -25,7 +25,7 @@ pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_1_21_6,
     session: &[],
     entities: &[],
-    hovers: &HOVERS,
+    nbt_rules: &NBT_RULES,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,

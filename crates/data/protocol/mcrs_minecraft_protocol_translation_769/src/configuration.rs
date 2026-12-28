@@ -9,8 +9,8 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_resource::rl;
 
+use crate::body;
 use crate::component_form::{INGREDIENT, TEMPLATE_ITEM, ingredient, template};
-use crate::saved;
 use crate::state::State;
 
 pub(crate) const INSTRUMENT: &str = "minecraft:instrument";
@@ -77,7 +77,7 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
         _ => {}
     }
-    c.session.count_degraded(saved::compound(body));
+    c.session.count_degraded(body::compound(body));
     Ok(())
 }
 

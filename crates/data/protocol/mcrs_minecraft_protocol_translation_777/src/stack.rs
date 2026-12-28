@@ -36,7 +36,7 @@ use mcrs_minecraft_protocol_translation_rules::mapped_component;
 use mcrs_minecraft_protocol_translation_rules::no_prelude;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 
-use crate::configuration::HOVERS;
+use crate::body::NBT_RULES;
 
 const TOOLTIP_DISPLAY: ComponentType =
     ComponentType(DataComponentType::TooltipDisplay.id().number());
@@ -55,7 +55,7 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Template,
     advancement: AdvancementPosition::KeptAfterRequirements,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| HOVERS.text(e, field),
+    text: |e, field| NBT_RULES.text(e, field),
 };
 
 pub(crate) fn down(
@@ -244,7 +244,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         matches!(
             self.native(component),
             Some(TOOLTIP_DISPLAY | CONSUMABLE | EQUIPPABLE)
-        ) || self.core.nbt_component(&HOVERS, component).is_some()
+        ) || self.core.nbt_component(&NBT_RULES, component).is_some()
             || self.core.filters(component)
     }
 
@@ -259,15 +259,15 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         if self.core.filters(component) {
             return self
                 .core
-                .filter(&HOVERS, walk, component, root, input, level);
+                .filter(&NBT_RULES, walk, component, root, input, level);
         }
         match self.native(component) {
             Some(TOOLTIP_DISPLAY) => self.tooltip(walk, root, input, level),
             Some(CONSUMABLE | EQUIPPABLE) => self.sounds(walk, root, input, level),
-            _ => match self.core.nbt_component(&HOVERS, component) {
+            _ => match self.core.nbt_component(&NBT_RULES, component) {
                 Some(nbt) => self
                     .core
-                    .convert_nbt(&HOVERS, nbt, walk, root, input, level),
+                    .convert_nbt(&NBT_RULES, nbt, walk, root, input, level),
                 None => walk.value(root, input, level, self),
             },
         }
@@ -278,7 +278,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<SavedNbt, ShapeError> {
-        self.core.saved_nbt(&HOVERS, node, nbt)
+        self.core.saved_nbt(&NBT_RULES, node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
@@ -294,6 +294,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(&HOVERS, token)
+        self.core.text(&NBT_RULES, token)
     }
 }

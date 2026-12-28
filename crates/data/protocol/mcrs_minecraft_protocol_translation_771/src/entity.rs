@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     Walks, map_entity_data, map_entity_value, map_particle,
 };
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::stack;
 
 pub(crate) fn entity_data(
@@ -25,7 +25,7 @@ pub(crate) fn entity_data(
             stacks,
             e,
             serializer,
-            &HOVERS,
+            &NBT_RULES,
             Walks {
                 stack: stack::down,
                 particle: |stacks, e| map_particle(stacks, e, stack::down),

@@ -19,7 +19,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, map_sound};
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::chunk::bit_set;
 use crate::particle;
 use crate::renames;
@@ -230,7 +230,7 @@ pub(crate) fn player_chat(
 ) -> Result<Handled, TranslateError> {
     let mut degraded = 0u64;
     out.edit(target::PLAYER_CHAT, body, |e| {
-        degraded = HOVERS.player_chat(e, bit_set)?;
+        degraded = NBT_RULES.player_chat(e, bit_set)?;
         Ok(())
     })?;
     session.count_degraded(degraded);
@@ -242,7 +242,7 @@ pub(crate) fn award_stats(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let custom = c.hop.down.custom_stat.ok_or(TranslateError::Internal)?;
-    let newer = HOVERS
+    let newer = NBT_RULES
         .layouts
         .and_then(|pair| pair.newer.custom_stats)
         .ok_or(TranslateError::Internal)?;
@@ -268,7 +268,7 @@ pub(crate) fn map_item_data(
         .ok_or(TranslateError::Internal)?;
     let mut degraded = 0u64;
     out.edit(target::MAP_ITEM_DATA, body, |e| {
-        degraded = HOVERS.map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;
+        degraded = NBT_RULES.map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;
         Ok(())
     })?;
     session.count_degraded(degraded);

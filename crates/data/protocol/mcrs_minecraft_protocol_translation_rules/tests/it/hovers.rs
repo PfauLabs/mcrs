@@ -2,9 +2,7 @@ use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, KeySubstitute, NbtRules, ObjectContent, TextForm,
-};
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, KeySubstitute, NbtRules};
 
 static KEYS: [KeySubstitute; 2] = [
     KeySubstitute {
@@ -35,20 +33,12 @@ fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRul
     NbtRules {
         layouts: LayoutPair::above(PROTOCOL_1_21_4),
         keys: &KEYS,
-        texts: TextForm::Nbt,
         stack: Some(stack),
-        conversions: &[],
-        fields: &[],
         atlases: &[AtlasSubstitute {
             atlas: "minecraft:new_atlas",
             substitute: "minecraft:old_atlas",
         }],
-        objects: ObjectContent::Keep,
-        removed_clicks: &[],
-        events: None,
-        blocks: &[],
-        renames: &[],
-        key_renames: &[],
+        ..NbtRules::EMPTY
     }
 }
 

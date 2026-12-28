@@ -18,9 +18,9 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_resource::ResourceLocation;
 
+use crate::body::NBT_RULES;
 use crate::component_form::{ingredient, property, template};
 use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES, KEY_SUBSTITUTES};
-use crate::saved::HOVERS;
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenEntry, Types,
 };
@@ -49,7 +49,7 @@ pub(crate) static RULES: StackRules = StackRules {
         repeated: RepeatedIds::Drop,
         trim_pattern: TrimPattern::Template,
     },
-    text: |e, field| HOVERS.text(e, field),
+    text: |e, field| NBT_RULES.text(e, field),
 };
 
 pub(crate) fn advancements_tail(
@@ -327,10 +327,10 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn text_token(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         if self.down() {
-            return self.core.text(&HOVERS, token);
+            return self.core.text(&NBT_RULES, token);
         }
         let mut text = self.core.saved_tag(token)?;
-        let pruned = HOVERS.tree(Direction::Up, &mut text);
+        let pruned = NBT_RULES.tree(Direction::Up, &mut text);
         self.core.count(pruned);
         self.core.replace_changed(token.at, token.rest, &text)
     }
@@ -340,7 +340,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut lock = self.core.saved_tag(token)?;
-        let Ok(lost) = HOVERS.lock(self.core.direction(), &mut lock) else {
+        let Ok(lost) = NBT_RULES.lock(self.core.direction(), &mut lock) else {
             return self.core.remove_later(at);
         };
         self.core.count(lost);
@@ -563,7 +563,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut state = self.core.saved_tag(token)?;
-        let removed = HOVERS
+        let removed = NBT_RULES
             .debug_stick(self.core.direction(), &mut state)
             .map_err(|_| ShapeError::Malformed)?;
         self.core.count(removed);

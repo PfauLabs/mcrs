@@ -23,7 +23,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     map_entity_data, map_entity_value, map_particle, map_sound,
 };
 
-use crate::configuration::HOVERS;
+use crate::body::NBT_RULES;
 use crate::state::State;
 
 const ZOMBIE_FAMILY: [EntityType; 6] = [
@@ -322,7 +322,7 @@ fn data_value(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<u64, Tr
         stacks,
         e,
         serializer,
-        &HOVERS,
+        &NBT_RULES,
         Walks {
             stack: stack::down,
             particle,

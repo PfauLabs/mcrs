@@ -3,15 +3,15 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_26_2;
-use mcrs_minecraft_protocol_translation_core::{Direction, Schema};
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    CompoundWalk, FieldRule, KeySubstitute, KeyWalk, ListSounds, NbtRules, ObjectContent, Place,
-    Refused, SoundIdKey, SoundRule, TextForm, ValueRule, child_mut, retain_counted, same_key,
+    FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place, Refused, SoundIdKey,
+    SoundRule, TypedData, ValueRule, child_mut, retain_counted, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -22,27 +22,46 @@ use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
 pub(crate) const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
-pub(crate) static HOVERS: NbtRules = rules(&FIELDS);
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
+    layouts: LayoutPair::above(PROTOCOL_26_2),
+    keys: &KEY_SUBSTITUTES,
+    conversions: &CONVERSIONS,
+    fields: &FIELDS,
+    blocks: &BLOCK_RULES,
+    renames: &renames::COMPONENTS,
+    prefer: &PREFERRED,
+    sound: Some(SoundRule {
+        degraded: 0,
+        lists: ListSounds::AnyDirectsAll,
+        sound_id: SoundIdKey::Substitute,
+    }),
+    typed: TypedData::Walked,
+    ..NbtRules::EMPTY
+};
 
-static BODIES: NbtRules = rules(&[POPLAR]);
+static BODIES: NbtRules = NbtRules {
+    fields: &[POPLAR],
+    typed: TypedData::WalkedBy(&NBT_RULES),
+    ..NBT_RULES
+};
 
-const fn rules(fields: &'static [FieldRule]) -> NbtRules {
-    NbtRules {
-        fields,
-        layouts: LayoutPair::above(PROTOCOL_26_2),
-        keys: &KEY_SUBSTITUTES,
-        texts: TextForm::Nbt,
-        stack: None,
-        conversions: &CONVERSIONS,
-        atlases: &[],
-        objects: ObjectContent::Keep,
-        removed_clicks: &[],
-        events: None,
-        blocks: &BLOCK_RULES,
-        renames: &renames::COMPONENTS,
-        key_renames: &[],
-    }
-}
+static PREFERRED: [KeyPreference; 3] = [
+    KeyPreference {
+        field: Some("Name"),
+        registry: "minecraft:block",
+        listed: true,
+    },
+    KeyPreference {
+        field: Some("blocks"),
+        registry: "minecraft:block",
+        listed: true,
+    },
+    KeyPreference {
+        field: None,
+        registry: "minecraft:item",
+        listed: true,
+    },
+];
 
 const POPLAR: FieldRule = FieldRule {
     holds: |key| POPLAR_LEAVES.iter().any(|leaves| key == leaves.key),
@@ -61,7 +80,7 @@ static FIELDS: [FieldRule; 3] = [
     POPLAR,
 ];
 
-static CONVERSIONS: [ValueRule; 10] = [
+static CONVERSIONS: [ValueRule; 7] = [
     ValueRule {
         place: Place::Component(DataComponentType::PotDecorations),
         convert: pot_decorations,
@@ -85,18 +104,6 @@ static CONVERSIONS: [ValueRule; 10] = [
     ValueRule {
         place: Place::Component(DataComponentType::DeathProtection),
         convert: consume_effects,
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::EntityData),
-        convert: nbt_data,
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::BlockEntityData),
-        convert: nbt_data,
-    },
-    ValueRule {
-        place: Place::Component(DataComponentType::Bees),
-        convert: nbt_data,
     },
     ValueRule {
         place: Place::Predicate(DataComponentPredicateType::PotionContents),
@@ -160,12 +167,6 @@ pub(crate) const POPLAR_LEAVES: [PoplarLeaves; 3] = [
     },
 ];
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Preferred {
-    Block,
-    Item,
-}
-
 #[derive(Default)]
 pub(crate) struct Removed {
     pub(crate) degraded: u64,
@@ -181,10 +182,9 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
         ENCHANTMENT => enchantment(body),
         _ => {}
     }
-    removed.degraded =
-        removed
-            .degraded
-            .saturating_add(WALK.tag(&BODIES, Direction::Down, body, Preferred::Item));
+    removed.degraded = removed
+        .degraded
+        .saturating_add(BODIES.body(Direction::Down, body));
     removed
 }
 
@@ -361,28 +361,6 @@ pub(crate) fn block_state(mut source: NbtCompound) -> NbtCompound {
     state
 }
 
-pub(crate) static WALK: CompoundWalk<Preferred> = CompoundWalk {
-    keys: KeyWalk {
-        keys: substitute,
-        hint: preferred,
-        list_hint: |hint| hint,
-        sound: SoundRule::of(
-            Schema::of(PROTOCOL_26_2),
-            0,
-            ListSounds::AnyDirectsAll,
-            SoundIdKey::Substitute,
-        ),
-    },
-    field: |_, _, _| None,
-};
-
-fn preferred(field: &str) -> Preferred {
-    match field {
-        "Name" | "blocks" => Preferred::Block,
-        _ => Preferred::Item,
-    }
-}
-
 fn poplar_leaves(hop: Direction, compound: &mut NbtCompound) -> u64 {
     if hop == Direction::Up {
         return 0;
@@ -442,24 +420,6 @@ pub(crate) fn map_decorations(root: &mut NbtCompound) {
                 *key = row.substitute.to_string();
             }
         }
-    }
-}
-
-fn substitute(preferred: Preferred, key: &mut String) {
-    let rows = KeySubstitute::rows(&KEY_SUBSTITUTES, key);
-    let candidates = || {
-        rows.iter()
-            .filter(|row| row.registry != MAP_DECORATION_TYPE)
-    };
-    let wanted = match preferred {
-        Preferred::Block => "minecraft:block",
-        Preferred::Item => "minecraft:item",
-    };
-    let row = candidates()
-        .find(|row| row.registry == wanted)
-        .or_else(|| candidates().next());
-    if let Some(row) = row {
-        *key = row.substitute.to_string();
     }
 }
 
@@ -547,12 +507,8 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
     Ok(lost)
 }
 
-fn nbt_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    Ok(WALK.tag(&HOVERS, hop, value, Preferred::Item))
-}
-
 fn source_only_attribute(name: &str) -> bool {
-    source_only_in(HOVERS.layouts, KeyTable::EnvironmentAttribute, name)
+    source_only_in(NBT_RULES.layouts, KeyTable::EnvironmentAttribute, name)
 }
 
 pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
