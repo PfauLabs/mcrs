@@ -12,9 +12,9 @@ use mcrs_minecraft_protocol_translation_core::{
     id_set, mapped_id_set,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude, slot_display,
-    substitute_of,
+    AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
+    StackForm, StackRules, StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude,
+    slot_display,
 };
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -583,12 +583,12 @@ fn entity_type_id_up(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
         .from
         .entity_types
         .and_then(|order| order.name(id))
-        .and_then(|key| substitute_of(&KEY_RENAMES, key))
-        .and_then(|key| {
+        .and_then(|key| KeySubstitute::rows(&KEY_RENAMES, key).first())
+        .and_then(|row| {
             remaps
                 .to
                 .entity_types?
-                .id_of(ResourceLocation::split_unchecked(key))
+                .id_of(ResourceLocation::split_unchecked(row.substitute))
         });
     match newer {
         Some(id) => i32::try_from(id).map_err(|_| TranslateError::Internal),

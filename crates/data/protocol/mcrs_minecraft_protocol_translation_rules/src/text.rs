@@ -85,9 +85,7 @@ pub struct KeySubstitute {
 impl KeySubstitute {
     #[must_use]
     pub fn rows<'a>(table: &'a [Self], key: &str) -> &'a [Self] {
-        let start = table.partition_point(|row| row.key < key);
-        let end = table.partition_point(|row| row.key <= key);
-        table.get(start..end).unwrap_or_default()
+        Self::named(table, bare_key(key.as_bytes()))
     }
 
     fn named<'a>(table: &'a [Self], bare: &[u8]) -> &'a [Self] {
@@ -111,7 +109,7 @@ impl KeySubstitute {
     where
         R: PartialEq<&'static str>,
     {
-        let rows = Self::named(table, bare_key(key.as_bytes()));
+        let rows = Self::rows(table, key);
         rows.iter()
             .find(|row| registry == row.registry)
             .or_else(|| {
@@ -444,17 +442,15 @@ impl NbtRules {
     }
 
     fn removes_click(&self, event: &NbtCompound) -> bool {
-        event
-            .get_string(ACTION)
-            .is_some_and(|action| self.removed_clicks.contains(&bare(action)))
+        event.get_string(ACTION).is_some_and(|action| {
+            self.removed_clicks
+                .iter()
+                .any(|click| same_key(click, action))
+        })
     }
 
     fn atlas(&self, atlas: &mut String) {
-        let Some(row) = self
-            .atlases
-            .iter()
-            .find(|row| bare(row.atlas) == bare(atlas))
-        else {
+        let Some(row) = self.atlases.iter().find(|row| same_key(row.atlas, atlas)) else {
             return;
         };
         *atlas = row.substitute.to_string();
@@ -806,6 +802,9 @@ impl NbtRules {
     }
 
     fn map_key(&self, hint: Option<&KeyPreference>, key: &mut String) {
+        if !key.starts_with(NAMESPACE) {
+            return;
+        }
         let rows = KeySubstitute::rows(self.keys, key);
         let candidates = || {
             rows.iter()
@@ -1038,7 +1037,10 @@ impl NbtRules {
     }
 
     fn click(&self, event: &mut NbtCompound, field: &str, lost: &mut u64) {
-        if event.get_string(field).map(bare) != Some(SHOW_DIALOG) {
+        if !event
+            .get_string(field)
+            .is_some_and(|action| same_key(SHOW_DIALOG, action))
+        {
             return;
         }
         for (name, child) in &mut event.child_tags {
@@ -1203,13 +1205,10 @@ impl SavedSink for Walker<'_> {
                 let NbtTag::String(key) = name else {
                     return Ok(());
                 };
-                let full = full_key(key);
                 let registry = table.registry();
-                if let Some(row) = self
-                    .rules
-                    .key_renames
+                if let Some(row) = KeySubstitute::rows(self.rules.key_renames, key)
                     .iter()
-                    .find(|row| row.key == full && registry == row.registry)
+                    .find(|row| registry == row.registry)
                 {
                     *key = row.substitute.to_string();
                 }
@@ -1384,10 +1383,6 @@ pub fn remove_hovers(text: &mut NbtTag, hover: &str) {
     });
 }
 
-fn bare(key: &str) -> &str {
-    key.strip_prefix(NAMESPACE).unwrap_or(key)
-}
-
 pub(crate) const OBJECT_KEYS: [&str; 3] = [OBJECT, SPRITE, PLAYER];
 const OTHER_CONTENTS: [&str; 6] = [TEXT, TRANSLATE, SCORE, SELECTOR, KEYBIND, NBT];
 const OBJECT_FIELDS: [&str; 6] = [TYPE, OBJECT, SPRITE, ATLAS, PLAYER, HAT];
@@ -1480,7 +1475,7 @@ fn filter_debug_stick(
 }
 
 fn source_only_block(table: &[KeySubstitute], block: &str) -> bool {
-    KeySubstitute::rows(table, &full_key(block))
+    KeySubstitute::rows(table, block)
         .iter()
         .any(|row| row.registry == BLOCK && row.key != row.substitute)
 }
@@ -1495,12 +1490,6 @@ fn source_only_property(blocks: &[BlockRule], block: &str, property: &NbtTag) ->
         .ok()
         .and_then(|at| blocks.get(at))
         .is_some_and(|rule| rule.dropped.contains(&property.as_str()))
-}
-
-pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
-    if let Some(row) = KeySubstitute::rows(table, key).first() {
-        *key = row.substitute.to_string();
-    }
 }
 
 fn substitute_entry(
@@ -1529,11 +1518,4 @@ fn substitute_entry(
 #[must_use]
 pub fn full_key(key: &str) -> String {
     ResourceLocationBuf::read(key).map_or_else(|_| key.to_string(), |name| name.to_string())
-}
-
-#[must_use]
-pub fn substitute_of(table: &[KeySubstitute], key: &str) -> Option<&'static str> {
-    KeySubstitute::rows(table, &full_key(key))
-        .first()
-        .map(|row| row.substitute)
 }

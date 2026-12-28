@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, full_key, same_key};
+use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::body::{self, NBT_RULES};
@@ -108,7 +108,7 @@ fn spawn(data: &mut NbtCompound) -> u64 {
 fn spawned(entity: &mut NbtCompound) -> u64 {
     let id = entity.get_string("id").map(ToString::to_string);
     if let Some(id) = &id
-        && let Some(row) = KeySubstitute::rows(&KEY_SUBSTITUTES, &full_key(id))
+        && let Some(row) = KeySubstitute::rows(&KEY_SUBSTITUTES, id)
             .iter()
             .find(|row| row.registry == ENTITY_TYPE)
     {

@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place, Reach, Refused, SoundIdKey,
-    SoundRule, TypedData, ValueRule, child_mut, retain_counted, same_key,
+    FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place, Reach, Refused,
+    SoundIdKey, SoundRule, TypedData, ValueRule, child_mut, retain_counted, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};

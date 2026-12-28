@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_minecraft_protocol_translation_rules::{
     AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
     StackForm, StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
-    slot_display, substitute_key,
+    slot_display,
 };
 
 use crate::body::NBT_RULES;
@@ -166,9 +166,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let Some(id) = holder.checked_sub(1) else {
             let mut key: String = self.read(input)?;
             let range: Option<f32> = self.read(input)?;
-            match self.core.direction() {
-                Direction::Down => substitute_key(&KEY_SUBSTITUTES, &mut key),
-                Direction::Up => substitute_key(&KEY_RENAMES, &mut key),
+            let table: &[KeySubstitute] = match self.core.direction() {
+                Direction::Down => &KEY_SUBSTITUTES,
+                Direction::Up => &KEY_RENAMES,
+            };
+            if let Some(row) = KeySubstitute::rows(table, &key).first() {
+                key = row.substitute.into();
             }
             return self.write(out, &(VarInt(0), key, range));
         };
