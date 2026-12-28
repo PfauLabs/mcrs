@@ -2,6 +2,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 
 use crate::SignText;
 use crate::client_form::{
@@ -430,21 +431,12 @@ impl Fill {
             Fill::Float(value) => NbtTag::Float(value),
             Fill::Compound => NbtTag::Compound(NbtCompound::new()),
             Fill::List => NbtTag::List(Vec::new()),
-            Fill::SignText => {
-                let mut text = NbtCompound::new();
-                text.put_byte("has_glowing_text", 0);
-                text.put("color", "black");
-                text.put_list("messages", vec![NbtTag::from(""); 4]);
-                NbtTag::Compound(text)
-            }
+            Fill::SignText => to_nbt_tag(&SignText::default())
+                .unwrap_or_else(|_| NbtTag::Compound(NbtCompound::new())),
             Fill::Air => NbtTag::from(Block::Air.as_static_str()),
             Fill::InstanceData => {
-                let mut data = NbtCompound::new();
-                data.put("size", NbtTag::IntArray(vec![0; 3]));
-                data.put_byte("ignore_entities", 0);
-                data.put("rotation", "none");
-                data.put("status", "cleared");
-                NbtTag::Compound(data)
+                let empty = NbtTag::Compound(NbtCompound::new());
+                INSTANCE_DATA.client(&empty, &mut false).unwrap_or(empty)
             }
         }
     }
