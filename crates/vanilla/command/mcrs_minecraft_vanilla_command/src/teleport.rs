@@ -486,24 +486,36 @@ pub(crate) fn apply(
         invocation,
     }: TeleportVictims,
 ) {
-    let moved: Vec<(Text, DVec3)> = victims
+    let moved: Vec<(Text, Moved)> = victims
         .into_iter()
         .filter_map(|Victim { mover, name }| {
             let done = match mover {
-                Mover::Player(player) => move_player(worlds, player, destination.to),
+                Mover::Player(player) => {
+                    move_player(worlds, player, destination.to).map(Moved::AsAsked)
+                }
                 Mover::Entity(entity) => move_entity(worlds, entity, destination.to),
             };
-            done.map(|at| (name, at))
+            done.map(|moved| (name, moved))
         })
         .collect();
     let count = moved.len();
+    let redirected = moved
+        .iter()
+        .any(|(_, moved)| matches!(moved, Moved::Redirected(_)));
     match moved.into_iter().next() {
-        Some((first, at)) => {
-            let message = success_message(first, count, at, destination.to_entity);
+        Some((first, Moved::AsAsked(at) | Moved::Redirected(at))) => {
+            let to_entity = destination.to_entity.filter(|_| !redirected);
+            let message = success_message(first, count, at, to_entity);
             worlds.success(&invocation, message, Feedback::SourceAndOperators);
         }
         None => worlds.fail(&invocation, CommandFailure::failed()),
     }
+}
+
+#[derive(Clone, Copy)]
+enum Moved {
+    AsAsked(DVec3),
+    Redirected(DVec3),
 }
 
 fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Option<DVec3> {
@@ -555,7 +567,7 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
     outcome.is_ok().then_some(to.position)
 }
 
-fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<DVec3> {
+fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Moved> {
     let facing = to
         .facing
         .and_then(|target| facing(worlds, Mover::Entity(entity), to.position, target));
@@ -603,6 +615,14 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<DVec
         }
     }
     outcome.ok()?;
-    let arrived = world.get::<Transform>(entity);
-    Some(arrived.map_or(to.position, |held| held.translation))
+    let asked = Transform {
+        translation: to.position,
+        rotation,
+    };
+    let arrived = world.get::<Transform>(entity).map_or(asked, |held| *held);
+    Some(if arrived == asked {
+        Moved::AsAsked(arrived.translation)
+    } else {
+        Moved::Redirected(arrived.translation)
+    })
 }
