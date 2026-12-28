@@ -13,8 +13,8 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_state::{
-    Arrival, PlayerFileState, PlayerRequest, PlayerSprinting, SentAbilities, ShiftKey,
-    UnloadedClient,
+    Arrival, FireTicks, FrozenTicks, PlayerFood, PlayerRequest, PlayerSprinting, PortalCooldown,
+    SentAbilities, ShiftKey, UnloadedClient,
 };
 use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, PlayerGameMode};
@@ -23,9 +23,16 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities
 
 use crate::send_health::SentHealth;
 
+type FileState<'a> = (
+    &'a mut PlayerFood,
+    &'a mut FireTicks,
+    &'a mut FrozenTicks,
+    &'a mut PortalCooldown,
+);
+
 type RespawnedPlayer<'a> = (
     &'a Health,
-    &'a mut PlayerFileState,
+    FileState<'a>,
     Option<&'a mut FallDistance>,
     &'a PlayerGameMode,
     &'a mut AbilitySpeeds,
@@ -55,7 +62,7 @@ pub(crate) fn respawn_players(
         let player = request.player;
         let Ok((
             current,
-            mut file_state,
+            (mut food, mut fire, mut frozen, mut portal_cooldown),
             fall_distance,
             game_mode,
             mut speeds,
@@ -90,7 +97,10 @@ pub(crate) fn respawn_players(
             player,
             max_health(attributes.instances()),
         ));
-        reset_file_state(&mut file_state);
+        food.set_if_neq(PlayerFood::default());
+        fire.set_if_neq(FireTicks::default());
+        frozen.set_if_neq(FrozenTicks::default());
+        portal_cooldown.set_if_neq(PortalCooldown::default());
         if let Some(mut fall_distance) = fall_distance {
             fall_distance.set_if_neq(FallDistance::default());
         }
@@ -136,14 +146,4 @@ pub(crate) fn respawn_players(
             respawned.write(PlayerRespawned { player });
         }
     }
-}
-
-fn reset_file_state(state: &mut PlayerFileState) {
-    let fresh = PlayerFileState::default();
-    state.food_level = fresh.food_level;
-    state.food_saturation_level = fresh.food_saturation_level;
-    state.food_exhaustion_level = fresh.food_exhaustion_level;
-    state.fire = fresh.fire;
-    state.ticks_frozen = fresh.ticks_frozen;
-    state.portal_cooldown = fresh.portal_cooldown;
 }

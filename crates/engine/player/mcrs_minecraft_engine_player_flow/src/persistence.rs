@@ -36,9 +36,9 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    CarriedFileState, ClientChatMode, ClientInfo, ClientViewDistance, Ints, ListedGameMode,
-    PlayerAppearance, PlayerFileState, PlayerSprinting, SavedTransform, SentAbilities, ShiftKey,
-    TeleportSync, state_keys,
+    CarriedFileState, ClientChatMode, ClientInfo, ClientViewDistance, FireTicks, FrozenTicks, Ints,
+    ListedGameMode, PlayerAppearance, PlayerFood, PlayerSprinting, PortalCooldown, SavedTransform,
+    SentAbilities, ShiftKey, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
@@ -62,6 +62,10 @@ const SAVED_ATTRIBUTES_KEYS: &[&str] = &["attributes"];
 const CARRIED_ATTRIBUTES_KEYS: &[&str] = &["mcrs:attributes"];
 const SPRINTING_KEYS: &[&str] = &["mcrs:sprinting"];
 const SHIFT_KEY_KEYS: &[&str] = &["mcrs:shift_key"];
+const FIRE_KEYS: &[&str] = &["Fire"];
+const FROZEN_KEY: &str = "TicksFrozen";
+const FROZEN_KEYS: &[&str] = &[FROZEN_KEY];
+const PORTAL_COOLDOWN_KEYS: &[&str] = &["PortalCooldown"];
 const UUID_KEYS: &[&str] = &["UUID"];
 const ON_GROUND_KEYS: &[&str] = &["OnGround"];
 const FALL_DISTANCE_KEYS: &[&str] = &["fall_distance"];
@@ -87,10 +91,18 @@ impl Plugin for PlayerPersistencePlugin {
                 capture_uuid,
                 apply_uuid,
             ),
-            app.register_persisted::<PlayerFileState>(
-                state_keys::<PlayerFileState>(),
+            app.register_persisted::<PlayerFood>(
+                state_keys::<PlayerFood>(),
                 PersistScope::Persisted,
             ),
+            app.register_persisted::<FireTicks>(FIRE_KEYS, PersistScope::Persisted),
+            app.register_persisted_codec(
+                FROZEN_KEYS,
+                PersistScope::Persisted,
+                capture_frozen,
+                apply_frozen,
+            ),
+            app.register_persisted::<PortalCooldown>(PORTAL_COOLDOWN_KEYS, PersistScope::Persisted),
             app.register_persisted_codec(
                 state_keys::<CarriedFileState>(),
                 PersistScope::Persisted,
@@ -197,12 +209,33 @@ fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), Per
     Ok(())
 }
 
+fn capture_frozen(
+    world: &World,
+    player: Entity,
+    _: CaptureCause,
+) -> Result<Option<NbtTag>, PersistedError> {
+    world
+        .get::<FrozenTicks>(player)
+        .filter(|frozen| **frozen != FrozenTicks::default())
+        .map(|frozen| encode_persisted(FROZEN_KEY, frozen))
+        .transpose()
+}
+
+fn apply_frozen(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
+    let frozen: FrozenTicks = decode_persisted(FROZEN_KEY, tag.clone())?;
+    world
+        .get_entity_mut(player)
+        .map_err(|_| PersistedError::NoEntity(player))?
+        .insert(frozen);
+    Ok(())
+}
+
 fn capture_carried_state(
     world: &World,
     player: Entity,
     _: CaptureCause,
 ) -> Result<Option<NbtTag>, PersistedError> {
-    if world.get::<PlayerFileState>(player).is_none() {
+    if world.get::<PlayerFood>(player).is_none() {
         return Ok(None);
     }
     let absent = CarriedFileState::default();
@@ -914,6 +947,7 @@ mod tests {
     use mcrs_minecraft_core::MainArm;
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_engine_player_state::PlayerFileState;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -1196,8 +1230,8 @@ mod tests {
         assert!(world.get::<UnreadablePlayerDat>(player).is_none());
         assert_eq!(world.get::<Transform>(player), Some(&arrival));
         assert_eq!(
-            world.get::<PlayerFileState>(player),
-            Some(&PlayerFileState::default())
+            world.get::<PlayerFood>(player),
+            Some(&PlayerFood::default())
         );
         let _ = std::fs::remove_dir_all(dir);
     }

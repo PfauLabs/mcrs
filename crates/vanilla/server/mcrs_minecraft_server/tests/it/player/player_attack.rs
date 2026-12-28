@@ -924,7 +924,7 @@ fn strength_and_sweep_follow_the_state_of_the_attacker() {
 }
 
 fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
-    use mcrs_minecraft_engine_player_state::PlayerFileState;
+    use mcrs_minecraft_engine_player_state::PlayerFood;
 
     let mut arena = Arena::start();
     arena
@@ -948,9 +948,9 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
     let before_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
 
     let _ = arena.attack(pig, id);
 
@@ -958,9 +958,9 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
     let after_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
     assert!(
         (before_hp - after_hp - 1.5).abs() < 1.0E-4,
         "critical hit deals 1.5x base damage: {before_hp} -> {after_hp}"
@@ -1242,7 +1242,7 @@ fn confirm_teleport_and_move(arena: &mut Arena, delta: DVec3) {
 }
 
 fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
-    use mcrs_minecraft_engine_player_state::{LastMove, PlayerFileState};
+    use mcrs_minecraft_engine_player_state::{LastMove, PlayerFood};
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientTickEnd;
 
     let mut arena = Arena::start_with(add_items);
@@ -1265,9 +1265,9 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     let before_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
 
     arena.server.queue(
         arena.alice,
@@ -1293,9 +1293,9 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     let after_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
     assert!(
         (nearby_before_hp - nearby_after_hp - 1.0).abs() < 1.0E-4,
         "sweep hit deals (1 + 0 * A) * 1.0 = 1.0 damage: {nearby_before_hp} -> {nearby_after_hp}"

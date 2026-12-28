@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player_flow::load_player;
 use mcrs_minecraft_engine_player_flow::write_player;
-use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerFileState};
+use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerFileState, PlayerFood};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
@@ -402,8 +402,10 @@ fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
     let world = app.world();
     assert!(world.get::<UnreadablePlayerDat>(player).is_none());
     assert_eq!(world.get::<Transform>(player), Some(&arrival));
-    let state = world.get::<PlayerFileState>(player).unwrap();
-    assert_eq!(state.food_level, 20);
+    assert_eq!(
+        world.get::<PlayerFood>(player),
+        Some(&PlayerFood::default())
+    );
     assert_eq!(world.get::<Air>(player), Some(&Air::new(300)));
     let _ = std::fs::remove_dir_all(dir);
 }
