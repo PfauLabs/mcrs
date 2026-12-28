@@ -4,4 +4,5 @@ use bevy_ecs::prelude::SystemSet;
 pub enum SectionMembershipSet {
     AfterClientInput,
     AfterPass,
+    AfterStages,
 }
