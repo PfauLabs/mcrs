@@ -7,11 +7,12 @@ use mcrs_minecraft_item_shape::Patch;
 use mcrs_minecraft_item_shape::PatchEntry;
 use mcrs_minecraft_item_shape::SavedNbt;
 use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_item_shape::StackSite;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 
-use crate::stack::{Count, StackSplice};
+use crate::stack::{Count, StackForm, StackSplice};
 
 pub struct ComponentAt<'w, 'i, 'a> {
     pub walk: WireCheck<'w>,
@@ -34,6 +35,20 @@ pub trait ComponentRule<'a>: Sized {
         _at: ComponentAt<'_, '_, 'a>,
     ) -> Result<Taken, ShapeError> {
         Ok(Taken::No)
+    }
+
+    fn stack(
+        &mut self,
+        core: &mut StackSplice<'_, 'a, '_>,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let form = match site {
+            StackSite::Wire(_) => StackForm::Stack,
+            StackSite::Template | StackSite::Slot(_) => StackForm::Template,
+        };
+        core.nested(form, input, level)
     }
 
     fn header(
@@ -119,6 +134,16 @@ impl<'a, H: ComponentRule<'a>> WireSink<'a> for HopSink<'_, '_, 'a, '_, H> {
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
         self.hop.header(self.core, raw, token)
+    }
+
+    fn stack(
+        &mut self,
+        _walk: WireCheck<'_>,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        self.hop.stack(self.core, site, input, level)
     }
 
     fn takes(&self, _component: ComponentType) -> bool {

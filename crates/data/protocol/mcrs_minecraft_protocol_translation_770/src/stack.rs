@@ -64,7 +64,6 @@ fn patch<'a>(
 enum Special {
     AttributeModifiers,
     Equippable,
-    Holder,
 }
 
 struct Cases;
@@ -82,14 +81,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         match self.core.component_key(component)? {
             DataComponentType::AttributeModifiers => Some(Special::AttributeModifiers),
             DataComponentType::Equippable => Some(Special::Equippable),
-            DataComponentType::UseRemainder
-            | DataComponentType::ChargedProjectiles
-            | DataComponentType::BundleContents
-            | DataComponentType::Container
-                if self.core.direction() == Direction::Down =>
-            {
-                Some(Special::Holder)
-            }
             _ => None,
         }
     }
@@ -278,17 +269,15 @@ impl<'a> ComponentRule<'a> for Cases {
         at: ComponentAt<'_, '_, 'a>,
     ) -> Result<Taken, ShapeError> {
         let ComponentAt {
-            walk,
             component,
-            root,
             input,
             level,
+            ..
         } = at;
         let mut splice = Splice { core };
         match splice.special(component) {
             Some(Special::AttributeModifiers) => splice.attribute_modifiers(input, level)?,
             Some(Special::Equippable) => splice.equippable(input)?,
-            Some(Special::Holder) => splice.core.holder(walk, root, input, level)?,
             None => return Ok(Taken::No),
         }
         Ok(Taken::Yes)

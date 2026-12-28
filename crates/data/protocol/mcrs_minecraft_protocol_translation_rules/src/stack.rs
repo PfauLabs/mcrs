@@ -1100,43 +1100,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         self.replace_changed(text.at, text.rest, &tag)
     }
 
-    pub fn holder(
-        &mut self,
-        walk: WireCheck<'_>,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        let mut checked = *input;
-        walk.value(root, &mut checked, level, &mut CheckOnly)?;
-        match walk.node(root) {
-            Some(Shape::Stack) => self.nested(StackForm::Template, input, level),
-            Some(Shape::WireStack(_)) => self.nested(StackForm::Stack, input, level),
-            Some(Shape::List { item, single, .. }) => {
-                let form = match walk.node(*item) {
-                    Some(Shape::WireStack(_)) => StackForm::Stack,
-                    _ => StackForm::Template,
-                };
-                let count = holder_count(input)?;
-                let stack = single.nested_level(count, level);
-                (0..count).try_for_each(|_| self.nested(form, input, stack))
-            }
-            Some(Shape::Slots { .. }) => {
-                let count = holder_count(input)?;
-                let stack = level.saturating_add(2);
-                for _ in 0..count {
-                    let (present, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-                    *input = rest;
-                    if *present != 0 {
-                        self.nested(StackForm::Template, input, stack)?;
-                    }
-                }
-                Ok(())
-            }
-            _ => Err(self.fail(TranslateError::Internal)),
-        }
-    }
-
     pub fn nested(
         &mut self,
         form: StackForm,
@@ -1183,11 +1146,6 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             .close(self.editor, self.holders, shapes, &end)
             .map_err(|_| TranslateError::Internal)
     }
-}
-
-fn holder_count(input: &mut &[u8]) -> Result<u32, ShapeError> {
-    let count = VarInt::decode(input).map_err(|_| ShapeError::Malformed)?;
-    u32::try_from(count.0).map_err(|_| ShapeError::Malformed)
 }
 
 fn stack_var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {

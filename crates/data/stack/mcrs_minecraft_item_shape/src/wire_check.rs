@@ -29,6 +29,7 @@ use crate::wire_sink::Patch;
 use crate::wire_sink::PatchEntry;
 use crate::wire_sink::SavedNbt;
 use crate::wire_sink::Section;
+use crate::wire_sink::StackSite;
 use crate::wire_sink::Token;
 
 pub trait WireSink<'a> {
@@ -57,6 +58,19 @@ pub trait WireSink<'a> {
             token,
         )
         .map(Patch::Keep)
+    }
+
+    fn stack(
+        &mut self,
+        walk: WireCheck<'_>,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError>
+    where
+        Self: Sized,
+    {
+        walk.walk_stack(site, input, level, self)
     }
 
     fn takes(&self, _component: ComponentType) -> bool {
@@ -205,8 +219,14 @@ impl<'t> WireCheck<'t> {
                 registry, inline, ..
             } => self.entry_or_inline(*registry, *inline, input, level, sink),
             Shape::Choice { tag, cases, .. } => self.choice(*tag, cases, input, level, sink),
-            Shape::Stack => self.stack(input, level, sink),
-            Shape::WireStack(empty) => self.wire_stack(*empty, input, level, sink),
+            Shape::Stack => sink.stack(*self, StackSite::Template, input, level),
+            Shape::WireStack(empty) => {
+                let mut peek = *input;
+                if *empty == EmptyStack::Refused && frame_var_int(&mut peek)? <= 0 {
+                    return Err(self.bad());
+                }
+                sink.stack(*self, StackSite::Wire(*empty), input, level)
+            }
             Shape::List {
                 item, max, single, ..
             } => self.list(*item, *max, *single, input, level, sink),
@@ -551,8 +571,9 @@ impl<'t> WireCheck<'t> {
         }
         let stack = enter(enter(level)?)?;
         for _ in 0..count {
+            let at = *input;
             if self.boolean(input)? {
-                self.stack(input, stack, sink)?;
+                sink.stack(*self, StackSite::Slot(at), input, stack)?;
             }
         }
         Ok(())
@@ -668,6 +689,19 @@ impl<'t> WireCheck<'t> {
             (Patch::Keep(_), false) => {}
         }
         Ok(patch)
+    }
+
+    pub fn walk_stack<'a, S: WireSink<'a>>(
+        &self,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+        sink: &mut S,
+    ) -> Result<(), ShapeError> {
+        match site {
+            StackSite::Template | StackSite::Slot(_) => self.stack(input, level, sink),
+            StackSite::Wire(empty) => self.wire_stack(empty, input, level, sink),
+        }
     }
 
     fn stack<'a, S: WireSink<'a>>(

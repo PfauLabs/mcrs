@@ -62,4 +62,5 @@ pub use wire_sink::Patch;
 pub use wire_sink::PatchEntry;
 pub use wire_sink::SavedNbt;
 pub use wire_sink::Section;
+pub use wire_sink::StackSite;
 pub use wire_sink::Token;

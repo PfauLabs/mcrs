@@ -66,22 +66,12 @@ pub(crate) enum Special {
     Instrument,
     ConsumeEffects,
     MapDecorations,
-    Holder,
 }
 
 pub(crate) fn special(hop: Direction, key: DataComponentType) -> Option<Special> {
     let down = hop == Direction::Down;
     match key {
         DataComponentType::MapDecorations if down => Some(Special::MapDecorations),
-        DataComponentType::BundleContents
-        | DataComponentType::Container
-        | DataComponentType::ChargedProjectiles
-        | DataComponentType::UseRemainder
-        | DataComponentType::SulfurCubeContent
-            if down =>
-        {
-            Some(Special::Holder)
-        }
         DataComponentType::PotDecorations => Some(Special::PotDecorations),
         DataComponentType::Trim => Some(Special::Trim),
         DataComponentType::ProvidesTrimMaterial => Some(Special::TrimMaterial),
@@ -598,7 +588,6 @@ impl<'a> ComponentRule<'a> for Cases {
                     Some(0)
                 },
             )?,
-            (Some(Special::Holder), _) => splice.core.holder(walk, root, input, level)?,
             (None, _) => return Ok(Taken::No),
         }
         Ok(Taken::Yes)

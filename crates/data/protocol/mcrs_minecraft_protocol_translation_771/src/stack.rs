@@ -1,10 +1,6 @@
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
-use mcrs_minecraft_protocol_translation_core::{Direction, Editor, TranslateError};
-use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_core::{Editor, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::ComponentRule;
-use mcrs_minecraft_protocol_translation_rules::Taken;
 use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -46,29 +42,4 @@ fn patch<'a>(
 
 struct Cases;
 
-fn holds_stacks(core: &StackSplice<'_, '_, '_>, component: ComponentType) -> bool {
-    core.direction() == Direction::Down
-        && matches!(
-            core.component_key(component),
-            Some(
-                DataComponentType::UseRemainder
-                    | DataComponentType::ChargedProjectiles
-                    | DataComponentType::BundleContents
-                    | DataComponentType::Container
-            )
-        )
-}
-
-impl<'a> ComponentRule<'a> for Cases {
-    fn component(
-        &mut self,
-        core: &mut StackSplice<'_, 'a, '_>,
-        at: ComponentAt<'_, '_, 'a>,
-    ) -> Result<Taken, ShapeError> {
-        if !holds_stacks(core, at.component) {
-            return Ok(Taken::No);
-        }
-        core.holder(at.walk, at.root, at.input, at.level)?;
-        Ok(Taken::Yes)
-    }
-}
+impl ComponentRule<'_> for Cases {}

@@ -7,6 +7,7 @@ use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_item_shape::StackSite;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_protocol::Decode;
@@ -128,7 +129,6 @@ fn patch<'a>(
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Special {
-    Holder,
     Reference(&'static str),
     EntrySet,
     BlocksAttacks,
@@ -145,10 +145,6 @@ fn stack_var_int(input: &mut &[u8]) -> Result<i32, ShapeError> {
     VarInt::decode(input)
         .map(|value| value.0)
         .map_err(|_| ShapeError::Malformed)
-}
-
-fn holder_count(input: &mut &[u8]) -> Result<u32, ShapeError> {
-    u32::try_from(stack_var_int(input)?).map_err(|_| ShapeError::Malformed)
 }
 
 #[derive(Default)]
@@ -172,10 +168,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn special(&self, component: ComponentType) -> Option<Special> {
         match self.core.component_key(component)? {
-            DataComponentType::UseRemainder
-            | DataComponentType::ChargedProjectiles
-            | DataComponentType::BundleContents
-            | DataComponentType::Container => Some(Special::Holder),
             DataComponentType::JukeboxPlayable => Some(Special::Reference(JUKEBOX_SONG)),
             DataComponentType::Instrument => Some(Special::Reference(INSTRUMENT)),
             DataComponentType::ProvidesTrimMaterial => Some(Special::Reference(TRIM_MATERIAL)),
@@ -345,47 +337,17 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 
     fn holder(
         &mut self,
-        walk: WireCheck<'_>,
-        root: NodeId,
+        site: StackSite<'a>,
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        self.retarget_pending()?;
-        let mut checked = *input;
-        walk.value(root, &mut checked, level, &mut CheckOnly)?;
-        match (self.hop(), walk.node(root)) {
-            (Direction::Down, Some(Shape::Stack)) => self.template_to_stack(input, level),
-            (Direction::Down, Some(Shape::List { single, .. })) => {
-                let count = holder_count(input)?;
-                let stack = single.nested_level(count, level);
-                (0..count).try_for_each(|_| self.template_to_stack(input, stack))
+        match (self.hop(), site) {
+            (Direction::Down, StackSite::Template) => self.template_to_stack(input, level),
+            (Direction::Down, StackSite::Slot(at)) => {
+                self.core.remove(at, input)?;
+                self.template_to_stack(input, level)
             }
-            (Direction::Down, Some(Shape::Slots { .. })) => {
-                let count = holder_count(input)?;
-                let stack = level.saturating_add(2);
-                for _ in 0..count {
-                    let at = *input;
-                    let (present, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
-                    *input = rest;
-                    if *present != 0 {
-                        self.core.remove(at, rest)?;
-                        self.template_to_stack(input, stack)?;
-                    }
-                }
-                Ok(())
-            }
-            (Direction::Up, Some(Shape::WireStack(empty))) => {
-                self.stack_to_template(input, level, *empty)
-            }
-            (Direction::Up, Some(Shape::List { item, single, .. })) => {
-                let Some(Shape::WireStack(empty)) = walk.node(*item) else {
-                    return Err(self.core.fail(TranslateError::Internal));
-                };
-                let empty = *empty;
-                let count = holder_count(input)?;
-                let stack = single.nested_level(count, level);
-                (0..count).try_for_each(|_| self.stack_to_template(input, stack, empty))
-            }
+            (Direction::Up, StackSite::Wire(empty)) => self.stack_to_template(input, level, empty),
             _ => Err(self.core.fail(TranslateError::Internal)),
         }
     }
@@ -449,7 +411,6 @@ impl<'a> ComponentRule<'a> for Cases<'a> {
         } = at;
         let mut splice = Splice { core, cases: self };
         match splice.special(component) {
-            Some(Special::Holder) => splice.holder(walk, root, input, level)?,
             Some(Special::Reference(registry)) => {
                 splice.reference(walk, root, input, level, registry)?;
             }
@@ -458,6 +419,16 @@ impl<'a> ComponentRule<'a> for Cases<'a> {
             None => return Ok(Taken::No),
         }
         Ok(Taken::Yes)
+    }
+
+    fn stack(
+        &mut self,
+        core: &mut StackSplice<'_, 'a, '_>,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        Splice { core, cases: self }.holder(site, input, level)
     }
 
     fn header(

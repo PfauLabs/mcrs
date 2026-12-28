@@ -1,6 +1,7 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::SavedNbt;
+use mcrs_minecraft_item_shape::StackSite;
 use mcrs_minecraft_item_shape::{
     CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, PatchEntry, Shape, ShapeError, Token,
     WireCheck, WireSink,
@@ -629,6 +630,20 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         }
     }
 
+    fn stack(
+        &mut self,
+        _walk: WireCheck<'_>,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let form = match site {
+            StackSite::Wire(_) => StackForm::Stack,
+            StackSite::Template | StackSite::Slot(_) => StackForm::Template,
+        };
+        self.core.nested(form, input, level)
+    }
+
     fn takes(&self, component: ComponentType) -> bool {
         self.core.component_key(component).is_some_and(|key| {
             flag_of(key).is_some()
@@ -642,10 +657,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                         | DataComponentType::BlockState
                         | DataComponentType::DebugStickState
                         | DataComponentType::Lock
-                        | DataComponentType::UseRemainder
-                        | DataComponentType::ChargedProjectiles
-                        | DataComponentType::BundleContents
-                        | DataComponentType::Container
                 )
         })
     }
@@ -688,7 +699,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             DataComponentType::DebugStickState => self.debug_stick_state(input)?,
             DataComponentType::Lock => self.lock(input)?,
             DataComponentType::UseCooldown => self.core.use_cooldown(input)?,
-            _ => self.core.holder(walk, root, input, level)?,
+            _ => return Err(self.internal()),
         }
         self.flag(key, input)
     }

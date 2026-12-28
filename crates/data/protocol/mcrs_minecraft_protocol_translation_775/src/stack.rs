@@ -62,7 +62,6 @@ fn patch<'a>(
 enum Special {
     Attributes,
     BlockEntity,
-    Holder,
 }
 
 #[derive(Default)]
@@ -93,13 +92,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         match (self.hop(), key) {
             (Direction::Down, DataComponentType::AttributeModifiers) => Some(Special::Attributes),
             (_, DataComponentType::BlockEntityData) => Some(Special::BlockEntity),
-            (
-                Direction::Down,
-                DataComponentType::UseRemainder
-                | DataComponentType::ChargedProjectiles
-                | DataComponentType::BundleContents
-                | DataComponentType::Container,
-            ) => Some(Special::Holder),
             _ => None,
         }
     }
@@ -197,7 +189,6 @@ impl<'a> ComponentRule<'a> for Cases<'a> {
             Some(Special::BlockEntity) => {
                 splice.block_entity(walk, component, root, input, level)?;
             }
-            Some(Special::Holder) => splice.core.holder(walk, root, input, level)?,
             None => return Ok(Taken::No),
         }
         Ok(Taken::Yes)
