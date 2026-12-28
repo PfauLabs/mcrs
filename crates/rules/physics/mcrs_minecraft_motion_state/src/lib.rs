@@ -23,5 +23,6 @@ pub use gait_state::GaitState;
 pub use living::{MotionEffects, MoveInput, Steering, TravelState, WantedRotation};
 pub use motion_attributes::MotionAttributes;
 pub use motion_row::MotionRow;
+pub use motion_row::SINKER_FLUID_JUMP;
 pub use orientation::OrientationState;
 pub use stuck_ignore::StuckIgnore;

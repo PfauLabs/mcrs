@@ -6,7 +6,7 @@ use mcrs_minecraft_pose::Dimensions;
 
 const LIFETIME: u32 = 6000;
 const FLUID_JUMP: f64 = 0.04_f32 as f64;
-const SINKER_FLUID_JUMP: f64 = 0.3;
+pub const SINKER_FLUID_JUMP: f64 = 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionRow {
@@ -19,6 +19,7 @@ pub struct MotionRow {
     pub block_bounce_factor: f32,
     pub climb: ClimbRule,
     pub fluid_jump: f64,
+    pub pushed_by_current: bool,
     pub lifetime: Option<u32>,
     pub head_yaw_limit: Option<f32>,
 }
@@ -36,6 +37,7 @@ impl MotionRow {
             block_bounce_factor: 1.0,
             climb: ClimbRule::Block,
             fluid_jump: FLUID_JUMP,
+            pushed_by_current: true,
             lifetime: None,
             head_yaw_limit: None,
         }
@@ -53,6 +55,7 @@ impl MotionRow {
             block_bounce_factor: 0.8,
             climb: ClimbRule::Block,
             fluid_jump: FLUID_JUMP,
+            pushed_by_current: true,
             lifetime: None,
             head_yaw_limit: None,
         }

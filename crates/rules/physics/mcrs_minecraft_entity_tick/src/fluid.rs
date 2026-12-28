@@ -17,6 +17,7 @@ use mcrs_minecraft_core::fluid_level_height;
 use mcrs_minecraft_core::fluid_surface_height;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::FluidContact;
+use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::SectionPos;
@@ -50,6 +51,7 @@ impl Immersion {
 
 pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
+    row: &MotionRow,
     dimensions: Dimensions,
     lava_current: f64,
     body: &mut BodyState,
@@ -95,8 +97,10 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     }
     body.fluid.water_height = water.height;
     body.fluid.lava_height = lava.height;
-    let push = water.push(WATER_CURRENT) + lava.push(lava_current);
-    body.velocity += least_push(push, body.velocity);
+    if row.pushed_by_current {
+        let push = water.push(WATER_CURRENT) + lava.push(lava_current);
+        body.velocity += least_push(push, body.velocity);
+    }
 }
 
 pub(crate) fn fluid_box(position: DVec3, dimensions: Dimensions) -> Aabb {
