@@ -18,7 +18,7 @@ use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, KindData, Living, Motion, OrbTurn, Placement, PlayerPoseTicks,
-    SyncedData,
+    SyncedData, is_simulated,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -85,8 +85,8 @@ fn on_add_entity(
     let client = ClientEntity {
         network_id: packet.id.0,
         uuid: packet.uuid,
-        kind: packet.kind,
     };
+    let kind = packet.kind;
     let position = DVec3::new(
         packet.pos.x.clamp(-WORLD_LIMIT, WORLD_LIMIT),
         packet.pos.y,
@@ -99,24 +99,25 @@ fn on_add_entity(
     );
     let mut spawned = commands.spawn((
         client,
+        kind,
         Motion::new(placement, packet.pos),
         Age::new(0),
         SyncedData {
-            kind_data: KindData::initial(client.kind),
+            kind_data: KindData::initial(kind),
             ..SyncedData::default()
         },
         InSession(event.entity),
     ));
-    insert_kind(spawned.reborrow(), client.kind);
+    insert_kind(spawned.reborrow(), kind);
     let velocity = packet.movement.0;
-    if client.is_simulated() {
+    if is_simulated(kind) {
         let start = BodyStart::new(BodyState {
             position,
             velocity,
             ..BodyState::default()
         });
-        insert_motion(spawned.reborrow(), client.kind, start);
-        match client.kind {
+        insert_motion(spawned.reborrow(), kind, start);
+        match kind {
             EntityType::ExperienceOrb => {
                 spawned.insert((OrbTarget::default(), OrbTurn::default()));
             }
@@ -134,21 +135,21 @@ fn on_add_entity(
     } else {
         spawned.insert(Velocity(velocity));
     }
-    if client.kind == EntityType::Player {
+    if kind == EntityType::Player {
         spawned.insert((PlayerPoseTicks::default(), VelocityApproach::default()));
     }
-    if LivingKind::of(client.kind).is_some() {
-        let head_yaw = match client.kind {
+    if LivingKind::of(kind).is_some() {
+        let head_yaw = match kind {
             EntityType::ArmorStand => packet.yaw,
             _ => packet.head_yaw,
         };
         spawned.insert((Living::new(head_yaw.to_degrees()), Equipment::default()));
-        if let Some(bases) = attribute_bases(client.kind) {
+        if let Some(bases) = attribute_bases(kind) {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-    } else if !has_kind(client.kind) {
+    } else if !has_kind(kind) {
         tracing::debug!(
-            kind = client.kind.as_static_str(),
+            kind = kind.as_static_str(),
             "the entity type has no type data; the entity does not tick as a living entity"
         );
     }
@@ -210,7 +211,7 @@ fn on_set_entity_data(
     event: On<AcceptedEntityData>,
     entities: Res<NetworkEntities>,
     mut query: Query<(
-        &ClientEntity,
+        &EntityType,
         &mut SyncedData,
         Option<&mut Fuse>,
         Option<&mut ItemEntityStack>,
@@ -223,10 +224,10 @@ fn on_set_entity_data(
     let Some(entity) = entities.get(packet.entity_id.0) else {
         return;
     };
-    let Ok((client, mut data, mut fuse, mut stack, mut gravity)) = query.get_mut(entity) else {
+    let Ok((&kind, mut data, mut fuse, mut stack, mut gravity)) = query.get_mut(entity) else {
         return;
     };
-    apply_entity_data(&mut data, client.kind, &packet.metadata.0);
+    apply_entity_data(&mut data, kind, &packet.metadata.0);
     for entry in &packet.metadata.0 {
         match (
             entry.index,
@@ -410,7 +411,7 @@ fn on_entity_event(
 fn on_warden_event(
     event: On<Received<ClientboundEntityEvent>>,
     entities: Res<NetworkEntities>,
-    clients: Query<(&ClientEntity, &Age)>,
+    clients: Query<(&EntityType, &Age)>,
     mut commands: Commands,
 ) {
     let Some(packet) = event.packet() else {
@@ -422,8 +423,7 @@ fn on_warden_event(
         _ => return,
     };
     if let Some(entity) = entities.get(packet.entity_id)
-        && let Ok((client, age)) = clients.get(entity)
-        && client.kind == EntityType::Warden
+        && let Ok((&EntityType::Warden, age)) = clients.get(entity)
     {
         let start = age.next();
         commands

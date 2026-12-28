@@ -57,7 +57,7 @@ pub(crate) enum Carrier {
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct Ticked {
-    client: &'static ClientEntity,
+    kind: &'static EntityType,
     motion: &'static mut Motion,
     age: &'static mut Age,
     living: Option<&'static mut Living>,
@@ -97,7 +97,7 @@ impl<A: TickingArea> Step<'_, A> {
         let Ok(mut item) = entities.get_mut(id) else {
             return;
         };
-        let is_player = item.client.kind == EntityType::Player;
+        let is_player = *item.kind == EntityType::Player;
         let ticks = self.ticking.runs() || is_player || self.riders.carry_a_player(id, scan);
         item.run.set_if_neq(if ticks {
             TickRun::Ticks
@@ -114,7 +114,7 @@ impl<A: TickingArea> Step<'_, A> {
         let next = if ran {
             let mut living = item.living;
             tick_entity(
-                item.client,
+                *item.kind,
                 &mut item.motion,
                 &mut item.age,
                 living.as_deref_mut(),
@@ -128,7 +128,7 @@ impl<A: TickingArea> Step<'_, A> {
             ticks.advance(&item.data.kind_data);
             item.kind_ticks.set_if_neq(ticks);
             let vehicle = SeatVehicle {
-                kind: item.client.kind,
+                kind: *item.kind,
                 data: item.data,
                 ticks,
                 walk: living.as_deref().map(|living| &living.walk),
@@ -160,7 +160,7 @@ impl<A: TickingArea> Step<'_, A> {
 #[derive(SystemParam)]
 pub(crate) struct Riders<'w, 's> {
     passengers: Query<'w, 's, &'static Passengers>,
-    kinds: Query<'w, 's, (Option<&'static ClientEntity>, Has<Player>)>,
+    kinds: Query<'w, 's, (Option<&'static EntityType>, Has<Player>)>,
 }
 
 impl Riders<'_, '_> {
@@ -175,9 +175,10 @@ impl Riders<'_, '_> {
         scan.clear();
         scan.extend(self.passengers_of(vehicle));
         while let Some(passenger) = scan.pop() {
-            let is_player = self.kinds.get(passenger).is_ok_and(|(client, player)| {
-                player || client.is_some_and(|client| client.kind == EntityType::Player)
-            });
+            let is_player = self
+                .kinds
+                .get(passenger)
+                .is_ok_and(|(kind, player)| player || kind == Some(&EntityType::Player));
             if is_player {
                 return true;
             }

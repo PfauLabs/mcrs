@@ -18,47 +18,46 @@ const BURIED_WARDEN_HEIGHT: f32 = 1.0;
 pub struct ClientEntity {
     pub network_id: i32,
     pub uuid: Uuid,
-    pub kind: EntityType,
 }
 
-impl ClientEntity {
+#[must_use]
+pub fn is_simulated(kind: EntityType) -> bool {
+    matches!(ClientMotion::of(kind), ClientMotion::Simulated(_))
+}
+
+impl SyncedData {
     #[must_use]
-    pub fn interpolation_length(&self, data: &SyncedData) -> u32 {
-        if let KindData::TeleportDuration(ticks) = data.kind_data {
+    pub fn interpolation_length(&self, kind: EntityType) -> u32 {
+        if let KindData::TeleportDuration(ticks) = self.kind_data {
             return ticks.max(0).cast_unsigned();
         }
-        if self.kind == EntityType::Interaction {
+        if kind == EntityType::Interaction {
             return 0;
         }
-        match UpdateInterval::of(self.kind) {
+        match UpdateInterval::of(kind) {
             UpdateInterval::Ticks(ticks) => ticks.get(),
             UpdateInterval::Never => 0,
         }
     }
 
     #[must_use]
-    pub fn is_simulated(&self) -> bool {
-        matches!(ClientMotion::of(self.kind), ClientMotion::Simulated(_))
-    }
-
-    #[must_use]
-    pub fn dimensions(&self, data: &SyncedData) -> Option<Dimensions> {
-        match data.kind_data {
+    pub fn dimensions(&self, kind: EntityType) -> Option<Dimensions> {
+        match self.kind_data {
             KindData::Marker(true) => return Some(Dimensions::fixed(0.0, 0.0)),
             KindData::Interaction { width, height, .. } => {
                 return Some(Dimensions::fixed(width, height));
             }
             _ => {}
         }
-        let dimensions = if self.kind == EntityType::Player {
-            data.pose.player_dimensions()
-        } else if has_kind(self.kind) {
-            let size = EntitySize::of(self.kind);
-            if let Some(buried) = buried_warden(self.kind, data.pose) {
+        let dimensions = if kind == EntityType::Player {
+            self.pose.player_dimensions()
+        } else if has_kind(kind) {
+            let size = EntitySize::of(kind);
+            if let Some(buried) = buried_warden(kind, self.pose) {
                 return Some(buried);
             }
-            let scale = if data.baby {
-                BabyScale::of(self.kind).0
+            let scale = if self.baby {
+                BabyScale::of(kind).0
             } else {
                 1.0
             };
@@ -67,21 +66,21 @@ impl ClientEntity {
         } else {
             return None;
         };
-        Some(dimensions.scaled(data.scale as f32))
+        Some(dimensions.scaled(self.scale as f32))
     }
 
     #[must_use]
-    pub fn eye_height(&self, data: &SyncedData) -> f64 {
-        if let Some(height) = data.kind_data.interaction_point_height() {
+    pub fn eye_height(&self, kind: EntityType) -> f64 {
+        if let Some(height) = self.kind_data.interaction_point_height() {
             return f64::from(INTERACTION_EYE_FACTOR * height);
         }
-        self.dimensions(data)
+        self.dimensions(kind)
             .map_or(0.0, |dimensions| f64::from(dimensions.eye_height))
     }
 
     #[must_use]
-    pub fn box_height(&self, data: &SyncedData) -> f64 {
-        self.dimensions(data)
+    pub fn box_height(&self, kind: EntityType) -> f64 {
+        self.dimensions(kind)
             .map_or(0.0, |dimensions| f64::from(dimensions.height))
     }
 }

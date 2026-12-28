@@ -157,8 +157,16 @@ type ServerEntities<'w, 's> = Populated<
         &'static EntityType,
     ),
 >;
-type ViewerEntities<'w, 's> =
-    Populated<'w, 's, (Drifter, &'static ClientEntity, Ref<'static, Age>)>;
+type ViewerEntities<'w, 's> = Populated<
+    'w,
+    's,
+    (
+        Drifter,
+        &'static ClientEntity,
+        &'static EntityType,
+        Ref<'static, Age>,
+    ),
+>;
 
 pub(crate) fn step_server_entities<S: BlockSource>(
     source: StaticSystemParam<S>,
@@ -233,12 +241,12 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
             .batching_strategy(BatchingStrategy::new().batches_per_thread(4))
             .for_each_init(
                 || buffers.borrow_local_mut(),
-                |buffers, (mut drifter, client, age)| {
+                |buffers, (mut drifter, client, &entity_type, age)| {
                     let StepBuffers { scratch, actions } = &mut **buffers;
-                    let Some(row) = motion_row(client.kind) else {
+                    let Some(row) = motion_row(entity_type) else {
                         return;
                     };
-                    let first_orb_tick = client.kind == EntityType::ExperienceOrb && age.get() == 1;
+                    let first_orb_tick = entity_type == EntityType::ExperienceOrb && age.get() == 1;
                     drifter.held = !ticked(&age) || first_orb_tick;
                     let mut steps = Age::new(age.get().saturating_sub(VIEWER_LAG));
                     let subject = StepSubject {

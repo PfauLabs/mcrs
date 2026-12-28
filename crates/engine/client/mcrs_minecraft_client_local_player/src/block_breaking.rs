@@ -284,14 +284,14 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                 sequence: VarInt(0),
             }),
             Outgoing::Attack(entity) => {
-                let Ok((_, target, ..)) = self.targets.get(entity) else {
+                let Ok((_, target, .., &kind)) = self.targets.get(entity) else {
                     return;
                 };
                 self.connection.write_packet(&ServerboundAttack {
                     entity_id: VarInt(target.network_id),
                 });
                 self.reset_counter();
-                if target.kind == EntityType::Player
+                if kind == EntityType::Player
                     && let Some(attacker) = self.attacker.as_mut()
                 {
                     knock_back_attacker(&mut attacker.0, self.attack_knockback);

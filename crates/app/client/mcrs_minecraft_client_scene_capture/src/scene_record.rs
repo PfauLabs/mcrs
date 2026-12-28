@@ -197,8 +197,8 @@ pub fn place_recorded_entities(
             ClientEntity {
                 network_id: -1 - index as i32,
                 uuid: row.id,
-                kind,
             },
+            kind,
             Motion::new(placement, position),
             Age::new(row.age),
             living,
@@ -278,9 +278,9 @@ mod tests {
         let mut app = place("walk");
         let mut rows = app
             .world_mut()
-            .query::<(&ClientEntity, &Age, &Living, &SyncedData)>();
-        let (entity, age, living, data) = rows.single(app.world()).unwrap();
-        assert_eq!(entity.kind, EntityType::Pig);
+            .query::<(&EntityType, &Age, &Living, &SyncedData)>();
+        let (kind, age, living, data) = rows.single(app.world()).unwrap();
+        assert_eq!(*kind, EntityType::Pig);
         assert_eq!(age.get(), 7);
         assert_eq!(living.body_yaw, 90.0);
         assert_eq!(living.walk.position, 3.0);

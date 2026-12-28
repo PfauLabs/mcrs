@@ -1,10 +1,11 @@
 use glam::DVec2;
 use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, has_kind};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_trig as trig;
 
 use crate::body_turn;
-use crate::client_entity::ClientEntity;
+use crate::client_entity::is_simulated;
 use crate::living::Living;
 use crate::motion::Motion;
 use crate::synced_data::SyncedData;
@@ -15,7 +16,7 @@ use crate::walk::{self, BABY_WALK_SCALE};
 pub struct ClientEntityTick;
 
 pub fn tick_entity(
-    entity: &ClientEntity,
+    kind: EntityType,
     motion: &mut Motion,
     age: &mut Age,
     living: Option<&mut Living>,
@@ -23,20 +24,20 @@ pub fn tick_entity(
     tick_speed: f32,
 ) {
     motion.previous = motion.current;
-    if entity.is_simulated() {
+    if is_simulated(kind) {
         age.advance();
         return;
     }
     motion.current = motion.interpolation.step(motion.current, tick_speed);
     age.advance();
     if let Some(living) = living {
-        tick_living(entity, motion, living, data);
+        tick_living(kind, motion, living, data);
     }
     motion.previous.yaw = unwrap_towards(motion.previous.yaw, motion.current.yaw);
 }
 
-fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data: &SyncedData) {
-    if !has_kind(entity.kind) {
+fn tick_living(kind: EntityType, motion: &Motion, living: &mut Living, data: &SyncedData) {
+    if !has_kind(kind) {
         return;
     }
     living.hurt_time = living.hurt_time.saturating_sub(1);
@@ -52,13 +53,13 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
     if data.is_dying() {
         living.walk.stop();
     } else {
-        let factor = walk::target_factor(entity.kind, data.pose);
+        let factor = walk::target_factor(kind, data.pose);
         let target = walk::target_speed(horizontal.length() as f32, factor);
         let scale = if data.baby { BABY_WALK_SCALE } else { 1.0 };
         living.walk.advance(target, scale);
     }
 
-    if let Some(limits) = HeadLimits::of(entity.kind) {
+    if let Some(limits) = HeadLimits::of(kind) {
         let turn = living.body_turn.follow(
             motion.current.yaw,
             living.head_yaw,
@@ -68,7 +69,7 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
         );
         living.body_yaw = turn.body_yaw;
         living.head_yaw = turn.head_yaw;
-    } else if LivingKind::of(entity.kind).is_some() {
+    } else if LivingKind::of(kind).is_some() {
         living.body_yaw =
             body_turn::follow_movement(motion.current.yaw, living.body_yaw, horizontal);
     }

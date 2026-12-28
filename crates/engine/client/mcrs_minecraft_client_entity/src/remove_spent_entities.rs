@@ -25,6 +25,7 @@ pub(crate) fn remove_spent_entities(
     entities: Query<(
         Entity,
         &ClientEntity,
+        &EntityType,
         Ref<Age>,
         &StepOutcome,
         Option<&AddEntityData>,
@@ -36,11 +37,11 @@ pub(crate) fn remove_spent_entities(
         .extent()
         .map(|extent| f64::from(extent.min_section_y()) * SectionPos::SIZE as f64 - BELOW_WORLD);
     let below_world = |outcome: &StepOutcome| lowest.is_some_and(|lowest| outcome.start.y < lowest);
-    for (entity, client, age, outcome, data, fuse, stack) in &entities {
+    for (entity, client, kind, age, outcome, data, fuse, stack) in &entities {
         if !ticked(&age) {
             continue;
         }
-        let spent = match client.kind {
+        let spent = match kind {
             EntityType::Item => {
                 stack.is_none_or(|stack| {
                     (stack.0.kind()).is_none_or(|kind| kind.0 == Item::Air.id().number())
