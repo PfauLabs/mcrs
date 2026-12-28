@@ -195,19 +195,20 @@ impl InboundReceiver {
         }
     }
 
-    pub(crate) fn is_closed(&self) -> bool {
-        self.packets.is_disconnected() && !self.is_renewed()
-    }
-
-    fn is_renewed(&self) -> bool {
-        self.next.as_ref().is_some_and(|next| !next.is_empty())
+    pub(crate) fn is_closed(&mut self) -> bool {
+        self.packets.is_disconnected() && (!self.follow_renewal() || self.packets.is_disconnected())
     }
 
     pub(crate) fn has_input(&self) -> bool {
-        !self.packets.is_empty() || self.is_renewed() || self.is_closed()
+        !self.packets.is_empty()
+            || self.packets.is_disconnected()
+            || self.next.as_ref().is_some_and(|next| !next.is_empty())
     }
 
-    fn renew(&mut self) -> bool {
+    fn follow_renewal(&mut self) -> bool {
+        if !self.packets.is_disconnected() || !self.packets.is_empty() {
+            return false;
+        }
         let Some(Ok(renewal)) = self.next.as_mut().map(oneshot::Receiver::try_recv) else {
             return false;
         };
@@ -220,7 +221,7 @@ impl InboundReceiver {
     pub(crate) fn try_recv(&mut self) -> Result<ReceivedPacket, TryRecvError> {
         let packet = loop {
             match self.packets.try_recv() {
-                Err(TryRecvError::Disconnected) if self.renew() => {}
+                Err(TryRecvError::Disconnected) if self.follow_renewal() => {}
                 read => break read?,
             }
         };
@@ -434,8 +435,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_drained_burst_renews_the_queue_without_ending_the_connection() {
+    fn renewed_after_a_burst() -> (InboundSender, InboundReceiver) {
         let (mut sender, mut receiver) = channel(256, 8, watch::Sender::default());
         let burst = receiver.packets.clone();
         for id in 0..256 {
@@ -454,11 +454,27 @@ mod tests {
             burst.is_disconnected(),
             "the sender dropped the grown queue"
         );
+        (sender, receiver)
+    }
+
+    #[test]
+    fn a_drained_burst_renews_the_queue_without_ending_the_connection() {
+        let (mut sender, mut receiver) = renewed_after_a_burst();
         assert!(receiver.has_input() && !receiver.is_closed());
         assert!(matches!(receiver.try_recv(), Err(TryRecvError::Empty)));
         send_now(&mut sender, packet(257, 0));
         assert_eq!(receiver.try_recv().unwrap().id, 257);
         drop(sender);
+        assert!(matches!(
+            receiver.try_recv(),
+            Err(TryRecvError::Disconnected)
+        ));
+
+        let (mut sender, mut receiver) = renewed_after_a_burst();
+        send_now(&mut sender, packet(257, 0));
+        drop(sender);
+        assert!(receiver.is_closed(), "the end is reported without a read");
+        assert_eq!(receiver.try_recv().unwrap().id, 257);
         assert!(matches!(
             receiver.try_recv(),
             Err(TryRecvError::Disconnected)
