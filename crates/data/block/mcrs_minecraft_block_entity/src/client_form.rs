@@ -3,9 +3,14 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::canonical_component;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
-use mcrs_minecraft_item_shape_codec::{Dialog, DialogPart, InternedNames};
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{NameTable, ShapeError};
+use mcrs_minecraft_item_shape_codec::{
+    Dialog, DialogPart, InternedNames, MAX_NESTED_EVENTS, SavedSink, TextPlace, walk_components,
+};
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
@@ -126,22 +131,22 @@ impl Form {
             (Form::Scalar, NbtTag::Compound(_) | NbtTag::List(_)) => None,
             (Form::Scalar, _) => Some(tag.clone()),
             (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::String),
-            (Form::Text, _) => text(tag, lost),
+            (Form::Text, _) => text(tag, lost, 0),
             (Form::Side, NbtTag::Compound(held)) => side(held, lost),
             (Form::BlockState, NbtTag::String(_)) => Some(tag.clone()),
             (Form::BlockState, _) => rewritten::<BlockState>(tag),
             (Form::Compound, NbtTag::Compound(_)) => Some(tag.clone()),
             (Form::Patterns, NbtTag::List(layers)) => {
-                Some(listed(layers, lost, |layer, _| pattern_layer(layer)))
+                Some(listed(layers, lost, pattern_layer))
             }
             (Form::Sherds, NbtTag::Compound(sides)) => Some(NbtTag::Compound(sherds(sides, lost))),
-            (Form::Sherds, _) => component(DataComponentType::PotDecorations, tag),
+            (Form::Sherds, _) => component(DataComponentType::PotDecorations, tag, lost),
             (Form::Components, NbtTag::Compound(held)) => {
                 let kept = held
                     .child_tags
                     .iter()
                     .filter(|(key, _)| !key.starts_with('!'));
-                Some(NbtTag::Compound(components(kept, lost)))
+                Some(NbtTag::Compound(components(kept, lost, 0)))
             }
             (Form::Stack, _) => stack(tag, lost).map(NbtTag::Compound),
             (Form::Stacks, NbtTag::List(stacks)) => Some(listed(stacks, lost, slotted)),
@@ -208,14 +213,25 @@ fn location(text: &str) -> Option<String> {
         .map(|location| location.to_string())
 }
 
+#[derive(Clone, Copy)]
 struct KnownHovers {
     strict: bool,
+    depth: u8,
 }
 
-impl TextMap<ItemHover, ItemHover> for KnownHovers {
-    fn item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
+impl KnownHovers {
+    fn nested(self) -> Result<Self, ResolveError> {
+        let depth = self
+            .depth
+            .checked_add(1)
+            .filter(|depth| *depth <= MAX_NESTED_EVENTS)
+            .ok_or_else(|| ResolveError::new("too many nested events"))?;
+        Ok(Self { depth, ..self })
+    }
+
+    fn held_item(self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
         let mut lost = false;
-        let known = components(&item.components.child_tags, &mut lost);
+        let known = components(&item.components.child_tags, &mut lost, self.depth);
         if lost && self.strict {
             return Err(ResolveError::new("not a component"));
         }
@@ -224,6 +240,12 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
             count: item.count,
             components: known,
         })
+    }
+}
+
+impl TextMap<ItemHover, ItemHover> for KnownHovers {
+    fn item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
+        self.nested()?.held_item(item)
     }
 
     fn entity(
@@ -240,11 +262,14 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
                 let not_a_dialog = || ResolveError::new("not a dialog");
                 let mut dialog = from_tag::<Dialog>(NbtTag::Compound(held.clone()))
                     .map_err(|_| not_a_dialog())?;
-                let known = KnownHovers { strict: true };
+                let known = KnownHovers {
+                    strict: true,
+                    ..self.nested()?
+                };
                 dialog.try_for_each_part(&mut |part| {
                     match part {
                         DialogPart::Text(text) => *text = text.map(&known)?,
-                        DialogPart::Item(item) => *item = known.item(item)?,
+                        DialogPart::Item(item) => *item = known.held_item(item)?,
                         DialogPart::Click(event) => *event = event.map(&known)?,
                         DialogPart::Dialog(nested) => *nested = known.dialog(nested)?,
                         DialogPart::Tag(_) => {}
@@ -259,21 +284,25 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
     }
 }
 
-fn text(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
+fn text(tag: &NbtTag, lost: &mut bool, depth: u8) -> Option<NbtTag> {
     if let NbtTag::String(_) = tag {
         return Some(tag.clone());
     }
     let known = |tag, strict| {
         from_tag::<Component>(tag)
             .ok()?
-            .map(&KnownHovers { strict })
+            .map(&KnownHovers { strict, depth })
             .ok()
     };
     let component = known(tag.clone(), true).or_else(|| {
         *lost = true;
         known(tag.clone(), false).or_else(|| {
             let shown = readable(tag.clone(), |text| {
-                text.map(&KnownHovers { strict: false }).is_ok()
+                let lenient = KnownHovers {
+                    strict: false,
+                    depth,
+                };
+                text.map(&lenient).is_ok()
             })?;
             known(shown, false)
         })
@@ -290,19 +319,23 @@ fn side(held: &NbtCompound, lost: &mut bool) -> Option<NbtTag> {
     );
     for line in lines {
         if let Text::Rich(rich) = line {
-            *line = text(rich, lost).map_or_else(|| Text::Plain(String::new()), Text::from);
+            *line = text(rich, lost, 0).map_or_else(|| Text::Plain(String::new()), Text::from);
         }
     }
     to_nbt_tag(&side).ok()
 }
 
-fn component(kind: DataComponentType, value: &NbtTag) -> Option<NbtTag> {
-    canonical_component(kind.as_static_str(), value).map(|(_, value)| value)
+fn component(kind: DataComponentType, value: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
+    let alone = [(kind.as_static_str().to_owned(), value.clone())];
+    components(&alone, lost, 0)
+        .child_tags
+        .pop()
+        .map(|(_, value)| value)
 }
 
-fn pattern_layer(layer: &NbtTag) -> Option<NbtTag> {
+fn pattern_layer(layer: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
     let alone = NbtTag::List(vec![layer.clone()]);
-    match component(DataComponentType::BannerPatterns, &alone)? {
+    match component(DataComponentType::BannerPatterns, &alone, lost)? {
         NbtTag::List(layers) => layers.into_iter().next(),
         _ => None,
     }
@@ -313,7 +346,8 @@ fn sherds(sides: &NbtCompound, lost: &mut bool) -> NbtCompound {
     for (name, sherd) in &sides.child_tags {
         let mut alone = NbtCompound::new();
         alone.put(name, sherd.clone());
-        match component(DataComponentType::PotDecorations, &NbtTag::Compound(alone)) {
+        let alone = NbtTag::Compound(alone);
+        match component(DataComponentType::PotDecorations, &alone, lost) {
             Some(NbtTag::Compound(written)) => {
                 for (name, sherd) in written.child_tags {
                     known.put(&name, sherd);
@@ -328,6 +362,7 @@ fn sherds(sides: &NbtCompound, lost: &mut bool) -> NbtCompound {
 fn components<'a>(
     held: impl IntoIterator<Item = &'a (String, NbtTag)>,
     lost: &mut bool,
+    depth: u8,
 ) -> NbtCompound {
     let mut known = NbtCompound::new();
     for (key, value) in held {
@@ -336,7 +371,51 @@ fn components<'a>(
             None => *lost = true,
         }
     }
+    let names = InternedNames::of(
+        known.child_tags.iter().map(|(key, _)| key.as_str()),
+        known.child_tags.iter().map(|(_, value)| value.into()),
+    );
+    let written = known.child_tags.len();
+    let mut texts = KnownTexts { depth, lost };
+    walk_components(SHAPES, &mut known, &names, &mut texts);
+    *lost |= known.child_tags.len() != written;
     known
+}
+
+struct KnownTexts<'a> {
+    depth: u8,
+    lost: &'a mut bool,
+}
+
+impl SavedSink for KnownTexts<'_> {
+    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn text(&mut self, tag: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
+        *tag = text(tag, self.lost, self.depth).ok_or(ShapeError::Malformed)?;
+        Ok(())
+    }
+
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
 }
 
 fn stack(tag: &NbtTag, lost: &mut bool) -> Option<NbtCompound> {
@@ -354,7 +433,7 @@ fn stack(tag: &NbtTag, lost: &mut bool) -> Option<NbtCompound> {
     match held.get("components") {
         None => {}
         Some(NbtTag::Compound(patch)) => {
-            let patch = components(&patch.child_tags, lost);
+            let patch = components(&patch.child_tags, lost, 0);
             if !patch.is_empty() {
                 written.put_component("components", patch);
             }

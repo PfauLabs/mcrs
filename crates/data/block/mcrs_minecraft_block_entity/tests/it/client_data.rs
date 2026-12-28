@@ -354,6 +354,11 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         r#"{custom_name:{text:"t",click_event:{action:"show_dialog",dialog:{type:"minecraft:multi_action",title:KNOWN_TEXT,body:{type:"minecraft:plain_message",contents:KNOWN_TEXT},actions:[{label:"a",action:{type:"minecraft:dynamic/custom",id:"a:b",additions:{secret:"x"}}},{label:"d",action:{type:"minecraft:show_dialog",dialog:{type:"minecraft:notice",title:"n"}}}]}}}}"#,
     ),
     (
+        "dialog in a name of a stack and in a hover in it",
+        r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"minecraft:custom_name":{text:"t",click_event:{action:"show_dialog",dialog:{type:"minecraft:notice",title:"n",secret:"x"}}},"minecraft:lore":[{text:"h",hover_event:{action:"show_item",id:"minecraft:apple",components:{"minecraft:item_name":{text:"a",click_event:{action:"show_dialog",dialog:{type:"minecraft:notice",title:"m",secret:"x"}}}}}}]}}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"minecraft:custom_name":{text:"t",click_event:{action:"show_dialog",dialog:{type:"minecraft:notice",title:"n"}}},"minecraft:lore":[{text:"h",hover_event:{action:"show_item",id:"minecraft:apple",components:{"minecraft:item_name":{text:"a",click_event:{action:"show_dialog",dialog:{type:"minecraft:notice",title:"m"}}}}}}]}}]}"#,
+    ),
+    (
         "item of a hover",
         r#"{id:"minecraft:skull",custom_name:{text:"h",hover_event:{action:"show_item",id:"minecraft:apple",secret:"x",components:{"minecraft:custom_data":{a:1},"mcrs:secret":{}}}}}"#,
         r#"{custom_name:{text:"h",hover_event:{action:"show_item",id:"minecraft:apple",components:{"minecraft:custom_data":{a:1}}}}}"#,
