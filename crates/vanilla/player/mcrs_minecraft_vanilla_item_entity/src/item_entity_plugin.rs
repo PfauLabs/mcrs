@@ -38,7 +38,6 @@ use crate::spawn_requested::spawn_requested;
 use crate::step_items::Stepped;
 use crate::step_items::age_items;
 use crate::step_items::any_stepped;
-use crate::step_items::project_positions;
 use crate::step_items::step_items;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -100,10 +99,7 @@ impl Plugin for ItemEntityPlugin {
             )
             .add_systems(
                 FixedUpdate,
-                (publish_stacks, project_positions.run_if(any_stepped))
-                    .chain()
-                    .in_set(TickSet::Project)
-                    .after(MotionPublish),
+                publish_stacks.in_set(TickSet::Project).after(MotionPublish),
             )
             .add_observer(release_motion)
             .add_observer(forget_item_values);

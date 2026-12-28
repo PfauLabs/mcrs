@@ -6,6 +6,7 @@ use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
+use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
@@ -18,6 +19,7 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -179,9 +181,9 @@ pub fn move_collector(world: &mut World, collector: Entity, feet: DVec3) {
 
 pub fn items(world: &mut World) -> Vec<(Entity, DVec3, u8, ItemEntity)> {
     let mut items: Vec<(Entity, DVec3, u8, ItemEntity)> = world
-        .query::<(Entity, &Dropped, &Count, &ItemEntity)>()
+        .query_filtered::<(Entity, &Transform, &Count, &ItemEntity), With<Dropped>>()
         .iter(world)
-        .map(|(stack, dropped, count, item)| (stack, dropped.pos, count.get(), *item))
+        .map(|(stack, placed, count, item)| (stack, placed.translation, count.get(), *item))
         .collect();
     items.sort_by(|left, right| left.1.x.total_cmp(&right.1.x));
     items

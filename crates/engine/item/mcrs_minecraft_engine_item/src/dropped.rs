@@ -3,15 +3,12 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
 use bevy_ecs::world::World;
-use bevy_math::DVec3;
 
 use mcrs_minecraft_engine_slots::InSlot;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 #[component(on_insert = leave_slot)]
-pub struct Dropped {
-    pub pos: DVec3,
-}
+pub struct Dropped;
 
 fn leave_slot(mut world: DeferredWorld, context: HookContext) {
     let stack = context.entity;

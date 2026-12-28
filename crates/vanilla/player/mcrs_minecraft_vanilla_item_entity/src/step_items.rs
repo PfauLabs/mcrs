@@ -15,7 +15,6 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
-use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
@@ -90,14 +89,4 @@ pub(crate) fn age_items(
 
 pub(crate) fn any_stepped(stepped: Res<Stepped>) -> bool {
     !stepped.0.is_empty()
-}
-
-pub(crate) fn project_positions(stepped: Res<Stepped>, mut items: Query<&mut Dropped>) {
-    for item in &stepped.0 {
-        if let Ok(mut dropped) = items.get_mut(item.stack)
-            && dropped.pos != item.position
-        {
-            dropped.pos = item.position;
-        }
-    }
 }

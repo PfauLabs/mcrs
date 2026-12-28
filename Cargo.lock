@@ -7272,6 +7272,7 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bevy_math",
+ "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
