@@ -74,7 +74,7 @@ impl Resolve for ResolvedDialog {
         Ok(Self(written))
     }
 
-    fn name<C: Namer>(&self, _: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, _: &C) -> Result<Self::Named, ResolveError> {
         from_tag(NbtTag::Compound(self.0.clone())).map_err(not_a_dialog)
     }
 }

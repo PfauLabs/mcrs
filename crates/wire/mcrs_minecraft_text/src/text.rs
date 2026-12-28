@@ -374,7 +374,7 @@ where
         named.map(&Resolving(ctx))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Text<I::Named>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Text<I::Named>, ResolveError> {
         self.map(&Naming(names))
     }
 }
@@ -546,7 +546,7 @@ where
         named.map(&Resolving(ctx))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Style<I::Named>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Style<I::Named>, ResolveError> {
         self.map(&Naming(names))
     }
 }
