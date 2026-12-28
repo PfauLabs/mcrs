@@ -11,7 +11,6 @@ mod break_session;
 mod cell_volume;
 mod dig_rate;
 mod diggers;
-mod random_tick_speed;
 mod take_turn;
 mod use_item_on_request;
 
@@ -28,5 +27,4 @@ pub use block_simulation::{
 };
 pub use block_step::{BlockDropRules, BlockRules, BlockSimulationConfig};
 pub use block_turn::{BlockBreak, BlockTurn, NotRun, TurnError, TurnReport, TurnResult};
-pub use random_tick_speed::RandomTickSpeed;
 pub use use_item_on_request::UseItemOnRequest;

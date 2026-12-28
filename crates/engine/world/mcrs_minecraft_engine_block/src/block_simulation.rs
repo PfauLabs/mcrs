@@ -37,7 +37,6 @@ use crate::block_step::{
 use crate::block_turn::{BrokenBlocks, TurnRunner};
 use crate::block_update::BroadcastMarks;
 use crate::cell_volume::CellVolume;
-use crate::random_tick_speed::RandomTickSpeed;
 use crate::take_turn::take_turn;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks};
@@ -114,7 +113,6 @@ where
         app.init_resource::<GameRules>();
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
         builders.share::<BlockSimulationConfig>();
-        builders.share::<RandomTickSpeed>();
         builders.share::<Baked<BlockRules<B>>>();
         builders.share::<Baked<RandomTickTable>>();
         builders.share::<Baked<BlockDropRules<D>>>();
@@ -176,7 +174,6 @@ where
     fn build(&self, app: &mut App) {
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
-        app.init_resource::<RandomTickSpeed>();
         app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
         app.init_resource::<StepScratch>();
@@ -212,7 +209,7 @@ where
 #[derive(SystemParam)]
 struct RandomTicking<'w> {
     time: Res<'w, GameTime>,
-    speed: Res<'w, RandomTickSpeed>,
+    config: Res<'w, BlockSimulationConfig>,
     table: Res<'w, Baked<RandomTickTable>>,
     seed: Option<Res<'w, WorldSeed>>,
     tick_state: Option<Res<'w, TickState>>,
@@ -239,7 +236,7 @@ impl RandomTicking<'_> {
 
     fn speed(&self) -> u32 {
         if self.runs_normally() {
-            self.speed.0
+            self.config.random_tick_speed
         } else {
             0
         }

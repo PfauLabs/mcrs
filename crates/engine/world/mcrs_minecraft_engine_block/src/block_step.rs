@@ -58,8 +58,20 @@ impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BlockDropRules<D>(pub D);
 
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BlockSimulationConfig(pub KernelConfig);
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockSimulationConfig {
+    pub kernel: KernelConfig,
+    pub random_tick_speed: u32,
+}
+
+impl Default for BlockSimulationConfig {
+    fn default() -> Self {
+        Self {
+            kernel: KernelConfig::default(),
+            random_tick_speed: 3,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Moment {
@@ -131,7 +143,7 @@ impl<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> Kernel<'_, B> {
             scheduled: &mut self.scheduled,
             definitions: &self.definitions,
             rules: &self.rules,
-            config: self.config.0,
+            config: self.config.kernel,
         }
     }
 }
