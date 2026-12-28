@@ -6,7 +6,9 @@ use bevy_ecs::lifecycle::Add;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::any_match_filter;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::Commands;
@@ -40,6 +42,8 @@ use crate::navigate_mobs::decay_steering;
 use crate::navigate_mobs::navigate_mobs;
 use crate::path_order_request::check_path_orders;
 use crate::path_order_request::path_orders_observed;
+use crate::path_query::Unanswered;
+use crate::path_query::answer_path_queries;
 use crate::search_paths::search_paths;
 use crate::search_queue::SearchQueue;
 use crate::search_queue::searches_wait;
@@ -101,6 +105,9 @@ impl Plugin for MobNavigationPlugin {
                     .before(MobSet::Walk),
                 (
                     navigate_mobs.run_if(resource_exists::<GameTime>),
+                    answer_path_queries.run_if(
+                        resource_exists::<GameTime>.and_then(any_match_filter::<Unanswered>),
+                    ),
                     (
                         search_paths.run_if(searches_wait),
                         forget_shape_changes.run_if(shapes_changed),

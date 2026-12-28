@@ -34,8 +34,11 @@ impl Check {
         }
     }
 
-    pub const fn compiles_workspace(self) -> bool {
-        matches!(self, Check::Keys | Check::EcsLint | Check::Test)
+    pub const fn needs_lint_driver(self) -> bool {
+        matches!(
+            self,
+            Check::ExampleDependencies | Check::Keys | Check::EcsLint | Check::Test
+        )
     }
 }
 
@@ -43,6 +46,7 @@ impl Check {
 pub enum Trigger {
     Edit,
     Commit,
+    Quick,
     Push,
     Lint,
     Clippy,
@@ -52,9 +56,10 @@ pub enum Trigger {
 }
 
 impl Trigger {
-    pub const ALL: [Trigger; 8] = [
+    pub const ALL: [Trigger; 9] = [
         Trigger::Edit,
         Trigger::Commit,
+        Trigger::Quick,
         Trigger::Push,
         Trigger::Lint,
         Trigger::Clippy,
@@ -67,6 +72,7 @@ impl Trigger {
         match self {
             Trigger::Edit => "edit",
             Trigger::Commit => "commit",
+            Trigger::Quick => "quick",
             Trigger::Push => "push",
             Trigger::Lint => "lint",
             Trigger::Clippy => "clippy",
@@ -82,11 +88,14 @@ impl Trigger {
             Trigger::Commit => {
                 "before a commit: no comments outside examples, no registry identity written by hand, fixture parity, formatting"
             }
+            Trigger::Quick => {
+                "while you work: no comments outside examples, formatting of the changed files, the ECS lints of the changed crates without their dependents"
+            }
             Trigger::Push => {
                 "before a push: the commit checks and the ECS lints of the workspace; ci runs clippy and the tests"
             }
             Trigger::Lint => {
-                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the direct dependencies of each layer, the dependency policy of each example, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no unused dependency of a manifest, no more expectations of clippy and the ECS lints than on the base, and korsai must report exactly the findings of .korsai-baseline.json"
+                "in CI on every pull request and every push to main: first the checks that compile nothing (the commit checks over the whole branch, the crate map, the direct dependencies of each layer, no unused dependency of a manifest, the dependency policy of each example), then the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no more expectations of clippy and the ECS lints than on the base, and korsai must report exactly the findings of .korsai-baseline.json"
             }
             Trigger::Clippy => "in CI on every pull request and every push to main: clippy",
             Trigger::Test => {
@@ -99,7 +108,7 @@ impl Trigger {
 
     pub const fn is_local(self) -> bool {
         match self {
-            Trigger::Edit | Trigger::Commit | Trigger::Push => true,
+            Trigger::Edit | Trigger::Commit | Trigger::Quick | Trigger::Push => true,
             Trigger::Lint | Trigger::Clippy | Trigger::Test | Trigger::Full | Trigger::Gpu => false,
         }
     }
@@ -117,19 +126,20 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
     match trigger {
         Trigger::Edit => &[Fmt],
         Trigger::Commit => &[Comments, RegistryModel, Parity, Fmt],
+        Trigger::Quick => &[Comments, Fmt, EcsLint],
         Trigger::Push => &[Comments, RegistryModel, Parity, Fmt],
         Trigger::Lint => &[
             Comments,
             RegistryModel,
             Parity,
             Fmt,
-            Keys,
             CrateMap,
             LayerDependencies,
+            UnusedDependencies,
             ExampleDependencies,
+            Keys,
             EcsLint,
             Debt,
-            UnusedDependencies,
         ],
         Trigger::Clippy => &[Clippy],
         Trigger::Test | Trigger::Full | Trigger::Gpu => &[Test],

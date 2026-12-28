@@ -5,17 +5,38 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity_data_index::HEALTH;
 use mcrs_minecraft_protocol_serverbound::serverbound::{PlayerInputFlags, ServerboundPlayerInput};
-use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin};
+use mcrs_minecraft_server::{
+    VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin,
+};
 
 use crate::command::commands::load_stone_column;
-use crate::host_app::{self, PlayServer, replicated, sent_to};
+use crate::host_app::{self, PlayServer, own_decoded, replicated, sent_to};
 
 #[test]
 fn the_pose_of_a_player_follows_its_input_its_space_and_its_move_rules() {
     pose_net_003_a_shift_input_reaches_each_tracker_as_crouching_and_the_shift_flag();
     phy_box_006_a_crawling_player_with_free_space_above_stands_up_without_a_new_input();
     pose_move_rules_a_forced_pose_replaces_the_selected_pose();
+}
+
+#[test]
+fn a_player_is_told_its_health_only_when_the_server_holds_one() {
+    for damage in [false, true] {
+        let mut app = host_app::make_host_app();
+        if damage {
+            app.add_plugins(VanillaEntityAttributesPlugin);
+        }
+        let mut server = PlayServer::start(app, &[], 0);
+        load_stone_column(&mut server);
+        let (_, packets) = server.join(Uuid::from_u128(1), "Entrant");
+
+        let told = own_decoded::<ClientboundSetEntityData>(&packets)
+            .flat_map(|data| data.metadata.0)
+            .any(|entry| entry.index == HEALTH);
+        assert_eq!(told, damage, "with damage: {damage}");
+    }
 }
 
 fn pose_net_003_a_shift_input_reaches_each_tracker_as_crouching_and_the_shift_flag() {

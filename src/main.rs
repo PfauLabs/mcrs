@@ -39,12 +39,12 @@ use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardToke
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_server::VanillaMobsPlugins;
 use mcrs_minecraft_server_settings::{
     ForwardingProxies, LoginModeSetting, ReadModeSetting, ServerSettings, SettingOutcome,
 };
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_vanilla_mobs::{ChickenPlugin, CowPlugin, PigPlugin, SheepPlugin, WolfPlugin};
 use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
@@ -126,7 +126,7 @@ fn serve() -> AppExit {
             return AppExit::error();
         }
     };
-    let server = MinecraftServerPlugins {
+    let mut server = MinecraftServerPlugins {
         core: ServerCorePlugin {
             compute_threads: settings.compute_threads,
             ..MinecraftServerPlugins::default().core
@@ -143,13 +143,19 @@ fn serve() -> AppExit {
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),
-        mobs: settings.mob_ai.then_some(VanillaMobsPlugins),
         lighting: LightingPlugin,
         respawn: respawn(&settings),
         network,
     }
     .with_local_packs(settings.world.local_packs.iter().cloned())
     .build();
+    if !settings.mob_ai {
+        server = server.disable::<PigPlugin>();
+        server = server.disable::<CowPlugin>();
+        server = server.disable::<SheepPlugin>();
+        server = server.disable::<ChickenPlugin>();
+        server = server.disable::<WolfPlugin>();
+    }
     app.add_plugins((
         server,
         AccessPlugin {

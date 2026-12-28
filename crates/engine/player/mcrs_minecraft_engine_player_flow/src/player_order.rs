@@ -7,7 +7,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -214,8 +214,14 @@ pub fn swing(
     player: Entity,
     order: SwingOrder,
 ) -> Result<(), DimensionChangeError> {
-    if world.get::<PlayerSwing>(player).is_none() {
+    let entity = world
+        .get_entity(player)
+        .map_err(|_| DimensionChangeError::NoPlayer)?;
+    if !entity.contains::<Player>() {
         return Err(DimensionChangeError::NoPlayer);
+    }
+    if !entity.contains::<PlayerSwing>() {
+        return Err(DimensionChangeError::NoSwings);
     }
     world.trigger(SwingPlayer::new(
         player,

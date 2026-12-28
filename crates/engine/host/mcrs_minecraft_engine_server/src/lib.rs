@@ -1,9 +1,9 @@
 #![recursion_limit = "2048"]
 
 mod data_pack;
+mod dimension_assets_plugin;
 mod dimension_worlds_plugin;
 mod engine_plugin;
-mod require;
 pub mod runner;
 mod server_core_plugin;
 mod server_network_plugin;
@@ -13,6 +13,7 @@ mod world_folder;
 pub mod world_options;
 
 pub use data_pack::{DataPack, DataPackError};
+pub use dimension_assets_plugin::DimensionAssetsPlugin;
 pub use dimension_worlds_plugin::DimensionWorldsPlugin;
 pub use engine_plugin::EnginePlugin;
 pub use mcrs_minecraft_engine_connection::BoundAddress;

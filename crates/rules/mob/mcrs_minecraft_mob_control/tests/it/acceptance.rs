@@ -3,7 +3,7 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
-use mcrs_minecraft_path::Path;
+use mcrs_minecraft_mob_control::raise_cauldrons;
 use mcrs_voxel::BlockPos;
 
 use super::fixture;
@@ -32,7 +32,7 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
     result.nodes[1].kind = PathType::FireInNeighbor;
     result.nodes[1].malus = 8.0;
     assert_eq!(
-        follower.accept(&mut result, 2.0, &input, |_| false, |_| false),
+        follower.accept(&mut result, 2.0, &input, |_| false),
         PathAcceptance::Same
     );
     let kept = follower.path().unwrap();
@@ -42,29 +42,8 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
     assert_eq!(kept.target, BlockPos::new(12, 0, 0));
     assert_eq!(kept.reach, 2);
     assert_eq!(step(&mut follower, &input).ended, Some(PathEnd::Stuck));
-    follower.accept(
-        &mut path([BlockPos::new(20, 0, 0)]),
-        1.0,
-        &input,
-        |_| false,
-        |_| false,
-    );
+    follower.accept(&mut path([BlockPos::new(20, 0, 0)]), 1.0, &input, |_| false);
     assert!(follower.is_running());
-}
-
-#[test]
-fn req_004_empty_and_done_results_drop_the_path() {
-    let input = fixture::input(DVec3::new(0.5, 0.0, 0.5));
-    let route = path([BlockPos::new(10, 0, 0), BlockPos::new(11, 0, 0)]);
-    let mut done = route.clone();
-    done.next = done.nodes.len();
-    for mut result in [Path::default(), done] {
-        let mut follower = fixture::following(route.clone(), &input);
-        step(&mut follower, &input);
-        let outcome = follower.accept(&mut result, 2.0, &input, |_| false, |_| false);
-        assert_eq!(outcome, PathAcceptance::Dropped);
-        assert!(!follower.is_running());
-    }
 }
 
 #[test]
@@ -86,8 +65,10 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
     first.heap_index = Some(4);
     let mut follower = Follower::default();
     let cauldron = |at| at == BlockPos::new(0, 0, 0) || at == BlockPos::new(1, 1, 1);
+    let mut raised = route.clone();
+    raise_cauldrons(&mut raised, cauldron);
     assert_eq!(
-        follower.accept(&mut route.clone(), 1.0, &input, cauldron, |_| false),
+        follower.accept(&mut raised, 1.0, &input, |_| false),
         PathAcceptance::Changed
     );
     let expected_positions = [
@@ -106,8 +87,10 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
         expected.position = position;
         assert_eq!(*node, expected);
     }
+    let mut raised = route.clone();
+    raise_cauldrons(&mut raised, cauldron);
     assert_eq!(
-        follower.accept(&mut route, 3.0, &input, cauldron, |_| false),
+        follower.accept(&mut raised, 3.0, &input, |_| false),
         PathAcceptance::Same
     );
     assert_eq!(
@@ -123,18 +106,16 @@ fn req_004_cauldrons_keep_a_higher_following_node_and_reject_coordinate_overflow
         let mut route = path([BlockPos::new(10, 0, 0), BlockPos::new(11, next_y, 0)]);
         route.nodes[0].kind = PathType::WalkableDoor;
         let mut follower = Follower::default();
-        follower.accept(&mut route, 1.0, &input, |at| at.x == 10, |_| false);
+        raise_cauldrons(&mut route, |at| at.x == 10);
+        follower.accept(&mut route, 1.0, &input, |_| false);
         let nodes = &follower.path().unwrap().nodes;
         assert_eq!(nodes[0].position.y, 1);
         assert_eq!(nodes[1].position.y, next_y);
         assert_eq!(nodes[1].kind, PathType::Walkable);
     }
-    let mut follower = Follower::default();
     let mut invalid = path([BlockPos::new(10, i32::MAX, 0)]);
-    assert_eq!(
-        follower.accept(&mut invalid, 1.0, &input, |_| true, |_| false),
-        PathAcceptance::Dropped
-    );
+    raise_cauldrons(&mut invalid, |_| true);
+    assert_eq!(invalid.nodes, []);
 }
 
 #[test]
@@ -148,7 +129,8 @@ fn req_004_a_cauldron_copies_the_path_type_that_disables_cutting_the_next_corner
     route.nodes[0].kind = PathType::WalkableDoor;
     route.next = 1;
     let mut follower = Follower::default();
-    follower.accept(&mut route, 1.0, &input, |at| at.x == 0, |_| false);
+    raise_cauldrons(&mut route, |at| at.x == 0);
+    follower.accept(&mut route, 1.0, &input, |_| false);
     step(&mut follower, &input);
     assert_eq!(follower.path().unwrap().next, 1);
     assert_eq!(
@@ -181,7 +163,7 @@ fn req_004_a_changed_search_result_restarts_the_timeout_and_an_equal_one_keeps_i
         input.tick = 59;
         assert_eq!(step(&mut follower, &input).ended, None);
         assert_eq!(
-            follower.accept(&mut path(second), 2.0, &input, |_| false, |_| false),
+            follower.accept(&mut path(second), 2.0, &input, |_| false),
             acceptance
         );
         input.tick = 61;

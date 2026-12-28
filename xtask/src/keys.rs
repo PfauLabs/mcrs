@@ -95,6 +95,21 @@ fn failure(condition: &str, lines: &[String], fix: &str) -> String {
     text.join("\n")
 }
 
+pub(crate) fn require_clean(repo: &Path, changed: &[String]) -> Result<(), String> {
+    if !regenerates(changed) {
+        return Ok(());
+    }
+    let before = dirty(repo)?;
+    if before.is_empty() {
+        return Ok(());
+    }
+    Err(failure(
+        "the worktree differs from the commit, and the generator would overwrite or delete these files:",
+        &before,
+        "commit or stash them, then run the check again",
+    ))
+}
+
 pub(crate) fn check(
     repo: &Path,
     head: &Head,
@@ -112,14 +127,7 @@ pub(crate) fn check(
             "only cargo run -p mcrs_minecraft_keys_generator writes the src/*_keys.rs files of a crate and the src directories of mcrs_minecraft_keys and mcrs_minecraft_registry_catalog; rename hand-written files or move them out",
         ));
     }
-    let before = dirty(repo)?;
-    if !before.is_empty() {
-        return Err(failure(
-            "the worktree differs from the commit, and the generator would overwrite or delete these files:",
-            &before,
-            "commit or stash them, then run the check again",
-        ));
-    }
+    require_clean(repo, changed)?;
     if !generate()? {
         return Err("the key generator failed; fix the errors above".to_owned());
     }

@@ -21,6 +21,7 @@ use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_chat::JoinAnnouncerPlugin;
+use mcrs_minecraft_vanilla_mobs::{ChickenPlugin, CowPlugin, PigPlugin, SheepPlugin, WolfPlugin};
 use mcrs_minecraft_vanilla_respawn::SpawnResidency;
 
 use crate::logging::{self, Spans};
@@ -109,12 +110,16 @@ fn build(args: &ServerArgs) -> App {
         per_ip: None,
         join_rate: None,
     };
-    if !setup.mob_ai {
-        plugins.mobs = None;
-    }
     let mut group = plugins.build();
     if !setup.join_messages {
         group = group.disable::<JoinAnnouncerPlugin>();
+    }
+    if !setup.mob_ai {
+        group = group.disable::<PigPlugin>();
+        group = group.disable::<CowPlugin>();
+        group = group.disable::<SheepPlugin>();
+        group = group.disable::<ChickenPlugin>();
+        group = group.disable::<WolfPlugin>();
     }
     let mut app = App::new();
     app.add_plugins(group);

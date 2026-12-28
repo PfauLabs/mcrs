@@ -574,9 +574,12 @@ These details follow:
 - `FallingBlockPlugin` is a host plugin and owns both halves. Its dimension half is private.
 - `BlockTablesPlugin` is the only way to select the block rules. It inserts the closed
   `DimensionBlockRules` in `build`. That resource states the selection, and the baked tables state
-  the result of the bake.
-- `DimCellsPlugin` takes the inert rules in `cleanup` when no plugin selected rules.
-- The host refuses to open a dimension without baked block tables (`DimSpawnError::NoBlockRules`).
+  the result of the bake. When a host adds more than one, the last one selects the rules.
+- A dimension without selected rules opens without a block simulation. Section 9 of
+  [RFD 84](0084-memory-of-idle-players.md) decides this. **Superseded**: `DimCellsPlugin` took the
+  inert rules in `cleanup` when no plugin selected rules.
+- When a plugin selected rules, the host refuses to open a dimension without the baked tables
+  (`DimSpawnError::NoBlockRules`).
 - The tables do not change after `finish`.
 
 A reload of the data pack while the server runs must close the dimensions, bake again explicitly

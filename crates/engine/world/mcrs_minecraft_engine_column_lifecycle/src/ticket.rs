@@ -7,7 +7,7 @@ use crate::load_centres::{LoadCentres, collect_load_centres, load_centres_stale}
 use crate::pending_spawn::PendingSpawn;
 use crate::simulation::{
     SimulationDistance, raise_simulation_ticket, release_simulation_ticket,
-    simulation_tickets_stale, track_held_simulation_areas, track_simulation_tickets,
+    track_held_simulation_areas,
 };
 use crate::trace::{self, ColumnStage, ColumnTraceLog};
 use bevy_app::{App, FixedUpdate, Plugin, PostUpdate};
@@ -65,11 +65,7 @@ impl Plugin for TicketPlugin {
         app.add_systems(
             FixedUpdate,
             (
-                (
-                    track_simulation_tickets.run_if(simulation_tickets_stale),
-                    track_held_simulation_areas,
-                )
-                    .chain()
+                track_held_simulation_areas
                     .in_set(ChunkSpawnSet)
                     .before(SectionEntitySet),
                 (

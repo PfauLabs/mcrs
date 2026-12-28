@@ -26,6 +26,7 @@ mcrs_minecraft_vanilla_command_set = { workspace = true, optional = true }
 mcrs_minecraft_vanilla_server_state.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_block.workspace = true
+mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
@@ -112,6 +113,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_vanilla_mob_goals.workspace = true
 mcrs_minecraft_item_shape.workspace = true
@@ -185,7 +187,6 @@ mcrs_minecraft_engine_cells = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_block = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_columns.workspace = true
-mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
@@ -289,6 +290,10 @@ worldgen = [
     "dep:mcrs_minecraft_worldgen_builtin",
 ]
 telemetry-tracy = ["mcrs_minecraft_engine_server/telemetry-tracy", "mcrs_minecraft_vanilla_worldgen?/telemetry-tracy"]
+
+[[example]]
+name = "lobby"
+required-features = ["gameplay", "worldgen"]
 
 [[bench]]
 name = "bot_load"
