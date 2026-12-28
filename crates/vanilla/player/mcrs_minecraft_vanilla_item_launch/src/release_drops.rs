@@ -35,14 +35,16 @@ where
         world.trigger_ref(&mut event);
         world.flush();
         let stacks = held(&mut event);
-        stacks.retain(|stack| Placement::of(world, stack) == Some(Placement::Nowhere));
         for stack in stacks.removed() {
             if Placement::of(world, stack) == Some(Placement::Nowhere) {
                 world.despawn(stack);
             }
         }
         for &stack in &*stacks {
-            world.commands().entity(stack).launch(launch);
+            if Placement::of(world, stack) == Some(Placement::Nowhere) {
+                world.commands().entity(stack).launch(launch);
+                world.flush();
+            }
         }
     }
 }
