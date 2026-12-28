@@ -420,7 +420,8 @@ accepts the loss of its order. A plugin that must drive the mob for longer uses 
 
 **GOAL-PLG-007** (`design`, semantic, confidence: medium, fidelity: exact). A plugin can remove one goal of
 the mind for one mob, by its goal name. The panic, the stroll, the look at a player and the look around have
-public goal names. The removal acts in the next full evaluation of the mob:
+public goal names. The target goals of the wolf also have public goal names. The removal acts in the
+next full evaluation of the mob:
 
 - When the goal runs, it stops in step 1 of GOAL-FRM-002 and does its stop action.
 - The goal is not examined.

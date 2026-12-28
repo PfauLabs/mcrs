@@ -12,7 +12,6 @@ use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
@@ -47,7 +46,7 @@ pub(crate) fn step_items(
             Ref<Age>,
             &StepOutcome,
         ),
-        (With<MotionId>, With<Contacts>),
+        With<MotionId>,
     >,
     dimension: Option<Single<&DimensionTypeConfig, With<Dimension>>>,
     mut stepped: ResMut<Stepped>,

@@ -6,8 +6,11 @@ use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::TargetGoalKind;
+use mcrs_minecraft_mob_view::TargetIntent;
 
 use crate::alert_mobs::TargetAlert;
+use crate::anger_mobs::UniversalAngerSpread;
 
 pub(crate) type OrderedRequest = (EntityUuid, usize, AttackTargetRequest);
 
@@ -15,24 +18,35 @@ pub(crate) type OrderedRequest = (EntityUuid, usize, AttackTargetRequest);
 pub(crate) struct TargetOutbox {
     requests: Vec<OrderedRequest>,
     alerts: Vec<TargetAlert>,
+    spreads: Vec<UniversalAngerSpread>,
 }
 
 impl TargetOutbox {
     pub(crate) fn post(&mut self, mob: Entity, key: EntityUuid, intents: &Intents) {
         if let Some(intent) = intents.target {
-            self.request(mob, key, intent.target());
+            self.request(mob, key, intent);
         }
         if let Some(alert) = intents.alert {
-            self.alerts.push(TargetAlert { mob, alert });
+            self.alerts.push(TargetAlert {
+                mob,
+                attacker: alert.attacker,
+                range: alert.range,
+            });
+        }
+        if let Some(intent) = intents.universal_anger {
+            self.spreads.push(UniversalAngerSpread { mob, intent });
         }
     }
 
-    fn request(&mut self, mob: Entity, key: EntityUuid, target: Option<EntityUuid>) {
+    fn request(&mut self, mob: Entity, key: EntityUuid, intent: TargetIntent) {
         let request = AttackTargetRequest {
             mob,
-            target,
+            target: intent.target,
             expected: ExpectedTarget::Any,
-            cause: TargetCause::Goal,
+            cause: match intent.goal {
+                TargetGoalKind::HurtBy => TargetCause::HurtBy,
+                TargetGoalKind::Nearest => TargetCause::Nearest,
+            },
         };
         self.requests.push((key, self.requests.len(), request));
     }
@@ -41,9 +55,11 @@ impl TargetOutbox {
         &mut self,
         requests: &mut Vec<OrderedRequest>,
         alerts: &mut MessageWriter<TargetAlert>,
+        spreads: &mut MessageWriter<UniversalAngerSpread>,
     ) {
         requests.append(&mut self.requests);
         alerts.write_batch(self.alerts.drain(..));
+        spreads.write_batch(self.spreads.drain(..));
     }
 }
 

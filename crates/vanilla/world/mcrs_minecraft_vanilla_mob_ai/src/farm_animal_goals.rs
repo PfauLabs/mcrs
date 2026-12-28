@@ -16,27 +16,17 @@ use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::Progress;
 
 use crate::goal_names;
+use crate::idle_goals::IDLE_RULES;
 use crate::idle_goals::IdleGoal;
 use crate::idle_goals::IdleGoals;
 use crate::panic;
-use crate::stroll::IDLE_RESET_RANGE;
 use crate::stroll::walk_to;
 
 const PIG_GOALS: [KeyedGoal; 4] = [
     KeyedGoal::new(goal_names::PANIC, GoalList::Action, 1, ControlFlags::MOVE),
-    KeyedGoal::new(goal_names::STROLL, GoalList::Action, 6, ControlFlags::MOVE),
-    KeyedGoal::new(
-        goal_names::LOOK_AT_PLAYER,
-        GoalList::Action,
-        7,
-        ControlFlags::LOOK,
-    ),
-    KeyedGoal::new(
-        goal_names::LOOK_AROUND,
-        GoalList::Action,
-        8,
-        ControlFlags::MOVE.union(ControlFlags::LOOK),
-    ),
+    IdleGoal::Stroll.keyed(6),
+    IdleGoal::LookAtPlayer.keyed(7),
+    IdleGoal::LookAround.keyed(8),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -80,9 +70,7 @@ impl FarmAnimalGoals {
 
 impl MobAi for FarmAnimalGoals {
     fn rules(&self) -> &'static AiRules {
-        &AiRules {
-            idle_reset_range: IDLE_RESET_RANGE,
-        }
+        &IDLE_RULES
     }
 
     fn goals(&self) -> &'static [KeyedGoal] {
@@ -136,10 +124,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for PigTurn<'_, '_, '_
                 .flatten();
             return self.destination.is_some();
         }
-        idle_goal(goal).is_some_and(|idle| {
-            self.idle
-                .can_start(idle, turn, LOOK_RANGE, &mut self.destination)
-        })
+        idle_goal(goal).is_some_and(|idle| self.idle.can_start(idle, turn, LOOK_RANGE))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
@@ -157,8 +142,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for PigTurn<'_, '_, '_
                 walk_to(self.intents, destination, self.animal.panic_speed());
             }
         } else if let Some(idle) = idle_goal(goal) {
-            self.idle
-                .start(idle, turn, &mut self.destination, self.intents);
+            self.idle.start(idle, turn, self.intents);
         }
     }
 
