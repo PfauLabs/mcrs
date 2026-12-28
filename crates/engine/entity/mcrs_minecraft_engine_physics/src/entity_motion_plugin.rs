@@ -26,7 +26,9 @@ use mcrs_minecraft_engine_entity_motion::BlockSource;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::ServerMotionPlugin;
 use mcrs_minecraft_engine_entity_motion::wake_near_changed_blocks;
-use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_engine_section::{
+    ChunkSpawnSet, SectionMembershipSet, SectionStageChanged, WorldView,
+};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
@@ -41,11 +43,20 @@ impl Plugin for EntityMotionPlugin {
         app.init_resource::<GameRules>();
         app.init_resource::<BirthClock>();
         app.add_message::<BlockPlaced>();
+        app.add_message::<SectionStageChanged>();
         app.add_systems(
             FixedUpdate,
             wake_near_changed_blocks::<BlockPlaced>
                 .run_if(on_message::<BlockPlaced>)
                 .in_set(TickSet::DomainInput),
+        );
+        app.add_systems(
+            FixedUpdate,
+            wake_near_changed_blocks::<SectionStageChanged>
+                .run_if(on_message::<SectionStageChanged>)
+                .after(SectionMembershipSet::AfterStages)
+                .before(ChunkSpawnSet)
+                .in_set(TickSet::Project),
         );
         app.add_plugins(ServerMotionPlugin::<ServerBlocks<'static, 'static>>::default());
         app.add_systems(
