@@ -1099,7 +1099,7 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
     use mcrs_minecraft_engine_mob_ai::MobAiState;
     use mcrs_minecraft_goals::MobGoals;
     use mcrs_minecraft_mob_view::{DamageCause, DamageRecord};
-    use mcrs_minecraft_vanilla_mob_ai::PANIC;
+    use mcrs_minecraft_vanilla_mob_goals::PANIC;
 
     let Arena {
         mut server,

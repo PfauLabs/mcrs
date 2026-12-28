@@ -17,15 +17,13 @@ const PANIC_SEARCH_RANGE: SearchRange = SearchRange::new(5, 4);
 const WATER_REACH: i32 = 5;
 
 #[must_use]
-pub(crate) fn panic_record_fresh(view: &MobView, tick: u64) -> bool {
+pub fn panic_record_fresh(view: &MobView, tick: u64) -> bool {
     view.damage.is_some_and(|record| {
         record.cause == DamageCause::Panic && tick.saturating_sub(record.tick) <= PANIC_FRESH_TICKS
     })
 }
 
-pub(crate) fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(
-    turn: &Turn<'_, W, P>,
-) -> Option<DVec3> {
+pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
     let view = turn.view;
     let block = BlockPos::from(view.position);
     if view.flags.contains(MobFlags::ON_FIRE)

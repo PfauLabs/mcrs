@@ -12,17 +12,15 @@ use mcrs_minecraft_engine_server::{DimensionAssetsPlugin, WorldFolder, run_serve
 use mcrs_minecraft_server::{
     MinecraftServerPlugins, VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaDeathDropsPlugin,
     VanillaDeathMessagesPlugin, VanillaEntityPhysicsPlugin, VanillaEnvironmentDamagePlugin,
-    VanillaFallingBlockPlugin, VanillaItemEntityPlugin, VanillaMobLootPlugin,
+    VanillaFallingBlockPlugin, VanillaItemEntityPlugin, VanillaMobLootPlugin, VanillaMobsPlugins,
     VanillaPlayerAttackPlugin, VanillaSwingPlugin,
 };
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_worldgen::{StructuresPlugin, WorldGenPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 
 fn lobby(server: MinecraftServerPlugins) -> PluginGroupBuilder {
-    server
-        .build()
+    VanillaMobsPlugins::disable_in(server.build())
         // The map is finished: a column that the world folder does not have is air.
         .disable::<WorldGenPlugin>()
         .disable::<StructuresPlugin>()
@@ -37,7 +35,6 @@ fn lobby(server: MinecraftServerPlugins) -> PluginGroupBuilder {
         .disable::<VanillaBlockPlacePlugin>()
         .disable::<VanillaFallingBlockPlugin>()
         // Nothing but a player moves. With these plugins the motion pass goes too.
-        .disable::<VanillaMobAiPlugin>()
         .disable::<VanillaMobLootPlugin>()
         .disable::<VanillaEntityPhysicsPlugin>()
         // This plugin also holds the inventory of a player.

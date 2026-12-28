@@ -19,7 +19,7 @@ const STROLL_IDLE_LIMIT: u32 = 100;
 
 pub(crate) const STROLL_SPEED: f32 = 1.0;
 
-pub(crate) fn walk_to(intents: &mut Intents, destination: impl Into<BlockPos>, speed: f32) {
+pub fn walk_to(intents: &mut Intents, destination: impl Into<BlockPos>, speed: f32) {
     let mut order = PathOrder::to(PathTarget::Block(destination.into()));
     order.speed_modifier = speed;
     intents.path = Some(PathIntent::Go(order));

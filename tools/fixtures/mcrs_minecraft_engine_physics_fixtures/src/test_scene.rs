@@ -29,15 +29,13 @@ use mcrs_minecraft_engine_entity_motion::{
     BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_entity,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
 
 use crate::moving_entity::{moving_state, rest_of};
-use crate::still_ai::still_ai;
+use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_section::{
@@ -565,7 +563,7 @@ impl TestScene {
 
     fn add_still_ai(&mut self) {
         self.app
-            .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
+            .add_plugins(StillAiPlugin)
             .insert_resource(WorldSeed(0))
             .insert_resource(GameTime(0))
             .add_systems(

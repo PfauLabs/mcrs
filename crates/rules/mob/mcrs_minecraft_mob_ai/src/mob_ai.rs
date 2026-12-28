@@ -1,8 +1,10 @@
 use crate::{AngerDuration, Candidate, CombatFacts, GoalWorld, PlayerRows, TargetCandidates};
 use alloc::vec::Vec;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_goals::{KeyedGoal, KeyedRandom, MobGoals, Part};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_resource::TagKey;
 
 #[derive(Debug, Default)]
 pub struct AiScratch {
@@ -10,6 +12,8 @@ pub struct AiScratch {
 }
 
 pub trait MobAi {
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>>;
+
     fn rules(&self) -> &'static AiRules;
 
     fn goals(&self) -> &'static [KeyedGoal] {

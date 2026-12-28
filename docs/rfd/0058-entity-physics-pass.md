@@ -224,12 +224,12 @@ temporal fact. A command is truth with one source.
 | `Navigation` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order` and `MobSet::Override`; the result: `navigate_mobs` and `search_paths` | truth; the order is a command |
 | `PathWalk` | `mcrs_minecraft_mob_control` | `navigate_mobs` and `search_paths` | truth |
 | `MobControl` | `mcrs_minecraft_mob_control` | the mind in `think_mobs<A>`; `navigate_mobs` and `search_paths` | truth |
-| `MalusTable` | `mcrs_minecraft_pathfind` | the plugin that knows the type of the mob, or the plugin that drives the mob | truth |
+| `MalusTable` | `mcrs_minecraft_pathfind` | the plugin of the mob type, or the plugin that drives the mob | truth |
 | `LocalInput` | `mcrs_minecraft_player_motion_state` | the tick system of the input plugin of the client, or of a bot | command |
 | `MoveRules` | same | one system of the host | command |
 | `OrbTarget` | `mcrs_minecraft_engine_entity_motion` | the receive systems of the client | command |
 | `MotionHold` | `mcrs_minecraft_engine_entity_motion_state` | a plugin that holds a body; no system of the server inserts it | command |
-| `MobAiState<A>` | `mcrs_minecraft_engine_mob_ai` | `set_mind` and `clear_mind` on the commands of the mob, else the observer of `MobAiPlugin<A>`; `think_mobs<A>` | truth of the mind |
+| `MobAiState<A>` | `mcrs_minecraft_engine_mob_ai` | `set_mind` and `clear_mind` on the commands of the mob, else the default mind from the `KindMindPlugin` of the mob type; `think_mobs<A>` | truth of the mind |
 | `AiMemory` | same, private | `think_mobs<A>` | truth of the mind |
 | `PreviousPosition` | `mcrs_minecraft_client_local_player` | the capture system, after the apply systems | materialized, until one position |
 
@@ -673,12 +673,32 @@ A host changes the motion through the data of the game, not through a parallel m
 |---|---|
 | speed, step height, gravity, scale, jump strength | an `AttributeEdit` |
 | the move of a mob | an order: `go` and `stop` of its `Navigation`, from a system in `MobSet::Order` or from a mind |
-| the mind of one mob | `set_mind` and `clear_mind` on its commands; they win over the mind of its type |
+| the mind of one mob | `set_mind` and `clear_mind` on its commands; they win over the default mind of its type |
+| the mind and the path costs of a mob type | a `KindMindPlugin` for the kind marker. For a kind without one, `set_default_mind` from an own observer. For a vanilla mob, disable its plugin or use `set_mind` |
 | a position | a teleport request or an insert of `Transform`. The body request is superseded |
 | a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a rotation | a write of the component |
 | a teleport of an entity that is not a player | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it or changes its destination `to` |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |
+
+Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`. A plugin adds one
+`KindMindPlugin<K, A>` to the server app: the kind marker `K`, the mind and the path costs.
+`KindMindPlugin` is a host plugin. It adds to each dimension world a private half, which adds
+`MobAiPlugin<A>`. A second `MobAiPlugin<A>` in one world does nothing. `MobAiPlugin<A>` runs the
+mind type `A` and does not know an entity type. The order of the first additions is the order of
+the think systems. A mob gets the mind when it gets its kind, and the path costs when it gets its
+`Navigation`, if it has no table then. Thus a table that a plugin gives the mob when it appears
+wins. Each mind type states its panic causes in `MobAi::PANIC_CAUSES`, so two kinds with one mind
+type cannot disagree. The group `VanillaMobsPlugins` is in `mcrs_minecraft_server`, which owns
+the composition of the server. Another server adds the mob plugins that it wants. The goals are
+in `mcrs_minecraft_vanilla_mob_goals`, which needs no Bevy, so a plugin with its own mob uses them
+without the vanilla mobs.
+
+This replaces the claim order between the AI plugins of one type. The name of a
+`KindMindPlugin` depends only on its kind, so the app panics on a second one. An own observer
+that calls `set_default_mind` is for a kind without a `KindMindPlugin`: the order of two default
+minds for one kind is not defined. To give a vanilla mob another mind, disable its plugin and add
+a `KindMindPlugin`. `set_mind` always wins over a default mind.
 
 `MoveRules` holds a speed factor from 0 to 1, a sprint rule and a jump rule (free, forced or
 blocked), and an optional pose. The default is the game. It is a field of the input of the

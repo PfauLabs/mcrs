@@ -1,4 +1,9 @@
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_resource::TagKey;
 use mcrs_minecraft_resource_id::Id;
 use std::hash::DefaultHasher;
 use std::hash::Hash;
@@ -23,6 +28,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
+use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
@@ -35,7 +41,6 @@ use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -59,9 +64,10 @@ use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::FarmAnimalGoals;
-use mcrs_minecraft_vanilla_mob_ai::PANIC;
+use mcrs_minecraft_vanilla_mob_goals::PANIC;
+use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
 
+use crate::pig_mind::default_for_kind;
 use crate::pig_mind::pig_mind;
 
 const PIGS: u32 = 2000;
@@ -69,7 +75,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 15_351_253_996_305_956_604;
+const SHORT_GOLDEN: u64 = 5_038_829_861_099_576_154;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -88,6 +94,8 @@ struct Watched {
 }
 
 impl MobAi for Watched {
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
+
     fn rules(&self) -> &'static AiRules {
         self.goals.rules()
     }
@@ -119,11 +127,11 @@ impl MobAi for Watched {
     }
 }
 
-fn watched(entity_type: EntityType) -> Option<Watched> {
-    pig_mind(entity_type).map(|goals| Watched {
-        goals,
+fn watched() -> Watched {
+    Watched {
+        goals: pig_mind(),
         seen: Vec::new(),
-    })
+    }
 }
 
 fn seen(scene: &TestScene, pig: Entity) -> Vec<Seen> {
@@ -163,14 +171,12 @@ impl Run {
         Self::starting_at(order, 1, pig_mind)
     }
 
-    fn starting_at<A>(order: &[u32], game_time: i64, ai_for: fn(EntityType) -> Option<A>) -> Self
+    fn starting_at<A>(order: &[u32], game_time: i64, mind: fn() -> A) -> Self
     where
         A: MobAi + Send + Sync + 'static,
     {
         let mut scene = TestScene::new(HALF_TILES, 0, 0, 1);
-        scene
-            .app
-            .add_plugins(MobAiPlugin::new(ai_for, PANIC_CAUSES));
+        default_for_kind(&mut scene.app, EntityType::Pig, mind);
         let world = scene.app.world_mut();
         world.insert_resource(AiPanicCauses::<A>::new([CACTUS]));
         world.insert_resource(WorldSeed(42));
@@ -353,6 +359,8 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
 struct SecondAi(FarmAnimalGoals);
 
 impl MobAi for SecondAi {
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
+
     fn rules(&self) -> &'static AiRules {
         self.0.rules()
     }
@@ -375,8 +383,11 @@ impl MobAi for SecondAi {
     }
 }
 
-fn second_ai(entity_type: EntityType) -> Option<SecondAi> {
-    pig_mind(entity_type).map(SecondAi)
+fn give_both_default_minds(add: On<Add<Mob>>, mut commands: Commands) {
+    commands
+        .entity(add.event().entity)
+        .set_default_mind(watched())
+        .set_default_mind(SecondAi(pig_mind()));
 }
 
 fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
@@ -403,13 +414,14 @@ fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
 }
 
 #[test]
-fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
+fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_default_mind() {
     use_threads(1);
     let mut scene = TestScene::new(1, 0, 0, 1);
     scene
         .app
-        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::<Watched>::default())
+        .add_plugins(MobAiPlugin::<SecondAi>::default())
+        .add_observer(give_both_default_minds)
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
@@ -423,12 +435,12 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             .world()
             .entity(pig)
             .contains::<MobAiState<SecondAi>>(),
-        "the second plugin leaves the pig alone"
+        "the second default mind leaves the pig alone"
     );
     let ticks: Vec<u64> = seen(&scene, pig).iter().map(|seen| seen.tick).collect();
     assert!(
         ticks.first() == Some(&1) && ticks.last() >= Some(&4),
-        "the first plugin admits the pig and its think system runs in each tick: {ticks:?}"
+        "the first default mind holds and its think system runs in each tick: {ticks:?}"
     );
 }
 
@@ -436,10 +448,8 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
 fn a_host_without_a_world_seed_still_thinks() {
     use_threads(1);
     let mut scene = TestScene::new(1, 0, 0, 1);
-    scene
-        .app
-        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
-        .insert_resource(GameTime(1));
+    default_for_kind(&mut scene.app, EntityType::Pig, watched);
+    scene.app.insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, false);
     for tick in 1..=3 {
         scene.app.world_mut().insert_resource(GameTime(tick));
@@ -453,9 +463,9 @@ fn a_host_without_a_world_seed_still_thinks() {
 fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
     use_threads(1);
     let mut scene = TestScene::new(1, 0, 0, 1);
+    default_for_kind(&mut scene.app, EntityType::Pig, watched);
     scene
         .app
-        .add_plugins(MobAiPlugin::new(watched, PANIC_CAUSES))
         .insert_resource(WorldSeed(42))
         .insert_resource(GameTime(1));
     let pig = one_pig(&mut scene, true);

@@ -4368,7 +4368,6 @@ dependencies = [
  "mcrs_minecraft_server_settings",
  "mcrs_minecraft_vanilla_access",
  "mcrs_minecraft_vanilla_light",
- "mcrs_minecraft_vanilla_mob_ai",
  "mcrs_minecraft_vanilla_respawn",
  "mcrs_minecraft_vanilla_worldgen",
  "mcrs_minecraft_vanilla_worldgen_noise",
@@ -10223,7 +10222,6 @@ dependencies = [
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_server",
  "mcrs_minecraft_vanilla_chat",
- "mcrs_minecraft_vanilla_mob_ai",
  "mcrs_minecraft_vanilla_respawn",
  "mcrs_test_alloc",
  "rustc-hash 2.1.1",
@@ -10586,11 +10584,13 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
+ "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
+ "mcrs_minecraft_resource",
  "mcrs_voxel",
 ]
 
@@ -10951,14 +10951,16 @@ dependencies = [
  "mcrs_minecraft_engine_mob_navigation",
  "mcrs_minecraft_engine_server",
  "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_resource",
  "mcrs_minecraft_server",
- "mcrs_minecraft_vanilla_mob_ai",
+ "mcrs_minecraft_vanilla_mob_goals",
  "mcrs_voxel",
  "tokio",
 ]
@@ -12521,8 +12523,9 @@ dependencies = [
  "mcrs_minecraft_vanilla_item_entity",
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_minecraft_vanilla_light",
- "mcrs_minecraft_vanilla_mob_ai",
+ "mcrs_minecraft_vanilla_mob_goals",
  "mcrs_minecraft_vanilla_mob_loot",
+ "mcrs_minecraft_vanilla_mobs",
  "mcrs_minecraft_vanilla_player_attack",
  "mcrs_minecraft_vanilla_respawn",
  "mcrs_minecraft_vanilla_server_state",
@@ -13458,7 +13461,50 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_vanilla_mob_ai"
+name = "mcrs_minecraft_vanilla_mob_goals"
+version = "0.6.0"
+dependencies = [
+ "glam",
+ "libm",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_goals",
+ "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_view",
+ "mcrs_voxel",
+]
+
+[[package]]
+name = "mcrs_minecraft_vanilla_mob_loot"
+version = "0.6.0"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "glam",
+ "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_damage",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_engine_loot",
+ "mcrs_minecraft_engine_mob",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_game_rule_key",
+ "mcrs_minecraft_item_entity",
+ "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_loot",
+ "mcrs_minecraft_loot_condition",
+ "mcrs_minecraft_loot_table",
+ "mcrs_minecraft_predicate",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_resource_id",
+ "mcrs_minecraft_vanilla_item_launch",
+ "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_vanilla_mobs"
 version = "0.6.0"
 dependencies = [
  "bevy_app",
@@ -13494,6 +13540,7 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_goals",
@@ -13510,39 +13557,11 @@ dependencies = [
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_random",
  "mcrs_minecraft_replication",
- "mcrs_minecraft_resource_id",
- "mcrs_minecraft_wire",
- "mcrs_voxel",
-]
-
-[[package]]
-name = "mcrs_minecraft_vanilla_mob_loot"
-version = "0.6.0"
-dependencies = [
- "bevy_app",
- "bevy_ecs",
- "glam",
- "mcrs_minecraft_damage",
- "mcrs_minecraft_engine_damage",
- "mcrs_minecraft_engine_dimension",
- "mcrs_minecraft_engine_entity",
- "mcrs_minecraft_engine_item",
- "mcrs_minecraft_engine_loot",
- "mcrs_minecraft_engine_mob",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_game_rule_key",
- "mcrs_minecraft_item_entity",
- "mcrs_minecraft_item_stack",
- "mcrs_minecraft_loot",
- "mcrs_minecraft_loot_condition",
- "mcrs_minecraft_loot_table",
- "mcrs_minecraft_predicate",
- "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
- "mcrs_minecraft_vanilla_item_launch",
- "tracing",
+ "mcrs_minecraft_vanilla_mob_goals",
+ "mcrs_minecraft_wire",
+ "mcrs_voxel",
 ]
 
 [[package]]
