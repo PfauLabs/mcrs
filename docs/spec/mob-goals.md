@@ -216,6 +216,9 @@ These subjects are out of scope:
 - The item component `mob_visibility` (GOAL-QRY-002).
 - The packets `entity_event`, `level_event`, `rotate_head`, `move_entity_rot` and
   `move_entity_pos_rot` (`assets/mcrs/reports/packets.json`).
+- `tools/vanilla-server/experiments/mob-without-ai/recording.json`: mobs of a vanilla server that
+  lose their AI and get it back (GOAL-FRM-013 to GOAL-FRM-015). The cases are `resume`, `corridor`
+  and `born_without_ai`.
 
 ## 1. The goal framework
 
@@ -326,6 +329,87 @@ evaluation. An AI step in the second tick is a full evaluation only when the net
 **GOAL-FRM-011** (`source_suggested`, semantic, confidence: high, fidelity: exact). The active
 state of some goals is a property that other mobs read. A mob is in panic while its panic goal
 runs. The breed goal of another animal reads it (GOAL-BRD-001), as AIT-LAG-001 states.
+
+**GOAL-FRM-013** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). A mob can lose its AI and get it back while it lives, when `NoAI` changes. Neither change
+does a stop action or a start action, and neither change releases a flag. An active goal continues;
+it does not start again.
+
+- A timer that counts goal ticks or evaluation units keeps its value (GOAL-FRM-009).
+- A time that a rule states as game time, or as a tick count of the mob, continues.
+- Other mobs still read the state of an active goal, for example "in panic" (GOAL-FRM-011).
+- An entity data value that a stop action clears stays, for example the aggressive bit
+  (TRK-DATA-010).
+
+The first AI step after the return is a normal AI step for its tick count (AIT-VAN-002). In a full
+evaluation, a goal whose continue condition is false stops then, with its stop action. In another
+tick, each active per-tick goal ticks, also when its continue condition became false. BRAIN-VAN-005
+states the pause of a brain.
+
+Experiment: hit 8 pigs with `damage` of the type `lava`, and add `NoAI:1b` while they run in panic.
+Remove `NoAI` after 50 ticks. No pig moves while it has no AI. In the first tick after the return,
+7 pigs walk faster than in a stroll, although their hit is too old for a new panic. The eighth pig
+has no forward input in that tick. Of 8 pigs with AI that take the same hit, 7 do not walk at the
+panic speed after these 50 ticks. One pig walks at that speed for 2 more ticks.
+
+These parts come from the reference alone: the flags, the timers, the read by other mobs and the
+first AI step.
+
+**GOAL-FRM-014** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). The loss and the return of the AI clear no part of the guidance state.
+
+The path, its next node, its speed modifier and the order of the mob stay. The follower does not
+run, so the mob does not walk. After the return, the follower continues the same path from the same
+next node (PATH-FOL-001), with these timers:
+
+- The stuck check (PATH-FOL-003) and the order window (PATH-ORD-007) count follower ticks. The time
+  without AI does not count.
+- The timeout check (PATH-FOL-004) uses the game time. When the next node is still the node of the
+  last check, the first follower tick adds the whole time without AI. When the timer is then more
+  than 3 times the limit, the follower drops the path, and the order reads "stuck".
+
+The look target and the rest of its look hold stay. The yaw, the pitch and the head yaw keep their
+values, and GOAL-CTL-006 still turns the body. In the first AI step, a goal can set a new look
+target. Without one, a hold that is more than 0 turns the head to the kept point (GOAL-CTL-004).
+
+The move control keeps its state. A jump of the move control that was in progress continues
+(PATH-MOV-003). With a path that is not done, the follower gives the wanted position again in the
+first AI step (PATH-FOL-005). With no move target, the forward input becomes 0 (PHY-INP-020).
+
+Experiment: give 16 wandering traders a `wander_target` in corridors with magma below their sides,
+so that the corner rule of PATH-FOL-002 does not apply. Add `NoAI:1b` to 2 traders in each of 8
+ticks. One trader of each pair gets its AI back after 50 ticks, and the other after 600 ticks.
+
+After 50 ticks, each trader walks on at its speed in the first tick. After 600 ticks, 7 traders have
+no forward input in the first tick, and then they start a new path. The eighth trader takes its next
+node in that tick, and it walks on.
+
+These parts come from the reference alone: the stuck check, the order window, the look target, the
+rotations and a jump in progress.
+
+**GOAL-FRM-015** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). A mob that has no AI from its spawn, and then gets AI, is a normal mob. It has the same goal
+list, target list and navigation as each mob of its type and its spawn data. No goal runs before its
+first AI step, and its idle time did not increase (GOAL-STR-004). These values can differ from a new
+mob:
+
+- Its tick count sets its first full evaluations (GOAL-FRM-010).
+- It has the on-ground flag and the velocity that PHY-ORD-016 and PHY-ORD-017 give. Take a summoned
+  mob with no field `OnGround`, out of a fluid and not a passenger. It cannot update a path until a
+  travel step puts it on the ground (PATH-REQ-001).
+- A hit or another mob can set its hurt-by record, its anger or its attack target before it gets AI
+  (CGOAL-HURT-007, CGOAL-RESET-ANGER-007).
+
+Experiment: summon pigs and wandering traders with `NoAI:1b`, wait 200 ticks, and remove `NoAI`.
+Within 32 blocks of the player, all 8 pigs walk within 2400 ticks. A trader with `OnGround:1b` and a
+`wander_target` can walk in the first tick. A trader without that field walks in the third tick at
+the earliest.
+
+Experiment: do the same with 16 pigs at more than 32 blocks from the player. 9 pigs walk within 300
+ticks. Of 16 pigs that have AI from the summon, none walks in that time, because of their idle time.
+
+These parts come from the reference alone: the goal lists, and a hit, an anger or a target before the
+mob gets AI.
 
 ### 1.3 Reflexes and decisions
 

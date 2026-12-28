@@ -7,7 +7,6 @@ use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
 use core::marker::PhantomData;
 use mcrs_minecraft_damage::HurtBy;
-use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
@@ -20,7 +19,6 @@ use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::LookIntent;
-use mcrs_minecraft_motion_state::TravelState;
 
 use crate::MobAiState;
 use crate::ai_memory::AiMemory;
@@ -130,12 +128,6 @@ struct MindClaim {
 }
 
 fn give_default_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, mind: A) {
-    if mob
-        .get::<Travel>()
-        .is_some_and(|travel| travel.state() == TravelState::Closed)
-    {
-        return;
-    }
     if mob
         .get::<MindClaim>()
         .is_none_or(|held| Claim::Default < held.claim)

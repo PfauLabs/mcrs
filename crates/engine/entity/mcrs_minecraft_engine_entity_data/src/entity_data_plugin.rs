@@ -1,4 +1,5 @@
 use bevy_app::{App, Plugin};
+use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
@@ -15,6 +16,7 @@ use crate::display_values::{
 };
 use crate::interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 use crate::item_frame_values::{Front, ItemRotation};
+use crate::mob_values::{LeftHanded, NoAi};
 use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible};
 use crate::text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
@@ -82,6 +84,13 @@ impl Plugin for EntityDataPlugin {
             .entry::<RightArmPose>(index::ARMOR_STAND_RIGHT_ARM)
             .entry::<LeftLegPose>(index::ARMOR_STAND_LEFT_LEG)
             .entry::<RightLegPose>(index::ARMOR_STAND_RIGHT_LEG);
+        let mobs: Vec<EntityType> = EntityType::ALL
+            .iter()
+            .copied()
+            .filter(|&kind| HeadLimits::of(kind).is_some())
+            .collect();
+        app.entity_data(&mobs)
+            .bits::<(NoAi, LeftHanded)>(index::MOB_FLAGS);
         app.entity_data(&[EntityType::Wolf])
             .entry::<Anger>(index::WOLF_ANGER_END);
     }

@@ -3,9 +3,6 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
-use mcrs_minecraft_protocol_field::entity_data_index::{
-    MOB_FLAG_LEFT_HANDED, MOB_FLAG_NO_AI, MOB_FLAGS,
-};
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
@@ -124,19 +121,6 @@ impl Entries {
     pub(crate) fn living(state: &MobState, looks: &MobLooks, reported: &[ReportedEntry]) -> Self {
         let mut listed = Listed::default();
         listed.record(state, EntryIndices::default());
-        let flags = if looks.no_ai { MOB_FLAG_NO_AI } else { 0 }
-            | if looks.left_handed {
-                MOB_FLAG_LEFT_HANDED
-            } else {
-                0
-            };
-        if flags != 0 {
-            let entry = MetadataEntry {
-                index: MOB_FLAGS,
-                value: MetaDataValue::Byte(flags),
-            };
-            listed.entries.insert(entry, OnEqual::Replace);
-        }
         for entry in &looks.type_entries {
             listed.entries.insert(entry.clone(), OnEqual::Replace);
         }
