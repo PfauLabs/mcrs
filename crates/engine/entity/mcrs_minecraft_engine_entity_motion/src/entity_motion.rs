@@ -190,10 +190,6 @@ impl KinematicsMutItem<'_, '_> {
             || self.contacts.is_changed()
     }
 
-    pub(crate) fn is_moved(&self) -> bool {
-        self.transform.is_changed() && !self.is_added()
-    }
-
     pub(crate) fn is_added(&self) -> bool {
         self.contacts.is_added()
     }

@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{
-    BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
+    BlockEntity, BlockEntityInSection, RandomTickIndex, SectionIndex, Ticking, air_section,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
@@ -918,7 +918,7 @@ fn block_entity_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) ->
     world
         .spawn((
             BlockEntity(GeneratedBlockEntity::chest(pos, "loot".to_owned(), 0)),
-            InSection(section),
+            BlockEntityInSection(section),
         ))
         .id()
 }

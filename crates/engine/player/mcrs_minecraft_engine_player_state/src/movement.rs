@@ -31,6 +31,7 @@ use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
 use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
@@ -79,7 +80,8 @@ impl Plugin for MovementPlugin {
             (
                 PlayerMotionSet::PacketRequests
                     .after(DamageSet::PacketReport)
-                    .before(DamageSet::Count),
+                    .before(DamageSet::Count)
+                    .before(SectionMembershipSet::AfterClientInput),
                 PlayerMotionSet::Requests
                     .in_set(TickSet::WorldWrite)
                     .after(DamageSet::Requests),

@@ -9,7 +9,8 @@ use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoolSet, ColumnCoverage, ColumnTicketSet, SectionEntitySet,
 };
 use mcrs_minecraft_engine_section::{
-    BlockEntity, ChunkSpawnSet, ColumnLifecycleSet, InSection, SectionStage, SectionStageChanged,
+    BlockEntity, BlockEntityInSection, ChunkSpawnSet, ColumnLifecycleSet, SectionStage,
+    SectionStageChanged,
 };
 use mcrs_minecraft_engine_tick::TickSet;
 
@@ -65,8 +66,8 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_message::<ColumnCoverage>();
         app.register_required_components::<SectionStage, SectionEdits>();
         app.init_resource::<LandingPace>();
-        app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
-        app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Insert<(BlockEntityInSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Discard<(BlockEntityInSection, BlockEntity)>>);
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
         app.configure_sets(Last, ColumnSaveSet.after(update_column_heightmaps));
         app.configure_sets(

@@ -497,11 +497,9 @@ pub(crate) fn apply(
         })
         .collect();
     let count = moved.len();
-    let as_asked = moved.iter().all(|&(_, at)| at == destination.to.position);
     match moved.into_iter().next() {
         Some((first, at)) => {
-            let to_entity = destination.to_entity.filter(|_| as_asked);
-            let message = success_message(first, count, at, to_entity);
+            let message = success_message(first, count, at, destination.to_entity);
             worlds.success(&invocation, message, Feedback::SourceAndOperators);
         }
         None => worlds.fail(&invocation, CommandFailure::failed()),

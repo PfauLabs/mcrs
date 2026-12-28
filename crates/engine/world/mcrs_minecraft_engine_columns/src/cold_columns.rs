@@ -6,7 +6,7 @@ use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading};
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
+    BlockEntityInSection, ColumnIndex, ColumnSections, SectionLookup, SectionStage,
 };
 use mcrs_voxel::ColumnPos;
 
@@ -46,10 +46,10 @@ pub(crate) fn mark_changed_sections(
 
 pub(crate) fn mark_block_entity<E: EventPattern<Event: EntityEvent>>(
     changed: On<E>,
-    links: Query<&InSection>,
+    links: Query<&BlockEntityInSection>,
     mut edits: Query<&mut SectionEdits>,
 ) {
-    if let Ok(&InSection(section)) = links.get(changed.event_target())
+    if let Ok(&BlockEntityInSection(section)) = links.get(changed.event_target())
         && let Ok(mut edits) = edits.get_mut(section)
     {
         edits.set_if_neq(SectionEdits::Unsaved);
@@ -319,8 +319,8 @@ mod tests {
     #[test]
     fn a_block_entity_marks_its_section_when_it_comes_changes_or_leaves() {
         let mut app = App::new();
-        app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
-        app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Insert<(BlockEntityInSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Discard<(BlockEntityInSection, BlockEntity)>>);
         let section = app.world_mut().spawn(SectionEdits::Saved).id();
         let chest = |seed| {
             BlockEntity(GeneratedBlockEntity::chest(
@@ -335,7 +335,7 @@ mod tests {
             world.entity_mut(section).insert(SectionEdits::Saved);
             marked
         };
-        let entity = world.spawn((InSection(section), chest(0))).id();
+        let entity = world.spawn((BlockEntityInSection(section), chest(0))).id();
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it comes");
         world.entity_mut(entity).insert(chest(1));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it changes");
@@ -344,9 +344,11 @@ mod tests {
         world.entity_mut(entity).insert(chest(2));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "its data returns");
         let other = world.spawn(SectionEdits::Saved).id();
-        world.entity_mut(entity).insert(InSection(other));
+        world.entity_mut(entity).insert(BlockEntityInSection(other));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it moves away");
-        world.entity_mut(entity).insert(InSection(section));
+        world
+            .entity_mut(entity)
+            .insert(BlockEntityInSection(section));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it moves in");
         world.despawn(entity);
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it leaves");

@@ -13,7 +13,6 @@ use bevy_ecs::system::ReadOnlySystemParam;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::StaticSystemParam;
-use bevy_ecs::system::SystemChangeTick;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::system::SystemParamItem;
 use bevy_ecs::world::Mut;
@@ -49,7 +48,6 @@ use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -98,7 +96,6 @@ use crate::entity_motion::KinematicsMut;
 use crate::entity_motion::KinematicsMutItem;
 use crate::living_flags::{liveness, living_flags};
 use crate::motion_collection::MoverQueues;
-use crate::motion_collection::StrayQueues;
 use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 
@@ -172,9 +169,6 @@ pub(crate) struct PassParts<'w, 's> {
     grid: Res<'w, BodyGrid>,
     crowding: Res<'w, Crowding>,
     crowds: ResMut<'w, CrowdCandidates>,
-    strays: ResMut<'w, StrayQueues>,
-    strayed: ResMut<'w, StrayedBodies>,
-    ticks: SystemChangeTick,
 }
 
 type ServerEntities<'w, 's> = Populated<
@@ -229,8 +223,6 @@ struct ServerPass<'a, 'w, 's, 'qw, 'qs> {
 impl BlockPass for ServerPass<'_, '_, '_, '_, '_> {
     fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables) {
         let side = Side::Server { authority: true };
-        let pass_tick = self.parts.ticks.this_run();
-        self.parts.strayed.stepped(pass_tick);
         let (pass, buffers) = self.parts.input(blocks, tables, side, self.tick);
         let pass = &pass;
         self.entities
@@ -332,7 +324,6 @@ impl PassParts<'_, '_> {
             crowding: &self.crowding,
             grid: &self.grid,
             crowds: self.crowds.queues(),
-            strays: &self.strays.0,
         };
         (pass, buffers)
     }
@@ -340,7 +331,6 @@ impl PassParts<'_, '_> {
     fn recount(&mut self) {
         self.drift.recount();
         self.crowds.recount();
-        self.strays.0.recount();
     }
 }
 
@@ -359,7 +349,6 @@ struct PassInput<'a, W> {
     crowding: &'a Crowding,
     grid: &'a BodyGrid,
     crowds: &'a PassQueue<CrowdList>,
-    strays: &'a PassQueue<Vec<Entity>>,
 }
 
 impl<'a, W> DriftInput<'a, W> {
@@ -440,9 +429,6 @@ fn step<W: CollisionWorld>(
         return drift(drifter, &step_subject, age, &pass.drift, scratch, actions);
     };
     let StepSubject { key, row } = step_subject;
-    if drifter.kinematics.is_moved() {
-        pass.strays.push(drifter.entity);
-    }
     let turned = body_rotation.is_changed();
     let written = drifter.written() || turned;
     let external = drifter.external() || turned && !body_rotation.is_added();
@@ -560,10 +546,6 @@ fn advance<W: CollisionWorld>(
     let kernel = simulate(at, cache, &mut lent, age.reborrow(), pass, scratch, actions);
     kinematics.store(&body);
     kinematics.store_orientation(body_rotation, &orientation);
-    let drift = body.position.distance_squared(at.start.position);
-    if drift > StrayedBodies::DRIFT * StrayedBodies::DRIFT {
-        pass.strays.push(at.entity);
-    }
     if !gait.state().same_bits(&gait_before) {
         gait.set_changed();
     }
