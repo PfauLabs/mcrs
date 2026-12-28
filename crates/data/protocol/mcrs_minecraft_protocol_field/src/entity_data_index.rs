@@ -11,6 +11,7 @@ pub const SLEEPING_POSITION: u8 = 14;
 pub const PLAYER_MAIN_ARM: u8 = 15;
 pub const PLAYER_SKIN_PARTS: u8 = 16;
 pub const MOB_FLAGS: u8 = 15;
+pub const CLIMB_FLAGS: u8 = 16;
 pub const BABY: u8 = 16;
 pub const AGE_LOCKED: u8 = 17;
 pub const PLAYER_ABSORPTION: u8 = 17;
@@ -19,6 +20,7 @@ pub const WOLF_ANGER_END: u8 = 22;
 
 pub const MOB_FLAG_NO_AI: i8 = 1 << 0;
 pub const MOB_FLAG_LEFT_HANDED: i8 = 1 << 1;
+pub const CLIMB_FLAG: u8 = 1 << 0;
 
 pub const DISPLAY_INTERPOLATION_START: u8 = 8;
 pub const DISPLAY_INTERPOLATION_DURATION: u8 = 9;
