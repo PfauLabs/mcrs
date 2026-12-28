@@ -9,6 +9,8 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_utils::Parallel;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
@@ -56,6 +58,7 @@ struct SearchPass<'a> {
     difficulty: Difficulty,
     tick: u64,
     blocks: &'a DimensionView<'a>,
+    definitions: Option<&'a BlockDefinitions>,
     tables: &'a Tables,
     tracing: Tracing,
 }
@@ -78,6 +81,7 @@ pub(crate) fn search_paths(
     mut buffers: Local<Parallel<SearchBuffers>>,
     difficulty: Res<WorldDifficulty>,
     traces: Option<ResMut<SearchTraces>>,
+    definitions: Option<Res<Blocks>>,
 ) {
     turns.clear();
     let granted = queue.sort_and_count_granted(*budget);
@@ -95,6 +99,7 @@ pub(crate) fn search_paths(
         tick,
         difficulty: difficulty.difficulty(),
         blocks: &blocks,
+        definitions: definitions.as_ref().map(|blocks| &*blocks.0),
         tables: &tables,
         tracing: if traces.is_some() {
             Tracing::On
@@ -128,8 +133,10 @@ impl SearchPass<'_> {
         turns: &EntityHashMap<Option<QueuedSearch>>,
         buffers: &mut SearchBuffers,
     ) {
-        let (Ok(facts), Some((walk, control, steering))) = (walker.senses.facts(), walker.drive)
-        else {
+        let (Ok(facts), Some((walk, control, steering))) = (
+            walker.senses.facts(self.definitions, self.blocks),
+            walker.drive,
+        ) else {
             return;
         };
         let blocks = MobBlocks {
@@ -185,6 +192,8 @@ impl SearchPass<'_> {
         );
         mob.on_ground = state.flags.on_ground;
         mob.step_height = walker.step_height;
+        mob.in_floatable_fluid = walker.floats;
+        mob.path.flags = walker.path_flags;
         if let Some(malus) = walker.malus {
             mob.path.malus = malus.clone();
         }

@@ -515,16 +515,6 @@ and `rotate_head` (TRK-UPD-008). The equipment of an armor stand goes in `set_eq
 - **Test**: a differential test of a vanilla armor stand compares the entry. It does not compare an
   entity that has no health on the server.
 
-**D3.**
-
-- **Rule**: SED-SPN-003.
-- **Reference**: the spawn bundle never has an entry with its default value.
-- **Reason**: the server can keep an entry after the entry returns to its default. It then sends that
-  entry in the spawn bundle.
-- **Visible to the client**: no. The value is equal to the default that the client uses.
-- **Bug reference**: none.
-- **Test**: a differential test removes the entries with a default value from the two bundles.
-
 **D4.**
 
 - **Rule**: SED-FRM-002.

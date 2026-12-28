@@ -39,6 +39,8 @@ use crate::MobSet;
 use crate::PathBudget;
 use crate::navigate_mobs::decay_steering;
 use crate::navigate_mobs::navigate_mobs;
+use crate::path_order_request::check_path_orders;
+use crate::path_order_request::path_orders_observed;
 use crate::search_paths::search_paths;
 use crate::search_queue::SearchQueue;
 use crate::search_queue::searches_wait;
@@ -93,6 +95,11 @@ impl Plugin for MobNavigationPlugin {
                     .run_if(on_message::<BlockPlaced>)
                     .in_set(TickSet::DomainInput),
                 decay_steering.in_set(MobTick).before(MobSet::Think),
+                check_path_orders
+                    .run_if(path_orders_observed)
+                    .in_set(MobTick)
+                    .after(MobSet::Override)
+                    .before(MobSet::Walk),
                 (
                     navigate_mobs.run_if(resource_exists::<GameTime>),
                     (

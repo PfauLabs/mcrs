@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity_data"
-description = "The kind of an entity type, the synced values of a still entity as Bevy components and the table that binds each value to its entry on the wire"
+description = "The kind of an entity type, the synced values of an entity as Bevy components and the table that binds each value to its entry on the wire"
 version.workspace = true
 edition.workspace = true
 
@@ -22,6 +22,7 @@ mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_mob_ai = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_field.workspace = true

@@ -10,6 +10,8 @@ tracking: [228, 231, 1203, 1218]
 sources:
   - examples/pets/src/pets_plugin.rs
   - examples/pets/src/main.rs
+  - examples/pets/src/pasture_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/path_order_request.rs
   - examples/pets/src/unafraid_mind.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/alert_mobs.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/anger_mobs.rs
@@ -17,6 +19,7 @@ sources:
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/src/idle_goals.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/navigation.rs
   - crates/rules/mob/mcrs_minecraft_mob_control/src/path_walk.rs
+  - crates/rules/mob/mcrs_minecraft_pathfind/src/path_flags.rs
   - crates/rules/mob/mcrs_minecraft_mob_view/src/intent.rs
   - crates/rules/mob/mcrs_minecraft_mob_view/src/mob_view.rs
   - crates/rules/mob/mcrs_minecraft_goals/src/mob_goals.rs
@@ -123,7 +126,7 @@ The attack target of a mob is the component `AttackTarget`. Queue `AttackTargetR
 
 A search costs a pass over the near entities. You choose the rate of your searches. The pet below searches each 10th tick, and the wish of its goal stays between two searches.
 
-To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and queue the request while that goal runs. The server keeps the target when the goal stops. To clear it, queue a request with no target, and state the target that you took in `expected`. Then the request does not clear a target that another writer set.
+To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and call `goals.want_target(KEY, Some(target))`. The server takes the target when the goal starts and when you change it, with the cause `TargetCause::Plugin`. It clears the target when the goal stops, but not a target that another writer set. It also clears a target that another writer set when it is the same entity that your goal wants, as the target goals of the vanilla mobs do. `want` and `want_target` write one value, and the last call wins. A change of the target is a clear and then a new request, so a refused change leaves no target. `want_target(KEY, None)` ends the wish. When an observer refuses the change, or another writer replaces the target, the goal stops and the server drops the wish for that target. You can wish again. A wish for another target stays. `want_target` does nothing for a goal of the action list or a goal without `target`.
 
 <Example file="examples/pets/src/pets_plugin.rs" from="fn watch_zombies(" title="A pet watches for zombies" />
 
@@ -167,6 +170,14 @@ Three rules help here:
 - **Do not order in each tick after a failure.** Each search takes a part of the node budget of the tick, `PathBudget`, and the other mobs wait. The pet above rests for 20 ticks.
 - **`Arrived` is about the ground below the target.** Measure the distance yourself before an attack.
 - **A failure is not always final.** `Unreachable(NoWay)` proves that there is no way while the blocks stay as they are, but only when the search met no column that is not loaded. The progress does not tell whether it met one, so you can order again after more columns load. `Unreachable(SearchLimit)` proves nothing about the way. Order again when the mob came nearer to the target; else give a larger `length` or give up.
+
+## Refuse or change an order
+
+`PathOrderRequest { mob, order, cancelled }` asks about each new order that needs a search, whether a mind, a goal or a plugin gave it. An observer changes two fields: `order` and `cancelled`. A write to `mob` has no effect. A changed `order` takes the place of the given one under the same `OrderId`: this is how to redirect a walk. When `cancelled` is set, the change does not count. A refused order starts no search: the mob also stops its earlier walk, and the progress of the order is `Unreachable(Refused)`. A goal reacts as after a failed search. The server does not remember the refusal, so the next order asks again.
+
+A stop, a repeat of the order that the mob holds and a new search of an accepted order do not ask. The server asks after `MobSet::Override`, in the order of the mob UUIDs. Give orders in `MobSet::Order` or `MobSet::Override`: an order that is written after the check is not checked. Do not redirect with `Navigation::go` in the observer. An order that the observer itself gives is not checked, and it gets a new `OrderId`.
+
+<Example file="examples/pets/src/pasture_plugin.rs" from="pub(crate) fn pasture_plugin(" title="A far walk goes to the spawn point instead" />
 
 ## Teleport an entity
 
@@ -238,6 +249,21 @@ An explicit choice wins over the choice by type, whichever comes first, and the 
 A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as one from `spawn_server_entity`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob that was summoned with `NoAI` does not think or walk, whatever you give it, and its order stays `Running`.
 
 The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
+
+The component `PathFlags` of `mcrs_minecraft_pathfind` says which ways the path of one mob accepts. A mob without it has `PathFlags::default()`, which is `PASS_DOORS`.
+
+| Flag | The path of the mob |
+|---|---|
+| `PASS_DOORS` | Goes through an open door. Without the flag, an open door blocks |
+| `CLOSED_DOORS` | Goes through a closed wooden door, together with `PASS_DOORS`. The mob does not open the door: it walks against it unless your plugin opens it |
+| `WATER_SURFACE` | Stays on the surface of water, not on the bottom. The mob does not stay afloat by itself: your plugin must hold it up |
+| `WALK_OVER_FENCES` | Accepts a node on top of a fence. From level ground, the mob also needs a step height of 1.5 or more |
+
+```rust
+commands.entity(mob).insert(PathFlags::default().without(PathFlags::PASS_DOORS));
+```
+
+The next search reads the new flags. The walk along a path also reads `WATER_SURFACE`, in each tick. A change does not start a search, and a new order for the same target can keep the old path. To search at once, call `Navigation::stop`, and give the order in a later tick.
 
 The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
 

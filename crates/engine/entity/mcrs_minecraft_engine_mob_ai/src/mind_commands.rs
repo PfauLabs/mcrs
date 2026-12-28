@@ -1,4 +1,3 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::resource::Resource;
@@ -69,8 +68,11 @@ impl MindCommandsExt for EntityCommands<'_> {
 }
 
 pub(crate) fn calm_mob(mut mob: EntityWorldMut, cause: TargetCause) {
-    if let Some(mut anger) = mob.get_mut::<Anger>() {
-        anger.set_if_neq(Anger::default());
+    if mob
+        .get::<Anger>()
+        .is_some_and(|anger| *anger != Anger::default())
+    {
+        mob.insert(Anger::default());
     }
     drop_grudge(mob, cause);
 }

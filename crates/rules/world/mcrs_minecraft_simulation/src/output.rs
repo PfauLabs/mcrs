@@ -23,6 +23,12 @@ pub struct Destroyed {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StartedFall {
+    pub pos: BlockPos,
+    pub state: BlockStateId,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BrokenPart {
     pub pos: BlockPos,
     pub state: BlockStateId,
@@ -87,6 +93,7 @@ pub(crate) struct OutputMark {
     outbound: usize,
     delivered: usize,
     destroyed: usize,
+    falls: usize,
     report: StepReport,
 }
 
@@ -96,6 +103,7 @@ pub struct StepOutput<K: Kinds> {
     pub outbound: Vec<Message<K>>,
     pub delivered: Vec<BlockEvent<K::Block>>,
     pub destroyed: Vec<Destroyed>,
+    pub falls: Vec<StartedFall>,
     pub broken: Option<Broken>,
     pub report: StepReport,
 }
@@ -107,6 +115,7 @@ impl<K: Kinds> Default for StepOutput<K> {
             outbound: Vec::new(),
             delivered: Vec::new(),
             destroyed: Vec::new(),
+            falls: Vec::new(),
             broken: None,
             report: StepReport::default(),
         }
@@ -120,6 +129,7 @@ impl<K: Kinds> StepOutput<K> {
         self.outbound.clear();
         self.delivered.clear();
         self.destroyed.clear();
+        self.falls.clear();
         self.broken = None;
         self.report = StepReport::default();
     }
@@ -130,6 +140,7 @@ impl<K: Kinds> StepOutput<K> {
             outbound: self.outbound.len(),
             delivered: self.delivered.len(),
             destroyed: self.destroyed.len(),
+            falls: self.falls.len(),
             report: self.report,
         }
     }
@@ -139,6 +150,7 @@ impl<K: Kinds> StepOutput<K> {
         self.outbound.truncate(mark.outbound);
         self.delivered.truncate(mark.delivered);
         self.destroyed.truncate(mark.destroyed);
+        self.falls.truncate(mark.falls);
         self.report = mark.report;
     }
 }

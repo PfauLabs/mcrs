@@ -4,4 +4,5 @@ use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 pub struct ReportedEntry {
     pub entry: MetadataEntry<'static>,
     pub restart: bool,
+    pub at_default: bool,
 }

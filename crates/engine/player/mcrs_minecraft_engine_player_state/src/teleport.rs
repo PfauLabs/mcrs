@@ -2,7 +2,7 @@ use bevy_ecs::component::Component;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
-use mcrs_minecraft_player_motion_state::{Teleport, teleported};
+use mcrs_minecraft_player_motion_state::{DimensionChange, Teleport, teleported};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -58,6 +58,20 @@ impl Arrival {
             kept: KeptPlayerData::new()
                 .with_attribute_modifiers(true)
                 .with_entity_data(true),
+        }
+    }
+
+    #[must_use]
+    pub fn redirected(self, to: Transform, dimension: DimensionChange) -> Self {
+        let turned = to.rotation != self.transform.rotation;
+        let look_at = self
+            .look_at
+            .filter(|_| dimension == DimensionChange::Stays && !turned);
+        Self {
+            look_at,
+            level_load: self.level_load,
+            kept: self.kept,
+            ..Self::absolute(to)
         }
     }
 

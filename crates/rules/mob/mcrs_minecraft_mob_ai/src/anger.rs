@@ -20,7 +20,11 @@ fn death_notice_area(feet: DVec3) -> Aabb {
     Aabb::new(feet, feet + DVec3::ONE).inflate(reach)
 }
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[cfg_attr(
+    feature = "bevy",
+    derive(bevy_ecs::component::Component),
+    component(immutable)
+)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Anger {
     pub end_time: Option<u64>,

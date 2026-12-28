@@ -8,12 +8,12 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundSetEntityData, ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep,
     VecDelta,
 };
-use mcrs_minecraft_protocol_field::entity::{Metadata, MobLooks};
+use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, position_delta};
 use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;
-use crate::mob_bundle::{self, Entries, EntryIndices, LivingEntries};
+use crate::mob_bundle::{self, Entries, EntryIndices};
 use crate::move_choice::{
     Contact, Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC,
 };
@@ -38,6 +38,7 @@ pub(crate) struct MobTracker {
     sent_entries: Entries,
     restart_indices: EntryIndices,
     pending_restarts: EntryIndices,
+    table_indices: EntryIndices,
     sent: Sent,
     since_sync: u32,
     open: u32,
@@ -70,7 +71,9 @@ impl MobTracker {
     pub(crate) fn new(spawn: &MobSpawn, entries: Entries, tick: u64) -> Self {
         let state = spawn.state;
         let mut restart_indices = EntryIndices::default();
+        let mut table_indices = EntryIndices::default();
         for reported in &spawn.entries {
+            table_indices.insert(reported.entry.index);
             if reported.restart {
                 restart_indices.insert(reported.entry.index);
             }
@@ -89,6 +92,7 @@ impl MobTracker {
             entries,
             restart_indices,
             pending_restarts: EntryIndices::default(),
+            table_indices,
             since_sync: 0,
             open: 0,
         }
@@ -98,19 +102,14 @@ impl MobTracker {
         self.latest.position.to_array()
     }
 
-    pub(crate) fn spawn_extras(
-        &self,
-        id: VarInt,
-        looks: &MobLooks,
-        attributes: &SubjectAttributes,
-    ) -> Result<Bytes> {
-        mob_bundle::spawn_extras(id, looks, &self.sent_entries, attributes)
+    pub(crate) fn spawn_extras(&self, id: VarInt, attributes: &SubjectAttributes) -> Result<Bytes> {
+        mob_bundle::spawn_extras(id, &self.sent_entries, attributes)
     }
 
     pub(crate) fn record(&mut self, state: MobState) {
         self.latest = state;
-        if let Entries::Living(living) = &mut self.entries {
-            *living = LivingEntries::of(&state);
+        if let Entries::Living(listed) = &mut self.entries {
+            listed.record(&state, self.table_indices);
         }
     }
 
@@ -121,12 +120,13 @@ impl MobTracker {
     }
 
     pub(crate) fn record_entries(&mut self, entries: &[ReportedEntry]) {
-        if !matches!(self.entries, Entries::Custom(_)) {
+        if !matches!(self.entries, Entries::Custom(_) | Entries::Living(_)) {
             return;
         }
         self.entries.merge(entries);
         for reported in entries {
             let index = reported.entry.index;
+            self.table_indices.insert(index);
             if reported.restart {
                 self.restart_indices.insert(index);
                 self.pending_restarts.insert(index);
@@ -142,7 +142,7 @@ impl MobTracker {
 
     pub(crate) fn restart(&mut self) {
         self.sent = Sent::of(&self.latest);
-        self.sent_entries = self.entries.clone();
+        self.sent_entries.assign_from(&self.entries);
         self.drop_pending_restarts();
         self.since_sync = 0;
         self.open = 0;
@@ -212,7 +212,7 @@ impl MobTracker {
                 return Err(error);
             }
             if dirty {
-                self.sent_entries = self.entries.clone();
+                self.sent_entries.assign_from(&self.entries);
                 self.drop_pending_restarts();
             }
             attributes.mark_sent();
@@ -465,7 +465,7 @@ mod tests {
     use crate::mob_spawn_fixture::mob_spawn;
     use mcrs_minecraft_entity_kind::LivingKind;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
-    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, MobLooks};
     use mcrs_minecraft_replication::record;
     use mcrs_minecraft_wire::Decode;
     use mcrs_voxel::BlockPos;
@@ -528,7 +528,7 @@ mod tests {
         let states = fall(70);
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::Living(LivingEntries::of(&states[0])),
+            Entries::living(&states[0], &MobLooks::default(), &[]),
             0,
         );
         let mut updates: Vec<(u64, Bytes)> = Vec::new();
@@ -613,7 +613,7 @@ mod tests {
         }
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::Living(LivingEntries::of(&states[0])),
+            Entries::living(&states[0], &MobLooks::default(), &[]),
             0,
         );
         let mut found = false;
@@ -978,6 +978,7 @@ mod tests {
                 value: MetaDataValue::Byte(0),
             },
             restart: false,
+            at_default: false,
         }]);
         let before = tracker.clone();
         let mut out = BytesMut::new();
