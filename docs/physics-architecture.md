@@ -403,7 +403,7 @@ A mob is a Bevy entity (planned). It has these components:
 |-----------|---------|
 | `Mob` | identity; the index `EntityUuid -> Entity` has one owner |
 | `EntityUuid` | the order key (§4) |
-| `Transform`, `Velocity`, `OnGround`, `NoGravity`, `Travel`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
+| `Transform`, `Velocity`, `OnGround`, `NoGravity`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
 | `BodyRotation`, `Gait` | the owned components of a living body; the spawn adds them when the motion row of the type is living |
 | `EntityType` | the type of the mob; `motion_row` gives the `MotionRow` of the type |
 | `Steering` | the input and the wanted rotation; the navigation writes it, the pass reads it |

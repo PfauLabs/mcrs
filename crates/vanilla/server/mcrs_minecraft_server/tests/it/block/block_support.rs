@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::install_registries;
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
+use mcrs_minecraft_engine_section::SectionIndex;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{loot_registries, replies, rows_hold, run_case};
+use crate::support::{add_section, loot_registries, replies, rows_hold, run_case};
 
 pub(super) const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);
@@ -106,32 +106,9 @@ impl World {
             operator: anchor,
         };
         for y in [BELOW.y, ABOVE.y] {
-            this.add_section(BlockPos::new(P.x, y, P.z));
+            add_section(&mut this.server, dimension, BlockPos::new(P.x, y, P.z));
         }
         this
-    }
-
-    fn add_section(&mut self, pos: BlockPos) {
-        let section_pos = SectionPos::from(pos);
-        let world = self.server.world();
-        let index = world.get::<SectionIndex>(self.dimension).unwrap();
-        if index.blocks(section_pos).is_some() {
-            return;
-        }
-        let section = world.spawn((section_pos, InDimension(self.dimension))).id();
-        let mut random_ticks = world.remove_resource::<RandomTickIndex>();
-        let mut index = world.get_mut::<SectionIndex>(self.dimension).unwrap();
-        index.insert(section_pos, section);
-        index.land(
-            section_pos,
-            section,
-            air_section(),
-            random_ticks.as_mut(),
-            Ticking::Static,
-        );
-        if let Some(random_ticks) = random_ticks {
-            world.insert_resource(random_ticks);
-        }
     }
 
     pub(super) fn state(&mut self, block: &str, values: &[(&str, &str)]) -> BlockStateId {

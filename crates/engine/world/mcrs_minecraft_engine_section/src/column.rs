@@ -67,6 +67,17 @@ impl ColumnSections {
         })
     }
 
+    pub fn loaded_between(&self, low: i32, high: i32) -> impl Iterator<Item = Entity> + '_ {
+        let last = self.sections.len().saturating_sub(1);
+        let slot = |y: i32| self.index(y).unwrap_or(0).min(last);
+        self.sections
+            .get(slot(low)..=slot(high))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .copied()
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = SectionLookup> + '_ {
         self.sections.iter().map(|slot| match slot {
             Some(e) => SectionLookup::Loaded(*e),

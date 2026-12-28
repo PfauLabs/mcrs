@@ -22,7 +22,6 @@ use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::TravelState;
 use mcrs_voxel::BlockPos;
 
 use crate::motion_row::moves_as_living;
@@ -35,7 +34,6 @@ use crate::motion_row::moves_as_living;
     FallDistance,
     Age = Age::new(0),
     NoGravity = NoGravity(false),
-    Travel = Travel { state: TravelState::default() },
     Rest = Rest { state: RestState::Awake }
 )]
 pub struct Contacts {
@@ -190,10 +188,6 @@ impl KinematicsMutItem<'_, '_> {
             || self.contacts.is_changed()
     }
 
-    pub(crate) fn is_moved(&self) -> bool {
-        self.transform.is_changed() && !self.is_added()
-    }
-
     pub(crate) fn is_added(&self) -> bool {
         self.contacts.is_added()
     }
@@ -246,18 +240,6 @@ impl KinematicsMutItem<'_, '_> {
 #[derive(Component, Debug, PartialEq, Eq)]
 pub struct NoGravity(pub bool);
 
-#[derive(Component, Debug, PartialEq, Eq)]
-pub struct Travel {
-    state: TravelState,
-}
-
-impl Travel {
-    #[must_use]
-    pub const fn state(&self) -> TravelState {
-        self.state
-    }
-}
-
 #[derive(Component, Debug, PartialEq)]
 pub struct Gait {
     state: GaitState,
@@ -294,7 +276,6 @@ impl Rest {
 pub struct BodyStart {
     pub body: BodyState,
     pub orientation: OrientationState,
-    pub travel: TravelState,
     pub gait: GaitState,
     pub no_gravity: bool,
 }
@@ -305,7 +286,6 @@ impl BodyStart {
         Self {
             body,
             orientation: OrientationState::default(),
-            travel: TravelState::default(),
             gait: GaitState::default(),
             no_gravity: false,
         }
@@ -344,9 +324,6 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
         fall_distance,
         contacts,
         NoGravity(start.no_gravity),
-        Travel {
-            state: start.travel,
-        },
         StepOutcome {
             path: MovePath::at(start.body.position),
             ..StepOutcome::default()
@@ -364,7 +341,6 @@ type MotionAndTransform = (
     FallDistance,
     Contacts,
     NoGravity,
-    Travel,
     Rest,
     StepOutcome,
     BodyRotation,
