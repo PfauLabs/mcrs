@@ -1,5 +1,4 @@
 use crate::GoalKey;
-use crate::TakenTarget;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::OrderId;
@@ -58,8 +57,6 @@ pub(crate) enum GoalBody {
     System {
         registration: u32,
         wish: Wish,
-        taken: TakenTarget,
-        before: Option<EntityUuid>,
         order: Option<OrderId>,
     },
 }

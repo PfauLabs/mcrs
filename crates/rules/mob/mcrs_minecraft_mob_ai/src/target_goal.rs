@@ -2,7 +2,6 @@ use crate::GoalWorld;
 use crate::TargetCandidates;
 use crate::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_goals::TakenTarget;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::TargetGoalKind;
 use mcrs_minecraft_mob_view::TargetIntent;
@@ -19,12 +18,12 @@ pub enum Sight {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) struct TargetGoal {
     unseen: u32,
-    taken: TakenTarget,
+    target: Option<EntityUuid>,
 }
 
 impl TargetGoal {
     pub(crate) const fn target(&self) -> Option<EntityUuid> {
-        self.taken.get()
+        self.target
     }
 
     pub(crate) fn start(
@@ -34,15 +33,15 @@ impl TargetGoal {
         intents: &mut Intents,
     ) {
         self.unseen = 0;
-        self.taken.start(target);
+        self.target = Some(target);
         intents.target = Some(TargetIntent {
-            target: Some(target),
+            target: self.target,
             goal,
         });
     }
 
     pub(crate) fn holds<W: ?Sized, P: ?Sized>(&self, turn: &Turn<'_, W, P>) -> bool {
-        self.taken.holds(turn.combat.attack_target)
+        self.target.is_some() && turn.combat.attack_target == self.target
     }
 
     pub(crate) fn can_continue<W, P>(
@@ -58,7 +57,7 @@ impl TargetGoal {
         if !self.holds(turn) {
             return false;
         }
-        let Some(target) = self.target().and_then(|key| turn.world.candidate(key)) else {
+        let Some(target) = self.target.and_then(|key| turn.world.candidate(key)) else {
             return false;
         };
         let reach = turn.combat.follow_range;
@@ -87,6 +86,6 @@ impl TargetGoal {
         if self.holds(turn) {
             intents.target = Some(TargetIntent { target: None, goal });
         }
-        self.taken.stop();
+        self.target = None;
     }
 }

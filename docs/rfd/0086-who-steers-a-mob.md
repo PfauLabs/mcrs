@@ -145,11 +145,16 @@ cannot take the target.
 
 The server queues `AttackTargetRequest` with the cause of a plugin when the goal starts and when its
 wanted target changes. When the goal stops for any reason, the server clears the target. It states
-the target that the goal took. The command then keeps a target that another writer set. The goal
-reads the component at its next evaluation, as a target goal of a mind does. When the component has
-a different value, the goal stops and the server drops the wish. Thus a refused change does not make
-a request in each tick. The plugin can wish again. A plugin that also wants to remove the anger and
-the hurt-by record uses `calm`, which removes each attack target.
+the target that the goal took. The command then keeps a target that another writer set. The server
+does this at the next full evaluation of the mob. A change of the wanted target is a clear and then a
+new request, so a refused change leaves no target. The server keeps one taken target for each mob,
+because one goal holds the control `target` at a time.
+
+The server reads the component at the next evaluation, as a target goal of a mind does. When the
+component has a different value from the taken target, the server drops a wish that still states the
+taken target. Thus a refused change does not make a request in each tick. A wish for another target
+stays. A plugin that also wants to remove the anger and the hurt-by record uses `calm`, which removes
+each attack target.
 
 A plugin searches for a target with `MobTargets`. The search applies the rules of the nearest
 target goal: the entity types, a condition of the caller, the range, the visibility and the line of

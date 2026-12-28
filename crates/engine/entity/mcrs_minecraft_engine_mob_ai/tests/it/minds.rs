@@ -34,6 +34,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalSpec;
+use mcrs_minecraft_goals::Goals;
+use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::AiScratch;
@@ -49,6 +51,8 @@ use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_mob_view::TargetGoalKind;
+use mcrs_minecraft_mob_view::TargetIntent;
 use mcrs_minecraft_motion_state::TravelState;
 
 const EAST: i32 = 9;
@@ -414,6 +418,75 @@ enum Then {
     NoComponent,
     AnotherWriter,
     Refused,
+    LostThenNewWish,
+    MindGoal(u128),
+}
+
+struct Rival(EntityUuid);
+
+struct RivalGoal<'a>(EntityUuid, &'a mut Intents);
+
+impl Goals for RivalGoal<'_> {
+    fn can_start(&mut self, _: usize) -> bool {
+        true
+    }
+
+    fn can_continue(&mut self, _: usize) -> bool {
+        true
+    }
+
+    fn start(&mut self, _: usize) {
+        self.1.target = Some(TargetIntent {
+            target: Some(self.0),
+            goal: TargetGoalKind::Nearest,
+        });
+    }
+
+    fn stop(&mut self, _: usize) {}
+
+    fn tick(&mut self, _: usize) {}
+}
+
+impl MobAi for Rival {
+    fn rules(&self) -> &'static AiRules {
+        &AiRules {
+            idle_reset_range: 0.0,
+        }
+    }
+
+    fn goals(&self) -> &'static [KeyedGoal] {
+        const {
+            &[KeyedGoal::new(
+                GoalKey::new("test:rival"),
+                GoalList::Target,
+                0,
+                ControlFlags::TARGET,
+            )]
+        }
+    }
+
+    fn evaluate<W, P>(
+        &mut self,
+        _: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        goals.evaluate(&mut RivalGoal(self.0, intents), ControlFlags::NONE);
+    }
+}
+
+fn replace(errands: &mut Errands, mob: Entity, target: Option<EntityUuid>) {
+    AttackTargetRequest {
+        mob,
+        target,
+        expected: ExpectedTarget::Any,
+        cause: TargetCause::Plugin,
+    }
+    .apply(errands.scene.app.world_mut());
 }
 
 #[test]
@@ -425,6 +498,9 @@ fn ord_010_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
         (Then::NoComponent, None, false),
         (Then::AnotherWriter, Some(second), false),
         (Then::Refused, None, false),
+        (Then::LostThenNewWish, Some(second), true),
+        (Then::MindGoal(2), Some(first), false),
+        (Then::MindGoal(3), Some(second), false),
     ] {
         let mut errands = errands_with(|app| {
             app.init_resource::<Refuses>().add_observer(
@@ -432,6 +508,7 @@ fn ord_010_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
                     change.cancelled = refuses.0 && change.to.is_some();
                 },
             );
+            app.add_plugins(MobAiPlugin::<Rival>::default());
             app.add_mob_goal::<Hunt>(
                 HUNT,
                 GoalSpec::new(GoalList::Target, 1, ControlFlags::TARGET),
@@ -467,14 +544,16 @@ fn ord_010_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
                     .entity_mut(pig)
                     .remove::<Hunt>();
             }
-            Then::AnotherWriter => {
-                AttackTargetRequest {
-                    mob: pig,
-                    target: Some(second),
-                    expected: ExpectedTarget::Any,
-                    cause: TargetCause::Plugin,
-                }
-                .apply(errands.scene.app.world_mut());
+            Then::AnotherWriter => replace(&mut errands, pig, Some(second)),
+            Then::LostThenNewWish => {
+                replace(&mut errands, pig, None);
+                goals(&mut errands, want, second);
+            }
+            Then::MindGoal(rival) => {
+                let world = errands.scene.app.world_mut();
+                let rival = Rival(EntityUuid::from_u128(rival));
+                world.commands().entity(pig).set_mind(rival);
+                world.flush();
             }
             Then::Refused => {
                 errands.scene.app.world_mut().resource_mut::<Refuses>().0 = true;

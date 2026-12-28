@@ -104,6 +104,8 @@ pub(crate) fn end_orders(
         if let Some(mut navigation) = navigation {
             goals.end_orders(&mut navigation);
         }
-        goals.end_targets(|target| commands.queue(plugin_release(mob, target)));
+        if let Some(target) = goals.forget_target() {
+            commands.queue(plugin_release(mob, target));
+        }
     }
 }

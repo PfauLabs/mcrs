@@ -211,15 +211,17 @@ where
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         let key = sensed.key;
-        let release = |outbox: &mut TargetOutbox, target| {
-            outbox.push(key, plugin_release(entity, target));
-        };
-        goals.drop_lost_wishes(turn.combat.attack_target, |target| release(outbox, target));
+        goals.drop_lost_target(turn.combat.attack_target);
         mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
         goals.finish_evaluation(navigation, view.disabled, &mut intents);
-        goals.release_targets(|target| release(outbox, target));
+        let change = goals.change_target();
+        if let Some(target) = change.release {
+            outbox.push(key, plugin_release(entity, target));
+        }
         outbox.post(entity, key, &intents);
-        goals.take_targets(|target| outbox.push(key, plugin_take(entity, target)));
+        if let Some(target) = change.take {
+            outbox.push(key, plugin_take(entity, target));
+        }
         if let Some(look) = &intents.look {
             control.into_inner().look(look);
         }
