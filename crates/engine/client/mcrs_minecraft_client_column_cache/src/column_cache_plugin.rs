@@ -1,6 +1,6 @@
 use crate::arrivals::{self, Arrivals};
 use crate::block_prediction::BlockPredictions;
-use crate::column_change::ColumnChange;
+use crate::client_sections::ClientSectionsPlugin;
 use crate::column_store::ColumnStore;
 use crate::settle_columns::{columns_unsettled, settle_columns};
 use bevy::app::{App, Plugin, Update};
@@ -25,7 +25,9 @@ impl Plugin for ColumnCachePlugin {
             .set_unlit_light(self.unlit_light);
         app.init_resource::<Arrivals>();
         app.init_resource::<BlockPredictions>();
-        app.add_message::<ColumnChange>();
+        if !app.is_plugin_added::<ClientSectionsPlugin>() {
+            app.add_plugins(ClientSectionsPlugin);
+        }
         app.add_observer(arrivals::on_enter_dimension);
         app.add_observer(arrivals::on_level_chunk);
         app.add_observer(arrivals::on_chunks_biomes);
