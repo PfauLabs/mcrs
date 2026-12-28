@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_player_state::{
     ClientInfoPlugin, GameModePlugin, GameModeSendSet, LoadedClientPlugin, MovementPlugin,
     OwnAttributesSet, PlayerMotionSet, PlayerSprintingPlugin, ShiftKeyPlugin,
 };
-use mcrs_minecraft_engine_player_swing::PlayerSwingPlugin;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     DimInboxDrain, InboundPlayerDespawn, InboundPlayerPacket, PlayerEnteredWorld,
@@ -53,7 +52,7 @@ impl Plugin for DimPlayerPlugin {
         if let Err(error) = app.try_register_required_components::<Player, Pose>() {
             tracing::error!("a player does not require its pose: {error}");
         }
-        app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin));
+        app.add_plugins(LoadedClientPlugin);
         app.configure_sets(
             FixedUpdate,
             (
