@@ -85,11 +85,7 @@ fn first_readable(tag: Option<&NbtTag>) -> Option<Box<[Text; 4]>> {
     let Some(NbtTag::List(lines)) = tag else {
         return None;
     };
-    let mut readable = lines
-        .iter()
-        .cloned()
-        .filter_map(readable)
-        .map(Text::from);
+    let mut readable = lines.iter().cloned().filter_map(readable).map(Text::from);
     Some(Box::new([
         readable.next()?,
         readable.next()?,
@@ -136,10 +132,7 @@ fn readable_field(key: String, value: NbtTag) -> Option<(String, NbtTag)> {
         let NbtTag::List(children) = value else {
             return None;
         };
-        let children: Vec<_> = children
-            .into_iter()
-            .filter_map(readable)
-            .collect();
+        let children: Vec<_> = children.into_iter().filter_map(readable).collect();
         return (!children.is_empty()).then_some((key, NbtTag::List(children)));
     }
     let mut alone = NbtCompound::new();

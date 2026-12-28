@@ -326,11 +326,7 @@ impl TextMap<MarkedItem, ItemHover> for Unmarked {
     }
 }
 
-fn kept(
-    text: &Component,
-    hovers: KnownHovers,
-    lost: &mut bool,
-) -> Option<Component<MarkedItem>> {
+fn kept(text: &Component, hovers: KnownHovers, lost: &mut bool) -> Option<Component<MarkedItem>> {
     let content = text.content.map(&hovers).ok()?;
     let extra = text
         .extra
