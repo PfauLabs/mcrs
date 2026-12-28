@@ -33,13 +33,19 @@ pub fn wake_near_changed_blocks<M: Message + ChangedBlocks>(
             .map(|(low, high)| {
                 let low = SectionPos::from(low.as_dvec3() - below);
                 let high = SectionPos::from(high.as_dvec3() + above);
-                [low.x, low.y, low.z, high.x, high.y, high.z]
+                [low.x, low.z, high.x, high.z, low.y, high.y]
             }),
     );
     reached.sort_unstable();
-    reached.dedup();
+    reached.dedup_by(|next, kept| {
+        let merges = next[..4] == kept[..4] && next[4] <= kept[5] + 1;
+        if merges {
+            kept[5] = kept[5].max(next[5]);
+        }
+        merges
+    });
     let corner = |x, y, z| (IVec3::new(x, y, z) * 16).as_dvec3();
-    for &[low_x, low_y, low_z, high_x, high_y, high_z] in reached.iter() {
+    for &[low_x, low_z, high_x, high_z, low_y, high_y] in reached.iter() {
         search.entities_of_sections_in(
             corner(low_x, low_y, low_z),
             corner(high_x, high_y, high_z),
