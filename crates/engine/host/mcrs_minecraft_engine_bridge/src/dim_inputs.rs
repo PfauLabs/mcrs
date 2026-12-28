@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_cells::{TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened, RoutedInput, ToDim};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_network::Instant;
+use mcrs_minecraft_numeric::clear_scratch_to_peak;
 
 #[derive(Resource, Default)]
 pub struct DimInputs(FxHashMap<Entity, RoutedInput>);
@@ -80,12 +81,15 @@ pub fn route_dim_inputs(
     mut routed: MessageWriter<RoutedInput>,
     mut keys: Local<Vec<ArrivalKey>>,
 ) {
+    let mut peak = 0;
     for (&dim, pending) in &mut inputs.0 {
         if !pending.is_empty() {
             sort_by_arrival(&mut pending.serverbound, &mut keys);
+            peak = keys.len().max(peak);
             routed.write(mem::replace(pending, RoutedInput::new(dim)));
         }
     }
+    clear_scratch_to_peak(&mut keys, peak);
 }
 
 fn sort_by_arrival(packets: &mut [InboundPlayerPacket], keys: &mut Vec<ArrivalKey>) {

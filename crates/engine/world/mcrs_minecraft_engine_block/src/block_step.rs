@@ -8,7 +8,9 @@ use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts, WorldKinds};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{BlockDrops, BlockPlaced, DroppingBlock, ItemDropped};
+use mcrs_minecraft_engine_block_update::{
+    BlockDrops, BlockPlaced, DroppingBlock, FallRequest, ItemDropped,
+};
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
@@ -307,6 +309,12 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
                 flags: write.flags,
             });
         }
+        outlets
+            .falls
+            .write_batch(self.out.falls.iter().map(|fall| FallRequest {
+                pos: fall.pos,
+                state: fall.state,
+            }));
         if let Some(streams) = streams {
             publish_block_events(&self.out.delivered, streams, &mut outlets.changes);
         }
@@ -340,6 +348,7 @@ pub(crate) struct StepOutlets<'w, 's> {
     pub(crate) commands: Commands<'w, 's>,
     placed: MessageWriter<'w, BlockPlaced>,
     dropped: MessageWriter<'w, ItemDropped>,
+    falls: MessageWriter<'w, FallRequest>,
     pub(crate) stacks: Local<'s, Vec<ItemStack>>,
 }
 

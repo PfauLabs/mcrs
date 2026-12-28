@@ -1,6 +1,6 @@
 use crate::block_path_type::{path_type_among_neighbours, path_type_over_floor};
 use crate::malus_table::TYPES;
-use crate::{MobFlags, PathInputs, PathScratch, SearchRegion, SectionCache};
+use crate::{PathFlags, PathInputs, PathScratch, SearchRegion, SectionCache};
 use mcrs_minecraft_collision_shape::{CollisionTable, PathType, StateCollision};
 use mcrs_minecraft_collision_world::{CollisionSection, CollisionWorld, SectionLookup};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
@@ -118,11 +118,11 @@ impl<W: CollisionWorld> PathQueries<'_, '_, W> {
                         && self
                             .mob
                             .flags
-                            .contains(MobFlags::OPEN_DOORS.union(MobFlags::PASS_DOORS))
+                            .contains(PathFlags::CLOSED_DOORS.union(PathFlags::PASS_DOORS))
                     {
                         kind = PathType::WalkableDoor;
                     }
-                    if kind == PathType::DoorOpen && !self.mob.flags.contains(MobFlags::PASS_DOORS)
+                    if kind == PathType::DoorOpen && !self.mob.flags.contains(PathFlags::PASS_DOORS)
                     {
                         kind = PathType::Blocked;
                     }

@@ -11,12 +11,11 @@ use uuid::Uuid;
 
 use crate::delivery::Delivery;
 use crate::hold_set::HoldSet;
-use crate::mob_bundle::{Entries, LivingEntries};
+use crate::mob_bundle::Entries;
 use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{
     AttributeState, MobSpawn, MobState, ReportedEntry, SpawnLook, record, wire_id,
 };
@@ -37,7 +36,6 @@ pub(crate) struct MobTrackers {
 struct Mob {
     tracking_range: TrackingRange,
     uuid: Uuid,
-    looks: MobLooks,
     spawn_data: VarInt,
     tracker: MobTracker,
     attributes: SubjectAttributes,
@@ -50,25 +48,17 @@ impl MobTrackers {
     }
 
     pub(crate) fn spawn(&mut self, subject: EntityId, spawn: &MobSpawn, tick: u64) {
-        let (looks, entries, spawn_data) = match &spawn.look {
+        let (entries, spawn_data) = match &spawn.look {
             SpawnLook::Mob(looks) => (
-                looks.clone(),
-                Entries::Living(LivingEntries::of(&spawn.state)),
+                Entries::living(&spawn.state, looks, &spawn.entries),
                 VarInt(0),
             ),
-            SpawnLook::Item(stack) => {
-                (MobLooks::default(), Entries::Item(stack.clone()), VarInt(0))
-            }
+            SpawnLook::Item(stack) => (Entries::Item(stack.clone()), VarInt(0)),
             SpawnLook::FallingBlock { state, start } => (
-                MobLooks::default(),
                 Entries::FallingBlock(*start),
                 VarInt(i32::from(state.number())),
             ),
-            SpawnLook::Custom { data } => (
-                MobLooks::default(),
-                Entries::custom(&spawn.entries),
-                VarInt(*data),
-            ),
+            SpawnLook::Custom { data } => (Entries::custom(&spawn.entries), VarInt(*data)),
             _ => {
                 tracing::warn!("a mob spawn has a look that the codec does not know");
                 return;
@@ -79,7 +69,6 @@ impl MobTrackers {
             Mob {
                 tracking_range: spawn.tracking_range,
                 uuid: spawn.uuid,
-                looks,
                 spawn_data,
                 tracker: MobTracker::new(spawn, entries, tick),
                 attributes: SubjectAttributes::with_stored(
@@ -165,7 +154,7 @@ impl MobTrackers {
         }
         let id = wire_id(subject);
         let add = record(&mob.tracker.add_entity(id, mob.uuid, mob.spawn_data))?;
-        let extras = mob.tracker.spawn_extras(id, &mob.looks, &mob.attributes)?;
+        let extras = mob.tracker.spawn_extras(id, &mob.attributes)?;
         chunks.extend([delimiter.clone(), add, extras, delimiter.clone()]);
         holds.insert(viewer, subject);
         if let Some(missed) = self.missed.get_mut(&viewer) {
@@ -448,7 +437,11 @@ mod tests {
     }
 
     fn reported(entry: MetadataEntry<'static>, restart: bool) -> ReportedEntry {
-        ReportedEntry { entry, restart }
+        ReportedEntry {
+            entry,
+            restart,
+            at_default: false,
+        }
     }
 
     #[test]

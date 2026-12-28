@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_block_update"
-description = "The block set request, the voxel update and the block drops"
+description = "The block set request, the voxel update, the fall request and the block drops"
 version.workspace = true
 edition.workspace = true
 

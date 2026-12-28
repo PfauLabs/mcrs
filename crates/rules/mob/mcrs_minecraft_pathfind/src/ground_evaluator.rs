@@ -1,6 +1,6 @@
 use crate::fall_limit::SAFE_FALL;
 use crate::region_world::RegionWorld;
-use crate::{MobFlags, PathInputs, PathQueries, SearchRegion, SearchScratch, SectionCache};
+use crate::{PathFlags, PathInputs, PathQueries, SearchRegion, SearchScratch, SectionCache};
 use glam::DVec3;
 use mcrs_minecraft_collision_query::{NoEntities, Tables, View};
 use mcrs_minecraft_collision_shape::{Aabb, BlockFlags, PathType, Shape, StateCollision};
@@ -73,7 +73,7 @@ impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
     }
     pub fn start(&mut self) -> NodeId {
         let mut at = self.mob.path.block_position;
-        if self.mob.path.flags.contains(MobFlags::FLOAT) && self.mob.in_floatable_fluid {
+        if self.mob.path.flags.contains(PathFlags::WATER_SURFACE) && self.mob.in_floatable_fluid {
             if self.state(at).flags.contains(BlockFlags::WATER) {
                 while let Some(y) = at.y.checked_add(1) {
                     let next = BlockPos::new(at.x, y, at.z);
@@ -128,7 +128,7 @@ impl<'a, 'w, W: CollisionWorld> GroundEvaluator<'a, 'w, W> {
         kind != PathType::Open && self.mob.path.malus.get(kind) >= 0.0
     }
     pub(crate) fn floor(&mut self, at: BlockPos) -> f64 {
-        if self.mob.path.flags.contains(MobFlags::FLOAT)
+        if self.mob.path.flags.contains(PathFlags::WATER_SURFACE)
             && self.state(at).flags.contains(BlockFlags::WATER)
         {
             f64::from(at.y) + 0.5
@@ -239,7 +239,7 @@ impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
             if candidate.is_none()
                 && jump > 0
                 && (kind != PathType::Fence
-                    || self.mob.path.flags.contains(MobFlags::WALK_OVER_FENCES))
+                    || self.mob.path.flags.contains(PathFlags::WALK_OVER_FENCES))
                 && !matches!(
                     kind,
                     PathType::UnpassableRail | PathType::DropDown | PathType::PowderSnow
@@ -253,7 +253,7 @@ impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
                 jump = jump.saturating_sub(1);
                 continue;
             }
-            if kind == PathType::Water && !self.mob.path.flags.contains(MobFlags::FLOAT) {
+            if kind == PathType::Water && !self.mob.path.flags.contains(PathFlags::WATER_SURFACE) {
                 let mut below = at.below();
                 while below.y > self.region.min_y && self.mob_path_type(below) == PathType::Water {
                     candidate = (self.mob.path.malus.get(PathType::Water) >= 0.0)

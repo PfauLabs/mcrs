@@ -5243,11 +5243,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_falling_block::falling_block_table::FallingBlockTable::falls",
-      "fingerprint": "0b0a1dc9d303a8d2"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_fixtures::fixture::Fixture::bytes",
       "fingerprint": "d507ce18a4a18c00"
     },

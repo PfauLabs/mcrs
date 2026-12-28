@@ -17,7 +17,9 @@ pub use access::{SectionProperties, SimulatedSections, SimulationVolume};
 pub use chain::ChainLimit;
 pub use env::Env;
 pub use message::{CellWrite, Message, MessageBody, PlaceWrite, UpdateRequest};
-pub use output::{BlockWrite, Broken, BrokenPart, Destroyed, StepError, StepOutput, StepReport};
+pub use output::{
+    BlockWrite, Broken, BrokenPart, Destroyed, StartedFall, StepError, StepOutput, StepReport,
+};
 pub use random_step::{TileRun, TileScratch};
 pub use shard::{BlockShard, BreakInput, KernelConfig, Phase, PlaceInput, StepAt, StepState};
 

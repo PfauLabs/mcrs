@@ -74,4 +74,5 @@ pub enum PathFailure {
     SearchLimit,
     TargetGone,
     ColumnNotLoaded,
+    Refused,
 }

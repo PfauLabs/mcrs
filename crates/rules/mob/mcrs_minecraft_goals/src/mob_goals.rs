@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 use core::mem;
 
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
@@ -14,9 +15,11 @@ use crate::GoalBody;
 use crate::GoalEntry;
 use crate::GoalKey;
 use crate::GoalList;
+use crate::GoalSpec;
 use crate::Goals;
 use crate::KeyedGoal;
 use crate::Selector;
+use crate::Wish;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, Default, PartialEq, Hash)]
@@ -26,6 +29,13 @@ pub struct MobGoals {
     selector: Selector,
     selection: Selection,
     mind_order: Option<OrderId>,
+    taken: Option<EntityUuid>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TargetChange {
+    pub release: Option<EntityUuid>,
+    pub take: Option<EntityUuid>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -113,7 +123,7 @@ impl MobGoals {
             goal,
             body: GoalBody::System {
                 registration,
-                wanted: false,
+                wish: Wish::Idle,
                 order: None,
             },
         };
@@ -147,13 +157,63 @@ impl MobGoals {
     }
 
     pub fn want(&mut self, key: GoalKey, wanted: bool) {
+        let wish = if wanted { Wish::Run } else { Wish::Idle };
+        self.set_wish(key, wish, |_| true);
+    }
+
+    pub fn want_target(&mut self, key: GoalKey, target: Option<EntityUuid>) {
+        let wish = target.map_or(Wish::Idle, Wish::Hold);
+        self.set_wish(key, wish, |spec| {
+            spec.list == GoalList::Target && spec.flags.contains(ControlFlags::TARGET)
+        });
+    }
+
+    fn set_wish(&mut self, key: GoalKey, wish: Wish, takes: impl FnOnce(GoalSpec) -> bool) {
         if let Some(at) = self.system_goal(key)
             && let Some(GoalEntry {
-                body: GoalBody::System { wanted: held, .. },
-                ..
+                goal,
+                body: GoalBody::System { wish: held, .. },
             }) = self.entries.get_mut(at)
+            && takes(goal.spec)
         {
-            *held = wanted;
+            *held = wish;
+        }
+    }
+
+    pub fn begin_evaluation(&mut self, stored: Option<EntityUuid>) {
+        let Some(taken) = self.taken.filter(|&taken| stored != Some(taken)) else {
+            return;
+        };
+        self.taken = None;
+        for entry in &mut self.entries {
+            if let GoalBody::System { wish, .. } = &mut entry.body
+                && *wish == Wish::Hold(taken)
+            {
+                *wish = Wish::Idle;
+            }
+        }
+    }
+
+    fn change_target(&mut self) -> TargetChange {
+        let wanted = self
+            .entries
+            .iter()
+            .enumerate()
+            .find_map(|(at, entry)| match entry.body {
+                GoalBody::System {
+                    wish: Wish::Hold(target),
+                    ..
+                } if self.selector.is_running(at) => Some(target),
+                _ => None,
+            });
+        let taken = mem::replace(&mut self.taken, wanted);
+        if taken == wanted {
+            TargetChange::default()
+        } else {
+            TargetChange {
+                release: taken,
+                take: wanted,
+            }
         }
     }
 
@@ -214,7 +274,7 @@ impl MobGoals {
         navigation: &mut Navigation,
         disabled: ControlFlags,
         intents: &mut Intents,
-    ) {
+    ) -> TargetChange {
         if self.selection == Selection::Due {
             self.evaluate(&mut NoGoals, disabled);
         }
@@ -234,6 +294,7 @@ impl MobGoals {
         if held.contains(ControlFlags::LOOK) && intents.look != Some(LookIntent::EndAround) {
             intents.look = None;
         }
+        self.change_target()
     }
 
     pub fn forget_orders(&mut self) {
@@ -245,9 +306,12 @@ impl MobGoals {
         }
     }
 
-    pub fn end_orders(&mut self, navigation: &mut Navigation) {
-        self.end_mind_order(navigation);
-        self.end_system_orders(navigation, |_, _| false);
+    pub fn end_orders(&mut self, navigation: Option<&mut Navigation>) -> Option<EntityUuid> {
+        if let Some(navigation) = navigation {
+            self.end_mind_order(navigation);
+            self.end_system_orders(navigation, |_, _| false);
+        }
+        self.taken.take()
     }
 
     fn end_mind_order(&self, navigation: &mut Navigation) {
@@ -318,9 +382,9 @@ impl<G: Goals> ListedGoals<'_, G> {
     fn holds(&mut self, goal: usize, of_mind: impl Fn(&mut G, usize) -> bool) -> bool {
         match self.entries.get(goal) {
             Some(GoalEntry {
-                body: GoalBody::System { wanted, .. },
+                body: GoalBody::System { wish, .. },
                 ..
-            }) => *wanted,
+            }) => *wish != Wish::Idle,
             Some(GoalEntry {
                 goal,
                 body: GoalBody::Mind(index),

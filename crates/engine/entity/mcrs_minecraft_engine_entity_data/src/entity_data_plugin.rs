@@ -1,5 +1,6 @@
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 
 use crate::EntityDataAppExt;
@@ -81,5 +82,7 @@ impl Plugin for EntityDataPlugin {
             .entry::<RightArmPose>(index::ARMOR_STAND_RIGHT_ARM)
             .entry::<LeftLegPose>(index::ARMOR_STAND_LEFT_LEG)
             .entry::<RightLegPose>(index::ARMOR_STAND_RIGHT_LEG);
+        app.entity_data(&[EntityType::Wolf])
+            .entry::<Anger>(index::WOLF_ANGER_END);
     }
 }

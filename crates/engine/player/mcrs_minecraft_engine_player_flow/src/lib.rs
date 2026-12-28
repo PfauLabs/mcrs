@@ -13,15 +13,15 @@ mod player_order;
 
 pub use consume_inbound_player_spawn::InboundPlayerSpawnSet;
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
-pub use dimension_change::DimensionChangeError;
+pub use dimension_change::{DimensionChangeError, is_own_dimension};
 pub use enter_level_packets::{EnterLevel, EnterLevelSet};
 pub use persistence::{
     Leaver, PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,
     apply_join_snapshot, despawn_leavers, load_player, save_player, write_player,
 };
-pub use player_dimension_change::{check_departure, depart_players, is_own_dimension};
+pub use player_dimension_change::{check_departure, depart_players};
 pub use player_flow_plugin::{InboundPlayerDespawnSet, PlayerFlowPlugin};
 pub use player_order::{
-    DepartureRequests, OrderedPlayer, PlayerOrder, SwingOrder, TeleportOrder, TeleportOrdered,
-    set_game_mode, teleport,
+    DepartureRequests, OrderedPlayer, PlayerOrder, PlayerTeleportChange, SwingOrder, TeleportOrder,
+    TeleportOrdered, set_game_mode, teleport,
 };
