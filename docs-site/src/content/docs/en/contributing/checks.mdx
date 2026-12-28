@@ -56,14 +56,17 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 | Trigger | Checks |
 |---|---|
 | `commit` | `comments`, `parity`, `fmt` |
+| `quick` | `comments`, `fmt`, `ecs-lint` of the changed crates |
 | `push` | `comments`, `parity`, `fmt` |
-| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `layer-dependencies`, `example-dependencies`, `ecs-lint`, `debt`, `unused-dependencies` |
+| `lint` | `comments`, `parity`, `fmt`, `crate-map`, `layer-dependencies`, `unused-dependencies`, `example-dependencies`, `keys`, `ecs-lint`, `debt` |
 | `clippy` | `clippy` |
 | `test` | The tests of changed crates and their dependents, plus doctests when core, resource or voxel is selected. |
 
+Use `quick` while you work. It compares the working tree with the merge base of the base branch, untracked files included. It lints only the crates that own a changed file. It does not check their dependents or `lints/fixture`; `lint` does. `quick` fails when a change cannot be assigned to a crate, for example a change of `Cargo.lock`, of the toolchain or of `lints/`.
+
 ## Checks
 
-`fmt` checks formatting with rustfmt for the changed files on `edit`, the staged contents on `commit`, and Cargo for the whole workspace on other triggers. `clippy` checks all workspace targets twice: once with the default features and once with `mcrs_minecraft_client/dev`. The client does not enable `dev` by default. The other checks are specific to mcrs.
+`fmt` checks formatting with rustfmt for the changed files on `edit` and `quick`, the staged contents on `commit`, and Cargo for the whole workspace on other triggers. `clippy` checks all workspace targets twice: once with the default features and once with `mcrs_minecraft_client/dev`. The client does not enable `dev` by default. The other checks are specific to mcrs.
 
 | Check | What it requires |
 |---|---|

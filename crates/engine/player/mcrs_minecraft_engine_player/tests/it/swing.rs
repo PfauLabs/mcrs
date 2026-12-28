@@ -3,11 +3,14 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_engine_tile_delta::EntityEvent;
+use mcrs_minecraft_engine_dimension::DimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_player::{PlayerTrackerPlugin, Replicated, Visibility};
+use mcrs_minecraft_engine_player::{
+    PlayerSwingBroadcastPlugin, PlayerTrackerPlugin, Replicated, Visibility,
+};
 use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerFlowPlugin, PlayerOrder, SwingOrder};
 use mcrs_minecraft_engine_player_state::PlayerFileState;
-use mcrs_minecraft_engine_player_swing::{PlayerSwingPlugin, SwingPlayer, SwingSource};
+use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, InboundPlayerSpawn, RowSight, TileEvents,
@@ -31,9 +34,13 @@ struct EmittedSwing {
 
 fn test_app() -> (App, Entity) {
     let mut app = App::new();
-    app.add_plugins((TimePlugin, PlayerSwingPlugin, PlayerTrackerPlugin))
+    app.add_plugins((TimePlugin, PlayerSwingBroadcastPlugin, PlayerTrackerPlugin))
         .add_message::<InboundPlayerDespawn>()
         .insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
+    app.world_mut()
+        .remove_resource::<DimensionPlugins>()
+        .unwrap()
+        .build(&"minecraft:overworld".parse().unwrap(), app.main_mut());
     app.update();
     let world = app.world_mut();
     world.insert_resource(BirthClock(10));

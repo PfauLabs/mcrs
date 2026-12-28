@@ -24,6 +24,7 @@ use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_mob_control::raise_cauldrons;
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_pathfind::FighterHealth;
 use mcrs_minecraft_pathfind::GroundEvaluator;
@@ -50,21 +51,21 @@ use crate::walker::WalkerItem;
 #[derive(Default)]
 pub(crate) struct SearchBuffers {
     scratch: SearchScratch,
-    path: Path,
+    pub(crate) path: Path,
     traces: SearchTraces,
 }
 
-struct SearchPass<'a> {
-    difficulty: Difficulty,
-    tick: u64,
-    blocks: &'a DimensionView<'a>,
-    definitions: Option<&'a BlockDefinitions>,
-    tables: &'a Tables,
-    tracing: Tracing,
+pub(crate) struct SearchPass<'a> {
+    pub(crate) difficulty: Difficulty,
+    pub(crate) tick: u64,
+    pub(crate) blocks: &'a DimensionView<'a>,
+    pub(crate) definitions: Option<&'a BlockDefinitions>,
+    pub(crate) tables: &'a Tables,
+    pub(crate) tracing: Tracing,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tracing {
+pub(crate) enum Tracing {
     On,
     Off,
 }
@@ -152,7 +153,6 @@ impl SearchPass<'_> {
                 navigation,
                 found.then_some(&mut buffers.path),
                 &control_input(&blocks, self.tick, &facts, &steering),
-                |at| blocks.holds(at, BlockFlags::CAULDRON),
                 |at| blocks.holds(at, BlockFlags::WATER),
             );
             if self.tracing == Tracing::On && found && walk.path().is_some() {
@@ -167,7 +167,7 @@ impl SearchPass<'_> {
         );
     }
 
-    fn find(
+    pub(crate) fn find(
         &self,
         blocks: &MobBlocks<'_>,
         walker: &WalkerFacts<'_>,
@@ -212,7 +212,7 @@ impl SearchPass<'_> {
         else {
             return false;
         };
-        find_path(
+        let found = find_path(
             &mut evaluator,
             &[search.request.target],
             search.reach,
@@ -222,11 +222,15 @@ impl SearchPass<'_> {
             },
             &mut buffers.path,
         )
-        .is_some()
+        .is_some();
+        raise_cauldrons(&mut buffers.path, |at| {
+            blocks.holds(at, BlockFlags::CAULDRON)
+        });
+        found && !buffers.path.nodes.is_empty()
     }
 }
 
-fn fighter_health(senses: &SensesItem<'_, '_>) -> Option<FighterHealth> {
+pub(crate) fn fighter_health(senses: &SensesItem<'_, '_>) -> Option<FighterHealth> {
     senses.attack_target?.get()?;
     Some(FighterHealth {
         health: senses.health?.state().health,

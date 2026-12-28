@@ -9,7 +9,9 @@ use mcrs_minecraft_command_argument_vanilla::{BlockStateArgument, BlockStateInpu
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_effects::{Call, CommandAnswer, Feedback, Input};
-use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn, TurnError, TurnReport, TurnResult};
+use mcrs_minecraft_engine_block::{
+    BlockCommandsExt, BlockTurn, NotRun, TurnError, TurnReport, TurnResult,
+};
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -241,6 +243,13 @@ fn answer(In((result, invocation)): In<(TurnResult, Invocation)>, mut reply: Com
     let changed = match result {
         Ok(TurnReport { changed: 0 }) | Err(TurnError::Refused(_)) => {
             let failure = CommandFailure::translate("commands.fill.failed", vec![]);
+            reply.fail(&invocation, failure);
+            return;
+        }
+        Err(TurnError::NotRun(NotRun::NoSimulation)) => {
+            let failure = CommandFailure(Text::text(
+                "The blocks of this world cannot change: the server has no block simulation",
+            ));
             reply.fail(&invocation, failure);
             return;
         }

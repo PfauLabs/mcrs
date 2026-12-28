@@ -319,7 +319,7 @@ fn cancel_one_column(mut commands: Commands, pending: Query<(Entity, &PendingFal
 fn fbk_trg_003_placed_sand_falls_when_the_block_below_is_free() {
     let mut app = host_app::make_host_app();
     app.add_plugins((WorldClockPlugin, WorldClockHostPlugin));
-    app.add_plugins(VanillaBlocksPlugin::default());
+    app.add_plugins(VanillaBlocksPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
     app.add_plugins(VanillaFallingBlockPlugin);
     app.add_dimension_plugin(CancelOneColumn);
