@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_kind::BlocksPlacement;
@@ -33,13 +32,13 @@ use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
 use mcrs_minecraft_text::TextContent;
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::mob::mob_replication::mob_entities;
 use crate::support::{
-    Captured, Out, WATCHER, add_placing_plugins, capture, chats, hears, placing_app_with,
-    rows_hold, run_case, stone_items, ticks, write_block,
+    Captured, Out, WATCHER, add_placing_plugins, add_section, capture, chats, hears,
+    placing_app_with, rows_hold, run_case, stone_items, ticks, write_block,
 };
 
 const PLACER: Uuid = Uuid::from_u128(1);
@@ -49,33 +48,6 @@ pub(super) struct Placer {
     pub(super) anchor: Entity,
     pub(super) player: Entity,
     pub(super) session: PlayerSession,
-}
-
-fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
-    let section_pos = SectionPos::from(pos);
-    let world = server.world();
-    if world
-        .get::<SectionIndex>(dimension)
-        .unwrap()
-        .blocks(section_pos)
-        .is_some()
-    {
-        return;
-    }
-    let section = world.spawn((section_pos, InDimension(dimension))).id();
-    let mut random_ticks = world.remove_resource::<RandomTickIndex>();
-    let mut index = world.get_mut::<SectionIndex>(dimension).unwrap();
-    index.insert(section_pos, section);
-    index.land(
-        section_pos,
-        section,
-        air_section(),
-        random_ticks.as_mut(),
-        Ticking::Static,
-    );
-    if let Some(random_ticks) = random_ticks {
-        world.insert_resource(random_ticks);
-    }
 }
 
 pub(super) fn stone(server: &mut PlayServer) -> BlockStateId {

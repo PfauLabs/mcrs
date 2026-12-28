@@ -1,4 +1,3 @@
-use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
@@ -6,13 +5,9 @@ use bevy_ecs::query::With;
 use bevy_ecs::query::Without;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use bevy_ecs::system::SystemChangeTick;
 use bevy_ecs::system::SystemParam;
-use bevy_ecs::world::Ref;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::Dying;
@@ -21,9 +16,12 @@ use mcrs_minecraft_engine_entity_data::Marker;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::entity_bounds;
-use mcrs_minecraft_engine_entity_motion_state::StrayedBodies;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerShape;
+use mcrs_minecraft_engine_section::ColumnIndex;
+use mcrs_minecraft_engine_section::ColumnSections;
+use mcrs_minecraft_engine_section::LargestEntity;
+use mcrs_minecraft_engine_section::SectionEntities;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::BlocksPlacement;
@@ -31,7 +29,8 @@ use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_pose::Pose;
+use mcrs_voxel::ColumnPos;
+use mcrs_voxel::SectionPos;
 
 type LivePlayer<'a> = (
     Entity,
@@ -49,19 +48,19 @@ type NearbyEntity<'a> = (
     Option<&'a Attributes>,
     Option<&'a Marker>,
 );
-type Blocker = (With<BlocksPlacement>, With<Contacts>);
-type OffGridBlocker = (With<BlocksPlacement>, With<Contacts>, Without<Gait>);
+type Blocker = (With<BlocksPlacement>, With<Contacts>, Without<Owner>);
 
 #[derive(SystemParam)]
 pub struct NearbyEntities<'w, 's> {
-    grid: Option<Res<'w, BodyGrid>>,
-    strayed: Option<Res<'w, StrayedBodies>>,
+    dimensions: Query<'w, 's, &'static ColumnIndex>,
+    columns: Query<'w, 's, &'static ColumnSections>,
+    holding: Query<'w, 's, &'static SectionEntities>,
+    largest: Res<'w, LargestEntity>,
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
     entities: Query<'w, 's, NearbyEntity<'static>, Blocker>,
-    blockers: Query<'w, 's, (Entity, &'static Transform, &'static EntityType), OffGridBlocker>,
-    living: Query<'w, 's, (Entity, Ref<'static, Transform>), With<Gait>>,
-    ticks: SystemChangeTick,
+    living: Query<'w, 's, (), (With<Gait>, Without<Owner>)>,
+    kinds: Query<'w, 's, &'static EntityType, Without<Owner>>,
 }
 
 struct Reach {
@@ -70,11 +69,10 @@ struct Reach {
 }
 
 impl Reach {
-    fn of(area: Aabb, width: f32, height: f32) -> Self {
-        let scale = Attribute::Scale.definition().range.max;
-        let half = f64::from(width) * scale / 2.0;
+    fn grown(area: Aabb, width: f32, height: f32) -> Self {
+        let half = f64::from(width) / 2.0;
         Self {
-            low: area.min - DVec3::new(half, f64::from(height) * scale, half),
+            low: area.min - DVec3::new(half, f64::from(height), half),
             high: area.max + DVec3::new(half, 0.0, half),
         }
     }
@@ -90,8 +88,9 @@ impl NearbyEntities<'_, '_> {
     }
 
     fn located_players(&self, area: Aabb, mut each: impl FnMut(PlayerOf<'_>, DVec3)) {
-        let standing = Pose::Standing.player_dimensions();
-        let reach = Reach::of(area, standing.width, standing.height);
+        let scale = Attribute::Scale.definition().range.max as f32;
+        let size = EntitySize::of(EntityType::Player);
+        let reach = Reach::grown(area, size.width * scale, size.height * scale);
         for (player, transform) in &self.positions {
             let at = transform.translation;
             if !reach.holds(at) {
@@ -106,36 +105,44 @@ impl NearbyEntities<'_, '_> {
     }
 
     pub fn mobs_near(&self, area: Aabb, mut each: impl FnMut(Entity)) {
-        let strayed = self.strayed.as_deref();
-        let listed = |entity| strayed.is_some_and(|strayed| strayed.contains(entity));
-        let written = |transform: Ref<Transform>| {
-            strayed.is_some_and(|strayed| {
-                strayed.written_after_step(transform.last_changed(), self.ticks.this_run())
-            })
-        };
-        if let Some(grid) = self.grid.as_deref() {
-            grid.rows_in(area.inflate(DVec3::splat(StrayedBodies::DRIFT)), |row| {
-                if row.flags.contains(GridFlags::PLAYER) {
-                    return;
-                }
-                if let Some(entity) = Entity::try_from_bits(row.host)
-                    && !listed(entity)
-                    && !self
-                        .living
-                        .get(entity)
-                        .is_ok_and(|(_, transform)| written(transform))
-                {
-                    each(entity);
-                }
-            });
-        }
-        strayed
-            .into_iter()
-            .flat_map(StrayedBodies::entities)
-            .for_each(&mut each);
-        for (entity, transform) in &self.living {
-            if !listed(entity) && written(transform) {
+        self.candidates(area, |entity| {
+            if self.living.contains(entity) {
                 each(entity);
+            }
+        });
+    }
+
+    pub fn of_types_near(&self, area: Aabb, types: &[EntityType], mut each: impl FnMut(Entity)) {
+        self.candidates(area, |entity| {
+            if self
+                .kinds
+                .get(entity)
+                .is_ok_and(|kind| types.contains(kind))
+            {
+                each(entity);
+            }
+        });
+    }
+
+    fn candidates(&self, area: Aabb, mut each: impl FnMut(Entity)) {
+        let Ok(index) = self.dimensions.single() else {
+            return;
+        };
+        let reach = Reach::grown(area, self.largest.width, self.largest.height);
+        let (low, high) = (SectionPos::from(reach.low), SectionPos::from(reach.high));
+        for x in low.x..=high.x {
+            for z in low.z..=high.z {
+                let Some(column) = index
+                    .get(&ColumnPos::new(x, z))
+                    .and_then(|slot| self.columns.get(slot.entity).ok())
+                else {
+                    continue;
+                };
+                for section in column.loaded_between(low.y, high.y) {
+                    if let Ok(held) = self.holding.get(section) {
+                        held.iter().copied().for_each(&mut each);
+                    }
+                }
             }
         }
     }
@@ -151,26 +158,13 @@ impl Occupants for NearbyEntities<'_, '_> {
                 blocker && key != except && mode.is_none_or(|mode| mode.0 != GameMode::Spectator);
             occupy(blocks.then(|| shape.bounds(at)));
         });
-        let other = |(&key, transform, &kind, attributes, marker): (
-            _,
-            &Transform,
-            _,
-            _,
-            Option<&Marker>,
-        )| {
-            (key != except && !marker.is_some_and(|marker| marker.0))
-                .then(|| entity_bounds(transform.translation, kind, attributes))
-                .flatten()
-        };
-        self.mobs_near(query, |mob| {
-            occupy(self.entities.get(mob).ok().and_then(other));
-        });
-        for (blocker, transform, &kind) in &self.blockers {
-            let size = EntitySize::of(kind);
-            let reach = Reach::of(query, size.width, size.height);
-            if reach.holds(transform.translation) {
-                occupy(self.entities.get(blocker).ok().and_then(other));
+        self.candidates(query, |entity| {
+            let Ok((&key, transform, &kind, attributes, marker)) = self.entities.get(entity) else {
+                return;
+            };
+            if key != except && !marker.is_some_and(|marker| marker.0) {
+                occupy(entity_bounds(transform.translation, kind, attributes));
             }
-        }
+        });
     }
 }

@@ -465,7 +465,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_entity_data`: The kind of an entity type, the synced values of an entity as Bevy components and the table that binds each value to its entry on the wire
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
-- `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the step outcome, the hold and the id of an entity, the movers of a tick, the entities that left their row of the body grid and the sets of the motion pass
+- `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the step outcome, the hold and the id of an entity, the movers of a tick and the sets of the motion pass
 - `mcrs_minecraft_engine_entity_query`: The query of the entities near an area: the players, the mobs and the entities that block a placement, each with its current box
 - `mcrs_minecraft_engine_entity_visual`: The Bevy side of the entity state that a viewer draws: the tick plugin and its systems, which stop the entities that no player rides while the world does not run (without the world tick plugin of a client, the world always runs), the ticking area, the host entity and the camera mode
 - `mcrs_minecraft_engine_generation`: The plugin point of a column generator: the column requests and answers of a dimension, its claim, the routing and the delivery systems, and the stored form of a generated column
@@ -491,7 +491,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the shape and the player file state
 - `mcrs_minecraft_engine_player_swing`: The swing of a player: the request, the cooldown and the plugin that applies it
 - `mcrs_minecraft_engine_registries`: The RegistryLoadPlugin: loads the registries and items from the pack files, bakes the collision tables, walks the app to playing, and copies all of them to each dimension world
-- `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
+- `mcrs_minecraft_engine_section`: The storage of sections and columns, the links between a section and its entities, and the world views
 - `mcrs_minecraft_engine_server`: The server assembly of the engine without vanilla behaviour: the core, the dimension worlds, the network plugin and the server loop
 - `mcrs_minecraft_engine_session`: The session of a player, its chunk view and the area of interest
 - `mcrs_minecraft_engine_shared`: The vocabulary that the host and the dimensions share: the inbound player messages, the player values, the op list, the persisted component registry, the background writer, the server edits with the world difficulty, and the encoded command trees
@@ -500,7 +500,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_tab_list`: The tab list as a tree of entities: the lists, their columns and rows, the look of a row, the relationship of a viewer to its list, and the report of the changes that crosses to the host
 - `mcrs_minecraft_engine_tab_tables`: The tables of the tab lists on the host: the lists of the host and of each dimension, the list of each viewer, and the packets that give a client the difference to its table
 - `mcrs_minecraft_engine_tick`: The tick sets, the tick pace, the game pause and the birth clock
-- `mcrs_minecraft_engine_world`: The dimension plugin, bundle and builders, and the server loop
+- `mcrs_minecraft_engine_world`: The dimension plugin, bundle and builders, the plugin that links entities to sections, and the server loop
 
 ### inventory
 

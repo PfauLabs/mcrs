@@ -7,6 +7,8 @@ use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, game_tick_runs,
 };
 
+use crate::section_membership_plugin::SectionMembershipPlugin;
+
 pub struct DimensionPlugin;
 
 impl Plugin for DimensionPlugin {
@@ -40,5 +42,6 @@ impl Plugin for DimensionPlugin {
         );
         app.add_plugins(TicketPlugin);
         app.add_plugins(ColumnPlugin);
+        app.add_plugins(SectionMembershipPlugin);
     }
 }

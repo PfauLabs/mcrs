@@ -2,6 +2,7 @@ mod dimension_builders;
 mod dimension_bundle;
 mod dimension_plugin;
 mod dimension_seed;
+mod section_membership_plugin;
 mod server_loop;
 mod stage_hosts;
 mod world_placement;

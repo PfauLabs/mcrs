@@ -2,16 +2,22 @@ use std::path::Path;
 
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::{Command, RunSystemOnce};
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
+use mcrs_minecraft_engine_entity::Rotation;
 use mcrs_minecraft_engine_entity::{Player, Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::{Kinematics, entity_dimensions};
+use mcrs_minecraft_engine_entity_motion::{
+    EntityTeleportRequest, Kinematics, TeleportBodyYaw, TeleportVelocity, entity_dimensions,
+};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -46,8 +52,9 @@ use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, Kill, PlayServer, health_updates, kills, sent_to};
+use crate::mob::item_summon;
 use crate::packet_viewer::PacketViewer;
 use crate::support::chats;
 
@@ -666,6 +673,120 @@ fn assert_each_death_in_order(viewer: &Viewer) {
         );
     }
     assert!(viewer.positions.is_empty(), "the client holds no pig");
+}
+
+#[derive(Clone, Copy)]
+enum Move {
+    Walk,
+    Teleport(DVec3),
+    Stay,
+}
+
+#[test]
+fn a_search_finds_each_entity_through_the_section_that_holds_it() {
+    let mut server = item_summon::start();
+    load_stone_column(&mut server);
+    load_stone_column_at(&mut server, 1, 0);
+    let (operator, _) = server.join(OPERATOR, "op");
+    let mut viewer = Viewer::new();
+    viewer.receive(server.ticks(operator, 2));
+    let at = |x: f64, y: f64, z: f64| Aabb::of_entity(DVec3::new(x, y, z), 0.2, 0.2);
+    let cases = [
+        (
+            "a mob that walks over a section border",
+            EntityType::Pig,
+            "summon minecraft:pig 15.7 64 2.5",
+            Move::Walk,
+            at(16.9, 64.0, 2.5),
+            at(4.0, 64.0, 2.5),
+        ),
+        (
+            "a mob that is searched in the tick of its teleport",
+            EntityType::Pig,
+            "summon minecraft:pig 4.5 64 5.5",
+            Move::Teleport(DVec3::new(24.5, 64.0, 5.5)),
+            at(24.5, 64.0, 5.5),
+            at(4.5, 64.0, 5.5),
+        ),
+        (
+            "a mob whose box overlaps from the next section",
+            EntityType::Pig,
+            "summon minecraft:pig 15.8 64 8.5",
+            Move::Stay,
+            at(16.15, 64.0, 8.5),
+            at(24.0, 64.0, 8.5),
+        ),
+        (
+            "a mob above the world",
+            EntityType::Pig,
+            "summon minecraft:pig 4.5 64 11.5",
+            Move::Teleport(DVec3::new(24.5, 1000.0, 11.5)),
+            at(24.5, 1000.0, 11.5),
+            at(4.5, 1000.0, 11.5),
+        ),
+        (
+            "an item",
+            EntityType::Item,
+            "summon minecraft:item 4.5 64 14.5 {Item:{id:\"minecraft:stone\",count:1}}",
+            Move::Stay,
+            at(4.5, 64.0, 14.5),
+            at(24.5, 64.0, 14.5),
+        ),
+    ];
+    for (case, kind, summon, movement, near, far) in cases {
+        let before = entities_of(&mut server, kind);
+        let (key, _) = run(&mut server, operator, &mut viewer, summon);
+        assert_eq!(key, "commands.summon.success", "{case}");
+        viewer.receive(server.ticks(operator, 1));
+        let added: Vec<Entity> = entities_of(&mut server, kind)
+            .into_iter()
+            .filter(|entity| !before.contains(entity))
+            .collect();
+        let [entity] = added[..] else {
+            panic!("{case}: one entity is summoned, not {added:?}");
+        };
+        match movement {
+            Move::Walk => {
+                server
+                    .world()
+                    .entity_mut(entity)
+                    .insert(Velocity(DVec3::new(0.8, 0.0, 0.0)));
+                viewer.receive(server.ticks(operator, 3));
+                server.freeze();
+            }
+            Move::Teleport(position) => {
+                let request = EntityTeleportRequest {
+                    entity,
+                    position,
+                    rotation: Rotation::default(),
+                    body_yaw: TeleportBodyYaw::Keep,
+                    velocity: TeleportVelocity::Keep,
+                };
+                assert_eq!(request.apply(server.world()), Ok(()), "{case}");
+            }
+            Move::Stay => {}
+        }
+        let mut finds = |area: Aabb| {
+            server
+                .world()
+                .run_system_once(move |entities: NearbyEntities| {
+                    let mut found = false;
+                    entities.of_types_near(area, &[kind], |other| found |= other == entity);
+                    found
+                })
+                .expect("the search runs")
+        };
+        assert_eq!((finds(near), finds(far)), (true, false), "{case}");
+    }
+}
+
+fn entities_of(server: &mut PlayServer, kind: EntityType) -> Vec<Entity> {
+    let world = server.world();
+    world
+        .query::<(Entity, &EntityType)>()
+        .iter(world)
+        .filter_map(|(entity, &other)| (other == kind).then_some(entity))
+        .collect()
 }
 
 #[test]
