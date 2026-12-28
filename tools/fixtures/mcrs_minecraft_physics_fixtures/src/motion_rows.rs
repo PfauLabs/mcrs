@@ -9,6 +9,11 @@ fn dimensions(entity_type: EntityType) -> Dimensions {
 }
 
 #[must_use]
+pub fn zombie_row() -> MotionRow {
+    MotionRow::living(Category::Walker, dimensions(EntityType::Zombie))
+}
+
+#[must_use]
 pub fn armor_stand_row() -> MotionRow {
     MotionRow::living(Category::Walker, dimensions(EntityType::ArmorStand))
 }

@@ -1,5 +1,5 @@
-use crate::first_looks::FirstSetup;
-use crate::first_looks::first_looks;
+use crate::first_setup::FirstSetup;
+use crate::first_setup::first_setup;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::Commands;
@@ -7,6 +7,7 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_data::NoAi;
@@ -23,9 +24,10 @@ use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
+use mcrs_minecraft_entity_kind::{has_kind, is_mob};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -68,24 +70,31 @@ pub(crate) fn spawn_mob_entities(
         if !has_kind(entity_type) {
             tracing::warn!(
                 ?entity_type,
-                "this mob type has no type data; the spawn is refused"
+                "this mob type has no kind; the spawn is refused"
             );
             continue;
         }
-        if HeadLimits::of(entity_type).is_none() {
+        if !is_mob(entity_type) {
             tracing::warn!(?entity_type, "this type is not a mob; the spawn is refused");
             continue;
         }
         let id = ids.allocate(|id| network_ids.as_ref().is_some_and(|live| live.is_live(id)));
         let mut start = mob_start(request.position);
         start.body.flags.on_ground = request.extras.on_ground;
-        let instances = attribute_bases(entity_type).map(AttributeInstances::new);
+        let mut instances = attribute_bases(entity_type).map(AttributeInstances::new);
         let setup = match request.setup {
             SpawnSetup::First => {
-                first_looks(entity_type, &KeyedStream::new(&key, clock.0), registries)
+                first_setup(entity_type, &KeyedStream::new(&key, clock.0), registries)
             }
             SpawnSetup::None => FirstSetup::default(),
         };
+        if let Some(instances) = &mut instances
+            && let Some(modifier) = setup.follow_range
+            && let Err(error) =
+                instances.apply(Attribute::FollowRange, &InstanceEdit::Put(modifier))
+        {
+            tracing::warn!(?entity_type, ?error, "the follow range bonus is refused");
+        }
         let mob = Mob {
             looks: setup.looks,
             tags: request.extras.tags,

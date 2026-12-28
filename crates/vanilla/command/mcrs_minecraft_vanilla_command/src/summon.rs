@@ -7,10 +7,12 @@ use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundTe
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
+use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
 use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_mob::{DeathTable, MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_entity_kind::{has_kind, is_allowed_in_peaceful, is_mob};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -87,6 +89,7 @@ struct Spawns<'w> {
     mobs: ResMut<'w, EffectQueue<MobSpawnRequest>>,
     items: ResMut<'w, EffectQueue<ItemSpawnRequest>>,
     table: Option<Res<'w, ItemTable>>,
+    difficulty: Option<Res<'w, WorldDifficulty>>,
 }
 
 enum Summon {
@@ -95,18 +98,6 @@ enum Summon {
         extras: MobExtras,
     },
     Item(SummonedItem),
-}
-
-fn is_server_mob(entity_type: EntityType) -> bool {
-    matches!(
-        entity_type,
-        EntityType::Pig
-            | EntityType::Cow
-            | EntityType::Sheep
-            | EntityType::Chicken
-            | EntityType::ZombifiedPiglin
-            | EntityType::Warden
-    )
 }
 
 fn read_summon(
@@ -120,7 +111,7 @@ fn read_summon(
         let uuid = item.uuid;
         return Some((Summon::Item(item), uuid));
     }
-    if !is_server_mob(entity_type) {
+    if !(has_kind(entity_type) && is_mob(entity_type)) {
         return None;
     }
     Some(match nbt {
@@ -174,6 +165,16 @@ fn summon_entity(
     if !within_world_bounds(position) {
         return Err(CommandFailure::translate(
             "commands.summon.invalidPosition",
+            vec![],
+        ));
+    }
+    let peaceful = spawns
+        .difficulty
+        .as_ref()
+        .is_some_and(|difficulty| difficulty.difficulty() == Difficulty::Peaceful);
+    if peaceful && !is_allowed_in_peaceful(entity_type) {
+        return Err(CommandFailure::translate(
+            "commands.summon.failed.peaceful",
             vec![],
         ));
     }

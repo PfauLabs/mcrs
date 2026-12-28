@@ -3,7 +3,7 @@ mod crowd_hits;
 mod despawn_expired;
 mod entity_motion_plugin;
 mod entity_physics_plugin;
-mod first_looks;
+mod first_setup;
 mod mob_spawn;
 
 pub use entity_motion_plugin::EntityMotionPlugin;

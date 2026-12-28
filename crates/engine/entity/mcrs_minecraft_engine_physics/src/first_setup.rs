@@ -1,5 +1,7 @@
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_engine_entity_data::LeftHanded;
-use mcrs_minecraft_entity::is_ageable;
+use mcrs_minecraft_entity_attribute::InstanceModifier;
+use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_data_key::chicken_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::cow_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::pig_sound_variant_keys;
@@ -14,22 +16,25 @@ use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 
 const LEFT_HANDED: f64 = 0.05;
+const FOLLOW_RANGE_SPREAD: f64 = 0.11485;
 
 #[derive(Default)]
 pub(crate) struct FirstSetup {
     pub(crate) left_handed: Option<LeftHanded>,
+    pub(crate) follow_range: Option<InstanceModifier>,
     pub(crate) looks: MobLooks,
 }
 
-pub(crate) fn first_looks(
+pub(crate) fn first_setup(
     entity_type: EntityType,
     stream: &KeyedStream,
     registries: Option<&Registries>,
 ) -> FirstSetup {
-    if !is_ageable(entity_type) {
+    if entity_type == EntityType::CaveSpider {
         return FirstSetup::default();
     }
     let unit = stream.unit(0);
@@ -65,6 +70,12 @@ pub(crate) fn first_looks(
         .collect();
     FirstSetup {
         left_handed: (stream.unit(1) < LEFT_HANDED).then_some(LeftHanded(true)),
+        follow_range: Some(InstanceModifier::new(
+            rl!("minecraft:random_spawn_bonus").to_buf(),
+            FOLLOW_RANGE_SPREAD * (stream.unit(2) - stream.unit(3)),
+            ModifierOperation::AddMultipliedBase,
+            ModifierKind::Permanent,
+        )),
         looks: MobLooks { type_entries },
     }
 }

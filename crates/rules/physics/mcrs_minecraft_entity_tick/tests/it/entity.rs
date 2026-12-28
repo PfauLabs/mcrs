@@ -38,6 +38,7 @@ use mcrs_minecraft_physics_fixtures::experience_orb_row;
 use mcrs_minecraft_physics_fixtures::falling_block_row;
 use mcrs_minecraft_physics_fixtures::item_row;
 use mcrs_minecraft_physics_fixtures::primed_tnt_row;
+use mcrs_minecraft_physics_fixtures::zombie_row;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -392,7 +393,7 @@ fn grv_002_slow_falling_reads_the_vertical_velocity_after_the_move() {
         .world
         .set(BlockPos::new(0, 3, 0), fixture.blocks.stone);
     let mut zombie = entity(DVec3::new(0.5, 1.0, 0.5), DVec3::new(0.0, 0.3, 0.0), true);
-    let row = MotionRow::zombie();
+    let row = zombie_row();
     let mut moving = zombie.moving(&row, MotionAttributes::default(), Liveness::Alive);
     if let Some(living) = moving.living.as_mut() {
         living.effects.slow_falling = true;
@@ -470,7 +471,7 @@ fn scene(fixture: &mut TestFixture, rng: &mut TestRng) -> (MotionRow, Subject) {
     fixture.world = world;
     let rows = [
         armor_stand_row(),
-        MotionRow::zombie(),
+        zombie_row(),
         item_row(),
         primed_tnt_row(),
         falling_block_row(),
