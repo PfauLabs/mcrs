@@ -247,7 +247,7 @@ When two plugins order one mob in one tick, the last order holds, and the others
 
 ## Choose the mind of one mob
 
-Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `mcrs_minecraft_server` adds the plugins as the group `VanillaMobsPlugins`, so you can disable or replace one. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. The app panics on a second `KindMindPlugin` for one kind. A path cost table that your plugin gives a mob when it appears wins over the table of its kind. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. These lines give every pig your mind:
+Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `mcrs_minecraft_server` adds the plugins as the group `VanillaMobsPlugins`, so you can disable or replace one. `VanillaMobsPlugins::disable_in` disables all of them in a plugin group builder. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. The app panics on a second `KindMindPlugin` for one kind. A path cost table that your plugin gives a mob when it appears wins over the table of its kind. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. These lines give every pig your mind:
 
 ```rust
 let server = MinecraftServerPlugins::default().build().disable::<PigPlugin>();

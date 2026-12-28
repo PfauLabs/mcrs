@@ -18,3 +18,14 @@ impl PluginGroup for VanillaMobsPlugins {
             .add(WolfPlugin)
     }
 }
+
+impl VanillaMobsPlugins {
+    pub fn disable_in(plugins: PluginGroupBuilder) -> PluginGroupBuilder {
+        plugins
+            .disable::<PigPlugin>()
+            .disable::<CowPlugin>()
+            .disable::<SheepPlugin>()
+            .disable::<ChickenPlugin>()
+            .disable::<WolfPlugin>()
+    }
+}
