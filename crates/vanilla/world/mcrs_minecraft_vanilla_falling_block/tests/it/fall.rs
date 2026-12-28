@@ -1,5 +1,8 @@
 use std::num::NonZeroU32;
 
+use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use glam::IVec3;
@@ -8,6 +11,7 @@ use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_falling_block::Settings;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_replication::SpawnLook;
+use mcrs_minecraft_vanilla_falling_block::FallingBlockDrops;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -194,14 +198,28 @@ fn fbk_the_water_of_a_concrete_powder() {
     }
 }
 
+#[derive(Resource, Default)]
+struct Dropped(Vec<BlockStateId>);
+
+fn record_drops(drops: On<FallingBlockDrops>, mut dropped: ResMut<Dropped>) {
+    dropped.0.push(drops.state);
+}
+
 fn fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it() {
     let high = BlockPos::new(0, 40, 0);
     for (max_age, placed, items) in [(10, "air", vec![item_of("sand")]), (0, "sand", vec![])] {
         let mut app = app(Settings::new(NonZeroU32::new(max_age)));
+        app.init_resource::<Dropped>().add_observer(record_drops);
         drop_block(app.world_mut(), high, state("sand"));
         run(&mut app, 120);
         let world = app.world_mut();
         assert_eq!(block(world, FLOOR), state(placed), "max age {max_age}");
+        let announced: Vec<_> = items.iter().map(|_| state("sand")).collect();
+        assert_eq!(
+            world.resource::<Dropped>().0,
+            announced,
+            "max age {max_age}"
+        );
         assert_eq!(item_kinds(world), items, "max age {max_age}");
         assert!(falling_blocks(world).is_empty(), "max age {max_age}");
     }

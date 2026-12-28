@@ -10,11 +10,15 @@ pub struct DropStacks {
 }
 
 impl DropStacks {
-    pub(crate) fn new(held: SmallVec<[Entity; 1]>) -> Self {
-        Self {
-            held,
+    pub(crate) fn new(stacks: SmallVec<[Entity; 1]>) -> Self {
+        let mut list = Self {
+            held: SmallVec::new(),
             removed: SmallVec::new(),
+        };
+        for stack in stacks {
+            list.push(stack);
         }
+        list
     }
 
     pub fn push(&mut self, stack: Entity) {
