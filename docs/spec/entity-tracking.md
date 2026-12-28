@@ -746,6 +746,24 @@ is a VarInt: 0 for no block state, else the block state id.
 optional block state (15) that is not 0 and is out of the block state registry is not a decode error.
 The client reads it as air and stays connected.
 
+**TRK-DATA-010** (`source_suggested_black_box_confirmed`, wire, confidence: high). Observer: the
+vanilla client. Bit 0 of the entry 15 of a mob is the "no AI" flag. When the flag changes, the
+server sends the entry 15 in `set_entity_data` (TRK-DATA-005). These rules apply:
+
+- The value is the whole byte. Bit 1 (left handed) and bit 2 (aggressive) keep their values.
+- The server sends the entry also when the new byte is 0, the default value.
+- A write that leaves the byte at its value sends nothing.
+- A viewer that pairs later gets the entry in the spawn bundle when the byte is not 0 (TRK-SPN-001).
+
+The loss of the AI does not clear bit 2. A mob that was aggressive stays aggressive on the client
+until its AI returns and a goal clears the bit (`mob-goals.md`, GOAL-FRM-013). The client does not
+move a server-simulated mob in a different way because of bit 0.
+
+Experiment: TRK-E8. The entry 15 of a left-handed zombie in attack goes from 6 to 7, and back to 6.
+A client that joins while the zombie has no AI gets 7. The entry of a pig goes from 0 to 1, and back
+to 0. A write of the same value sends nothing. The last sentence about the movement on the client
+comes from the reference alone.
+
 ## 7. Updates
 
 **TRK-UPD-001** (`source_suggested_black_box_confirmed`, wire, confidence: high). Let `c` be the
@@ -1243,3 +1261,4 @@ entity packets. The rules cite them as provenance.
 - TRK-E5: delay the column and summon in it. It gives the pairing delay of a waiting column.
 - TRK-E6: summon a piglin that falls in a farm chamber. It gives the fall path of a piglin.
 - TRK-E7: log items, falling blocks, TNT, orbs and projectiles. It gives the tracker of the types that the client simulates.
+- TRK-E8: join a client near a zombie that attacks a villager, and near a pig. Run `data merge` on each with `NoAI:1b`, then with `NoAI:0b`. It gives the "no AI" flag of the entry 15. Recording: the case `entity_data` of `tools/vanilla-server/experiments/mob-without-ai/recording.json`.
