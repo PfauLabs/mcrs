@@ -100,10 +100,11 @@ pub(crate) fn spawn_mob_entities(
         }
         spawned.insert(MotionId(id));
         spawn_server_entity(spawned.reborrow(), key, entity_type, start);
-        spawned.insert((mob, CustomName(request.extras.custom_name.map(Text::text))));
-        if let Some(death_loot) = request.extras.death_loot {
-            spawned.insert(death_loot);
-        }
+        spawned.insert((
+            mob,
+            request.extras.death_loot,
+            CustomName(request.extras.custom_name.map(Text::text)),
+        ));
         spawned_mobs.write(MobSpawned {
             entity: spawned.id(),
         });

@@ -20,13 +20,14 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registries::{Entries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_voxel::BlockPos;
 use std::collections::HashSet;
+use std::num::NonZeroI64;
 use uuid::Uuid;
 
 struct Summoning<'a> {
@@ -92,7 +93,6 @@ enum Summon {
     Mob {
         setup: SpawnSetup,
         extras: MobExtras,
-        loot_table: Option<ResourceKeyBuf<LootTable>>,
     },
     Item(SummonedItem),
 }
@@ -113,6 +113,7 @@ fn read_summon(
     entity_type: EntityType,
     nbt: Option<NbtCompound>,
     table: Option<&ItemTable>,
+    loot_tables: Option<Entries<'_, LootTable>>,
 ) -> Option<(Summon, Option<u128>)> {
     if entity_type == EntityType::Item {
         let item = read_item_keys(nbt?, table?)?;
@@ -127,21 +128,15 @@ fn read_summon(
             Summon::Mob {
                 setup: SpawnSetup::First,
                 extras: MobExtras::default(),
-                loot_table: None,
             },
             None,
         ),
         Some(compound) => {
-            let Summoned {
-                extras,
-                loot_table,
-                uuid,
-            } = read_keys(compound)?;
+            let Summoned { extras, uuid } = read_keys(compound, loot_tables)?;
             (
                 Summon::Mob {
                     setup: SpawnSetup::None,
                     extras,
-                    loot_table,
                 },
                 uuid,
             )
@@ -187,8 +182,13 @@ fn summon_entity(
         .map(|text| text.read())
         .transpose()
         .map_err(|_| failed())?;
+    let loot_tables = context
+        .lookup()
+        .registry_lookup()
+        .registries
+        .and_then(Registries::entries::<LootTable>);
     let (summon, uuid) =
-        read_summon(entity_type, nbt, spawns.table.as_deref()).ok_or_else(failed)?;
+        read_summon(entity_type, nbt, spawns.table.as_deref(), loot_tables).ok_or_else(failed)?;
     if order.tick != births.tick() {
         *order = SummonOrder {
             tick: births.tick(),
@@ -227,25 +227,16 @@ fn summon_entity(
                 thrower: item.thrower,
             },
         ),
-        Summon::Mob {
-            setup,
-            mut extras,
-            loot_table,
-        } => {
-            if let Some(key) = loot_table {
-                extras.death_loot.get_or_insert_default().table = death_table(&context, &key);
-            }
-            output.effect(
-                &mut spawns.mobs,
-                MobSpawnRequest {
-                    entity_type,
-                    position,
-                    uuid,
-                    setup,
-                    extras,
-                },
-            );
-        }
+        Summon::Mob { setup, extras } => output.effect(
+            &mut spawns.mobs,
+            MobSpawnRequest {
+                entity_type,
+                position,
+                uuid,
+                setup,
+                extras,
+            },
+        ),
     }
     output.success(
         call.invocation,
@@ -253,22 +244,6 @@ fn summon_entity(
         Feedback::SourceAndOperators,
     );
     Ok(1)
-}
-
-fn death_table(context: &VanillaContext, key: &ResourceKeyBuf<LootTable>) -> DeathTable {
-    let table = context
-        .lookup()
-        .registry_lookup()
-        .registries
-        .and_then(Registries::entries::<LootTable>)
-        .and_then(|tables| tables.by_name(key.location().as_location()));
-    table.map_or_else(
-        || {
-            tracing::warn!("a mob drops nothing: there is no loot table {key}");
-            DeathTable::Unknown
-        },
-        DeathTable::Table,
-    )
 }
 
 fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool {
@@ -282,11 +257,13 @@ fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool 
 #[derive(Default)]
 struct Summoned {
     extras: MobExtras,
-    loot_table: Option<ResourceKeyBuf<LootTable>>,
     uuid: Option<u128>,
 }
 
-fn read_keys(compound: NbtCompound) -> Option<Summoned> {
+fn read_keys(
+    compound: NbtCompound,
+    loot_tables: Option<Entries<'_, LootTable>>,
+) -> Option<Summoned> {
     let mut summoned = Summoned::default();
     let extras = &mut summoned.extras;
     for (key, tag) in compound {
@@ -310,28 +287,32 @@ fn read_keys(compound: NbtCompound) -> Option<Summoned> {
                     .collect();
             }
             ("DeathLootTable", NbtTag::String(table)) => {
-                summoned.loot_table = table.parse().ok();
+                let key = table.parse::<ResourceKeyBuf<LootTable>>().ok()?;
+                let table = loot_tables
+                    .as_ref()?
+                    .by_name(key.location().as_location())?;
+                extras.death_loot.table = DeathTable::Table(table);
             }
-            ("DeathLootTableSeed", NbtTag::Long(seed)) => {
-                if seed != 0 {
-                    extras.death_loot.get_or_insert_default().seed = Some(seed);
-                }
+            ("DeathLootTableSeed", seed) => {
+                extras.death_loot.seed = NonZeroI64::new(integer(&seed)?);
             }
-            (
-                "NoAI"
-                | "OnGround"
-                | "CustomName"
-                | "Tags"
-                | "UUID"
-                | "PersistenceRequired"
-                | "DeathLootTable"
-                | "DeathLootTableSeed",
-                _,
-            ) => {}
+            ("NoAI" | "OnGround" | "CustomName" | "Tags" | "UUID" | "PersistenceRequired", _) => {}
             _ => return None,
         }
     }
     Some(summoned)
+}
+
+fn integer(tag: &NbtTag) -> Option<i64> {
+    match *tag {
+        NbtTag::Byte(value) => Some(value.into()),
+        NbtTag::Short(value) => Some(value.into()),
+        NbtTag::Int(value) => Some(value.into()),
+        NbtTag::Long(value) => Some(value),
+        NbtTag::Float(value) => Some(value as i64),
+        NbtTag::Double(value) => Some(value as i64),
+        _ => None,
+    }
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, request: MobSpawnRequest) {

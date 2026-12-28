@@ -88,9 +88,11 @@ impl BakedItemPredicate {
     #[must_use]
     pub fn matches(&self, subject: ItemSubject<'_>, table: &ItemTable) -> bool {
         match subject {
-            ItemSubject::Stack(stack) => {
-                self.matches_count(stack, i32::from(stack.count().get()), table)
-            }
+            ItemSubject::Stack { kind, count, patch } => self.test(
+                kind.0,
+                i32::from(count.get()),
+                ComponentHolder::Stack(StackWithTable::from_parts(kind, count, patch, table)),
+            ),
             ItemSubject::Empty => self.test(Item::Air.id().number(), 0, ComponentHolder::Empty),
         }
     }

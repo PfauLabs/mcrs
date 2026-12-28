@@ -7375,7 +7375,6 @@ dependencies = [
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion",
- "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_mob",
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_section",

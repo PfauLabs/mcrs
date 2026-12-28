@@ -19,7 +19,7 @@ pub struct MobExtras {
     pub on_ground: bool,
     pub custom_name: Option<String>,
     pub tags: Vec<String>,
-    pub death_loot: Option<DeathLootTable>,
+    pub death_loot: DeathLootTable,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

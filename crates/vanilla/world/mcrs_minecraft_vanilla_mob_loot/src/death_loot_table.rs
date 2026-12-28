@@ -11,12 +11,12 @@ use mcrs_minecraft_resource_id::Id;
 pub(crate) fn death_loot_table(
     tables: &Entries<'_, LootTable>,
     entity_type: EntityType,
-    chosen: Option<&DeathLootTable>,
+    chosen: DeathLootTable,
     name: &mut String,
 ) -> Option<Id<LootTable>> {
-    match chosen.map(|chosen| chosen.table).unwrap_or_default() {
+    match chosen.table {
         DeathTable::Table(table) => return Some(table),
-        DeathTable::Unknown => return None,
+        DeathTable::Nothing => return None,
         DeathTable::OfKind => {}
     }
     let kind = entity_type.location();

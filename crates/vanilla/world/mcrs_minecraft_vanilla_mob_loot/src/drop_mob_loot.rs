@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_loot::{LootHost, LootRoll, LootRollError, LootStream};
+use mcrs_minecraft_engine_loot::{LootHost, LootRoll, LootStream};
 use mcrs_minecraft_engine_mob::{DeathLootTable, EntityIndex, Mob};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -29,7 +29,7 @@ pub(crate) fn drop_mob_loot(
     rules: Res<GameRules>,
     registries: Res<CurrentRegistries>,
     index: Res<EntityIndex>,
-    mobs: Query<(&EntityUuid, &EntityType, Option<&DeathLootTable>), With<Mob>>,
+    mobs: Query<(&EntityUuid, &EntityType, &DeathLootTable), With<Mob>>,
     mut host: LootHost,
     players: Query<(), With<Player>>,
     mut rolled: Local<Vec<Option<ItemStack>>>,
@@ -48,7 +48,7 @@ pub(crate) fn drop_mob_loot(
         rolled.clear();
         if let Some(table) = tables
             .as_ref()
-            .and_then(|tables| death_loot_table(tables, entity_type, chosen, &mut name))
+            .and_then(|tables| death_loot_table(tables, entity_type, *chosen, &mut name))
             && let Some(mut context) = LootContext::try_new(ContextKeySet::Entity)
         {
             let cause = death.source.cause;
@@ -67,18 +67,15 @@ pub(crate) fn drop_mob_loot(
             let roll = LootRoll {
                 table,
                 context,
-                stream: chosen.and_then(|chosen| chosen.seed).map_or(
+                stream: chosen.seed.map_or(
                     LootStream::Keyed(LootSource::Entity(uuid)),
                     LootStream::Seeded,
                 ),
                 placed: Some((death.target, death.position)),
             };
-            match host.roll(&roll, &mut rolled) {
-                Ok(()) | Err(LootRollError::NotBaked) => {}
-                Err(error) => {
-                    tracing::warn!("the loot table of a mob did not roll: {error}");
-                    rolled.clear();
-                }
+            if let Err(error) = host.roll(&roll, &mut rolled) {
+                tracing::warn!("the loot table of a mob did not roll: {error}");
+                rolled.clear();
             }
         }
         let stacks = rolled

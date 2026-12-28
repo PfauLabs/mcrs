@@ -1145,6 +1145,7 @@ Kind: semantic. Confidence: medium.
   - The environment attributes.
 - **Facts that mcrs does not have yet:**
   - The equipment of a mob.
+  - The age and the supporting block of a player. Thus a predicate on them fails for a player.
   - The fire state. Thus the meat drops raw.
   - The baby state. Thus each mob drops loot as an adult.
   - The colour and the sheared state of a sheep. Thus a sheep drops no wool.
