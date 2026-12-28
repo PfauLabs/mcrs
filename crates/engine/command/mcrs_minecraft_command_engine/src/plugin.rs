@@ -16,6 +16,7 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_engine_channel::{CommandHandoff, CommandWaits};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
 use mcrs_minecraft_engine_player_state::PlayerMotionSet;
@@ -110,6 +111,7 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         for argument in plugin_arguments(self.tree.graph()) {
             if !(argument.is_installed)(app.world(), argument.index) {
                 tracing::error!("a dimension misses the value of an argument type of a plugin");

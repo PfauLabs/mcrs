@@ -6,8 +6,10 @@ use std::time::{Duration, Instant};
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
+use bevy_ecs::world::World;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
@@ -15,9 +17,13 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
+use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
@@ -33,7 +39,6 @@ use mcrs_minecraft_world_preset::dimension::{
 };
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -513,6 +518,42 @@ pub(crate) fn sand_as_tag_and_as_members() -> (mcrs_minecraft_text::Text, mcrs_m
         can_break_text("\"#minecraft:sand\""),
         can_break_text(&format!("[\"{members}\"]")),
     )
+}
+
+pub(crate) fn set_host(server: &mut PlayServer, wish: PauseWish) {
+    server
+        .app
+        .world_mut()
+        .resource_mut::<PauseRequest>()
+        .set_host(wish);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct StackValue {
+    pub(crate) item: Item,
+    pub(crate) count: u8,
+}
+
+pub(crate) fn read_stack_value(world: &World, stack: Entity) -> StackValue {
+    let stack = world.entity(stack);
+    let kind = stack.get::<Kind>().unwrap();
+    StackValue {
+        item: Item::from_protocol_id(kind.0).unwrap(),
+        count: stack.get::<Count>().unwrap().get(),
+    }
+}
+
+pub(crate) fn dropped(world: &mut World) -> Vec<StackValue> {
+    let stacks: Vec<Entity> = world
+        .query_filtered::<Entity, With<Dropped>>()
+        .iter(world)
+        .collect();
+    let mut dropped: Vec<StackValue> = stacks
+        .into_iter()
+        .map(|stack| read_stack_value(world, stack))
+        .collect();
+    dropped.sort_unstable();
+    dropped
 }
 
 pub(crate) fn packed(packet: &[u8]) -> PackedPacket {

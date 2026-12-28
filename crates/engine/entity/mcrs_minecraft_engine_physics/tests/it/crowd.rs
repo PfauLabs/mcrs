@@ -1,3 +1,5 @@
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_resource_id::Id;
 use std::sync::LazyLock;
 
 use bevy_app::FixedUpdate;
@@ -24,7 +26,6 @@ use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_data_key::damage_type_keys;
-use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::BodyState;
@@ -85,13 +86,10 @@ fn wall(scene: &mut TestScene, at: BlockPos) {
         .expect("the wall is inside the floor");
 }
 
-static CRAMMING: LazyLock<u32> = LazyLock::new(|| {
+static CRAMMING: LazyLock<Id<DamageType>> = LazyLock::new(|| {
     test_registries()
-        .id_of(
-            DAMAGE_TYPE.location(),
-            damage_type_keys::CRAMMING.location(),
-        )
-        .map(u32::from)
+        .entries::<DamageType>()
+        .and_then(|entries| entries.by_name(damage_type_keys::CRAMMING.location()))
         .expect("the test registries hold the damage type `cramming`")
 });
 

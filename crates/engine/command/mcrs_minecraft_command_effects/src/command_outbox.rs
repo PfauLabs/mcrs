@@ -41,10 +41,9 @@ pub fn discard_outbox(world: &mut World, line: &str) {
 }
 
 pub fn deliver_outbox(world: &mut World) {
-    let rules = world.get_resource::<GameRules>();
-    let is_on = |rule| rules.is_none_or(|rules| rules.is_on(rule));
-    let sends_feedback = is_on(GameRule::SendCommandFeedback);
-    let logs_admins = is_on(GameRule::LogAdminCommands);
+    let rules = world.resource::<GameRules>();
+    let sends_feedback = rules.is_on(GameRule::SendCommandFeedback);
+    let logs_admins = rules.is_on(GameRule::LogAdminCommands);
     let Some(mut held) = world.get_resource_mut::<CommandMessages>() else {
         return;
     };

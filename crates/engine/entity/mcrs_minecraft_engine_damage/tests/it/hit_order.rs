@@ -6,16 +6,18 @@ use mcrs_minecraft_entity_key::WriterKey;
 
 use crate::scene;
 use crate::scene::Executor;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_resource_id::Id;
 
-const SMALL: u32 = 3;
-const LARGE: u32 = 4;
-const FIRST_COMMAND: u32 = 5;
-const SECOND_COMMAND: u32 = 6;
+const SMALL: Id<DamageType> = Id::checked(3, 64).expect("an id");
+const LARGE: Id<DamageType> = Id::checked(4, 64).expect("an id");
+const FIRST_COMMAND: Id<DamageType> = Id::checked(5, 64).expect("an id");
+const SECOND_COMMAND: Id<DamageType> = Id::checked(6, 64).expect("an id");
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
     target: EntityUuid,
-    damage_type: u32,
+    damage_type: Id<DamageType>,
     outcome: HitOutcome,
     health: f32,
 }

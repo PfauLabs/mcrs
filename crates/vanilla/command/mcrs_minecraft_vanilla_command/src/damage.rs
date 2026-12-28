@@ -9,14 +9,14 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Hit, HitOutcome, preview};
 use mcrs_minecraft_engine_damage::{CommandHits, Defences, Health, HitTarget, HurtTimers};
+use mcrs_minecraft_entity_data_key::registry_keys::{DAMAGE_TYPE, DamageType};
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, SelectionBuffers, VanillaContext, VanillaNodesExt, select,
 };
-
-const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HitMob {
@@ -69,7 +69,7 @@ pub(crate) fn add(app: &mut App) {
             .arg(
                 "damageType",
                 ResourceArgument {
-                    registry: DAMAGE_TYPE,
+                    registry: DAMAGE_TYPE.location(),
                 },
             )
             .runs_with(harm, |(target, amount, damage_type), _| Harm {
@@ -79,15 +79,15 @@ pub(crate) fn add(app: &mut App) {
     });
 }
 
-pub(crate) fn damage_type_id(
+pub(crate) fn named_damage_type(
     context: &VanillaContext,
     name: ResourceLocation<'_>,
-) -> Result<u32, CommandFailure> {
+) -> Result<Id<DamageType>, CommandFailure> {
     context
         .lookup()
         .registry_lookup()
-        .id(DAMAGE_TYPE, name)
-        .map(u32::from)
+        .registries
+        .and_then(|registries| registries.entries::<DamageType>()?.by_name(name))
         .ok_or_else(CommandFailure::failed)
 }
 
@@ -98,7 +98,7 @@ fn harm(
     mut hits: ResMut<EffectQueue<HitMob>>,
     living: Query<(&Health, &HurtTimers)>,
     defences: Defences,
-    types: Option<Res<DamageTypeRules>>,
+    types: Res<DamageTypeRules>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
     let Harm {
@@ -106,7 +106,7 @@ fn harm(
         amount,
         damage_type,
     } = call.input;
-    let damage_type = damage_type_id(&context, damage_type.unwrap_or(rl!("minecraft:generic")))?;
+    let damage_type = named_damage_type(&context, damage_type.unwrap_or(rl!("minecraft:generic")))?;
     found.with(|targets| {
         select(
             &context,
@@ -136,15 +136,13 @@ fn harm(
         };
         let hit = Hit::new(amount, DamageSource::of(damage_type));
         output.effect(&mut hits, HitMob { target, hit });
-        let no_rules = DamageTypeRules::default();
-        let types = types.as_deref().unwrap_or(&no_rules);
         let target_defences = defences.of(target.entity);
         let report = preview(
             health,
             timers,
             target_defences.gate,
             || target_defences.defence(),
-            types,
+            &types,
             hit,
         );
         if report.outcome == HitOutcome::Rejected {
