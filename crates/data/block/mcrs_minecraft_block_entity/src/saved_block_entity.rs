@@ -113,23 +113,22 @@ impl SavedBlockEntity {
     }
 
     pub fn set_position(&mut self, pos: BlockPos) {
-        self.edit(|saved| {
-            for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
-                saved.put_int(axis, at);
-            }
-        });
+        let saved = self.unsent_mut();
+        for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
+            saved.put_int(axis, at);
+        }
     }
 
     pub fn set_loot_seed(&mut self, seed: i64) {
         if self.saved().get_string("LootTable").is_some() {
-            self.edit(|saved| put_loot_seed(saved, seed));
+            put_loot_seed(self.unsent_mut(), seed);
         }
     }
 
-    fn edit(&mut self, change: impl FnOnce(&mut NbtCompound)) {
+    fn unsent_mut(&mut self) -> &mut NbtCompound {
         match self {
-            Self::Modelled(entry) => entry.edit(change),
-            Self::Kept(saved) => change(saved),
+            Self::Modelled(entry) => &mut entry.saved,
+            Self::Kept(saved) => saved,
         }
     }
 
