@@ -120,7 +120,6 @@ pub use slot_display::source_slot_display;
 pub use slot_display::target_slot_display;
 pub use slot_display::trim_pattern_holder;
 pub use stack::AdvancementPosition;
-pub use stack::Component;
 pub use stack::ComponentAt;
 pub use stack::ComponentRule;
 pub use stack::HopSink;

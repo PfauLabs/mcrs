@@ -451,7 +451,7 @@ fn splice_stack<'c, 'a, 'e>(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Component {
+pub(crate) enum Component {
     Mapped { source: u32, target: u32 },
     Skip(Patch),
 }
@@ -635,7 +635,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             .map_err(|error| self.fail(error))
     }
 
-    pub fn retarget(
+    pub(crate) fn retarget(
         &mut self,
         source: u32,
         target: u32,
@@ -681,7 +681,11 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         self.entry(table, id, IdForm::Plain, token).map(Patch::Keep)
     }
 
-    pub fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Component, ShapeError> {
+    pub(crate) fn component(
+        &mut self,
+        raw: i32,
+        token: Token<'a>,
+    ) -> Result<Component, ShapeError> {
         let Ok(source) = u32::try_from(raw) else {
             return Ok(Component::Skip(Patch::Keep(raw)));
         };
