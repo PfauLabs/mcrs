@@ -40,11 +40,9 @@ where
                 world.despawn(stack);
             }
         }
+        stacks.retain(|stack| Placement::of(world, stack) == Some(Placement::Nowhere));
         for &stack in &*stacks {
-            if Placement::of(world, stack) == Some(Placement::Nowhere) {
-                world.commands().entity(stack).launch(launch);
-                world.flush();
-            }
+            world.commands().entity(stack).launch(launch);
         }
     }
 }
