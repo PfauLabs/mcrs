@@ -165,7 +165,7 @@ impl EntityView for Around<'_> {
     fn equipment(&self, (): (), slot: EquipmentSlot) -> Option<ItemSubject<'_>> {
         let stack = self.main_hand?;
         Some(match slot {
-            EquipmentSlot::MainHand => ItemSubject::Stack(stack),
+            EquipmentSlot::MainHand => ItemSubject::from(stack),
             _ => ItemSubject::Empty,
         })
     }

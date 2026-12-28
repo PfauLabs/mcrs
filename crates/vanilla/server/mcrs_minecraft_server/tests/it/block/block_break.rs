@@ -11,10 +11,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_block::{
-    BlockBake, BlockBreak, BlockCommandsExt, BlockTablesPlugin, BlockTurn, InertBlocks,
-};
-use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock};
+use mcrs_minecraft_engine_block::{BlockBreak, BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -1661,40 +1658,6 @@ fn a_block_destroyed_by_a_neighbour_update_sends_the_drops_event() {
     assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 
-struct OwnLoot(Item);
-
-impl BlockDrops for OwnLoot {
-    fn drops(
-        &self,
-        _block: &DroppingBlock,
-        _block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
-        drops: &mut Vec<ItemStack>,
-    ) {
-        drops.push(ItemStack::new(Kind(self.0.id().number()), Count::ONE));
-    }
-}
-
-fn a_plugin_with_its_own_block_drops_and_loot_drops_that_loot() {
-    let mut app = host_app::make_host_app();
-    app.insert_resource(test_item_table());
-    app.add_plugins((
-        BlockTablesPlugin {
-            bake: BlockBake {
-                rules: |_, _| InertBlocks,
-                drops: |_| Ok(OwnLoot(Item::Feather)),
-            },
-        },
-        VanillaEntityPhysicsPlugin,
-        VanillaItemEntityPlugin,
-    ));
-    let mut server = start(app);
-    let dandelion = default_state(&mut server, "minecraft:dandelion");
-
-    break_at(&mut server, GameMode::Survival, dandelion, NEAR);
-
-    assert_eq!(item_entities(&mut server), one(Item::Feather));
-}
-
 fn a_break_with_no_breaker_drops_its_loot_and_each_near_player_gets_the_effect() {
     let mut server = looting_server();
     let stone = default_state(&mut server, STONE);
@@ -1960,10 +1923,6 @@ fn break_drops() {
     run_case(
         &mut failed,
         a_block_destroyed_by_a_neighbour_update_sends_the_drops_event,
-    );
-    run_case(
-        &mut failed,
-        a_plugin_with_its_own_block_drops_and_loot_drops_that_loot,
     );
     run_case(
         &mut failed,

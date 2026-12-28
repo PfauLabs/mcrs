@@ -5,7 +5,7 @@ use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_resource_id::Id;
 
-use crate::tool::Tool;
+use crate::tool::enchantment_level;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct EnchantedBonus {
@@ -44,7 +44,9 @@ pub fn equipment_level<W: EntityView>(
     slots
         .iter()
         .filter_map(|&slot| match world.equipment(entity, slot)? {
-            ItemSubject::Stack(stack) => Some(Tool::Stack(stack).level(enchantment)),
+            ItemSubject::Stack { kind, count, patch } => {
+                Some(enchantment_level(kind, count, patch, enchantment))
+            }
             ItemSubject::Empty => None,
         })
         .max()

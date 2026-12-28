@@ -1,6 +1,7 @@
 use core::str::FromStr;
 
 use mcrs_minecraft_codec::unique_entries;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_table::ItemTable;
@@ -148,39 +149,39 @@ const SINGLE: [SingleName; 12] = [
     },
     SingleName {
         name: "weapon",
-        slot: 98,
+        slot: EquipmentSlot::MainHand.number(),
     },
     SingleName {
         name: "weapon.mainhand",
-        slot: 98,
+        slot: EquipmentSlot::MainHand.number(),
     },
     SingleName {
         name: "weapon.offhand",
-        slot: 99,
+        slot: EquipmentSlot::OffHand.number(),
     },
     SingleName {
         name: "armor.feet",
-        slot: 100,
+        slot: EquipmentSlot::Feet.number(),
     },
     SingleName {
         name: "armor.legs",
-        slot: 101,
+        slot: EquipmentSlot::Legs.number(),
     },
     SingleName {
         name: "armor.chest",
-        slot: 102,
+        slot: EquipmentSlot::Chest.number(),
     },
     SingleName {
         name: "armor.head",
-        slot: 103,
+        slot: EquipmentSlot::Head.number(),
     },
     SingleName {
         name: "armor.body",
-        slot: 105,
+        slot: EquipmentSlot::Body.number(),
     },
     SingleName {
         name: "saddle",
-        slot: 106,
+        slot: EquipmentSlot::Saddle.number(),
     },
     SingleName {
         name: "horse.chest",
@@ -192,7 +193,13 @@ const SINGLE: [SingleName; 12] = [
     },
 ];
 
-const ARMOR: [u16; 5] = [100, 101, 102, 103, 105];
+const ARMOR: [u16; 5] = [
+    EquipmentSlot::Feet.number(),
+    EquipmentSlot::Legs.number(),
+    EquipmentSlot::Chest.number(),
+    EquipmentSlot::Head.number(),
+    EquipmentSlot::Body.number(),
+];
 
 impl SlotRange {
     fn any_slot(self, test: impl FnMut(u16) -> bool) -> bool {
@@ -211,7 +218,12 @@ impl FromStr for SlotRange {
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         match text {
-            "weapon.*" => return Ok(SlotRange::Run { first: 98, len: 2 }),
+            "weapon.*" => {
+                return Ok(SlotRange::Run {
+                    first: EquipmentSlot::MainHand.number(),
+                    len: 2,
+                });
+            }
             "armor.*" => return Ok(SlotRange::Armor),
             _ => {}
         }

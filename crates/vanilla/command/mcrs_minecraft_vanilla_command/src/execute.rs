@@ -290,10 +290,9 @@ impl ExecuteView<'_, '_> {
                     .mob
                     .map(|mob| mob.entity)
                     .or_else(|| context.targets().players.get(state.player?)?.entity);
-                self.loot.prepare(&loot);
                 let random = self.random.as_mut().ok_or_else(CommandFailure::failed)?;
                 checker
-                    .test_predicate(value, &loot, &self.loot, &mut random.0)
+                    .test_predicate(value, &loot, &self.loot.view(None), &mut random.0)
                     .map(Outcome::Boolean)
                     .map_err(|_| CommandFailure::failed())
             }
