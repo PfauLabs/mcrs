@@ -289,9 +289,6 @@ impl<'a> ComponentRule<'a> for Cases {
         node: NodeId,
         nbt: Token<'a>,
     ) -> Result<SavedNbt, ShapeError> {
-        if core.direction() == Direction::Up {
-            return Ok(SavedNbt::Kept);
-        }
-        core.saved_nbt(node, nbt)
+        core.saved_nbt_down(node, nbt)
     }
 }

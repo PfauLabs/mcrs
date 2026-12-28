@@ -74,7 +74,7 @@ struct Splice<'s, 'c, 'a, 'e> {
     cases: &'s mut Cases<'a>,
 }
 
-impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
+impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
     fn sink(&mut self) -> HopSink<'_, 'c, 'a, 'e, Cases<'a>> {
         HopSink::new(self.core, self.cases)
     }
@@ -225,9 +225,6 @@ impl<'a> ComponentRule<'a> for Cases<'a> {
         node: NodeId,
         nbt: Token<'a>,
     ) -> Result<SavedNbt, ShapeError> {
-        if core.direction() == Direction::Up {
-            return Ok(SavedNbt::Kept);
-        }
-        core.saved_nbt(node, nbt)
+        core.saved_nbt_down(node, nbt)
     }
 }

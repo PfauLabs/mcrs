@@ -170,7 +170,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             match self.sound_field(walk, field) {
                 Some(sound) => self.sound(walk, sound, input, inner)?,
                 None => {
-                    walk.fields(core::slice::from_ref(field), input, level, &mut self.sink())?
+                    walk.fields(core::slice::from_ref(field), input, level, &mut self.sink())?;
                 }
             }
         }

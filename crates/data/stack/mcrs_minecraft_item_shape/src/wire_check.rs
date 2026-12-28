@@ -691,7 +691,7 @@ impl<'t> WireCheck<'t> {
         Ok(patch)
     }
 
-    pub fn walk_stack<'a, S: WireSink<'a>>(
+    pub(crate) fn walk_stack<'a, S: WireSink<'a>>(
         &self,
         site: StackSite<'a>,
         input: &mut &'a [u8],

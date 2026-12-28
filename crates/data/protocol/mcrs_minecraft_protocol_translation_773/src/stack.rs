@@ -97,7 +97,7 @@ struct Splice<'s, 'c, 'a, 'e> {
     cases: &'s mut Cases,
 }
 
-impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
+impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
     fn sink(&mut self) -> HopSink<'_, 'c, 'a, 'e, Cases> {
         HopSink::new(self.core, self.cases)
     }

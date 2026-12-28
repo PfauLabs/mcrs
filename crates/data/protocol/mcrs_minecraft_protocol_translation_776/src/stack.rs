@@ -473,7 +473,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             match effect_cases(walk, field) {
                 Some(cases) => self.effect_list(walk, cases, input, level)?,
                 None => {
-                    walk.fields(core::slice::from_ref(field), input, level, &mut self.sink())?
+                    walk.fields(core::slice::from_ref(field), input, level, &mut self.sink())?;
                 }
             }
         }
