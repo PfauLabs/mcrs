@@ -1,3 +1,4 @@
+mod death_loot_table;
 mod entity_index;
 mod mob_messages;
 mod mob_plugin;
@@ -5,6 +6,8 @@ mod mob_spawn_request;
 mod mobs;
 mod targets;
 
+pub use death_loot_table::DeathLootTable;
+pub use death_loot_table::DeathTable;
 pub use entity_index::EntityIndex;
 pub use mob_messages::MobSpawned;
 pub use mob_messages::MobSwung;

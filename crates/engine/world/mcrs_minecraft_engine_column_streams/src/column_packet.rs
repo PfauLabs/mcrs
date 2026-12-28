@@ -8,7 +8,8 @@ use mcrs_minecraft_heightmap::{
 use mcrs_minecraft_protocol::bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::{
-    CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, SectionDirectBits, encode_section,
+    CellKind, ChunkData, ChunkDataBlockEntity, LightChunk, LightData, SectionDirectBits,
+    encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -50,9 +51,25 @@ const WIRE_LIGHT_ARRAY_BYTES: usize = size_of::<LightChunk>() + 3;
 const PACKET_SLACK_BYTES: usize = 4 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StoredLight {
-    Kept { has_sky_light: bool },
+pub(crate) enum UnlitColumn {
+    Dark,
     Fullbright,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StoredLight {
+    pub(crate) has_sky_light: bool,
+    pub(crate) unlit: UnlitColumn,
+}
+
+impl StoredLight {
+    fn data(self, stored: &StoredColumn) -> LightData<'static> {
+        if self.unlit == UnlitColumn::Fullbright && !stored.is_lit() {
+            build_fullbright_light_data(stored.sections.len() + 2)
+        } else {
+            build_stored_light_data(stored, self.has_sky_light)
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -103,10 +120,7 @@ pub(crate) fn encode_stored_column(
             packet_entry(entry, state, blocks, names)
         })
         .collect();
-    let light_data = match light {
-        StoredLight::Kept { has_sky_light } => build_stored_light_data(stored, has_sky_light),
-        StoredLight::Fullbright => build_fullbright_light_data(stored.sections.len() + 2),
-    };
+    let light_data = light.data(stored);
     let ColumnHeightmapSet {
         surface,
         motion,
@@ -166,17 +180,32 @@ mod tests {
     use mcrs_minecraft_anvil::StoredSection;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
     use mcrs_minecraft_chunk::{
-        ChunkBlocks, ColumnHeights, PalettedContainer, SectionKind, VoxelId, decode_container,
-        section,
+        BlockLight, ChunkBlocks, ColumnHeights, LightStorage, PalettedContainer, SectionKind,
+        SkyLight, VoxelId, decode_container, section,
     };
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
     use mcrs_minecraft_protocol::Decode;
+    use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::LocalPos;
 
     use super::*;
+
+    fn two_row_column() -> StoredColumn {
+        StoredColumn::new(
+            ChunkStatus::Full,
+            0,
+            ColumnHeightmapSet::new(ColumnLayout::new(0, 2).expect("a column extent")),
+        )
+    }
+
+    fn decoded(packet: &[u8]) -> ClientboundLevelChunkWithLight<'_> {
+        let mut body = packet;
+        VarInt::decode(&mut body).expect("the packet id");
+        ClientboundLevelChunkWithLight::decode(&mut body).expect("the packet body")
+    }
 
     #[test]
     fn the_chunk_packet_carries_the_three_client_heightmaps() {
@@ -225,6 +254,107 @@ mod tests {
     }
 
     #[test]
+    fn a_column_carries_its_saved_light_and_full_bright_only_when_it_holds_none() {
+        const EMPTY: RowLight = RowLight::Empty;
+        const BLOCK: RowLight = RowLight::Filled(&LightChunk([0x33; 2048]));
+        const SKY: RowLight = RowLight::Filled(&LightChunk([0x77; 2048]));
+        const FULL: RowLight = RowLight::Filled(&LightChunk([0xff; 2048]));
+        struct Case {
+            stored: &'static str,
+            has_sky_light: bool,
+            sections: [[Option<u8>; 2]; 2],
+            with_engine: [[RowLight<'static>; 2]; 4],
+            without_engine: [[RowLight<'static>; 2]; 4],
+        }
+        let saved = [[EMPTY, EMPTY], [EMPTY, BLOCK], [SKY, BLOCK], [FULL, EMPTY]];
+        let partly = [
+            [EMPTY, EMPTY],
+            [EMPTY, BLOCK],
+            [EMPTY, EMPTY],
+            [FULL, EMPTY],
+        ];
+        let no_sky = [
+            [EMPTY, EMPTY],
+            [EMPTY, BLOCK],
+            [EMPTY, BLOCK],
+            [EMPTY, EMPTY],
+        ];
+        let cases = [
+            Case {
+                stored: "saved light",
+                has_sky_light: true,
+                sections: [[Some(0), Some(3)], [Some(7), Some(3)]],
+                with_engine: saved,
+                without_engine: saved,
+            },
+            Case {
+                stored: "light in one section",
+                has_sky_light: true,
+                sections: [[None, Some(3)], [None, None]],
+                with_engine: partly,
+                without_engine: partly,
+            },
+            Case {
+                stored: "saved light, no sky light in the dimension",
+                has_sky_light: false,
+                sections: [[Some(7), Some(3)], [None, Some(3)]],
+                with_engine: no_sky,
+                without_engine: no_sky,
+            },
+            Case {
+                stored: "no light",
+                has_sky_light: true,
+                sections: [[None; 2]; 2],
+                with_engine: [[EMPTY; 2], [EMPTY; 2], [EMPTY; 2], [FULL, EMPTY]],
+                without_engine: [[FULL, EMPTY]; 4],
+            },
+        ];
+        let blocks = mcrs_minecraft_registry_fixtures::blocks();
+        let registries = CurrentRegistries::new(test_registries().clone());
+        for case in cases {
+            let mut stored = two_row_column();
+            stored.sections = case
+                .sections
+                .map(|[sky, block]| {
+                    StoredSection::new(
+                        ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                        BiomePalette::default(),
+                        block.map(|level| BlockLight(LightStorage::Uniform(level))),
+                        sky.map(|level| SkyLight(LightStorage::Uniform(level))),
+                    )
+                })
+                .into();
+            for (unlit, expected) in [
+                (UnlitColumn::Dark, case.with_engine),
+                (UnlitColumn::Fullbright, case.without_engine),
+            ] {
+                let packet = encode_stored_column(
+                    ColumnPos::new(0, 0),
+                    &stored,
+                    ColumnWire {
+                        direct_bits: section_direct_bits(blocks, &registries),
+                        blocks,
+                        light: StoredLight {
+                            has_sky_light: case.has_sky_light,
+                            unlit,
+                        },
+                        names: None,
+                    },
+                    &mut Vec::new(),
+                )
+                .expect("the column encodes");
+                let light = unpack_light_data(decoded(&packet).light_data, expected.len())
+                    .expect("the light of each row");
+                assert!(
+                    light.rows().eq(expected),
+                    "{}, an unlit column is {unlit:?}",
+                    case.stored
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_section_carries_the_counts_of_its_blocks_and_its_fluids() {
         let mut cells = vec![BlockStateId::AIR; LocalPos::COUNT];
         cells[..3].fill(block_state("minecraft:water", &[]));
@@ -234,11 +364,7 @@ mod tests {
         ));
         cells[5..10].fill(block_state("minecraft:cave_air", &[]));
         cells[10..17].fill(block_state("minecraft:stone", &[]));
-        let mut stored = StoredColumn::new(
-            ChunkStatus::Full,
-            0,
-            ColumnHeightmapSet::new(ColumnLayout::new(0, 2).expect("a column extent")),
-        );
+        let mut stored = two_row_column();
         let only_water = vec![block_state("minecraft:water", &[]); LocalPos::COUNT];
         for cells in [&cells, &only_water] {
             stored.sections.push(StoredSection::new(
@@ -259,17 +385,17 @@ mod tests {
             ColumnWire {
                 direct_bits,
                 blocks,
-                light: StoredLight::Fullbright,
+                light: StoredLight {
+                    has_sky_light: true,
+                    unlit: UnlitColumn::Fullbright,
+                },
                 names: None,
             },
             &mut Vec::new(),
         )
         .expect("the column encodes");
 
-        let mut body = &packet[..];
-        VarInt::decode(&mut body).expect("the packet id");
-        let decoded = ClientboundLevelChunkWithLight::decode(&mut body).expect("the packet body");
-        let mut data = decoded.chunk_data.data;
+        let mut data = decoded(&packet).chunk_data.data;
         for counts in [[12, 5], [4096, 4096]] {
             assert_eq!(<[u16; 2]>::decode(&mut data).expect("the counts"), counts);
             let _: PalettedContainer<VoxelId, { section::Blocks::SIZE }> =

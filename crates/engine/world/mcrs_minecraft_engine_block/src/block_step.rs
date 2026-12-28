@@ -60,8 +60,20 @@ impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BlockDropRules<D>(pub D);
 
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BlockSimulationConfig(pub KernelConfig);
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockSimulationConfig {
+    pub kernel: KernelConfig,
+    pub random_tick_speed: u32,
+}
+
+impl Default for BlockSimulationConfig {
+    fn default() -> Self {
+        Self {
+            kernel: KernelConfig::default(),
+            random_tick_speed: 3,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Moment {
@@ -133,7 +145,7 @@ impl<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static> Kernel<'_, B> {
             scheduled: &mut self.scheduled,
             definitions: &self.definitions,
             rules: &self.rules,
-            config: self.config.0,
+            config: self.config.kernel,
         }
     }
 }
@@ -343,7 +355,6 @@ pub(crate) struct StepOutlets<'w, 's> {
 #[derive(SystemParam)]
 pub(crate) struct DropRolls<'w, D: BlockDrops + Send + Sync + 'static> {
     rules: Option<Res<'w, Baked<BlockDropRules<D>>>>,
-    loot: Option<Res<'w, Baked<<D as BlockDrops>::Loot>>>,
     game_rules: Res<'w, GameRules>,
     seed: Option<Res<'w, WorldSeed>>,
 }
@@ -374,8 +385,8 @@ impl<D: BlockDrops + Send + Sync + 'static> DropRolls<'_, D> {
         stacks: &'a mut Vec<ItemStack>,
     ) -> impl Iterator<Item = ItemDropped> + use<'a, D, F> {
         let on = self.game_rules.is_on(GameRule::BlockDrops);
-        if let (true, Some(loot), Some(rules)) = (on, self.loot.as_deref(), self.rules.as_deref()) {
-            rules.0.drops(loot, block, block_at, stacks);
+        if let (true, Some(rules)) = (on, self.rules.as_deref()) {
+            rules.0.drops(block, block_at, stacks);
         }
         let at = block.at;
         stacks.drain(..).map(move |stack| ItemDropped { at, stack })

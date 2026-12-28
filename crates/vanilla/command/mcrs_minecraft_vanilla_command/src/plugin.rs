@@ -8,6 +8,7 @@ use bevy_app::{App, Plugin};
 use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_loot::LootBakePlugin;
 use mcrs_minecraft_engine_mob::MobPlugin;
 
 pub struct VanillaCommandsPlugin;
@@ -35,6 +36,9 @@ impl Plugin for VanillaCommandsPlugin {
         data::add(app);
         fill::add(app);
         forceload::add(app);
+        if !app.is_plugin_added::<LootBakePlugin>() {
+            app.add_plugins(LootBakePlugin);
+        }
         app.add_dimension_plugin(CommandStatePlugin);
     }
 }

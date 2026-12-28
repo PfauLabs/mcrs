@@ -14,6 +14,7 @@ workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }

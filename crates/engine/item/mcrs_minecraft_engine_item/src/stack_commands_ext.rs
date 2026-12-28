@@ -17,7 +17,6 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 use tracing::warn;
 
-use crate::Dropped;
 use crate::give::put_in;
 use crate::placement::Placement;
 use crate::placement::put_at;
@@ -111,7 +110,7 @@ impl StackCommandsExt for EntityCommands<'_> {
     fn drop_at(&mut self, pos: DVec3) -> &mut Self {
         self.queue_silenced(move |entity: EntityWorldMut| {
             let stack = entity.id();
-            Placement::World(Dropped { pos }).apply_raw(entity.into_world_mut(), stack);
+            Placement::World(pos).apply_raw(entity.into_world_mut(), stack);
         })
     }
 

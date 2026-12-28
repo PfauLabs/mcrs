@@ -1858,7 +1858,8 @@ moves the entity in the next tick.
 **PHY-ORD-016** A mob with the save field `NoAI` true has a closed travel gate (PHY-ORD-009). On
 the server, it does these steps of PHY-ORD-002 in each tick:
 
-- steps 1 and 2: it keeps the old position, and it does the base entity tick;
+- steps 1 and 2: it keeps the old position, and it does the base entity tick. A current pushes the
+  mob in step 2 as it pushes a mob with AI (FLD-CUR-002);
 - step 3: the jump delay decreases, and the small velocity components change to zero
   (PHY-GRV-008);
 - step 4, the decay only: the sideways and forward input decay (PHY-INP-026). The vertical input
@@ -1870,16 +1871,25 @@ the server, it does these steps of PHY-ORD-002 in each tick:
 
 It does not do these steps:
 
-- step 4, the AI: the AI does not run. No rule sets the input or the jump input, so step 5 gives
-  no jump;
+- step 4, the AI: the AI does not run, so no rule sets the input;
+- step 5: the jump input is false in each such tick, also when the last AI step set it. The jump
+  delay changes to 0, and the mob does not jump from the ground or in a fluid (PHY-DEV-017);
 - step 7: the travel step. Thus there is no input acceleration, no move procedure, no gravity and
   no drag. The input has no effect on the motion.
 
 The mob does not fall, and it does not move by its velocity. The move procedure does not run, so
 the five result flags keep their values (PHY-ORD-017). An external impulse still changes the
 velocity, for example a knockback (`entity-damage.md`, DMG-KB-001) or the push of another entity
-(PHY-PSH-004). The mob keeps that velocity from tick to tick. Only step 3 changes it. The save
-field `Motion` and the `set_entity_motion` packets show that velocity.
+(PHY-PSH-004). A current and a block effect of step 8 also change it. The mob keeps that velocity
+from tick to tick. Without a new impulse, only step 3 changes it. No drag and no gravity reduce it,
+so the impulses of successive ticks add up. The save field `Motion` and the `set_entity_motion`
+packets show that velocity.
+
+A mob that loses its AI in the air stays at its position. It keeps its velocity, its on-ground flag
+and its fall distance. A rule of step 2, 6 or 8 can still change the fall distance. A hit uses the
+kept flag for the vertical part of the knockback (DMG-KB-001). When the AI returns, the fall
+continues with the kept velocity. The fall damage then includes the fall distance from before the
+loss of the AI.
 
 When the field `NoAI` changes to false, the next travel step of the mob starts from the kept
 velocity. In that tick, the kept input decays again, and then the AI can set new values
@@ -1888,9 +1898,23 @@ velocity. In that tick, the kept input decays again, and then the AI can set new
 This rule does not apply to a mob in the dying state. PHY-ORD-019 states its tick, also with
 `NoAI` true.
 
-Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high. Experiment:
-ATK-E9 of `player-attack.md`. The decay of step 4, the push and the last paragraph come from the
-reference alone.
+Experiment: put one pig with `NoAI:1b` in a current, one in a bubble column, and two into each
+other. Their positions stay, and their velocities change. The current adds 0.014 in each tick, and
+the pushes add up. Give the AI to the pig in the current and to one pushed pig. The first tick moves
+each by its kept velocity, plus the current of that tick.
+
+Experiment: remove the AI of a pig in a fall, and give it back after 100 ticks. The pig stays in the
+air, then falls on with the same velocity and fall distance. Its fall damage includes the distance
+from before. A hit of such a pig in the air changes `v.x`, but not `v.y`. A hit of a pig on the
+ground without AI changes both.
+
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic; deviation for step 5
+(PHY-DEV-017). Confidence: high. Experiments: ATK-E9 of `player-attack.md`, and the case `physics`
+of `tools/vanilla-server/experiments/mob-without-ai/recording.json`. These parts
+come from the reference alone:
+
+- the decay of step 4 and the jump delay;
+- the rule that the mob does not jump, which is a deviation (PHY-DEV-017).
 
 **PHY-ORD-017** The on-ground flag of a new entity is the value of the save field `OnGround`. When
 the data has no such field, the flag is false. This applies to each way of birth, for example a
@@ -3758,6 +3782,23 @@ entity.
 - **Bug reference:** none.
 - **Test:** a differential test does not compare the position and the velocity of a dying entity
   of the list above.
+
+### PHY-DEV-017: A mob without AI does not jump
+
+- **Rule:** PHY-ORD-016, step 5.
+- **Reference:** a mob that loses its AI keeps the jump input of its last AI step. With a true
+  input, it sets the velocity of a jump again and again on the ground. In a fluid, it adds `0.04F`
+  to `v.y` in each tick, with no limit. A mob that floats in water can have a true jump input when
+  it loses its AI. Such a mob collects a large upward velocity. In the case `physics` of
+  `tools/vanilla-server/experiments/mob-without-ai/recording.json`, one of 8 floating pigs does so.
+  Its `v.y` grows from 0.0072 to 1.2872 in 32 ticks, and its position stays.
+- **Reason:** the input of an AI that does not run must not move the mob. The mob would shoot up
+  when its AI returns.
+- **Visible to the client:** yes. The mob does not fly up after its AI returns. The
+  `set_entity_motion` packets and the save field `Motion` also differ.
+- **Bug reference:** none.
+- **Test:** a differential test removes the AI only from a mob with a false jump input, on dry
+  ground.
 
 ### Known vanilla quirks
 

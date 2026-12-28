@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::PlayerSignal;
+use mcrs_minecraft_engine_player_state::{FallDistancePlugin, LastMovePlugin};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 
 use crate::attack_counter::{reset_on_punch, reset_on_swing, start_counting};
@@ -19,6 +20,12 @@ pub struct PlayerAttackPlugin;
 
 impl Plugin for PlayerAttackPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<FallDistancePlugin>() {
+            app.add_plugins(FallDistancePlugin);
+        }
+        if !app.is_plugin_added::<LastMovePlugin>() {
+            app.add_plugins(LastMovePlugin);
+        }
         app.init_resource::<GameRules>();
         if let Err(error) = app.try_register_required_components::<Player, AttackCounter>() {
             tracing::error!("a player does not require its attack counter: {error}");

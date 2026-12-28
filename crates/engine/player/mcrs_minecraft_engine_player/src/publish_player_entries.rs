@@ -58,21 +58,17 @@ impl EntrySourcesItem<'_, '_> {
     pub(crate) fn entries(&self) -> PlayerEntries {
         let mut entries = PlayerEntries {
             pose: self.shown_pose(),
-            air: self.air.as_deref().copied().unwrap_or_default(),
+            air: self.air.as_deref().copied(),
+            health: self.health.as_deref().map(|health| health.state().health),
+            main_arm: self.info.as_deref().map(|info| info.main_arm),
+            skin_parts: self.info.as_deref().map(|info| info.displayed_skin_parts),
             ..PlayerEntries::default()
         };
-        if let Some(info) = &self.info {
-            entries.main_arm = info.main_arm;
-            entries.skin_parts = info.displayed_skin_parts;
-        }
         if self.shift.0 {
             entries.shared_flags |= SHARED_FLAG_SHIFT;
         }
         if self.sprinting.is_sprinting() {
             entries.shared_flags |= SHARED_FLAG_SPRINT;
-        }
-        if let Some(health) = &self.health {
-            entries.health = health.state().health;
         }
         entries
     }
@@ -102,10 +98,19 @@ impl EntrySourcesItem<'_, '_> {
         let info_changed = self.info.as_ref().is_some_and(Ref::is_changed);
         [
             owed(flags_changed).then(|| shared_flags_entry(shared_flags)),
-            owed(air_changed).then(|| air_entry(air)),
-            owed(health_changed).then(|| health_entry(health)),
-            owed(info_changed).then(|| main_arm_entry(main_arm)),
-            owed(info_changed).then(|| skin_parts_entry(skin_parts)),
+            owed(air_changed).then_some(air).flatten().map(air_entry),
+            owed(health_changed)
+                .then_some(health)
+                .flatten()
+                .map(health_entry),
+            owed(info_changed)
+                .then_some(main_arm)
+                .flatten()
+                .map(main_arm_entry),
+            owed(info_changed)
+                .then_some(skin_parts)
+                .flatten()
+                .map(skin_parts_entry),
         ]
         .into_iter()
         .flatten()

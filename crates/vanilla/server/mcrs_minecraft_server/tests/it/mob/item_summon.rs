@@ -1,6 +1,7 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
@@ -27,7 +28,7 @@ use crate::support::{chats, stone_items};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
-fn start() -> PlayServer {
+pub(crate) fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(stone_items());
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -57,9 +58,9 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
 fn items(server: &mut PlayServer) -> Vec<(DVec3, u8)> {
     let world = server.world();
     world
-        .query::<(&Dropped, &Count)>()
+        .query_filtered::<(&Transform, &Count), With<Dropped>>()
         .iter(world)
-        .map(|(dropped, count)| (dropped.pos, count.get()))
+        .map(|(placed, count)| (placed.translation, count.get()))
         .collect()
 }
 

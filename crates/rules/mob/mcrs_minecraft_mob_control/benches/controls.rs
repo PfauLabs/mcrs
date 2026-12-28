@@ -86,13 +86,7 @@ fn mobs() -> Vec<Mob> {
             let mut route = Path::default();
             route.nodes.push(Node::new(target));
             route.target = target;
-            walk.accept(
-                &mut navigation,
-                Some(&mut route),
-                &input,
-                |_| false,
-                |_| false,
-            );
+            walk.accept(&mut navigation, Some(&mut route), &input, |_| false);
             Mob {
                 control,
                 navigation,

@@ -7,10 +7,10 @@ use mcrs_minecraft_block_entity::SavedBlockEntity;
 
 #[derive(Component, Clone, Copy, Debug)]
 #[relationship(relationship_target = SectionBlockEntities)]
-pub struct InSection(pub Entity);
+pub struct BlockEntityInSection(pub Entity);
 
 #[derive(Component, Debug, Default, Deref)]
-#[relationship_target(relationship = InSection, linked_spawn)]
+#[relationship_target(relationship = BlockEntityInSection, linked_spawn)]
 pub struct SectionBlockEntities(Vec<Entity>);
 
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -39,6 +39,6 @@ pub fn spawn_block_entities(
     entries: impl IntoIterator<Item = SavedBlockEntity>,
 ) {
     for entry in entries {
-        commands.spawn((InSection(section), BlockEntity(entry)));
+        commands.spawn((BlockEntityInSection(section), BlockEntity(entry)));
     }
 }

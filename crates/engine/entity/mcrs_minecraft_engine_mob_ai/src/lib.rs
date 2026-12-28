@@ -18,6 +18,7 @@ pub use ai_panic_causes::AiPanicCauses;
 pub use alert_mobs::TargetAlert;
 pub use block_goal_world::MobTargets;
 pub use mind_commands::MindCommandsExt;
+pub use mob_ai_plugin::KindMindPlugin;
 pub use mob_ai_plugin::MobAiPlugin;
 pub use mob_ai_state::MobAiState;
 pub use mob_goal_app::MobGoalAppExt;

@@ -82,6 +82,17 @@ path of the mob (GOAL-NAV-005).
 The goals and the order of the old mind end at once. The goals of plugins stay. A mob without a mind
 has an empty mind, so its plugin goals run.
 
+### A mob without AI keeps its mind
+
+The component `NoAi` of the mob is the only statement that its AI is off. It holds a boolean, because
+a plugin can turn the AI off and on often. A summon with `NoAI` inserts `NoAi(true)`, and a plugin
+inserts either value. A mob without the component thinks. Each mob gets its mind at the spawn, also
+with `NoAi(true)`. The mind does not think while the value is true, and the navigation and the travel
+wait. The goals, the path order and the attack target stay. So the mob goes on where it was.
+A command beside the component would be a second way to write the same fact. The motion reads no
+steering of such a mob, and the decay of the input clears its jump input. Thus a plugin has no second
+step (PHY-DEV-017).
+
 ### What stays open to a plugin
 
 A plugin can give an order without a goal. The last order of a tick wins, also over a panic. This is for a
@@ -100,6 +111,15 @@ One serial system asks, after `MobSet::Override` and before `MobSet::Walk`, in t
 UUIDs. It runs only while an observer of the event exists. Orders belong in `MobSet::Order` or
 `MobSet::Override`: an order that is written after the check is not checked.
 An order that the observer itself gives is not checked.
+
+### A plugin can ask for a path without a walk
+
+A query is an entity with `PathQuery`, and the answer is the component `PathAnswer` on it. A query is
+not an order. It takes no order from the orderer of the mob, asks no observer and records no trace.
+Thus a plugin can test a way while another orderer drives the mob. A query is an entity and not a
+component of the mob, so two plugins can ask about one mob, and each one owns its answer. An observer
+of `On<Add<PathAnswer>>` reads the answer without polling. The answer uses the search of a walk, and
+the walks take the node budget first.
 
 ### The attack target is a component, not a part of the mind
 
@@ -208,7 +228,7 @@ two applies in the order of the mob UUIDs.
 The stroll, the look at a player and the look around are vanilla behaviour. Thus they stay in the
 vanilla layer. `IdleGoals` is public there, so a mind of a plugin can use them without the vanilla
 mobs. `IdleGoal::keyed` gives the name and the flags of one idle goal, and `IDLE_RULES` gives the
-rules of a mind that has these goals. A plugin does not add `VanillaMobAiPlugin` for this.
+rules of a mind that has these goals. A plugin does not add the vanilla mobs for this.
 
 ## Costs
 

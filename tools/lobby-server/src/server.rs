@@ -19,9 +19,8 @@ use mcrs_minecraft_engine_tick::LoopStats;
 use mcrs_minecraft_engine_world::run_server_loop;
 use mcrs_minecraft_network_server::Upstream;
 use mcrs_minecraft_protocol::CompressionThreshold;
-use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobsPlugins};
 use mcrs_minecraft_vanilla_chat::JoinAnnouncerPlugin;
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_respawn::SpawnResidency;
 
 use crate::logging::{self, Spans};
@@ -115,7 +114,7 @@ fn build(args: &ServerArgs) -> App {
         group = group.disable::<JoinAnnouncerPlugin>();
     }
     if !setup.mob_ai {
-        group = group.disable::<VanillaMobAiPlugin>();
+        group = VanillaMobsPlugins::disable_in(group);
     }
     let mut app = App::new();
     app.add_plugins(group);

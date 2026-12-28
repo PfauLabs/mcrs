@@ -19,9 +19,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_section::{
-    BlockEntity, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
-};
+use mcrs_minecraft_engine_section::{BlockEntity, BlockEntityInSection, SectionIndex};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_game_mode::GameMode;
@@ -42,7 +40,9 @@ use mcrs_minecraft_server::{
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::{Captured, Out, WATCHER, capture, hears, rows_hold, run_case, ticks};
+use crate::support::{
+    Captured, Out, WATCHER, add_section, capture, hears, rows_hold, run_case, ticks,
+};
 
 const BREAKER: Uuid = Uuid::from_u128(1);
 const STONE: &str = "minecraft:stone";
@@ -141,38 +141,13 @@ fn join(server: &mut PlayServer, mode: GameMode) -> Breaker {
     }
 }
 
-fn add_section(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) {
-    let section_pos = SectionPos::from(pos);
-    let world = server.world();
-    let index = world.get::<SectionIndex>(breaker.dimension).unwrap();
-    if index.blocks(section_pos).is_some() {
-        return;
-    }
-    let section = world
-        .spawn((section_pos, InDimension(breaker.dimension)))
-        .id();
-    let mut random_ticks = world.remove_resource::<RandomTickIndex>();
-    let mut index = world.get_mut::<SectionIndex>(breaker.dimension).unwrap();
-    index.insert(section_pos, section);
-    index.land(
-        section_pos,
-        section,
-        air_section(),
-        random_ticks.as_mut(),
-        Ticking::Static,
-    );
-    if let Some(random_ticks) = random_ticks {
-        world.insert_resource(random_ticks);
-    }
-}
-
 fn place(
     server: &mut PlayServer,
     breaker: &Breaker,
     pos: BlockPos,
     state: BlockStateId,
 ) -> Vec<Out> {
-    add_section(server, breaker, pos);
+    add_section(server, breaker.dimension, pos);
     write_block(server.world(), pos, state, BlockUpdateFlags::all());
     ticks(server, 2)
 }
@@ -184,7 +159,7 @@ pub(super) fn breaker_at(
     pos: BlockPos,
 ) -> Breaker {
     let breaker = join(server, mode);
-    add_section(server, &breaker, pos);
+    add_section(server, breaker.dimension, pos);
     server
         .world()
         .entity_mut(breaker.dimension)
@@ -921,7 +896,7 @@ fn block_entity_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) ->
                 SavedBlockEntity::from_typed(TypedBlockEntity::chest(pos, "loot".to_owned(), 0))
                     .unwrap(),
             ),
-            InSection(section),
+            BlockEntityInSection(section),
         ))
         .id()
 }
@@ -1493,7 +1468,7 @@ fn looting_server() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
     ));

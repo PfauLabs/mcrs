@@ -9,14 +9,14 @@ use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
 use glam::DVec3;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::push_entity;
-use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Probe;
+use mcrs_minecraft_collision_query::PushRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::push_entity;
 use mcrs_minecraft_collision_query::resolve;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::CollisionTable;
@@ -328,7 +328,7 @@ fn bench_player(c: &mut Criterion) {
 fn bench_push(c: &mut Criterion) {
     let mut scratch = Scratch::new();
     for count in [3_u32, 24] {
-        let rows: Vec<GridRow> = (0..=count)
+        let rows: Vec<PushRow> = (0..=count)
             .map(|index| {
                 TestFixture::mob(
                     index,

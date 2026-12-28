@@ -12,6 +12,9 @@ issue #1416.
 The maintainer decided two points: each value of an entity is one component, and `EntityTypeData`
 goes away. The other choices are proposals of the author, and the maintainer accepted the direction.
 
+**Superseded in part**: the body grid and `body_grid_rebuild.rs` no longer exist. See
+[RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+
 ## Terms
 
 - **Still body**: an entity with a `Body` and an `Orientation`, and with none of the components
@@ -42,7 +45,7 @@ All of this was read in the code at `d185a4968a`. Nothing in this section is a m
 | A viewer that arrives later gets the merged entries, not the ones of the spawn. | `MobTrackers::gain` |
 | The replication gives a network id to each entity with `Body` and `Appearance`, and reads `Appearance` once, for the spawn. | `assign_ids.rs`, `publish_motion.rs` |
 | A despawn already reaches the viewers, through an observer of the removal of `Body`. | `departures.rs` |
-| The motion pass queries `NoGravity`, `Rest`, `Travel` and `StepOutcome` beside `Body`. The body grid queries `Gait` and `Attributes`. An entity without them is in no archetype that these systems visit. | `motion_step.rs`, `body_grid_rebuild.rs` |
+| The motion pass queries `NoGravity`, `Rest` and `StepOutcome` beside `Body`. The body grid queries `Gait` and `Attributes`. An entity without them is in no archetype that these systems visit. | `motion_step.rs`, `body_grid_rebuild.rs` |
 | The AI and the knockback query `Mob`. | `think_mobs.rs`, `knock_back.rs` |
 | `mcrs` has no mob cap and saves no entity other than a player. | search of `crates/engine` and `crates/vanilla` |
 | The commands find an entity through `Body`, `MotionId`, `EntityUuid` and `EntityType`, when the type has a row in `EntityTypeData`. | `set.rs` of `mcrs_minecraft_vanilla_command_set` |
@@ -294,7 +297,7 @@ anything off.
 
 | Work | Is the still body in it |
 |---|---|
-| Physics, gravity, crowding, expiry | No: it has no `NoGravity`, `Rest`, `Travel`, `StepOutcome` or `Gait`. |
+| Physics, gravity, crowding, expiry | No: it has no `NoGravity`, `Rest`, `StepOutcome` or `Gait`. |
 | AI, knockback | No: it has no `Mob`. |
 | Mob caps, natural despawn | Neither exists today. A cap counts `Mob`. |
 | Saves | Entities are not saved today. An entity save must be opt-in. |

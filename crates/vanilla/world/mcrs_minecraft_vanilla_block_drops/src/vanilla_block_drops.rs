@@ -1,6 +1,7 @@
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -15,25 +16,28 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 pub struct VanillaBlockDrops {
     item_count: usize,
     blocks: Blocks,
+    loot: Baked<BakedLoot>,
 }
 
 impl VanillaBlockDrops {
     #[must_use]
-    pub fn new(item_count: usize, blocks: Blocks) -> Self {
-        Self { item_count, blocks }
+    pub fn new(item_count: usize, blocks: Blocks, loot: Baked<BakedLoot>) -> Self {
+        Self {
+            item_count,
+            blocks,
+            loot,
+        }
     }
 }
 
 impl BlockDrops for VanillaBlockDrops {
-    type Loot = BakedLoot;
-
     fn drops(
         &self,
-        loot: &BakedLoot,
         block: &DroppingBlock,
         block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
         drops: &mut Vec<ItemStack>,
     ) {
+        let loot = &*self.loot;
         let table = self
             .blocks
             .state(block.state)

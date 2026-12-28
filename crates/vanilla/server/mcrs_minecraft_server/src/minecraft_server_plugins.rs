@@ -5,17 +5,23 @@ use crate::VanillaItemEntityPlugin;
 use crate::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaDeathDropsPlugin,
     VanillaDeathMessagesPlugin, VanillaEnvironmentDamagePlugin, VanillaFallingBlockPlugin,
-    VanillaMobLootPlugin, VanillaPlayerAttackPlugin,
+    VanillaMobLootPlugin, VanillaMobsPlugins, VanillaPlayerAttackPlugin,
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 #[cfg(feature = "commands")]
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+#[cfg(feature = "gameplay")]
+use mcrs_minecraft_engine_block::BlockBreakPlugin;
+use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, refuse_start};
 use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
+use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
-use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_server::{
+    DimensionAssetsPlugin, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin,
+};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 #[cfg(feature = "commands")]
@@ -27,8 +33,6 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-#[cfg(feature = "gameplay")]
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 #[cfg(feature = "commands")]
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
@@ -91,7 +95,9 @@ impl MinecraftServerPlugins {
 
 impl PluginGroup for MinecraftServerPlugins {
     fn build(self) -> PluginGroupBuilder {
-        let group = PluginGroupBuilder::start::<Self>().add(self.core);
+        let group = PluginGroupBuilder::start::<Self>()
+            .add(self.core)
+            .add(DimensionAssetsPlugin);
         #[cfg(feature = "commands")]
         let group = group
             .add(CommandPlugin::<VanillaCommands>::new())
@@ -106,6 +112,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(JoinAnnouncerPlugin)
             .add(LeaveAnnouncerPlugin)
             .add(self.worlds)
+            .add(LiveColumnsPlugin)
             .add(VanillaChatPlugin)
             .add(VanillaEntityPhysicsPlugin)
             .add(VanillaPlayerPosePlugin)
@@ -125,12 +132,15 @@ impl PluginGroup for MinecraftServerPlugins {
         #[cfg(feature = "gameplay")]
         let group = group
             .add(VanillaFallingBlockPlugin)
-            .add(VanillaBlocksPlugin::default())
-            .add(VanillaMobAiPlugin);
+            .add(VanillaBlocksPlugin)
+            .add(BlockBreakPlugin)
+            .add_group(VanillaMobsPlugins);
         let group = group.add(InventoryPersistencePlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaBlockPlacePlugin);
-        let group = group.add(VanillaSwingPlugin);
+        let group = group
+            .add(PlayerSwingBroadcastPlugin)
+            .add(VanillaSwingPlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaPlayerAttackPlugin);
         let group = group.add(GenerationPlugin);
@@ -210,5 +220,15 @@ pub struct VanillaSwingPlugin;
 impl Plugin for VanillaSwingPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(SwingPlugin);
+    }
+
+    fn finish(&self, app: &mut App) {
+        if !app.is_plugin_added::<PlayerSwingBroadcastPlugin>() {
+            refuse_start(
+                app,
+                self.name(),
+                std::any::type_name::<PlayerSwingBroadcastPlugin>(),
+            );
+        }
     }
 }

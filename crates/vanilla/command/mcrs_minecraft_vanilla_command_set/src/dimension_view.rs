@@ -72,15 +72,8 @@ impl DimensionView<'_, '_> {
     }
 
     pub fn loaded(&self, x: i32, z: i32) -> bool {
-        self.column(x, z).is_some_and(|column| {
-            column.iter().all(|section| match section {
-                SectionLookup::Loaded(entity) => self
-                    .stages
-                    .get(entity)
-                    .is_ok_and(|stage| *stage == SectionStage::Loaded),
-                SectionLookup::Unloaded | SectionLookup::OutOfRange => false,
-            })
-        })
+        self.column(x, z)
+            .is_some_and(|column| column.is_loaded(&self.stages))
     }
 
     pub fn readable(&self, [x, y, z]: [i32; 3]) -> Result<(), CommandFailure> {
@@ -101,8 +94,7 @@ impl DimensionView<'_, '_> {
     pub fn block_state(&self, pos: [i32; 3]) -> Option<BlockStateId> {
         let (.., section_index) = self.dimension.single().ok()?;
         let [x, y, z] = pos;
-        let blocks = section_index.blocks(SectionPos::from(BlockPos::new(x, y, z)))?;
-        blocks.get_cell(local(x)?, local(y)?, local(z)?)
+        section_index.block_state(BlockPos::new(x, y, z))
     }
 
     pub fn block_entity(&self, pos: [i32; 3]) -> Option<&SavedBlockEntity> {

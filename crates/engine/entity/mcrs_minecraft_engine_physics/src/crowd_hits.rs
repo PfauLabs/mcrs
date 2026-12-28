@@ -1,11 +1,13 @@
+use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_body_grid::CROWD_DAMAGE;
+use mcrs_minecraft_collision_query::CROWD_DAMAGE;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::Crowd;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::Expired;
@@ -19,6 +21,7 @@ pub(crate) fn hit_crowds(
     crowds: Res<CrowdCandidates>,
     expired: Res<Expired>,
     crowding: Res<Crowding>,
+    positions: Query<&Transform>,
     mut pending: ResMut<PendingHits>,
 ) {
     let Some(damage_type) = crowding.damage_type else {
@@ -34,6 +37,9 @@ pub(crate) fn hit_crowds(
         {
             continue;
         }
+        let Ok(transform) = positions.get(candidate.entity) else {
+            continue;
+        };
         let crowd = Crowd {
             members: crowds.members(candidate),
             counts: candidate.counts,
@@ -42,7 +48,7 @@ pub(crate) fn hit_crowds(
         let target = HitTarget {
             entity: candidate.entity,
             key: candidate.key,
-            position: candidate.position,
+            position: transform.translation,
         };
         pending.push(
             target,

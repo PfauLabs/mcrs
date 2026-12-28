@@ -34,7 +34,7 @@ fn an_item_match_allocates_nothing() {
         &*SWORD_TABLE,
     )
     .expect("sorted levels in range");
-    let subject = ItemSubject::Stack(&worn);
+    let subject = ItemSubject::from(&worn);
     assert!(
         predicate.matches(subject, &SWORD_TABLE),
         "the stack meets each test"

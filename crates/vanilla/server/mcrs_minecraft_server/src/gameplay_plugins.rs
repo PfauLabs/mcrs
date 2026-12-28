@@ -1,5 +1,7 @@
 use bevy_app::{App, Plugin};
+use mcrs_minecraft_engine_block::DimensionBlockRules;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_loot::LootBakePlugin;
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
 use mcrs_minecraft_vanilla_environment_damage::DrowningPlugin;
@@ -11,6 +13,10 @@ pub struct VanillaBlockPlacePlugin;
 impl Plugin for VanillaBlockPlacePlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(BlockPlacePlugin);
+    }
+
+    fn finish(&self, app: &mut App) {
+        DimensionBlockRules::require(app, "VanillaBlockPlacePlugin");
     }
 }
 
@@ -50,6 +56,9 @@ pub struct VanillaMobLootPlugin;
 
 impl Plugin for VanillaMobLootPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<LootBakePlugin>() {
+            app.add_plugins(LootBakePlugin);
+        }
         app.add_dimension_plugin(MobLootPlugin);
     }
 }

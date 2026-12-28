@@ -1,3 +1,5 @@
+use core::num::NonZeroU8;
+
 use bevy_app::{App, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -7,18 +9,22 @@ use bevy_ecs::system::Commands;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::DamageSource;
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_host::GamePauseHostPlugin;
-use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_item::{HolderCommandsExt, ItemCommandsExt, StackCommandsExt};
+use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable, Mob};
 use mcrs_minecraft_engine_slots::{InSlot, Slots};
 use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_item_table;
@@ -29,7 +35,7 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, MobDeathDrops};
+use mcrs_minecraft_vanilla_mob_loot::MobDeathDrops;
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
@@ -41,20 +47,31 @@ const OPERATOR: Uuid = Uuid::from_u128(1);
 
 struct CountRange {
     item: Item,
-    least: u8,
-    most: u8,
+    least: u32,
+    most: u32,
 }
+
+const REPEATS: u16 = 100;
 
 struct Case {
     kind: &'static str,
     table: Option<&'static str>,
+    how: How,
     drops: &'static [CountRange],
 }
 
-const CASES: [Case; 6] = [
+#[derive(Clone, Copy, Debug)]
+enum How {
+    Command,
+    Looting,
+    Seeded,
+}
+
+const CASES: [Case; 8] = [
     Case {
         kind: "minecraft:warden",
         table: Some("minecraft:entities/pig"),
+        how: How::Command,
         drops: &[CountRange {
             item: Item::Porkchop,
             least: 1,
@@ -64,6 +81,7 @@ const CASES: [Case; 6] = [
     Case {
         kind: "minecraft:pig",
         table: None,
+        how: How::Command,
         drops: &[CountRange {
             item: Item::Porkchop,
             least: 1,
@@ -73,6 +91,7 @@ const CASES: [Case; 6] = [
     Case {
         kind: "minecraft:cow",
         table: None,
+        how: How::Command,
         drops: &[
             CountRange {
                 item: Item::Leather,
@@ -89,6 +108,7 @@ const CASES: [Case; 6] = [
     Case {
         kind: "minecraft:sheep",
         table: None,
+        how: How::Command,
         drops: &[CountRange {
             item: Item::Mutton,
             least: 1,
@@ -98,6 +118,7 @@ const CASES: [Case; 6] = [
     Case {
         kind: "minecraft:chicken",
         table: None,
+        how: How::Command,
         drops: &[
             CountRange {
                 item: Item::Feather,
@@ -114,11 +135,39 @@ const CASES: [Case; 6] = [
     Case {
         kind: "minecraft:warden",
         table: None,
+        how: How::Command,
         drops: &[CountRange {
             item: Item::SculkCatalyst,
             least: 1,
             most: 1,
         }],
+    },
+    Case {
+        kind: "minecraft:pig",
+        table: None,
+        how: How::Looting,
+        drops: &[CountRange {
+            item: Item::Porkchop,
+            least: 301,
+            most: 600,
+        }],
+    },
+    Case {
+        kind: "minecraft:cow",
+        table: None,
+        how: How::Seeded,
+        drops: &[
+            CountRange {
+                item: Item::Leather,
+                least: 0,
+                most: 202,
+            },
+            CountRange {
+                item: Item::Beef,
+                least: 101,
+                most: 303,
+            },
+        ],
     },
 ];
 
@@ -181,7 +230,7 @@ fn start(observing: Observing) -> (PlayServer, Entity) {
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         ServerStateCommandsPlugin,
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaEntityAttributesPlugin,
         VanillaItemEntityPlugin,
@@ -214,7 +263,10 @@ fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&st
             .unwrap()
             .by_name(ResourceLocation::parse(table).unwrap())
             .unwrap();
-        world.entity_mut(mob).insert(DeathLootTable(table));
+        world.entity_mut(mob).insert(DeathLootTable {
+            table: DeathTable::Table(table),
+            seed: None,
+        });
     }
     replies(
         server,
@@ -224,21 +276,130 @@ fn kill(server: &mut PlayServer, operator: Entity, kind: &str, table: Option<&st
     server.ticks(operator, 2);
 }
 
+fn summoned(server: &mut PlayServer, operator: Entity, summon: &str) -> Entity {
+    replies(server, operator, summon);
+    server.ticks(operator, 2);
+    let world = server.world_in(server.dim);
+    world
+        .query_filtered::<Entity, With<Mob>>()
+        .single(world)
+        .unwrap()
+}
+
+fn player_key(server: &mut PlayServer) -> EntityUuid {
+    let world = server.world_in(server.dim);
+    *world
+        .query_filtered::<&EntityUuid, With<Player>>()
+        .single(world)
+        .unwrap()
+}
+
+fn die(
+    server: &mut PlayServer,
+    operator: Entity,
+    mob: Entity,
+    causing: Option<EntityUuid>,
+    deaths: u16,
+) {
+    let generic = server
+        .world_in(server.dim)
+        .resource::<CurrentRegistries>()
+        .entries::<DamageType>()
+        .unwrap()
+        .by_name(rl!("minecraft:generic"))
+        .unwrap();
+    let mut source = DamageSource::of(generic);
+    source.cause.causing = causing;
+    for death in 0..deaths {
+        let position = DVec3::new(
+            f64::from(death % 16),
+            f64::from(64 + death / 256),
+            f64::from(death / 16 % 16),
+        );
+        server.app.insert_resource(GameTime(i64::from(death)));
+        server
+            .world_in(server.dim)
+            .resource_mut::<Messages<Died>>()
+            .write(Died {
+                target: mob,
+                position,
+                source,
+            });
+        server.ticks(operator, 1);
+    }
+    server.ticks(operator, 2);
+}
+
+fn give_looting_sword(server: &mut PlayServer) {
+    let world = server.world_in(server.dim);
+    let looting = world
+        .resource::<CurrentRegistries>()
+        .entries::<Enchantment>()
+        .and_then(|entries| entries.by_name(rl!("minecraft:looting")))
+        .unwrap();
+    let sword = ItemStack::new(
+        Kind(Item::IronSword.id().number()),
+        Count::new(1).expect("a count above 0"),
+    );
+    let level = EnchantmentLevel {
+        enchantment: looting,
+        level: NonZeroU8::new(3).unwrap(),
+    };
+    let sword = enchanted(sword, &[level], &NoNames, &test_item_table()).unwrap();
+    let player = world
+        .query_filtered::<Entity, With<Player>>()
+        .single(world)
+        .unwrap();
+    world.commands().entity(player).give(sword);
+    world.flush();
+}
+
+fn total(dropped: &[StackValue], item: Item) -> u32 {
+    dropped
+        .iter()
+        .filter(|stack| stack.item == item)
+        .map(|stack| u32::from(stack.count))
+        .sum()
+}
+
 #[test]
 fn a_mob_that_dies_drops_the_items_of_its_loot_table() {
     for case in &CASES {
         let (mut server, operator) = start(Observing::Nothing);
-        kill(&mut server, operator, case.kind, case.table);
+        match case.how {
+            How::Command => kill(&mut server, operator, case.kind, case.table),
+            How::Looting => {
+                give_looting_sword(&mut server);
+                let summon = format!("summon {} 8 64 8", case.kind);
+                let mob = summoned(&mut server, operator, &summon);
+                let player = player_key(&mut server);
+                die(&mut server, operator, mob, Some(player), REPEATS);
+            }
+            How::Seeded => {
+                let summon = format!("summon {} 8 64 8 {{DeathLootTableSeed:7L}}", case.kind);
+                let mob = summoned(&mut server, operator, &summon);
+                die(&mut server, operator, mob, None, 1);
+                let first = dropped(server.world_in(server.dim));
+                die(&mut server, operator, mob, None, REPEATS);
+                let all = dropped(server.world_in(server.dim));
+                for &CountRange { item, .. } in case.drops {
+                    assert_eq!(
+                        total(&all, item),
+                        total(&first, item) * u32::from(REPEATS + 1),
+                        "{item:?}"
+                    );
+                }
+            }
+        }
         let dropped = dropped(server.world_in(server.dim));
         let mut matched = 0;
         for &CountRange { item, least, most } in case.drops {
-            let counts = dropped.iter().filter(|stack| stack.item == item);
-            matched += counts.clone().count();
-            let total: u8 = counts.map(|stack| stack.count).sum();
+            matched += dropped.iter().filter(|stack| stack.item == item).count();
             assert!(
-                (least..=most).contains(&total),
-                "{}: {item:?} in {dropped:?}",
-                case.kind
+                (least..=most).contains(&total(&dropped, item)),
+                "{} {:?}: {item:?} in {dropped:?}",
+                case.kind,
+                case.how
             );
         }
         assert_eq!(matched, dropped.len(), "{}: {dropped:?}", case.kind);
@@ -350,39 +511,12 @@ fn only_a_death_by_a_player_drops_what_needs_a_player() {
         .query_filtered::<Entity, With<Mob>>()
         .single(world)
         .unwrap();
-    let player = *world
-        .query_filtered::<&EntityUuid, With<Player>>()
-        .single(world)
-        .unwrap();
-    let generic = world
-        .resource::<CurrentRegistries>()
-        .entries::<DamageType>()
-        .unwrap()
-        .by_name(rl!("minecraft:generic"))
-        .unwrap();
+    let player = player_key(&mut server);
     for (causing, gold) in [(None, false), (Some(player), true)] {
-        let mut source = DamageSource::of(generic);
-        source.cause.causing = causing;
-        let found = (0..400).any(|death| {
-            let position = DVec3::new(
-                f64::from(death % 16),
-                f64::from(64 + death / 256),
-                f64::from(death / 16 % 16),
-            );
-            server.app.insert_resource(GameTime(i64::from(death)));
-            server
-                .world_in(dim)
-                .resource_mut::<Messages<Died>>()
-                .write(Died {
-                    target: mob,
-                    position,
-                    source,
-                });
-            server.ticks(operator, 1);
-            dropped(server.world_in(dim))
-                .iter()
-                .any(|stack| stack.item == Item::GoldIngot)
-        });
+        die(&mut server, operator, mob, causing, 400);
+        let found = dropped(server.world_in(dim))
+            .iter()
+            .any(|stack| stack.item == Item::GoldIngot);
         assert_eq!(found, gold, "{causing:?}");
     }
 }

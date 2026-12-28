@@ -6,7 +6,7 @@ use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading};
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
+    BlockEntityInSection, ColumnIndex, ColumnSections, SectionLookup, SectionStage,
 };
 use mcrs_voxel::ColumnPos;
 
@@ -14,6 +14,7 @@ use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
 use crate::section_edits::SectionEdits;
+use crate::stored_column::SavedLight;
 use crate::stored_columns_landing::TakenFromStore;
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -35,21 +36,24 @@ impl SaveRequest {
 
 pub(crate) fn mark_changed_sections(
     mut placed: MessageReader<BlockPlaced>,
-    mut edits: Query<&mut SectionEdits>,
+    mut sections: Query<(&mut SectionEdits, Option<&mut SavedLight>)>,
 ) {
     for placed in placed.read() {
-        if let Ok(mut edits) = edits.get_mut(placed.chunk) {
+        if let Ok((mut edits, light)) = sections.get_mut(placed.chunk) {
             edits.set_if_neq(SectionEdits::Unsaved);
+            if let Some(mut light) = light {
+                light.set_if_neq(SavedLight::Stale);
+            }
         }
     }
 }
 
 pub(crate) fn mark_block_entity<E: EventPattern<Event: EntityEvent>>(
     changed: On<E>,
-    links: Query<&InSection>,
+    links: Query<&BlockEntityInSection>,
     mut edits: Query<&mut SectionEdits>,
 ) {
-    if let Ok(&InSection(section)) = links.get(changed.event_target())
+    if let Ok(&BlockEntityInSection(section)) = links.get(changed.event_target())
         && let Ok(mut edits) = edits.get_mut(section)
     {
         edits.set_if_neq(SectionEdits::Unsaved);
@@ -111,7 +115,7 @@ pub(crate) fn write_cold_columns(
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    mut scheduled: ResMut<ScheduledTicks>,
     time: Res<GameTime>,
     mut cold: Local<Vec<ColumnPos>>,
 ) {
@@ -132,28 +136,23 @@ pub(crate) fn write_cold_columns(
         let Some(rows) = section_rows(column_sections) else {
             continue;
         };
-        let taken = scheduled
-            .as_deref_mut()
-            .map(|scheduled| scheduled.take_column(column, rows, now));
+        let taken = scheduled.take_column(column, rows, now);
         let Some(origin) = origin(column_sections, &marks) else {
             continue;
         };
-        let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
         match origin {
-            Origin::Unchanged if !ticks_changed => continue,
+            Origin::Unchanged if !taken.changed => continue,
             Origin::Unchanged | Origin::Generated | Origin::Kept => {}
         }
-        if let Some(stored) = snapshots.take_unlit(slot.entity) {
+        if let Some(stored) = snapshots.take_saved(slot.entity) {
             store.put(column, restamp(stored, taken, now));
         }
     }
 }
 
-fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) -> StoredColumn {
+fn restamp(mut stored: StoredColumn, handed: HandedTicks, now: GameTick) -> StoredColumn {
     stored.last_update = now.0;
-    if let Some(ticks) = ticks {
-        stored.ticks = ticks.ticks;
-    }
+    stored.ticks = handed.ticks;
     stored
 }
 
@@ -170,7 +169,7 @@ pub(crate) fn save_loaded_columns(
     columns: Query<&ColumnSections>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    mut scheduled: ResMut<ScheduledTicks>,
     time: Res<GameTime>,
     mut marks: Query<(
         &'static SectionStage,
@@ -192,25 +191,20 @@ pub(crate) fn save_loaded_columns(
             let Some(rows) = section_rows(column_sections) else {
                 continue;
             };
-            let copied = scheduled
-                .as_deref()
-                .map(|scheduled| scheduled.copy_column(column, rows, now));
-            let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
+            let copied = scheduled.copy_column(column, rows, now);
             let unchanged = match *request {
                 SaveRequest::Dirty => !has_unsaved(column_sections, &marks.as_readonly()),
                 SaveRequest::All | SaveRequest::Last => {
                     origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
                 }
             };
-            if unchanged && !ticks_changed {
+            if unchanged && !copied.changed {
                 continue;
             }
-            let Some(stored) = snapshots.take_unlit(slot.entity) else {
+            let Some(stored) = snapshots.take_saved(slot.entity) else {
                 continue;
             };
-            if let (Some(scheduled), Some(copied)) = (scheduled.as_deref_mut(), &copied) {
-                scheduled.note_recorded(column, &copied.ticks);
-            }
+            scheduled.note_recorded(column, &copied.ticks);
             store.put(column, restamp(stored, copied, now));
             for lookup in column_sections.iter() {
                 if let SectionLookup::Loaded(section) = lookup
@@ -319,8 +313,8 @@ mod tests {
     #[test]
     fn a_block_entity_marks_its_section_when_it_comes_changes_or_leaves() {
         let mut app = App::new();
-        app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
-        app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Insert<(BlockEntityInSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Discard<(BlockEntityInSection, BlockEntity)>>);
         let section = app.world_mut().spawn(SectionEdits::Saved).id();
         let chest = |seed| {
             BlockEntity(
@@ -338,7 +332,7 @@ mod tests {
             world.entity_mut(section).insert(SectionEdits::Saved);
             marked
         };
-        let entity = world.spawn((InSection(section), chest(0))).id();
+        let entity = world.spawn((BlockEntityInSection(section), chest(0))).id();
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it comes");
         world.entity_mut(entity).insert(chest(1));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it changes");
@@ -347,9 +341,11 @@ mod tests {
         world.entity_mut(entity).insert(chest(2));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "its data returns");
         let other = world.spawn(SectionEdits::Saved).id();
-        world.entity_mut(entity).insert(InSection(other));
+        world.entity_mut(entity).insert(BlockEntityInSection(other));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it moves away");
-        world.entity_mut(entity).insert(InSection(section));
+        world
+            .entity_mut(entity)
+            .insert(BlockEntityInSection(section));
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it moves in");
         world.despawn(entity);
         assert_eq!(take_mark(world), SectionEdits::Unsaved, "it leaves");

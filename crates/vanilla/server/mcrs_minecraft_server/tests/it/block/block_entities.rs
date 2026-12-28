@@ -16,8 +16,8 @@ use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, T
 use mcrs_minecraft_engine_column_streams::packet_entry;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_section::{
-    BlockEntity, InSection, SectionBlockEntities, SectionIndex, SectionStage, SectionStageChanged,
-    spawn_block_entities,
+    BlockEntity, BlockEntityInSection, SectionBlockEntities, SectionIndex, SectionStage,
+    SectionStageChanged, spawn_block_entities,
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -217,7 +217,9 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
     let mut entries: Vec<ChunkDataBlockEntity<'static>> = Vec::new();
     for entity in &held {
         assert_eq!(
-            app.world().get::<InSection>(*entity).map(|link| link.0),
+            app.world()
+                .get::<BlockEntityInSection>(*entity)
+                .map(|link| link.0),
             Some(section),
             "and it links back to that section"
         );

@@ -891,8 +891,10 @@ the mob are not a part of the mind. The choice of the mind has these rules:
 
 - An explicit choice names one mob. It gives the mob a mind or states that the mob has none. It holds
   before each choice by the type of the mob, whichever comes first. The last explicit choice holds.
-- With no explicit choice, each AI plugin names a mind for the types that it knows. The first registered
-  plugin that names one gives it.
+- With no explicit choice, the plugin of a mob type gives a default mind. A mob type has at most one such
+  plugin. A second one stops the server before a world opens.
+- Another plugin gives a default mind only to a type without that plugin. The order of two default minds
+  for one type is not defined.
 
 A mob gets a navigation with its mind or with its first plugin goal. An explicit choice of no mind also
 leaves the mob with a navigation, so another orderer can drive it. A plugin can also give a navigation to a
@@ -928,6 +930,21 @@ and changes it refuses it.
 
 A refused order takes away the order that holds and ends at once with "unreachable, refused". The mob
 drops its path and starts no search. The server keeps no memory of the refusal.
+
+**PATH-ORD-012** (`design`, semantic, confidence: medium). A plugin can ask for the path of an order with no
+order. The request is a query. The answer is the path that the search of an order gives, with its status
+and the cauldron rule of PATH-REQ-004, or a reason of no path. A query does not move the mob, does not
+change the order of the mob and does not raise the event of PATH-ORD-011. A path of 0 nodes gives "no
+way". A mob that does not exist, is dead or has no navigation gives "no navigation". A query waits while
+the mob cannot update a path, or while the column of the mob is not loaded. A mob without AI does not wait
+for the on-ground flag. A query has no time limit. It also waits while the ticks do not run.
+
+The searches of the queries come after the list of PATH-ORD-006, in the order of the tick of the query and
+then the UUID of the mob. A tick runs queries only when the list is empty, or when each search of the list
+fits in the budget and leaves a part of it. The first query then runs, also when its `B` is more than the
+rest. Each next query runs only while its `B` fits in the rest. The answers of one tick have the same order,
+also the answers with no path. To ask again, the plugin removes the answer. The tick of this query is then
+the tick in which the server sees it without an answer.
 
 ## 6. The path follower
 

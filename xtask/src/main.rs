@@ -21,6 +21,7 @@ mod comments;
 mod crate_map;
 mod debt;
 mod dependency_tree;
+mod driver_store;
 mod git;
 mod keys;
 mod layer_dependencies;
@@ -83,11 +84,20 @@ fn main() -> ExitCode {
         return ExitCode::from(1);
     }
 
+    for &check in trigger::checks(trigger) {
+        let started = Instant::now();
+        if let Err(message) = ctx.preflight(check) {
+            report_failure(check.name(), started.elapsed().as_secs_f32(), &message);
+            println!("checks: 0 passed, 1 failed");
+            return ExitCode::from(1);
+        }
+    }
+
     let (mut passed, mut failed) = (0, 0);
     let mut driver: Option<checks::Outcome> = None;
     for &check in trigger::checks(trigger) {
         let started = Instant::now();
-        let outcome = if check.compiles_workspace() {
+        let outcome = if ctx.needs_lint_driver(check) {
             match driver.get_or_insert_with(|| checks::build_lint_driver(&root)) {
                 Ok(_) => ctx.run(check),
                 Err(problem) => Err(problem.clone()),
@@ -112,21 +122,30 @@ fn main() -> ExitCode {
             }
             Err(message) => {
                 failed += 1;
-                let line = one_line(&format!("{name}: FAILED ({seconds:.1}s): {message}"));
-                println!("{line}");
-                publish(
-                    &line,
-                    Some(format!("::error title={name}::{}", escape_data(&message))),
-                );
+                report_failure(name, seconds, &message);
             }
         }
     }
-    println!("checks: {passed} passed, {failed} failed");
+    let scope_note = if trigger == Trigger::Quick {
+        "; dependents of the changed crates were not checked, cargo run -p xtask -- lint covers them"
+    } else {
+        ""
+    };
+    println!("checks: {passed} passed, {failed} failed{scope_note}");
     if failed == 0 {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
     }
+}
+
+fn report_failure(name: &str, seconds: f32, message: &str) {
+    let line = one_line(&format!("{name}: FAILED ({seconds:.1}s): {message}"));
+    println!("{line}");
+    publish(
+        &line,
+        Some(format!("::error title={name}::{}", escape_data(message))),
+    );
 }
 
 fn strip_comments() -> ExitCode {
@@ -189,7 +208,7 @@ fn base_ref() -> String {
 }
 
 fn resolve_head(root: &Path, trigger: Trigger) -> Result<Head, String> {
-    if matches!(trigger, Trigger::Edit | Trigger::Commit) {
+    if matches!(trigger, Trigger::Edit | Trigger::Commit | Trigger::Quick) {
         return Ok(Head::Worktree);
     }
     let sha = git::text(root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])

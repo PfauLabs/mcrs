@@ -368,7 +368,7 @@ Entities, mobs included, are Bevy ECS entities with components (issue #1067). A 
 entities (#97) compared a tile-segmented store of rows in spatial order with components and a section
 cache. Rows take 30.6 ms for each tick. Components take 35.3 ms. The difference does not pay for a second
 storage model, for a tile address on each access, or for a second replication path. The hot
-loop skips quiet tiles through `StirredTiles`, and the body grid gives the spatial lookup.
+loop skips quiet tiles through `StirredTiles`, and the sections give the spatial lookup.
 Planned: the code still holds rows until the migration of mobs to entities.
 
 ---
@@ -683,7 +683,7 @@ Chosen architecture (`physics-architecture.md`):
 
 - a Jacobi tick: a parallel map over a frozen start-of-tick state;
 - components for the hot and the cold fields, with a section cache for the hot loop;
-- one body grid with one owner system, updated for the movers, the spawns and the despawns;
+- one spatial index of entities: the links between sections and their entities;
 - rest per tile: a quiet tile costs no work;
 - a batched path for entities in air;
 - AI, sensing and pathfinding in one parallel pass over the mobs inside the tick, with a delay of one tick.
@@ -795,7 +795,7 @@ This helps detect hidden dependencies that the shard formation failed to represe
 
 Thread timing decides when a step beside the tick ends. A test of the whole tick therefore runs in lockstep: after each tick, it waits until the generation and light steps of the tick end. It applies nothing while it waits. Every run then receives the same writes at the same ticks. The test compares the blocks, light, heightmaps and entities after each tick between `Placement::Inline` and `Placement::Thread` of the worlds (`crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs`). It fails when the tick applies the writes by arrival, or at a moment between ticks.
 
-The AI pass runs inside the tick with a fixed delay of one tick. That test spawns a viewer and no mob, so it does not cover the AI pass. The test `crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/tests/it/engine_determinism.rs` covers it: it hashes the AI state and the position of each mob of a crowd after each tick. At eight threads, it compares three spawn orders after each tick. At one thread, it runs one spawn order. The two thread counts meet only through the final hash. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
+The AI pass runs inside the tick with a fixed delay of one tick. That test spawns a viewer and no mob, so it does not cover the AI pass. The test `crates/vanilla/world/mcrs_minecraft_vanilla_mobs/tests/it/engine_determinism.rs` covers it: it hashes the AI state and the position of each mob of a crowd after each tick. At eight threads, it compares three spawn orders after each tick. At one thread, it runs one spawn order. The two thread counts meet only through the final hash. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
 
 ---
 

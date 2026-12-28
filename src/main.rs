@@ -38,13 +38,12 @@ use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
 use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;
-use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobsPlugins};
 use mcrs_minecraft_server_settings::{
     ForwardingProxies, LoginModeSetting, ReadModeSetting, ServerSettings, SettingOutcome,
 };
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
@@ -150,7 +149,7 @@ fn serve() -> AppExit {
     .with_local_packs(settings.world.local_packs.iter().cloned())
     .build();
     if !settings.mob_ai {
-        server = server.disable::<VanillaMobAiPlugin>();
+        server = VanillaMobsPlugins::disable_in(server);
     }
     app.add_plugins((
         server,

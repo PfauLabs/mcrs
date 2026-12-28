@@ -13,6 +13,9 @@ files, or add a file to one of the new crates.
 
 This RFD holds no code. Names in this RFD drop the prefix `mcrs_minecraft_`.
 
+**Superseded in part**: the body grid and its files, such as `body_grid_owner.rs` and `GridSlot`,
+no longer exist. See [RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+
 ## Problem
 
 The baseline `.deslop-please.allow` holds a line for each of these `src/` directories. The limit
@@ -453,7 +456,8 @@ The author did not build this step. The rules above apply to it.
   `publish_player_swings.rs` of the remainder, and `PlayerTrackerPlugin` registers them as it
   does today. `PendingPlayerSwings` becomes public with the methods `is_empty` and `drain`.
   `PlayerTrackerPlugin` still adds the resource: without the replication no system drains
-  the queue.
+  the queue. **Superseded** by section 9 of [RFD 84](0084-memory-of-idle-players.md):
+  `PlayerSwingBroadcastPlugin` adds the start, the queue and the replication of a swing.
 - **The flow.** `PlayerFlowPlugin` is new, in `player_flow_plugin.rs`. It registers each system
   and each observer of the flow that `DimPlayerPlugin` registers today, with the same order:
   the join chain with the two op level systems in `AnnounceOpLevel`,

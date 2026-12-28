@@ -1,5 +1,7 @@
+mod nap_plugin;
 mod pasture_plugin;
 mod pets_plugin;
+mod scout_plugin;
 mod unafraid_mind;
 
 use bevy_app::{App, AppExit};
@@ -10,8 +12,10 @@ use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_server::run_server_loop;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
+use crate::nap_plugin::NapPlugin;
 use crate::pasture_plugin::pasture_plugin;
 use crate::pets_plugin::PetsPlugin;
+use crate::scout_plugin::scout_plugin;
 
 // The surface of the flat preset. A player joins here and looks to positive z.
 const SPAWN: DVec3 = DVec3::new(0.5, -60.0, 0.5);
@@ -49,6 +53,8 @@ fn main() -> AppExit {
         MobDebugPlugin,
         PetsPlugin { origin: SPAWN },
         pasture_plugin,
+        NapPlugin,
+        scout_plugin,
     ));
     run_server_loop(app)
 }

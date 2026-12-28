@@ -16,7 +16,7 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::system::SystemParamItem;
-use mcrs_minecraft_body_grid::PushRules;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;

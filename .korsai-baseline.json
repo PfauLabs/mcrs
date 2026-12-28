@@ -233,11 +233,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_engine_server::require::require",
-      "fingerprint": "96ff49381defde0b"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_entity_library::entity_library::EntityLibrary::add_model",
       "fingerprint": "f1d7d0bd08c73798"
     },
@@ -4850,11 +4845,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_block_support::block_support::BlockSupport::is_two_part",
       "fingerprint": "554c91b3a3d7945a"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_body_grid::tile_bodies::TileBodies::rows",
-      "fingerprint": "a7973fabf85146a2"
     },
     {
       "rule": "unwired-code",

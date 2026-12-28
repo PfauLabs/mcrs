@@ -17,14 +17,17 @@ import Status from '~/components/Status.astro';
 | Триггер | Проверки |
 |---|---|
 | `commit` | `comments`, `parity`, `fmt` |
+| `quick` | `comments`, `fmt`, `ecs-lint` измененных крейтов |
 | `push` | `comments`, `parity`, `fmt` |
-| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `layer-dependencies`, `example-dependencies`, `ecs-lint`, `debt`, `unused-dependencies` |
+| `lint` | `comments`, `parity`, `fmt`, `crate-map`, `layer-dependencies`, `unused-dependencies`, `example-dependencies`, `keys`, `ecs-lint`, `debt` |
 | `clippy` | `clippy` |
 | `test` | Тесты измененных крейтов и тех, что от них зависят, а также doctest, если выбраны core, resource или voxel. |
 
+`quick` нужен во время работы. Он сравнивает рабочее дерево с merge base базовой ветки, включая неотслеживаемые файлы. Линты идут только по крейтам, которым принадлежат измененные файлы. Зависящие от них крейты и `lints/fixture` не проверяются, это делает `lint`. `quick` падает, если изменение нельзя отнести к крейту: например, изменен `Cargo.lock`, тулчейн или `lints/`.
+
 ## Проверки
 
-`fmt` проверяет форматирование через rustfmt: у измененных файлов при `edit` и у содержимого индекса при `commit`. Для остальных триггеров проверка идет через Cargo по всему workspace. `clippy` проверяет все таргеты workspace дважды: с feature-флагами по умолчанию и с `mcrs_minecraft_client/dev`. Клиент не включает `dev` по умолчанию. Остальные проверки написаны для mcrs.
+`fmt` проверяет форматирование через rustfmt: у измененных файлов при `edit` и `quick` и у содержимого индекса при `commit`. Для остальных триггеров проверка идет через Cargo по всему workspace. `clippy` проверяет все таргеты workspace дважды: с feature-флагами по умолчанию и с `mcrs_minecraft_client/dev`. Клиент не включает `dev` по умолчанию. Остальные проверки написаны для mcrs.
 
 | Проверка | Что она требует |
 |---|---|

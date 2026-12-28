@@ -114,9 +114,9 @@ fn snapshot(server: &mut PlayServer) -> Snapshot {
         .next()
         .expect("the pig exists");
     let item = world
-        .query::<&Dropped>()
+        .query_filtered::<&Transform, With<Dropped>>()
         .iter(world)
-        .map(|dropped| dropped.pos.y)
+        .map(|transform| transform.translation.y)
         .next()
         .expect("the item exists");
     Snapshot {
