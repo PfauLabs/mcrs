@@ -88,7 +88,7 @@ fn first_readable(tag: Option<&NbtTag>) -> Option<Box<[Text; 4]>> {
     let mut readable = lines
         .iter()
         .cloned()
-        .filter_map(|line| readable(line, any))
+        .filter_map(readable)
         .map(Text::from);
     Some(Box::new([
         readable.next()?,
@@ -117,13 +117,8 @@ fn is_component(tag: &NbtTag) -> bool {
     matches!(tag, NbtTag::String(_)) || component(tag).is_some()
 }
 
-fn any(_: &Component) -> bool {
-    true
-}
-
-pub(crate) fn readable(tag: NbtTag, valid: impl Fn(&Component) -> bool + Copy) -> Option<NbtTag> {
-    let shown = |tag: &NbtTag| component(tag).is_some_and(|text| valid(&text));
-    if matches!(tag, NbtTag::String(_)) || shown(&tag) {
+pub(crate) fn readable(tag: NbtTag) -> Option<NbtTag> {
+    if is_component(&tag) {
         return Some(tag);
     }
     let NbtTag::Compound(mut map) = tag else {
@@ -131,23 +126,19 @@ pub(crate) fn readable(tag: NbtTag, valid: impl Fn(&Component) -> bool + Copy) -
     };
     map.child_tags = std::mem::take(&mut map.child_tags)
         .into_iter()
-        .filter_map(|(key, value)| readable_field(key, value, valid))
+        .filter_map(|(key, value)| readable_field(key, value))
         .collect();
-    Some(NbtTag::Compound(map)).filter(shown)
+    Some(NbtTag::Compound(map)).filter(is_component)
 }
 
-fn readable_field(
-    key: String,
-    value: NbtTag,
-    valid: impl Fn(&Component) -> bool + Copy,
-) -> Option<(String, NbtTag)> {
+fn readable_field(key: String, value: NbtTag) -> Option<(String, NbtTag)> {
     if key == field_name::EXTRA {
         let NbtTag::List(children) = value else {
             return None;
         };
         let children: Vec<_> = children
             .into_iter()
-            .filter_map(|child| readable(child, valid))
+            .filter_map(readable)
             .collect();
         return (!children.is_empty()).then_some((key, NbtTag::List(children)));
     }
@@ -158,7 +149,7 @@ fn readable_field(
             .is_ok();
     if key == field_name::CLICK_EVENT || key == field_name::HOVER_EVENT {
         alone.put("text", "");
-        shown &= component(&NbtTag::Compound(alone)).is_some_and(|text| valid(&text));
+        shown &= component(&NbtTag::Compound(alone)).is_some();
     }
     shown.then_some((key, value))
 }

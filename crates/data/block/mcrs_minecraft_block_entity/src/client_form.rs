@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::convert::Infallible;
 
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_data_value::data_value;
@@ -15,9 +16,11 @@ use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::ResolveError;
-use mcrs_minecraft_text::{DialogRef, ItemHover, Text as Component, TextMap};
+use mcrs_minecraft_text::{
+    DialogRef, HoverEvent, ItemHover, Style, Text as Component, TextMap, TextNode, TextTypes,
+};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -213,7 +216,6 @@ pub(crate) fn location(text: &str) -> Option<String> {
 
 #[derive(Clone, Copy)]
 struct KnownHovers {
-    strict: bool,
     depth: u8,
 }
 
@@ -224,47 +226,31 @@ impl KnownHovers {
             .checked_add(1)
             .filter(|depth| *depth <= MAX_NESTED_EVENTS)
             .ok_or_else(|| ResolveError::new("too many nested events"))?;
-        Ok(Self { depth, ..self })
+        Ok(Self { depth })
     }
 
-    fn held_item(self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
+    fn held_item(self, item: &ItemHover) -> MarkedItem {
         let mut lost = false;
-        let known = components(&item.components.child_tags, &mut lost, self.depth);
-        if lost && self.strict {
-            return Err(ResolveError::new("not a component"));
+        let components = components(&item.components.child_tags, &mut lost, self.depth);
+        MarkedItem {
+            hover: ItemHover {
+                id: item.id.clone(),
+                count: item.count,
+                components,
+            },
+            lost,
         }
-        Ok(ItemHover {
-            id: item.id.clone(),
-            count: item.count,
-            components: known,
-        })
-    }
-}
-
-impl TextMap<ItemHover, ItemHover> for KnownHovers {
-    fn item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
-        self.nested()?.held_item(item)
     }
 
-    fn entity(
-        &self,
-        entity: &mcrs_minecraft_resource::ResourceLocationBuf,
-    ) -> Result<mcrs_minecraft_resource::ResourceLocationBuf, ResolveError> {
-        Ok(entity.clone())
-    }
-
-    fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
+    fn known_dialog(self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
         match dialog {
             DialogRef::Reference(id) => Ok(DialogRef::Reference(id.clone())),
             DialogRef::Inline(held) => {
                 let not_a_dialog = || ResolveError::new("not a dialog");
                 let mut dialog = from_tag::<Dialog>(NbtTag::Compound(held.clone()))
                     .map_err(|_| not_a_dialog())?;
-                let known = KnownHovers {
-                    strict: true,
-                    ..self.nested()?
-                };
-                dialog.map_texts(&known, |item| known.held_item(item))?;
+                let whole = WholeHovers(self.nested()?);
+                dialog.map_texts(&whole, |item| whole.held_item(item))?;
                 to_nbt_compound(&dialog)
                     .map(DialogRef::Inline)
                     .map_err(|_| not_a_dialog())
@@ -273,30 +259,128 @@ impl TextMap<ItemHover, ItemHover> for KnownHovers {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct MarkedItem {
+    hover: ItemHover,
+    lost: bool,
+}
+
+impl TextTypes for MarkedItem {
+    type EntityKey = ResourceLocationBuf;
+    type Dialog = DialogRef;
+}
+
+impl TextMap<ItemHover, MarkedItem> for KnownHovers {
+    fn item(&self, item: &ItemHover) -> Result<MarkedItem, ResolveError> {
+        Ok(self.nested()?.held_item(item))
+    }
+
+    fn entity(&self, entity: &ResourceLocationBuf) -> Result<ResourceLocationBuf, ResolveError> {
+        Ok(entity.clone())
+    }
+
+    fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
+        self.known_dialog(dialog)
+    }
+}
+
+struct WholeHovers(KnownHovers);
+
+impl WholeHovers {
+    fn held_item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
+        let known = self.0.held_item(item);
+        if known.lost {
+            return Err(ResolveError::new("not a component"));
+        }
+        Ok(known.hover)
+    }
+}
+
+impl TextMap<ItemHover, ItemHover> for WholeHovers {
+    fn item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
+        WholeHovers(self.0.nested()?).held_item(item)
+    }
+
+    fn entity(&self, entity: &ResourceLocationBuf) -> Result<ResourceLocationBuf, ResolveError> {
+        Ok(entity.clone())
+    }
+
+    fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
+        self.0.known_dialog(dialog)
+    }
+}
+
+struct Unmarked;
+
+impl TextMap<MarkedItem, ItemHover> for Unmarked {
+    fn item(&self, item: &MarkedItem) -> Result<ItemHover, ResolveError> {
+        Ok(item.hover.clone())
+    }
+
+    fn entity(&self, entity: &ResourceLocationBuf) -> Result<ResourceLocationBuf, ResolveError> {
+        Ok(entity.clone())
+    }
+
+    fn dialog(&self, dialog: &DialogRef) -> Result<DialogRef, ResolveError> {
+        Ok(dialog.clone())
+    }
+}
+
+fn kept(
+    text: &Component,
+    hovers: KnownHovers,
+    lost: &mut bool,
+) -> Option<Component<MarkedItem>> {
+    let content = text.content.map(&hovers).ok()?;
+    let extra = text
+        .extra
+        .iter()
+        .filter_map(|child| {
+            let child = kept(child, hovers, lost);
+            *lost |= child.is_none();
+            child
+        })
+        .collect();
+    let mut style = Style {
+        click_event: None,
+        hover_event: None,
+        ..text.style.clone()
+    }
+    .map(&hovers)
+    .ok()?;
+    if let Some(event) = &text.style.click_event {
+        style.click_event = event.map(&hovers).ok();
+        *lost |= style.click_event.is_none();
+    }
+    if let Some(event) = &text.style.hover_event {
+        style.hover_event = event.map(&hovers).ok();
+        *lost |= style.hover_event.is_none();
+    }
+    let mut known = Component::default();
+    *known = TextNode {
+        content,
+        extra,
+        style,
+    };
+    Some(known)
+}
+
 fn text(tag: &NbtTag, lost: &mut bool, depth: u8) -> Option<NbtTag> {
     if let NbtTag::String(_) = tag {
         return Some(tag.clone());
     }
-    let known = |tag, strict| {
-        from_tag::<Component>(tag)
-            .ok()?
-            .map(&KnownHovers { strict, depth })
-            .ok()
-    };
-    let component = known(tag.clone(), true).or_else(|| {
+    let component = from_tag::<Component>(tag.clone()).ok().or_else(|| {
         *lost = true;
-        known(tag.clone(), false).or_else(|| {
-            let shown = readable(tag.clone(), |text| {
-                let lenient = KnownHovers {
-                    strict: false,
-                    depth,
-                };
-                text.map(&lenient).is_ok()
-            })?;
-            known(shown, false)
-        })
+        from_tag(readable(tag.clone())?).ok()
     })?;
-    to_nbt_tag(&component).ok()
+    let marked = kept(&component, KnownHovers { depth }, lost)?;
+    let Ok(()) = marked.try_for_each_style(&mut |style| {
+        if let Some(HoverEvent::ShowItem(item)) = &style.hover_event {
+            *lost |= item.lost;
+        }
+        Ok::<_, Infallible>(())
+    });
+    to_nbt_tag(&marked.map(&Unmarked).ok()?).ok()
 }
 
 fn side(held: &NbtCompound, lost: &mut bool) -> Option<NbtTag> {
