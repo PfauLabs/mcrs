@@ -568,26 +568,40 @@ the `Transform` of a player, the position in the visual `Motion`, `Dropped::pos`
 - A body outside the grid, such as an item, has no own row and gets no push.
 - The row of a player has the flag `PLAYER`, and the flag `SPECTATOR` in spectator mode. It pushes
   no body. A mob that touches a player gets the push and counts the player in its crowd.
-- A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. A
-  placement and an attack thus read `NearbyEntities` of `mcrs_minecraft_engine_entity_query`. It reads five
-  sources, and the box of each body comes from its components:
-  - the grid gives the bodies within 1 block of the area. Each row holds the entity of its body;
-  - `StrayedBodies` gives the living bodies that the grid does not describe: a body that spawned,
-    teleported or got a new scale after the last rebuild, or that moved more than 1 block. The motion
-    crate writes it, and the rebuild clears it;
-  - a living body whose `Transform` another system wrote after the last step. The step records its
-    change tick in `StrayedBodies`, and the query compares the tick of each living body with it. So a
-    writer states nothing, and each call visits each living body;
-  - each player of the dimension is tested at its current position, without the grid;
-  - the bodies with the component `BlocksPlacement` that have no row, for example the falling blocks and
-    the primed TNT. The kind of an entity gives the component
-    ([RFD 65](0065-block-rules-and-placement-writes.md)). An attack does not need them. A placement ignores
-    each body of the four other sources that does not have the component.
-- The test of the positions of the players costs about 4 us for 2000 players in one dimension,
-  measured on an M4 Max. Each placement and each sweep pays it.
-- A placement also tests the position of each such body with no row, before it calculates
-  a box. 2000 falling blocks in one dimension add about 4.5 us to one placement.
+- A packet handler runs before the rebuild, so the grid holds the rows of the last rebuild. The
+  text that gave the near search to the grid is superseded. See "The search of near entities".
 
+### The search of near entities
+
+A placement, an attack and the target search of a mob read `NearbyEntities` of
+`mcrs_minecraft_engine_entity_query`. The search does not read the grid. The box of each entity
+comes from its components of this moment.
+
+- A section holds the entities whose position is in it (`InSection`, `SectionEntities`). An entity
+  above or below the world is in the edge section of its column.
+- Only a section that its column lists, that is a loaded section, holds entities.
+- The search visits the sections that the box touches after it grows by `LargestEntity`: half of
+  its width to each side and its height downward.
+- `LargestEntity` is the largest width and height, with the scale, of the entities of the dimension
+  world. It only grows. One huge entity makes each search of the world wider, but never wrong.
+- The search finds only the entities that a section holds. It does not find an entity in a column
+  that is not loaded.
+- `mobs_near` and `of_types_near` give each entity of the sections that the grown box touches. The
+  caller tests the exact box.
+- Each entity is given one time. The order is the sections by x, then z, then y, and then the order
+  of the links in a section. The movers of a tick are sorted before they are linked, so the order
+  does not depend on the count of threads.
+- A search by types reads only the type of an entity of another type.
+- A link moves when a `Transform` is inserted, after the client input and after the motion pass.
+- A plugin moves an entity with a teleport request or with an insert of `Transform`. The search
+  finds the entity at its new place in the same tick. A spawned entity is found in the same way.
+- A section that leaves the loaded stage releases its entities. A section that loads takes the
+  unlinked entities of its box.
+- Bevy removes an empty relationship target. So a section that gets its first entity or loses its
+  last entity changes its archetype. The design accepts this cost.
+- Players are not found through sections. Each one is tested at its current position.
+- A placement ignores each entity that does not have the component `BlocksPlacement`
+  ([RFD 65](0065-block-rules-and-placement-writes.md)).
 - `mcrs_minecraft_engine_entity_query` is a crate because users take the motion crate without this
   query: the navigation of the mobs, and the entities of the client.
 
@@ -634,7 +648,8 @@ A host changes the motion through the data of the game, not through a parallel m
 | speed, step height, gravity, scale, jump strength | an `AttributeEdit` |
 | the move of a mob | an order: `go` and `stop` of its `Navigation`, from a system in `MobSet::Order` or from a mind |
 | the mind of one mob | `set_mind` and `clear_mind` on its commands; they win over the mind of its type |
-| a position, a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a rotation | a write of the component. The body request is superseded |
+| a position | a teleport request or an insert of `Transform`. The body request is superseded |
+| a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a rotation | a write of the component |
 | a teleport of an entity that is not a player | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it or changes its destination `to` |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |

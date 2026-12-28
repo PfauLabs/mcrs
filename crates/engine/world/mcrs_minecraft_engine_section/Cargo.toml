@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_section"
-description = "The storage of sections and columns, and the world views"
+description = "The storage of sections and columns, the links between a section and its entities, and the world views"
 version.workspace = true
 edition.workspace = true
 

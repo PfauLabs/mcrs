@@ -27,7 +27,7 @@ use crate::support::{chats, stone_items};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
-fn start() -> PlayServer {
+pub(crate) fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(stone_items());
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());

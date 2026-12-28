@@ -108,11 +108,9 @@ impl TargetCandidates for AiCandidates<'_, '_> {
         if types.iter().all(|&kind| kind == EntityType::Player) {
             return;
         }
-        self.live.mobs_near(bounds, |entity| {
+        self.live.of_types_near(bounds, types, |entity| {
             if !self.players.contains(entity)
-                && let Some(candidate) = self.mob(entity, |kind, found| {
-                    types.contains(&kind) && found.intersects(&bounds)
-                })
+                && let Some(candidate) = self.mob(entity, |_, found| found.intersects(&bounds))
             {
                 each(candidate);
             }

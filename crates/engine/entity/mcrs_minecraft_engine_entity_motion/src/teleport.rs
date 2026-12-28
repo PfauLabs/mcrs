@@ -119,9 +119,6 @@ impl Command for EntityTeleportRequest {
         let Ok(mut moved) = world.get_entity_mut(entity) else {
             return Err(TeleportRefusal::NoEntity);
         };
-        if let Some(mut held) = moved.get_mut::<Transform>() {
-            held.set_if_neq(to);
-        }
         if let TeleportVelocity::Set(velocity) = velocity
             && let Some(mut held) = moved.get_mut::<Velocity>()
         {
@@ -139,6 +136,9 @@ impl Command for EntityTeleportRequest {
                 head_yaw: to.rotation.yaw(),
                 body_yaw,
             });
+        }
+        if moved.get::<Transform>() != Some(&to) {
+            moved.insert(to);
         }
         world.trigger(EntityTeleported { entity });
         Ok(())

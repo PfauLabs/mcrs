@@ -68,7 +68,7 @@ impl BodyGrid {
         }
     }
 
-    pub fn rows_in(&self, bounds: Aabb, mut each: impl FnMut(&GridRow)) {
+    fn rows_in(&self, bounds: Aabb, mut each: impl FnMut(&GridRow)) {
         let reach = f64::from(self.reach);
         let low = bounds.min - DVec3::new(reach, 0.0, reach);
         let high = bounds.max + DVec3::new(reach, 0.0, reach);
