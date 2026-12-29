@@ -6,12 +6,13 @@ use bevy_ecs::prelude::{
 };
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::SystemParam;
+use bevy_ecs::system::{If, Single};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_bus::{
     DisconnectCause, GameTime, OutboundPlayerPacket, PacketPayload, disconnect, to,
 };
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_dimension::InDimension;
+use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -41,6 +42,7 @@ use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::block_effects::water_on_path;
+use mcrs_minecraft_entity_tick::fluid_contact;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
 
@@ -116,6 +118,12 @@ impl Plugin for MovementPlugin {
         );
         app.add_systems(
             FixedPreUpdate,
+            sense_player_fluids
+                .after(DimInboxDrain::After)
+                .before(PlayerMotionSet::OrderRequests),
+        );
+        app.add_systems(
+            FixedPreUpdate,
             (
                 apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                 send_level_packets.run_if(on_message::<LevelLoadStarts>),
@@ -150,6 +158,30 @@ impl Plugin for MovementPlugin {
                 .in_set(SettleSet::Player),
         );
         app.add_systems(FixedPostUpdate, teleport.in_set(PlayerMotionSet::Teleport));
+    }
+}
+
+fn sense_player_fluids(
+    dimension: Single<Entity, With<Dimension>>,
+    world: WorldView,
+    tables: If<Res<Baked<Tables>>>,
+    mut players: Populated<(&Transform, PlayerShape, &mut FluidContact), With<Player>>,
+) {
+    let Some(blocks) = world.get(*dimension) else {
+        return;
+    };
+    let tables = &**tables;
+    let world = BlockWorld {
+        blocks: &blocks,
+        table: &tables.collision,
+    };
+    let view = View::new(&world, &NoEntities, tables);
+    for (transform, shape, mut contact) in &mut players {
+        contact.set_if_neq(fluid_contact(
+            view,
+            transform.translation,
+            shape.dimensions(),
+        ));
     }
 }
 

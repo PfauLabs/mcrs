@@ -8,7 +8,6 @@ use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
-use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::ParallelCommands;
@@ -37,8 +36,6 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_entity::BodyRotation;
-use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -46,7 +43,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
@@ -59,7 +55,6 @@ use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
-use mcrs_minecraft_entity_tick::fluid_contact;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_entity_tick::turn_body;
@@ -68,7 +63,6 @@ use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::ClimbRule;
-use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
@@ -178,38 +172,6 @@ type ServerEntities<'w, 's> = Populated<
 >;
 type ViewerEntities<'w, 's> =
     Populated<'w, 's, (Drifter, &'static ClientEntity, Ref<'static, Age>)>;
-
-type WadingPlayers<'w, 's> =
-    Populated<'w, 's, (&'static Transform, PlayerShape, &'static mut FluidContact), With<Player>>;
-
-pub(crate) fn sense_player_fluids<S: BlockSource>(
-    source: StaticSystemParam<S>,
-    mut players: WadingPlayers,
-) {
-    S::lend(
-        &*source,
-        PlayerFluidPass {
-            players: &mut players,
-        },
-    );
-}
-
-struct PlayerFluidPass<'a, 'w, 's> {
-    players: &'a mut WadingPlayers<'w, 's>,
-}
-
-impl BlockPass for PlayerFluidPass<'_, '_, '_> {
-    fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables) {
-        let view = View::new(blocks, &NoEntities, tables);
-        for (transform, shape, mut contact) in self.players.iter_mut() {
-            contact.set_if_neq(fluid_contact(
-                view,
-                transform.translation,
-                shape.dimensions(),
-            ));
-        }
-    }
-}
 
 pub(crate) fn step_server_entities<S: BlockSource>(
     source: StaticSystemParam<S>,

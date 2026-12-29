@@ -2,7 +2,6 @@ use core::marker::PhantomData;
 
 use bevy_app::App;
 use bevy_app::FixedFirst;
-use bevy_app::FixedPreUpdate;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -11,7 +10,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
-use mcrs_minecraft_engine_player_state::PlayerMotionSet;
 use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::BlockSource;
@@ -28,7 +26,6 @@ use crate::motion_collection::movers_listed;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
 use crate::motion_step::resume_thinking;
-use crate::motion_step::sense_player_fluids;
 use crate::motion_step::step_server_entities;
 use crate::motion_step::step_viewer_entities;
 use crate::orb_target::step_orb_targets;
@@ -87,10 +84,6 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
             app.add_plugins(MotionPassPlugin);
         }
         app.init_resource::<Crowding>();
-        app.add_systems(
-            FixedPreUpdate,
-            sense_player_fluids::<S>.before(PlayerMotionSet::OrderRequests),
-        );
         app.add_systems(
             FixedUpdate,
             (push_entities::<S>, step_server_entities::<S>)
