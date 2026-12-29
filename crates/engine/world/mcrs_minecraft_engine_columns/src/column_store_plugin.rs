@@ -9,8 +9,7 @@ use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoolSet, ColumnCoverage, ColumnTicketSet, SectionEntitySet,
 };
 use mcrs_minecraft_engine_section::{
-    BlockEntity, BlockEntityInSection, ChunkSpawnSet, ColumnLifecycleSet, SectionStage,
-    SectionStageChanged,
+    BlockEntity, BlockEntityInSection, ColumnLifecycleSet, SectionStage, SectionStageChanged,
 };
 use mcrs_minecraft_engine_tick::TickSet;
 
@@ -106,12 +105,12 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                         .run_if(on_message::<ColumnCoverage>)
                         .in_set(ColumnSaveSet),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(ColumnCoolSet),
                 fetch_loading_columns
                     .run_if(on_message::<SectionStageChanged>)
-                    .in_set(ChunkSpawnSet)
-                    .after(SectionEntitySet),
+                    .after(TickSet::Project)
+                    .before(TickSet::Output),
                 attach_column_facts
                     .run_if(column_facts_pending)
                     .in_set(TickSet::Project)
