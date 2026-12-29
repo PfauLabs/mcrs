@@ -464,9 +464,10 @@ fn raise_wanted_columns(
             if loading.lights(column) {
                 streams.set(column, Pending::Awaiting);
                 streams.awaited.push(column);
-            } else {
+            } else if production.want(column, &store) {
                 streams.set(column, Pending::Fetching);
-                production.want(column, &store);
+            } else {
+                streams.set(column, Pending::Queued);
             }
         }
     }
@@ -796,8 +797,11 @@ mod tests {
                 ))
                 .id();
             app.world_mut()
+                .spawn(SentChunkView(Some(ChunkTrackingView::new(ticket, 40, 16))));
+            run_tick(&mut app);
+            app.world_mut()
                 .resource_scope(|world, mut production: Mut<ColumnProduction>| {
-                    production.want(case.column, world.resource::<ColumnStoreLink>());
+                    assert!(production.want(case.column, world.resource::<ColumnStoreLink>()));
                 });
             run_tick(&mut app);
             app.world_mut()
@@ -989,9 +993,7 @@ mod tests {
         stored
     }
 
-    #[test]
-    fn a_holder_gets_the_light_that_changed_before_the_version_of_a_later_viewer() {
-        let column = ColumnPos::new(40, 0);
+    fn lit_stream_app() -> App {
         let mut app = store_app();
         app.add_plugins((TicketPlugin, ColumnStreamPlugin));
         app.world_mut()
@@ -1010,47 +1012,57 @@ mod tests {
             DimensionTypeConfig::new(0, 16),
             ColumnLoading::bounded(0..=0),
         ));
-        app.world_mut()
-            .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                ColumnPos::new(40, 0),
-                2,
-                16,
-            ))));
+        app
+    }
 
+    fn want_column(app: &mut App, column: ColumnPos) {
+        app.world_mut()
+            .resource_mut::<ColumnRequests>()
+            .0
+            .push(ColumnRequest::Want {
+                column,
+                subscription: SubscriptionId::default(),
+            });
+    }
+
+    fn versions_sent(app: &mut App, column: ColumnPos, version: u64, level: u8) -> usize {
         let mut sent = Vec::new();
+        for _ in 0..4 {
+            run_tick(app);
+            let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
+            store.take_sent(&mut sent);
+            let answers = sent
+                .drain(..)
+                .filter_map(|input| match input {
+                    StoreInput::Get { key } if key == column => Some(StoreOutput::Found {
+                        key,
+                        chunk: VersionedChunk {
+                            version: ChunkVersion(version),
+                            chunk: lit_column(level),
+                        },
+                    }),
+                    _ => None,
+                })
+                .collect();
+            store.receive(answers);
+        }
+        app.world_mut()
+            .resource_mut::<Messages<ColumnVersion>>()
+            .drain()
+            .count()
+    }
+
+    #[test]
+    fn a_holder_gets_the_light_that_changed_before_the_version_of_a_later_viewer() {
+        let column = ColumnPos::new(40, 0);
+        let mut app = lit_stream_app();
+        app.world_mut()
+            .spawn(SentChunkView(Some(ChunkTrackingView::new(column, 2, 16))));
+
         let mut updates = Vec::new();
         for (version, level) in [(1, 3), (2, 9)] {
-            app.world_mut()
-                .resource_mut::<ColumnRequests>()
-                .0
-                .push(ColumnRequest::Want {
-                    column,
-                    subscription: SubscriptionId::default(),
-                });
-            for _ in 0..4 {
-                run_tick(&mut app);
-                let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
-                store.take_sent(&mut sent);
-                let answers = sent
-                    .drain(..)
-                    .filter_map(|input| match input {
-                        StoreInput::Get { key } if key == column => Some(StoreOutput::Found {
-                            key,
-                            chunk: VersionedChunk {
-                                version: ChunkVersion(version),
-                                chunk: lit_column(level),
-                            },
-                        }),
-                        _ => None,
-                    })
-                    .collect();
-                store.receive(answers);
-            }
-            let versions = app
-                .world_mut()
-                .resource_mut::<Messages<ColumnVersion>>()
-                .drain()
-                .count();
+            want_column(&mut app, column);
+            let versions = versions_sent(&mut app, column, version, level);
             assert_eq!(versions, 1, "viewer {version} gets the column");
             updates.push(
                 app.world_mut()
@@ -1061,6 +1073,33 @@ mod tests {
             );
         }
         assert_eq!(updates, [0, 1]);
+    }
+
+    #[test]
+    fn a_column_asked_for_before_a_view_reaches_it_is_produced_when_a_view_does() {
+        let column = ColumnPos::new(40, 0);
+        let mut app = lit_stream_app();
+        let viewer = app
+            .world_mut()
+            .spawn(SentChunkView(Some(ChunkTrackingView::new(
+                ColumnPos::new(0, 0),
+                2,
+                16,
+            ))))
+            .id();
+        run_tick(&mut app);
+
+        want_column(&mut app, column);
+        assert_eq!(versions_sent(&mut app, column, 1, 3), 0);
+        assert!(
+            app.world().resource::<ColumnProduction>().is_idle(),
+            "a column that no view reaches is no work for production"
+        );
+
+        app.world_mut()
+            .entity_mut(viewer)
+            .insert(SentChunkView(Some(ChunkTrackingView::new(column, 2, 16))));
+        assert_eq!(versions_sent(&mut app, column, 1, 3), 1);
     }
 
     #[test]

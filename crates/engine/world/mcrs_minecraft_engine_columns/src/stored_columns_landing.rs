@@ -1208,14 +1208,20 @@ pub(crate) mod tests {
     fn a_column_read_for_a_view_and_its_sections_lands_once_and_the_view_reads_the_dimension() {
         use crate::column_production::Lights;
         use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+        use mcrs_minecraft_engine_session::ChunkTrackingView;
 
         let column = ColumnPos::new(0, 0);
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         let mut production = ColumnProduction::default();
+        production.screen(
+            &mut vec![ChunkTrackingView::new(column, 2, 1)],
+            None,
+            &mut store,
+        );
         let loading = ColumnLoading::bounded(0..=0);
         let mut pending = Vec::new();
-        production.want(column, &store);
+        assert!(production.want(column, &store));
         production.move_wanted(Some(&loading), &mut store, Lights::No, &mut pending);
         assert!(
             store.reads.contains_key(&column),
