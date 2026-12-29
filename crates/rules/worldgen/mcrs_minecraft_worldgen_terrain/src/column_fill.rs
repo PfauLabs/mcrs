@@ -50,13 +50,6 @@ impl FillCache {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one dense fill"
-        )
-    )]
     pub fn fill_column_dense_any<'a>(
         &mut self,
         column: &mut ColumnBlocks,
@@ -92,13 +85,6 @@ impl FillCache {
         })
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one dense fill"
-        )
-    )]
     pub fn fill_column_blocks<'a>(
         &mut self,
         column: &mut ColumnBlocks,
@@ -130,13 +116,6 @@ impl FillCache {
         fluid.keep_memory(&mut self.aquifer);
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one column fill"
-        )
-    )]
     fn fill_column(
         &mut self,
         column: &mut ColumnBlocks,
@@ -223,13 +202,6 @@ pub struct FilledColumn<'a> {
     pub fluid: FluidField<'a>,
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one dense column fill"
-    )
-)]
 fn fill_column_dense(
     column: &mut ColumnBlocks,
     block_x: i32,
@@ -299,13 +271,6 @@ fn fill_cell_box(
     );
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one block fill"
-    )
-)]
 fn fill_blocks(
     column: &mut ColumnBlocks,
     index: usize,

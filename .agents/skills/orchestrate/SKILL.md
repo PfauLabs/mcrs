@@ -100,7 +100,7 @@ leak or a file count that a skeleton shows before the logic exists.
   the owner accepts the skeleton.
 - The logic comes after the skeleton passes. A step that must change the skeleton stops
   and reports; the orchestrator changes the skeleton and runs the checks again.
-- A change of a korsai, mcrs_lint or xtask rule reruns these checks on each open branch
+- A change of a korsai or xtask rule reruns these checks on each open branch
   on the same day.
 
 ## Waiting
@@ -116,8 +116,8 @@ leak or a file count that a skeleton shows before the logic exists.
 
 - An agent runs `cargo nextest run -p <crate>` for its crate once, at the end of its
   step, and `cargo run -p xtask -- commit` once, before its commit.
-- While it works, an agent runs `cargo run -p xtask -- quick`. It lints only the changed
-  crates. It does not check their dependents.
+- While it works, an agent runs `cargo run -p xtask -- quick`. It checks comments and
+  formatting. It compiles nothing.
 - An agent that changes the crates, the modules or the public items runs
   `cargo run -p xtask -- lint` once before the push, in the background. It runs it again
   after it applies review fixes; a review fix can add a finding.

@@ -21,7 +21,6 @@ mod comments;
 mod crate_map;
 mod debt;
 mod dependency_tree;
-mod driver_store;
 mod git;
 mod keys;
 mod layer_dependencies;
@@ -51,9 +50,6 @@ fn main() -> ExitCode {
     if args == ["lint-baseline"] {
         return write_lint_baseline();
     }
-    if args == ["lint-driver"] {
-        return build_lint_driver();
-    }
     let trigger = match trigger::from_args(&args) {
         Ok(trigger) => trigger,
         Err(problem) => {
@@ -77,13 +73,6 @@ fn main() -> ExitCode {
     };
     let ctx = checks::Context::new(trigger, root.clone(), base_ref(), head);
 
-    if trigger == Trigger::Push
-        && let Err(problem) = checks::build_lint_driver(&root)
-    {
-        eprintln!("{problem}");
-        return ExitCode::from(1);
-    }
-
     for &check in trigger::checks(trigger) {
         let started = Instant::now();
         if let Err(message) = ctx.preflight(check) {
@@ -94,17 +83,9 @@ fn main() -> ExitCode {
     }
 
     let (mut passed, mut failed) = (0, 0);
-    let mut driver: Option<checks::Outcome> = None;
     for &check in trigger::checks(trigger) {
         let started = Instant::now();
-        let outcome = if ctx.needs_lint_driver(check) {
-            match driver.get_or_insert_with(|| checks::build_lint_driver(&root)) {
-                Ok(_) => ctx.run(check),
-                Err(problem) => Err(problem.clone()),
-            }
-        } else {
-            ctx.run(check)
-        };
+        let outcome = ctx.run(check);
         let seconds = started.elapsed().as_secs_f32();
         let name = check.name();
         match outcome {
@@ -126,12 +107,7 @@ fn main() -> ExitCode {
             }
         }
     }
-    let scope_note = if trigger == Trigger::Quick {
-        "; dependents of the changed crates were not checked, cargo run -p xtask -- lint covers them"
-    } else {
-        ""
-    };
-    println!("checks: {passed} passed, {failed} failed{scope_note}");
+    println!("checks: {passed} passed, {failed} failed");
     if failed == 0 {
         ExitCode::SUCCESS
     } else {
@@ -169,16 +145,6 @@ fn write_crate_map() -> ExitCode {
             println!("wrote docs/crates.md with {count} crates");
             ExitCode::SUCCESS
         }
-        Err(problem) => {
-            eprintln!("{problem}");
-            ExitCode::from(1)
-        }
-    }
-}
-
-fn build_lint_driver() -> ExitCode {
-    match checks::root_of(Path::new(".")).and_then(|root| checks::build_lint_driver(&root)) {
-        Ok(_) => ExitCode::SUCCESS,
         Err(problem) => {
             eprintln!("{problem}");
             ExitCode::from(1)

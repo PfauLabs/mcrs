@@ -14,13 +14,6 @@ pub enum CarveShape<'a> {
     },
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one ellipsoid carve"
-    )
-)]
 pub fn carve_ellipsoid(
     chunk_x: i32,
     chunk_z: i32,
@@ -132,13 +125,6 @@ pub trait CarveTarget {
         thickness: f32,
     ) -> Option<Self::Live>;
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "the walker's live state, the ellipsoid's centre, its two radii and its shape"
-        )
-    )]
     fn carve(
         &mut self,
         live: Self::Live,

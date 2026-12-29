@@ -190,13 +190,6 @@ fn prepare_text(
     );
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the system writes a cached bind group only after it finds the entry missing or stale, so each write is a change"
-    )
-)]
 fn prepare_text_bind_groups(
     pass: Option<ResMut<TextPass>>,
     text: Option<Res<WorldText>>,

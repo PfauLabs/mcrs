@@ -47,13 +47,6 @@ impl Fall {
     }
 
     #[must_use]
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "the landing check reads the ground and the water contact, the time limits read the age and the heights, and each value comes from another component"
-        )
-    )]
     pub fn after_move(
         &self,
         age: u32,

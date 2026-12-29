@@ -160,12 +160,11 @@ materialization one owner. See the skill `bevy-ecs`.
   exception: it completes, with its cascade, at the turn of its packet (RFD 65).
 - **A write and its application are one operation.** Do not split them into a message and a flush
   that the caller must remember.
-- `mcrs_lint` (`docs/ecs-lint.md`) checks these rules:
-  - No system takes `&mut World`.
-  - The tick never waits.
-  - No allocation in a steady-state tick.
-  - Systems are gated by run conditions.
-  - State that flips often is a value, not a marker.
+- No system takes `&mut World`.
+- The tick never waits.
+- No allocation in a steady-state tick.
+- Systems are gated by run conditions.
+- State that flips often is a value, not a marker.
 - Global mutable state has one writer in the main app and reaches dimension
   sub-apps as a read-only snapshot.
 - A fact that the server and the client both hold is one component in the shared

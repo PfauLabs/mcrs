@@ -77,13 +77,6 @@ const MAX_UNSENT_BYTES: usize = 256 * 1024 * 1024;
     feature = "telemetry-tracy",
     tracing::instrument(name = "network::dispatch_encode", skip_all)
 )]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the write time of a connection is real time, which the game clock does not follow"
-    )
-)]
 pub fn dispatch_encode(
     mut players: ParamSet<(Connections, Writers)>,
     commands: Commands,

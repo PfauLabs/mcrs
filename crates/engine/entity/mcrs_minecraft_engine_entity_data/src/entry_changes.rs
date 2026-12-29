@@ -38,7 +38,6 @@ impl EntryChanges {
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 #[must_use]
 pub fn entries_changed(changes: Res<EntryChanges>) -> bool {
     !changes.queue.is_empty()

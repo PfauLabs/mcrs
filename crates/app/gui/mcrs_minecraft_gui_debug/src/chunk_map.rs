@@ -194,14 +194,6 @@ fn spawn(mut commands: Commands) {
         });
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "formats the header text only while the F6 chunk map debug view is visible"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
 fn render(
     map: Res<ChunkMap>,
     mut root: Query<&mut Visibility, With<ChunkMapRoot>>,

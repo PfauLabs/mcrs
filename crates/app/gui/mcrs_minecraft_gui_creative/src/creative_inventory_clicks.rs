@@ -204,14 +204,6 @@ fn creative_key(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates the copied or cut search text and the search query of the creative screen"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 fn click_in_creative_menu(
     mut gestures: Gestures,
     pointer: ScreenPointer,

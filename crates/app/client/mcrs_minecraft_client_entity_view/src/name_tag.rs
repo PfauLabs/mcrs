@@ -210,14 +210,6 @@ fn publish(tags: &mut NameTags, through: &[NameTagVertex], world: &[NameTagVerte
     tags.revision += 1;
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the spans and the pieces are built only for the few named entities that show a tag near the camera"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
 fn sync_name_tags(
     (font, language): (Res<Font>, Res<ClientLanguage>),
     mut assets: ResMut<TextAssets>,

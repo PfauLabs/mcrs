@@ -143,14 +143,6 @@ fn holds_signs(store: &ColumnStore, scene: &SignScene, pos: ColumnPos) -> bool {
             .is_some_and(|column| column.signs().next().is_some())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "a column rebuilds only when its signs change or the camera crosses an outline range, and the built vertices move into `SignScene`"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(31))]
 fn sync_signs(
     (font, language): (Res<Font>, Res<ClientLanguage>),
     store: Res<ColumnStore>,

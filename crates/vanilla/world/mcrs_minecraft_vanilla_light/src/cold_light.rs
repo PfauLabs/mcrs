@@ -87,14 +87,6 @@ fn cold_light_answered(light: Res<ColdLightLink>) -> bool {
     light.0.has_replies()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the lit sections of each answered column move into the column production"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn land_cold_light(mut production: ResMut<ColumnProduction>, mut light: ResMut<ColdLightLink>) {
     for output in light.0.outputs() {
         let LightOutput::Lit(columns) = output else {
