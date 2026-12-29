@@ -29,26 +29,7 @@ pub fn camera_in_water(
     camera: DVec3,
     read: impl Fn(BlockPos) -> Option<BlockStateId>,
 ) -> bool {
-    water_surface(defs, BlockPos::from(camera), fluid_height, &read)
-        .is_some_and(|surface| camera.y < surface)
-}
-
-pub fn entity_in_water(
-    defs: &BlockDefinitions,
-    min: DVec3,
-    max: DVec3,
-    read: impl Fn(BlockPos) -> Option<BlockStateId>,
-) -> bool {
-    let (min, max) = (min + FLUID_BOX_INSET, max - FLUID_BOX_INSET);
-    let (first, last) = (BlockPos::from(min), BlockPos::from(max));
-    (first.y..=last.y)
-        .flat_map(|y| (first.z..=last.z).map(move |z| (y, z)))
-        .flat_map(|(y, z)| (first.x..=last.x).map(move |x| BlockPos::new(x, y, z)))
-        .find(|&cell| {
-            water_surface(defs, cell, plain_fluid_height, &read)
-                .is_some_and(|surface| surface >= min.y)
-        })
-        .is_some_and(|cell| surroundings_loaded(min, max, cell.y, &read))
+    water_surface(defs, BlockPos::from(camera), &read).is_some_and(|surface| camera.y < surface)
 }
 
 pub fn eyes_in_water(
@@ -59,9 +40,10 @@ pub fn eyes_in_water(
 ) -> bool {
     let cell = BlockPos::from(eye);
     let reach = f64::from(entity_width) / 2.0 - FLUID_BOX_INSET;
-    [cell, cell - IVec3::Y].into_iter().any(|cell| {
-        water_surface(defs, cell, fluid_height, &read).is_some_and(|surface| eye.y <= surface)
-    }) && surroundings_loaded(eye - reach, eye + reach, cell.y, &read)
+    [cell, cell - IVec3::Y]
+        .into_iter()
+        .any(|cell| water_surface(defs, cell, &read).is_some_and(|surface| eye.y <= surface))
+        && surroundings_loaded(eye - reach, eye + reach, cell.y, &read)
 }
 
 fn surroundings_loaded(
@@ -85,7 +67,6 @@ fn surroundings_loaded(
 fn water_surface(
     defs: &BlockDefinitions,
     cell: BlockPos,
-    height: fn(&BlockDefinitions, FluidState, BlockStateId) -> f64,
     read: &impl Fn(BlockPos) -> Option<BlockStateId>,
 ) -> Option<f64> {
     let water = defs
@@ -93,5 +74,5 @@ fn water_surface(
         .fluid
         .filter(|held| held.fluid == Fluid::Water.id())?;
     let above = read(cell + IVec3::Y).unwrap_or(BlockStateId::AIR);
-    Some(f64::from(cell.y) + height(defs, water, above))
+    Some(f64::from(cell.y) + fluid_height(defs, water, above))
 }

@@ -13579,7 +13579,6 @@ dependencies = [
  "glam",
  "mcrs_minecraft_attack_cooldown",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_block",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_table",
@@ -13625,7 +13624,6 @@ dependencies = [
  "mcrs_minecraft_replication",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_text",
- "mcrs_minecraft_volume",
  "tracing",
 ]
 
