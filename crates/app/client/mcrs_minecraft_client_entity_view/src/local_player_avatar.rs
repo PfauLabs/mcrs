@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_player::{
     LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition,
 };
-use mcrs_minecraft_client_session::{InSession, LocalPlayer};
+use mcrs_minecraft_client_session::{InSession, LocalPlayer, LocalPlayerSpawned};
 use mcrs_minecraft_engine_entity::{Riding, Transform as PhysicsTransform};
 use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, HostTick, host_living_entity};
 use mcrs_minecraft_engine_health::Health;
@@ -23,6 +23,7 @@ pub struct LocalPlayerAvatarPlugin;
 impl Plugin for LocalPlayerAvatarPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(spawn_local_player_avatar)
+            .add_observer(on_local_player_spawned)
             .add_systems(
                 FixedUpdate,
                 feed_local_player_tick
@@ -58,6 +59,14 @@ fn spawn_local_player_avatar(
         FramePosed,
         InSession(event.entity),
     ));
+}
+
+fn on_local_player_spawned(
+    _: On<LocalPlayerSpawned>,
+    mut living: Single<&mut Living, With<LocalPlayerAvatar>>,
+) {
+    living.hurt_time = 0;
+    living.death_time = 0;
 }
 
 #[must_use]
@@ -163,6 +172,7 @@ mod tests {
     use mcrs_minecraft_client_column::Column;
     use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_client_player::player_at;
+    use mcrs_minecraft_client_session::PlayerSpawn;
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
     use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
     use mcrs_minecraft_entity_visual::ClientEntity;
@@ -410,6 +420,31 @@ mod tests {
                 "loaded: {loaded}"
             );
         }
+    }
+
+    #[test]
+    fn a_respawn_starts_the_new_life_without_the_death_and_the_hurt_of_the_old_one() {
+        let (mut app, player, avatar) = app_with_avatar();
+        app.add_observer(on_local_player_spawned);
+        give_health(&mut app, player, 0.0);
+        app.update();
+        app.world_mut().get_mut::<Living>(avatar).unwrap().hurt();
+        for _ in 0..5 {
+            app.world_mut().run_schedule(FixedUpdate);
+        }
+        let times = |app: &App| {
+            let living = app.world().get::<Living>(avatar).unwrap();
+            (living.hurt_time, living.death_time)
+        };
+        assert_eq!(times(&app), (5, 5));
+        give_health(&mut app, player, 20.0);
+        app.world_mut().trigger(LocalPlayerSpawned {
+            entity: player,
+            spawn: PlayerSpawn::Login,
+        });
+        app.update();
+        app.world_mut().run_schedule(FixedUpdate);
+        assert_eq!(times(&app), (0, 0));
     }
 
     #[test]
