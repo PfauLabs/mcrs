@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use bevy::ecs::query::QueryItem;
 use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::{
@@ -91,6 +93,7 @@ pub(crate) fn assign_slots(
     assets: Res<EntityAssets>,
     mut arena: ResMut<SlotArena>,
     entities: Query<(Entity, &EntityType), (With<ClientEntity>, Without<EntitySlot>)>,
+    mut undrawn: Local<HashSet<EntityType>>,
 ) {
     let input_values = assets.library.input_values();
     if arena.input_values() != input_values {
@@ -98,6 +101,12 @@ pub(crate) fn assign_slots(
     }
     for (entity, kind) in &entities {
         let Some(&definition) = assets.kinds.get(kind) else {
+            if undrawn.insert(*kind) {
+                warn!(
+                    "{} has no entity definition: its entities are not drawn",
+                    kind.as_static_str()
+                );
+            }
             continue;
         };
         let slot = arena.allocate();
