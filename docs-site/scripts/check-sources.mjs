@@ -32,7 +32,7 @@ if (args.includes('--stale')) {
 let changed = args;
 if (changed.length === 0) {
   const base = process.env.CHECK_SOURCES_BASE || 'origin/main';
-  changed = run(['diff', '--name-only', `${base}...HEAD`], 'inherit');
+  changed = run(['diff', '--name-only', '--merge-base', base], 'inherit');
 }
 const hits = pagesHitBy(pages, new Set(changed));
 for (const { page, hit } of hits) {
