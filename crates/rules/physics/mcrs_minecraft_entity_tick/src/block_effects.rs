@@ -1,3 +1,4 @@
+use core::ops::ControlFlow;
 use glam::DVec3;
 use glam::IVec3;
 use mcrs_voxel::BlockPos;
@@ -20,6 +21,7 @@ use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::EFFECT_OFFSET;
 use mcrs_minecraft_collision_world::QueryVariant;
+use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::any_section;
 use mcrs_minecraft_collision_world::block_at;
@@ -82,80 +84,105 @@ fn inside_blocks<W: CollisionWorld, B: EntityColliders>(
     body: &mut BodyState,
     actions: &mut Vec<BlockAction>,
 ) -> bool {
-    let table = &view.tables.collision;
     let mover = context.mover;
-    let from = Aabb::of_entity(context.path.start, mover.width, mover.height).deflate(CLIP);
-    let to = Aabb::of_entity(context.path.end, mover.width, mover.height).deflate(CLIP);
-    let delta = to.min - from.min;
-    let low = from.min.min(to.min);
-    let high = from.max.max(to.max);
+    let fluids = mover.fluid.is_some();
     let mut touched_powder_snow = false;
-    let [x0, y0, z0] = low.to_array().map(floor_block);
-    let [x1, y1, z1] = high.to_array().map(floor_block);
-    if !any_section(view.world, [x0, y0, z0], [x1, y1, z1], |masks| {
-        masks.inside || context.mover.fluid.is_some() && masks.fluid
-    }) {
-        return false;
+    let _ = sweep_cells(
+        view,
+        context.path,
+        mover.width,
+        mover.height,
+        |masks| masks.inside || fluids && masks.fluid,
+        |block| fluids && block.flags.contains(BlockFlags::WATER) || block.acts_inside(),
+        |sweep, block, at, part| {
+            if fluids
+                && block.flags.contains(BlockFlags::WATER)
+                && fluid_touches(view, sweep, part, &block, at)
+            {
+                body.fluid.path_water = true;
+            }
+            if !block.acts_inside() {
+                return ControlFlow::Continue(());
+            }
+            let shape = inside_boxes(view, context, body, block, at);
+            if context.updates_fall
+                && block.flags.contains(BlockFlags::FALL_DAMAGE_RESETTING)
+                && feet_reset_fall(context, sweep.delta, part, shape, at)
+            {
+                body.fall_distance = 0.0;
+            }
+            if let Some(boxes) = shape
+                && !centre_touches(&sweep.from, sweep.delta, part, boxes, at)
+            {
+                return ControlFlow::Continue(());
+            }
+            if block.flags.contains(BlockFlags::INSIDE_ACTION) {
+                actions.push(BlockAction::Inside(at));
+            }
+            if block.inside == InsideEffect::PowderSnow {
+                touched_powder_snow = true;
+            }
+            inside_effect(view, context, body, block.inside, at);
+            ControlFlow::Continue(())
+        },
+    );
+    touched_powder_snow
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Sweep {
+    from: Aabb,
+    delta: DVec3,
+}
+
+fn sweep_cells<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    path: MovePath,
+    width: f32,
+    height: f32,
+    section: impl Fn(&SectionMasks) -> bool,
+    wanted: impl Fn(&StateCollision) -> bool,
+    mut visit: impl FnMut(&Sweep, StateCollision, BlockPos, Part) -> ControlFlow<()>,
+) -> ControlFlow<()> {
+    let from = Aabb::of_entity(path.start, width, height).deflate(CLIP);
+    let to = Aabb::of_entity(path.end, width, height).deflate(CLIP);
+    let sweep = Sweep {
+        from,
+        delta: to.min - from.min,
+    };
+    let [x0, y0, z0] = from.min.min(to.min).to_array().map(floor_block);
+    let [x1, y1, z1] = from.max.max(to.max).to_array().map(floor_block);
+    if !any_section(view.world, [x0, y0, z0], [x1, y1, z1], section) {
+        return ControlFlow::Continue(());
     }
     for z in z0..=z1 {
         for y in y0..=y1 {
             for x in x0..=x1 {
                 let at = BlockPos::new(x, y, z);
-                let block = table.state(state_at(view.world, at));
-                let fluid =
-                    context.mover.fluid.is_some() && block.flags.contains(BlockFlags::FLUID);
-                if !fluid && !block.acts_inside() {
+                let block = view.tables.collision.state(state_at(view.world, at));
+                if !wanted(&block) {
                     continue;
                 }
                 let cell = Aabb::new(at.as_dvec3(), at.as_dvec3() + DVec3::ONE);
-                let Some(part) = sweep_part(&from, delta, &cell) else {
-                    continue;
-                };
-                if fluid && fluid_touches(view, &from, delta, part, &block, at) {
-                    if block.flags.contains(BlockFlags::WATER) {
-                        body.fluid.path_water = true;
-                    } else {
-                        body.fluid.path_lava = true;
-                    }
+                if let Some(part) = sweep_part(&sweep.from, sweep.delta, &cell) {
+                    visit(&sweep, block, at, part)?;
                 }
-                if !block.acts_inside() {
-                    continue;
-                }
-                let shape = inside_boxes(view, context, body, block, at);
-                if context.updates_fall
-                    && block.flags.contains(BlockFlags::FALL_DAMAGE_RESETTING)
-                    && feet_reset_fall(context, delta, part, shape, at)
-                {
-                    body.fall_distance = 0.0;
-                }
-                if let Some(boxes) = shape
-                    && !centre_touches(&from, delta, part, boxes, at)
-                {
-                    continue;
-                }
-                if block.flags.contains(BlockFlags::INSIDE_ACTION) {
-                    actions.push(BlockAction::Inside(at));
-                }
-                if block.inside == InsideEffect::PowderSnow {
-                    touched_powder_snow = true;
-                }
-                inside_effect(view, context, body, block.inside, at);
             }
         }
     }
-    touched_powder_snow
+    ControlFlow::Continue(())
 }
 
 fn fluid_touches<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
-    from: &Aabb,
-    delta: DVec3,
+    sweep: &Sweep,
     part: Part,
     cell: &StateCollision,
     at: BlockPos,
 ) -> bool {
     let top = DVec3::new(1.0, surface_height(view, cell, at), 1.0);
-    centre_touches(from, delta, part, &[Aabb::new(DVec3::ZERO, top)], at)
+    let water = [Aabb::new(DVec3::ZERO, top)];
+    centre_touches(&sweep.from, sweep.delta, part, &water, at)
 }
 
 #[must_use]
@@ -164,24 +191,22 @@ pub fn water_on_path<W: CollisionWorld, B: EntityColliders>(
     path: MovePath,
     dimensions: Dimensions,
 ) -> bool {
-    let from = Aabb::of_entity(path.start, dimensions.width, dimensions.height).deflate(CLIP);
-    let to = Aabb::of_entity(path.end, dimensions.width, dimensions.height).deflate(CLIP);
-    let delta = to.min - from.min;
-    let [x0, y0, z0] = from.min.min(to.min).to_array().map(floor_block);
-    let [x1, y1, z1] = from.max.max(to.max).to_array().map(floor_block);
-    any_section(view.world, [x0, y0, z0], [x1, y1, z1], |masks| masks.fluid)
-        && (z0..=z1).any(|z| {
-            (y0..=y1).any(|y| {
-                (x0..=x1).any(|x| {
-                    let at = BlockPos::new(x, y, z);
-                    let cell = view.tables.collision.state(state_at(view.world, at));
-                    let bounds = Aabb::new(at.as_dvec3(), at.as_dvec3() + DVec3::ONE);
-                    cell.flags.contains(BlockFlags::WATER)
-                        && sweep_part(&from, delta, &bounds)
-                            .is_some_and(|part| fluid_touches(view, &from, delta, part, &cell, at))
-                })
-            })
-        })
+    sweep_cells(
+        view,
+        path,
+        dimensions.width,
+        dimensions.height,
+        |masks| masks.fluid,
+        |block| block.flags.contains(BlockFlags::WATER),
+        |sweep, block, at, part| {
+            if fluid_touches(view, sweep, part, &block, at) {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        },
+    )
+    .is_break()
 }
 
 fn inside_boxes<'t, W: CollisionWorld, B: EntityColliders>(
