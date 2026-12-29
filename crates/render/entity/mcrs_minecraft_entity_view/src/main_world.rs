@@ -10,8 +10,8 @@ use mcrs_minecraft_entity_visual::{
     SyncedData, TickRun,
 };
 use mcrs_minecraft_entity_visual_frame::{
-    ArmSwing, EntityLight, FrameValues, RenderInputs, RenderInputsQuery, SleepingBed, TickVelocity,
-    WardenEvents,
+    ArmSwing, EntityLight, FrameValues, RenderFlagsChanged, RenderInputs, RenderInputsQuery,
+    SleepingBed, TickVelocity, WardenEvents,
 };
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::Equippable;
@@ -502,6 +502,7 @@ pub(crate) fn write_layers(
         LayerInputs,
         Or<(
             Changed<SyncedData>,
+            RenderFlagsChanged,
             Changed<Equipment>,
             Added<EntitySlot>,
             Changed<PlayerModel>,
@@ -603,7 +604,7 @@ type InputRows = (
 type InputChanged = Or<(
     Added<EntitySlot>,
     Changed<TickRun>,
-    Or<(Changed<Motion>, Changed<OnGround>)>,
+    Or<(Changed<Motion>, Changed<OnGround>, RenderFlagsChanged)>,
     Changed<Age>,
     Changed<SyncedData>,
     Changed<Living>,

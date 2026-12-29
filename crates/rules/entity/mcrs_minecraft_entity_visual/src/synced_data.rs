@@ -5,7 +5,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_voxel::BlockPos;
 
 pub type NameText = mcrs_minecraft_item::Text<Named>;
 
@@ -17,8 +16,6 @@ const SPRINTING: u8 = 1 << 3;
 const SWIMMING: u8 = 1 << 4;
 const INVISIBLE: u8 = 1 << 5;
 const FALL_FLYING: u8 = 1 << 7;
-const USING_ITEM: u8 = 1 << 0;
-const SPIN_ATTACK: u8 = 1 << 2;
 
 pub const UPSIDE_DOWN_NAMES: [&str; 2] = ["Dinnerbone", "Grumm"];
 
@@ -116,9 +113,7 @@ pub struct SyncedData {
     pub custom_name: Option<NameText>,
     pub name_visible: bool,
     pub pose: Pose,
-    pub living_flags: u8,
     pub health: f32,
-    pub sleeping_position: Option<BlockPos>,
     pub baby: bool,
     pub variant: Option<VariantId>,
     pub scale: f64,
@@ -133,9 +128,7 @@ impl Default for SyncedData {
             custom_name: None,
             name_visible: false,
             pose: Pose::Standing,
-            living_flags: 0,
             health: 1.0,
-            sleeping_position: None,
             baby: false,
             variant: None,
             scale: 1.0,
@@ -236,16 +229,6 @@ impl SyncedData {
     #[must_use]
     pub fn is_fall_flying(&self) -> bool {
         self.shared_flags & FALL_FLYING != 0
-    }
-
-    #[must_use]
-    pub fn is_using_item(&self) -> bool {
-        self.living_flags & USING_ITEM != 0
-    }
-
-    #[must_use]
-    pub fn is_spin_attacking(&self) -> bool {
-        self.living_flags & SPIN_ATTACK != 0
     }
 }
 

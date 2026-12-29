@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{SpinAttacking, UsingItem};
 use mcrs_minecraft_entity_visual::{
     Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId, walk::WalkFrame,
 };
@@ -10,6 +11,7 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
 
 use crate::arm_swing::ArmSwing;
+use crate::render_flags::{RenderFlags, RenderFlagsQuery};
 use crate::sleeping_bed::{SleepingBed, bed_y_rotation};
 use crate::tick_velocity::TickVelocity;
 use crate::warden_events::WardenEvents;
@@ -24,6 +26,7 @@ pub type RenderInputsQuery = (
     &'static Age,
     Option<&'static Living>,
     &'static SyncedData,
+    RenderFlagsQuery,
     Option<&'static Equipment>,
     Option<&'static PlayerPoseTicks>,
     Option<&'static TickVelocity>,
@@ -40,6 +43,7 @@ pub struct RenderInputs<'a> {
     pub age: &'a Age,
     pub living: Option<&'a Living>,
     pub data: &'a SyncedData,
+    pub flags: RenderFlags,
     pub equipment: Option<&'a Equipment>,
     pub pose_ticks: Option<&'a PlayerPoseTicks>,
     pub velocity: Option<&'a TickVelocity>,
@@ -56,6 +60,7 @@ impl<'a>
         &'a Age,
         Option<&'a Living>,
         &'a SyncedData,
+        (Option<&'a UsingItem>, Option<&'a SpinAttacking>),
         Option<&'a Equipment>,
         Option<&'a PlayerPoseTicks>,
         Option<&'a TickVelocity>,
@@ -72,6 +77,7 @@ impl<'a>
             age,
             living,
             data,
+            flags,
             equipment,
             pose_ticks,
             velocity,
@@ -85,6 +91,7 @@ impl<'a>
             &'a Age,
             Option<&'a Living>,
             &'a SyncedData,
+            (Option<&'a UsingItem>, Option<&'a SpinAttacking>),
             Option<&'a Equipment>,
             Option<&'a PlayerPoseTicks>,
             Option<&'a TickVelocity>,
@@ -100,6 +107,7 @@ impl<'a>
             age,
             living,
             data,
+            flags: flags.into(),
             equipment,
             pose_ticks,
             velocity,
@@ -275,8 +283,8 @@ impl RenderInputs<'_> {
             swimming: data.is_swimming(),
             invisible: data.is_invisible(),
             fall_flying: data.is_fall_flying(),
-            spin_attacking: data.is_spin_attacking(),
-            using_item: data.is_using_item(),
+            spin_attacking: self.flags.spin_attacking,
+            using_item: self.flags.using_item,
             swim_amount: self
                 .pose_ticks
                 .map_or(0.0, |ticks| ticks.frame_swim_amount(partial_tick)),

@@ -5,7 +5,7 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session_fixtures::air_section;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::SleepingPosition;
 use mcrs_minecraft_entity_visual_frame::SleepingBed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
@@ -46,9 +46,8 @@ fn a_sleeping_player_takes_the_facing_of_its_bed() {
     assert_eq!(bed_of(&app), Some(SleepingBed(None)));
 
     app.world_mut()
-        .get_mut::<SyncedData>(player)
-        .expect("the player has synced data")
-        .sleeping_position = Some(BED);
+        .entity_mut(player)
+        .insert(SleepingPosition(Some(BED)));
     app.world_mut().run_schedule(FixedUpdate);
     app.world_mut().run_schedule(FixedUpdate);
 

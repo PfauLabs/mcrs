@@ -3,9 +3,11 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_engine_entity_data::{EntityDataAppExt, ReceivedTarget};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity_kind::Tame;
+use mcrs_minecraft_entity_kind::{LivingKind, Tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::{FrozenTicks, Sitting};
+use mcrs_minecraft_entity_value::{
+    FrozenTicks, Sitting, SleepingPosition, SpinAttacking, UsingItem,
+};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
@@ -30,6 +32,19 @@ impl Plugin for EntityDataPlugin {
                     entity.set(FrozenTicks(ticks.0));
                 }
             });
+        app.received_data(&kinds_that(|kind| LivingKind::of(kind).is_some()))
+            .entry(index::LIVING_FLAGS, |value, entity| {
+                if let MetaDataValue::Byte(flags) = value {
+                    let holds = |bit| flags.cast_unsigned() & bit != 0;
+                    entity.set(UsingItem(holds(index::LIVING_FLAG_USING_ITEM)));
+                    entity.set(SpinAttacking(holds(index::LIVING_FLAG_SPIN_ATTACK)));
+                }
+            })
+            .entry(index::SLEEPING_POSITION, |value, entity| {
+                if let MetaDataValue::OptionalBlockPos(at) = value {
+                    entity.set(SleepingPosition(*at));
+                }
+            });
         app.received_data(&kinds_that(|kind| Tame::of(kind).is_some()))
             .entry(index::TAME_FLAGS, |value, entity| {
                 if let MetaDataValue::Byte(flags) = value {
@@ -47,7 +62,12 @@ fn kinds_that(holds: impl Fn(EntityType) -> bool) -> Vec<EntityType> {
 
 #[must_use]
 pub fn initial_entity_data() -> impl Bundle {
-    FrozenTicks::default()
+    (
+        FrozenTicks::default(),
+        UsingItem::default(),
+        SpinAttacking::default(),
+        SleepingPosition::default(),
+    )
 }
 
 #[derive(EntityEvent, Debug)]

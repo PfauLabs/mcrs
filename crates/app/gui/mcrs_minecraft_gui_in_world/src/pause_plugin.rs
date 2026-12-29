@@ -11,7 +11,7 @@ use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
@@ -156,7 +156,7 @@ fn open_pause_screen(
     stack: Res<ScreenStack>,
     mut chord: DebugChord,
     local_server: Option<Res<LocalServer>>,
-    player: Query<&SyncedData, With<LocalPlayer>>,
+    player: Query<&UsingItem, With<LocalPlayer>>,
     connection: Option<Single<PlayConnection, With<JoinedGame>>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     focus_loss: Res<FocusLossSince>,
@@ -180,7 +180,7 @@ fn open_pause_screen(
     } else {
         return;
     }
-    if player.iter().any(SyncedData::is_using_item)
+    if player.iter().any(|using| using.0)
         && let Some(mut connection) =
             connection.and_then(|connection| connection.into_inner().writer())
     {
