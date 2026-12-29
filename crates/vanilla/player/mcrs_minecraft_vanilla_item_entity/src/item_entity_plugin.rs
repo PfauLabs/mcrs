@@ -24,7 +24,9 @@ use crate::collect_items::Claimed;
 use crate::collect_items::collect_items;
 use crate::merge_items::MergePairs;
 use crate::merge_items::Merged;
+use crate::merge_items::any_pairs;
 use crate::merge_items::merge_items;
+use crate::merge_items::merge_pairs;
 use crate::publish_items::Released;
 use crate::publish_items::Takes;
 use crate::publish_items::correct_spawn_counts;
@@ -73,10 +75,11 @@ impl Plugin for ItemEntityPlugin {
                 (
                     step_items.run_if(any_with_component::<ItemEntity>.or_else(any_stepped)),
                     merge_items.run_if(any_stepped),
+                    merge_pairs.run_if(any_pairs),
                     age_items,
                     collect_items.run_if(any_stepped),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(ItemEntitySet),
             )
             .add_message::<BlockDropsRolled>()

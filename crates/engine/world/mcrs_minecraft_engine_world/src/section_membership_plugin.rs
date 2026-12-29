@@ -34,7 +34,7 @@ impl Plugin for SectionMembershipPlugin {
                 SectionMembershipSet::AfterClientInput.in_set(TickSet::ClientInput),
                 SectionMembershipSet::AfterPass
                     .in_set(TickSet::Simulate)
-                    .after(MotionPass),
+                    .after_ignore_deferred(MotionPass),
             ),
         );
         app.add_observer(follow_insert);
