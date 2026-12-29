@@ -180,14 +180,25 @@ mod tests {
     use mcrs_minecraft_client_camera::{CameraPlugin, FovOptions, PlayerCamera};
     use mcrs_minecraft_client_column::Column;
     use mcrs_minecraft_client_column_cache::ColumnStore;
-    use mcrs_minecraft_client_player::player_at;
-    use mcrs_minecraft_client_session::PlayerSpawn;
+    use mcrs_minecraft_client_entity::ClientEntityPlugin;
+    use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
+    use mcrs_minecraft_client_player::{ClientPlayerPlugin, PlayerLoad, player_at};
+    use mcrs_minecraft_client_session_fixtures::{
+        OWN_PLAYER, TestSession, login, spawn_info, stone_floor,
+    };
+    use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
+    use mcrs_minecraft_core::{Look, RelativeFlags};
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
     use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
     use mcrs_minecraft_entity_visual::ClientEntity;
     use mcrs_minecraft_motion_state::Age;
     use mcrs_minecraft_player_motion_state::PlayerState;
+    use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol::uuid::Uuid;
+    use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
+        ClientboundDamageEvent, ClientboundPlayerPosition, ClientboundRespawn, ClientboundSetHealth,
+    };
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::ColumnPos;
 
@@ -207,6 +218,20 @@ mod tests {
         let world = app.world_mut();
         spawn_health(world.commands().entity(player), InitialHealth::new(health));
         world.flush();
+    }
+
+    fn spawn_pig(app: &mut App) -> Entity {
+        app.world_mut()
+            .spawn((
+                ClientEntity {
+                    network_id: 1,
+                    uuid: Uuid::default(),
+                },
+                EntityType::Pig,
+                Motion::new(Placement::default(), DVec3::ZERO),
+                Age::new(0),
+            ))
+            .id()
     }
 
     fn app_with_avatar() -> (App, Entity, Entity) {
@@ -400,18 +425,7 @@ mod tests {
                 columns.insert(ColumnPos::new(0, 0), Column::unlit(-4, Vec::new()));
             }
             app.insert_resource(columns);
-            let vehicle = app
-                .world_mut()
-                .spawn((
-                    ClientEntity {
-                        network_id: 1,
-                        uuid: Uuid::default(),
-                    },
-                    EntityType::Pig,
-                    Motion::new(Placement::default(), DVec3::ZERO),
-                    Age::new(0),
-                ))
-                .id();
+            let vehicle = spawn_pig(&mut app);
             app.world_mut().entity_mut(player).insert(Riding(vehicle));
             give_health(&mut app, player, 0.0);
             app.update();
@@ -431,95 +445,167 @@ mod tests {
         }
     }
 
+    struct PlayedLife {
+        session: TestSession,
+        avatar: Entity,
+    }
+
+    impl PlayedLife {
+        const PLACE: DVec3 = DVec3::new(8.5, 200.0, 2.5);
+
+        fn new() -> Self {
+            let mut session = TestSession::new(
+                (
+                    ClientPlayerPlugin,
+                    LocalPlayerPlugin,
+                    ClientWorldPlugin,
+                    ClientEntityPlugin,
+                    CameraPlugin,
+                    LocalPlayerAvatarPlugin,
+                ),
+                (),
+            );
+            session
+                .app
+                .init_resource::<ButtonInput<KeyCode>>()
+                .init_resource::<Time<Fixed>>()
+                .insert_resource(CameraMode::ThirdPersonBack);
+            stone_floor(&mut session.app, ColumnLayout::new(0, 2).unwrap());
+            session
+                .app
+                .world_mut()
+                .entity_mut(session.connection)
+                .insert(ServerProfile {
+                    id: Uuid::default(),
+                    username: "player".to_owned(),
+                });
+            session.receive(login(GameMode::Survival).unwrap()).unwrap();
+            let world = session.app.world_mut();
+            session.player = world
+                .query_filtered::<Entity, With<LocalPlayer>>()
+                .single(world)
+                .unwrap();
+            let avatar = world
+                .query_filtered::<Entity, With<LocalPlayerAvatar>>()
+                .single(world)
+                .unwrap();
+            let mut life = Self { session, avatar };
+            life.start();
+            life
+        }
+
+        fn start(&mut self) {
+            self.set_health(20.0);
+            self.session
+                .receive(ClientboundPlayerPosition {
+                    teleport_id: VarInt(1),
+                    position: Self::PLACE,
+                    velocity: DVec3::ZERO,
+                    look: Look::default(),
+                    flags: RelativeFlags::default(),
+                })
+                .unwrap();
+            self.session.insert(PlayerLoad::Loaded);
+        }
+
+        fn set_health(&mut self, health: f32) {
+            self.session
+                .receive(ClientboundSetHealth {
+                    health,
+                    food: VarInt(20),
+                    saturation: 5.0,
+                })
+                .unwrap();
+            self.session.app.update();
+        }
+
+        fn respawn(&mut self) {
+            self.session
+                .receive(ClientboundRespawn {
+                    player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
+                    data_to_keep: KeptPlayerData::default(),
+                })
+                .unwrap();
+            self.start();
+        }
+
+        fn tick(&mut self) {
+            self.session.app.world_mut().run_schedule(FixedUpdate);
+            self.session.app.update();
+        }
+
+        fn living(&self) -> &Living {
+            self.session.app.world().get(self.avatar).unwrap()
+        }
+
+        fn image(&mut self) -> (EntityViews, DVec3, Vec3) {
+            let world = self.session.app.world_mut();
+            let camera = world
+                .query_filtered::<&Transform, With<PlayerCamera>>()
+                .single(world)
+                .unwrap()
+                .translation;
+            (
+                *world.get::<EntityViews>(self.avatar).unwrap(),
+                self.session.position().unwrap(),
+                camera,
+            )
+        }
+    }
+
     #[test]
     fn a_respawn_starts_the_new_life_without_the_death_and_the_hurt_of_the_old_one() {
-        let (mut app, player, avatar) = app_with_avatar();
-        app.add_observer(on_local_player_spawned);
-        give_health(&mut app, player, 0.0);
-        app.update();
-        app.world_mut().get_mut::<Living>(avatar).unwrap().hurt();
+        let mut life = PlayedLife::new();
+        life.set_health(0.0);
+        life.session
+            .receive(ClientboundDamageEvent {
+                entity_id: VarInt(OWN_PLAYER),
+                damage_type: VarInt(0),
+                cause_entity_id: VarInt(0),
+                direct_entity_id: VarInt(0),
+                source_position: None,
+            })
+            .unwrap();
         for _ in 0..5 {
-            app.world_mut().run_schedule(FixedUpdate);
+            life.tick();
         }
-        let times = |app: &App| {
-            let living = app.world().get::<Living>(avatar).unwrap();
-            (living.hurt_time, living.death_time)
-        };
-        assert_eq!(times(&app), (5, 5));
-        give_health(&mut app, player, 20.0);
-        app.world_mut().trigger(LocalPlayerSpawned {
-            entity: player,
-            spawn: PlayerSpawn::Login,
-        });
-        app.update();
-        app.world_mut().run_schedule(FixedUpdate);
-        assert_eq!(times(&app), (0, 0));
+        assert_eq!((life.living().hurt_time, life.living().death_time), (5, 5));
+        life.respawn();
+        life.tick();
+        assert_eq!((life.living().hurt_time, life.living().death_time), (0, 0));
     }
 
     #[test]
     fn the_death_ends_after_twenty_ticks_and_a_respawn_draws_the_player_again() {
-        let mut app = App::new();
-        app.init_resource::<ButtonInput<KeyCode>>()
-            .init_resource::<Time<Fixed>>()
-            .add_plugins((
-                CameraPlugin,
-                EntityTickPlugin::<ColumnStore>::default(),
-                LocalPlayerAvatarPlugin,
-            ));
-        app.insert_resource(CameraMode::ThirdPersonBack);
-        let player = spawn_player(&mut app, DVec3::new(0.0, 64.0, 0.0), 0.0, 0.0);
-        let avatar = app
-            .world_mut()
-            .spawn((
-                host_living_entity(EntityType::Player, Uuid::default(), Placement::default())
-                    .unwrap(),
-                LocalPlayerAvatar,
-                EntityViews(0),
-            ))
-            .id();
-        let fall = |app: &mut App| {
-            let mut player = app.world_mut().entity_mut(player);
-            let mut transform = player.get_mut::<PhysicsTransform>().unwrap();
-            transform.translation.y -= 1.0;
-            let position = transform.translation;
-            player.insert(PreviousPosition::new(position));
-            app.world_mut().run_schedule(FixedUpdate);
-            app.update();
-        };
-        let state = |app: &mut App| {
-            let mut cameras = app
-                .world_mut()
-                .query_filtered::<&Transform, With<PlayerCamera>>();
-            let camera = cameras.single(app.world()).unwrap().translation;
-            let avatar = app.world().entity(avatar);
-            (
-                *avatar.get::<EntityViews>().unwrap(),
-                avatar.get::<Living>().unwrap().death_time,
-                camera,
-            )
-        };
-        give_health(&mut app, player, 0.0);
-        app.update();
+        let mut life = PlayedLife::new();
+        life.tick();
+        life.set_health(0.0);
+        let mut last = life.image();
         for _ in 0..19 {
-            fall(&mut app);
+            life.tick();
+            let image = life.image();
+            assert_eq!(image.0, EntityViews::WORLD);
+            assert!(image.1.y < last.1.y, "the dying player falls");
+            last = image;
         }
-        let (views, death_time, camera) = state(&mut app);
-        assert_eq!((views, death_time), (EntityViews::WORLD, 19));
+        assert_eq!(life.living().death_time, 19);
+        life.tick();
+        let ended = life.image();
+        assert_eq!((ended.0, life.living().death_time), (EntityViews(0), 20));
         for _ in 0..3 {
-            fall(&mut app);
-            assert_eq!(state(&mut app), (EntityViews(0), 20, camera));
+            life.tick();
+            assert_eq!(life.image(), ended);
         }
 
-        give_health(&mut app, player, 20.0);
-        app.world_mut().trigger(LocalPlayerSpawned {
-            entity: player,
-            spawn: PlayerSpawn::Login,
-        });
-        app.update();
-        fall(&mut app);
-        let (views, death_time, respawned) = state(&mut app);
-        assert_eq!((views, death_time), (EntityViews::WORLD, 0));
-        assert_ne!(respawned, camera);
+        life.respawn();
+        life.tick();
+        let (views, position, camera) = life.image();
+        assert_eq!((views, life.living().death_time), (EntityViews::WORLD, 0));
+        assert!(position.y > ended.1.y, "the player is at the new place");
+        for _ in 0..2 {
+            life.tick();
+        }
+        assert_ne!(life.image().2, camera, "the camera moves again");
     }
 
     #[test]

@@ -180,9 +180,11 @@ fn a_flying_creative_player_holds_its_height_where_a_survival_player_falls() {
 mod wire {
     use super::*;
     use mcrs_minecraft_client_fixtures::Server;
-    use mcrs_minecraft_client_player::PreviousPosition;
+    use mcrs_minecraft_client_player::{LastSentMovement, LocalPlayerAvatar, PreviousPosition};
     use mcrs_minecraft_client_session_fixtures::{Joined, joined, take_column};
     use mcrs_minecraft_core::{Look, RelativeFlags};
+    use mcrs_minecraft_engine_entity::Rotation;
+    use mcrs_minecraft_entity_visual::Living;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -191,7 +193,8 @@ mod wire {
     use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
-        ServerboundPlayerAbilities, ServerboundPlayerInput, ServerboundPlayerLoaded,
+        ServerboundMovePlayerPosRot, ServerboundPlayerAbilities, ServerboundPlayerInput,
+        ServerboundPlayerLoaded,
     };
     use mcrs_voxel::ColumnPos;
 
@@ -226,6 +229,69 @@ mod wire {
             }
         }
         Some(sent)
+    }
+
+    #[test]
+    fn a_player_whose_death_ended_sends_only_the_ends_of_the_ticks() {
+        for (death_time, moves) in [(19, 3), (20, 0)] {
+            let above = DVec3::new(8.5, FLOOR_TOP + 10.0, 2.5);
+            let session = session(above);
+            let player = session.player;
+            let Joined {
+                mut app,
+                mut server,
+                connection,
+            } = joined(session.app).unwrap();
+            receive(&mut app, connection, &login(GameMode::Survival).unwrap()).unwrap();
+            receive(&mut app, connection, &LEVEL_CHUNKS_LOAD_START).unwrap();
+            app.world_mut().run_schedule(FixedUpdate);
+            app.world_mut()
+                .get_mut::<LastSentMovement>(player)
+                .unwrap()
+                .place(DVec3::ZERO, Rotation::default());
+            app.world_mut().spawn((
+                LocalPlayerAvatar,
+                Living {
+                    death_time,
+                    ..Living::default()
+                },
+            ));
+            let before = app
+                .world()
+                .get::<PhysicsTransform>(player)
+                .unwrap()
+                .translation;
+            app.insert_resource(MovementInput {
+                shift: true,
+                ..MovementInput::EMPTY
+            });
+            for _ in 0..3 {
+                app.world_mut().run_schedule(FixedUpdate);
+            }
+            app.update();
+            let after = app
+                .world()
+                .get::<PhysicsTransform>(player)
+                .unwrap()
+                .translation;
+            assert_eq!(before != after, moves > 0, "death time {death_time}");
+            let sent = frames_before_tick_ends(
+                &mut server,
+                4,
+                &[
+                    ServerboundMovePlayerPos::ID,
+                    ServerboundMovePlayerPosRot::ID,
+                    ServerboundPlayerInput::ID,
+                ],
+            )
+            .unwrap();
+            let sent = sent.iter().filter(|frame| frame.tick_end > 0).count();
+            assert_eq!(
+                sent,
+                moves + usize::from(moves > 0),
+                "death time {death_time}"
+            );
+        }
     }
 
     #[test]
