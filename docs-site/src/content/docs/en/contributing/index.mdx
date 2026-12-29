@@ -96,7 +96,7 @@ A rule violation gets a comment naming the rule and a 72-hour window to fix it b
 2. Write the specification, or implement an existing one. Implementation starts only when the specification is ready, which means that its section "Unresolved" is empty and no rule has the label `source_suggested`. A test names the rule ID it checks.
 3. Run the tests with the commands below.
 4. Open a PR. The [pull request template](https://github.com/PfauLabs/mcrs/blob/main/.github/pull_request_template.md) asks what you changed and why, what a player, a test or a number shows now, how you checked it, and whether the docs are updated.
-5. Wait for CI. Rust jobs run when the change needs them. [Build and test](/docs/en/contributing/build-and-test/) explains each of them.
+5. Wait for CI. [Build and test](/docs/en/contributing/build-and-test/) explains each job.
 
 ```bash
 cargo nextest run -p <crate>        # one crate
@@ -135,7 +135,7 @@ The agent roles keep the two clean-room roles apart. The `spec-author` writes be
 
 ## Docs go in the same PR
 
-If your change alters behavior that a page of this site describes, update the page in the same PR. A warning on the PR lists the pages whose `sources` files you touched, and it does not block the merge. [Write these docs](/docs/en/contributing/docs/) explains how to write a page.
+If your change alters behavior that a page of this site describes, update the page in the same PR. `npm run check-sources` in `docs-site/` lists the pages whose `sources` files you touched. [Write these docs](/docs/en/contributing/docs/) explains how to write a page.
 
 ## Tasks for a first PR
 

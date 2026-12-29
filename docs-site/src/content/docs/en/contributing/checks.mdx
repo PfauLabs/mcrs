@@ -10,7 +10,8 @@ tracking: [524]
 sources:
   - AGENTS.md
   - .github/workflows/checks.yml
-  - .github/actions/rust/action.yml
+  - .github/workflows/nightly.yml
+  - scripts/test-workspace.sh
   - Cargo.toml
   - scripts/hooks/pre-commit
   - tools/mcrs_crate_layers/tests/it/main.rs
@@ -28,11 +29,11 @@ Each check is a plain command, and CI runs it as its own step. [Build and test](
 | `lint` | `cargo machete` | No crate has a dependency that it does not use. A dependency that a macro expansion or a feature needs goes in `[package.metadata.cargo-machete] ignored` of the manifest. |
 | `lint` | `korsai check . --all-features --baseline .korsai-baseline.json` | No finding outside the baseline. A pull request is compared with the baseline of its base branch, so it cannot add its own findings. The label `debt-growth` lets growth through, and only the owner sets it. |
 | `lint` | `cargo run -p mcrs_minecraft_keys_generator`, then `git diff --exit-code` | The generated registry keys match the owner table and the stored reports. Never edit a generated file by hand. |
-| `clippy` | `cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev -- -D warnings` | No warning in any target. |
-| `clippy` | `cargo clippy --workspace --lib --bins -- -D warnings -D clippy::disallowed_methods` | No warning in the shipped code, and no call of a method that `clippy.toml` disallows. Tests can call these methods. |
-| `clippy` | The same flags on the library of `mcrs_minecraft_server` with only the feature `client-jar` | The reduced server builds without a warning. |
-| `test` | `cargo nextest run -p mcrs_crate_layers` | A crate under `crates/` depends only on its own layer and the layers below it. Only render and app crates depend on a render crate, and a render crate depends on no network or engine crate. A path outside `crates/` is a dev-dependency or a build dependency, and `anyhow` is only a dev-dependency. |
-| `test` | `cargo nextest run --workspace`, without the crates that depend on wgpu | The tests pass. Test the left-out crates locally, as [Build and test](/docs/en/contributing/build-and-test/#what-ci-runs-on-your-pull-request) says. |
+| `lint` | `cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev -- -D warnings` | No warning in any target. |
+| `lint` | `cargo clippy --workspace --lib --bins -- -D warnings -D clippy::disallowed_methods` | No warning in the shipped code, and no call of a method that `clippy.toml` disallows. Tests can call these methods. |
+| `lint` | The same flags on the library of `mcrs_minecraft_server` with only the feature `client-jar` | The reduced server builds without a warning. |
+| `test` | `cargo nextest run -p mcrs_crate_layers`, as part of the next row | A crate under `crates/` depends only on its own layer and the layers below it. Only render and app crates depend on a render crate, and a render crate depends on no network or engine crate. A path outside `crates/` is a dev-dependency or a build dependency, and `anyhow` is only a dev-dependency. |
+| `test` | `scripts/test-workspace.sh --profile full` | The tests of the workspace pass, sweeps included. The script leaves out the crates that depend on wgpu. Test them locally, as [Build and test](/docs/en/contributing/build-and-test/#what-ci-runs-on-your-pull-request) says. |
 | `test` | `cargo test --doc -p mcrs_minecraft_protocol` | The example in the README of the crate runs. |
 
 The workflow pins the versions of korsai and cargo-machete.

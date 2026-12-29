@@ -13,9 +13,9 @@ sources:
   - tools/schedule-graph/README.md
   - .config/nextest.toml
   - .github/workflows/checks.yml
-  - .github/workflows/scheduled-tests.yml
-  - .github/workflows/cache-warm.yml
-  - .github/actions/rust/action.yml
+  - .github/workflows/fork-tests.yml
+  - .github/workflows/nightly.yml
+  - scripts/test-workspace.sh
   - pr:691
   - scripts/hooks/pre-commit
   - rust-toolchain.toml
@@ -68,10 +68,9 @@ A test name carries a tier prefix such as `exhaustive::` or `gpu::`, and each pr
 | Profile | What it runs |
 |---|---|
 | `default` | Everything except `exhaustive::`, `gpu::`, `online::` and `vanilla_server::` tests. |
-| `ci` | The same filter as `default`, and it does not stop at the first failure. |
-| `ci-hosted` | The filter of `ci`, for the job `test` on a GitHub-hosted machine. A test may run 5 minutes, and the whole run 30 minutes. |
-| `miri` | The filter of `ci`, for the Miri job. A test may run 5 minutes, and the whole run 30 minutes. |
-| `full` | The default tier plus `exhaustive::` and `online::`. The scheduled CI job and the `worldgen-full` job use it. |
+| `ci-hosted` | The same filter as `default`, for the tests of a fork on a GitHub-hosted machine. It does not stop at the first failure. |
+| `miri` | The same filter as `default`, for the Miri job. |
+| `full` | The default tier plus `exhaustive::` and `online::`. The CI job `test` and the nightly run use it. |
 | `gpu` | Only `gpu::` tests. They need a machine with a Metal GPU. |
 | `vanilla-server` | Only `vanilla_server::` tests. They run through [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh). |
 
@@ -107,26 +106,21 @@ Read the diff before you commit it. If a blessed file changed and you cannot say
 
 ## What CI runs on your pull request
 
-The workflow `.github/workflows/checks.yml` runs on every pull request to `main` and on every push to `main`. Its first job, `changes`, reads the file list of the pull request. If every file is documentation, agent instructions or a GitHub form, the Rust jobs do not run. Such files are under `docs/`, `docs-site/`, `.agents/` or `.claude/`, or they are the issue forms, the pull request template, `CODEOWNERS`, `.coderabbit.yaml`, a Markdown file in the repository root or a `LICENSE-*` file.
+The workflow `checks` runs on every pull request to `main`, in the merge queue and on every push to `main`. It has no list of paths: each run does every check.
 
-Three Rust jobs run at the same time: `lint`, `clippy` and `test`. [Repository checks](/docs/en/contributing/checks/) lists their steps.
+| Job | What it does | A branch of this repository, the queue or `main` | A fork |
+|---|---|---|---|
+| `lint` | Formatting, `cargo machete`, korsai, the generated keys and clippy | The project's own runner | A GitHub-hosted machine |
+| `test` | The `full` profile and the doctest | The project's own runner | Does not run |
+| `fork-tests` | The `ci-hosted` profile and the doctest | Does not run | A GitHub-hosted machine |
+| `docs` | The tests, the type check and the build of this site | A GitHub-hosted machine | A GitHub-hosted machine |
+| `checks` | Fails unless each job above passed. The merge needs it. | A GitHub-hosted machine | A GitHub-hosted machine |
 
-| Source | Where the jobs run |
-|---|---|
-| A branch of this repository, or a push to `main` | On the project's own runners. |
-| A fork | On GitHub-hosted `ubuntu-24.04` machines. The jobs start from the build caches that the `cache-warm` workflow saves on `main` once a week and when `Cargo.lock` or the toolchain changes. |
+[Repository checks](/docs/en/contributing/checks/) lists the commands. A new push to a pull request cancels its old run.
 
-A push to `main` also runs `client-jar-cache`, which saves the game's client jar for the other jobs.
+CI skips the tests of every crate that depends on wgpu and of the crates above it. Run them yourself when you touch one of these crates or a crate that one of them uses directly. [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#testing) has the command that lists the crates to test.
 
-When a pull request from a branch of this repository changes a world generation crate, the noise or biome crate or the block entity oracle, the job `worldgen-full` also runs. It runs the `full` profile on the project's own runner for each changed crate of that group and the crates of the group that depend on it.
-
-Two more jobs depend on the changed files. The job `docs` runs when the pull request touches `docs/`, `docs-site/`, `crates/`, `tools/`, `scripts/`, `assets/`, `.github/`, `AGENTS.md` or another path of a page source. It installs the site, runs `npm test`, `npm run check` and `npm run build`, then warns about pages whose sources changed. [Write these docs](/docs/en/contributing/docs/) describes the warning. The job `miri` runs the tests of the item engine crate under Miri with the `miri` profile. It starts when that crate, `rust-toolchain.toml` or `.config/nextest.toml` changes, and on a manual run.
-
-When a job on the project's own runners fails, the workflow cancels the run, so the result appears at once. A final job, `checks`, fails unless every job that applies passed.
-
-The job `test` runs the tests of the whole workspace, not only of the changed crates. On a GitHub-hosted machine it uses the `ci-hosted` profile, and Cargo resolves features for the selected packages only. In CI the tests skip every crate that depends on wgpu and everything above it. Those tests run locally only, so run them yourself when you touch one of these crates or a crate that one of them uses directly. [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#testing) has the command that lists the crates to test.
-
-A scheduled workflow, `scheduled tests`, runs the `full` profile every night on the project's own runner and opens an issue when it fails.
+The workflow `nightly` runs clippy for Windows, the item engine tests under Miri, the `full` profile and the build of an exported tree. It also saves the build caches that forks start from. When it fails, it opens an issue for the owner, or comments on the open one.
 
 <Aside type="note" title="Spec coverage report">
 A report of specification rules that no test names is planned.[^507] It will list the gaps and fail nothing.
