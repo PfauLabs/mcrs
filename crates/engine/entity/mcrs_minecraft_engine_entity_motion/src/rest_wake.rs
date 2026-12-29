@@ -45,7 +45,7 @@ pub fn wake_near_changed_blocks<M: Message + ChangedBlocks>(
         merges
     });
     let corner = |x, y, z| (IVec3::new(x, y, z) * 16).as_dvec3();
-    for &[low_x, low_z, high_x, high_z, low_y, high_y] in reached.iter() {
+    for &[low_x, low_z, high_x, high_z, low_y, high_y] in &*reached {
         search.entities_of_sections_in(
             corner(low_x, low_y, low_z),
             corner(high_x, high_y, high_z),
