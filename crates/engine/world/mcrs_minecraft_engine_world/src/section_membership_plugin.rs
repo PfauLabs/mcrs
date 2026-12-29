@@ -31,9 +31,7 @@ impl Plugin for SectionMembershipPlugin {
         app.configure_sets(
             FixedUpdate,
             (
-                SectionMembershipSet::AfterClientInput
-                    .after(TickSet::ClientInput)
-                    .before(TickSet::Simulate),
+                SectionMembershipSet::AfterClientInput.in_set(TickSet::ClientInput),
                 SectionMembershipSet::AfterPass
                     .in_set(TickSet::Simulate)
                     .after(MotionPass),

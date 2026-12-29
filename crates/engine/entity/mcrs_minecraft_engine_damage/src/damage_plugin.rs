@@ -78,9 +78,9 @@ fn order_hits(app: &mut App) {
             DamageSet::PacketApply,
             DamageSet::PacketReport,
         )
-            .chain()
-            .after(HealthSet::PacketRequests)
-            .before(HealthSet::Count),
+            .chain_ignore_deferred()
+            .in_set(TickSet::ClientInput)
+            .after_ignore_deferred(HealthSet::PacketRequests),
     );
     app.configure_sets(
         FixedUpdate,

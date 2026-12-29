@@ -148,9 +148,10 @@ The sequence is the order of the writes to that list, and it never starts again.
 chain and the command stamp the tick before the current one while the tick runs normally, and
 `WorldWrite` stamps the current tick.
 
-- The packet chain: `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport`. It runs after
-  `TickSet::ClientInput` and before `TickSet::Simulate`. Thus it runs after the packet handlers of
-  the tick and before the motion pass. It applies its requests in the order of the queue.
+- The packet chain: `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport`. It runs in
+  `TickSet::ClientInput`, after the packet handlers of the tick. The motion pass comes later. The
+  chain applies its requests in the order of the queue. No sync point is between its sets. Thus a
+  system of a later phase sees the `Dying` that the chain inserts, and a system of the chain does not.
 - The pass chain: `Collect`, `Filter`, `Apply`, the sets of the player tick, `Report`. It runs in `TickSet::WorldWrite`, after
   the motion pass. It takes the hits of the entities of the pass and the own hits of DMG-ORD-002.
   It applies them in the sorted order.
@@ -162,7 +163,8 @@ The packet chain:
    packet does its checks: the attacker, the target, the reach. It resets the attack counter. Then
    it appends its hits to `PendingHits` and the data of their knockback to `AttackKnockbacks`. It
    applies no hit. `PacketCollect` takes a source that writes a request after the handlers. The
-   engine adds no system to it.
+   engine adds no system to it. A source of `TickSet::ClientInput` that is not in this set has no
+   order with the chain.
 2. `PacketFilter`. A user system takes `ResMut<PendingHits>`. It changes an amount or removes a
    request. It sees the hits of all packets of the tick as one batch, in the order of the packets.
    The engine adds no system to this set.
@@ -219,7 +221,7 @@ not have it, so an app counts each tick one time. On the client, the own player 
 `Player` component, so `count_timers` counts it in `HealthSet::Count`.
 
 - `count_timers` counts for an entity that is not a player. It runs in `HealthSet::Count`, after
-  `DamageSet::PacketReport` and before the AI and the motion pass. It is the base entity tick of
+  `TickSet::ClientInput` and before the AI and the motion pass. It is the base entity tick of
   that entity (DMG-HIT-006, DMG-DTH-003). It skips an entity with `MotionHold`.
 - A player counts in two parts of each server tick (DMG-PLR-002). The own hits of the player apply
   between the two parts. `HealthSet::PlayerTick` runs in `TickSet::WorldWrite`, between

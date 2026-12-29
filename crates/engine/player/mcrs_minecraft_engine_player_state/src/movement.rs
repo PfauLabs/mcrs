@@ -95,9 +95,9 @@ impl Plugin for MovementPlugin {
             FixedUpdate,
             (
                 PlayerMotionSet::PacketRequests
-                    .after(DamageSet::PacketReport)
-                    .before(HealthSet::Count)
-                    .before(SectionMembershipSet::AfterClientInput),
+                    .in_set(TickSet::ClientInput)
+                    .after_ignore_deferred(DamageSet::PacketReport)
+                    .before_ignore_deferred(SectionMembershipSet::AfterClientInput),
                 PlayerMotionSet::Requests
                     .in_set(TickSet::WorldWrite)
                     .after(HealthSet::Requests),
@@ -119,7 +119,7 @@ impl Plugin for MovementPlugin {
                     apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                     send_level_packets.run_if(on_message::<LevelLoadStarts>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(PlayerMotionSet::PacketRequests),
                 (
                     apply_player_requests.run_if(messages_pending::<PlayerRequest>),

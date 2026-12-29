@@ -17,7 +17,7 @@ import Example from '~/components/Example.astro';
 
 | Запросы к этому моменту | Варианты DamageSet по порядку | Когда и в каком порядке применяются удары |
 |---|---|---|
-| Атаки из пакетов клиента и другие удары, добавленные до фазы пакетов | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | после `TickSet::ClientInput`, до `TickSet::Simulate`, в порядке очереди; атаки из пакетов сохраняют порядок прихода |
+| Атаки из пакетов клиента и другие удары, добавленные до фазы пакетов | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | в `TickSet::ClientInput`, после обработчиков пакетов, в порядке очереди; атаки из пакетов сохраняют порядок прихода |
 | Удары, добавленные после ранней очереди, включая удары от движения | `Collect`, `Filter`, `Apply`, `Report` | в `TickSet::WorldWrite`, после `MotionPass`, с сортировкой по `EntityUuid` цели, `WriterKey`, номеру в последовательности и исходному индексу в очереди |
 | Удары собственного тика игрока, например удар утопления | `PlayerCollect`, `PlayerFilter`, `PlayerApply` | в `TickSet::WorldWrite`, внутри `HealthSet::PlayerTick`, после `Apply` и до `Report`; `Report` показывает удары обоих проходов |
 

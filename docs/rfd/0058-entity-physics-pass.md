@@ -291,8 +291,8 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
     (PHY-CMP-017). They are not requests, and this RFD does not design them.
 11. **`Project` and `Output`**: replication, as RFD 57 states.
 
-The section links move at two points: `SectionMembershipSet::AfterClientInput`, between
-`ClientInput` and `Simulate`, and `SectionMembershipSet::AfterPass`, after the pass. An insert of
+The section links move at two points: `SectionMembershipSet::AfterClientInput`, at the end of
+`ClientInput`, and `SectionMembershipSet::AfterPass`, after the pass. An insert of
 `Transform` moves a link at once. So the push step reads a player after the moves that the server
 accepted in this tick (PHY-CMP-021), and it finds a spawn or a teleport of this tick. The push step
 and the pass are a chain in `MotionSteps`, so one freeze gate covers both. The push step only reads

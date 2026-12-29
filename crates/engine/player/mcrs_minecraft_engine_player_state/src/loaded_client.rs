@@ -7,7 +7,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_health::{Health, Revived};
+use mcrs_minecraft_engine_health::{Health, HealthSet, Revived};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -26,7 +26,8 @@ impl Plugin for LoadedClientPlugin {
             FixedUpdate,
             tick_loaded_clients
                 .run_if(any_with_component::<UnloadedClient>)
-                .in_set(TickSet::ClientInput),
+                .in_set(TickSet::ClientInput)
+                .before_ignore_deferred(HealthSet::PacketRequests),
         );
     }
 }

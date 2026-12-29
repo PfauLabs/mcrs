@@ -97,7 +97,7 @@ To deal damage, call `PendingHits::push(target, writer, hit, crowd)` in the targ
 
 | Requests ready at this point | DamageSet variants in order | When and in what order hits apply |
 |---|---|---|
-| Client packet attacks and other hits queued before the packet phase | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | after `TickSet::ClientInput`, before `TickSet::Simulate`, in queue order; packet attacks preserve arrival order |
+| Client packet attacks and other hits queued before the packet phase | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | in `TickSet::ClientInput`, after the packet handlers, in queue order; packet attacks preserve arrival order |
 | Hits queued after the early batch, including motion hits | `Collect`, `Filter`, `Apply`, `Report` | in `TickSet::WorldWrite`, after `MotionPass`, sorted by target `EntityUuid`, `WriterKey`, sequence and original queue index |
 | The hits of a player's own tick, such as the drowning hit | `PlayerCollect`, `PlayerFilter`, `PlayerApply` | in `TickSet::WorldWrite`, inside `HealthSet::PlayerTick`, after `Apply` and before `Report`; `Report` shows the hits of both runs |
 
