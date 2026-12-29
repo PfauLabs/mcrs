@@ -63,12 +63,10 @@ fn spawn_local_player_avatar(
 
 fn on_local_player_spawned(
     _: On<LocalPlayerSpawned>,
-    avatar: Single<(&mut Living, &mut HostTick), With<LocalPlayerAvatar>>,
+    mut living: Single<&mut Living, With<LocalPlayerAvatar>>,
 ) {
-    let (mut living, mut tick) = avatar.into_inner();
     living.hurt_time = 0;
     living.death_time = 0;
-    tick.set_if_neq(HostTick::Alone);
 }
 
 #[must_use]
@@ -90,15 +88,14 @@ fn views_of(
 fn feed_local_player_tick(
     player: Single<(&PhysicsTransform, &PreviousPosition, Option<&Riding>), With<LocalPlayer>>,
     avatar: Single<
-        (&mut Motion, &mut Living, &mut HostTick, &mut TickRun),
+        (&mut Motion, &mut Living, &mut HostTick),
         (With<LocalPlayerAvatar>, Without<LocalPlayer>),
     >,
 ) {
     let (transform, previous, riding) = player.into_inner();
-    let (mut motion, mut living, mut tick, mut run) = avatar.into_inner();
+    let (mut motion, mut living, mut tick) = avatar.into_inner();
     if living.death_ended() {
-        tick.set_if_neq(HostTick::Held);
-        run.set_if_neq(TickRun::Stopped);
+        tick.set_if_neq(HostTick::Stopped);
         return;
     }
     tick.set_if_neq(riding.map_or(HostTick::Alone, |riding| HostTick::After(riding.0)));
