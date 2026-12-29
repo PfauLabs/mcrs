@@ -182,6 +182,31 @@ fn trk_sum_002_summon_without_a_compound_makes_the_cat_the_wolf_and_the_frog() {
 }
 
 #[test]
+fn trk_life_006_a_world_that_turns_peaceful_removes_a_named_persistent_zombie_but_not_a_pig() {
+    let (mut server, operator) = start_with(|_| {});
+    load_stone_column_at(&mut server, 0, 0);
+    say(
+        &mut server,
+        operator,
+        r#"summon minecraft:zombie 2 64 4 {PersistenceRequired:1b,CustomName:"Bob"}"#,
+    );
+    say(&mut server, operator, "summon minecraft:pig 6 64 4");
+    server.ticks(operator, 2);
+    assert!(
+        positions(&mut server)
+            .into_keys()
+            .eq([EntityType::Pig, EntityType::Zombie])
+    );
+
+    server
+        .app
+        .insert_resource(WorldDifficulty::new(Difficulty::Peaceful));
+    server.ticks(operator, 2);
+
+    assert!(positions(&mut server).into_keys().eq([EntityType::Pig]));
+}
+
+#[test]
 fn trk_sum_008_summon_without_nbt_gives_the_follow_range_bonus_to_a_zombie_but_not_a_cave_spider() {
     let (mut server, operator) = start_with(|_| {});
     load_stone_column_at(&mut server, 0, 0);

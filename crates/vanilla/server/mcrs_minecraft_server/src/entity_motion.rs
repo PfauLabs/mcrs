@@ -9,9 +9,12 @@ use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 use mcrs_minecraft_engine_player::PublishPlayerEntries;
-use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
+use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet, tick_runs_normally};
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionSeed, NotInSeed};
 use mcrs_minecraft_vanilla_item_entity::ItemEntitySet;
+
+use crate::peaceful_despawn::despawn_not_allowed_in_peaceful;
+use crate::peaceful_despawn::is_peaceful;
 
 pub(crate) fn add_entity_motion(sub_app: &mut SubApp) {
     if !sub_app.is_plugin_added::<EntityMotionPlugin>() {
@@ -34,6 +37,13 @@ pub(crate) fn build_dimension_mobs(
         sub_app.add_plugins(MobNavigationPlugin);
     }
     add_entity_motion(sub_app);
+    sub_app.add_systems(
+        FixedUpdate,
+        despawn_not_allowed_in_peaceful
+            .run_if(tick_runs_normally)
+            .run_if(is_peaceful)
+            .in_set(TickSet::ClientInput),
+    );
     sub_app.configure_sets(
         FixedUpdate,
         (

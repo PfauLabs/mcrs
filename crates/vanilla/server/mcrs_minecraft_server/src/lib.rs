@@ -10,6 +10,7 @@ mod landed_flight;
 mod minecraft_server_plugins;
 #[cfg(feature = "commands")]
 mod operator_broadcast;
+mod peaceful_despawn;
 mod player_pose;
 #[cfg(feature = "gameplay")]
 mod vanilla_blocks;
