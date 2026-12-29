@@ -101,6 +101,7 @@ mod runtime {
     mod subapp_lifecycle;
     mod tick_determinism;
     mod tick_freeze;
+    mod tick_record;
 }
 mod world {
     mod column_store;

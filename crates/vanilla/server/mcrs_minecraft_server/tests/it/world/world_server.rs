@@ -33,7 +33,15 @@ pub const OVERWORLD: &str = "minecraft:overworld";
 
 const PATIENCE: Duration = Duration::from_secs(120);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BlockRules {
+    Inert,
+    Vanilla,
+}
+
 pub struct WorldServer {
+    pub blocks: BlockRules,
+    pub default_op_level: u8,
     pub worlds: WorldPlacement,
     pub executor: DimensionExecutor,
     pub world: Option<WorldFolder>,
@@ -42,6 +50,8 @@ pub struct WorldServer {
 impl Default for WorldServer {
     fn default() -> Self {
         Self {
+            blocks: BlockRules::Inert,
+            default_op_level: 0,
             worlds: WorldPlacement::Inline,
             executor: DimensionExecutor::default(),
             world: None,
@@ -57,12 +67,21 @@ impl WorldServer {
         plugins.core.muxer = Placement::Inline;
         plugins.network.announce_on_lan = false;
         plugins.worlds.seed = 4;
+        plugins.worlds.level_entropy = Some(4);
         plugins.worlds.preset = "beta".to_owned();
         plugins.worlds.world = self.world;
+        plugins.worlds.default_op_level = self.default_op_level;
         plugins.worlds.dimension_executor = self.executor;
         let mut app = App::new();
-        app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
-        app.add_plugins(INERT_BLOCK_TABLES);
+        match self.blocks {
+            BlockRules::Inert => {
+                app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
+                app.add_plugins(INERT_BLOCK_TABLES);
+            }
+            BlockRules::Vanilla => {
+                app.add_plugins(plugins);
+            }
+        }
         app.finish();
         app.cleanup();
         crate::support::update_until_playing(&mut app);
