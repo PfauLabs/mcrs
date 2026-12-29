@@ -1,6 +1,6 @@
 ---
 title: How a tick runs in parallel
-description: How mcrs runs work in parallel by the data it touches, with tiles, frozen positions and one result on any thread count.
+description: How mcrs runs work in parallel by the data it touches, with tiles, frozen positions and the checks for one result on any thread count.
 sidebar:
   order: 3
 kind: explanation
@@ -62,9 +62,11 @@ import { Aside } from '@astrojs/starlight/components';
 
 mcrs runs work in parallel according to the data it reads and writes. This page explains how systems share the tick, how the entity motion pass reads frozen positions, and which guarantees the tests check today.
 
-## The server runs the systems of one world in order
+## How the systems of one world share the tick
 
-mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. The server runs the tick schedules of the host app and of each dimension on the single-threaded executor of Bevy, so two systems of one world do not run at the same time. The tick is mostly a serial chain of systems, and a multi-threaded executor spent more time on thread wake-ups than it saved. The parallel work is inside systems, which split their entities or tiles on the compute pool, and between dimension worlds.
+mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. Dimensions tick at the same time. Inside one dimension, systems with separate data run at the same time, and systems with an explicit order run in that order. A sync point, where Bevy applies queued commands, stops all of them. With `MCRS_DIMENSION_EXECUTOR=single` the systems of a dimension run one after the other. The host app always runs its systems one after the other. In both modes, a system with much work splits its entities or tiles on the compute pool.
+
+Many factors affect the tick: the load, the plugins, the number of cores and the cost of running systems on several threads. In some cases `multi` can show a worse median tick than `single`. Measure both modes on your server, in the situations that matter to you, and keep the one that fits your case.
 
 System sets, which are named groups of systems, fix the order between the groups. The project also checks the schedule for ambiguity, as section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md) describes. The tick is split into a few phases with few sync points.[^364]
 
@@ -88,7 +90,7 @@ The motion of an entity lives in plain components: `Transform`, `Velocity`, `Bod
 
 Packet hits apply before simulation so knockback can affect the same tick's motion; hits produced by motion apply afterward. A command hit applies in the `CommandSettle` schedule right after its command, so the next command reads the new health.[^pr1337] Each batch has its own ordering policy, filter and report sets, described in [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).[^pr1078][^pr1106]
 
-## The result is the same on any thread count
+## Determinism and what the tests cover
 
 The checks below compare runs of the same scene with different thread counts; they do not prove that every subsystem is identical across architectures.
 
@@ -100,9 +102,11 @@ The project sorts determinism into three tiers:[^367]
 | Independent of the scheduler | The same inputs give the same tick regardless of thread order | Everything else |
 | Free | Any order is allowed | Entities and systems that share no written data |
 
-Two checks hold this today. The first is the test `tick_determinism.rs`. It ticks one dimension for 46 ticks, or for 60 ticks in the `full` test profile, once with every world inline on one thread and once with threads. It hashes selected section, column, light, block-entity and player-position state after every tick and fails at the first tick where the hashes differ.
+Two checks hold this today. The first is the two tests of `tick_determinism.rs`. They tick one dimension for 46 ticks in each run. The world runs inline, on a thread of its own or on the pool, and each of these runs with `MCRS_DIMENSION_EXECUTOR=single` and with `multi`. Every run is compared with the inline `single` run. A test hashes selected section, column, light, block-entity and player-position state after every tick and fails at the first tick where the hashes differ.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="The test: threads and inline must give the same world" />
+The scene has one player who moves and a few block changes. It has no mob, no item, no death, no respawn and no falling block. The goal is the same result on any number of threads, and these tests do not show it for those parts.
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs" from="fn assert_runs_match_one_thread(" title="The test: threads and inline must give the same world" />
 
 ## Run the hash check yourself
 
@@ -124,6 +128,7 @@ The example checks the design and makes no claim about speed. It needs a nightly
 |---|---|
 | Parallel motion query over frozen positions, hash equal across thread counts | in the code, covered by the example above |
 | Dimensions ticking at the same time, each world on a thread of its own | in the code, covered by `tick_determinism.rs` |
+| Systems of one dimension with separate data running at the same time | in the code, covered by `tick_determinism.rs` |
 | Lighting and world generation on one background pool, applied at a tick boundary | in the code |
 | Block simulation: scheduled ticks, block updates, shards | partly: kernels exist, shards that merge and split are <Status issue={160} /> |
 | Redstone | not started: <Status issue={190} /> |

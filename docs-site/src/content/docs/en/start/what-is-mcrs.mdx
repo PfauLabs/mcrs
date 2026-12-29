@@ -59,7 +59,7 @@ Read this page first if you play, run servers or write plugins and want to know 
 
 ## A set of crates, with a server and a client built from them
 
-mcrs is a set of {fact('crates')} Rust crates for Minecraft Java Edition. Its mission is to supply the crates that other projects build Minecraft software from; the server and client in this repository are two users of those crates. Both use Bevy ECS. ECS stands for entity component system. In an ECS the world is data in tables and the behaviour is functions called systems. The Bevy scheduler runs systems in parallel when they touch different data.
+mcrs is a set of {fact('crates')} Rust crates for Minecraft Java Edition. Its mission is to supply the crates that other projects build Minecraft software from; the server and client in this repository are two users of those crates. Both use Bevy ECS. ECS stands for entity component system. In an ECS the world is data in tables and the behaviour is functions called systems. Dimensions tick at the same time, and a system with much work splits it across threads. Inside one dimension, systems with separate data run at the same time, and systems with an explicit order run in that order.
 
 The project follows one game version at a time. Today that is {fact('snapshot')}, and the value is kept in `assets/minecraft/version.json`. Saves and data of older versions do not load.[^412] Vanilla clients of releases 1.21.4 to 26.3 can still join, because the network edge translates their protocol.[^538][^539]
 

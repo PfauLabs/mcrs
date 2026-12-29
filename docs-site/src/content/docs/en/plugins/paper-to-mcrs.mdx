@@ -143,7 +143,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | `runTaskTimer` | A system in `FixedUpdate`, 20 ticks per second by default (`DEFAULT_TPS`) | <Status state="works" doc="crates/engine/host/mcrs_minecraft_engine_server/src/runner.rs" /> | Keep state in a resource or `Local<T>`. Bevy does the scheduling, and mcrs has no scheduler of its own |
 | `runTaskLater` | A tick counter or `GameTime` in a dimension; `Res<Time<Fixed>>` in the host app | <Status state="works" /> | You write it by hand, there are no helpers |
 | `runTask` to return to the main thread | Not needed. There is no main thread in the Bukkit sense | <Status issue={357} /> | See [From objects to data](/docs/en/plugins/mental-model/) |
-| `runTaskAsynchronously` | Bevy task pools exist, but there is no documented pattern for plugins | <Status state="partial" /> | There is no issue. Parallelism comes from the scheduler |
+| `runTaskAsynchronously` | Bevy task pools exist, but there is no documented pattern for plugins | <Status state="partial" /> | There is no issue. Dimensions tick at the same time, and a heavy system splits its work across threads. Inside one dimension, systems with separate data run at the same time |
 
 ## Players and worlds
 
