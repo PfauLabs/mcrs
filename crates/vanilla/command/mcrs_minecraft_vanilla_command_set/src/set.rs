@@ -2,7 +2,7 @@ use crate::entity_snapshot::EntitySnapshot;
 use crate::loot_check::LootChecker;
 use bevy_ecs::{
     entity::Entity,
-    prelude::{Has, Query, Res},
+    prelude::{Has, Query, Res, With},
     system::SystemParam,
 };
 use mcrs_minecraft_block::{block_schema::BlockProperty, definition::Blocks};
@@ -15,9 +15,10 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
+use mcrs_minecraft_engine_entity::{BodyRotation, Transform};
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
-use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem, Still};
+use mcrs_minecraft_engine_entity_motion::{Contacts, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -83,14 +84,14 @@ pub struct VanillaWorld<'w, 's> {
     blocks: Option<Res<'w, Blocks>>,
     loot: Option<Res<'w, Baked<BakedLoot>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
-    snapshots: Query<'w, 's, SnapshotItem>,
+    snapshots: Query<'w, 's, SnapshotItem, With<Contacts>>,
     index: Res<'w, EntityIndex>,
 }
 
 type SnapshotItem = (
     Entity,
     &'static MotionId,
-    (&'static EntityUuid, Kinematics),
+    (&'static EntityUuid, &'static Transform, Has<BodyRotation>),
     Option<&'static Health>,
     Has<Dying>,
     (Option<&'static CustomName>, Option<&'static Mob>),
@@ -108,7 +109,7 @@ fn entity_snapshot<'a>(
     (
         entity,
         id,
-        (key, kinematics),
+        (key, transform, turns),
         health,
         dying,
         (custom_name, mob),
@@ -116,7 +117,7 @@ fn entity_snapshot<'a>(
     ): (
         Entity,
         &MotionId,
-        (&'a EntityUuid, KinematicsItem<'a, 'a>),
+        (&'a EntityUuid, &'a Transform, bool),
         Option<&'a Health>,
         bool,
         (Option<&'a CustomName>, Option<&'a Mob>),
@@ -127,8 +128,8 @@ fn entity_snapshot<'a>(
         entity,
         id: id.0,
         key: *key,
-        state: kinematics.state(),
-        orientation: kinematics.orientation(),
+        transform,
+        turns,
         health: health.map(Health::state),
         dying,
         entity_type,

@@ -13130,7 +13130,6 @@ dependencies = [
  "mcrs_minecraft_loot_condition_file",
  "mcrs_minecraft_loot_table",
  "mcrs_minecraft_loot_table_bake",
- "mcrs_minecraft_motion_state",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_pose",
