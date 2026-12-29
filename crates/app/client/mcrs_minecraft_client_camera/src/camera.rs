@@ -23,7 +23,7 @@ use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_value::ShownHealth;
-use mcrs_minecraft_entity_visual::Living;
+use mcrs_minecraft_entity_visual::{Living, TickRun};
 use mcrs_minecraft_fog::CameraMedium;
 use mcrs_minecraft_game_mode::AbilitySpeeds;
 use mcrs_minecraft_numeric::{Ticked, lerp};
@@ -211,8 +211,7 @@ fn field_of_view(
 }
 
 #[must_use]
-fn death_time(avatar: &Query<(&Living, &ShownHealth), With<LocalPlayerAvatar>>) -> Option<u32> {
-    let (living, health) = avatar.single().ok()?;
+fn death_time(living: &Living, health: ShownHealth) -> Option<u32> {
     health.is_dying().then_some(living.death_time)
 }
 
@@ -365,7 +364,7 @@ fn place_camera(
         With<LocalPlayer>,
     >,
     third_person: ThirdPerson,
-    avatar: Query<(&Living, &ShownHealth), With<LocalPlayerAvatar>>,
+    avatar: Option<Single<(&Living, &ShownHealth, &TickRun), With<LocalPlayerAvatar>>>,
     camera: Single<
         (
             &mut CameraFilters,
@@ -388,15 +387,22 @@ fn place_camera(
         local_dimensions(motion).eye_height,
         target_zoom(flight, walking_speed(speeds), options.effect_scale),
     );
-    let partial_tick = time.overstep_fraction();
+    let (death_time, run) = avatar.map_or((None, TickRun::Ticks), |avatar| {
+        let (living, &health, &run) = avatar.into_inner();
+        (death_time(living, health), run)
+    });
+    let partial_tick = run.partial_tick(time.overstep_fraction());
 
-    let frame_position = previous.lerp(current.translation, time.overstep_fraction_f64());
+    let frame_position = previous.lerp(
+        current.translation,
+        run.partial_tick(time.overstep_fraction_f64()),
+    );
     let eye = frame_position + DVec3::Y * f64::from(filters.eye.at(partial_tick));
     let fov_degrees = field_of_view(
         *options,
         filters.zoom,
         partial_tick,
-        death_time(&avatar),
+        death_time,
         previous_medium,
     );
     let mode = third_person.mode();

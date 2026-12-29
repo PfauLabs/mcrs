@@ -15,6 +15,7 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_server_ticking::ServerTicking;
 use mcrs_voxel::ColumnPos;
 
+use crate::host_entity::HostTick;
 use crate::ticking_area::TickingArea;
 
 #[must_use]
@@ -31,7 +32,7 @@ pub(crate) fn tick_entities<A: TickingArea>(
     ticking: Res<ServerTicking>,
     game_time: Option<Res<GameTime>>,
     riders: Riders,
-    roots: Query<Entity, (With<ClientEntity>, Without<Riding>)>,
+    roots: Query<(Entity, Option<&HostTick>), (With<ClientEntity>, Without<Riding>)>,
     mut entities: Populated<Ticked>,
     mut pending: Local<Vec<(Entity, Carrier)>>,
     mut scan: Local<Vec<Entity>>,
@@ -42,9 +43,25 @@ pub(crate) fn tick_entities<A: TickingArea>(
         game_time: game_time.map_or(0, |time| time.0),
         riders: &riders,
     };
-    for root in &roots {
-        pending.push((root, Carrier::None));
-        step.drain(entities.reborrow(), &mut pending, &mut scan);
+    for (root, tick) in &roots {
+        if !matches!(tick, Some(HostTick::After(_))) {
+            pending.push((root, Carrier::None));
+            step.drain(entities.reborrow(), &mut pending, &mut scan);
+        }
+    }
+    for (root, tick) in &roots {
+        if let Some(&HostTick::After(vehicle)) = tick {
+            let stopped = entities
+                .get(vehicle)
+                .is_ok_and(|vehicle| *vehicle.run == TickRun::Stopped);
+            let carrier = if stopped {
+                Carrier::Idle
+            } else {
+                Carrier::None
+            };
+            pending.push((root, carrier));
+            step.drain(entities.reborrow(), &mut pending, &mut scan);
+        }
     }
 }
 

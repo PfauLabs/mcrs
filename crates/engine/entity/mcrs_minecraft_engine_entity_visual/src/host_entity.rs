@@ -1,5 +1,6 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_engine_entity_data::insert_kind;
@@ -12,6 +13,7 @@ use mcrs_minecraft_pose::Pose;
 use uuid::Uuid;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[require(HostTick)]
 #[component(on_insert = insert_host_kind)]
 pub struct HostEntity;
 
@@ -20,6 +22,13 @@ fn insert_host_kind(mut world: DeferredWorld, context: HookContext) {
         return;
     };
     insert_kind(world.commands().entity(context.entity), kind);
+}
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HostTick {
+    #[default]
+    Alone,
+    After(Entity),
 }
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]

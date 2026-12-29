@@ -3,15 +3,15 @@ use mcrs_minecraft_client_player::{
     LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition,
 };
 use mcrs_minecraft_client_session::{InSession, LocalPlayer};
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
-use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_entity};
+use mcrs_minecraft_engine_entity::{Riding, Transform as PhysicsTransform};
+use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, HostTick, host_living_entity};
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Invisible, ShownHealth};
 use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_visual::{
-    ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation,
+    ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, TickRun,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::join::ServerProfile;
@@ -77,11 +77,15 @@ fn views_of(
 }
 
 fn feed_local_player_tick(
-    player: Single<(&PhysicsTransform, &PreviousPosition), With<LocalPlayer>>,
-    avatar: Single<(&mut Motion, &mut Living), (With<LocalPlayerAvatar>, Without<LocalPlayer>)>,
+    player: Single<(&PhysicsTransform, &PreviousPosition, Option<&Riding>), With<LocalPlayer>>,
+    avatar: Single<
+        (&mut Motion, &mut Living, &mut HostTick),
+        (With<LocalPlayerAvatar>, Without<LocalPlayer>),
+    >,
 ) {
-    let (transform, previous) = player.into_inner();
-    let (mut motion, mut living) = avatar.into_inner();
+    let (transform, previous, riding) = player.into_inner();
+    let (mut motion, mut living, mut tick) = avatar.into_inner();
+    tick.set_if_neq(riding.map_or(HostTick::Alone, |riding| HostTick::After(riding.0)));
     let yaw = transform.rotation.yaw();
     let pitch = transform.rotation.pitch();
     motion.snap(Placement::new(**previous, yaw, pitch));
@@ -110,16 +114,26 @@ fn place_local_player_avatar(
         With<LocalPlayer>,
     >,
     avatar: Single<
-        (Entity, &mut Motion, &Pose, &ShownHealth, &mut EntityViews),
+        (
+            Entity,
+            &mut Motion,
+            &Pose,
+            &ShownHealth,
+            &TickRun,
+            &mut EntityViews,
+        ),
         (With<LocalPlayerAvatar>, Without<LocalPlayer>),
     >,
     mut commands: Commands,
 ) {
     let (transform, previous, local, health, invisible, game_mode) = player.into_inner();
-    let (avatar, mut motion, &pose, &shown, mut views) = avatar.into_inner();
+    let (avatar, mut motion, &pose, &shown, run, mut views) = avatar.into_inner();
     let yaw = transform.rotation.yaw();
     let placement = Placement::new(
-        previous.lerp(transform.translation, time.overstep_fraction_f64()),
+        previous.lerp(
+            transform.translation,
+            run.partial_tick(time.overstep_fraction_f64()),
+        ),
         yaw,
         transform.rotation.pitch(),
     );
@@ -146,12 +160,17 @@ mod tests {
     use super::*;
     use bevy::math::DVec3;
     use mcrs_minecraft_client_camera::{CameraPlugin, FovOptions, PlayerCamera};
+    use mcrs_minecraft_client_column::Column;
     use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_client_player::player_at;
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
     use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
+    use mcrs_minecraft_entity_visual::ClientEntity;
+    use mcrs_minecraft_motion_state::Age;
     use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_protocol::uuid::Uuid;
+    use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_voxel::ColumnPos;
 
     fn spawn_player(app: &mut App, position: DVec3, yaw: f32, pitch: f32) -> Entity {
         let player = app
@@ -345,6 +364,50 @@ mod tests {
             assert_eq!(
                 app.world().resource::<Drawn>().0,
                 Some((pose, ShownHealth(health)))
+            );
+        }
+    }
+
+    #[test]
+    fn a_dying_player_on_a_vehicle_ticks_only_when_the_vehicle_ticks() {
+        for (loaded, expected) in [
+            (true, (TickRun::Ticks, 3, 3)),
+            (false, (TickRun::Stopped, 0, 0)),
+        ] {
+            let (mut app, player, avatar) = app_with_avatar();
+            let mut columns = ColumnStore::default();
+            columns.enter(ColumnLayout::new(-4, 8).unwrap());
+            if loaded {
+                columns.insert(ColumnPos::new(0, 0), Column::unlit(-4, Vec::new()));
+            }
+            app.insert_resource(columns);
+            let vehicle = app
+                .world_mut()
+                .spawn((
+                    ClientEntity {
+                        network_id: 1,
+                        uuid: Uuid::default(),
+                    },
+                    EntityType::Pig,
+                    Motion::new(Placement::default(), DVec3::ZERO),
+                    Age::new(0),
+                ))
+                .id();
+            app.world_mut().entity_mut(player).insert(Riding(vehicle));
+            give_health(&mut app, player, 0.0);
+            app.update();
+            for _ in 0..3 {
+                app.world_mut().run_schedule(FixedUpdate);
+            }
+            let avatar = app.world().entity(avatar);
+            assert_eq!(
+                (
+                    *avatar.get::<TickRun>().unwrap(),
+                    avatar.get::<Age>().unwrap().get(),
+                    avatar.get::<Living>().unwrap().death_time,
+                ),
+                expected,
+                "loaded: {loaded}"
             );
         }
     }
