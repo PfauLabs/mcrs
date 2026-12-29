@@ -949,3 +949,55 @@ strip = true
 [profile.dev.package."mcrs_minecraft_voxel_shape"]
 opt-level = 3
 codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_collision_shape"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_collision_table"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_voxel"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_block_behaviour"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_block_support"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_loot_table_bake"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_registry_load"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_game_registries"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_item_table"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_item_registries"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_protocol_translation"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_protocol_translation_core"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_protocol_translation_rules"]
+opt-level = 3
+codegen-backend = "llvm"
