@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::support::{test_item_table, test_registries};
 use bevy_app::FixedFirst;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Res, ResMut, Resource};
@@ -37,7 +38,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientInformation, ServerboundPlayerAction, ServerboundPlayerLoaded,
     ServerboundPunch, ServerboundSetCarriedItem, ServerboundUseItemOn,
 };
-use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,

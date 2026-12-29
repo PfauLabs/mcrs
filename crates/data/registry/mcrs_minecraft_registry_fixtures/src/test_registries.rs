@@ -64,19 +64,26 @@ pub fn test_additions() -> RegistryAdditions {
     additions
 }
 
-struct TestLoaded {
-    registries: Registries,
-    known_packs: Vec<KnownPack>,
+pub struct TestLoaded {
+    pub registries: Registries,
+    pub known_packs: Vec<KnownPack>,
 }
 
-static TEST_LOADED: std::sync::LazyLock<TestLoaded> = std::sync::LazyLock::new(|| {
-    let loaded = load_stacked(&test_packs(), test_additions())
-        .unwrap_or_else(|error| panic!("the registries are unusable:\n{error}"));
-    TestLoaded {
-        known_packs: loaded.stack.known_packs().cloned().collect(),
-        registries: loaded.registries,
+impl TestLoaded {
+    pub fn with(add: fn(&mut RegistryAdditions)) -> Self {
+        let mut additions = test_additions();
+        add(&mut additions);
+        let loaded = load_stacked(&test_packs(), additions)
+            .unwrap_or_else(|error| panic!("the registries are unusable:\n{}", ErrorChain(&error)));
+        TestLoaded {
+            known_packs: loaded.stack.known_packs().cloned().collect(),
+            registries: loaded.registries,
+        }
     }
-});
+}
+
+static TEST_LOADED: std::sync::LazyLock<TestLoaded> =
+    std::sync::LazyLock::new(|| TestLoaded::with(|_| {}));
 
 pub fn test_registries() -> &'static Registries {
     &TEST_LOADED.registries
@@ -87,16 +94,7 @@ pub fn test_known_packs() -> &'static [KnownPack] {
 }
 
 pub fn test_registries_with(add: fn(&mut RegistryAdditions)) -> Registries {
-    let mut additions = test_additions();
-    add(&mut additions);
-    loaded(additions)
-}
-
-fn loaded(additions: RegistryAdditions) -> Registries {
-    load_registries(&test_packs(), additions).map_or_else(
-        |error| panic!("the registries are unusable:\n{}", ErrorChain(&error)),
-        |(registries, _)| registries,
-    )
+    TestLoaded::with(add).registries
 }
 
 static TEST_NETWORK: std::sync::LazyLock<mcrs_minecraft_registries::NetworkSnapshot> =

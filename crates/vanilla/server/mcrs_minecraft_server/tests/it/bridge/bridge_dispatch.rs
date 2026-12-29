@@ -5,6 +5,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 
 use crate::support::{packed, sand_as_tag_and_as_members};
+use crate::support::{test_item_table, test_registries};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
@@ -62,7 +63,6 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_replication::{
     AttributeState, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
 };

@@ -1,5 +1,6 @@
 use core::num::NonZeroU8;
 
+use crate::support::test_item_table;
 use bevy_app::{App, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -27,7 +28,6 @@ use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
 use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,

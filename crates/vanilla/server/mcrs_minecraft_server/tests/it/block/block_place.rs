@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
 use bevy_math::{DVec3, IVec3, Vec3};
@@ -27,7 +28,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundUseItemOn,
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };

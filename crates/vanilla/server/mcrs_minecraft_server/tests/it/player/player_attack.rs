@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use bevy_app::{App, FixedUpdate, Last};
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
@@ -33,7 +34,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundPlayerCommand,
     ServerboundPlayerLoaded,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,

@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use crate::support::test_item_table;
 use bevy_app::{FixedUpdate, Update};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -41,7 +42,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::{PlayerDat, player_dat_path, read_player_dat};
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;

@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::support::test_item_table;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
@@ -30,7 +31,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand,
     ServerboundContainerClick,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{
     VanillaDeathDropsPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,

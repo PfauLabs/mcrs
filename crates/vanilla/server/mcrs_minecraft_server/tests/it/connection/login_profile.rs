@@ -1,3 +1,4 @@
+use crate::support::{test_item_table, test_registries};
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -64,7 +65,6 @@ use mcrs_minecraft_protocol::{
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_text::{Color, IntoText, ItemHover, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 use mcrs_minecraft_vanilla_chat::{
