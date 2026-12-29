@@ -15,7 +15,7 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_server_ticking::ServerTicking;
 use mcrs_voxel::ColumnPos;
 
-use crate::host_entity::HostTick;
+use crate::host_entity::{HostOf, HostTick};
 use crate::ticking_area::TickingArea;
 
 #[must_use]
@@ -186,12 +186,14 @@ impl<A: TickingArea> Step<'_, A> {
 
 #[derive(SystemParam)]
 pub(crate) struct Riders<'w, 's> {
+    hosts: Query<'w, 's, &'static HostOf>,
     passengers: Query<'w, 's, &'static Passengers>,
     kinds: Query<'w, 's, (Option<&'static EntityType>, Has<Player>)>,
 }
 
 impl Riders<'_, '_> {
     fn passengers_of(&self, vehicle: Entity) -> impl Iterator<Item = Entity> + '_ {
+        let vehicle = self.hosts.get(vehicle).map_or(vehicle, |host| host.0);
         self.passengers
             .get(vehicle)
             .into_iter()

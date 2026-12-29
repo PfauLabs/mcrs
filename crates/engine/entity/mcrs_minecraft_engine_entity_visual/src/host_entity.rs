@@ -33,6 +33,9 @@ pub enum HostTick {
     Held,
 }
 
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HostOf(pub Entity);
+
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CameraEntity;
 

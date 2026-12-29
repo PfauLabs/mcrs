@@ -4,7 +4,9 @@ use mcrs_minecraft_client_player::{
 };
 use mcrs_minecraft_client_session::{InSession, LocalPlayer, LocalPlayerSpawned};
 use mcrs_minecraft_engine_entity::{Riding, Transform as PhysicsTransform};
-use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, HostTick, host_living_entity};
+use mcrs_minecraft_engine_entity_visual::{
+    CameraEntity, CameraMode, HostOf, HostTick, host_living_entity,
+};
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -86,14 +88,32 @@ fn views_of(
 }
 
 fn feed_local_player_tick(
-    player: Single<(&PhysicsTransform, &PreviousPosition, Option<&Riding>), With<LocalPlayer>>,
+    player: Single<
+        (
+            Entity,
+            &PhysicsTransform,
+            &PreviousPosition,
+            Option<&Riding>,
+        ),
+        With<LocalPlayer>,
+    >,
     avatar: Single<
-        (&mut Motion, &mut Living, &mut HostTick),
+        (
+            Entity,
+            &mut Motion,
+            &mut Living,
+            &mut HostTick,
+            Option<&HostOf>,
+        ),
         (With<LocalPlayerAvatar>, Without<LocalPlayer>),
     >,
+    mut commands: Commands,
 ) {
-    let (transform, previous, riding) = player.into_inner();
-    let (mut motion, mut living, mut tick) = avatar.into_inner();
+    let (player, transform, previous, riding) = player.into_inner();
+    let (avatar, mut motion, mut living, mut tick, host) = avatar.into_inner();
+    if host != Some(&HostOf(player)) {
+        commands.entity(avatar).insert(HostOf(player));
+    }
     if living.death_ended() {
         tick.set_if_neq(HostTick::Stopped);
         return;
@@ -190,6 +210,7 @@ mod tests {
     use mcrs_minecraft_core::{Look, RelativeFlags};
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
     use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
+    use mcrs_minecraft_entity_kind::CORPSE_REMOVAL_TICKS;
     use mcrs_minecraft_entity_visual::ClientEntity;
     use mcrs_minecraft_motion_state::Age;
     use mcrs_minecraft_player_motion_state::PlayerState;
@@ -443,6 +464,28 @@ mod tests {
                 "loaded: {loaded}"
             );
         }
+    }
+
+    #[test]
+    fn an_entity_that_rides_the_player_ticks_until_the_death_of_the_player_ends() {
+        let (mut app, player, avatar) = app_with_avatar();
+        let rider = spawn_pig(&mut app);
+        app.world_mut().entity_mut(rider).insert(Riding(player));
+        let clock = |app: &App| {
+            let rider = app.world().entity(rider);
+            (
+                *rider.get::<TickRun>().unwrap(),
+                rider.get::<Age>().unwrap().get(),
+            )
+        };
+        app.world_mut().run_schedule(FixedUpdate);
+        assert_eq!(clock(&app), (TickRun::Ticks, 1));
+        app.world_mut()
+            .get_mut::<Living>(avatar)
+            .unwrap()
+            .death_time = u32::from(CORPSE_REMOVAL_TICKS);
+        app.world_mut().run_schedule(FixedUpdate);
+        assert_eq!(clock(&app), (TickRun::Stopped, 1));
     }
 
     struct PlayedLife {
