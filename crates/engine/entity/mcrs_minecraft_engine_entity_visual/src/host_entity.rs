@@ -66,3 +66,32 @@ pub fn host_living_entity(
         Equipment::default(),
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_ecs::world::World;
+    use mcrs_minecraft_entity_kind::kind;
+
+    #[test]
+    fn a_host_entity_has_the_kind_of_its_type() {
+        let mut world = World::new();
+        for (entity_type, expected) in [
+            (EntityType::Player, (true, false)),
+            (EntityType::Pig, (false, true)),
+        ] {
+            let host = host_living_entity(entity_type, Uuid::nil(), Placement::default()).unwrap();
+            let host = world.spawn(host).id();
+            world.flush();
+            let host = world.entity(host);
+            assert_eq!(
+                (
+                    host.contains::<kind::Player>(),
+                    host.contains::<kind::Pig>()
+                ),
+                expected,
+                "{entity_type:?}"
+            );
+        }
+    }
+}
