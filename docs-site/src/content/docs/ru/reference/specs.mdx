@@ -3,7 +3,7 @@ title: Индекс спецификаций
 description: Где в docs/spec описан каждый домен игрового поведения, какой префикс id правил он использует и как читать метки происхождения.
 sidebar:
   order: 4
-translated_from: 1cf84286c
+translated_from: f8fb518ba
 ---
 import { fact } from '~/lib/facts.mjs';
 
@@ -28,35 +28,49 @@ Id правила, например `CMD-TP-013`, состоит из префи
 | Лимиты соединений и прокси | `connection-limits.md`, `proxy-forwarding.md`, `proxy-protocol.md` | `LIM-*`, `FWD-*`, `PXP-*` |
 | Бюджет NBT в пакете от клиента | `nbt-quota.md` | `NBQ-*` |
 | Протокол Bedrock | `bedrock-wire.md`, `bedrock-batch.md`, `bedrock-handshake.md`, `bedrock-game-packets.md` | `BEW-*`, `BEB-*`, `BEH-*`, `BEG-*` |
+| Трансляция протокола между релизами | `translation-claims.md`, `translation-nbt.md`, `translation-777.md`, `translation-776.md`, `translation-775.md`, `translation-774.md`, `translation-773.md`, `translation-772.md`, `translation-771.md`, `translation-770.md`, `translation-769.md` | `TRC-*`, `TRN-*`, `TR777-*`, `TR776-*`, `TR775-*`, `TR774-*`, `TR773-*`, `TR772-*`, `TR771-*`, `TR770-*`, `TR769-*` |
+| Формат на проводе, протоколы с 772 по 778 | `chunk-data.md`, `particle-options.md`, `world-border.md` | `CHD-*`, `PTO-*`, `WBD-*` |
 | Whitelist, баны и операторы | `whitelist.md`, `bans.md`, `loopback-operators.md` | `WL`, `BAN`, `LOOP-*` |
-| Команды: парсер, дерево, права | `command-parser.md`, `commands-packet.md`, `command-permissions.md`, `argument-block.md`, `argument-coordinates.md`, `argument-entity.md`, `argument-keywords.md`, `argument-resource.md` | `CMD`, `CMDP`, `PERM`, `ARG-*` |
-| Команды: каждая команда | `command-attribute.md`, `command-data.md`, `command-list.md`, `command-execute.md`, `command-gamemode.md`, `command-teleport.md`, `command-locate.md`, `command-kill.md`, `command-damage.md`, `command-give.md`, `command-time.md`, `command-fill.md`, `command-forceload.md`, `command-gamerule.md`, `command-weather.md`, `command-tick.md`, `command-swing.md` | `CMD-*` |
+| Команды: парсер, дерево, права | `command-parser.md`, `commands-packet.md`, `command-permissions.md`, `argument-block.md`, `argument-coordinates.md`, `argument-entity.md`, `argument-keywords.md`, `argument-resource.md`, `argument-loot.md` | `CMD`, `CMDP`, `PERM`, `ARG-*` |
+| Команды: каждая команда | `command-attribute.md`, `command-data.md`, `command-list.md`, `command-execute.md`, `command-gamemode.md`, `command-teleport.md`, `command-locate.md`, `command-kill.md`, `command-damage.md`, `command-give.md`, `command-time.md`, `command-fill.md`, `command-forceload.md`, `command-gamerule.md`, `command-weather.md`, `command-tick.md`, `command-swing.md`, `command-clear.md`, `command-effect.md`, `command-environmentattribute.md`, `command-item.md`, `command-kick.md`, `command-msg.md`, `command-say.md`, `command-stop.md`, `command-tellraw.md` | `CMD-*`, `CLR`, `KICK`, `MSG`, `STOP`, `TELLRAW` |
 | Реестры и датапаки | `registry.md`, `registry-fields.md`, `environment-attributes.md` | `REG-*`, `ENVA` |
 | Текстовые форматы и числа | `snbt.md`, `numeric.md` | `SNBT`, `NUM` |
 | Текстовый компонент | `text-component.md` | `TXT-*` |
 | Поддержка генерации мира | `heightmap.md` | `HM` |
+| Генерация мира: генераторы, стадии, фичи | `dimension-generator.md`, `flat-generator.md`, `generation-stages.md`, `worldgen-terrain.md`, `worldgen-feature.md`, `worldgen-jigsaw.md`, `feature-growth.md` | `DIM-GEN-*`, `FLAT-*`, `GEN-*`, `NTR-*`, `FEA-*`, `JIG-*`, `GRO-*` |
+| Сложность | `difficulty.md` | `DIFF-*` |
+| Консоль сервера | `server-console.md` | `CON-OUT-*` |
 | Биомы секции | `section-biomes.md` | `BIO-SEC-*` |
 | Сохранения | `persistence.md` | `SAVE-*` |
 | Соединения блоков | `block-connections.md` | `CON-*` |
 | Синхронизация блочных сущностей | `block-entity-sync.md` | `BES-NET-*` |
 | Блоки: симуляция, ломание, установка, дроп | `block-simulation.md`, `block-breaking.md`, `client-block-breaking.md`, `block-placing.md`, `block-support.md`, `block-drops.md`, `falling-block.md`, `explosions.md` | `SIM`, `BRK-*`, `CBK-*`, `PLC-*`, `SUP-*`, `BDR-*`, `FBK-*`, `EXP-*` |
 | Лут и предикаты | `loot.md`, `loot-conditions.md`, `loot-functions.md`, `block-loot.md`, `container-loot.md`, `predicates.md` | `LOOT-*`, `CTL-*`, `PRED-*` |
-| Предметы и инвентарь | `item-stack.md`, `inventory.md`, `inventory-transactions.md`, `item-entity.md` | `STK-*`, `INV-*`, `ITX-*`, `IEN-*` |
-| Движение и поза игрока | `movement-checks.md`, `teleport-confirmation.md`, `dimension-change.md`, `player-pose.md` | `MVC-*`, `TP-CONFIRM-*`, `DIM`, `POSE-*` |
+| Эффекты зачарований | `enchantment-effects.md` | `ENCH-*` |
+| Предметы и инвентарь | `item-stack.md`, `inventory.md`, `inventory-transactions.md`, `item-entity.md`, `bundle.md`, `equipment.md`, `item-use.md`, `pick-block.md`, `dispenser.md` | `STK-*`, `INV-*`, `ITX-*`, `IEN-*`, `BND-*`, `EQP-*`, `ITU-*`, `PCK-*`, `DSP-*` |
+| Движение и поза игрока | `movement-checks.md`, `teleport-confirmation.md`, `dimension-change.md`, `player-pose.md`, `spectator-camera.md` | `MVC-*`, `TP-CONFIRM-*`, `DIM`, `POSE-*`, `SPC-*` |
 | Что знает клиент и дальность действия | `client-knowledge.md`, `reach.md` | `CK-*`, `RCH-*` |
 | Игроки: голод, опыт, смерть, ближняя атака | `hunger.md`, `experience.md`, `player-death.md`, `player-attack.md` | `HNG-*`, `XP-*`, `PLD-*`, `ATK-*` |
-| Сущности: физика, урон, эффекты, трекинг, геометрия | `entity-physics.md`, `entity-damage.md`, `environment-damage.md`, `attributes.md`, `status-effects.md`, `projectiles.md`, `entity-tracking.md`, `entity-geometry.md`, `entity-animation.md`, `entity-ai-timing.md`, `arm-swing.md` | `PHY`, `DMG`, `ENV-*`, `ATR-*`, `EFX-*`, `PRJ-*`, `TRK`, `EGEO`, `EANIM`, `AIT`, `SWG` |
-| Мобы: мозг, цели, поиск пути, виды | `mob-brain.md`, `mob-brain-sensors.md`, `mob-goals.md`, `mob-combat-goals.md`, `pathfinding.md`, `mob-animals.md`, `mob-pig.md`, `mob-wolf.md`, `mob-llama.md`, `mob-frog.md` | `BRAIN-*`, `GOAL`, `CGOAL`, `PATH`, `ANIM`, `MPIG`, `WOLF`, `LLAMA`, `MFROG` |
+| Список игроков, слои скина и основная рука | `player-list.md`, `client-player-list.md`, `player-skin-parts.md` | `PLIST-*`, `CPL-*`, `SKP-*` |
+| Сущности: физика, жидкости, урон, эффекты, трекинг, геометрия | `entity-physics.md`, `entity-fluids.md`, `entity-damage.md`, `environment-damage.md`, `attributes.md`, `status-effects.md`, `projectiles.md`, `entity-tracking.md`, `entity-geometry.md`, `entity-animation.md`, `entity-ai-timing.md`, `arm-swing.md` | `PHY`, `FLD-*`, `DMG`, `ENV-*`, `ATR-*`, `EFX-*`, `PRJ-*`, `TRK`, `EGEO`, `EANIM`, `AIT`, `SWG` |
+| Мобы: мозг, цели, поиск пути, виды | `mob-brain.md`, `mob-brain-sensors.md`, `mob-goals.md`, `mob-combat-goals.md`, `pathfinding.md`, `mob-animals.md`, `mob-pig.md`, `mob-wolf.md`, `mob-llama.md`, `mob-frog.md`, `mob-warden.md` | `BRAIN-*`, `GOAL`, `CGOAL`, `PATH`, `ANIM`, `MPIG`, `WOLF`, `LLAMA`, `MFROG`, `WARDEN-*` |
 | Отладочные данные мобов | `debug-views.md` | `DBGV-*` |
 | Molang | `molang.md`, `molang-queries.md` | `MOL`, `MOLQ` |
-| Клиент: мир и сущности | `client-camera.md`, `client-fog.md`, `client-entities.md`, `client-entity-definition.md`, `client-entity-render.md`, `client-player-render.md` | `CCAM`, `CFOG-*`, `CENTS`, `CENT`, `CEREN`, `CPR` |
+| Клиент: мир и сущности | `client-camera.md`, `client-fog.md`, `client-entities.md`, `client-entity-definition.md`, `client-entity-render.md`, `client-player-render.md`, `client-mob-warden.md`, `client-medium-fog.md`, `client-effects.md`, `client-weather-time.md` | `CCAM`, `CFOG-*`, `CENTS`, `CENT`, `CEREN`, `CPR`, `MWARD-*`, `CMFG-*`, `CEFX-*`, `CWT-*` |
 | Клиент: виджеты GUI и текст | `client-widget.md`, `client-list.md`, `client-edit-box.md`, `client-font.md`, `client-gui-sprite.md`, `client-tooltip.md` | `WID-*`, `LIST-*`, `SCRL-*`, `TAB-*`, `EDIT-*`, `FONT`, `GSPR`, `TIP` |
-| Клиент: экраны, хотбар, чат, команды | `client-title-screen.md`, `client-world-screens.md`, `client-menu.md`, `client-controls.md`, `client-hotbar.md`, `client-chat.md`, `client-commands.md`, `client-game-mode-switcher.md` | `TITLE-*`, `WORLD-*`, `MENU-*`, `CTRL-*`, `CHB-*`, `CHAT`, `CCMD`, `CGMS-*` |
+| Клиент: экраны, хотбар, чат, команды | `client-title-screen.md`, `client-world-screens.md`, `client-menu.md`, `client-controls.md`, `client-hotbar.md`, `client-chat.md`, `client-commands.md`, `client-game-mode-switcher.md`, `client-debug-keys.md` | `TITLE-*`, `WORLD-*`, `MENU-*`, `CTRL-*`, `CHB-*`, `CHAT`, `CCMD`, `CGMS-*`, `CDBG-*` |
 | Клиент: прицел | `client-crosshair.md` | `CHR-*` |
+| Клиент: контур блока и трещины разрушения | `client-block-visuals.md` | `CBV-*` |
 | Серверные диалоги | `dialog.md` | `DLG-*` |
-| Клиент: индикаторы здоровья и еды | `client-health-hud.md` | `CHH-*` |
+| Пакеты title, team, map и boss bar | `display-packets.md` | `DISP-*` |
+| Клиент: заголовки и боссбары на экране | `client-title.md`, `client-boss-bar.md` | `CTTL-*`, `CBAR-*` |
+| Клиент: индикаторы здоровья, еды, воздуха и опыта | `client-health-hud.md`, `client-air-hud.md`, `client-experience-hud.md` | `CHH-*`, `CAH-*`, `CXH-*` |
+| Неподвижные сущности: дисплеи, взаимодействия, рамки и стойки для брони | `still-entity-data.md` | `SED-*` |
 | Клиент: инвентарь, экраны контейнеров, творческий инвентарь | `client-inventory.md`, `client-container-screen.md`, `client-creative-inventory.md` | `CINV-*`, `CCS-*`, `CCI-*` |
 | Модели блоков и свет | `block-model-resolution.md`, `block-face-bake.md`, `block-entity-models.md`, `block-smooth-light.md`, `biome-tint.md`, `client-sign-text.md` | `BMR`, `BFB`, `BEM`, `BSL`, `TINT`, `SIGN` |
+| Клиент: модели предметов | `item-model.md` | `IMD-*` |
+| Звуковая подсистема | `client-sound.md`, `server-sounds.md` | `CSND-*`, `SSND-*` |
+| Клиент: слои ресурс-паков | `resource-pack-layers.md` | `RPL-*` |
 
 Запись в индексе означает, что спецификация есть. Она не подтверждает готовность к реализации или наличие работающего поведения. В `client-knowledge.md` и `reach.md` еще есть непроведенные эксперименты и правила с меткой `source_suggested`. В `client-crosshair.md`, `dialog.md`, `block-connections.md` и `text-component.md` тоже остались нерешенные случаи. Имена и размеры спрайтов прицела подтверждены ассетами, часть правил диалогов и соединений блоков - фикстурами, у вывода текста тоже есть подтвержденные фикстурами правила. Ни один из этих фактов не делает спецификацию готовой целиком. Состояние реализации проверок досягаемости описано на странице [Совпадение с ванилью](/docs/ru/concepts/parity/).
 

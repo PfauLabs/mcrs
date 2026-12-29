@@ -39,15 +39,15 @@ sources:
   - docs/spec/text-component.md
   - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/src/in_attack_reach.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 import Status from '~/components/Status.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-A specification says what the game does, and a parity test checks that our output equals output the game produced. This page shows how each is built and how the two meet in a pair of issues. The exact rules for writing a spec are in [docs/spec/README.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/README.md), and this page only helps you find your way around them.
+A specification says what the game does, and a parity test checks that our output equals output the game produced. This page shows how each is built and how the two meet in one change. The exact rules for writing a spec are in [docs/spec/README.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/README.md), and this page only helps you find your way around them.
 
 ## What a spec contains
 
@@ -63,7 +63,7 @@ Take [docs/spec/whitelist.md](https://github.com/PfauLabs/mcrs/blob/main/docs/sp
 | Intentional deviations | Where mcrs does not copy an accident of the game, with the behavior of the game and the reason. |
 | Unresolved | What is not decided yet. |
 
-Some specs also have a section "Known vanilla quirks" or "Experiments". An experiment records the steps and observed result of a run against the game; raw output goes to a test fixture. A spec holds no captured results or run logs, no status rows, no version header and no text about our code.
+Some specs also have a section "Known vanilla quirks" or "Experiments". An experiment records the steps and observed result of a run against the game; raw output goes to a test fixture. A label that says an observation is confirmed cites a recording or a fixture of this repository, and a screenshot in a pull request does not count. One document owns each test, and other documents refer to its rule ID. A spec holds no captured results or run logs, no status rows, no version header and no text about our code.
 
 A rule exists only when an observer can see a difference: the vanilla client, a player in normal play, a data pack or a save file, or a user of the library. The author first writes the behavior a player expects from public documentation, the data pack and the artifacts of the game. Then the author lists the questions these sources leave open and reads the game's code only to answer them.
 
@@ -71,7 +71,7 @@ A rule has one of seven kinds: wire, client agreement, semantic, layout, deviati
 
 A spec is ready when its section "Unresolved" is empty and no rule has the label `source_suggested`. An implementer does not start on a spec that is not ready.
 
-On 2026-11-30, `docs/spec/` holds 133 Markdown files, the README included. The [specification index](/docs/en/reference/specs/) lists them by domain.
+On 2026-12-24, `docs/spec/` holds 188 Markdown files, the README included. The [specification index](/docs/en/reference/specs/) lists them by domain.
 
 [The specification index](/docs/en/reference/specs/) lists the remaining readiness limits; [Parity with vanilla](/docs/en/concepts/parity/) covers the implementation status of reach checks.
 
@@ -79,16 +79,16 @@ On 2026-11-30, `docs/spec/` holds 133 Markdown files, the README included. The [
 
 Specifications use Simplified Technical English (ASD-STE100): one word for one concept, short sentences, simple tenses, active voice, "must" for a requirement. This site does not use that style. Write this site in plain English, and write `docs/spec` in ASD-STE100.
 
-## A new behavior takes a pair of issues
+## A new behavior starts with a specification
 
-A new behavior takes two issues, as the section "A new behaviour" of [docs/clean-room.md](https://github.com/PfauLabs/mcrs/blob/main/docs/clean-room.md#a-new-behaviour) describes. Block breaking is an example. Its task asks for the specification and the implementation as two steps, with a second agent that implements from `docs/spec/` only.[^474] The task for teleport confirmation asks for a specification first, and then for engine tests per rule.[^623] [How to contribute](/docs/en/contributing/#work-with-a-coding-agent) describes the agent roles for such a pair.
+A new behavior starts with a specification, as the section "A new behaviour" of [docs/clean-room.md](https://github.com/PfauLabs/mcrs/blob/main/docs/clean-room.md#a-new-behaviour) describes. When a task needs the game's behavior, a specification author writes it under `docs/spec/`, and the implementation cites its rule IDs. The task form has a field "Specification" for this: the path of the spec, "needed first", or "none needed". Block breaking is an example. Its task asks for the specification and the implementation as two steps, with a second agent that implements from `docs/spec/` only.[^474] The task for teleport confirmation asks for a specification first, and then for engine tests per rule.[^623] [How to contribute](/docs/en/contributing/#work-with-a-coding-agent) describes the agent roles for such a pair.
 
-A good pair looks like this:
+A spec and its implementation go like this:
 
-1. Issue A, label `clean-room`: "Specify X". It is done when `docs/spec/x.md` is merged and states which inputs, outputs and order matter.
-2. Issue B: "Implement X". Work on it starts when the spec is ready. It is done when each rule has a test that names its rule ID.
+1. The specification, with the label `clean-room`: "Specify X". It is done when `docs/spec/x.md` is merged and states which inputs, outputs and order matter.
+2. The implementation: "Implement X". Work on it starts when the spec is ready. It is done when each rule has a test that names its rule ID.
 
-A spec PR is a docs PR and does not touch code. An implementation PR cites rule IDs and does not change the spec. If the spec is wrong or silent, go back to issue A.
+A spec PR is a docs PR and does not touch code. An implementation PR cites rule IDs and does not change the spec. If the spec is wrong or silent, go back to its author.
 
 <Aside type="caution" title="Edition-specific rules, WIP">
 `docs/spec/README.md` has no common way yet to mark which rules belong to which game edition. Seven specs already have a section "Edition differences", among them the Bedrock specs and `teleport-confirmation.md`. A common format is planned.[^656]

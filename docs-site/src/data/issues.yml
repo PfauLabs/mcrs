@@ -13,7 +13,7 @@
 77: { state: wip, title: "Block drops and block experience: specification and plugin" }
 78: { state: works }
 81: { state: wip, title: "Keep structure state that is lost on reload" }
-82: { state: wip, title: "Online mode: encryption and session authentication" }
+82: { state: partial, title: "Online mode: encryption and session authentication" }
 85: { state: works }
 93: { state: partial }
 95: { state: wip }
@@ -23,12 +23,14 @@
 105: { state: wip, title: "Carry the cause of a change through mutating events" }
 106: { state: works }
 107: { state: wip, title: "Status effects on entities" }
+108: { state: works }
+112: { state: partial, title: "Experience orbs and the experience bar" }
 115: { state: wip, title: "Other players see held items and armour" }
 116: { state: works }
 129: { state: works }
 130: { state: works }
 131: { state: works }
-132: { state: wip, title: "Block targeting: the cursor picks a block and outlines it" }
+132: { state: partial, title: "Block targeting: the cursor picks a block and outlines it" }
 133: { state: wip, title: "Client breaks, places and uses blocks" }
 135: { state: wip, title: "Client tracks and draws entities" }
 136: { state: wip, title: "Client plays sounds" }
@@ -67,7 +69,7 @@
 181: { state: wip, title: "Direction: one dimension on many nodes for thousands of players" }
 182: { state: wip, title: "Direction: vanilla gameplay and behaviour tests on the scaling architecture" }
 183: { state: undecided, title: "Blocks react to their neighbours and to time as in vanilla" }
-185: { state: partial }
+185: { state: works }
 186: { state: wip, title: "Scheduled block and fluid ticks, saved with the chunk" }
 187: { state: wip, title: "Block events queued per tick and delivered in order" }
 189: { state: wip, title: "Block placing: specification and plugin" }
@@ -84,7 +86,7 @@
 238: { state: wip, title: "Villages work: villagers claim beds and workstations and trade" }
 242: { state: wip, title: "Hostile mobs fight and raids run as in vanilla" }
 246: { state: wip, title: "Boss fights as in vanilla" }
-247: { state: wip }
+247: { state: partial }
 249: { state: wip, title: "Minecarts and boats carry passengers as in vanilla" }
 265: { state: wip, title: "Load test instances, environments and structures from a separate test pack" }
 266: { state: wip, title: "Run one dimension headless with a fixed seed, no player and an area kept ticking" }
@@ -134,6 +136,7 @@
 336: { state: wip, title: "Window screenshots are sometimes black" }
 337: { state: wip, title: "Bound the client's memory at 96 columns" }
 338: { state: partial, title: "Environment attributes: specification, and the client sky that follows it" }
+339: { state: partial, title: "Terrain fog, water fog and night vision from environment attributes" }
 341: { state: wip, title: "Client weather: rain, snow and lightning" }
 342: { state: wip, title: "Client draws armour, held items and special item models, with potion colours and foil from data" }
 344: { state: wip, title: "The web client reaches a steady frame" }
@@ -155,8 +158,8 @@
 521: { state: partial, title: "Player inventory: specification and plugin" }
 523: { state: partial }
 524: { state: wip, title: "Remove the names of the game's code from comments outside world generation" }
-537: { state: wip, title: "Decision: one implemented version, and the network edge translates client protocols down to 1.21.6" }
-538: { state: wip, title: "Translate between the targeted protocol and 26.3 at the network edge" }
+537: { state: partial, title: "Decision: one implemented version, and the network edge translates client protocols down to 1.21.6" }
+538: { state: works, title: "Translate between the targeted protocol and 26.3 at the network edge" }
 539: { state: works, title: "Translation steps for every release down to 1.21.4" }
 545: { state: wip, title: "Library crates hold no locks or atomics without a measured reason" }
 546: { state: wip, title: "Create and remove dimension worlds while the server runs, and move players between them" }
@@ -191,15 +194,15 @@
 908: { state: wip, title: "Batched /fill by section, plus /setblock and /clone" }
 910: { state: wip, title: "Save block entities from live state and entities in their chunks" }
 912: { state: wip, title: "Operator commands: kick, list, say, msg, stop, save-all, give and title" }
-914: { state: wip, title: "Pin the target to the 26.4 release when it ships" }
+914: { state: works, title: "Pin the target to the 26.4 release when it ships" }
 916: { state: wip, title: "Chat rate limit and mute" }
 917: { state: wip, title: "Cancellable break and place message, and spawn protection with a radius" }
 918: { state: wip, title: "Run the server: config file, release build, restart on crash, world backup" }
 925: { state: wip, title: "Bulk block edits: one fast path for very large changes" }
 956: { state: wip, title: "perf(registry): load structure templates on demand, not with the registries" }
-966: { state: wip, title: "Show the weather and the advance of time that the server sends" }
+966: { state: works }
 968: { state: wip, title: "Stop a dedicated server on a held world folder before it binds" }
-981: { state: wip, title: "Keep the open menu of a player across a cell crossing" }
+981: { state: declined }
 995: { state: works }
 999: { state: works }
 1000: { state: works }
@@ -209,9 +212,10 @@
 1013: { state: works }
 1014: { state: works }
 1017: { state: works }
-1021: { state: partial }
+1021: { state: works }
 1022: { state: works }
 1023: { state: partial }
+1026: { state: works }
 1027: { state: works }
 1031: { state: works }
 1032: { state: wip }
@@ -219,6 +223,7 @@
 1034: { state: works }
 1035: { state: works }
 1036: { state: partial }
+1039: { state: works }
 1041: { state: works }
 1042: { state: works }
 1043: { state: partial }
@@ -251,14 +256,15 @@
 1115: { state: partial, title: "Cleanup: one way to do one thing across the workspace" }
 1139: { state: works }
 1146: { state: works }
+1148: { state: works }
 1150: { state: wip, title: "Client stalls after join during terrain arena growth" }
 1151: { state: works }
 1155: { state: works }
 1160: { state: partial, title: "Split the client GUI into crates by screen" }
 1161: { state: wip, title: "Pack layering: decide where configured extra data packs sit relative to mcrs and beta packs" }
-1175: { state: wip, title: "Worldgen preview: write the area as region files and its climate as JSON" }
-1180: { state: wip, title: "Tick systems read the wall clock through column streams and the bridge" }
-1181: { state: wip }
+1175: { state: works, title: "Worldgen preview: write the area as region files and its climate as JSON" }
+1180: { state: partial, title: "Tick systems read the wall clock through column streams and the bridge" }
+1181: { state: works }
 1182: { state: wip, title: "Lint facts go stale when the lint driver changes" }
 1183: { state: wip, title: "ecs-lint does not follow calls into crates without Bevy" }
 1185: { state: works }
@@ -266,11 +272,27 @@
 1190: { state: works }
 1192: { state: works }
 1194: { state: works }
-1196: { state: wip, title: "The client draws no crosshair" }
+1196: { state: works, title: "The client draws no crosshair" }
 1198: { state: works }
 1200: { state: works }
 1202: { state: wip, title: "Client terrain arenas grow to about 2 GB while the player stands still" }
-1203: { state: undecided, title: "RFD: where the navigation of a mob lives" }
-1218: { state: wip, title: "Specification: debug view of mob paths" }
+1203: { state: works }
+1212: { state: partial, title: "Client utility hotkeys: add missing actions and agree screenshot saving" }
+1214: { state: works }
+1218: { state: works }
+1220: { state: works }
+1235: { state: works }
+1239: { state: works }
+1271: { state: works }
+1300: { state: partial, title: "Client: an overlay resource pack, an asset root for a git dependency and a Rust creative builder" }
+1301: { state: works }
+1302: { state: works }
+1303: { state: works }
+1304: { state: works }
+1319: { state: works }
+1413: { state: works }
+1416: { state: works }
+1417: { state: works }
+1427: { state: wip, title: "Client: draw displays, item frames and armor stands" }
 1461: { state: works, title: "Accept players forwarded by BungeeCord, next to Velocity" }
 1509: { state: works, title: "Command engine: plugin-supplied dynamic argument suggestions for ask_server nodes" }

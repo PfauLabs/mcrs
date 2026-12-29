@@ -10,9 +10,10 @@ use mcrs_minecraft_engine_health::Died;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_loot::{LootHost, LootRoll, LootStream};
 use mcrs_minecraft_engine_mob::{DeathLootTable, EntityIndex, Mob};
-use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_item_entity::{Cause, ItemEntity};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
@@ -20,9 +21,10 @@ use mcrs_minecraft_loot_condition::LootContext;
 use mcrs_minecraft_loot_table::LootSource;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_vanilla_item_launch::{Form, Launch, ReleaseDrops};
 
 use crate::death_loot_table::death_loot_table;
-use crate::mob_death_drops::{MobDeathDrops, ReleaseDrops};
+use crate::mob_death_drops::MobDeathDrops;
 
 pub(crate) fn drop_mob_loot(
     mut deaths: MessageReader<Died>,
@@ -83,13 +85,23 @@ pub(crate) fn drop_mob_loot(
             .flatten()
             .map(|value| commands.spawn_stack(value).id())
             .collect();
-        commands.queue(ReleaseDrops(MobDeathDrops {
-            mob: death.target,
-            uuid,
-            entity_type,
-            position: death.position,
-            source: death.source,
+        let (mob, position, source) = (death.target, death.position, death.source);
+        commands.queue(ReleaseDrops {
             stacks,
-        }));
+            event: move |stacks| MobDeathDrops {
+                mob,
+                uuid,
+                entity_type,
+                position,
+                source,
+                stacks,
+            },
+            held: |drops: &mut MobDeathDrops| &mut drops.stacks,
+            launch: Launch {
+                source: BirthSource::Entity(uuid),
+                form: Form::Default(death.position),
+                values: ItemEntity::with_pickup_delay(Cause::MobDrop.pickup_delay()),
+            },
+        });
     }
 }

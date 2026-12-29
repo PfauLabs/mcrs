@@ -110,21 +110,21 @@ fn dress_due(skins: Res<ProfileSkins>, added: Query<(), (Added<ClientEntity>, Dr
 fn dress_players(
     mut commands: Commands,
     mut skins: ResMut<ProfileSkins>,
-    added: Query<(Entity, &ClientEntity), (Added<ClientEntity>, Dressed)>,
-    all: Query<(Entity, &ClientEntity), Dressed>,
+    added: Query<(Entity, &ClientEntity, &EntityType), (Added<ClientEntity>, Dressed)>,
+    all: Query<(Entity, &ClientEntity, &EntityType), Dressed>,
     mut models: Query<&mut PlayerModel>,
 ) {
     let updated = std::mem::take(&mut skins.updated);
     let again = (!updated.is_empty())
         .then(|| {
-            all.iter().filter(|(entity, client)| {
+            all.iter().filter(|(entity, client, _)| {
                 !added.contains(*entity) && updated.contains(&client.uuid.as_u128())
             })
         })
         .into_iter()
         .flatten();
-    for (entity, client) in added.iter().chain(again) {
-        if client.kind != EntityType::Player {
+    for (entity, client, &kind) in added.iter().chain(again) {
+        if kind != EntityType::Player {
             continue;
         }
         let textures = skins.by_player.get(&client.uuid.as_u128());

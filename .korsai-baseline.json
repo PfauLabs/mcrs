@@ -1298,11 +1298,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_entity_motion::stirred_tiles::StirredTiles::wakes",
-      "fingerprint": "4aed96e6e4faa1e2"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_generation::column_answers::ColumnAnswers::is_empty",
       "fingerprint": "09401bfc5c28ffdd"
     },

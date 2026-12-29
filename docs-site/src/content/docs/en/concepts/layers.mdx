@@ -1,6 +1,6 @@
 ---
 title: Layers and crates
-description: The seven layers of mcrs, which of them need Bevy, and what "a set of parts" means today.
+description: The eight layers of mcrs, which of them need Bevy, and what "a set of parts" means today.
 sidebar:
   order: 1
 kind: explanation
@@ -8,8 +8,11 @@ audience: [rust, jvm, contributor]
 stability: changing
 tracking: [60, 180, 287, 321, 460, 545, 566, 784]
 sources:
+  - crates/wire/core/mcrs_minecraft_core/src/version.rs
+  - xtask/src/layer_dependencies.rs
   - README.md
   - AGENTS.md
+  - CLAUDE.md
   - xtask/src/layer_dependencies.rs
   - docs/minecraft-bevy-sharding-architecture.md
   - examples/README.md
@@ -32,31 +35,32 @@ sources:
   - docs/rfd/0005-gui-crates.md
   - crates/render/gui/mcrs_minecraft_font/Cargo.toml
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 import Status from '~/components/Status.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-mcrs is a repository of {fact('crates')} crates, sorted into seven layers. Each layer is meant to depend only on the layers below it, so you take the layers you need and pay for nothing above them. A proxy needs the bottom two layers, and a full server needs the first five.[^180]
+mcrs is a repository of {fact('crates')} crates, sorted into eight layers. Each layer is meant to depend only on the layers below it, so you take the layers you need and pay for nothing above them. The one exception is rendering and the engine, which are siblings. A proxy needs the first three layers, and a full server needs the first six.[^180]
 
-## The seven layers
+## The eight layers
 
 | # | Layer | What it holds |
 |---|---|---|
-| 1 | Wire | ids, positions, NBT, text, keys; the codec traits; framing, compression, encryption; handshake, status, login and configuration packets |
-| 2 | Network | the connection state machine, login on both sides, authentication, proxy forwarding, frames encoded once per broadcast |
-| 3 | Game data and rules | registries baked from the data pack, blocks, items, entities, chunks, Anvil saves and their packets; kernels without Bevy for lighting, world generation, block simulation, arm swings and damage |
-| 4 | Engine | Bevy plugins for worlds, dimensions, chunk sources, players, events and commands, and the drivers of the kernels; no vanilla behaviour by default |
-| 5 | Vanilla | what blocks, items and mobs do, world generation and lighting, as removable plugins |
-| 6 | Rendering | meshing and pipelines over layer 3 data; no network, client or server |
-| 7 | Applications | the server binary, the client, the examples and the tools |
+| 1 | Base | crates with no `mcrs` dependency: math (numeric, random, Molang) and vocabulary (voxel positions, resource locations) |
+| 2 | Wire | ids, positions, NBT, text, keys; the codec traits; framing, compression, encryption; handshake, status, login and configuration packets, and the play-state control packets |
+| 3 | Network | the connection state machine, login on both sides, authentication, proxy forwarding, frames encoded once per broadcast |
+| 4 | Game data and rules | registries baked from the data pack, blocks, items, entities, chunks, Anvil saves and their packets; kernels without Bevy for lighting, world generation, block simulation, arm swings and damage |
+| 5 | Engine | Bevy plugins for worlds, dimensions, chunk sources, players, events and commands, and the drivers of the kernels; no vanilla behaviour by default |
+| 6 | Vanilla | what blocks, items and mobs do, world generation and lighting, as removable plugins |
+| 7 | Rendering | meshing and pipelines over the data and rules of layers 1, 2 and 4; a sibling of the engine that depends on neither network, engine, vanilla nor applications |
+| 8 | Applications | the client with its GUI and control, the server settings, the console, the server binary and the examples |
 
-Every crate lives under [`crates/`](https://github.com/PfauLabs/mcrs/tree/main/crates). A crate specific to the game is named `mcrs_minecraft_<name>`. A crate for a concept that does not depend on the game is named `mcrs_<name>`, such as `mcrs_molang` and `mcrs_voxel`. The [crate map](/docs/en/crates/overview/) lists every crate with its layer.
+Every crate lives under [`crates/`](https://github.com/PfauLabs/mcrs/tree/main/crates), in the folder of its layer: `crates/<layer>/<group>/<crate>`, where layer 4 is split into `data` and `rules`. Fixtures and developer tools live in `tools/`, outside the layers. A crate specific to the game is named `mcrs_minecraft_<name>`. A crate for a concept that does not depend on the game is named `mcrs_<name>`, such as `mcrs_molang` and `mcrs_voxel`. The [crate map](/docs/en/crates/overview/) lists every crate with its layer.
 
-Bevy is an optional feature below layer 4, and tokio is optional below layer 2, because only the network layer talks to tokio. CI checks some boundaries with `layer-dependencies` (`xtask/src/layer_dependencies.rs`): a crate under `crates/` must not depend on a crate of a higher layer. Thus a wire or network crate cannot link a game data crate, and a rendering crate cannot depend on a network or engine crate. No automatic check confirms the finer boundaries, such as the ones between the inventory crates.
+Bevy is an optional feature below layer 5, and tokio is optional below layer 3, because only the network layer talks to tokio. CI checks some boundaries with `layer-dependencies` (`xtask/src/layer_dependencies.rs`): a crate under `crates/` must not depend on a crate of a higher layer. Thus a wire or network crate cannot link a game data crate, and a rendering crate cannot depend on a network or engine crate. No automatic check confirms the finer boundaries, such as the ones between the inventory crates.
 
 The engine is split by data ownership; the [crate map](/docs/en/crates/overview/) gives the current boundaries.
 
@@ -64,11 +68,11 @@ The [crate map](/docs/en/crates/overview/) also describes the GUI boundaries and
 
 ## Kernels hold the rules, drivers run them
 
-Layer 3 can stay free of Bevy because the rules of the game and the code that schedules them are separate pieces.
+Layer 4 can stay free of Bevy because the rules of the game and the code that schedules them are separate pieces.
 
 A kernel is plain Rust that owns the rules of one domain, such as block updates, lighting, world generation or entity motion. It uses no Bevy and no tokio. One step of a kernel is a function call. State and a view of the world go in, and writes and messages come out into buffers that the caller owns. The same inputs give the same outputs.
 
-A driver runs a kernel. In layer 4 the driver is a Bevy plugin that reads the world, calls the kernel and writes the result back. Bevy stays the scheduler between systems, and mcrs adds no scheduler of its own between them. That decision is in section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md). Without Bevy a driver is a loop, which is why a bot, a map tool or a test can use a kernel directly.
+A driver runs a kernel. In layer 5 the driver is a Bevy plugin that reads the world, calls the kernel and writes the result back. Bevy stays the scheduler between systems, and mcrs adds no scheduler of its own between them. That decision is in section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md). Without Bevy a driver is a loop, which is why a bot, a map tool or a test can use a kernel directly.
 
 For example, `mcrs_minecraft_swing` decides whether an arm swing can start, and `mcrs_minecraft_damage` calculates a hit. Both build without std or Bevy. Their engine plugins connect these rules to components, tick phases and packets.
 
@@ -78,11 +82,11 @@ If you come from Paper, think of a kernel as the logic of a vanilla system with 
 
 ## What "a set of parts" means today
 
-The project aims for "Minecraft as a set of crates". This is how far that goes on 2026-11-30.
+The project aims for "Minecraft as a set of crates". This is how far that goes on 2026-12-24.
 
-The layer rule makes Bevy optional below layer 4, and a new library crate starts as `no_std` where its dependencies allow it. No automatic check confirms that a crate builds without Bevy, without std or for a browser. Read its manifest and build it for your target.
+The layer rule makes Bevy optional below layer 5, and a new library crate starts as `no_std` where its dependencies allow it. No automatic check confirms that a crate builds without Bevy, without std or for a browser. Read its manifest and build it for your target.
 
-The crates are not published on crates.io. Two things block that: some crates embed files from outside their folder, and the protocol and network APIs return `anyhow` errors.[^321] A git dependency works, and [Use the crates in your project](/docs/en/crates/use-as-library/) covers that route.
+The crates are not published on crates.io. One thing blocks that: some crates embed files from outside their folder.[^321] A git dependency works, and [Use the crates in your project](/docs/en/crates/use-as-library/) covers that route.
 
 The first library examples live in [`examples/`](https://github.com/PfauLabs/mcrs/tree/main/examples). Each one is a workspace package with a list of crates it must not link in `examples/dependencies.json`, and CI fails when one of those crates enters its dependency tree.[^288]
 
@@ -98,7 +102,7 @@ The first library examples live in [`examples/`](https://github.com/PfauLabs/mcr
 
 There is still no proxy, lobby or map renderer to copy, and the one bot, `inventory_bot_click`, only runs a fixed script of inventory clicks. The planned `hello_server`, `lobby` and `arena` are the smallest servers that run the engine with no vanilla behaviour.[^287]
 
-The public API of layers 1 to 4 is not stable. Every `pub` item there will become a commitment to users, so it is being reviewed first.
+The public API of layers 1 to 5 is not stable. Every `pub` item there will become a commitment to users, so it is being reviewed first.
 
 <Aside type="caution" title="WIP">
 The layer table describes the design. CI checks only the boundaries named on this page, so treat the rest of the table as a direction.[^180] The status of each area is on [Status](/docs/en/start/status/).

@@ -27,8 +27,8 @@ sources:
   - pr:1082
 verified:
   snapshot: "26.4"
-  commit: 780b61366c
-  date: 2026-12-22
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -94,7 +94,7 @@ A test can drive the registry directly. It applies a `PersistedSnapshot` that ho
 
 After the move, the part of the snapshot that goes to the file in the End holds the same items. For your own component, add the plugin that registers it to the main app, put your key into the snapshot and compare what comes back. Use `capture_file` for a `Persisted` component and `capture` for a `TravelOnly` one, because only `capture` includes the travel-only keys. The harness `PlayServer` lives in the integration tests of the server crate, as [Test a plugin without a client](/docs/en/plugins/testing/) explains.
 
-Next: [Test a plugin without a client](/docs/en/plugins/testing/).
+Next: [Spawn a hologram or another still entity](/docs/en/plugins/still-entities/).
 
 [^159]: <Status issue={159} /> One registry of persisted components for saving, handover and dimension travel.
 [^pr744]: <Status pr={744} state="works" /> Saves worlds and players, and adds the registry of persisted player components.

@@ -21,7 +21,7 @@ use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-pub(crate) struct SectionMembershipPlugin;
+pub struct SectionMembershipPlugin;
 
 impl Plugin for SectionMembershipPlugin {
     fn build(&self, app: &mut App) {
@@ -54,6 +54,7 @@ impl Plugin for SectionMembershipPlugin {
                     .in_set(SectionMembershipSet::AfterPass),
                 follow_sections
                     .run_if(on_message::<SectionStageChanged>)
+                    .in_set(SectionMembershipSet::AfterStages)
                     .in_set(TickSet::Project)
                     .after(ColumnLifecycleSet)
                     .before(ChunkSpawnSet),

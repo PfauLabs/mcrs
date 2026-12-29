@@ -23,6 +23,7 @@ pub type Targets = (
     &'static ClientEntity,
     &'static Motion,
     &'static SyncedData,
+    &'static EntityType,
 );
 
 const fn is_aimable(kind: EntityType) -> bool {
@@ -54,18 +55,20 @@ pub fn pick(
     let direction = look_direction(rotation.yaw(), rotation.pitch())
         .as_dvec3()
         .normalize();
-    let boxes = targets.iter().filter_map(|(entity, client, motion, data)| {
-        if !is_aimable(client.kind) || data.is_dying() {
-            return None;
-        }
-        let size = client.dimensions(data)?;
-        let aabb = Aabb::of_entity(motion.current.position, size.width, size.height);
-        Some(EntityBox {
-            entity,
-            min: aabb.min,
-            max: aabb.max,
-        })
-    });
+    let boxes = targets
+        .iter()
+        .filter_map(|(entity, _, motion, data, &kind)| {
+            if !is_aimable(kind) || data.is_dying() {
+                return None;
+            }
+            let size = data.dimensions(kind)?;
+            let aabb = Aabb::of_entity(motion.current.position, size.width, size.height);
+            Some(EntityBox {
+                entity,
+                min: aabb.min,
+                max: aabb.max,
+            })
+        });
     target(
         eye,
         direction,
@@ -173,8 +176,8 @@ mod tests {
                 ClientEntity {
                     network_id: 1,
                     uuid: Uuid::from_u128(1),
-                    kind: EntityType::Pig,
                 },
+                EntityType::Pig,
                 Motion::new(
                     Placement::new(DVec3::new(0.0, 1.0, 2.0), 0.0, 0.0),
                     DVec3::ZERO,

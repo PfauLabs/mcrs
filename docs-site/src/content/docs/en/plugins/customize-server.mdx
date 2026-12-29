@@ -24,6 +24,7 @@ sources:
   - issue:281
   - issue:282
   - crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_mobs_plugins.rs
   - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_set.rs
@@ -33,6 +34,8 @@ sources:
   - pr:1082
   - pr:1084
   - pr:1106
+  - pr:1394
+  - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/drowning_plugin.rs
   - pr:1089
   - crates/engine/host/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/spawn_position.rs
@@ -46,9 +49,9 @@ sources:
   - crates/engine/player/mcrs_minecraft_engine_player/src/player_swing_broadcast.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/dimension_assets_plugin.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -61,11 +64,11 @@ In Paper you start from a finished server and add plugins. In mcrs you start fro
 
 ## The server is a group of plugins
 
-`MinecraftServerPlugins` is a Bevy `PluginGroup`, which is a set of plugins that you add to the app as one value. Its four fields are the parts that take settings:
+`MinecraftServerPlugins` is a Bevy `PluginGroup`, which is a set of plugins that you add to the app as one value. Its five fields are the parts that take settings:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="pub struct MinecraftServerPlugins {" title="The fields of the group" />
 
-`build()` adds the rest of the vanilla server. The members, in the order `build()` adds them, are the server core, the asset server of the dimensions, world generation registries, the command engine, vanilla commands, world commands, the join and leave lines, dimension worlds, live columns, chat, entity physics, player pose, entity attributes and player vitals, respawn, death drops, death messages, the sprint attribute, creative reach, item entities, falling blocks, block drops and support, block breaking, the plugin of each vanilla mob, item and inventory saving, block placement, the swing broadcast, arm swings, player attacks, world generation, structures, lighting and the network.[^279]
+`build()` adds the rest of the vanilla server. The members, in the order `build()` adds them, are the server core, the asset server of the dimensions, world generation registries, the command engine, vanilla commands, server state and its commands, the join and leave lines, the locate command, dimension worlds, live columns, chat, entity physics, player pose, entity attributes and player vitals, respawn, death drops, mob loot, death messages, the sprint attribute, creative reach, item entities, falling blocks, block drops and support, block breaking, the plugin of each vanilla mob, inventory saving, block placement, the swing broadcast, arm swings, player attacks, generation, world generation, structures, flat world generation, the generator order, lighting and the network.[^279]
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl PluginGroup for MinecraftServerPlugins" title="The members of the group" />
 
@@ -79,7 +82,7 @@ The binary switches mob AI off like this:
 
 <Example file="src/main.rs" from="if !settings.mob_ai {" title="src/main.rs: switch off mob AI" />
 
-`disable::<T>()` is a method of the Bevy plugin group builder, and `T` is the plugin you leave out. A repository test uses the same method to start a server without world generation and lighting:
+`VanillaMobsPlugins::disable_in` disables the plugin of each vanilla mob. It calls `disable::<T>()`, a method of the Bevy plugin group builder, where `T` is the plugin you leave out. A repository test uses that method to start a server without world generation and lighting:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without world generation and lighting" />
 
@@ -185,7 +188,7 @@ A disabled plugin stays in your binary, because the group names its type. To lea
 | Feature | What a server without it does not have |
 |---|---|
 | `commands` | the command engine and the commands |
-| `gameplay` | the block simulation with block support and drops, loot tables, block breaking and placement, falling blocks, mob brains, player attacks, death drops and messages, and drowning |
+| `gameplay` | the block simulation with block support and drops, loot tables, block breaking and placement, falling blocks, the plugins of the vanilla mobs, player attacks, death drops and messages, mob loot, and drowning |
 | `worldgen` | the generators, structures, flat worlds and `/locate`; it turns on `commands` |
 
 A lobby that needs none of them writes this in its `Cargo.toml`. `client-jar` is a default feature too, so name it if you still want it:
@@ -206,12 +209,14 @@ The group exposes these members separately:
 |---|---|---|
 | `VanillaRespawnPlugin` | the wait for the spawn columns before a join, and the client's respawn command becoming a world-spawn request | write `RespawnRequest` in the player's dimension |
 | `VanillaDeathDropsPlugin` | vanilla inventory, cursor and crafting-grid drops on death | read `Died` and choose your own drop policy |
+| `VanillaMobLootPlugin` | the roll of the loot table of a dead mob and its drops | observe `MobDeathDrops` to change the drops, or read `Died` for your own policy; see [Change what a dead mob drops](/docs/en/plugins/damage-and-death/#change-what-a-dead-mob-drops) |
 | `VanillaDeathMessagesPlugin` | vanilla death text and its chat broadcast | write `DeathMessage` in `PlayerDeathSet::Describe`; broadcast your text separately if needed |
 | `PlayerSwingBroadcastPlugin` | every arm swing and the swing state of a player | leave out `VanillaSwingPlugin` too, and send your own packets |
 | `VanillaSwingPlugin` | punch and piercing-weapon stab inputs | trigger `SwingPlayer`; accepted placements and hand drops have their own producers |
 | `VanillaPlayerAttackPlugin` | attack packets becoming damage and knockback | supply your own attack policy[^pr1106] |
+| `VanillaEnvironmentDamagePlugin` | the air supply of a player and drowning damage | push your own hit in `DamageSet::PlayerCollect`[^pr1394] |
 
-Player vitals remain in `VanillaEntityAttributesPlugin`, which installs `PlayerDeathPlugin` alongside the attribute plugins. Replacing the respawn policy keeps health, death packets and the engine's restore mechanism.[^pr1082] Death drops and messages are independent members.[^pr1084] Swing requests use the engine cooldown and observer replication even when your own system writes them.[^pr1064]
+Player vitals remain in `VanillaEntityAttributesPlugin`, which installs `PlayerDeathPlugin` alongside the attribute plugins. Replacing the respawn policy keeps health, death packets and the engine's restore mechanism.[^pr1082] Death drops and messages are independent members.[^pr1084] Swing requests use the engine cooldown and observer replication even when your own system triggers them.[^pr1064]
 
 [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) explains the damage filters and respawn limits. [Inventory](/docs/en/plugins/inventory/#inventory-on-death) lists what the drop policy does.
 
@@ -254,5 +259,6 @@ Next: [Hook into block placing, breaking and drops](/docs/en/plugins/blocks/).
 [^pr1082]: <Status pr={1082} state="works" /> Separates player vitals from the vanilla respawn policy.
 [^pr1084]: <Status pr={1084} state="works" /> Adds separate group members for death drops and death messages.
 [^pr1064]: <Status pr={1064} state="works" /> Adds the vanilla swing input plugin and the public engine request.
+[^pr1394]: <Status pr={1394} state="works" /> Adds the air supply of a player and drowning damage as a removable plugin.
 [^pr1106]: <Status pr={1106} state="works" /> Adds a removable player attack plugin and the packet damage filter.
 [^pr1089]: <Status pr={1089} state="works" /> Adds local data packs and a join position through plugin settings.

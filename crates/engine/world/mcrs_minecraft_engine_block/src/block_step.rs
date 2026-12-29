@@ -2,14 +2,14 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{DetectChangesMut, Query, With};
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Commands, If, Local, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Commands, If, Res, ResMut, SystemParam};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts, WorldKinds};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update::{
-    BlockDrops, BlockPlaced, DroppingBlock, FallRequest, ItemDropped,
+    BlockDrops, BlockDropsRolled, BlockPlaced, DroppingBlock, FallRequest,
 };
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
@@ -116,6 +116,7 @@ pub(crate) struct StepScratch {
     pub(crate) out: StepOutput<WorldKinds>,
     pub(crate) random_seed: Option<StreamSeed>,
     pub(crate) random_listing: RandomListing,
+    pub(crate) drops: Vec<ItemStack>,
 }
 
 #[derive(SystemParam)]
@@ -279,6 +280,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         streams: Option<&ColumnStreams>,
         rolls: &DropRolls<D>,
         outlets: &mut StepOutlets,
+        drops: &mut Vec<ItemStack>,
     ) -> StepReport {
         let view = &self.volume.view;
         let report = self.out.report;
@@ -320,9 +322,9 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
         }
         for block in self.out.destroyed.iter().filter(|block| block.drops) {
             let dropping = rolls.dropping(block.pos, block.state, None, moment);
-            let stacks = &mut *outlets.stacks;
-            let dropped = rolls.roll(&dropping, |pos| view.block(pos).ok(), stacks);
-            outlets.dropped.write_batch(dropped);
+            if let Some(rolled) = rolls.roll(&dropping, |pos| view.block(pos).ok(), drops) {
+                outlets.dropped.write(rolled);
+            }
         }
         report
     }
@@ -347,9 +349,8 @@ pub(crate) struct StepOutlets<'w, 's> {
     pub(crate) changes: MessageWriter<'w, ColumnChange>,
     pub(crate) commands: Commands<'w, 's>,
     placed: MessageWriter<'w, BlockPlaced>,
-    dropped: MessageWriter<'w, ItemDropped>,
+    pub(crate) dropped: MessageWriter<'w, BlockDropsRolled>,
     falls: MessageWriter<'w, FallRequest>,
-    pub(crate) stacks: Local<'s, Vec<ItemStack>>,
 }
 
 #[derive(SystemParam)]
@@ -378,18 +379,21 @@ impl<D: BlockDrops + Send + Sync + 'static> DropRolls<'_, D> {
         }
     }
 
-    pub(crate) fn roll<'a, F: Fn(BlockPos) -> Option<BlockStateId>>(
+    pub(crate) fn roll(
         &self,
         block: &DroppingBlock,
-        block_at: F,
-        stacks: &'a mut Vec<ItemStack>,
-    ) -> impl Iterator<Item = ItemDropped> + use<'a, D, F> {
+        block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
+        drops: &mut Vec<ItemStack>,
+    ) -> Option<BlockDropsRolled> {
         let on = self.game_rules.is_on(GameRule::BlockDrops);
-        if let (true, Some(rules)) = (on, self.rules.as_deref()) {
-            rules.0.drops(block, block_at, stacks);
-        }
-        let at = block.at;
-        stacks.drain(..).map(move |stack| ItemDropped { at, stack })
+        let rules = self.rules.as_deref().filter(|_| on)?;
+        rules.0.drops(block, block_at, drops);
+        Some(BlockDropsRolled {
+            at: block.at,
+            state: block.state,
+            breaker: block.breaker,
+            stacks: drops.drain(..).collect(),
+        })
     }
 }
 

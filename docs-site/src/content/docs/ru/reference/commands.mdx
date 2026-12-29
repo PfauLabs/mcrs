@@ -3,7 +3,7 @@ title: Команды сервера
 description: Команды, которые сервер регистрирует сегодня, нужный каждой уровень прав и спецификация, где описано ее поведение.
 sidebar:
   order: 2
-translated_from: 1cf84286c
+translated_from: f8fb518ba
 ---
 import { fact } from '~/lib/facts.mjs';
 import Status from '~/components/Status.astro';
@@ -11,7 +11,7 @@ import Media from '~/components/Media.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-Здесь перечислены команды, которые сервер регистрирует сегодня, их уровни прав и спецификации. Число корневых команд сервера - {fact('root_commands')}, а вместе с алиасом `tp` имен - 23. Большую часть регистрирует `VanillaCommandsPlugin` из `crates/vanilla/command/mcrs_minecraft_vanilla_command`, а `locate` - `LocateCommandPlugin` из `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise`. Команды общего состояния сервера регистрирует `ServerStateCommandsPlugin` из `crates/vanilla/server/mcrs_minecraft_vanilla_server_state`. Команды списков доступа регистрирует `AccessCommandsPlugin` из `crates/vanilla/server/mcrs_minecraft_vanilla_access`. Бинарник сервера его добавляет, а локальный сервер клиента нет, поэтому на локальном сервере нет `ban`, `pardon`, `banlist`, `op`, `deop` и `whitelist`. Список проверен по файлам регистрации и проверкам прав каждой команды на коммите `1cf84286c`. Команды, которых нет в списке, например `setblock`, `give`, `say` и `stop`, не зарегистрированы.
+Здесь перечислены команды, которые сервер регистрирует сегодня, их уровни прав и спецификации. Число корневых команд сервера - {fact('root_commands')}, а вместе с алиасами `tp`, `tell` и `w` имен - 33. Большую часть регистрирует `VanillaCommandsPlugin` из `crates/vanilla/command/mcrs_minecraft_vanilla_command`, а `locate` - `LocateCommandPlugin` из `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise`. Команды общего состояния сервера регистрирует `ServerStateCommandsPlugin` из `crates/vanilla/server/mcrs_minecraft_vanilla_server_state`. Команды чата регистрирует `ChatCommandsPlugin` из `crates/vanilla/player/mcrs_minecraft_vanilla_chat`. Команды списков доступа регистрирует `AccessCommandsPlugin` из `crates/vanilla/server/mcrs_minecraft_vanilla_access`. Бинарник сервера его добавляет, а локальный сервер клиента нет, поэтому на локальном сервере нет `ban`, `pardon`, `banlist`, `kick`, `op`, `deop` и `whitelist`. Список проверен по файлам регистрации и проверкам прав каждой команды на коммите `0ea458c70`. Команды, которых нет в списке, например `setblock` и `give`, не зарегистрированы.
 
 <Aside type="caution" title="WIP">
 Таблицу поддерживают вручную. Клиент Java уже получает дерево команд с учетом своего уровня прав, а при изменении уровня оператора сервер отправляет новое дерево.[^285] Диалект команд Bedrock запланирован.[^667]
@@ -31,11 +31,11 @@ import { Aside } from '@astrojs/starlight/components';
 | 3 | `admins` |
 | 4 | `owners` |
 
-У игрока без прав оператора уровень `all`. У оператора тот уровень, который указан в `ops.json`, от 0 до 4, а команда `op` выдает уровень по умолчанию, то есть `owners`. В бинарнике сервера операторов назначают только `ops.json` и команда `op`, подробнее об этом в разделе [Кто становится оператором](/docs/ru/server/connections/#кто-становится-оператором). `list` доступна на уровне 0; остальным командам из следующей таблицы нужен уровень 2 или 3.
+У игрока без прав оператора уровень `all`. У оператора тот уровень, который указан в `ops.json`, от 0 до 4, а команда `op` выдает уровень по умолчанию, то есть `owners`. В бинарнике сервера операторов назначают только `ops.json` и команда `op`, подробнее об этом в разделе [Кто становится оператором](/docs/ru/server/login/#кто-становится-оператором). `list`, `me` и `msg` доступны на уровне 0, а `stop` требует уровень 4; остальным командам из следующей таблицы нужен уровень 2 или 3.
 
 ## Команды
 
-В колонке "Плагин" `vanilla` означает `VanillaCommandsPlugin`, `worldgen` - `LocateCommandPlugin`, `state` - `ServerStateCommandsPlugin`, а `access` - `AccessCommandsPlugin`. В последней колонке стоит ссылка на спецификацию команды в `docs/spec/`. Если там написано "нет", спецификации для этой команды пока нет.
+В колонке "Плагин" `vanilla` означает `VanillaCommandsPlugin`, `worldgen` - `LocateCommandPlugin`, `state` - `ServerStateCommandsPlugin`, `access` - `AccessCommandsPlugin`, а `chat` - `ChatCommandsPlugin`. В последней колонке стоит ссылка на спецификацию команды в `docs/spec/`. Если там написано "нет", спецификации для этой команды пока нет.
 
 | Команда | Уровень | Плагин | Спецификация |
 |---|---|---|---|
@@ -47,6 +47,8 @@ import { Aside } from '@astrojs/starlight/components';
 | `kill` | gamemasters (2) | vanilla | [command-kill.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-kill.md) |
 | `damage` | gamemasters (2) | vanilla | [command-damage.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-damage.md) |
 | `attribute` (`get`, `base get/set/reset`) | gamemasters (2) | vanilla | [command-attribute.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-attribute.md) |
+| `effect` (`give`, `clear`) | gamemasters (2) | vanilla | [command-effect.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-effect.md) |
+| `environmentattribute` (`get`) | gamemasters (2) | vanilla | [command-environmentattribute.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-environmentattribute.md) |
 | `data get entity/block` (необязательные путь NBT и числовой масштаб) | gamemasters (2) | vanilla | [command-data.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-data.md) |
 | `list`, `list uuids` | all (0) | state | [command-list.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-list.md) |
 | `time` | gamemasters (2) | state | [command-time.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-time.md) |
@@ -58,8 +60,16 @@ import { Aside } from '@astrojs/starlight/components';
 | `gamerule` | gamemasters (2) | state | [command-gamerule.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-gamerule.md) |
 | `weather` (только clear) | gamemasters (2) | state | [command-weather.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-weather.md) |
 | `tick` (`query`, `rate`, `freeze`, `unfreeze`, `step [stop]`, `sprint [stop]`) | admins (3) | state | [command-tick.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-tick.md) |
+| `say` | gamemasters (2) | chat | [command-say.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-say.md) |
+| `me` | all (0) | chat | [command-msg.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-msg.md) |
+| `msg`, алиасы `tell` и `w` | all (0) | chat | [command-msg.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-msg.md) |
+| `kick` | admins (3) | access | [command-kick.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-kick.md) |
+| `difficulty` | gamemasters (2) | state | [difficulty.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/difficulty.md) |
+| `stop` | owners (4) | state | [command-stop.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-stop.md) |
 
-Команда `attribute` читает эффективное или базовое значение атрибута игрока или моба, задает и сбрасывает базовое значение; изменение модификаторов не зарегистрировано. `data` читает NBT сущности или блочной сущности с необязательными путем и числовым масштабом. Веток storage, merge, modify и remove нет. `list` показывает игроков во всех измерениях, их количество и лимит игроков; `uuids` добавляет UUID.
+Команда `attribute` читает эффективное или базовое значение атрибута игрока или моба, задает и сбрасывает базовое значение; изменение модификаторов не зарегистрировано. `data` читает NBT сущности или блочной сущности с необязательными путем и числовым масштабом. Веток storage, merge, modify и remove нет. `effect give` накладывает на цели статусный эффект на заданное число секунд или с `infinite`, с необязательными amplifier и `hideParticles`, а `effect clear` снимает один эффект или все.[^1345] `environmentattribute <attribute> get` печатает значение атрибута окружения в точке и значение после каждого слоя, из которых оно складывается.[^pr1259] Селектор сущностей рассматривает каждую сущность загруженного чанка любого типа, поэтому `kill` и `data get entity` достают и предмет-сущность, и падающий блок.[^1315] `summon` умеет призвать вардена: у него нет ИИ, и он стоит на месте.[^1415] `list` показывает игроков во всех измерениях, их количество и лимит игроков; `uuids` добавляет UUID.
+
+`say` отправляет сообщение всем игрокам, `me` отправляет его как строку действия, а `msg` - личное сообщение названным игрокам. Каждая из них вызывает то же событие `ChatEvent`, что и строка чата, поэтому [наблюдатель может отменить или переписать сообщение](/docs/ru/plugins/chat-event/).[^pr1347] `kick` отключает названных игроков, причину можно указать. `stop` начинает остановку сервера после тика, в котором выполнилась. `difficulty` печатает сложность мира, а `difficulty <name>` задает ее; [при следующем запуске бинарник сервера задаст ее заново](/docs/ru/server/worlds/#сложность-задается-при-каждом-запуске).[^pr1339] `kill` достает и игрока в другом измерении, не в том, где источник команды. `damage` для такого игрока завершается ошибкой, а `execute in <dimension> run damage` до него достает.[^pr1425]
 
 `tick rate` принимает от 1 до 10000 тиков в секунду. `tick freeze` замораживает сервер и сообщает об этом клиентам, в том числе вошедшим после заморозки. `step` продвигает замороженный сервер на указанное число игровых тиков, а `sprint` выполняет указанное число тиков без обычной задержки. Это игровые тики; у [лаунчера MCP и инструментов управления клиентом](https://github.com/PfauLabs/mcrs/blob/main/tools/mcrs_minecraft_mcp/README.md) отдельные запросы ввода и ожидания кадров.
 
@@ -69,7 +79,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Ввод команд
 
-Игрок вводит команды в чате. Сервер также читает свой стандартный ввод, и каждая строка выполняется в верхнем мире (overworld) как команда, источник которой - сам сервер. Если строк пришло много сразу, сервер распределяет их по обновлениям приложения и отправляет не больше 2000 строк за обновление. Ответы попадают в лог сервера. Код находится в `ConsolePlugin` из `crates/app/mcrs_minecraft_console`.
+Игрок вводит команды в чате. Сервер также читает свой стандартный ввод, и каждая строка выполняется в верхнем мире (overworld) как команда, источник которой - сам сервер. Если строк пришло много сразу, сервер распределяет их по обновлениям приложения и отправляет не больше 2000 строк за обновление. Ответы попадают в лог сервера. Еще консоль пишет в лог каждое сообщение чата, которое уходит всем игрокам, с пометкой `[Not Secure]` перед ним. Код находится в `ConsolePlugin` из `crates/app/mcrs_minecraft_console`.
 
 <Media src="video/client-command-suggestions.mp4" autoplay alt="Ввод /tick fr в чате: подсказки сужаются от всех команд до freeze" caption="Подсказки при вводе команды" />
 
@@ -77,5 +87,12 @@ import { Aside } from '@astrojs/starlight/components';
 
 Команда - это обычный код Bevy-плагина. Плагин вызывает `add_command` с замыканием, которое строит узлы и назначает им обработчики, а образцы есть в файлах ванильных команд. Команда может записывать эффекты, которые применяют другие системы, и еще команды порождают событие `CommandEvent`, которое можно отменить. Плагин нужно скомпилировать в сервер, потому что загрузчика для других плагинов нет и решения о нем пока тоже нет. Подробности есть на странице [Команды для плагинов](/docs/ru/plugins/commands/).
 
+[^1315]: <Status pr={1315} state="works" /> Позволяет селектору сущностей находить любую загруженную сущность.
+[^1345]: <Status pr={1345} state="works" /> Добавляет команду `effect` и нужные ей статусные эффекты.
+[^pr1259]: <Status pr={1259} state="works" /> Добавляет команду `environmentattribute` и `execute if` и `unless predicate`.
+[^1415]: <Status pr={1415} state="works" /> Позволяет `summon` призвать вардена.
+[^pr1347]: <Status pr={1347} state="works" /> Добавляет `say`, `me`, `msg`, `kick` и `stop` и одно событие чата для строк чата и команд чата.
+[^pr1339]: <Status pr={1339} state="works" /> Добавляет сложность мира, команду `difficulty` и `MCRS_DIFFICULTY`.
+[^pr1425]: <Status pr={1425} state="partial" /> Доставляет `kill` игроку в другом измерении.
 [^285]: <Status issue={285} /> Отслеживает дерево команд с уровнями прав и пакет команд.
 [^667]: <Status issue={667} /> Отслеживает диалекты команд и пакет команд Bedrock.

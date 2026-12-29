@@ -56,12 +56,12 @@ pub(crate) fn build_bed_facings(
 
 pub(crate) fn add_sleeping_bed(
     event: On<Add<ClientEntity>>,
-    entities: Query<&ClientEntity>,
+    entities: Query<&EntityType>,
     mut commands: Commands,
 ) {
     if entities
         .get(event.entity)
-        .is_ok_and(|client| client.kind == EntityType::Player)
+        .is_ok_and(|&kind| kind == EntityType::Player)
     {
         commands
             .entity(event.entity)

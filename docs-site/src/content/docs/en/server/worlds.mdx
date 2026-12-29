@@ -21,8 +21,10 @@ sources:
   - crates/engine/player/mcrs_minecraft_engine_player_death/tests/it/saved_health.rs
   - crates/engine/host/mcrs_minecraft_engine_connection/src/network_plugin.rs
   - crates/engine/world/mcrs_minecraft_region_disk/src/lib.rs
+  - crates/engine/world/mcrs_minecraft_region_disk/src/column_decoder.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/configuration.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
   - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/prepare_joins.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
@@ -45,10 +47,14 @@ sources:
   - pr:1082
   - pr:1089
   - pr:1106
+  - pr:1259
+  - pr:1460
+  - pr:1529
+  - pr:1372
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 
@@ -66,7 +72,7 @@ This page is for an admin who wants to point the mcrs server at a world. The ser
 
 Give the server a folder as the first argument. The [README Quick start](https://github.com/PfauLabs/mcrs#quick-start) shows how to build and start the server.
 
-The server is in early development and listens on all network interfaces. Keep it on your machine or a trusted local network; do not open its port to the internet.
+The server listens on all network interfaces and checks players with the Mojang session server unless `MCRS_ONLINE_MODE` is `off`.[^1259] With online mode off, anyone who connects can use any name, so keep the server on your machine or a trusted local network. [Who can join: accounts, old clients and limits](/docs/en/server/login/) covers both modes.
 
 ```bash
 cargo run --release -- "<path to a world folder>"
@@ -78,7 +84,7 @@ A folder with neither `level.dat` nor saved world generation settings, such as a
 
 While the server runs, it holds a lock on `session.lock` in the world folder, as the game does. When another process holds that lock, the server writes nothing to the folder and does not start.[^969]
 
-`level.dat`, every chunk and every player file carry a `DataVersion`, the number of the game version that wrote them. The server accepts a file only when that number matches the game version of this build, which is <code dir="auto">{fact('snapshot')}</code> with world version 5127, as [`version.json`](https://github.com/PfauLabs/mcrs/blob/main/assets/minecraft/version.json) states. The server refuses a file from any other version with an error that names the version it found and the version it expected. It also refuses a `level.dat` or a chunk that has no `DataVersion`.
+`level.dat`, every chunk and every player file carry a `DataVersion`, the number of the game version that wrote them. The server accepts a file only when that number matches the game version of this build, which is <code dir="auto">{fact('snapshot')}</code> with world version 5136, as [`version.json`](https://github.com/PfauLabs/mcrs/blob/main/assets/minecraft/version.json) states. The server refuses a file from any other version with an error that names the version it found and the version it expected. It also refuses a `level.dat` or a chunk that has no `DataVersion`.
 
 ## Older worlds are not converted
 
@@ -143,13 +149,13 @@ By default an empty server holds no spawn columns, so the first player to join w
 | Data | State |
 |---|---|
 | Player files | Saved. The server writes each player to `players/data/<uuid>.dat` in the world folder on disconnect, and an autosave writes them every 6000 ticks, which is vanilla's own interval |
-| A clean stop with players | <Status pr={624} state="works" />. On the first SIGINT or SIGTERM the server disconnects every player with the vanilla shutdown reason, saves them and exits. A second signal exits at once |
+| A clean stop with players | <Status pr={624} state="works" />. On the first SIGINT or SIGTERM, or on the `stop` command, the server disconnects every player with the vanilla shutdown reason, saves them and exits. A second signal exits at once |
 | Chunks and block edits | Saved. The server writes each changed chunk back to its region file in the world folder, and an autosave does this every 6000 ticks |
 | A clean stop with the world | On the first SIGINT or SIGTERM the server also saves every loaded chunk and the world state files before it exits. If a save fails, the exit status shows an error |
 | World state files | The server reads the spawn, the weather, the game rules, the world clocks and the world generation settings of the save at start, and writes them back on the autosave |
-| Unreadable regions | The server copies a chunk it cannot decode, or a region with a damaged slot, to `<save>/quarantine/` before it replaces it. A file that cannot be read stays as it is on the disk |
+| Damaged and unreadable regions | The server copies a region to `<save>/quarantine/` only when its bytes show damage: a chunk that does not decode, a chunk of another `DataVersion` or a damaged header entry. Then it generates the chunk again. A block entity that does not decode is not damage: the server logs a warning and keeps its data in the saved chunk. An I/O error, such as no free file descriptor, is not damage. The file stays as it is, the chunk and the eight around it stay empty for the players, and the server reads it again every 5 seconds while a player or a ticket needs it[^1460] |
 
-The server protects a player file that it cannot parse. The player joins empty, and the server never saves that player over the old file. From a file it can parse, the server reads the inventory, the ender chest, the selected hotbar slot, the equipment and the attributes of the player, and it writes them back on save.[^521] A key of the format that mcrs has no behavior for yet goes back to the file unchanged.[^744]
+The server protects a player file that it cannot parse. The player joins empty, and the server never saves that player over the old file. From a file it can parse, the server reads the inventory, the ender chest, the selected hotbar slot, the equipment and the attributes of the player, and it writes them back on save.[^521] A key of the format that mcrs has no behavior for yet goes back to the file unchanged.[^744] A plugin registers a persisted codec in a plugin of the main app. The host keeps the one list and gives each dimension a copy when it builds the dimension, and a registration after that point returns an error.[^1372]
 
 Player health is also restored on join and written back on save. A new player without a file starts at maximum health.[^1082]
 
@@ -166,5 +172,8 @@ For local pack setup, precedence, validation, terrain previews and reload limits
 [^521]: <Status issue={521} /> Tracks the specification and the plugin of the player inventory.
 [^744]: <Status pr={744} state="works" /> Gives the player file a complete codec and saves the components that plugins register.
 [^1082]: <Status pr={1082} state="works" /> Gives players health, death and respawn, with persisted health.
+[^1259]: <Status pr={1259} state="works" /> Makes online mode the default.
+[^1372]: <Status pr={1372} state="works" /> Makes the host the owner of persisted codecs.
 [^1089]: <Status pr={1089} state="works" /> Adds extra local packs and a join position through server settings.
+[^1460]: <Status pr={1460} state="works" /> Stops treating an I/O error of a region file as damage.
 [^1106]: <Status pr={1106} state="works" /> Places new joins on a surface after the search columns have heightmaps.

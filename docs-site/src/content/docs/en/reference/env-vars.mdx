@@ -7,6 +7,9 @@ kind: reference
 audience: [admin, jvm, contributor, rust]
 stability: stable
 sources:
+  - docs/ecs-lint.md
+  - lints/src/system_rules.rs
+  - lints/src/resolve.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - src/main.rs
   - docs/spec/proxy-forwarding.md
@@ -34,6 +37,10 @@ sources:
   - crates/render/entity/mcrs_minecraft_entity_gpu/examples/stress_field.rs
   - crates/network/mcrs_minecraft_network/src/identity.rs
   - tests/it/vanilla_server.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/login_settings.rs
+  - crates/engine/entity/mcrs_minecraft_engine_physics/benches/entity_pass.rs
+  - tools/fixtures/mcrs_molang_fixtures/src/environment.rs
+  - docs/spec/login.md
   - issue:82
   - crates/app/client/mcrs_minecraft_client_local_server/src/local_server.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
@@ -44,9 +51,9 @@ sources:
   - tools/mcrs_minecraft_mcp/src/main.rs
   - tools/mcrs_minecraft_mcp/src/handle.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 
@@ -58,7 +65,7 @@ Public client plugin fields, including `ClientRegistriesPlugin.defer_definitions
 
 ## Server
 
-The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_BIND_ADDRESS`, `MCRS_NETWORK_READ_MODE`, `MCRS_FORWARDING`, `MCRS_FORWARDING_PROXIES` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, a secret in `MCRS_FORWARDING_SECRET` with any mode other than `velocity`, or any mode other than `off` while `MCRS_ONLINE_MODE` is on. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
+The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_BIND_ADDRESS`, `MCRS_NETWORK_READ_MODE`, `MCRS_FORWARDING`, `MCRS_FORWARDING_PROXIES`, `MCRS_PROXY_UPSTREAMS`, `MCRS_SHORT_UPDATE_TAGS` and `MCRS_SHORT_UPDATE_TAGS_KEEP` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, a secret in `MCRS_FORWARDING_SECRET` with any mode other than `velocity`, or any mode other than `off` while `MCRS_ONLINE_MODE` is on. A list in `MCRS_SHORT_UPDATE_TAGS_KEEP` while `MCRS_SHORT_UPDATE_TAGS` is off stops the server too. [Connections and proxies](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
 
 A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off`, `0`, `false` or `no` for off, in upper or lower case. Whitespace around a value is removed before it is read.
 
@@ -100,7 +107,7 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_KEEP_SPAWN_LOADED` | `off` | When `on`, the server keeps the columns that a join needs around the world spawn loaded while no player is online. The dimension that players enter then keeps ticking, and the columns stay in memory. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 
 <Aside type="caution" title="Online mode off">
-With `MCRS_ONLINE_MODE` off, the server checks nobody.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet.
+With `MCRS_ONLINE_MODE` off, the server checks nobody.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet. [Who can join: accounts, old clients and limits](/docs/en/server/login/#check-players-with-online-mode) describes online mode.
 </Aside>
 
 The server also reads `ops.json`, `whitelist.json` and ban files from the working directory. Those are files, so this table does not list them.
@@ -118,11 +125,12 @@ The MCP launcher's client workflow is described in [Automate the client](/docs/e
 | Variable | Used by | What it does |
 |---|---|---|
 | `MCRS_BLESS` | tests of mesh and render shader layouts | `1` rewrites the generated or expected files. The value must be exactly `1`. Without it, stale files fail the check. |
-| `MCRS_JAR_WORKERS` | online download test of the client jar crate | Number of download workers, default 4. This does not set the workers of the client binary. |
-| `MCRS_CLIENT_JAR` | entity render test | Path to the client jar. |
 | `MCRS_VANILLA_SERVER_JAR`, `MCRS_SCENE_CLIENT`, `MCRS_SCENE_ENTITIES` | `scene_frames` test of the client | Server jar, another client binary, and where scene entities come from: `summon`, `record` or `skip` (the default). |
 | `MCRS_MOLANG_CORPUS`, `MCRS_GPU_FUZZ_PROGRAMS` | Molang tests | Path to the corpus file, and the number of fuzz programs (default 10000). |
+| `MCRS_BENCH_THREADS` | `entity_pass` bench of the engine physics | Number of threads of the bench. The default is the available parallelism. |
 | `MCRS_BENCH_WORLD`, `MCRS_BENCH_AREA` | `random_ticks_save` bench | A saved world directory, and `<dimension> <x> <z> <radius>` to load only that area. The center coordinates are blocks; the radius is columns. Without a world directory the bench skips the run. |
+| `MCRS_LINT_TICK_SCHEDULES` | ECS lint driver | Comma-separated names of the project schedules that the lints check as tick schedules, next to the schedules of the Bevy main loop. `.cargo/config.toml` sets it to `TickDimensions,OutboundFlush`. |
+| `MCRS_LINT_DEBUG` | ECS lint driver | When it is set, the driver writes a note at each configuration that its model does not resolve. Such a configuration gets no rule. |
 | `MCRS_BIN` | [`mob-bench/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/mob-bench/run.sh) | Path to the `mcrs` binary. The bench sets the server variables itself. |
 | `MCRS_VANILLA_SERVER` | [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh) | Address of a vanilla server that the script gives to the `mcrs` join test. |
 | `MCRS_DRAW_ONLY`, `MCRS_GPU_HOT`, `MCRS_SPLIT_DRAW` | `stress_field` example of entity render | Draw only `full_rigs` or `impostors`, GPU hold workgroups (default 16384), and split the draw in two passes. |
