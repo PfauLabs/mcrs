@@ -19,6 +19,7 @@ use mcrs_metrics::Page;
 use mcrs_minecraft_client_jar::{ClientJar, Progress};
 use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
+use mcrs_minecraft_engine_cells::DimensionExecutor;
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -40,7 +41,8 @@ use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobsPlugins};
 use mcrs_minecraft_server_settings::{
-    ForwardingProxies, LoginModeSetting, ReadModeSetting, ServerSettings, SettingOutcome,
+    DimensionExecutorSetting, ForwardingProxies, LoginModeSetting, ReadModeSetting, ServerSettings,
+    SettingOutcome,
 };
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
@@ -139,6 +141,7 @@ fn serve() -> AppExit {
             start_difficulty: Some(settings.difficulty),
             spawn: settings.world.spawn,
             max_view_distance: settings.max_view_distance,
+            dimension_executor: dimension_executor(settings.dimension_executor),
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),
@@ -329,6 +332,13 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         read_mode: read_mode(settings.network_read_mode),
         ..defaults
     })
+}
+
+fn dimension_executor(setting: DimensionExecutorSetting) -> DimensionExecutor {
+    match setting {
+        DimensionExecutorSetting::Single => DimensionExecutor::Single,
+        DimensionExecutorSetting::Multi => DimensionExecutor::Multi,
+    }
 }
 
 fn read_mode(setting: ReadModeSetting) -> ReadMode {

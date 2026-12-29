@@ -594,6 +594,7 @@ mcrs_minecraft_console.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_server_settings.workspace = true
 mcrs_minecraft_engine_server.workspace = true
+mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_network_readers.workspace = true
 mcrs_minecraft_network_server.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
@@ -637,7 +638,6 @@ mcrs_minecraft_world_preset.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 bevy_asset.workspace = true

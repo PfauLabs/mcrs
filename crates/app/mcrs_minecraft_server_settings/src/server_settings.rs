@@ -39,12 +39,55 @@ pub enum ReadModeSetting {
     Tokio,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DimensionExecutorSetting {
+    Single,
+    #[default]
+    Multi,
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secret(pub String);
 
 impl fmt::Debug for Secret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Secret(..)")
+    }
+}
+
+impl ReadModeSetting {
+    fn read_from<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
+        reader: &mut Reader<'_, L, R>,
+    ) -> Self {
+        reader
+            .read_or_stop(
+                "NETWORK_READ_MODE",
+                "auto, io_uring, epoll or tokio",
+                |raw| match raw.to_ascii_lowercase().as_str() {
+                    "auto" => Some(Self::Auto),
+                    "io_uring" => Some(Self::IoUring),
+                    "epoll" => Some(Self::Epoll),
+                    "tokio" => Some(Self::Tokio),
+                    _ => None,
+                },
+            )
+            .unwrap_or_default()
+    }
+}
+
+impl DimensionExecutorSetting {
+    fn read_from<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
+        reader: &mut Reader<'_, L, R>,
+    ) -> Self {
+        reader
+            .read_or_stop("DIMENSION_EXECUTOR", "single or multi", |raw| {
+                match raw.to_ascii_lowercase().as_str() {
+                    "single" => Some(Self::Single),
+                    "multi" => Some(Self::Multi),
+                    _ => None,
+                }
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -108,6 +151,7 @@ pub struct ServerSettings {
     pub bind_address: Option<IpAddr>,
     pub port: Option<u16>,
     pub compute_threads: Option<NonZeroUsize>,
+    pub dimension_executor: DimensionExecutorSetting,
     pub network_read_mode: ReadModeSetting,
     pub default_game_mode: Option<GameMode>,
     pub difficulty: Difficulty,
@@ -139,6 +183,7 @@ impl Default for ServerSettings {
             bind_address: None,
             port: None,
             compute_threads: None,
+            dimension_executor: DimensionExecutorSetting::default(),
             network_read_mode: ReadModeSetting::default(),
             default_game_mode: None,
             difficulty: Difficulty::Easy,
@@ -189,13 +234,8 @@ impl ServerSettings {
             compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
                 raw.parse().ok()
             }),
-            network_read_mode: reader
-                .read_or_stop(
-                    "NETWORK_READ_MODE",
-                    "auto, io_uring, epoll or tokio",
-                    read_mode,
-                )
-                .unwrap_or(defaults.network_read_mode),
+            dimension_executor: DimensionExecutorSetting::read_from(&mut reader),
+            network_read_mode: ReadModeSetting::read_from(&mut reader),
             default_game_mode: reader.read("DEFAULT_GAMEMODE", "a game mode", |raw| {
                 raw.to_ascii_lowercase().parse().ok()
             }),
@@ -323,16 +363,6 @@ fn forwarding_mode(raw: &str) -> Option<ForwardingMode> {
     }
 }
 
-fn read_mode(raw: &str) -> Option<ReadModeSetting> {
-    match raw.to_ascii_lowercase().as_str() {
-        "auto" => Some(ReadModeSetting::Auto),
-        "io_uring" => Some(ReadModeSetting::IoUring),
-        "epoll" => Some(ReadModeSetting::Epoll),
-        "tokio" => Some(ReadModeSetting::Tokio),
-        _ => None,
-    }
-}
-
 fn tokens(raw: &str) -> Vec<Secret> {
     if raw.trim().is_empty() {
         return Vec::new();
@@ -386,6 +416,7 @@ mod tests {
             ("BIND_ADDRESS", " 127.0.0.1 "),
             ("PORT", " 25570 "),
             ("COMPUTE_THREADS", "8"),
+            ("DIMENSION_EXECUTOR", " Single "),
             ("NETWORK_READ_MODE", " IO_uring "),
             ("WORLD_SEED", "-1"),
             ("WORLD_PRESET", " Flat "),
@@ -421,6 +452,7 @@ mod tests {
                 bind_address: Some([127, 0, 0, 1].into()),
                 port: Some(25570),
                 compute_threads: NonZeroUsize::new(8),
+                dimension_executor: DimensionExecutorSetting::Single,
                 network_read_mode: ReadModeSetting::IoUring,
                 default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,

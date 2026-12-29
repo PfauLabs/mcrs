@@ -12,7 +12,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
+use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells, DimensionExecutor};
 use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -35,6 +35,7 @@ const PATIENCE: Duration = Duration::from_secs(120);
 
 pub struct WorldServer {
     pub worlds: WorldPlacement,
+    pub executor: DimensionExecutor,
     pub world: Option<WorldFolder>,
 }
 
@@ -42,6 +43,7 @@ impl Default for WorldServer {
     fn default() -> Self {
         Self {
             worlds: WorldPlacement::Inline,
+            executor: DimensionExecutor::default(),
             world: None,
         }
     }
@@ -57,6 +59,7 @@ impl WorldServer {
         plugins.worlds.seed = 4;
         plugins.worlds.preset = "beta".to_owned();
         plugins.worlds.world = self.world;
+        plugins.worlds.dimension_executor = self.executor;
         let mut app = App::new();
         app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
         app.add_plugins(INERT_BLOCK_TABLES);
