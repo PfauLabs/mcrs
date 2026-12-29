@@ -1,0 +1,79 @@
+   0.344 own entity id 2
+   0.344 < player_position
+   0.419    chunks 9 forgets 0
+   0.419 < add_entity 1 type 103
+   0.778    chunks 52 forgets 0
+   0.778 > player_loaded 
+   7.533    chunks 152 forgets 0
+   7.533 > pick_item_from_entity 0100 id 1
+   8.333 > chat_command 076b696c6c204073
+   8.334 marker kill @s
+   8.337 < player_combat_kill
+   8.348 > client_command 00
+   8.362 < remove_entities [1]
+   8.365 < respawn minecraft:overworld keep=0
+   8.366 < player_position
+   8.412    chunks 24 forgets 0
+   8.412 > player_loaded 
+   8.422 < add_entity 1 type 103
+  10.531    chunks 189 forgets 0
+  10.531 > pick_item_from_entity 0100 id 1
+  12.329 > pick_item_from_entity 0100 id 1
+  13.330 > chat 087375707072657373000001a2c3df8916aadf8b8f550982
+  13.330 marker suppress
+  13.830 > chat_command 076b696c6c204073
+  13.830 marker kill @s
+  13.831 < player_combat_kill
+  13.838 > client_command 00
+  13.859 < remove_entities [1]
+  13.859    suppressed minecraft:remove_entities
+  13.860 < respawn minecraft:overworld keep=0
+  13.860 < player_position
+  13.879    chunks 30 forgets 0
+  13.879 > player_loaded 
+  13.910 < add_entity 1 type 103
+  13.910    suppressed minecraft:add_entity
+  16.030    chunks 183 forgets 0
+  16.030 > pick_item_from_entity 0100 id 1
+  17.830 > pick_item_from_entity 0100 id 1
+  19.333 > chat_command 14747020407320313030302e35202d363020302e35
+  19.333 marker tp @s 1000.5 -60 0.5
+  19.334 < player_position
+  19.465 < remove_entities [1]
+  19.465    suppressed minecraft:remove_entities
+  19.468    chunks 0 forgets 213
+  19.468 < player_position
+  19.581 < player_position
+  24.333    chunks 213 forgets 0
+  24.333 > chat_command 076b696c6c204073
+  24.333 marker kill @s
+  24.334 < player_combat_kill
+  24.341 > client_command 00
+  24.363 < respawn minecraft:overworld keep=0
+  24.363 < player_position
+  24.416    chunks 25 forgets 0
+  24.416 < add_entity 1 type 103
+  24.655    chunks 188 forgets 0
+  24.655 > player_loaded 
+  27.527 > pick_item_from_entity 0100 id 1
+  28.828 > chat_command 2a6578656375746520696e207468655f6e65746865722072
+  28.828 marker execute in the_nether run tp @s 0.5 90 0.5
+  28.829 < respawn minecraft:the_nether keep=3
+  28.832 < remove_entities [1]
+  28.832 < player_position
+  29.627    chunks 44 forgets 0
+  29.627 > player_loaded 
+  33.827    chunks 169 forgets 0
+  33.827 > chat_command 076b696c6c204073
+  33.828 marker kill @s
+  33.828 < player_combat_kill
+  33.837 > client_command 00
+  33.873 < respawn minecraft:overworld keep=0
+  33.873 < player_position
+  33.909    chunks 25 forgets 0
+  33.909 < add_entity 1 type 103
+  34.183    chunks 188 forgets 0
+  34.183 > player_loaded 
+  38.033 > pick_item_from_entity 0100 id 1
+  39.333 closed serverbound
+  39.338 closed clientbound
