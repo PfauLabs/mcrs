@@ -54,7 +54,6 @@ mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_falling_block = { workspace = true, optional = true }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
@@ -118,6 +117,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_vanilla_mob_goals.workspace = true

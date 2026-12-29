@@ -178,14 +178,14 @@
 - id: tools
   title: { en: Tools, ru: Инструменты }
   works:
-    en: "One command moves the project to a new game version. Also the vanilla oracle, mob bench, client recorder, Molang corpus, xtask checks and a probe that compares scripted server sessions with a vanilla trace. The ECS lint driver checks scheduling, blocking calls and tick allocations, including counted allocation exceptions. The MCP launcher starts servers and clients and drives off-screen input and capture; off-screen rendering targets 60 frames per second by default, and MCRS_OFFSCREEN_FPS changes the rate."
-    ru: "Одна команда переводит проект на новую версию игры. Еще oracle ванили, mob bench, client recorder, корпус Molang, проверки xtask и probe, который сравнивает скриптовые сессии сервера с трассой ванили. Драйвер ECS-линтов проверяет планирование, блокирующие вызовы и аллокации в тике, включая исключения с числом аллокаций. Лаунчер MCP запускает серверы и клиенты, управляет вводом и захватом кадров без окна; без окна клиент по умолчанию рисует 60 кадров в секунду, частоту меняет MCRS_OFFSCREEN_FPS."
+    en: "One command moves the project to a new game version. Also the vanilla oracle, mob bench, client recorder, Molang corpus, xtask checks and a probe that compares scripted server sessions with a vanilla trace. The MCP launcher starts servers and clients and drives off-screen input and capture; off-screen rendering targets 60 frames per second by default, and MCRS_OFFSCREEN_FPS changes the rate."
+    ru: "Одна команда переводит проект на новую версию игры. Еще oracle ванили, mob bench, client recorder, корпус Molang, проверки xtask и probe, который сравнивает скриптовые сессии сервера с трассой ванили. Лаунчер MCP запускает серверы и клиенты, управляет вводом и захватом кадров без окна; без окна клиент по умолчанию рисует 60 кадров в секунду, частоту меняет MCRS_OFFSCREEN_FPS."
   missing:
     en: "Tools that launch vanilla need the Java version pinned in assets/minecraft/version.json; the oracle and client input agent compile for that version too."
     ru: "Инструментам, которые запускают ванильную игру, нужна версия Java из assets/minecraft/version.json; oracle и агент ввода клиента компилируются под ту же версию."
   state: works
   issues: [507, 1155, 1185, 1192, 1102]
-  evidence: "tools/mcrs_minecraft_update/README.md; tools/vanilla-oracle/build.gradle; tools/vanilla-client/README.md; tools/mcrs_minecraft_mcp/src/tools.rs; docs/ecs-lint.md; lints/fixture/app/src/tick_rules.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs; assets/minecraft/version.json"
+  evidence: "tools/mcrs_minecraft_update/README.md; tools/vanilla-oracle/build.gradle; tools/vanilla-client/README.md; tools/mcrs_minecraft_mcp/src/tools.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs; assets/minecraft/version.json"
   verified: 2026-12-22
 
 - id: library

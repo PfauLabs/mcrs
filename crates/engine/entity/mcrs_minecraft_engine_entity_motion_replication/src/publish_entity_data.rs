@@ -33,12 +33,10 @@ pub(crate) fn read_entry_components<D: QueryData>(
     });
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn ids_assigned(assigned: Res<Assigned>) -> bool {
     !assigned.0.is_empty()
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn mobs_spawned(news: Res<MobNews>) -> bool {
     !news.spawned.is_empty()
 }

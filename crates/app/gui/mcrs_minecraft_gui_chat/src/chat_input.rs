@@ -217,14 +217,6 @@ fn opening(
     })
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the edit box, the suggestions and the command history copy text, only on the frames of a chat key, a click, an open or a close"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
 fn chat_keys(
     mut keys: ChatKeys,
     mut state: ChatState,

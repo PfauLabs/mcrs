@@ -95,20 +95,6 @@ pub(crate) fn release_scenery(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "runs the outbound flush schedule, which needs the whole world"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        reason = "the flush schedule must run at the end of every fixed tick, because its own systems decide what to write"
-    )
-)]
 pub fn run_outbound_flush(world: &mut World) {
     world.run_schedule(OutboundFlush);
 }

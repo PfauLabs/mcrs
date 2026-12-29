@@ -1,4 +1,3 @@
-use crate::driver_store::Entry;
 use crate::metadata::{Kind, Workspace};
 use crate::scope::{self, Head, Scope};
 use crate::trigger::{Check, Trigger};
@@ -96,126 +95,15 @@ impl Context {
     }
 
     fn exec(&self, program: &str, args: &[&str]) -> Result<bool, String> {
-        self.exec_in(&self.root, program, args, |_| {})
-    }
-
-    fn exec_in(
-        &self,
-        dir: &Path,
-        program: &str,
-        args: &[&str],
-        configure: impl FnOnce(&mut Command),
-    ) -> Result<bool, String> {
-        exec_in(&self.root, dir, program, args, configure)
-    }
-}
-
-fn exec_in(
-    root: &Path,
-    dir: &Path,
-    program: &str,
-    args: &[&str],
-    configure: impl FnOnce(&mut Command),
-) -> Result<bool, String> {
-    let shown = format!("{program} {}", args.join(" "));
-    println!("$ {}", shown.trim_end());
-    let mut command = if program.contains('/') {
-        Command::new(root.join(program))
-    } else {
+        let shown = format!("{program} {}", args.join(" "));
+        println!("$ {}", shown.trim_end());
         Command::new(program)
-    };
-    configure(&mut command);
-    command
-        .args(args)
-        .current_dir(dir)
-        .status()
-        .map(|status| status.success())
-        .map_err(|e| format!("could not run {program}: {e}; install it and put it on PATH"))
-}
-
-pub fn build_lint_driver(root: &Path) -> Outcome {
-    let lints = root.join("lints");
-    let channel = |dir: &Path| {
-        std::fs::read_to_string(dir.join("rust-toolchain.toml"))
-            .ok()
-            .and_then(|text| {
-                text.lines()
-                    .find_map(|line| line.trim().strip_prefix("channel = ").map(str::to_owned))
-            })
-    };
-    verdict(
-        channel(root).is_some() && channel(root) == channel(&lints),
-        "rust-toolchain.toml and lints/rust-toolchain.toml name different channels, so the driver would not run with the toolchain of the workspace",
-        "set the same channel in both files",
-    )?;
-    let target = lints.join("target");
-    let target = target.to_string_lossy();
-    let own_toolchain = |command: &mut Command| {
-        command.env_remove("RUSTUP_TOOLCHAIN");
-    };
-    let installed = exec_in(
-        root,
-        &lints,
-        "rustup",
-        &["toolchain", "install"],
-        own_toolchain,
-    )?;
-    let driver = lints.join("target/release/mcrs-lint-driver");
-    let mut stored = None;
-    if installed {
-        match Entry::of(&lints).and_then(|entry| Ok((entry.restore(&driver)?, entry))) {
-            Ok((true, _)) => return touch_wrapper(root),
-            Ok((false, entry)) => stored = Some(entry),
-            Err(problem) => println!("no shared lint driver: {problem}"),
-        }
+            .args(args)
+            .current_dir(&self.root)
+            .status()
+            .map(|status| status.success())
+            .map_err(|e| format!("could not run {program}: {e}; install it and put it on PATH"))
     }
-    let built = installed
-        && exec_in(
-            root,
-            &lints,
-            "cargo",
-            &["build", "--release", "--locked", "--target-dir", &target],
-            |command| {
-                own_toolchain(command);
-                command.env("RUSTFLAGS", "");
-                command.env_remove("CARGO_ENCODED_RUSTFLAGS");
-            },
-        )?;
-    verdict(
-        built,
-        "the ECS lint driver does not build",
-        "fix the errors above in lints/",
-    )?;
-    if let Some(Err(problem)) = stored.map(|entry| entry.publish(&driver)) {
-        println!("the lint driver is not shared: {problem}");
-    }
-    touch_wrapper(root)
-}
-
-fn touch_wrapper(root: &Path) -> Outcome {
-    let wrapper = root.join("scripts/rustc-wrapper");
-    std::fs::File::options()
-        .write(true)
-        .open(&wrapper)
-        .and_then(|file| file.set_modified(std::time::SystemTime::now()))
-        .map_err(|e| {
-            format!(
-                "could not touch {}: {e}; cargo keeps the probes of the compiler that failed while the driver was missing",
-                wrapper.display()
-            )
-        })?;
-    Ok(String::new())
-}
-
-fn chugun_runs_driver(root: &Path) -> bool {
-    root.join("chugun.toml").is_file()
-        && ["RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER"]
-            .iter()
-            .any(|name| {
-                std::env::var_os(name).is_some_and(|wrapper| {
-                    Path::new(&wrapper).file_stem() == Some("chugun".as_ref())
-                })
-            })
 }
 
 fn verdict(passed: bool, condition: &str, fix: &str) -> Outcome {
@@ -277,16 +165,8 @@ impl Context {
     pub fn preflight(&self, check: Check) -> Result<(), String> {
         match check {
             Check::Keys => keys::require_clean(&self.root, &self.changed_since_base()?),
-            Check::EcsLint if self.trigger == Trigger::Quick => self.quick_crates().map(drop),
             _ => Ok(()),
         }
-    }
-
-    pub fn needs_lint_driver(&self, check: Check) -> bool {
-        let idle = check == Check::EcsLint
-            && self.trigger == Trigger::Quick
-            && self.quick_crates().is_ok_and(<[String]>::is_empty);
-        check.needs_lint_driver() && !idle
     }
 
     fn changed_since_base(&self) -> Result<Vec<String>, String> {
@@ -303,7 +183,6 @@ impl Context {
                 self.exec("cargo", &keys::GENERATE)
             }),
             Check::Clippy => self.clippy(),
-            Check::EcsLint => self.ecs_lint(),
             Check::Test => self.test(),
             Check::LayerDependencies => crate::layer_dependencies::check(self.workspace()?),
             Check::ExampleDependencies => crate::dependency_tree::check_examples(&self.root),
@@ -527,79 +406,6 @@ impl Context {
             )?,
             "clippy reported diagnostics for the server without its optional parts",
             "resolve the diagnostics above",
-        )
-    }
-
-    fn ecs_lint(&self) -> Outcome {
-        if self.trigger == Trigger::Quick {
-            return self.ecs_lint_changed();
-        }
-        let lints = self.root.join("lints");
-        let own_toolchain = |command: &mut Command| {
-            command.env_remove("RUSTUP_TOOLCHAIN");
-        };
-        verdict(
-            self.exec_in(
-                &lints.join("fixture"),
-                "cargo",
-                &[
-                    "check",
-                    "--all-targets",
-                    "--locked",
-                    "--config",
-                    "build.warnings=\"deny\"",
-                ],
-                own_toolchain,
-            )?,
-            "lints/fixture has a missing or an extra ECS lint",
-            "make the lints of the driver match the expectations of the fixture",
-        )?;
-        self.lint_check(&["--workspace"])
-    }
-
-    fn quick_crates(&self) -> Result<&[String], String> {
-        let changes = self.changes()?;
-        match &changes.scope {
-            _ if changes.paths.is_empty() => Ok(&[]),
-            Scope::Packages(names) => Ok(names),
-            Scope::Workspace => Err("a change outside the crates (a root manifest, the lock file, the toolchain, lints/ or similar) cannot be scoped, so no crate was linted; run cargo run -p xtask -- lint".to_owned()),
-        }
-    }
-
-    fn ecs_lint_changed(&self) -> Outcome {
-        let names = self.quick_crates()?;
-        if names.is_empty() {
-            return Ok(format!(
-                "no crate changed since {}; no crate to lint",
-                self.changes()?.base_ref
-            ));
-        }
-        let selection: Vec<&str> = names
-            .iter()
-            .flat_map(|name| ["-p", name.as_str()])
-            .collect();
-        self.lint_check(&selection)?;
-        Ok(format!("linted {}", names.join(", ")))
-    }
-
-    fn lint_check(&self, selection: &[&str]) -> Outcome {
-        let driver = self.root.join("lints/target/release/mcrs-lint-driver");
-        let mut args = vec!["check"];
-        args.extend(selection);
-        args.extend([
-            "--all-targets",
-            "--locked",
-            "--config",
-            "build.warnings=\"deny\"",
-        ]);
-        verdict(
-            self.exec_in(&self.root, "cargo", &args, |command| {
-                if !chugun_runs_driver(&self.root) {
-                    command.env("RUSTC_WORKSPACE_WRAPPER", &driver);
-                }
-            })?,
-            "the ECS lints or rustc reported diagnostics",
-            "fix the code, or add an expectation with a reason as docs/ecs-lint.md describes",
         )
     }
 

@@ -68,7 +68,6 @@ struct Console {
     log: AnswerSink,
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn console_has_lines(console: Res<Console>) -> bool {
     !console.pending.is_empty() || !console.receive.is_empty()
 }

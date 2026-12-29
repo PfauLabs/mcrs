@@ -194,7 +194,6 @@ impl CreativeSession<'_, '_> {
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn creative_inputs_changed(session: CreativeSession, content: Res<CreativeTabContent>) -> bool {
     session.inputs_changed(content.operator())
 }

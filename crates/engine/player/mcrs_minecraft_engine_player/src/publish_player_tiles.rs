@@ -32,14 +32,6 @@ fn pose(transform: &Transform) -> Pose {
     feature = "telemetry-tracy",
     tracing::instrument(name = "aoi::publish_player_tiles", skip_all)
 )]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when a player first enters replication: a copy of the attributes and, for an unlisted player, of the profile for the spawn data"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub fn publish_player_tiles(
     mut events: ResMut<TileEvents>,
     dimensions: Query<(), With<DimensionTypeConfig>>,

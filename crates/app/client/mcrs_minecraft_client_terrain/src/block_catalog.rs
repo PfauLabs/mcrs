@@ -236,14 +236,6 @@ pub(crate) fn bake_pending(catalog: Res<BlockCatalog>) -> bool {
     !catalog.idle() || !catalog.items_baked
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only on the frame that starts a bake for new block states or publishes its result"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 pub(crate) fn bake_catalog(
     mut catalog: ResMut<BlockCatalog>,
     uploads: Res<Uploads>,

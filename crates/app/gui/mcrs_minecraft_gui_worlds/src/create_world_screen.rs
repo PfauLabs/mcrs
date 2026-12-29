@@ -398,14 +398,6 @@ fn layout(screen: GuiExtent, name_label: GuiExtent, seed_label: GuiExtent) -> Op
     ])
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates the world name only when the player confirms the create world screen"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn follow_create_world(
     mut events: MessageReader<MenuEvent>,
     mut reason: ResMut<DisconnectReason>,

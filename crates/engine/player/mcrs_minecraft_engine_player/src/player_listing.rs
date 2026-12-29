@@ -29,7 +29,6 @@ pub(crate) fn note_changed_reasons(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn tab_players_changed(changes: Res<TabPlayerChanges>) -> bool {
     !changes.is_empty()
 }

@@ -7,9 +7,6 @@ kind: reference
 audience: [admin, jvm, contributor, rust]
 stability: stable
 sources:
-  - docs/ecs-lint.md
-  - lints/src/system_rules.rs
-  - lints/src/resolve.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - src/main.rs
   - docs/spec/proxy-forwarding.md
@@ -129,8 +126,6 @@ The MCP launcher's client workflow is described in [Automate the client](/docs/e
 | `MCRS_MOLANG_CORPUS`, `MCRS_GPU_FUZZ_PROGRAMS` | Molang tests | Path to the corpus file, and the number of fuzz programs (default 10000). |
 | `MCRS_BENCH_THREADS` | `entity_pass` bench of the engine physics | Number of threads of the bench. The default is the available parallelism. |
 | `MCRS_BENCH_WORLD`, `MCRS_BENCH_AREA` | `random_ticks_save` bench | A saved world directory, and `<dimension> <x> <z> <radius>` to load only that area. The center coordinates are blocks; the radius is columns. Without a world directory the bench skips the run. |
-| `MCRS_LINT_TICK_SCHEDULES` | ECS lint driver | Comma-separated names of the project schedules that the lints check as tick schedules, next to the schedules of the Bevy main loop. `.cargo/config.toml` sets it to `TickDimensions,OutboundFlush`. |
-| `MCRS_LINT_DEBUG` | ECS lint driver | When it is set, the driver writes a note at each configuration that its model does not resolve. Such a configuration gets no rule. |
 | `MCRS_BIN` | [`mob-bench/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/mob-bench/run.sh) | Path to the `mcrs` binary. The bench sets the server variables itself. |
 | `MCRS_VANILLA_SERVER` | [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh) | Address of a vanilla server that the script gives to the `mcrs` join test. |
 | `MCRS_DRAW_ONLY`, `MCRS_GPU_HOT`, `MCRS_SPLIT_DRAW` | `stress_field` example of entity render | Draw only `full_rigs` or `impostors`, GPU hold workgroups (default 16384), and split the draw in two passes. |

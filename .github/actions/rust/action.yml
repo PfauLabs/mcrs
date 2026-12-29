@@ -23,27 +23,21 @@ runs:
     - name: install the pinned toolchain
       if: runner.environment == 'github-hosted'
       shell: bash
-      run: |
-        rustup toolchain install --profile minimal
-        (cd lints && rustup toolchain install --profile minimal)
+      run: rustup toolchain install --profile minimal
 
     - name: check the toolchain of the runner image
       if: runner.environment == 'self-hosted'
       shell: bash
       run: |
-        for dir in . lints; do
-          (cd "$dir" && rustup show active-toolchain) || {
-            echo "::error::the runner image lacks the toolchain of $dir/rust-toolchain.toml; rebuild the image"
-            exit 1
-          }
-        done
+        rustup show active-toolchain || {
+          echo "::error::the runner image lacks the toolchain of rust-toolchain.toml; rebuild the image"
+          exit 1
+        }
         echo "disk free: $(df -h --output=avail "${CARGO_TARGET_DIR:-.}" | tail -1)"
 
     - name: restore the build cache
       if: runner.environment == 'github-hosted'
       uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
-      env:
-        CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: ''
       with:
         cache-on-failure: true
         shared-key: ${{ inputs.cache-key }}

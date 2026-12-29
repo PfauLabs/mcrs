@@ -194,7 +194,6 @@ fn open_pause_screen(
     grab(&mut cursor, CursorGrab::Free);
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn focus_or_options_changed(
     mut focused: MessageReader<WindowFocused>,
     options: Option<Res<ClientOptions>>,

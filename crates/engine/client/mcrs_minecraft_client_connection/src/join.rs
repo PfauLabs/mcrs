@@ -150,14 +150,6 @@ pub(crate) fn start_joins(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the allocations happen only when a join completes or fails"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 pub(crate) fn collect_joins(
     mut pending: Populated<(Entity, &mut PendingJoin)>,
     play: Option<Res<ClientPlayTable>>,

@@ -90,7 +90,6 @@ impl Plugin for DebugChordPlugin {
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn keyboard_changed(
     mut keys: MessageReader<KeyboardInput>,
     mut lost: MessageReader<KeyboardFocusLost>,

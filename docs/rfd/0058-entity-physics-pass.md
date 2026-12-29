@@ -752,6 +752,8 @@ the attribute values are not in it. A `refactor` commit leaves each golden as it
 
 ### The owner check
 
+Superseded: the lint driver of the repository was removed, and no automatic check holds this rule.
+
 The lint `component-owner` of `mcrs_lint` holds the owner rule. It reads each system through the
 compiler, because a type alias or a derived system parameter hides an access from a text scan.
 
