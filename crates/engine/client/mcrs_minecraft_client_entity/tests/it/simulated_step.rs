@@ -373,6 +373,28 @@ fn an_item_in_a_column_that_is_not_loaded_does_not_tick() {
     );
 }
 
+#[test]
+fn only_a_player_ticks_and_interpolates_in_a_column_that_is_not_loaded() {
+    let start = DVec3::new(24.5, SPAWN_Y, 8.5);
+    let end = start + 3.0 * DVec3::X;
+    for (kind, age, snaps) in [(EntityType::Player, 1, false), (EntityType::Pig, 0, true)] {
+        let mut client = client_over_a_floor();
+        client.receive(add_entity(1, kind, start, 0.0, 0.0));
+        client.receive(ClientboundEntityPositionSync {
+            entity_id: VarInt(1),
+            position: PositionPath::Linear(end),
+            look: Look::default(),
+            head_yaw: 0.0,
+            on_ground: false,
+        });
+        client.tick();
+        let (seen_age, position) = client.inputs(1, |inputs| {
+            (inputs.age.get(), inputs.motion.current.position)
+        });
+        assert_eq!((seen_age, position.x >= end.x), (age, snaps), "{kind:?}");
+    }
+}
+
 fn an_item_moves_into_a_column_that_is_not_loaded_as_into_air() {
     const CONTROL: i32 = 3;
     let velocity = DVec3::new(0.25, 0.1, 0.0);

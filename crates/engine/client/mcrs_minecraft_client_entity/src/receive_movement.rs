@@ -162,7 +162,9 @@ fn on_position_sync(
         pitch: packet.look.pitch,
     };
     let current = moved.current().position;
-    if !in_ticking_area(columns.as_deref(), current) || snaps(current, end) {
+    let ticks_here =
+        *moved.kind == EntityType::Player || in_ticking_area(columns.as_deref(), current);
+    if !ticks_here || snaps(current, end) {
         moved.snap(Placement::new(end, rotation.yaw, rotation.pitch), end);
     } else {
         moved.update(Some(path), Some(rotation));

@@ -107,13 +107,8 @@ impl<A: TickingArea> Step<'_, A> {
         } else {
             TickRun::Stopped
         });
-        let loaded = in_ticking_area(self.area, item.motion.current.position);
-        let ran = ticks
-            && match carrier {
-                Carrier::None => loaded,
-                Carrier::Seat(..) => is_player || loaded,
-                Carrier::Idle => false,
-            };
+        let loaded = is_player || in_ticking_area(self.area, item.motion.current.position);
+        let ran = ticks && loaded && !matches!(carrier, Carrier::Idle);
         let next = if ran {
             let form = EntityForm::from(item.form);
             let mut living = item.living;
