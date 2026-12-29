@@ -1,15 +1,14 @@
 use mcrs_minecraft_entity::is_ageable;
-use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, Tame};
+use mcrs_minecraft_entity_kind::{LivingKind, Tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{KindData, NameText, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, SnifferState};
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    AGE_LOCKED, ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY,
-    CUSTOM_NAME, DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH,
-    LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE, SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS,
-    TICKS_FROZEN,
+    ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY, CUSTOM_NAME,
+    DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH, LIVING_FLAGS,
+    NAME_VISIBLE, POSE, SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS, TICKS_FROZEN,
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::{RawText, TextContent};
@@ -42,9 +41,7 @@ fn mark_interaction_size(synced: &mut SyncedData, kind: EntityType, index: u8) {
 
 fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<'_>) {
     let living = LivingKind::of(kind).is_some();
-    let ageable = is_ageable(kind);
     let tame = Tame::of(kind).is_some();
-    let mob = HeadLimits::of(kind).is_some();
     match (entry.index, &entry.value) {
         (SHARED_FLAGS, MetaDataValue::Byte(flags)) => synced.shared_flags = *flags as u8,
         (CUSTOM_NAME, MetaDataValue::OptionalText(raw)) => {
@@ -61,11 +58,9 @@ fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<
         (SLEEPING_POSITION, MetaDataValue::OptionalBlockPos(at)) if living => {
             synced.sleeping_position = *at;
         }
-        (MOB_FLAGS, MetaDataValue::Byte(flags)) if mob => synced.mob_flags = *flags as u8,
         (index, MetaDataValue::Boolean(baby)) if baby_index(kind) == Some(index) => {
             synced.baby = *baby;
         }
-        (AGE_LOCKED, MetaDataValue::Boolean(locked)) if ageable => synced.age_locked = *locked,
         (TAME_FLAGS, MetaDataValue::Byte(flags)) if tame => synced.tame_flags = *flags as u8,
         (_, MetaDataValue::PigVariant(id)) => synced.variant = Some(VariantId::Pig(*id)),
         (_, MetaDataValue::FrogVariant(id)) => synced.variant = Some(VariantId::Frog(*id)),
