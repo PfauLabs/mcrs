@@ -20,7 +20,7 @@ mcrs_minecraft_client_widget.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_health.workspace = true
-mcrs_minecraft_entity_visual.workspace = true
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_gui_layout.workspace = true

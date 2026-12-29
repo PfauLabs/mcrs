@@ -7,8 +7,8 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, SnifferState};
 use mcrs_minecraft_protocol_field::entity_data_index::{
     ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY, CUSTOM_NAME,
-    DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH, LIVING_FLAGS,
-    NAME_VISIBLE, POSE, SHARED_FLAGS, SLEEPING_POSITION,
+    DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH, NAME_VISIBLE, POSE,
+    SHARED_FLAGS,
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::{RawText, TextContent};
@@ -49,13 +49,7 @@ fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<
         }
         (NAME_VISIBLE, MetaDataValue::Boolean(visible)) => synced.name_visible = *visible,
         (POSE, MetaDataValue::Pose(pose)) => synced.pose = *pose,
-        (LIVING_FLAGS, MetaDataValue::Byte(flags)) if living => {
-            synced.living_flags = *flags as u8;
-        }
         (HEALTH, MetaDataValue::Float(health)) if living => synced.health = *health,
-        (SLEEPING_POSITION, MetaDataValue::OptionalBlockPos(at)) if living => {
-            synced.sleeping_position = *at;
-        }
         (index, MetaDataValue::Boolean(baby)) if baby_index(kind) == Some(index) => {
             synced.baby = *baby;
         }

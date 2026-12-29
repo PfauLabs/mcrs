@@ -7,6 +7,7 @@ use mcrs_minecraft_engine_entity::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
+use mcrs_minecraft_entity_value::{SleepingPosition, SpinAttacking};
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::OrientationState;
@@ -43,6 +44,7 @@ pub(crate) fn walk(
             &mut Sprint,
             Option<&PlayerGameMode>,
             &SyncedData,
+            (Option<&SleepingPosition>, Option<&SpinAttacking>),
             Option<&Health>,
             Option<&MoveRules>,
         ),
@@ -50,8 +52,17 @@ pub(crate) fn walk(
     >,
     connection: Option<Single<PlayConnection, With<JoinedGame>>>,
 ) {
-    let (mut motion, mut transform, mut velocity, mut sprint, game_mode, synced, health, rules) =
-        player.into_inner();
+    let (
+        mut motion,
+        mut transform,
+        mut velocity,
+        mut sprint,
+        game_mode,
+        synced,
+        (sleeping, spinning),
+        health,
+        rules,
+    ) = player.into_inner();
     let tables = tables.tables();
     let world = ClientBlocks::new(&*columns, tables);
     let player_input = PlayerInput {
@@ -59,9 +70,9 @@ pub(crate) fn walk(
         rotation: OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch()),
         facts: PlayerFacts {
             spectator: game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator),
-            sleeping: synced.sleeping_position.is_some(),
+            sleeping: sleeping.is_some_and(|position| position.0.is_some()),
             fall_flying: synced.is_fall_flying(),
-            spin_attack: synced.is_spin_attacking(),
+            spin_attack: spinning.is_some_and(|spinning| spinning.0),
             ..PlayerFacts::default()
         },
         push: DVec3::ZERO,
