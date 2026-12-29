@@ -58,6 +58,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.EntityDimensions;
@@ -81,7 +82,9 @@ public final class EntityModelOracle {
             switch (args[1]) {
                 case "models" -> write(out.resolve("entity_models.json"), header("models"), "layers", models());
                 case "poses" -> write(out.resolve("entity_poses.json"), header("poses"), "cases", poses());
-                case "types" -> write(out.resolve("entity_types.json"), header("types"), "types", types());
+                case "types" -> CodecGoldens.withSession(session ->
+                    write(out.resolve("entity_types.json"), header("types"), "types", types(session.access()))
+                );
                 case "block_entities" -> write(out.resolve("block_entity_poses.json"), header("block_entities"), "cases", blockEntities());
                 case "sign_text" -> write(out.resolve("sign_text.json"), header("sign_text"), "cases", SignTextOracle.rows());
                 default -> throw new IllegalArgumentException("unknown mode " + args[1]);
@@ -112,9 +115,15 @@ public final class EntityModelOracle {
                     + "normal in model space; internal_direction names the face in the internal space (+Y up, +X the right side of the entity, -Z the front)"
             );
             case "types" -> {
-                units.addProperty("size", "blocks; width, height and eye_height of the standing adult; a baby scales them by its age scale");
+                units.addProperty("size", "blocks; width, height and eye_height of the standing adult");
                 units.addProperty("update_interval", "ticks between two position updates of the server");
                 units.addProperty("allowed_in_peaceful", "true when the game lets an entity of the type exist in a peaceful world");
+                units.addProperty("summonable", "true when the game lets a command summon an entity of the type");
+                units.addProperty(
+                    "baby",
+                    "present when an entity of the type can be a baby (an armour stand: small); width, height and eye_height in blocks "
+                        + "of the standing baby at scale 1, and its age_scale"
+                );
                 units.addProperty("data", "entity data entries in index order; wire_type is the type id of the entity data codec");
             }
             case "block_entities" -> {
@@ -251,7 +260,8 @@ public final class EntityModelOracle {
         return cube;
     }
 
-    private static List<JsonObject> types() throws ReflectiveOperationException {
+    private static List<JsonObject> types(final RegistryAccess access) throws ReflectiveOperationException {
+        BabyProbe probe = BabyProbe.allocate(access);
         Map<EntityType<?>, Class<?>> classes = typeClasses();
         List<JsonObject> rows = new ArrayList<>();
         List<EntityType<?>> types = new ArrayList<>(BuiltInRegistries.ENTITY_TYPE.stream().toList());
@@ -270,6 +280,11 @@ public final class EntityModelOracle {
             Class<?> leaf = classes.get(type);
             if (leaf == null) {
                 throw new IllegalStateException("no class for " + BuiltInRegistries.ENTITY_TYPE.getKey(type));
+            }
+            row.addProperty("summonable", type.canSummon());
+            JsonObject baby = probe.baby(type, leaf);
+            if (baby != null) {
+                row.add("baby", baby);
             }
             row.add("data", data(leaf));
             rows.add(row);
