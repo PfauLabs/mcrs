@@ -616,7 +616,7 @@ mod tests {
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
-    use mcrs_minecraft_worldgen_fixtures::worldgen_dir;
+    use mcrs_minecraft_worldgen_fixtures::vanilla_file;
     use std::sync::Arc;
 
     use mcrs_minecraft_chunk::VoxelId;
@@ -905,10 +905,8 @@ mod tests {
         let BiomeSource::Beta { land_biomes, .. } = &source else {
             panic!("the helper builds a Beta source");
         };
-        let cave: CarverConfig = serde_json::from_slice(
-            &std::fs::read(worldgen_dir().join("carver/cave.json")).unwrap(),
-        )
-        .unwrap();
+        let cave: CarverConfig =
+            serde_json::from_slice(&vanilla_file("worldgen/carver/cave.json")).unwrap();
         let BiomeSource::Beta { lookup, .. } = &source else {
             panic!("the helper builds a Beta source");
         };

@@ -4965,6 +4965,7 @@ dependencies = [
  "mcrs_minecraft_volume",
  "mcrs_schedule_fixtures",
  "mcrs_voxel",
+ "mcrs_zip",
  "nv-flip",
  "objc2-foundation 0.3.2",
  "serde",
@@ -5364,10 +5365,11 @@ dependencies = [
 name = "mcrs_minecraft_client_jar"
 version = "0.6.0"
 dependencies = [
- "flate2",
  "js-sys",
  "mcrs_atomic_file",
+ "mcrs_minecraft_datapack",
  "mcrs_minecraft_lang",
+ "mcrs_zip",
  "serde",
  "serde_json",
  "sha1",
@@ -6372,8 +6374,10 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_resource",
+ "mcrs_zip",
  "serde",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -8072,6 +8076,7 @@ dependencies = [
  "mcrs_minecraft_assets",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_bridge",
  "mcrs_minecraft_engine_cells",
@@ -8783,7 +8788,6 @@ name = "mcrs_minecraft_gui_atlas"
 version = "0.6.0"
 dependencies = [
  "bevy",
- "mcrs_minecraft_client_jar",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_fixtures",
@@ -8793,6 +8797,7 @@ dependencies = [
  "mcrs_minecraft_resource_pack",
  "mcrs_minecraft_resource_set",
  "mcrs_minecraft_text",
+ "mcrs_zip",
  "serde",
  "serde_json",
  "wgpu-types",
@@ -10538,6 +10543,7 @@ dependencies = [
  "anyhow",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_client_jar",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
@@ -12336,6 +12342,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_pack",
  "mcrs_molang_vm",
+ "mcrs_zip",
  "png",
  "serde",
  "serde_json",
@@ -12908,6 +12915,7 @@ dependencies = [
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_reports",
  "mcrs_minecraft_resource",
+ "mcrs_zip",
  "serde",
  "serde_json",
  "sha2",
@@ -13844,6 +13852,7 @@ dependencies = [
  "mcrs_minecraft_assets",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_client_jar",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_engine_columns",
  "mcrs_minecraft_engine_dimension",
@@ -13914,6 +13923,7 @@ dependencies = [
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_support",
  "mcrs_minecraft_chunk",
+ "mcrs_minecraft_client_jar",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
  "mcrs_minecraft_command_context",
@@ -14115,6 +14125,7 @@ dependencies = [
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
+ "mcrs_minecraft_client_jar",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
@@ -14502,6 +14513,7 @@ dependencies = [
  "mcrs_minecraft_block_support",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",
+ "mcrs_minecraft_client_jar",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
@@ -14919,6 +14931,14 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
+]
+
+[[package]]
+name = "mcrs_zip"
+version = "0.6.0"
+dependencies = [
+ "flate2",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

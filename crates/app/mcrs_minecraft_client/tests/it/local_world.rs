@@ -51,9 +51,9 @@ pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut 
                     .join("assets")
                     .display()
                     .to_string(),
-                data_pack: mcrs_minecraft_client_jar::vanilla_dir()
+                data_pack: mcrs_minecraft_client_jar::installed_vanilla()
                     .expect("the vanilla data pack is installed")
-                    .to_owned(),
+                    .clone(),
                 ops_file: None,
                 username: "Player".to_owned(),
                 open_to_lan: false,

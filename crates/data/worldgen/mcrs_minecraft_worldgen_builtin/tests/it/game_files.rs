@@ -8,19 +8,17 @@ use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_worldgen_builtin as builtin;
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
-use mcrs_minecraft_worldgen_fixtures::{same_json, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::same_json;
 
 #[derive(Default)]
 struct Differences(Vec<String>);
 
 impl Differences {
     fn compare(&mut self, path: &str, same: impl FnOnce(&[u8]) -> bool) {
-        match std::fs::read(vanilla_dir().join(path)) {
+        match mcrs_minecraft_client_jar::vanilla_file(path) {
             Ok(shipped) if same(&shipped) => {}
             Ok(_) => self.0.push(format!("{path} differs from the game's file")),
-            Err(error) => self
-                .0
-                .push(format!("{path}: the game ships no file: {error}")),
+            Err(error) => self.0.push(format!("the game ships no file: {error}")),
         }
     }
 

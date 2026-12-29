@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_client_jar::installed_vanilla;
 use mcrs_minecraft_datapack::{Level, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
@@ -27,7 +28,7 @@ use mcrs_minecraft_resource::{Registered, ResourceLocationBuf, TagKeyBuf, rl};
 use mcrs_minecraft_resource_id::{Id, TagId};
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
-use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
+use mcrs_minecraft_worldgen_fixtures::vanilla_file;
 
 use crate::common::{WithFiles, assets, datapack_report, loaded_names, read_named, write_named};
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -130,9 +131,10 @@ fn every_registry_of_the_reports_is_loaded() {
             "{registry} is not loaded"
         );
     }
+    let vanilla = installed_vanilla().unwrap();
     for (registry, flags) in &report.registries {
-        let directory = vanilla_dir().join(registry.trim_start_matches("minecraft:"));
-        if directory.is_dir() {
+        let directory = registry.trim_start_matches("minecraft:");
+        if vanilla.list(directory).is_ok() {
             assert!(
                 flags.elements,
                 "{registry} has files in the vanilla data pack and no elements"
@@ -986,10 +988,8 @@ fn a_time_marker_defined_twice_for_one_clock_fails_the_load() {
 fn overworld_dimension_type_with(
     changes: &[(&str, Option<&str>)],
 ) -> Result<DimensionTypeFile, String> {
-    let mut file: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(vanilla_dir().join("dimension_type/overworld.json")).unwrap(),
-    )
-    .unwrap();
+    let mut file: serde_json::Value =
+        serde_json::from_slice(&vanilla_file("dimension_type/overworld.json")).unwrap();
     for (field, value) in changes {
         match value {
             Some(json) => file[*field] = serde_json::from_str(json).unwrap(),
@@ -1189,10 +1189,8 @@ fn preset_with(overworld: &str) -> String {
 }
 
 fn refused_files() -> Vec<Refused> {
-    let inline: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(vanilla_dir().join("dimension_type/overworld.json")).unwrap(),
-    )
-    .unwrap();
+    let inline: serde_json::Value =
+        serde_json::from_slice(&vanilla_file("dimension_type/overworld.json")).unwrap();
     let preset = |name: &'static str, registry: &'static str, overworld: &str| Refused {
         registry: "worldgen/world_preset",
         name,

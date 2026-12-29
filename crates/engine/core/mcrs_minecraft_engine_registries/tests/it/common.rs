@@ -4,7 +4,7 @@ use bevy_state::app::StatesPlugin;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_assets::packs::{PackLayering, PackRoots};
-use mcrs_minecraft_client_jar::vanilla_dir;
+use mcrs_minecraft_client_jar::installed_vanilla;
 use mcrs_minecraft_engine_registries::RegistryLoadPlugin;
 use mcrs_minecraft_registry_fixtures::assets;
 use mcrs_minecraft_registry_load::RegistryAdditions;
@@ -12,9 +12,9 @@ use mcrs_minecraft_registry_load::RegistryAdditions;
 pub fn pack_roots() -> PackRoots {
     PackRoots {
         assets: assets().unwrap().to_string_lossy().into_owned(),
-        vanilla: vanilla_dir()
+        vanilla: installed_vanilla()
             .expect("the vanilla data pack is installed")
-            .to_owned(),
+            .clone(),
     }
 }
 

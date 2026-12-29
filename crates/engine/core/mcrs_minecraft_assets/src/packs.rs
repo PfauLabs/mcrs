@@ -1,4 +1,5 @@
 use crate::asset::read_whole;
+use crate::zip_pack_reader::ZipPackReader;
 use bevy_app::App;
 use bevy_asset::AssetApp;
 use bevy_asset::io::{
@@ -7,8 +8,8 @@ use bevy_asset::io::{
 };
 use bevy_ecs::resource::Resource;
 use bevy_tasks::futures_lite::StreamExt;
-use mcrs_minecraft_datapack::{PACKS_ROOT, VANILLA_ROOT, below_vanilla_root};
-use std::path::{Path, PathBuf};
+use mcrs_minecraft_datapack::{PACKS_ROOT, PackStorage, VANILLA_ROOT, below_vanilla_root};
+use std::path::Path;
 use std::sync::OnceLock;
 
 pub async fn pack_names(reader: &dyn ErasedAssetReader) -> Vec<String> {
@@ -44,10 +45,10 @@ async fn is_local_pack(reader: &dyn ErasedAssetReader, pack: &Path) -> bool {
         && !is_directory(reader, &pack.join("data")).await
 }
 
-#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+#[derive(Resource, Clone, Debug)]
 pub struct PackRoots {
     pub assets: String,
-    pub vanilla: PathBuf,
+    pub vanilla: PackStorage,
 }
 
 pub struct VanillaRoot {
@@ -108,7 +109,14 @@ pub fn pack_files_reader(
 ) -> impl FnMut() -> Box<dyn ErasedAssetReader> + Send + Sync + use<> {
     let mut assets = AssetSource::get_default_reader(roots.assets.clone());
     let vanilla = roots.vanilla.clone();
-    move || Box::new(VanillaRoot::new(assets(), directory_reader(&vanilla)))
+    move || Box::new(VanillaRoot::new(assets(), vanilla_reader(&vanilla)))
+}
+
+fn vanilla_reader(pack: &PackStorage) -> Box<dyn ErasedAssetReader> {
+    match pack {
+        PackStorage::Directory(path) => directory_reader(path),
+        PackStorage::Zip(pack) => Box::new(ZipPackReader(pack.clone())),
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]

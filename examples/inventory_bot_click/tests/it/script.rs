@@ -14,6 +14,7 @@ use mcrs_minecraft_client_local_server::test_support::open;
 use mcrs_minecraft_client_local_server::test_support::player_slot;
 use mcrs_minecraft_client_local_server::test_support::round_trip;
 use mcrs_minecraft_client_local_server::test_support::update_until;
+use mcrs_minecraft_datapack::PackStorage;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_bot_click::ClickScript;
@@ -26,7 +27,6 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::WorldSettings;
-use std::path::Path;
 const FIRST_HOTBAR_ENTRY: u16 = 36;
 const ENTRIES: std::ops::RangeInclusive<u16> = 9..=45;
 const STONE: &str = "minecraft:stone";
@@ -38,8 +38,8 @@ mod exhaustive {
     fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
         let folder = std::env::temp_dir().join(format!("mcrs-bot-click-{}", std::process::id()));
         std::fs::remove_dir_all(&folder).ok();
-        let vanilla =
-            mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed");
+        let vanilla = mcrs_minecraft_client_jar::installed_vanilla()
+            .expect("the vanilla data pack is installed");
         let assets = std::fs::canonicalize("../..")
             .unwrap()
             .join("assets")
@@ -91,19 +91,19 @@ mod exhaustive {
     }
 }
 
-fn bot(vanilla: &Path, assets: &str) -> App {
+fn bot(vanilla: &PackStorage, assets: &str) -> App {
     let mut app = App::new();
     app.add_plugins((
         HeadlessClientPlugin {
             packs: PackRoots {
                 assets: assets.to_owned(),
-                vanilla: vanilla.to_owned(),
+                vanilla: vanilla.clone(),
             },
         },
         ClickScriptPlugin,
         LocalServerPlugin {
             asset_path: assets.to_owned(),
-            data_pack: vanilla.to_owned(),
+            data_pack: vanilla.clone(),
             ops_file: None,
             username: "Bot".to_owned(),
             open_to_lan: false,

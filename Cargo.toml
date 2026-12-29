@@ -478,6 +478,7 @@ mcrs_minecraft_render_panorama = { path = "crates/render/gui/mcrs_minecraft_rend
 mcrs_minecraft_render_fixtures = { path = "tools/fixtures/mcrs_minecraft_render_fixtures" }
 mcrs_minecraft_light_render = { path = "crates/render/shader/mcrs_minecraft_light_render" }
 mcrs_minecraft_render_probe = { path = "crates/render/world/mcrs_minecraft_render_probe" }
+mcrs_zip = { path = "crates/wire/mcrs_zip" }
 mcrs_minecraft_client_jar = { path = "crates/data/registry/mcrs_minecraft_client_jar" }
 mcrs_minecraft_worldgen = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen", default-features = false }
 mcrs_minecraft_worldgen_fixtures = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_fixtures" }
@@ -999,5 +1000,9 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_protocol_translation_rules"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_zip"]
 opt-level = 3
 codegen-backend = "llvm"

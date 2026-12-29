@@ -32,10 +32,10 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
                     .display()
                     .to_string(),
             ),
-            data_pack: DataPack::Directory(
-                mcrs_minecraft_client_jar::vanilla_dir()
+            data_pack: DataPack::Pack(
+                mcrs_minecraft_client_jar::installed_vanilla()
                     .expect("the vanilla data pack is installed")
-                    .to_owned(),
+                    .clone(),
             ),
             ..Default::default()
         },

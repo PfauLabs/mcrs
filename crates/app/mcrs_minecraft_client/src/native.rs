@@ -19,7 +19,7 @@ use bevy::window::{
 use bevy::winit::WinitPlugin;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
-use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_datapack::{DirectoryPacks, PackStorage};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_inventory_menu::Menus;
@@ -116,12 +116,11 @@ pub fn run() -> AppExit {
     let windowless = scene.is_some() || offscreen.is_some();
     let view_distance = knobs.view_distance();
     let assets = AssetPlugin::default().file_path;
-    let data_pack = match mcrs_minecraft_client_jar::vanilla_data(
+    let data_pack = match mcrs_minecraft_client_jar::vanilla_pack(
         &mcrs_minecraft_client_jar::ClientJar::InstalledOrDownloaded,
-        None,
         &mcrs_minecraft_client_jar::Progress::default(),
     ) {
-        Ok(dir) => dir,
+        Ok(pack) => pack,
         Err(error) => {
             eprintln!("error: the vanilla data pack: {error}");
             return AppExit::error();
@@ -408,7 +407,7 @@ fn run_headless(
     knobs: &Knobs,
     control: Option<String>,
     assets: String,
-    data_pack: PathBuf,
+    data_pack: PackStorage,
 ) -> AppExit {
     let Some(server) = server_address(knobs) else {
         eprintln!("--headless needs MCRS_SERVER=<host>:<port>");

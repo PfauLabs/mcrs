@@ -620,16 +620,16 @@ mod tests {
     }
 
     fn tables() -> VariantTables {
-        let dir = mcrs_minecraft_worldgen_fixtures::vanilla_dir().join("cat_variant");
+        use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
+
         let cats: Vec<(ResourceLocationBuf, Vec<SpawnSelector<Named>>)> =
-            mcrs_minecraft_worldgen_fixtures::json_files(&dir)
+            vanilla_files("cat_variant", ".json")
                 .into_iter()
                 .map(|path| {
-                    let name = path.file_stem().unwrap().to_str().unwrap().to_owned();
-                    let variant: Variant =
-                        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+                    let name = std::path::Path::new(&path).file_stem().unwrap();
+                    let variant: Variant = serde_json::from_slice(&vanilla_file(&path)).unwrap();
                     (
-                        ResourceLocationBuf::minecraft(&name).unwrap(),
+                        ResourceLocationBuf::minecraft(name.to_str().unwrap()).unwrap(),
                         variant.spawn_conditions,
                     )
                 })

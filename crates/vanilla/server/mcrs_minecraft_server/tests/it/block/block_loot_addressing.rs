@@ -54,14 +54,12 @@ mod exhaustive {
             let table = blocks
                 .loot_table(mcrs_minecraft_block::definition::LootId(index as u16))
                 .unwrap();
-            let root = match table.namespace() {
-                VANILLA_ROOT => mcrs_minecraft_client_jar::vanilla_dir()
-                    .expect("the vanilla data pack is installed")
-                    .to_owned(),
-                namespace => assets.join(namespace),
+            let path = format!("loot_table/{}.json", table.path());
+            let held = match table.namespace() {
+                VANILLA_ROOT => mcrs_minecraft_client_jar::vanilla_file(&path).is_ok(),
+                namespace => assets.join(namespace).join(path).exists(),
             };
-            let path = root.join(format!("loot_table/{}.json", table.path()));
-            if !path.exists() {
+            if !held {
                 missing.push(table.as_str().to_owned());
             }
         }

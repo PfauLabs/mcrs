@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_client_jar::vanilla_dir;
+use mcrs_minecraft_client_jar::installed_vanilla;
 use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::Diagnostics;
@@ -34,9 +34,9 @@ pub fn assert_no_mismatches(what: &str, mismatches: Vec<String>) {
 pub fn directory_packs() -> DirectoryPacks {
     DirectoryPacks::new(
         assets().unwrap(),
-        vanilla_dir()
+        installed_vanilla()
             .expect("the vanilla data pack is installed")
-            .to_owned(),
+            .clone(),
     )
 }
 

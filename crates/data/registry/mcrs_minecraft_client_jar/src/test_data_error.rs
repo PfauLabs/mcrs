@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum TestDataError {
@@ -11,6 +9,6 @@ pub enum TestDataError {
     Registry { registry: String, message: String },
     #[error("the data pack ships no {0} files")]
     Empty(String),
-    #[error("{path:?}: {message}")]
-    File { path: PathBuf, message: String },
+    #[error("{path}: {message}")]
+    File { path: String, message: String },
 }

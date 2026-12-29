@@ -7,7 +7,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::ColumnPos;
 
 pub const USAGE: &str = "usage: mcrs_minecraft_worldgen_preview \
-    --assets <dir> --vanilla <dir> [--pack <dir>]... --seed <n> [--dimension <id>] \
+    --assets <dir> [--pack <dir>]... --seed <n> [--dimension <id>] \
     --from <chunk x>,<chunk z> --to <chunk x>,<chunk z> [--out <dir> [--slice x=<n>|z=<n>]...] \
     [--world <dir>] [--climate <file> [--climate-step <blocks>]]\n\
     at least one of --out, --world and --climate";
@@ -20,7 +20,6 @@ pub enum Slice {
 
 pub struct Arguments {
     pub assets: PathBuf,
-    pub vanilla: PathBuf,
     pub packs: Vec<PathBuf>,
     pub seed: u64,
     pub dimension: ResourceLocationBuf,
@@ -36,7 +35,6 @@ pub struct Arguments {
 impl Arguments {
     pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> anyhow::Result<Self> {
         let mut assets = None;
-        let mut vanilla = None;
         let mut packs = Vec::new();
         let mut seed = None;
         let mut dimension = None;
@@ -56,7 +54,6 @@ impl Arguments {
             let text = || value.to_string_lossy().into_owned();
             match flag.as_str() {
                 "--assets" => assets = Some(PathBuf::from(&value)),
-                "--vanilla" => vanilla = Some(PathBuf::from(&value)),
                 "--pack" => packs.push(PathBuf::from(&value)),
                 "--seed" => seed = Some(parse_seed(&text())?),
                 "--dimension" => dimension = Some(ResourceLocationBuf::read(&text())?),
@@ -80,7 +77,6 @@ impl Arguments {
         let to: ColumnPos = to.context(USAGE)?;
         Ok(Self {
             assets: assets.context(USAGE)?,
-            vanilla: vanilla.context(USAGE)?,
             packs,
             seed: seed.context(USAGE)?,
             dimension: dimension.unwrap_or_else(|| OVERWORLD.location().into()),

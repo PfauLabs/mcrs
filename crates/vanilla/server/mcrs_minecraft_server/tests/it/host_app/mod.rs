@@ -83,9 +83,9 @@ pub fn add_assets(app: &mut App) {
             .join("assets")
             .display()
             .to_string(),
-        vanilla: mcrs_minecraft_client_jar::vanilla_dir()
+        vanilla: mcrs_minecraft_client_jar::installed_vanilla()
             .expect("the vanilla data pack is installed")
-            .to_owned(),
+            .clone(),
     };
     mcrs_minecraft_assets::packs::register_pack_sources(
         app,

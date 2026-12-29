@@ -6,6 +6,7 @@ use mcrs_minecraft_creative_report::ReportError as CreativeReportError;
 use mcrs_minecraft_fixtures::FixtureError;
 use mcrs_minecraft_reports::ReportError;
 use mcrs_minecraft_resource::InvalidResourceLocation;
+use mcrs_zip::ZipError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
@@ -23,6 +24,8 @@ pub enum UpdateError {
     Invalid(String),
     #[error("{0}")]
     Jar(#[from] JarError),
+    #[error("{0}")]
+    Zip(#[from] ZipError),
     #[error("{0}")]
     Report(#[from] ReportError),
     #[error("{0}")]
