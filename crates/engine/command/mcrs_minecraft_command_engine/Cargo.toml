@@ -40,6 +40,7 @@ tracing.workspace = true
 rustc-hash.workspace = true
 bytes.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_player.workspace = true

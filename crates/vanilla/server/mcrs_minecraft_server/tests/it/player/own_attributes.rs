@@ -10,7 +10,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::WorldSave;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_shared::{
@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::uuid::Uuid;

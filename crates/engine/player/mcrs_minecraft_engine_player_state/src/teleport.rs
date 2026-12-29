@@ -1,7 +1,7 @@
 use bevy_ecs::component::Component;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_player_motion_state::{DimensionChange, Teleport, teleported};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;

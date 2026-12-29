@@ -43,7 +43,7 @@ use mcrs_minecraft_engine_dimension::{
     DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
 };
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
-use mcrs_minecraft_engine_entity::{Player, Rotation};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
@@ -62,6 +62,7 @@ use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_motion_state::Rotation;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;

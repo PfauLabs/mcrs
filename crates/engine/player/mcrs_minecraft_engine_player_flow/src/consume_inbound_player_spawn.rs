@@ -15,7 +15,6 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InDimension};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::{
     LevelState, SentAbilities, TeleportSync, level_info_packets, player_network_id,
@@ -28,6 +27,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundPlayerAbilities,

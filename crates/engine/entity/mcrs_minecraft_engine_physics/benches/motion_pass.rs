@@ -1,7 +1,7 @@
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::Velocity;
 use std::ops::ControlFlow;
 use std::time::Duration;
 use std::time::Instant;

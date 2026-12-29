@@ -7,7 +7,6 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::block_target::Target;
 use mcrs_minecraft_client_world::frame_target::{FrameTarget, FrameTargetSystems};
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -17,6 +16,7 @@ use mcrs_minecraft_entity_value::ShownHealth;
 use mcrs_minecraft_entity_visual::Living;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::DebugOverlay;

@@ -5,10 +5,10 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
 use mcrs_minecraft_client_session_fixtures::{FLOOR_TOP, OWN_PLAYER, TestSession, login, receive};
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -183,8 +183,8 @@ mod wire {
     use mcrs_minecraft_client_player::{LastSentMovement, LocalPlayerAvatar, PreviousPosition};
     use mcrs_minecraft_client_session_fixtures::{Joined, joined, take_column};
     use mcrs_minecraft_core::{Look, RelativeFlags};
-    use mcrs_minecraft_engine_entity::Rotation;
     use mcrs_minecraft_entity_visual::Living;
+    use mcrs_minecraft_motion_state::Rotation;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::{

@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_edge::MuxerPlacement;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};

@@ -59,7 +59,7 @@ mcrs_minecraft_gui_slots.workspace = true
 mcrs_minecraft_gui_menu.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "bevy_window",

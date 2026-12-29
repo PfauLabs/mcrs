@@ -1,7 +1,6 @@
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::Rest;
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -9,6 +8,7 @@ use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::Velocity;
 
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;

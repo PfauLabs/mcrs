@@ -163,6 +163,8 @@ What each crate is:
   dependencies are `bevy_ecs`, `bevy_derive`, `bevy_math`, `core`, `dimension_key`, `resource`.
   Determination 24 of RFD 14 allows this small crate: 26 production crates hold it without
   the remainder.
+  **Superseded in part**: `Transform`, `Rotation`, `Velocity`, `FallDistance` and `BodyRotation`
+  live in `motion_state`, so that a rules crate reads them without the engine.
 - **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
 - **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
   components, the list of dimensions, the seed, the game rules, the entity ids and births, and

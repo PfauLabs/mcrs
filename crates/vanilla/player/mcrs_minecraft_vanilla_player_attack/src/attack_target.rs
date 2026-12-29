@@ -5,7 +5,6 @@ use bevy_ecs::{
 };
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_damage::HitTarget;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{Contacts, entity_bounds};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_query::NearbyEntities;
@@ -16,6 +15,7 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::Transform;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TargetClass {

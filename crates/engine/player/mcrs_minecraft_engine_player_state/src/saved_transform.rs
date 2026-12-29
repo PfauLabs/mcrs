@@ -1,6 +1,6 @@
 use alloc::string::String;
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_shared::PersistedForm;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Serialize, Deserialize)]

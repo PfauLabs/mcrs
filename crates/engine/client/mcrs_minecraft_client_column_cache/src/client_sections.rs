@@ -100,8 +100,8 @@ mod tests {
     use crate::column_store::ColumnStore;
     use bevy::ecs::prelude::World;
     use mcrs_minecraft_client_column::Column;
-    use mcrs_minecraft_engine_entity::Transform;
     use mcrs_minecraft_engine_section::{ColumnSections, InSection, SectionLookup};
+    use mcrs_minecraft_motion_state::Transform;
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::ColumnPos;
 

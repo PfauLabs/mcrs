@@ -13,7 +13,6 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::block_or_void;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_section::WorldView;
@@ -32,6 +31,7 @@ use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::{Age, OnGround};
+use mcrs_minecraft_motion_state::{Transform, Velocity};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 

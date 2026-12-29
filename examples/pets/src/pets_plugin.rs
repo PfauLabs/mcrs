@@ -12,7 +12,7 @@ use bevy_ecs::schedule::common_conditions::{any_with_component, on_message, run_
 use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob::{AttackTarget, MobExtras, MobSpawnRequest, MobSpawned, SpawnSetup};
 use mcrs_minecraft_engine_mob_ai::{
     MindCommandsExt, MobAiPlugin, MobGoalAppExt, MobTargets, TargetAlert,
@@ -24,6 +24,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{GoalKey, GoalList, GoalSpec, MobGoals};
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{ControlFlags, OrderId, PathOrder, PathTarget, Progress};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_vanilla_mob_goals::STROLL;
 
 use crate::unafraid_mind::UnafraidMind;

@@ -49,7 +49,7 @@ mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 tracing.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_section.workspace = true

@@ -1,6 +1,6 @@
 use bevy_ecs::system::RunSystemOnce;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_entity::Velocity;
+use mcrs_minecraft_motion_state::Velocity;
 use std::sync::LazyLock;
 
 use bevy_app::App;

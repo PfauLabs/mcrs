@@ -3,9 +3,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_kind::kind;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-
-use crate::physics::Transform;
 
 #[derive(Component, Default)]
 #[require(kind::Player)]

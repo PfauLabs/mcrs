@@ -26,7 +26,6 @@ use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_health::InitialHealth;
@@ -35,6 +34,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_resource_id::Id;
 
 pub(crate) const ANY_DAMAGE: Id<DamageType> = Id::checked(0, 64).expect("an id");

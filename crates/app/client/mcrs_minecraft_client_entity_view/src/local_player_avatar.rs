@@ -3,7 +3,7 @@ use mcrs_minecraft_client_player::{
     LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition,
 };
 use mcrs_minecraft_client_session::{InSession, LocalPlayer, LocalPlayerSpawned};
-use mcrs_minecraft_engine_entity::{Riding, Transform as PhysicsTransform};
+use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_visual::{
     CameraEntity, CameraMode, HostOf, HostTick, host_living_entity,
 };
@@ -16,6 +16,7 @@ use mcrs_minecraft_entity_visual::{
     ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, TickRun,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;

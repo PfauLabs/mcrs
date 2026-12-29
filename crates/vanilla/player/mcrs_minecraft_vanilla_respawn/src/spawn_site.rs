@@ -10,12 +10,12 @@ use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionLabel, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SolidHeightmap, SurfaceHeightmap};
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::spawn_blocks::{SpawnBlocks, SpawnColumnHeights, lower_face_centre};

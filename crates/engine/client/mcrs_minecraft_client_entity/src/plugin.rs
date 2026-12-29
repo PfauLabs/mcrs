@@ -9,7 +9,6 @@ use mcrs_minecraft_client_session::{
 };
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_engine_entity::Riding;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{Contacts, ViewerMotionPlugin, wake_near_changed_blocks};
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
@@ -17,6 +16,7 @@ use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEditPlugin};
 use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_server_ticking::WorldTicks;
 
 use crate::fuse::burn_fuses;

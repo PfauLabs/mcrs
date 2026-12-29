@@ -15,7 +15,6 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
-use mcrs_minecraft_engine_entity::{Rotation, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{
     EntityTeleportRequest, TeleportBodyYaw, TeleportRefusal, TeleportVelocity, entity_dimensions,
 };
@@ -27,6 +26,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::{Rotation, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::{
     DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
 };

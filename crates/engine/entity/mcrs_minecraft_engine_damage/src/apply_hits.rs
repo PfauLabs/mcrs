@@ -18,7 +18,6 @@ use mcrs_minecraft_damage::HitResult;
 use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_health::{Died, Health, HealthWriter};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -27,6 +26,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::DamageRequest;
 use crate::Damaged;

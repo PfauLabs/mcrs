@@ -11,7 +11,6 @@ use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login, LoginRefusal};
 use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::{
     ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, PlayerAppearance,
@@ -22,6 +21,7 @@ use mcrs_minecraft_engine_shared::{
     SavedSpawn, SpawnOverride,
 };
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{RespawnData, player_dat_path, read_player_dat};

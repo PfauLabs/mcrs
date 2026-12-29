@@ -6,7 +6,6 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_damage::HurtBy;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -22,6 +21,7 @@ use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_pathfind::MalusTable;
 
 #[derive(QueryData)]

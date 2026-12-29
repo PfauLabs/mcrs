@@ -19,7 +19,6 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -32,6 +31,7 @@ use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::ShapeChanges;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::MobBlocks;
 use crate::path_targets::PathTargets;

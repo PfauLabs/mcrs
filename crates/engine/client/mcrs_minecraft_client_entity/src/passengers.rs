@@ -3,13 +3,14 @@ use glam::DVec3;
 use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
+use mcrs_minecraft_engine_entity::{Passengers, Riding};
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, EntityFormQuery, KindTicks, Living, Motion, Seat, SeatSlot, SeatVehicle,
 };
+use mcrs_minecraft_motion_state::{Transform, Velocity};
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::{

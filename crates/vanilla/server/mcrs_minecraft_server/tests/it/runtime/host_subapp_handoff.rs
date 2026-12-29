@@ -11,7 +11,6 @@ use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimSpawnMode, DimSpawnQueue, DimSpawnRequest};
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
@@ -20,6 +19,7 @@ use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;

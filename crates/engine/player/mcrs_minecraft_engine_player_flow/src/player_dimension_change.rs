@@ -4,8 +4,9 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::world::{EntityRef, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 

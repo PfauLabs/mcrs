@@ -24,7 +24,6 @@ use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
 use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::{BodyRotation, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{
     BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_entity,
 };
@@ -33,6 +32,7 @@ use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health, type_max_
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_motion_state::{BodyRotation, Transform, Velocity};
 use mcrs_minecraft_random::WorldSeed;
 
 use crate::moving_entity::{moving_state, rest_of};

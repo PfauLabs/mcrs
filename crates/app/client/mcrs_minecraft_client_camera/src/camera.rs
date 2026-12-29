@@ -19,13 +19,13 @@ use mcrs_minecraft_client_session::{
     ChunkCacheRadius, LocalPlayer, RequestedViewDistance, look_direction,
 };
 use mcrs_minecraft_client_world::EyeInWaterSystems;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_value::ShownHealth;
 use mcrs_minecraft_entity_visual::{Living, TickRun};
 use mcrs_minecraft_fog::CameraMedium;
 use mcrs_minecraft_game_mode::AbilitySpeeds;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_numeric::{Ticked, lerp};
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_minecraft_render_terrain::RenderDistance;
@@ -476,7 +476,7 @@ fn detect_camera_medium(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_engine_entity::Rotation;
+    use mcrs_minecraft_motion_state::Rotation;
     use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_pose::Pose;
 

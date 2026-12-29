@@ -11,8 +11,9 @@ use crate::coverage::Coverage;
 use crate::span_coverage::SpanCoverage;
 use crate::ticket::SectionEntitySet;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{ChunkSpawnSet, RandomTickIndex};
+use mcrs_minecraft_motion_state::Transform;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SimulationDistance {

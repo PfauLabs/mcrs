@@ -7,7 +7,6 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, teleport_local_player};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{Contacts, OrbTarget};
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -17,6 +16,7 @@ use mcrs_minecraft_entity_visual::{
     interpolation_length,
 };
 use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{Transform, Velocity};
 use mcrs_minecraft_player_motion_state::teleported;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,

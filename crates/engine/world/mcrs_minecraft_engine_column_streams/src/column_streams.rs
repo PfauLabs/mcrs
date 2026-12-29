@@ -16,7 +16,6 @@ use mcrs_minecraft_engine_column_lifecycle::{
     ColumnStage, ColumnTicket, ColumnTraceLog, LightGated, SectionRelit,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_section::{
     ChunkSpawnSet, ColumnIndex, ColumnSections, SectionStageChanged,
 };
@@ -25,6 +24,7 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;

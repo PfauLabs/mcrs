@@ -512,7 +512,7 @@ fn a_respawn_resets_the_underwater_vision_timer() {
     use mcrs_minecraft_client_column::StoredBlocks;
     use mcrs_minecraft_client_player::Sprint;
     use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
-    use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+    use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
     let mut app = boot(|app| {
         app.init_resource::<ButtonInput<KeyCode>>()

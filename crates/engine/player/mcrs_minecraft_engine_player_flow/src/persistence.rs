@@ -8,8 +8,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::{MaxViewDistance, VERSION};
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
-use mcrs_minecraft_engine_entity::FallDistance;
-use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{
     Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
 };
@@ -21,7 +20,9 @@ use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_motion_state::FallDistance;
 use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;

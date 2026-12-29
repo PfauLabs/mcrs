@@ -12,7 +12,6 @@ use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
@@ -30,6 +29,7 @@ use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::alert_box;
 use mcrs_minecraft_mob_ai::is_valid_target;
 use mcrs_minecraft_mob_view::UniversalAngerIntent;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::ai_candidates::AiCandidates;
 use crate::mind_commands::calm_mob;

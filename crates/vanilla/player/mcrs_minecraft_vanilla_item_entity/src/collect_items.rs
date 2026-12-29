@@ -16,7 +16,6 @@ use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_item::Dropped;
@@ -43,6 +42,7 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::Collect;
 use crate::ItemCollector;

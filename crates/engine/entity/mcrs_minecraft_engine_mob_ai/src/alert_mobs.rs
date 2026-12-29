@@ -7,7 +7,6 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_core::WorldDifficulty;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
@@ -18,6 +17,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::alert_box;
 use mcrs_minecraft_mob_ai::receives_alert;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::ai_candidates::AiCandidates;
 

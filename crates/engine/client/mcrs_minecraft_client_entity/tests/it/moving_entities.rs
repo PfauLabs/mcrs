@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::Velocity;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,

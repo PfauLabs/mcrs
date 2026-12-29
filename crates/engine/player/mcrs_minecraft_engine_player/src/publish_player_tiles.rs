@@ -4,10 +4,11 @@ use bevy_ecs::prelude::{DetectChanges, Populated, Query, Ref, ResMut, With};
 use bevy_ecs::schedule::SystemSet;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_shared::{HiddenBy, TileEvents};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_replication::{MobSignal, PlayerData, Pose};
 
 use crate::replicated::{Replicated, Visibility};

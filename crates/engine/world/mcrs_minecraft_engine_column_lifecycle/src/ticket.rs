@@ -13,12 +13,13 @@ use crate::trace::{self, ColumnStage, ColumnTraceLog};
 use bevy_app::{App, FixedUpdate, Plugin, PostUpdate};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{
     ChunkSpawnSet, RandomTickIndex, SectionBundle, SectionIndex, SectionStage, SectionStageChanged,
     SectionStages,
 };
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_voxel::SectionPos;
 
 const MAX_DESPAWNS_PER_TICK: usize = MAX_SPAWNS_PER_TICK;

@@ -5,14 +5,14 @@ use bevy_ecs::event::EntityEvent;
 use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity::EntityTeleported;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Rotation;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_player_state::within_world_bounds;
+use mcrs_minecraft_motion_state::BodyRotation;
 use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::Rotation;
+use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::Velocity;
 
 use crate::Contacts;
 

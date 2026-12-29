@@ -1,7 +1,7 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_engine_entity::Rotation;
 use mcrs_minecraft_entity_visual::Living;
+use mcrs_minecraft_motion_state::Rotation;
 
 use crate::movement_input::MovementInput;
 

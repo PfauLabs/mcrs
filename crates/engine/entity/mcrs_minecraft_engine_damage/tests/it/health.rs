@@ -4,7 +4,7 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use glam::DVec3;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{
     Died, Dying, Health, HealthRequestPlugin, HitRecord, HurtTimers,
 };
@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_tick::{
     CommandSettle, GamePause, GameTickSystems, PaceEdit, TickPace, game_tick_runs,
 };
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::scene;
 use crate::scene::ANY_DAMAGE;

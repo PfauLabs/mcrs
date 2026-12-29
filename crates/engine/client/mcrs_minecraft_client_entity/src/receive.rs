@@ -8,7 +8,7 @@ use mcrs_minecraft_client_session::{
     AcceptedEntityData, CurrentDimension, InSession, JoinedGame, LocalPlayer, LocalPlayerSpawned,
     insert_entity_form,
 };
-use mcrs_minecraft_engine_entity::{Passengers, Riding, Velocity};
+use mcrs_minecraft_engine_entity::{Passengers, Riding};
 use mcrs_minecraft_engine_entity_data::{
     ReceivedData, ReceivedEntity, ReceivedTarget, insert_kind,
 };
@@ -28,6 +28,7 @@ use mcrs_minecraft_entity_visual::{
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_motion_state::Velocity;
 use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
