@@ -4,7 +4,8 @@ use mcrs_minecraft_wire::Hex;
 use std::fmt;
 use std::marker::PhantomData;
 
-use serde::de::{self, MapAccess, Visitor};
+use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
+use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -181,8 +182,7 @@ impl ModelBox {
     };
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
-#[serde(from = "BoxListRepr")]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct BoxList(pub Vec<ModelBox>);
 
 impl Serialize for BoxList {
@@ -191,23 +191,35 @@ impl Serialize for BoxList {
     }
 }
 
-#[data_value]
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum BoxListRepr {
-    Bool(bool),
-    One(ModelBox),
-    Many(Vec<ModelBox>),
+impl<'de> Deserialize<'de> for BoxList {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(BoxListVisitor)
+    }
 }
 
-impl From<BoxListRepr> for BoxList {
-    fn from(repr: BoxListRepr) -> Self {
-        BoxList(match repr {
-            BoxListRepr::Bool(true) => vec![ModelBox::FULL_CUBE],
-            BoxListRepr::Bool(false) => Vec::new(),
-            BoxListRepr::One(single) => vec![single],
-            BoxListRepr::Many(boxes) => boxes,
-        })
+struct BoxListVisitor;
+
+impl<'de> Visitor<'de> for BoxListVisitor {
+    type Value = BoxList;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a boolean, a box or a list of boxes")
+    }
+
+    fn visit_bool<E: de::Error>(self, full: bool) -> Result<BoxList, E> {
+        Ok(BoxList(if full {
+            vec![ModelBox::FULL_CUBE]
+        } else {
+            Vec::new()
+        }))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<BoxList, A::Error> {
+        ModelBox::deserialize(MapAccessDeserializer::new(map)).map(|single| BoxList(vec![single]))
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<BoxList, A::Error> {
+        Vec::deserialize(SeqAccessDeserializer::new(seq)).map(BoxList)
     }
 }
 
