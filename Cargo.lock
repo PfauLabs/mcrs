@@ -12325,6 +12325,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_schedule_graph"
+version = "0.6.0"
+dependencies = [
+ "anyhow",
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_platform",
+ "bevy_utils",
+ "fixedbitset",
+ "indexmap",
+ "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_server",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_server",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "mcrs_minecraft_scheduled_tick"
 version = "0.6.0"
 dependencies = [

@@ -676,6 +676,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
 - `mcrs_minecraft_probe_trace`: The scenario and the trace of a probe run, with the readers of the packets that a probe client observes
 
+### schedule
+
+- `mcrs_minecraft_schedule_graph`: Draws the systems of the schedules of a dimension world of the server, phase by phase, as DOT, SVG and an HTML page
+- `mcrs_schedule_fixtures`: The check that the systems of a Bevy schedule have no unordered conflicting pair, for the tests of the server and the client
+
 ### worldgen
 
 - `mcrs_minecraft_worldgen_corpus_fixtures`: The routers, the carver lists and the beta biome source that the tests of the terrain and the column generator build from the block corpus
@@ -698,5 +703,4 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_translation_generator`: Writes the remap tables and the Rust tables of the translation hops from the stored protocol translation schemas
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
 - `mcrs_process_usage`: CPU time, memory, threads and open files of a process, and the CPU load of the machine, on macOS and Linux, for the benchmarks
-- `mcrs_schedule_fixtures`: The check that the systems of a Bevy schedule have no unordered conflicting pair, for the tests of the server and the client
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread and of the process, for tests and benchmarks
