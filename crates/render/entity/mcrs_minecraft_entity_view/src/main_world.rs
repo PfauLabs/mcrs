@@ -299,7 +299,6 @@ fn write_entity_tick(
     );
 
     let age_now = age.get() as i32;
-    state.clock_offset = clock.tick as i32 - age_now;
     state.hurt_start = match living {
         Some(living) if living.hurt_time > 0 => {
             (age_now - (HURT_TICKS as i32 - living.hurt_time as i32)) as f32
@@ -308,8 +307,14 @@ fn write_entity_tick(
         _ => state.hurt_start,
     };
     match run {
-        TickRun::Ticks => state.flags &= !STATE_STOPPED,
-        TickRun::Stopped => state.flags |= STATE_STOPPED,
+        TickRun::Ticks => {
+            state.flags &= !STATE_STOPPED;
+            state.clock_offset = clock.tick as i32 - age_now;
+        }
+        TickRun::Stopped => {
+            state.flags |= STATE_STOPPED;
+            state.clock_offset = -age_now;
+        }
     }
     if death_time > 0 {
         state.flags |= STATE_DYING;

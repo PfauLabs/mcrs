@@ -11,6 +11,7 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::TickRun;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_protocol::{Decode, VarInt};
@@ -377,7 +378,10 @@ fn an_item_in_a_column_that_is_not_loaded_does_not_tick() {
 fn only_a_player_ticks_and_interpolates_in_a_column_that_is_not_loaded() {
     let start = DVec3::new(24.5, SPAWN_Y, 8.5);
     let end = start + 3.0 * DVec3::X;
-    for (kind, age, snaps) in [(EntityType::Player, 1, false), (EntityType::Pig, 0, true)] {
+    for (kind, age, snaps, run) in [
+        (EntityType::Player, 1, false, TickRun::Ticks),
+        (EntityType::Pig, 0, true, TickRun::Stopped),
+    ] {
         let mut client = client_over_a_floor();
         client.receive(add_entity(1, kind, start, 0.0, 0.0));
         client.receive(ClientboundEntityPositionSync {
@@ -391,7 +395,11 @@ fn only_a_player_ticks_and_interpolates_in_a_column_that_is_not_loaded() {
         let (seen_age, position) = client.inputs(1, |inputs| {
             (inputs.age.get(), inputs.motion.current.position)
         });
-        assert_eq!((seen_age, position.x >= end.x), (age, snaps), "{kind:?}");
+        assert_eq!(
+            (seen_age, position.x >= end.x, client.tick_run(1)),
+            (age, snaps, run),
+            "{kind:?}"
+        );
     }
 }
 

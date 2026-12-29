@@ -105,13 +105,13 @@ impl<A: TickingArea> Step<'_, A> {
             || is_player
             || matches!(carrier, Carrier::Seat(..))
             || self.riders.carry_a_player(id, scan);
-        item.run.set_if_neq(if ticks {
+        let loaded = is_player || in_ticking_area(self.area, item.motion.current.position);
+        let ran = ticks && loaded && !matches!(carrier, Carrier::Idle);
+        item.run.set_if_neq(if ran {
             TickRun::Ticks
         } else {
             TickRun::Stopped
         });
-        let loaded = is_player || in_ticking_area(self.area, item.motion.current.position);
-        let ran = ticks && loaded && !matches!(carrier, Carrier::Idle);
         let next = if ran {
             let form = EntityForm::from(item.form);
             let mut living = item.living;
