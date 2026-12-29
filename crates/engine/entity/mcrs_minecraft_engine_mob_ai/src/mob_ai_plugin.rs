@@ -194,7 +194,7 @@ where
                         alert_mobs.run_if(on_message::<TargetAlert>),
                         spread_universal_anger.run_if(on_message::<UniversalAngerSpread>),
                     )
-                        .chain()
+                        .chain_ignore_deferred()
                         .in_set(MobSet::Alert),
                     (
                         update_anger.run_if(
@@ -215,7 +215,7 @@ where
                 FixedUpdate,
                 set_panic_causes::<A>(panic_causes)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
-                    .after(TickSet::ClientInput)
+                    .in_set(TickSet::Decide)
                     .before(MobSet::Think),
             );
         }

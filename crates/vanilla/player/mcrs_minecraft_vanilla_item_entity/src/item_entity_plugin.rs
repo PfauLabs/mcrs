@@ -88,11 +88,13 @@ impl Plugin for ItemEntityPlugin {
                 (
                     release_block_drops.run_if(on_message::<BlockDropsRolled>),
                     spawn_requested.run_if(on_message::<ItemSpawnRequest>),
-                    spawn_motions,
                 )
-                    .chain()
-                    .in_set(TickSet::Simulate)
-                    .before(MotionPass),
+                    .chain_ignore_deferred()
+                    .in_set(TickSet::Decide),
+            )
+            .add_systems(
+                FixedUpdate,
+                spawn_motions.in_set(TickSet::Simulate).before(MotionPass),
             )
             .add_systems(
                 FixedUpdate,

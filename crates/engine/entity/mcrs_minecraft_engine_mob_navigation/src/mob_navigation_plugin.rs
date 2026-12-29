@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::orientation_state;
 use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_mob::MobPlugin;
-use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::tick_runs_normally;
@@ -75,9 +74,8 @@ impl Plugin for MobNavigationPlugin {
             FixedUpdate,
             (
                 MobTick
-                    .after(SectionMembershipSet::AfterClientInput)
+                    .in_set(TickSet::Decide)
                     .after(HealthSet::Count)
-                    .before(TickSet::Simulate)
                     .run_if(resource_exists::<Baked<Tables>>)
                     .run_if(tick_runs_normally)
                     .in_set(GameTickSystems),

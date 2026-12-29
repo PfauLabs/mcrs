@@ -220,8 +220,8 @@ server, and `ClientPlayerPlugin` adds it on the client. Each plugin adds it only
 not have it, so an app counts each tick one time. On the client, the own player has no engine
 `Player` component, so `count_timers` counts it in `HealthSet::Count`.
 
-- `count_timers` counts for an entity that is not a player. It runs in `HealthSet::Count`, after
-  `TickSet::ClientInput` and before the AI and the motion pass. It is the base entity tick of
+- `count_timers` counts for an entity that is not a player. It runs in `HealthSet::Count` of
+  `TickSet::Decide`, before the AI and the motion pass. It is the base entity tick of
   that entity (DMG-HIT-006, DMG-DTH-003). It skips an entity with `MotionHold`.
 - A player counts in two parts of each server tick (DMG-PLR-002). The own hits of the player apply
   between the two parts. `HealthSet::PlayerTick` runs in `TickSet::WorldWrite`, between

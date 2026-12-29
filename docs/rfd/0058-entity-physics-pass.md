@@ -58,8 +58,8 @@ Each statement is a read of the code unless it says otherwise.
   `run_block_simulation` runs the block ticks in `TickSet::WorldWrite`. So the pass and the AI
   read the blocks of the end of the previous tick with the writes of the players of this tick. A
   fall starts just after the block tick, so the pass of the next tick reads the cell that it left.
-- The AI applies a decision in the tick in which it makes it. It runs after `TickSet::ClientInput`
-  and before `TickSet::Simulate` (AIT-LAG-013).
+- The AI applies a decision in the tick in which it makes it. It runs in `TickSet::Decide`,
+  after `TickSet::ClientInput` and before `TickSet::Simulate` (AIT-LAG-013).
 - No crate has a passenger or a vehicle relation.
 - No code stores a velocity of a player on the server. The own client of a player owns that
   velocity.
@@ -265,9 +265,9 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    of the attack packets apply in packet order (ATK-ORD-002), and then the body and player
    requests. These call points have no gate, so they also act in a frozen or paused game. The body
    requests are superseded.
-4. **Count**: `count_timers` for each entity that is not a player, in `HealthSet::Count`, with the
+4. **`Decide`, count**: `count_timers` for each entity that is not a player, in `HealthSet::Count`, with the
    freeze gate (DMG-ORD-001 step 1).
-5. **AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
+5. **`Decide`, AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
    evaluates the minds, which give their orders to the `Navigation` of their mob. `MobSet::Order`
    holds the other systems that order or stop a mob, and `MobSet::Override` those that must have the
    last word.

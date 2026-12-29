@@ -18,6 +18,7 @@ impl Plugin for DimensionPlugin {
             (
                 TickSet::DomainInput,
                 TickSet::ClientInput,
+                TickSet::Decide,
                 TickSet::Simulate,
                 TickSet::WorldWrite,
                 TickSet::Project,
