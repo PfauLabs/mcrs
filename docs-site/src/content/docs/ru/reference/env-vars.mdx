@@ -79,8 +79,6 @@ import { Aside } from '@astrojs/starlight/components';
 | `MCRS_MOLANG_CORPUS`, `MCRS_GPU_FUZZ_PROGRAMS` | тесты Molang | Путь к файлу корпуса и число fuzz-программ (по умолчанию 10000). |
 | `MCRS_BENCH_THREADS` | бенчмарк `entity_pass` физики движка | Число потоков бенчмарка. По умолчанию столько, сколько потоков система может выполнять одновременно. |
 | `MCRS_BENCH_WORLD`, `MCRS_BENCH_AREA` | бенч `random_ticks_save` | Каталог сохраненного мира и `<dimension> <x> <z> <radius>`, чтобы загрузить только эту область. Координаты центра задаются в блоках, радиус в колонках. Без каталога мира бенч пропускает запуск. |
-| `MCRS_LINT_TICK_SCHEDULES` | драйвер ECS-линтов | Имена расписаний проекта через запятую, которые линты проверяют как расписания тика, вдобавок к расписаниям главного цикла Bevy. `.cargo/config.toml` задает `TickDimensions,OutboundFlush`. |
-| `MCRS_LINT_DEBUG` | драйвер ECS-линтов | Если переменная задана, драйвер пишет заметку у каждой конфигурации, которую его модель не разобрала. Правила к такой конфигурации не применяются. |
 | `MCRS_BIN` | [`mob-bench/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/mob-bench/run.sh) | Путь к бинарнику `mcrs`. Серверные переменные бенч задает сам. |
 | `MCRS_VANILLA_SERVER` | [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh) | Адрес vanilla-сервера, который скрипт передает тесту подключения `mcrs`. |
 | `MCRS_DRAW_ONLY`, `MCRS_GPU_HOT`, `MCRS_SPLIT_DRAW` | пример `stress_field` отрисовки сущностей | Рисовать только `full_rigs` или `impostors`, число рабочих групп для удержания GPU (по умолчанию 16384) и разделение отрисовки на два прохода. |

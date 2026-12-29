@@ -769,14 +769,6 @@ impl Rate {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "copies the text of a progress line into an owned span only on a frame where the text changes"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn draw_progress(
     loading: Res<Loading>,
     font: Option<Res<LoadingFont>>,

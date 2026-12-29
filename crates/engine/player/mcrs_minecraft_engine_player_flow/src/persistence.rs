@@ -831,21 +831,6 @@ pub fn write_player(world: &mut World, player: Entity, cause: CaptureCause) {
     flush_player_saves(world);
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "captures every persisted component of each player through the persisted registry, which needs the whole world"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only on a save request: the list of player entities, the captured player file with its NBT root and the pending save batch, and each player file moves into the save queue"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub fn autosave_players(world: &mut World) {
     let players: Vec<Entity> = world
         .query_filtered::<Entity, With<Player>>()
@@ -864,13 +849,6 @@ pub(crate) fn player_saves_pending(queue: Res<PlayerSaveQueue>) -> bool {
     !queue.is_idle()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "waits for the player files only on a save-all request, which must finish every write before the server stops"
-    )
-)]
 pub fn finish_player_saves(
     mut queue: ResMut<PlayerSaveQueue>,
     request: Option<Res<SaveRequest>>,

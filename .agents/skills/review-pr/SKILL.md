@@ -56,5 +56,5 @@ result before you read the diff.
   (`git commit --fixup=<commit>`, then `git rebase --autosquash <base>`).
 - Give each rejected finding one line with the reason, in your report.
 - Run the scoped tests of the crates the fixes touch.
-- Run `cargo run -p xtask -- lint` after the fixes when they change crates,
-  modules or public items.
+- Do not run `cargo run -p xtask -- lint` after the fixes. It runs once for a
+  branch, before the push (skill `orchestrate`, "Check budget").

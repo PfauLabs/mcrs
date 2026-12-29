@@ -95,7 +95,6 @@ pub(crate) fn follow_title_screen(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn lay_out_title_screen(
     screens: Query<(Entity, &TitleScreen, Option<&Menu>, Option<Ref<TopScreen>>)>,
     (size, pointer, time): (Res<GuiSize>, Res<GuiPointer>, Res<Time<Real>>),

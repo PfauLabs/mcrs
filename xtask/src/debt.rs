@@ -17,7 +17,7 @@ const EXPECTATIONS_PATH: &str = ".lint-expectations";
 const COMMAND: &str = "cargo run -p xtask -- lint-baseline";
 const GROWTH_VARIABLE: &str = "CHECKS_DEBT_GROWTH";
 const GROWTH_LABEL: &str = "debt-growth";
-const SUPPRESSED_TOOLS: [&str; 2] = ["clippy", "mcrs"];
+const SUPPRESSED_TOOL: &str = "clippy";
 const LISTED: usize = 20;
 
 #[derive(Default, PartialEq, Eq, Debug)]
@@ -208,7 +208,7 @@ impl Expectations {
                         .segments
                         .first()
                         .map(|segment| segment.ident.to_string());
-                    if tool.is_some_and(|tool| SUPPRESSED_TOOLS.contains(&tool.as_str())) {
+                    if tool.is_some_and(|tool| tool == SUPPRESSED_TOOL) {
                         let segments: Vec<String> = path
                             .segments
                             .iter()
@@ -323,7 +323,7 @@ mod tests {
     fn expectations_are_counted_per_lint_through_cfg_attr_and_inner_attributes() {
         let file = syn::parse_file(concat!(
             "#![expect(clippy::indexing_slicing, reason = \"r\")]\n",
-            "#[cfg_attr(mcrs_lint, expect(mcrs::alloc_in_tick, reason = \"r\"))]\n",
+            "#[cfg_attr(unix, expect(clippy::panic, reason = \"r\"))]\n",
             "fn a() {\n",
             "    #[allow(clippy::indexing_slicing, dead_code)]\n",
             "    let _ = 1;\n",
@@ -339,23 +339,23 @@ mod tests {
             counted,
             [
                 ("clippy::indexing_slicing", 2),
+                ("clippy::panic", 1),
                 ("clippy::too_many_lines", 1),
-                ("mcrs::alloc_in_tick", 1),
             ]
         );
     }
 
     #[test]
     fn growth_is_judged_per_lint() {
-        let before = debt("clippy::a 2\nmcrs::b 1\n");
+        let before = debt("clippy::a 2\nclippy::b 1\n");
         let shrunk = debt("clippy::a 1\n");
         assert!(growth(&before, &shrunk).is_empty());
-        let grown = debt("clippy::a 1\nmcrs::b 2\nclippy::c 1\n");
+        let grown = debt("clippy::a 1\nclippy::b 2\nclippy::c 1\n");
         assert_eq!(
             growth(&before, &grown),
             [
-                "clippy::c expectations 0 -> 1",
-                "mcrs::b expectations 1 -> 2"
+                "clippy::b expectations 1 -> 2",
+                "clippy::c expectations 0 -> 1"
             ]
         );
     }

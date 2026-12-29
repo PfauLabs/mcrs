@@ -9,6 +9,9 @@ It also proposes a retained GUI scene and a screen model that a dialog screen ca
 if you touch a screen of the client, if you plan the dialog screen, or if you wonder why the GUI
 is not one crate.
 
+Superseded: the lint driver of the repository was removed, and `docs/ecs-lint.md` with it. No
+automatic check gives the ECS lint results that this page records.
+
 ## The problem
 
 The crate `mcrs_minecraft_client_gui` has one flat `src/` and its only consumer is

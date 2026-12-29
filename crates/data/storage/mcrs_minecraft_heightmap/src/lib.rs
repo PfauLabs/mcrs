@@ -154,13 +154,6 @@ impl ColumnHeightmapSet {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one block write"
-    )
-)]
 pub fn apply_write(
     surface: &mut ColumnHeights,
     solid: &mut ColumnHeights,

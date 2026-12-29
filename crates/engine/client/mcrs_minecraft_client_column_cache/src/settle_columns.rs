@@ -100,7 +100,6 @@ fn refuse(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn columns_unsettled(arrivals: Res<Arrivals>, store: Res<ColumnStore>) -> bool {
     arrivals.pending() > 0
         || store.has_changes()

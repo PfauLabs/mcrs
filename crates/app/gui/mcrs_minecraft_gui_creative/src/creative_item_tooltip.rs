@@ -35,7 +35,6 @@ enum AddedParts {
     TabsAndTags { entry: usize },
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(13))]
 pub(crate) fn request_creative_item_tooltip(
     player: Query<(&PlayerHolders, &Menus, Option<&Attributes>), With<LocalPlayer>>,
     menus: Query<(&MenuLayout, &MenuParts)>,

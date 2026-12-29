@@ -53,7 +53,7 @@ pub fn build(workdir: &Path, targets: &[&str]) -> Result<String, McpError> {
     for args in builds {
         let output = Command::new("cargo")
             .current_dir(workdir)
-            .args(["build", "--release"])
+            .args(["build", "--profile", "visual"])
             .args(args)
             .output()
             .map_err(McpError::CargoSpawn)?;
@@ -116,7 +116,7 @@ pub fn server(
     let address = Some(reachable_address(&env, port));
     supervisor.spawn(Launch {
         kind: Kind::Server,
-        program: workdir.join("target/release/mcrs"),
+        program: workdir.join("target/visual/mcrs"),
         workdir,
         args: options.world.map(str::to_owned).into_iter().collect(),
         env,
@@ -233,7 +233,7 @@ pub fn client(
     }
     supervisor.spawn(Launch {
         kind: Kind::Client,
-        program: workdir.join("target/release/mcrs_minecraft_client"),
+        program: workdir.join("target/visual/mcrs_minecraft_client"),
         workdir,
         args,
         env,

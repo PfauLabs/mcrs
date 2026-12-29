@@ -32,7 +32,7 @@ pub fn list() -> Value {
     json!([
         tool(
             "build",
-            "cargo build --release of the server and the client (with the control feature that client_state and client_input need) in workdir; returns ok or the first error lines",
+            "cargo build --profile visual of the server and the client (with the control feature that client_state and client_input need) in workdir; returns ok or the first error lines",
             json!({ "workdir": workdir, "targets": { "type": "array", "items": { "enum": ["server", "client"] } } }),
             &[]
         ),

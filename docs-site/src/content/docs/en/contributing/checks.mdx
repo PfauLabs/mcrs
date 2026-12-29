@@ -1,12 +1,12 @@
 ---
 title: Repository checks
-description: The xtask trigger and check reference, with the ECS lint driver's scope and limits.
+description: The xtask trigger and check reference.
 sidebar:
   order: 3
 kind: reference
 audience: [contributor]
 stability: changing
-tracking: [524, 1182, 1183]
+tracking: [524]
 sources:
   - AGENTS.md
   - scripts/hooks/run-checks
@@ -24,23 +24,8 @@ sources:
   - docs/crates.md
   - crates/app/mcrs_minecraft_client/Cargo.toml
   - .cargo/config.toml
-  - scripts/rustc-wrapper
-  - chugun.toml
-  - docs/ecs-lint.md
-  - lints/src/mcrs_lint_driver.rs
-  - lints/src/ecs_lint.rs
-  - lints/src/anchors.rs
-  - lints/src/system_rules.rs
-  - lints/src/signature_rules.rs
-  - lints/src/body_scan.rs
-  - lints/src/dep_reach.rs
-  - lints/src/event_conditions.rs
-  - lints/fixture/app/src/tick_rules.rs
-  - lints/fixture/app/src/signatures.rs
-  - lints/fixture/base/src/lib.rs
   - xtask/src/debt.rs
   - xtask/src/layer_dependencies.rs
-  - issue:1183
 verified:
   snapshot: "26.4"
   commit: f8fb518ba
@@ -59,9 +44,9 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 |---|---|
 | `edit` | `fmt` |
 | `commit` | `comments`, `registry-model`, `parity`, `fmt` |
-| `quick` | `comments`, `fmt`, `ecs-lint` of the changed crates |
+| `quick` | `comments`, `fmt` |
 | `push` | `comments`, `registry-model`, `parity`, `fmt` |
-| `lint` | `comments`, `registry-model`, `parity`, `fmt`, `crate-map`, `layer-dependencies`, `unused-dependencies`, `example-dependencies`, `keys`, `ecs-lint`, `debt` |
+| `lint` | `comments`, `registry-model`, `parity`, `fmt`, `crate-map`, `layer-dependencies`, `unused-dependencies`, `example-dependencies`, `keys`, `debt` |
 | `clippy` | `clippy` |
 | `test` | The tests of changed crates and their dependents, plus doctests when core, resource or voxel is selected. |
 | `full` | The whole test suite, exhaustive sweeps included. |
@@ -69,7 +54,7 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 
 `edit`, `commit` and `push` run on your machine. `lint`, `clippy` and `test` run in CI on every pull request.
 
-Use `quick` while you work. It compares the working tree with the merge base of the base branch, untracked files included. It lints only the crates that own a changed file. It does not check their dependents or `lints/fixture`; `lint` does. `quick` fails when a change cannot be assigned to a crate, for example a change of `Cargo.lock`, of the toolchain or of `lints/`.
+Use `quick` while you work. It compares the working tree with the merge base of the base branch, untracked files included. It compiles nothing.
 
 ## Checks
 
@@ -82,18 +67,9 @@ Use `quick` while you work. It compares the working tree with the merge base of 
 | `parity` | Tests in parity files must load game fixtures; literal expectations fail the check. Vanilla claims against literals outside parity files give warnings when they load no fixture. [Specs and parity](/docs/en/contributing/specs-and-parity/) explains parity tests. |
 | `crate-map` | `docs/crates.md` must match the descriptions in all manifests under `crates/`. This is the package map to read before adding a helper or a type. |
 | `unused-dependencies` | `cargo-machete` must find no dependency that a crate does not use. A dependency that a macro expansion or a feature needs goes in `[package.metadata.cargo-machete] ignored` of its manifest. CI installs the version in `CARGO_MACHETE_VERSION` of `xtask/src/checks.rs`. |
-| `debt` | `.lint-expectations` counts the clippy and ECS lint suppressions, and `.korsai-baseline.json` lists the korsai findings. Each file must match the code, and neither may grow against the merge base. CI installs the korsai version that `xtask/src/debt.rs` pins. The label `debt-growth` on a pull request lets growth through, and the owner sets it. |
-| `ecs-lint` | Build the rustc driver in `lints/`, check its fixture, then check all workspace targets with warnings denied. The driver runs through chugun when chugun is the `RUSTC_WRAPPER`, and as the workspace wrapper otherwise. |
+| `debt` | `.lint-expectations` counts the clippy lint suppressions, and `.korsai-baseline.json` lists the korsai findings. Each file must match the code, and neither may grow against the merge base. CI installs the korsai version that `xtask/src/debt.rs` pins. The label `debt-growth` on a pull request lets growth through, and the owner sets it. |
 | `keys` | When generator inputs or outputs change, the generated registry key sources must match what the generator writes from the stored reports. Never edit a generated file by hand. |
 | `layer-dependencies` | A crate under `crates/` depends only on crates of its own layer directory and the layers below it. Only render and app crates depend on a render crate, and a render crate depends on no network or engine crate. A path outside `crates/` is only a dev-dependency or a build dependency. A crate under `crates/` has `anyhow` only as a dev-dependency, because its errors have a type that a caller can match on. |
 | `example-dependencies` | Each package under `examples/` obeys its normal dependency policy in `examples/dependencies.json`. A pattern that starts with `!` exempts the names it matches from the other patterns. A failure shows the dependency path. |
 
-## ECS lint driver
-
-With chugun as `RUSTC_WRAPPER`, `chugun.toml` makes chugun run the built ECS lint driver for workspace crates during `cargo check`, builds and tests, and cache the result across worktrees. Without chugun, a plain `cargo check` compiles without the lints, and `cargo xtask lint` sets the driver itself. To get the lints in every `cargo check` without chugun, set `build.rustc-workspace-wrapper` to the absolute path of `scripts/rustc-wrapper` in your own `~/.cargo/config.toml`; see `docs/ecs-lint.md`. Clippy uses its own wrapper, so `ecs-lint` runs a separate check. Build the driver with `scripts/hooks/run-checks lint-driver`; until it exists, `scripts/rustc-wrapper` stops with an error that names this command.
-
-The driver checks system access, run conditions, blocking calls and allocation paths. It follows calls into dependencies with lint facts, and it checks a system that one crate defines and another registers at the registration. It does not yet follow calls into crates without Bevy, where the kernels live.[^1183] An `alloc_in_tick` expectation must state its site count with `mcrs::alloc_sites(N)`; a changed count fails. Tracked local collections that grow and macro allocation sites count too. Project run conditions that fire on events or pending work use `mcrs::event_condition`. Setup, rule definitions and limits are in [the ECS lint guide](https://github.com/PfauLabs/mcrs/blob/main/docs/ecs-lint.md).
-
 Next: [Clean-room in practice](/docs/en/contributing/clean-room/).
-
-[^1183]: <Status issue={1183} /> Tracks the ECS lint following calls into crates without Bevy.
