@@ -32,7 +32,10 @@ fn new_lines_keep_a_scrolled_open_chat_in_place() {
     log.push(40, 0, None);
     lines.sync(&log, Some(20), one_line);
     assert_eq!(lines.scroll(), 20);
-    assert!(lines.new_since_scroll());
+    assert!(
+        lines.new_since_scroll(),
+        "a message that arrives in a scrolled chat sets the mark"
+    );
     for message in 41..200 {
         log.push(message, 0, None);
     }
@@ -44,6 +47,25 @@ fn new_lines_keep_a_scrolled_open_chat_in_place() {
     log.clear();
     lines.sync(&log, Some(20), one_line);
     assert_eq!(lines.lines().len(), 0);
+}
+
+#[test]
+fn a_rebuild_of_a_scrolled_chat_drops_the_mark_of_new_lines() {
+    let mut log = ChatLog::<u32>::default();
+    let mut lines = ChatLines::<u32>::default();
+    for message in 0..40 {
+        log.push(message, 0, None);
+    }
+    lines.sync(&log, Some(20), one_line);
+    lines.scroll_by(5, 20);
+    log.push(40, 0, None);
+    lines.sync(&log, Some(20), one_line);
+    assert!(
+        lines.new_since_scroll(),
+        "a message that arrives in a scrolled chat sets the mark"
+    );
+    lines.rebuild(&log, one_line);
+    assert_eq!((lines.scroll(), lines.new_since_scroll()), (0, false));
 }
 
 #[test]

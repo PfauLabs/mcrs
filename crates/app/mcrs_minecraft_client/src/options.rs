@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use mcrs_minecraft_client_camera::FovOptions;
-use mcrs_minecraft_client_chat::{Chat, ChatOptions};
+use mcrs_minecraft_client_chat::ChatOptions;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_gui_options::MenuOptionsSystems;
@@ -100,7 +100,7 @@ fn project_options(
     improved_fog: Option<ResMut<ImprovedFog>>,
     high_contrast_block_outline: Option<ResMut<HighContrastBlockOutline>>,
     gui: Option<ResMut<GuiConfig>>,
-    chat: Option<ResMut<Chat>>,
+    chat: Option<ResMut<ChatOptions>>,
 ) {
     view_distance.set_if_neq(requested_view_distance(&options));
     if let Some(mut fov) = fov {
@@ -149,14 +149,14 @@ fn project_options(
             ..*gui
         });
     }
-    if let Some(chat) = chat {
-        chat.map_unchanged(|chat| &mut chat.options)
-            .set_if_neq(ChatOptions {
-                auto_suggest: options.auto_suggest_commands,
-                save_unsent: options.save_unsent_chats,
-                text_background_opacity: options.text_background_opacity,
-                text_background: options.text_background,
-            });
+    if let Some(mut chat) = chat {
+        chat.set_if_neq(ChatOptions {
+            auto_suggest: options.auto_suggest_commands,
+            save_unsent: options.save_unsent_chats,
+            text_background_opacity: options.text_background_opacity,
+            text_background: options.text_background,
+            abilities: chat.abilities,
+        });
     }
 }
 
@@ -199,7 +199,7 @@ mod tests {
             .init_resource::<ImprovedFog>()
             .init_resource::<HighContrastBlockOutline>()
             .init_resource::<GuiConfig>()
-            .init_resource::<Chat>()
+            .init_resource::<ChatOptions>()
             .init_resource::<WinitSettings>()
             .init_resource::<Time<Real>>()
             .add_message::<WindowResized>()
@@ -328,7 +328,7 @@ mod tests {
             ),
             (
                 |options| options.save_unsent_chats = true,
-                |world| world.resource::<Chat>().options.save_unsent,
+                |world| world.resource::<ChatOptions>().save_unsent,
             ),
             (
                 |options| options.smooth_light = false,

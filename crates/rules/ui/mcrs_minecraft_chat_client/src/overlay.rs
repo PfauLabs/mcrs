@@ -2,6 +2,7 @@ const TICKS: u32 = 60;
 const FADE: f32 = 20.0;
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct Overlay<M> {
     entry: Option<(M, u64)>,
 }

@@ -1,12 +1,15 @@
 use std::path::PathBuf;
 
 use bevy::prelude::*;
-use mcrs_minecraft_chat_client::{ChatScreen, History};
+use mcrs_minecraft_chat_client::{ChatLog, ChatScreen, History, Overlay};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_registries::Named;
 
 use crate::chat::{
-    Chat, ChatLogSystems, ChatMessage, ClearChat, CommandTree, DebugFeedback, OnlinePlayers,
-    chat_arrived, clear_session_chat, log_messages, request_suggestions,
+    ChatInput, ChatLogSystems, ChatMessage, ChatOptions, ClearChat, CommandTree, DebugFeedback,
+    OnlinePlayers, PlayerChatIndex, chat_arrived, clear_session_chat, log_messages,
+    request_suggestions,
 };
 use crate::chat_history::{self, CommandHistoryFile};
 use crate::chat_packets;
@@ -19,10 +22,10 @@ pub struct ClientChatPlugin {
 
 impl Plugin for ClientChatPlugin {
     fn build(&self, app: &mut App) {
-        let mut chat = Chat::default();
+        let mut input = ChatInput::default();
         if let Some(path) = &self.command_history {
             match std::fs::read_to_string(path) {
-                Ok(file) => chat.history = History::from_command_file(&file),
+                Ok(file) => input.history = History::from_command_file(&file),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => {
                     warn!(path = %path.display(), "cannot read the command history: {error}");
@@ -30,7 +33,11 @@ impl Plugin for ClientChatPlugin {
             }
             app.insert_resource(CommandHistoryFile::new(path.clone()));
         }
-        app.insert_resource(chat)
+        app.insert_resource(input)
+            .init_resource::<ChatLog<Text<Named>>>()
+            .init_resource::<Overlay<Text<Named>>>()
+            .init_resource::<ChatOptions>()
+            .init_resource::<PlayerChatIndex>()
             .init_resource::<CommandTree>()
             .init_resource::<OnlinePlayers>()
             .init_resource::<Titles>()

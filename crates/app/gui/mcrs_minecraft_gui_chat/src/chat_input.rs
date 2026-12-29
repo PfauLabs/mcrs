@@ -9,8 +9,8 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_chat_client::{
-    ChatScreen, ClickMode, Context, History, InputStyle, Key, Outcome, RequestIds, StyleClick, Tag,
-    UnsentDraft,
+    ChatLog, ChatScreen, ClickMode, Context, History, InputStyle, Key, Outcome, RequestIds,
+    StyleClick, Tag, UnsentDraft,
 };
 use mcrs_minecraft_chat_message::{Closed, HistoryChange};
 use mcrs_minecraft_client_widget::DOUBLE_CLICK_MS;
@@ -30,7 +30,9 @@ use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 use crate::chat_suggestions;
 use crate::chat_view::{self, ChatFocus};
-use mcrs_minecraft_client_chat::{Chat, ClientLookup, CommandHistoryFile, CommandWorld};
+use mcrs_minecraft_client_chat::{
+    ChatInput, ChatOptions, ClientLookup, CommandHistoryFile, CommandWorld,
+};
 use mcrs_minecraft_client_world::SendChat;
 use mcrs_minecraft_font::{
     ClientLanguage, Font, Span, SpanEvents, Wrap, text_spans_with_events, wrap,
@@ -76,16 +78,17 @@ impl Plugin for ChatScreenPlugin {
                 project_lines
                     .after(mcrs_minecraft_client_chat::ChatLogSystems)
                     .run_if(
-                        resource_exists_and_changed::<Chat>
+                        resource_exists_and_changed::<ChatLog<Text<Named>>>
                             .or_else(resource_exists_and_changed::<ClientLanguage>)
-                            .or_else(resource_exists_and_changed::<GuiAtlasLayout>),
+                            .or_else(resource_exists_and_changed::<GuiAtlasLayout>)
+                            .or_else(resource_exists_and_changed::<Font>),
                     ),
             );
     }
 }
 
 fn project_lines(
-    chat: Res<Chat>,
+    log: Res<ChatLog<Text<Named>>>,
     screens: Query<(), With<ChatScreen>>,
     language: Option<Res<ClientLanguage>>,
     atlas: Option<Res<GuiAtlasLayout>>,
@@ -96,15 +99,15 @@ fn project_lines(
         return;
     };
     let changed = language.is_changed() || atlas.is_changed() || font.is_changed();
-    if !changed && !chat.is_changed() {
+    if !changed && !log.is_changed() {
         return;
     }
     let open = (!screens.is_empty()).then(|| chat_view::per_page(ChatFocus::Focused));
-    project(&chat, open, &language, &font, changed, &mut lines);
+    project(&log, open, &language, &font, changed, &mut lines);
 }
 
 fn project(
-    chat: &Chat,
+    log: &ChatLog<Text<Named>>,
     open: Option<usize>,
     language: &ClientLanguage,
     font: &Font,
@@ -126,9 +129,9 @@ fn project(
         );
     };
     if rebuild {
-        lines.rebuild(&chat.log, wrap_message);
+        lines.rebuild(log, wrap_message);
     } else {
-        lines.sync(&chat.log, open, wrap_message);
+        lines.sync(log, open, wrap_message);
     }
     events.retain_referenced(lines.lines().flat_map(|line| line.content.iter()));
 }
@@ -179,7 +182,8 @@ struct ChatKeys<'w, 's> {
 
 #[derive(SystemParam)]
 struct ChatState<'w, 's> {
-    chat: ResMut<'w, Chat>,
+    input: ResMut<'w, ChatInput>,
+    options: Res<'w, ChatOptions>,
     screens: Query<'w, 's, (Entity, &'static mut ChatScreen)>,
     commands: Commands<'w, 's>,
     history_file: Option<ResMut<'w, CommandHistoryFile>>,
@@ -191,14 +195,15 @@ fn opening(
     keys: &ButtonInput<KeyCode>,
     stack: &ScreenStack,
     joined: bool,
-    chat: &mut Chat,
+    input: &mut ChatInput,
 ) -> Option<(String, InputStyle)> {
     if !stack.is_empty() || !joined {
         return None;
     }
     if keys.just_pressed(CHAT_KEY) {
         return Some(
-            chat.draft
+            input
+                .draft
                 .take()
                 .map_or((String::new(), InputStyle::Plain), |draft| {
                     (draft, InputStyle::Draft)
@@ -208,10 +213,10 @@ fn opening(
     if !keys.just_pressed(KeyCode::Slash) {
         return None;
     }
-    Some(match chat.draft.take() {
+    Some(match input.draft.take() {
         Some(draft) if draft.starts_with('/') => (draft, InputStyle::Draft),
         other => {
-            chat.draft = other;
+            input.draft = other;
             ("/".to_owned(), InputStyle::Plain)
         }
     })
@@ -226,11 +231,11 @@ fn chat_keys(
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     mut sends: MessageWriter<SendChat>,
 ) {
-    let chat = &mut *state.chat;
+    let input = &mut *state.input;
     let open = state.screens.single_mut().ok();
     let opened = if open.is_some() {
         None
-    } else if let opened @ Some(_) = opening(&keys.keys, &state.stack, world.has_joined(), chat) {
+    } else if let opened @ Some(_) = opening(&keys.keys, &state.stack, world.has_joined(), input) {
         opened
     } else {
         return;
@@ -238,12 +243,12 @@ fn chat_keys(
     let now_ms = gui_clock(&time);
     let lookup = world.lookup();
     let source = Source::new(world.level(), &lookup);
-    let cx = world.context(&source, chat.abilities, chat.options, &chat.completions);
+    let cx = world.context(&source, *state.options, &input.completions);
     let width = text_width(font.as_deref());
     let rect = chat_view::input_bounds(*keys.size);
     if let Some((initial, style)) = opened {
         let mut screen = ChatScreen::default();
-        screen.open(&initial, style, now_ms, &cx, &mut chat.request_ids);
+        screen.open(&initial, style, now_ms, &cx, &mut input.request_ids);
         screen.scroll_input(rect, &width);
         state.commands.spawn(screen);
         grab(&mut cursor, CursorGrab::Free);
@@ -262,9 +267,9 @@ fn chat_keys(
         &mut keys,
         modifiers,
         screen,
-        &mut chat.history,
+        &mut input.history,
         &cx,
-        &mut chat.request_ids,
+        &mut input.request_ids,
     );
     if typed.scroll {
         screen.scroll_input(rect, &width);
@@ -287,7 +292,7 @@ fn chat_keys(
             &mut state.lines,
             font,
             &cx,
-            &mut chat.request_ids,
+            &mut input.request_ids,
         );
         if changed {
             screen.scroll_input(rect, &width);
@@ -300,7 +305,12 @@ fn chat_keys(
     }
     capture_keys(&mut keys.keys);
     if let Some(closed) = screen.closed() {
-        close(chat, closed, state.history_file.as_deref_mut(), &mut sends);
+        close(
+            &input.history,
+            closed,
+            state.history_file.as_deref_mut(),
+            &mut sends,
+        );
         state.commands.entity(entity).try_despawn();
         grab(&mut cursor, CursorGrab::Grabbed);
     }
@@ -357,21 +367,21 @@ fn type_keys(
 }
 
 fn close(
-    chat: &Chat,
+    history: &History,
     closed: &Closed,
     history_file: Option<&mut CommandHistoryFile>,
     sends: &mut MessageWriter<SendChat>,
 ) {
     if let Closed::Sent {
         send: Some(sent),
-        history,
+        history: change,
     } = closed
     {
         sends.write(SendChat(sent.clone()));
-        if *history == HistoryChange::Changed
+        if *change == HistoryChange::Changed
             && let Some(file) = history_file
         {
-            file.save(chat.history.command_file());
+            file.save(history.command_file());
         }
     }
 }
@@ -379,21 +389,24 @@ fn close(
 fn leave_draft(
     remove: On<Remove<ChatScreen>>,
     screens: Query<&ChatScreen>,
-    chat: ResMut<Chat>,
+    input: ResMut<ChatInput>,
+    options: Res<ChatOptions>,
     mut lines: ResMut<ChatLines>,
 ) {
     let Ok(screen) = screens.get(remove.event().entity) else {
         return;
     };
     let closed = screen.closed();
-    let unsent = if chat.options.save_unsent {
+    let unsent = if options.save_unsent {
         UnsentDraft::Save
     } else {
         UnsentDraft::Discard
     };
     let draft = mcrs_minecraft_chat_client::keeps_draft(screen.input(), closed, unsent)
         .then(|| screen.input().to_owned());
-    chat.map_unchanged(|chat| &mut chat.draft).set_if_neq(draft);
+    input
+        .map_unchanged(|input| &mut input.draft)
+        .set_if_neq(draft);
     lines.lines.reset_scroll();
 }
 
@@ -509,31 +522,31 @@ mod tests {
 
     #[test]
     fn trimmed_events_keep_the_scroll_and_stay_bounded() {
-        let mut chat = Chat::default();
+        let mut log = ChatLog::default();
         let mut lines = ChatLines::default();
         let language = ClientLanguage::default();
         let font = Font::default();
         let open = Some(chat_view::per_page(ChatFocus::Focused));
         for tick in 0..30 {
-            chat.log.push(
+            log.push(
                 Text::text(format!("m{tick}")).on_hover_show_text("tip"),
                 tick,
                 None,
             );
         }
-        project(&chat, open, &language, &font, true, &mut lines);
+        project(&log, open, &language, &font, true, &mut lines);
         lines
             .lines
             .scroll_by(5, chat_view::per_page(ChatFocus::Focused));
         let scroll = lines.lines.scroll();
         assert_eq!(scroll, 5);
         for tick in 30..330 {
-            chat.log.push(
+            log.push(
                 Text::text(format!("m{tick}")).on_hover_show_text("tip"),
                 tick,
                 None,
             );
-            project(&chat, open, &language, &font, false, &mut lines);
+            project(&log, open, &language, &font, false, &mut lines);
             assert!(
                 lines.events.len() <= 100,
                 "events follow the 100 line limit"
@@ -561,7 +574,9 @@ mod tests {
             .init_resource::<GuiSize>()
             .init_resource::<GuiPointer>()
             .init_resource::<Time<Real>>()
-            .init_resource::<Chat>()
+            .init_resource::<ChatInput>()
+            .init_resource::<ChatLog<Text<Named>>>()
+            .init_resource::<ChatOptions>()
             .init_resource::<CommandTree>()
             .init_resource::<OnlinePlayers>()
             .add_message::<KeyboardInput>()
@@ -610,7 +625,7 @@ mod tests {
         );
         assert!(chat_screens(&mut app).is_empty());
         assert!(app.world().resource::<ScreenStack>().is_empty());
-        assert_eq!(app.world().resource::<Chat>().draft, None);
+        assert_eq!(app.world().resource::<ChatInput>().draft, None);
 
         open_chat(&mut app);
         assert_eq!(chat_screens(&mut app).len(), 1);
@@ -624,7 +639,10 @@ mod tests {
         app.update();
         assert!(chat_screens(&mut app).is_empty());
         assert_eq!(app.world().resource::<ScreenStack>().top(), Some(covering));
-        assert_eq!(app.world().resource::<Chat>().draft.as_deref(), Some("a"));
+        assert_eq!(
+            app.world().resource::<ChatInput>().draft.as_deref(),
+            Some("a")
+        );
     }
 
     fn type_a(app: &mut App) {
@@ -634,6 +652,28 @@ mod tests {
             bevy::input::keyboard::Key::Character("a".into()),
             Some("a"),
         );
+    }
+
+    #[test]
+    fn a_change_of_the_draft_does_not_reproject_the_lines() {
+        use mcrs_minecraft_gui_fixtures::gui_test_assets::{ATLAS, corpus_font};
+
+        let mut app = chat_app();
+        app.insert_resource(ClientLanguage::default())
+            .insert_resource(ATLAS.layout.clone())
+            .insert_resource(corpus_font().clone());
+        let projected = |app: &mut App| {
+            app.update();
+            app.world().resource_ref::<ChatLines>().last_changed()
+        };
+        let first = projected(&mut app);
+        assert_eq!(projected(&mut app), first);
+        app.world_mut().resource_mut::<ChatInput>().draft = Some("a".to_owned());
+        assert_eq!(projected(&mut app), first);
+        app.world_mut()
+            .resource_mut::<ChatLog<Text<Named>>>()
+            .push(Text::text("hi"), 0, None);
+        assert_ne!(projected(&mut app), first);
     }
 
     #[test]

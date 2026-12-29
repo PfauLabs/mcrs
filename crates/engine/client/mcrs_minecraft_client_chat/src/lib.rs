@@ -5,7 +5,7 @@ mod client_chat_plugin;
 mod title_packets;
 
 pub use chat::{
-    Chat, ChatLogSystems, ChatMessage, ChatOptions, ClearChat, ClientLookup, CommandTree,
+    ChatInput, ChatLogSystems, ChatMessage, ChatOptions, ClearChat, ClientLookup, CommandTree,
     CommandWorld, DebugFeedback, MessageOrigin, OnlinePlayer, OnlinePlayers,
 };
 pub use chat_history::CommandHistoryFile;
