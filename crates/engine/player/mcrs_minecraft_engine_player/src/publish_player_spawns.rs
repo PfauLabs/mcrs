@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerEntries, PlayerSpawn};
+use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn};
 
 use crate::player_listing::{sight, spawn_profile};
 use crate::publish_player_data::held_by_viewers;
@@ -80,7 +80,6 @@ pub(crate) fn publish_player_spawns(
                     uuid: profile.map_or(Uuid::nil(), |profile| profile.id),
                     pose: pose(transform),
                     spawn_profile: spawn_profile(sight.listing(), profile),
-                    entries: PlayerEntries::default(),
                     held: held_by_viewers(&table, &entity, &listed, &mut scratch, &mut bytes),
                 })
                 .into(),

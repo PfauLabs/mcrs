@@ -59,12 +59,14 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLevelChunkWithLight, ClientboundRespawn, ClientboundSystemChatPacket,
 };
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, SHARED_FLAGS};
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_replication::{
-    AttributeState, EntryBytes, PlayerData, PlayerEntries, PlayerProfile, PlayerSpawn, Pose,
+    AttributeState, EntryBytes, PlayerData, PlayerEntryReport, PlayerProfile, PlayerSpawn, Pose,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_minecraft_resource_id::Id;
@@ -1208,11 +1210,7 @@ fn crowd_rows() -> RowTable {
     for tick in 0..16u64 {
         let events = subjects.iter().flat_map(|&subject| {
             let at = pose(f64::from(tick as u32 * 3) + f64::from(subject.0) / 8.0);
-            let entries = PlayerEntries {
-                health: Some(tick as f32),
-                shared_flags: tick as u8 & 2,
-                ..PlayerEntries::default()
-            };
+            let entries = flags_and_health(tick as i8 & 2, tick as f32);
             let first = PlayerSpawn {
                 viewer: ViewerId(subject.0),
                 uuid: Uuid::from_u128(subject.0.into()),
@@ -1220,7 +1218,7 @@ fn crowd_rows() -> RowTable {
             };
             let news = match tick {
                 0 => vec![PlayerData::Spawn(first)],
-                _ => vec![PlayerData::Pose(at), PlayerData::Entries(entries)],
+                _ => vec![PlayerData::Pose(at), PlayerData::Reported(entries)],
             };
             news.into_iter().map(move |data| SubjectEvent {
                 subject,
@@ -1531,24 +1529,35 @@ fn pose(x: f64) -> Pose {
     }
 }
 
+fn flags_and_health(shared_flags: i8, health: f32) -> PlayerEntryReport {
+    let values = [
+        (SHARED_FLAGS, MetaDataValue::Byte(shared_flags)),
+        (HEALTH, MetaDataValue::Float(health)),
+    ];
+    let mut bytes = Vec::new();
+    for (index, value) in values {
+        MetadataEntry { index, value }.encode(&mut bytes).unwrap();
+    }
+    let entries = EntryBytes::copy_of(&bytes);
+    PlayerEntryReport {
+        changed: entries.clone(),
+        held: entries,
+    }
+}
+
 fn spawn_at(x: f64) -> PlayerSpawn {
     PlayerSpawn {
         viewer: ViewerId(2),
         uuid: Uuid::from_u128(2),
         pose: pose(x),
         spawn_profile: None,
-        entries: PlayerEntries::default(),
         held: EntryBytes::default(),
     }
 }
 
 #[test]
 fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
-    let entries = PlayerEntries {
-        shared_flags: 2,
-        health: Some(7.0),
-        ..PlayerEntries::default()
-    };
+    let entries = flags_and_health(2, 7.0);
     let mut set = AttributeSet::new();
     let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player).unwrap();
     assert!(set.set_base(bases, Attribute::MovementSpeed, 0.25).is_ok());
@@ -1561,7 +1570,7 @@ fn viewers_that_gain_one_player_share_a_bundle_equal_to_a_fresh_one() {
         properties: ProfileProperties::default(),
     };
     let changes = [
-        PlayerData::Entries(entries),
+        PlayerData::Reported(entries),
         PlayerData::Attribute(speed),
         PlayerData::SpawnProfile(Some(profile)),
         PlayerData::Pose(pose(1.75)),

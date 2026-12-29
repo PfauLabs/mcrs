@@ -9,14 +9,16 @@ use mcrs_engine_tile_delta::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_key::{EntityId, TILE_WIDTH, TileKey};
 use mcrs_minecraft_protocol::table::Decoded;
-use mcrs_minecraft_protocol::{Decode, VarInt, record_packets};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
-use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity_data_index::SHARED_FLAGS;
 use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind, position_delta};
 use mcrs_minecraft_random::{Random, legacy::LegacyRandom};
 use mcrs_minecraft_replication::{
-    EntryBytes, PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients, ReplicationData, wire_id,
+    EntryBytes, PlayerData, PlayerEntryReport, PlayerSpawn, Pose, Recipients, ReplicationData,
+    wire_id,
 };
 use mcrs_minecraft_replication_codec::EntityCodec;
 use mcrs_test_alloc::{CountingAllocator, allocations};
@@ -221,7 +223,6 @@ impl World {
             uuid: Uuid::from_u128(u128::from(subject.0)),
             pose,
             spawn_profile: None,
-            entries: PlayerEntries::default(),
             held: EntryBytes::default(),
         };
         let spawn = EntityEvent::Spawn(PlayerData::Spawn(spawn).into());
@@ -315,9 +316,20 @@ impl World {
             duration: tick,
             recipients: Recipients::Observers,
         };
-        let entries = PlayerData::Entries(PlayerEntries {
-            shared_flags,
-            ..PlayerEntries::default()
+        let flags = MetadataEntry {
+            index: SHARED_FLAGS,
+            value: MetaDataValue::Byte(shared_flags.cast_signed()),
+        };
+        let mut changed = Vec::new();
+        flags.encode(&mut changed).unwrap();
+        let changed = EntryBytes::copy_of(&changed);
+        let entries = PlayerData::Reported(PlayerEntryReport {
+            held: if shared_flags == 0 {
+                EntryBytes::default()
+            } else {
+                changed.clone()
+            },
+            changed,
         });
         self.event(tile, subject, EntityEvent::Data(swing.into()));
         self.event(tile, subject, EntityEvent::Data(entries.into()));

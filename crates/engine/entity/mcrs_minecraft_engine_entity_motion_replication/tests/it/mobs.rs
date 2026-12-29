@@ -50,7 +50,6 @@ use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_replication::SpawnLook;
-use mcrs_minecraft_replication::{health_entry, pose_entry};
 use mcrs_minecraft_resource_id::Id;
 
 const DAMAGE: Id<DamageType> = Id::checked(7, 8).expect("an id");
@@ -88,6 +87,13 @@ enum Seen {
         id: EntityId,
     },
     Other,
+}
+
+fn health_entry(health: f32) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: index::HEALTH,
+        value: MetaDataValue::Float(health),
+    }
 }
 
 fn held(entry: MetadataEntry<'static>) -> ReportedEntry {
@@ -328,7 +334,13 @@ fn a_killed_mob_is_hurt_dies_and_is_removed_after_its_death_time() {
     for expected in [
         Seen::Entries {
             id: FIRST_ID,
-            entries: vec![held(pose_entry(Pose::Dying)), held(health_entry(0.0))],
+            entries: vec![
+                held(MetadataEntry {
+                    index: index::POSE,
+                    value: MetaDataValue::Pose(Pose::Dying),
+                }),
+                held(health_entry(0.0)),
+            ],
         },
         Seen::Signal {
             id: FIRST_ID,

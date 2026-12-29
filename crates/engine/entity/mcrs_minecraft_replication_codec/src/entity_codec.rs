@@ -19,13 +19,12 @@ use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundAddEntity, ClientboundRemoveEntities, ClientboundSetEntityData,
+    ClientboundAddEntity, ClientboundRemoveEntities,
 };
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_replication::{
-    EntityDataRecord, EntryBytes, MobReport, MobSignal, PlayerData, PlayerEntries, PlayerProfile,
-    PlayerSpawn, Recipients, ReplicationData, record, wire_id,
+    EntityDataRecord, EntryBytes, MobReport, MobSignal, PlayerData, PlayerProfile, PlayerSpawn,
+    Recipients, ReplicationData, record, wire_id,
 };
 use std::collections::BTreeMap;
 use std::mem;
@@ -96,8 +95,6 @@ struct Subject {
     uuid: Uuid,
     motion: Motion,
     attributes: SubjectAttributes,
-    entries: PlayerEntries,
-    sent_entries: PlayerEntries,
     held: EntryBytes,
     spawn_profile: Option<PlayerProfile>,
     is_hidden: bool,
@@ -108,10 +105,7 @@ impl Subject {
         if let Err(error) = self.attributes.write_unsent(id, bytes) {
             tracing::warn!("the attributes of a player did not encode: {error:#}");
         }
-        if let Err(error) = write_entries(id, self.entries, self.sent_entries, bytes) {
-            tracing::warn!("the pose entries of a player did not encode: {error:#}");
-        }
-        self.mark_sent();
+        self.attributes.mark_sent();
     }
 
     fn write_entries(&self, id: VarInt, unsent: &[UnsentEntries], bytes: &mut BytesMut) {
@@ -123,11 +117,6 @@ impl Subject {
                 );
             }
         }
-    }
-
-    fn mark_sent(&mut self) {
-        self.attributes.mark_sent();
-        self.sent_entries = self.entries;
     }
 }
 
@@ -156,8 +145,6 @@ impl EntityCodec {
                 attributes: SubjectAttributes::new(mcrs_minecraft_entity::attribute_bases(
                     EntityType::Player,
                 )),
-                entries: spawn.entries,
-                sent_entries: spawn.entries,
                 held: spawn.held.clone(),
                 spawn_profile: spawn.spawn_profile.clone(),
                 is_hidden: false,
@@ -251,12 +238,6 @@ impl EntityCodec {
             PlayerData::Attribute(attribute) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.attributes.record(attribute);
-                    self.restated.push(subject);
-                }
-            }
-            PlayerData::Entries(entries) => {
-                if let Some(state) = self.subjects.get_mut(&subject) {
-                    state.entries = *entries;
                     self.restated.push(subject);
                 }
             }
@@ -432,7 +413,7 @@ impl EntityCodec {
                 continue;
             };
             if state.is_hidden {
-                state.mark_sent();
+                state.attributes.mark_sent();
                 continue;
             }
             table.write(subject, Part::State, |bytes| {
@@ -489,7 +470,6 @@ impl EntityCodec {
             &mut bundle,
             &add_player(id, state.uuid, state.motion.spawn_base()),
         )?;
-        write_entries(id, state.entries, PlayerEntries::default(), &mut bundle)?;
         write_record_of(id, &state.held, &mut bundle)?;
         state.attributes.write_spawn(id, &mut bundle)?;
         bundle.extend_from_slice(&delimiter);
@@ -621,23 +601,6 @@ fn write_record_of(id: VarInt, entries: &EntryBytes, bytes: &mut BytesMut) -> Re
     }
 }
 
-fn write_entries(
-    id: VarInt,
-    entries: PlayerEntries,
-    known: PlayerEntries,
-    bytes: &mut BytesMut,
-) -> Result<()> {
-    let changed = entries.changed_for_viewers(&known);
-    if changed.is_empty() {
-        return Ok(());
-    }
-    let data = ClientboundSetEntityData {
-        entity_id: id,
-        metadata: Metadata(changed),
-    };
-    write_record(bytes, &data)
-}
-
 fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> ClientboundAddEntity {
     ClientboundAddEntity {
         id,
@@ -658,18 +621,20 @@ mod tests {
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
+    use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundMoveEntityPos, ClientboundSetEntityData, ClientboundSwingAnimation,
         ClientboundTakeItemEntity, VecDelta,
     };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity_data_index::SHARED_FLAGS;
     use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
     use mcrs_minecraft_wire::Decode;
     use std::iter;
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
-    use mcrs_minecraft_replication::{MobSignal, MobSpawn, MobState, SpawnLook};
+    use mcrs_minecraft_replication::{MobSignal, MobSpawn, MobState, PlayerEntryReport, SpawnLook};
 
     const ITEM: EntityId = EntityId(7);
     const PLAYER: EntityId = EntityId(3);
@@ -789,7 +754,6 @@ mod tests {
                 look: Look::default(),
             },
             spawn_profile: None,
-            entries: PlayerEntries::default(),
             held: EntryBytes::default(),
         };
         codec.apply(
@@ -1106,12 +1070,18 @@ mod tests {
             };
             EntityEvent::Move(PlayerData::Pose(pose).into())
         };
+        let flags = |shared_flags| MetadataEntry {
+            index: SHARED_FLAGS,
+            value: MetaDataValue::Byte(shared_flags),
+        };
         let entries = |shared_flags| {
-            let entries = PlayerEntries {
-                shared_flags,
-                ..PlayerEntries::default()
+            let mut changed = Vec::new();
+            flags(shared_flags).encode(&mut changed).unwrap();
+            let report = PlayerEntryReport {
+                changed: EntryBytes::copy_of(&changed),
+                held: EntryBytes::default(),
             };
-            EntityEvent::Data(PlayerData::Entries(entries).into())
+            EntityEvent::Data(PlayerData::Reported(report).into())
         };
         let swing = || {
             let recipients = Recipients::Observers;
@@ -1163,12 +1133,11 @@ mod tests {
         })
         .unwrap();
         assert_eq!(shown.part(PLAYER, Part::Update), &moved[..]);
-        let mut stands = BytesMut::new();
-        let sneaked = PlayerEntries {
-            shared_flags: 2,
-            ..PlayerEntries::default()
-        };
-        write_entries(id, PlayerEntries::default(), sneaked, &mut stands).unwrap();
+        let stands = record(&ClientboundSetEntityData {
+            entity_id: id,
+            metadata: Metadata(vec![flags(0)]),
+        })
+        .unwrap();
         assert_eq!(shown.part(PLAYER, Part::State), &stands[..]);
     }
 

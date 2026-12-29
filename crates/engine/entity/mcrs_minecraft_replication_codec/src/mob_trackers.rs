@@ -256,13 +256,13 @@ mod tests {
         ClientboundSetEntityData, ClientboundUpdateAttributes, PositionPath, VecDelta,
     };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity_data_index::HEALTH;
     use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
     use mcrs_minecraft_resource::ResourceLocation;
     use mcrs_voxel::{BlockPos, BlockStateId};
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
-    use mcrs_minecraft_replication::health_entry;
 
     const MOB: EntityId = EntityId(8);
     const KEEPS_UP: ViewerId = ViewerId(1);
@@ -301,7 +301,10 @@ mod tests {
             let mut world = Self::default();
             let spawn = MobSpawn {
                 entries: vec![ReportedEntry {
-                    entry: health_entry(10.0),
+                    entry: MetadataEntry {
+                        index: HEALTH,
+                        value: MetaDataValue::Float(10.0),
+                    },
                     restart: false,
                     at_default: false,
                 }],

@@ -6,7 +6,6 @@ mod listing;
 mod mob_report;
 mod mob_signal;
 mod player_data;
-mod player_entries;
 mod pose;
 mod replication_data;
 mod reported_entry;
@@ -23,10 +22,6 @@ pub use mob_signal::MobSignal;
 pub use player_data::{
     DebugReceiver, OperatorStatus, PlayerData, PlayerEntryReport, PlayerProfile, PlayerSpawn,
     Recipients,
-};
-pub use player_entries::{
-    PlayerEntries, air_entry, health_entry, main_arm_entry, pose_entry, shared_flags_entry,
-    skin_parts_entry,
 };
 pub use pose::Pose;
 pub use replication_data::ReplicationData;

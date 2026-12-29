@@ -336,9 +336,7 @@ mod tests {
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
-    use mcrs_minecraft_replication::{
-        EntryBytes, PlayerData, PlayerEntries, PlayerSpawn, Pose, Recipients,
-    };
+    use mcrs_minecraft_replication::{EntryBytes, PlayerData, PlayerSpawn, Pose, Recipients};
     use mcrs_voxel::{BlockPos, ColumnPos};
 
     use mcrs_minecraft_engine_bus::{
@@ -421,7 +419,6 @@ mod tests {
                                     look: <_>::default(),
                                 },
                                 spawn_profile: None,
-                                entries: PlayerEntries::default(),
                                 held: EntryBytes::default(),
                             })
                             .into(),
