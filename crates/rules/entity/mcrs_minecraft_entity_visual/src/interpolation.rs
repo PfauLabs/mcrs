@@ -11,18 +11,17 @@ use crate::placement::{Placement, Rotation};
 
 pub const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
 pub const ORB_STEPS: u8 = 3;
+const PLAYER_INTERPOLATION_LENGTH: u32 = 3;
 
 #[must_use]
 pub fn interpolation_length(kind: EntityType, kind_data: Option<&KindData>) -> u32 {
     if let Some(KindData::TeleportDuration(ticks)) = kind_data {
         return (*ticks).max(0).cast_unsigned();
     }
-    if kind == EntityType::Interaction {
-        return 0;
-    }
-    match UpdateInterval::of(kind) {
-        UpdateInterval::Ticks(ticks) => ticks.get(),
-        UpdateInterval::Never => 0,
+    match (kind, UpdateInterval::of(kind)) {
+        (EntityType::Player, _) => PLAYER_INTERPOLATION_LENGTH,
+        (EntityType::Interaction, _) | (_, UpdateInterval::Never) => 0,
+        (_, UpdateInterval::Ticks(ticks)) => ticks.get(),
     }
 }
 

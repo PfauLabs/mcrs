@@ -39,29 +39,35 @@ fn z(client: &mut Client) -> f64 {
 }
 
 #[test]
-fn a_relative_move_reaches_its_target_over_the_update_interval() {
-    let mut client = pig_at(0.0);
-    client.receive(ClientboundMoveEntityPos {
-        entity_id: VarInt(PIG),
-        delta: VecDelta::Linear([0, 0, 3 * 4096 / 4]),
-        on_ground: true,
-    });
-    let mut seen = Vec::new();
-    for _ in 0..4 {
-        client.tick();
-        seen.push(z(&mut client));
+fn a_relative_move_reaches_its_target_over_the_interpolation_length_of_the_type() {
+    for kind in [EntityType::Pig, EntityType::Player] {
+        let mut client = Client::new();
+        client.receive(add_entity(PIG, kind, DVec3::new(0.5, 64.0, 0.0), 0.0, 0.0));
+        client.receive(ClientboundMoveEntityPos {
+            entity_id: VarInt(PIG),
+            delta: VecDelta::Linear([0, 0, 3 * 4096 / 4]),
+            on_ground: true,
+        });
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            client.tick();
+            seen.push(z(&mut client));
+        }
+        for (seen, expected) in seen.iter().zip([0.25, 0.5, 0.75, 0.75]) {
+            assert!(
+                (seen - expected).abs() < 1e-6,
+                "{kind:?}: {seen} != {expected}"
+            );
+        }
+        let (base, on_ground) = client.inputs(PIG, |inputs| {
+            (inputs.motion.delta_base.z, inputs.on_ground.0)
+        });
+        assert_eq!(
+            base, 0.75,
+            "{kind:?}: the delta base moves to the end of the path at once"
+        );
+        assert!(on_ground);
     }
-    for (seen, expected) in seen.iter().zip([0.25, 0.5, 0.75, 0.75]) {
-        assert!((seen - expected).abs() < 1e-6, "{seen} != {expected}");
-    }
-    let (base, on_ground) = client.inputs(PIG, |inputs| {
-        (inputs.motion.delta_base.z, inputs.on_ground.0)
-    });
-    assert_eq!(
-        base, 0.75,
-        "the delta base moves to the end of the path at once"
-    );
-    assert!(on_ground);
 }
 
 #[test]
