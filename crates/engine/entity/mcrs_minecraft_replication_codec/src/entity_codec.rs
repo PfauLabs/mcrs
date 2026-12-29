@@ -244,9 +244,13 @@ impl EntityCodec {
             PlayerData::Reported(report) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.held.clone_from(&report.held);
+                    let order = self
+                        .unsent
+                        .last()
+                        .map_or(0, |last| last.order.wrapping_add(1));
                     self.unsent.push(UnsentEntries {
                         subject,
-                        order: self.unsent.len(),
+                        order,
                         entries: report.changed.clone(),
                     });
                     self.restated.push(subject);
@@ -742,20 +746,22 @@ mod tests {
     const LATE_VIEWER: ViewerId = ViewerId(12);
     const SUBJECT_VIEWER: ViewerId = ViewerId(13);
 
-    fn setup_player_codec() -> EntityCodec {
-        use mcrs_minecraft_replication::Pose;
-
-        let mut codec = EntityCodec::default();
-        let spawn = PlayerSpawn {
-            viewer: SUBJECT_VIEWER,
+    fn player_spawn(viewer: ViewerId) -> PlayerSpawn {
+        PlayerSpawn {
+            viewer,
             uuid: Uuid::from_u128(99),
-            pose: Pose {
+            pose: mcrs_minecraft_replication::Pose {
                 position: DVec3::new(0.5, 64.0, 0.5),
                 look: Look::default(),
             },
             spawn_profile: None,
             held: EntryBytes::default(),
-        };
+        }
+    }
+
+    fn setup_player_codec() -> EntityCodec {
+        let mut codec = EntityCodec::default();
+        let spawn = player_spawn(SUBJECT_VIEWER);
         codec.apply(
             0,
             &TileDelta {
@@ -1070,19 +1076,6 @@ mod tests {
             };
             EntityEvent::Move(PlayerData::Pose(pose).into())
         };
-        let flags = |shared_flags| MetadataEntry {
-            index: SHARED_FLAGS,
-            value: MetaDataValue::Byte(shared_flags),
-        };
-        let entries = |shared_flags| {
-            let mut changed = Vec::new();
-            flags(shared_flags).encode(&mut changed).unwrap();
-            let report = PlayerEntryReport {
-                changed: EntryBytes::copy_of(&changed),
-                held: EntryBytes::default(),
-            };
-            EntityEvent::Data(PlayerData::Reported(report).into())
-        };
         let swing = || {
             let recipients = Recipients::Observers;
             swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event
@@ -1133,12 +1126,67 @@ mod tests {
         })
         .unwrap();
         assert_eq!(shown.part(PLAYER, Part::Update), &moved[..]);
-        let stands = record(&ClientboundSetEntityData {
-            entity_id: id,
-            metadata: Metadata(vec![flags(0)]),
+        assert_eq!(shown.part(PLAYER, Part::State), &flags_record(0)[..]);
+    }
+
+    fn flags(shared_flags: i8) -> MetadataEntry<'static> {
+        MetadataEntry {
+            index: SHARED_FLAGS,
+            value: MetaDataValue::Byte(shared_flags),
+        }
+    }
+
+    fn entries(shared_flags: i8) -> EntityEvent<ReplicationData> {
+        let mut changed = Vec::new();
+        flags(shared_flags).encode(&mut changed).unwrap();
+        let report = PlayerEntryReport {
+            changed: EntryBytes::copy_of(&changed),
+            held: EntryBytes::default(),
+        };
+        EntityEvent::Data(PlayerData::Reported(report).into())
+    }
+
+    fn flags_record(shared_flags: i8) -> Bytes {
+        record(&ClientboundSetEntityData {
+            entity_id: wire_id(PLAYER),
+            metadata: Metadata(vec![flags(shared_flags)]),
         })
-        .unwrap();
-        assert_eq!(shown.part(PLAYER, Part::State), &stands[..]);
+        .unwrap()
+    }
+
+    #[test]
+    fn the_last_value_goes_out_last_after_another_player_joins_again() {
+        const OTHER: EntityId = EntityId(5);
+        let mut codec = setup_player_codec();
+        let other = |event| SubjectEvent {
+            subject: OTHER,
+            event,
+        };
+        let player = |event| SubjectEvent {
+            subject: PLAYER,
+            event,
+        };
+        let join = || {
+            other(EntityEvent::Spawn(
+                PlayerData::Spawn(player_spawn(LATE_VIEWER)).into(),
+            ))
+        };
+        let events = vec![
+            join(),
+            other(entries(1)),
+            other(entries(2)),
+            player(entries(2)),
+            join(),
+            player(entries(8)),
+        ];
+        let tile = TileKey::new(0, 0, 0);
+        codec.apply(1, &TileDelta { tile, events });
+        let mut table = CrowdTable::default();
+        codec.write_news(1, &mut table);
+        assert_eq!(
+            table.part(PLAYER, Part::State),
+            [flags_record(2), flags_record(8)].concat()
+        );
     }
 
     #[test]
