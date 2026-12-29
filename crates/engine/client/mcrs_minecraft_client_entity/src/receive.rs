@@ -7,7 +7,7 @@ use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{
     AcceptedEntityData, CurrentDimension, InSession, JoinedGame, LocalPlayer, LocalPlayerSpawned,
 };
-use mcrs_minecraft_engine_entity::{Riding, Velocity};
+use mcrs_minecraft_engine_entity::{Passengers, Riding, Velocity};
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
@@ -189,7 +189,9 @@ fn on_enter_dimension(
 }
 
 fn on_local_player_spawned(event: On<LocalPlayerSpawned>, mut commands: Commands) {
-    commands.entity(event.entity).try_remove::<Riding>();
+    commands
+        .entity(event.entity)
+        .try_remove::<(Riding, Passengers)>();
 }
 
 fn on_rotate_head(

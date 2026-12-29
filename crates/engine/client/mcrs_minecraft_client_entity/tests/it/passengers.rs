@@ -343,7 +343,7 @@ fn a_passenger_ticks_after_its_vehicle_and_takes_its_seat() {
 }
 
 #[test]
-fn a_respawn_keeps_the_entities_of_its_dimension_and_ends_the_ride_of_the_player() {
+fn a_respawn_keeps_the_entities_of_its_dimension_and_ends_the_rides_with_the_player() {
     for (dimension, kept) in [(OVERWORLD, true), (THE_NETHER, false)] {
         let mut client = Client::new();
         client
@@ -359,12 +359,25 @@ fn a_respawn_keeps_the_entities_of_its_dimension_and_ends_the_ride_of_the_player
             .query_filtered::<Entity, With<LocalPlayer>>()
             .single(client.app.world())
             .unwrap();
-        for id in [1, 3] {
+        for id in [1, 3, 4] {
             client.receive(add_entity(id, EntityType::Pig, DVec3::ZERO, 0.0, 0.0));
         }
         client.receive(set_passengers(1, &[own, 3]));
-        assert!(client.app.world().get::<Riding>(player).is_some());
-        let before = [1, 3].map(|id| client.entity(id));
+        client.receive(set_passengers(own, &[4]));
+        let before = [1, 3, 4].map(|id| client.entity(id).unwrap());
+        let [vehicle, beside, on_player] = before;
+        let rides = |client: &Client| {
+            [player, beside, on_player]
+                .map(|entity| client.app.world().get::<Riding>(entity).copied())
+        };
+        assert_eq!(
+            rides(&client),
+            [
+                Some(Riding(vehicle)),
+                Some(Riding(vehicle)),
+                Some(Riding(player))
+            ]
+        );
 
         client.receive(ClientboundRespawn {
             player_spawn_info: PlayerSpawnInfo {
@@ -374,14 +387,17 @@ fn a_respawn_keeps_the_entities_of_its_dimension_and_ends_the_ride_of_the_player
             data_to_keep: KeptPlayerData::new(),
         });
 
-        let world = client.app.world();
         assert_eq!(
             (
-                [1, 3].map(|id| client.entity(id)),
-                before.map(|entity| world.get_entity(entity.unwrap()).is_ok()),
-                world.get::<Riding>(player),
+                [1, 3, 4].map(|id| client.entity(id)),
+                before.map(|entity| client.app.world().get_entity(entity).is_ok()),
+                rides(&client),
             ),
-            (if kept { before } else { [None; 2] }, [kept; 2], None),
+            (
+                before.map(|entity| kept.then_some(entity)),
+                [kept; 3],
+                [None, kept.then_some(Riding(vehicle)), None],
+            ),
             "a respawn in {dimension}"
         );
     }
