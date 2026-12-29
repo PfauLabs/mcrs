@@ -230,7 +230,14 @@ impl Landing {
         host.init_resource::<DimCells>();
         host.resource_scope(|host, mut cells: Mut<DimCells>| {
             let hosts = StageHosts::of(host);
-            cells.add(label, sub_app, unsent_from, hosts.cells, hosts.stores);
+            cells.add(
+                label,
+                sub_app,
+                unsent_from,
+                facts.layout,
+                hosts.cells,
+                hosts.stores,
+            );
             cells.set_disk(label, disk, hosts.stores);
         });
     }
