@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_mobs"
-description = "The vanilla mobs: one plugin for each of the pig, cow, sheep, chicken and wolf that gives it its mind and path costs, and their goal lists"
+description = "The vanilla mobs: one plugin for each of the pig, cow, sheep, chicken and wolf that gives it its mind and path costs, their goal lists and the removal of mobs from a peaceful world"
 version.workspace = true
 edition.workspace = true
 
@@ -13,10 +13,14 @@ workspace = true
 
 [dependencies]
 bevy_app.workspace = true
+bevy_ecs.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
@@ -28,12 +32,9 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_vanilla_mob_goals.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_engine_mob.workspace = true
-bevy_ecs.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_core.workspace = true
 mcrs_minecraft_goals = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_engine_mob_navigation.workspace = true
