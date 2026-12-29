@@ -95,7 +95,7 @@ pub(crate) fn publish_player_spawns(
         if visibility == Visibility::Hidden {
             publish_visibility(&mut events, tile, id, visibility);
         }
-        commands.entity(player).insert(Replicated {
+        commands.entity(player).try_insert(Replicated {
             id,
             tile,
             visibility,

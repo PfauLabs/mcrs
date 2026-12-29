@@ -113,7 +113,7 @@ fn select_player_poses(
                 };
                 if selected != pose {
                     commands.command_scope(|mut commands| {
-                        commands.entity(player).insert(selected);
+                        commands.entity(player).try_insert(selected);
                     });
                 }
             },

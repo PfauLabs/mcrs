@@ -70,6 +70,6 @@ fn set_shift(
     shift: bool,
 ) {
     if players.get(entity).is_ok_and(|held| held.0 != shift) {
-        commands.entity(entity).insert(ShiftKey(shift));
+        commands.entity(entity).try_insert(ShiftKey(shift));
     }
 }

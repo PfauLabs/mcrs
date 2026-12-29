@@ -266,6 +266,6 @@ fn note_attacker(
 ) {
     let source = &request.hit.source;
     if let Some(hurt_by) = HurtBy::of(source, types.tags(source.damage_type), tick) {
-        commands.entity(request.target.entity).insert(hurt_by);
+        commands.entity(request.target.entity).try_insert(hurt_by);
     }
 }

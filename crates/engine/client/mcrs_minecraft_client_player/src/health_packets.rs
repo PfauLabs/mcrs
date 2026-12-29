@@ -87,7 +87,7 @@ pub(crate) fn on_set_entity_data(
         requests.write(HealthRequest::set_absorption(entity, absorption));
     }
     if let Some(ticks) = last_entry(entries, AIR_SUPPLY, air_ticks) {
-        commands.entity(entity).insert(Air::new(ticks));
+        commands.entity(entity).try_insert(Air::new(ticks));
     }
 }
 
@@ -161,6 +161,6 @@ pub(crate) fn on_local_player_spawned(
         requests.write(HealthRequest::set_damage_cooldown(event.entity, 0));
     } else {
         new_local_player(event.entity, food_level, packets, &mut requests);
-        commands.entity(event.entity).insert(Air::default());
+        commands.entity(event.entity).try_insert(Air::default());
     }
 }

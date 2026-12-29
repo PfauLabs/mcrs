@@ -86,7 +86,7 @@ pub(crate) fn tick_player_air(
         let mut air = *player.air;
         let step = air.breathe(breath, oxygen_bonus, player.uuid, clock.0);
         if air != *player.air {
-            commands.entity(player.entity).insert(air);
+            commands.entity(player.entity).try_insert(air);
         }
         if step == AirStep::Breathes {
             continue;

@@ -112,17 +112,19 @@ pub(crate) fn respawn_players(
             placements.write(PlayerRequest::stop_sprint(player, sprinting.last_changed()));
         }
         if air.is_some_and(|air| *air != Air::default()) {
-            commands.entity(player).insert(Air::default());
+            commands.entity(player).try_insert(Air::default());
         }
         if shift.is_some_and(|shift| shift.0) {
-            commands.entity(player).insert(ShiftKey(false));
+            commands.entity(player).try_insert(ShiftKey(false));
         }
         match unloaded {
             Some(mut unloaded) => {
                 unloaded.set_if_neq(UnloadedClient::default());
             }
             None => {
-                commands.entity(player).insert(UnloadedClient::default());
+                commands
+                    .entity(player)
+                    .try_insert(UnloadedClient::default());
             }
         }
         if own.as_deref().map(|own| own.0) != Some(request.dimension) {
@@ -141,7 +143,7 @@ pub(crate) fn respawn_players(
                 ..Arrival::absolute(request.transform)
             },
         });
-        commands.entity(player).remove::<SentHealth>();
+        commands.entity(player).try_remove::<SentHealth>();
         if !dying.is_some_and(|dying| dying.state().corpse_removed()) {
             respawned.write(PlayerRespawned { player });
         }
