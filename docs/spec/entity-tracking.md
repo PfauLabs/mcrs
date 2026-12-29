@@ -105,7 +105,7 @@ These subjects are out of scope:
 | Keys of the `nbt` argument of `summon` | TRK-SUM-003 states the keys that `summon` loads. TRK-DEV-002 records the other keys. |
 | Health changes, damage, death and the death animation | `entity-damage.md`. TRK-LIFE-004 states only the removal. |
 | AI, goals, look control and head turns of a mob | `mob-goals.md`. This document sends the rotations that the row holds. |
-| Save and load of mobs, and the removal of a mob when its column unloads | Out of scope. A row in a section that is not loaded does not tick. |
+| Save and load of mobs, and the removal of a mob when its column unloads | Out of scope, except step 5 of TRK-LIFE-006. A row in a section that is not loaded does not tick. |
 | The meaning of the entity data of the types of TRK-TYPE-005, and the behaviour that sets their "needs sync" mark | `item-entity.md` (also PHY-CMP-026), `falling-block.md`, `explosions.md`, `experience.md` and `projectiles.md`. TRK-TYPE-005 gives only the layout. |
 | The client simulation of the types of TRK-TYPE-005 | A separate client specification. TRK-CLI-003 and TRK-CLI-004 state only what a player sees of a server rule. |
 | The acceleration power of an accelerated projectile, and the projectiles that are not in TRK-TYPE-005 (shulker bullet, fishing bobber, firework rocket, eye of ender) | No step needs them. TRK-UPD-014 has the hook. |
@@ -326,15 +326,35 @@ shows these values in `add_entity` for a summoned zombified piglin, with and wit
 spawn setup.
 
 **TRK-LIFE-004** (`source_suggested`, semantic, confidence: medium). Hook. A removal request
-names a row and the reason "discarded" (a despawn of `natural-spawning.md`). The life cycle of
-`DomainInput` removes the row from its tile, the grid and the cold state. The tracker of the
+names a row and the reason "discarded" (a despawn of `natural-spawning.md`, or TRK-LIFE-006). The
+life cycle of `DomainInput` removes the row from its tile, the grid and the cold state. The tracker of the
 subject then ends each pairing (TRK-REM-001). A killed mob makes no request: the pass removes its
 row in the tick in which its death time reaches 20, on the expiry path of an item, and the tracker
-sends `remove_entities` in the same tick (DMG-DTH-003). No system of G1 makes a removal request.
+sends `remove_entities` in the same tick (DMG-DTH-003).
 
 **TRK-LIFE-005** (`source_suggested`, semantic, confidence: high). A mob row in a section that is
 not loaded does not tick, as PHY-ORD-002 and the pass state now. The row stays until a removal
 request names it.
+
+**TRK-LIFE-006** (`source_suggested`, semantic, confidence: high). A `peaceful` world removes each
+mob of a type that is not allowed in peaceful (TRK-TYPE-001):
+
+1. The despawn check removes the mob at its step 1 (AIT-VAN-020 of `entity-ai-timing.md`). Thus the
+   first check after the difficulty becomes `peaceful` removes it, before the mob ticks.
+2. Persistence, a custom name and `NoAI` do not keep the mob. The idle time and the distance to a
+   player have no effect. The check needs no player in the dimension.
+3. The removal is not a death. The mob has no death animation and no death event. It drops no loot,
+   no equipment and no experience. Its viewers receive `remove_entities` (TRK-REM-001).
+4. The check also removes a mob in the dying state, and its death does not continue. The loot and
+   the experience that the death dropped before stay in the world.
+5. A saved mob that loads while the difficulty is `peaceful` does not enter the world. It drops
+   nothing. A later change of the difficulty does not bring it back.
+6. A mob that no check reaches stays, for example a mob in a column that is not loaded. If the
+   difficulty changes again before the mob loads and before a check reaches it, the mob stays.
+
+Experiment: summon a zombie with `{CustomName:"a",PersistenceRequired:1b,NoAI:1b}`. Run
+`difficulty peaceful`. The client receives `remove_entities` for the zombie. It receives no
+`add_entity` of an item or of an experience orb.
 
 ### 2.1 Network ids
 
@@ -511,10 +531,22 @@ The type `item` can have these keys:
 A `summon` of `item` fails without `<nbt>`, without the key `Item`, and with a stack that the server
 cannot read. Each key that is not in the table of the type fails.
 
-`Age`, `PickupDelay` and `Health` hold a short. A float or a double loses its fraction. A number
-outside the range of a short keeps the default. A string, a compound or a list of `CustomName` that is not
-a text component also keeps the default. TRK-DEV-002 records the
-differences from the reference.
+A numeric tag of each kind converts to the value of the key as this table states. An integer tag is
+a byte, a short, an int or a long. "Rounds down" means toward negative infinity. "Saturates" means
+that a number outside a range becomes the nearest limit of that range.
+
+| Keys | Value | An integer tag | A float or a double |
+|------|-------|----------------|---------------------|
+| `Age`, `PickupDelay` and `Health` of an item | short | keeps the low 16 bits | rounds down, then saturates to the range of a short |
+| `NoAI` and `OnGround` of a mob | flag: true when the byte is not 0 | keeps the low 8 bits | rounds down, then saturates to the range of a byte |
+| `DeathLootTableSeed` of a mob | long | keeps the number | rounds down, then saturates to the range of a long |
+
+For example, `PickupDelay:40000` gives −25536, and `PickupDelay:40000.0d` gives 32767. `Age:2.7d`
+gives 2, and `Age:-2.7d` gives −3. `NoAI:256` and `NoAI:0.5d` give false.
+
+`CustomName` can be a list of text components that is not empty. The first element is the name. The
+other elements follow the elements of its `extra`, in the order of the list. An empty list keeps the
+default. A value of `CustomName` that is not a text component also keeps the default.
 
 **TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The
 vanilla server loads these keys of `<nbt>` into a `pig`, a `cow`, a `sheep` or a `chicken`. The
