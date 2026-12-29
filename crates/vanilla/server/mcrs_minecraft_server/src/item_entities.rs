@@ -1,25 +1,12 @@
-use bevy_app::{App, FixedUpdate, Plugin, SubApp};
-use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With};
-use bevy_ecs::schedule::common_conditions::any_with_component;
-use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use bevy_app::{App, Plugin, SubApp};
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_player_state::PlayerShape;
-use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
-use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
 use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
-use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
-use mcrs_minecraft_vanilla_item_entity::{Collect, ItemCollector, ItemEntityPlugin, ItemEntitySet};
+use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 
 use crate::entity_motion::add_entity_motion;
 
@@ -52,60 +39,5 @@ fn build_dimension_items(
         InventoryDecodePlugin,
         InventorySyncPlugin,
     ));
-    sub_app.add_systems(
-        FixedUpdate,
-        track_collectors
-            .run_if(any_with_component::<ItemEntity>)
-            .in_set(TickSet::Simulate)
-            .after(MotionPass)
-            .before(ItemEntitySet),
-    );
     Ok(())
-}
-
-type CollectorParts<'a> = (
-    Entity,
-    &'a Owner,
-    &'a Transform,
-    PlayerShape,
-    Option<&'a PlayerGameMode>,
-    Option<&'a GameProfile>,
-    Option<&'a Health>,
-    Option<&'a mut ItemCollector>,
-);
-
-fn track_collectors(
-    mut commands: Commands,
-    mut players: Populated<CollectorParts<'static>, With<Player>>,
-) {
-    for (player, owner, transform, shape, game_mode, profile, health, collector) in &mut players {
-        let alive = health.is_none_or(Health::has_health);
-        let mode = match game_mode.map_or(GameMode::Survival, |mode| mode.0) {
-            GameMode::Survival | GameMode::Adventure if alive => Collect::Survival,
-            GameMode::Creative if alive => Collect::Creative,
-            _ => {
-                if collector.is_some() {
-                    commands.entity(player).remove::<ItemCollector>();
-                }
-                continue;
-            }
-        };
-        let next = ItemCollector {
-            id: EntityId(player_network_id(owner.0).cast_unsigned()),
-            uuid: profile.map_or(0, |profile| profile.id.as_u128()),
-            bounds: shape.bounds(transform.translation),
-            vehicle: None,
-            mode,
-        };
-        match collector {
-            Some(mut collector) => {
-                if *collector != next {
-                    *collector = next;
-                }
-            }
-            None => {
-                commands.entity(player).insert(next);
-            }
-        }
-    }
 }
