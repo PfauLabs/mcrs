@@ -8,8 +8,6 @@ use bevy_ecs::system::{Query, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use mcrs_minecraft_entity_kind::kind;
 
-use crate::entry_table::EntryTable;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct EntryChange {
     pub entity: Entity,
@@ -62,6 +60,9 @@ pub fn player_entries_changed(changes: Res<PlayerEntryChanges>) -> bool {
     !changes.0.0.is_empty()
 }
 
+#[derive(Resource, Debug, Default)]
+struct ObservedComponents(Vec<ComponentId>);
+
 #[derive(SystemParam)]
 struct ChangeQueues<'w, 's> {
     players: Query<'w, 's, (), With<kind::Player>>,
@@ -83,12 +84,11 @@ impl ChangeQueues<'_, '_> {
 
 pub(crate) fn queue_changes<C: Component>(world: &mut World) -> ComponentId {
     let component = world.register_component::<C>();
-    if !world
-        .get_resource_or_init::<EntryTable>()
-        .observe(component)
-    {
+    let mut observed = world.get_resource_or_init::<ObservedComponents>();
+    if observed.0.contains(&component) {
         return component;
     }
+    observed.0.push(component);
     world.add_observer(move |insert: On<Insert<C>>, mut queues: ChangeQueues| {
         queues.push(EntryChange {
             entity: insert.entity,

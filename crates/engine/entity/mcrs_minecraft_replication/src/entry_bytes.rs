@@ -46,7 +46,9 @@ impl EntryBytes {
         let mut bytes = [0; INLINE_BYTES];
         match bytes.get_mut(..entries.len()) {
             Some(inline) => {
-                inline.copy_from_slice(entries);
+                for (inline, &entry) in inline.iter_mut().zip(entries) {
+                    *inline = entry;
+                }
                 Self(Storage::Inline {
                     length: entries.len() as u8,
                     bytes,
