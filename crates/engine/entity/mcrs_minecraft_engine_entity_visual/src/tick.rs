@@ -6,6 +6,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Passengers, Player, Riding};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::FallFlying;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, KindTicks, Living, Motion, PlayerPoseTicks, Seat, SeatSlot, SeatVehicle,
     SyncedData, TickRun, tick_entity,
@@ -62,6 +63,7 @@ pub(crate) struct Ticked {
     age: &'static mut Age,
     living: Option<&'static mut Living>,
     data: &'static SyncedData,
+    fall_flying: Option<&'static FallFlying>,
     pose_ticks: Option<&'static mut PlayerPoseTicks>,
     kind_ticks: &'static mut KindTicks,
     run: &'static mut TickRun,
@@ -122,7 +124,10 @@ impl<A: TickingArea> Step<'_, A> {
                 self.ticking.tick_speed(),
             );
             if let Some(mut pose_ticks) = item.pose_ticks {
-                pose_ticks.advance(item.data);
+                pose_ticks.advance(
+                    item.data.pose,
+                    item.fall_flying.copied().unwrap_or_default(),
+                );
             }
             let mut ticks = *item.kind_ticks;
             ticks.advance(&item.data.kind_data);

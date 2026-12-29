@@ -11,7 +11,7 @@ mod shown_health;
 mod sleeping_position;
 
 pub use custom_name::CustomName;
-pub use entity_flags::{Sitting, SpinAttacking, UsingItem};
+pub use entity_flags::{FallFlying, OnFire, Sitting, SpinAttacking, Swimming, UsingItem};
 pub use frozen_ticks::FrozenTicks;
 pub use invisible::Invisible;
 pub use name_visible::NameVisible;

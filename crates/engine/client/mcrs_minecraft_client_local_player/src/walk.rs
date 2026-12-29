@@ -7,8 +7,7 @@ use mcrs_minecraft_engine_entity::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
-use mcrs_minecraft_entity_value::{SleepingPosition, SpinAttacking};
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::{FallFlying, SleepingPosition, SpinAttacking};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::MoveRules;
@@ -43,8 +42,9 @@ pub(crate) fn walk(
             &mut Velocity,
             &mut Sprint,
             Option<&PlayerGameMode>,
-            &SyncedData,
-            (Option<&SleepingPosition>, Option<&SpinAttacking>),
+            Option<&FallFlying>,
+            Option<&SleepingPosition>,
+            Option<&SpinAttacking>,
             Option<&Health>,
             Option<&MoveRules>,
         ),
@@ -58,8 +58,9 @@ pub(crate) fn walk(
         mut velocity,
         mut sprint,
         game_mode,
-        synced,
-        (sleeping, spinning),
+        fall_flying,
+        sleeping,
+        spinning,
         health,
         rules,
     ) = player.into_inner();
@@ -71,7 +72,7 @@ pub(crate) fn walk(
         facts: PlayerFacts {
             spectator: game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator),
             sleeping: sleeping.is_some_and(|position| position.0.is_some()),
-            fall_flying: synced.is_fall_flying(),
+            fall_flying: fall_flying.is_some_and(|flying| flying.0),
             spin_attack: spinning.is_some_and(|spinning| spinning.0),
             ..PlayerFacts::default()
         },

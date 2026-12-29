@@ -1,5 +1,8 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use bevy_ecs::lifecycle::HookContext;
+use bevy_ecs::world::DeferredWorld;
+use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
@@ -9,7 +12,15 @@ use mcrs_minecraft_motion_state::Age;
 use uuid::Uuid;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[component(on_insert = insert_host_kind)]
 pub struct HostEntity;
+
+fn insert_host_kind(mut world: DeferredWorld, context: HookContext) {
+    let Some(&kind) = world.get::<EntityType>(context.entity) else {
+        return;
+    };
+    insert_kind(world.commands().entity(context.entity), kind);
+}
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CameraEntity;
