@@ -26,19 +26,19 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 const HEALTH: u8 = 9;
 const FLOOR: f64 = 64.0;
 
-const LAND_MOBS: [(EntityType, f32); 12] = [
-    (EntityType::Zombie, 20.0),
-    (EntityType::Husk, 20.0),
-    (EntityType::Drowned, 20.0),
-    (EntityType::Skeleton, 20.0),
-    (EntityType::Stray, 20.0),
-    (EntityType::Spider, 16.0),
-    (EntityType::CaveSpider, 12.0),
-    (EntityType::Creeper, 20.0),
-    (EntityType::Mooshroom, 10.0),
-    (EntityType::PolarBear, 30.0),
-    (EntityType::Villager, 20.0),
-    (EntityType::IronGolem, 100.0),
+const LAND_MOBS: [EntityType; 12] = [
+    EntityType::Zombie,
+    EntityType::Husk,
+    EntityType::Drowned,
+    EntityType::Skeleton,
+    EntityType::Stray,
+    EntityType::Spider,
+    EntityType::CaveSpider,
+    EntityType::Creeper,
+    EntityType::Mooshroom,
+    EntityType::PolarBear,
+    EntityType::Villager,
+    EntityType::IronGolem,
 ];
 
 #[derive(Debug, PartialEq)]
@@ -116,7 +116,7 @@ fn trk_type_006_each_land_mob_is_shown_falls_and_is_hurt() {
             .into_iter()
             .flat_map(|z| [2, 6, 10, 14].map(|x| (x, z))),
     );
-    for (&(kind, _), (x, z)) in rows.clone() {
+    for (&kind, (x, z)) in rows.clone() {
         let line = format!("summon {} {x} 66 {z} {{}}", kind.as_static_str());
         let mut packets = say(&mut server, operator, &line);
         packets.extend(server.ticks(operator, 2));
@@ -135,11 +135,21 @@ fn trk_type_006_each_land_mob_is_shown_falls_and_is_hurt() {
     show(&mut viewer, server.ticks(operator, 100));
     let fallen = positions(&mut server);
     assert_eq!(fallen.len(), LAND_MOBS.len());
-    for (&(kind, _), _) in rows {
+    for (&kind, _) in rows {
         assert_eq!(fallen[&kind].y, FLOOR, "{kind:?} lands on the stone");
     }
 
-    for (kind, max_health) in LAND_MOBS {
+    for kind in LAND_MOBS {
+        let recorded = recorded_data(kind);
+        let [
+            MetadataEntry {
+                index: HEALTH,
+                value: MetaDataValue::Float(max_health),
+            },
+        ] = recorded[..]
+        else {
+            panic!("the recorded data of {kind:?} is its health: {recorded:?}");
+        };
         let victim = format!("@e[type={},limit=1]", kind.as_static_str());
         let hit = format!("damage {victim} 1 minecraft:generic");
         let mut packets = say(&mut server, operator, &hit);
