@@ -387,9 +387,9 @@ fn place_camera(
         local_dimensions(motion).eye_height,
         target_zoom(flight, walking_speed(speeds), options.effect_scale),
     );
-    let (death_time, run) = avatar.map_or((None, TickRun::Ticks), |avatar| {
+    let (death_time, death_ended, run) = avatar.map_or((None, false, TickRun::Ticks), |avatar| {
         let (living, &health, &run) = avatar.into_inner();
-        (death_time(living, health), run)
+        (death_time(living, health), living.death_ended(), run)
     });
     let partial_tick = run.partial_tick(time.overstep_fraction());
 
@@ -425,13 +425,17 @@ fn place_camera(
         eye - direction * f64::from(distance)
     };
     let placed = Transform {
-        translation: position.as_vec3(),
+        translation: if death_ended {
+            camera.translation
+        } else {
+            position.as_vec3()
+        },
         rotation: orientation(yaw, pitch),
         ..Transform::IDENTITY
     };
     camera.set_if_neq(placed);
     player_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
-    if let Some(mut origin) = origin {
+    if !death_ended && let Some(mut origin) = origin {
         origin.set_if_neq(CameraOrigin::of(position));
     }
 

@@ -29,6 +29,7 @@ pub enum HostTick {
     #[default]
     Alone,
     After(Entity),
+    Held,
 }
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]

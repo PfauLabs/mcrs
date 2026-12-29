@@ -63,10 +63,12 @@ fn spawn_local_player_avatar(
 
 fn on_local_player_spawned(
     _: On<LocalPlayerSpawned>,
-    mut living: Single<&mut Living, With<LocalPlayerAvatar>>,
+    avatar: Single<(&mut Living, &mut HostTick), With<LocalPlayerAvatar>>,
 ) {
+    let (mut living, mut tick) = avatar.into_inner();
     living.hurt_time = 0;
     living.death_time = 0;
+    tick.set_if_neq(HostTick::Alone);
 }
 
 #[must_use]
@@ -88,12 +90,17 @@ fn views_of(
 fn feed_local_player_tick(
     player: Single<(&PhysicsTransform, &PreviousPosition, Option<&Riding>), With<LocalPlayer>>,
     avatar: Single<
-        (&mut Motion, &mut Living, &mut HostTick),
+        (&mut Motion, &mut Living, &mut HostTick, &mut TickRun),
         (With<LocalPlayerAvatar>, Without<LocalPlayer>),
     >,
 ) {
     let (transform, previous, riding) = player.into_inner();
-    let (mut motion, mut living, mut tick) = avatar.into_inner();
+    let (mut motion, mut living, mut tick, mut run) = avatar.into_inner();
+    if living.death_ended() {
+        tick.set_if_neq(HostTick::Held);
+        run.set_if_neq(TickRun::Stopped);
+        return;
+    }
     tick.set_if_neq(riding.map_or(HostTick::Alone, |riding| HostTick::After(riding.0)));
     let yaw = transform.rotation.yaw();
     let pitch = transform.rotation.pitch();
@@ -129,6 +136,7 @@ fn place_local_player_avatar(
             &Pose,
             &ShownHealth,
             &TickRun,
+            &Living,
             &mut EntityViews,
         ),
         (With<LocalPlayerAvatar>, Without<LocalPlayer>),
@@ -136,7 +144,7 @@ fn place_local_player_avatar(
     mut commands: Commands,
 ) {
     let (transform, previous, local, health, invisible, game_mode) = player.into_inner();
-    let (avatar, mut motion, &pose, &shown, run, mut views) = avatar.into_inner();
+    let (avatar, mut motion, &pose, &shown, run, living, mut views) = avatar.into_inner();
     let yaw = transform.rotation.yaw();
     let placement = Placement::new(
         previous.lerp(
@@ -156,12 +164,16 @@ fn place_local_player_avatar(
     if shown != health {
         commands.entity(avatar).insert(health);
     }
-    views.set_if_neq(views_of(
-        *mode,
-        local.0.pose,
-        invisible.copied().unwrap_or_default(),
-        game_mode.map(|mode| mode.0).unwrap_or_default(),
-    ));
+    views.set_if_neq(if living.death_ended() {
+        EntityViews(0)
+    } else {
+        views_of(
+            *mode,
+            local.0.pose,
+            invisible.copied().unwrap_or_default(),
+            game_mode.map(|mode| mode.0).unwrap_or_default(),
+        )
+    });
 }
 
 #[cfg(test)]
@@ -445,6 +457,72 @@ mod tests {
         app.update();
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(times(&app), (0, 0));
+    }
+
+    #[test]
+    fn the_death_ends_after_twenty_ticks_and_a_respawn_draws_the_player_again() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Time<Fixed>>()
+            .add_plugins((
+                CameraPlugin,
+                EntityTickPlugin::<ColumnStore>::default(),
+                LocalPlayerAvatarPlugin,
+            ));
+        app.insert_resource(CameraMode::ThirdPersonBack);
+        let player = spawn_player(&mut app, DVec3::new(0.0, 64.0, 0.0), 0.0, 0.0);
+        let avatar = app
+            .world_mut()
+            .spawn((
+                host_living_entity(EntityType::Player, Uuid::default(), Placement::default())
+                    .unwrap(),
+                LocalPlayerAvatar,
+                EntityViews(0),
+            ))
+            .id();
+        let fall = |app: &mut App| {
+            let mut player = app.world_mut().entity_mut(player);
+            let mut transform = player.get_mut::<PhysicsTransform>().unwrap();
+            transform.translation.y -= 1.0;
+            let position = transform.translation;
+            player.insert(PreviousPosition::new(position));
+            app.world_mut().run_schedule(FixedUpdate);
+            app.update();
+        };
+        let state = |app: &mut App| {
+            let mut cameras = app
+                .world_mut()
+                .query_filtered::<&Transform, With<PlayerCamera>>();
+            let camera = cameras.single(app.world()).unwrap().translation;
+            let avatar = app.world().entity(avatar);
+            (
+                *avatar.get::<EntityViews>().unwrap(),
+                avatar.get::<Living>().unwrap().death_time,
+                camera,
+            )
+        };
+        give_health(&mut app, player, 0.0);
+        app.update();
+        for _ in 0..19 {
+            fall(&mut app);
+        }
+        let (views, death_time, camera) = state(&mut app);
+        assert_eq!((views, death_time), (EntityViews::WORLD, 19));
+        for _ in 0..3 {
+            fall(&mut app);
+            assert_eq!(state(&mut app), (EntityViews(0), 20, camera));
+        }
+
+        give_health(&mut app, player, 20.0);
+        app.world_mut().trigger(LocalPlayerSpawned {
+            entity: player,
+            spawn: PlayerSpawn::Login,
+        });
+        app.update();
+        fall(&mut app);
+        let (views, death_time, respawned) = state(&mut app);
+        assert_eq!((views, death_time), (EntityViews::WORLD, 0));
+        assert_ne!(respawned, camera);
     }
 
     #[test]

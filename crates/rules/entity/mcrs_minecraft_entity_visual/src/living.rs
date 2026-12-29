@@ -1,3 +1,5 @@
+use mcrs_minecraft_entity_kind::CORPSE_REMOVAL_TICKS;
+
 use crate::body_turn::BodyTurn;
 use crate::head_turn::HeadTurn;
 use crate::walk::Walk;
@@ -32,5 +34,10 @@ impl Living {
 
     pub fn hurt(&mut self) {
         self.hurt_time = HURT_TICKS;
+    }
+
+    #[must_use]
+    pub fn death_ended(&self) -> bool {
+        self.death_time >= u32::from(CORPSE_REMOVAL_TICKS)
     }
 }

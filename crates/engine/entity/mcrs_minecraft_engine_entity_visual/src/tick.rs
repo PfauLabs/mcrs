@@ -44,7 +44,7 @@ pub(crate) fn tick_entities<A: TickingArea>(
         riders: &riders,
     };
     for (root, tick) in &roots {
-        if !matches!(tick, Some(HostTick::After(_))) {
+        if matches!(tick, None | Some(HostTick::Alone)) {
             pending.push((root, Carrier::None));
             step.drain(entities.reborrow(), &mut pending, &mut scan);
         }
