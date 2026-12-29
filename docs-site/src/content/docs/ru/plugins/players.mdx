@@ -91,6 +91,20 @@ fn keep_low(mut change: On<PlayerTeleportChange>) {
 
 Модификатор спринта и дополнительную дальность в творческом режиме (0.5 для блоков, 2.0 для сущностей) добавляют `VanillaSprintAttributePlugin` и `VanillaCreativeRangePlugin`. Оба входят в группу плагинов сервера, поэтому один можно отключить, а другой оставить, см. [Убрать и заменить ванильные части](/docs/ru/plugins/customize-server/).
 
+## Показ значения через данные сущности
+
+Данные сущности - это набор пронумерованных записей, по которым клиент понимает, как выглядит сущность: флаги, поза, здоровье, части скина. Плагин привязывает к такой записи свой компонент, и сервер отправляет значение при каждом изменении компонента. Пример с голограммами делает это для времени замерзания. Сначала компонент получает значение для пакета:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from={"#[derive(Component, Default)]\n#[component(immutable)]\nstruct FrozenTicks"} to={"VarInt(self.0)))\n    }\n}"} title="Компонент со значением для данных сущности" />
+
+Затем плагин измерения добавляет строку при сборке:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from="app.entity_data(EntityType::ALL)" to=".entry::<FrozenTicks>(entity_data_index::TICKS_FROZEN);" title="Привязать компонент к записи" />
+
+`EntityType::ALL` включает игроков. Если строка нужна только игрокам, передайте `&[EntityType::Player]`. Компонент должен быть неизменяемым, поэтому меняйте его через `insert`. Изменение получают клиент игрока и все клиенты, которые показывают этого игрока. Клиент, который начал показывать игрока позже, получает текущее значение, если оно отличается от значения по умолчанию. Игрок без компонента такую запись не отправляет.
+
+Несколько компонентов могут делить один байт. `ShiftKeyPlugin` привязывает бит приседания через `.bit::<ShiftKey>(SHARED_FLAGS)`, а `PlayerSprintingPlugin` привязывает к той же записи бит бега. Перед отправкой сервер объединяет биты.
+
 ## Взмах рукой
 
 Вызовите событие `mcrs_minecraft_engine_player_swing::SwingPlayer` в мире игрока, например через `commands.trigger`. Взмах начинается сразу. Событие обрабатывает `PlayerSwingBroadcastPlugin` из стандартной группы, без него ничего не произойдет. `SwingPlayer::new(player, source, hand, animation, duration)` принимает причину взмаха `SwingSource`, а `default_main(player, source)` выбирает обычный взмах основной рукой на шесть тиков. Взмах с причиной `Punch`, `Stab`, `Interaction` или `Drop` получают те, кто сейчас отслеживает игрока; для наблюдателей и умерших игроков сервер его отклоняет. Причины `Interaction` и `Drop` еще и сбрасывают задержку атаки игрока. `VanillaSwingPlugin` обрабатывает ввод удара рукой и укола проникающим оружием, а плагины установки блоков и инвентаря выпускают свои запросы.[^pr1064]
@@ -136,7 +150,7 @@ fn keep_low(mut change: On<PlayerTeleportChange>) {
 
 Метода `player.sendMessage()` в mcrs нет. Низкоуровневый способ - записать пакет в сессию. Плагин чата так и поступает с игроком, который скрыл чат:
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="chat_mode == Some(&ClientChatMode(ChatMode::Hidden))" title="Записать пакет системного чата в сессию игрока" />
 
 `system_message(session, &text)` собирает строку чата, `to(session, payload)` - любой другой пакет, а `disconnect(session, cause, reason)` закрывает соединение игрока. Все три функции лежат в `mcrs_minecraft_engine_bus`. Их результат записывайте через `MessageWriter<OutboundPlayerPacket>`: для `to` и `disconnect` - `writer.write(...)`, для `system_message` - `writer.write_batch(...)`. `system_message` возвращает `Option`: если текст не удалось закодировать, там `None`.
 

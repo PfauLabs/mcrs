@@ -12,7 +12,7 @@ Design note for the pose and the eye height of a player. Behaviour comes from
 | shift key state | authoritative truth, from `player_input` and `interact` | the packet ingest |
 | swim state, fall flying, spin attack, sleep | authoritative truth, each in its own domain | fluids, elytra flight, riptide, beds |
 | box, eye height | derived from the position, the pose and the `scale` attribute; never stored | none |
-| entity data entries 0 and 6 | a projection of the pose and the flags | the entity data encoder, on `Changed` |
+| entity data entries 0 and 6 | a projection of the pose and the flags | `publish_player_data`, from the queue of changed components |
 | eye filter of the camera | derived state with history (CCAM-EYE-001) | the camera tick of the client |
 
 ## 2. Crate map
@@ -45,9 +45,10 @@ They must not take the physics kernel or the entity registries for that.
 2. Movement.
 3. `PoseSystems::Select`: the vanilla system calls `select_pose` for every player each tick
    (PHY-BOX-006). It writes `Pose` with `set_if_neq`. User systems run after it.
-4. `PublishPlayerEntries`: on a change of a source component, publish the entity data entries of
-   the player for the viewers. Send the changed entries to the player, but never the pose
-   (POSE-NET-003, CK-SET-003).
+4. `PublishPlayerEntries`: an observer queues each source component that a system replaces.
+   `publish_player_data` reads the queue and publishes the changed entity data entries of the player
+   for the viewers. It sends the changed entries to the player, but never the pose (POSE-NET-003,
+   CK-SET-003). See RFD 67.
 
 The box and the eye height are functions of the pose (POSE-SRV-010). Each reader computes them.
 Nothing pushes a new box into another state.
