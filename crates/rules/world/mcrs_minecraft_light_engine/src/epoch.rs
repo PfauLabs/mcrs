@@ -738,9 +738,7 @@ impl LightWorld {
                     Influence::new(pos.blocks())
                 }),
                 Edit::SetColumnSurface { column, surface } => {
-                    if self.column_is_loaded(column) {
-                        self.set_column_surface(column, surface);
-                    }
+                    self.set_column_surface(column, surface);
                     None
                 }
             };
@@ -750,13 +748,8 @@ impl LightWorld {
         }
 
         for column in columns_to_rescan {
-            if self.column_is_loaded(column) {
-                if let Some(influence) = self.rescan_column(column) {
-                    work.push((column, influence));
-                }
-            } else {
-                self.forget_sky_floors(column);
-                self.forget_column_surface(column);
+            if let Some(influence) = self.rescan_column(column) {
+                work.push((column, influence));
             }
         }
 
