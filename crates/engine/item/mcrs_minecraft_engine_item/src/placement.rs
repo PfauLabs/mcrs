@@ -1,5 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use bevy_math::DVec3;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_item_stack::Kind;
 
 use crate::Dropped;
@@ -9,7 +11,7 @@ use mcrs_minecraft_engine_slots::Slots;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Placement {
     Slot(InSlot),
-    World(Dropped),
+    World(DVec3),
     Nowhere,
 }
 
@@ -18,9 +20,12 @@ impl Placement {
     pub fn of(world: &World, stack: Entity) -> Option<Self> {
         let entity = world.get_entity(stack).ok()?;
         entity.get::<Kind>()?;
-        let placement = match (entity.get::<InSlot>(), entity.get::<Dropped>()) {
+        let dropped = entity
+            .get::<Transform>()
+            .filter(|_| entity.contains::<Dropped>());
+        let placement = match (entity.get::<InSlot>(), dropped) {
             (Some(slot), _) => Self::Slot(*slot),
-            (None, Some(dropped)) => Self::World(*dropped),
+            (None, Some(transform)) => Self::World(transform.translation),
             (None, None) => Self::Nowhere,
         };
         Some(placement)
@@ -39,14 +44,15 @@ impl Placement {
                     entity.insert(slot);
                 }
                 if entity.get::<InSlot>() == Some(&slot) {
-                    entity.remove::<Dropped>();
+                    entity.remove::<(Dropped, Transform)>();
                 }
             }
-            Self::World(dropped) => {
-                entity.insert(dropped);
+            Self::World(pos) => {
+                entity.insert(Dropped(()));
+                entity.insert(Transform::from_translation(pos));
             }
             Self::Nowhere => {
-                entity.remove::<(InSlot, Dropped)>();
+                entity.remove::<(InSlot, Dropped, Transform)>();
             }
         }
     }

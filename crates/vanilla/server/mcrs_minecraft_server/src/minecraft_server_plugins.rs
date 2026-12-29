@@ -5,7 +5,7 @@ use crate::VanillaItemEntityPlugin;
 use crate::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaDeathDropsPlugin,
     VanillaDeathMessagesPlugin, VanillaEnvironmentDamagePlugin, VanillaFallingBlockPlugin,
-    VanillaMobLootPlugin, VanillaPlayerAttackPlugin,
+    VanillaMobLootPlugin, VanillaMobsPlugins, VanillaPlayerAttackPlugin,
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
@@ -33,8 +33,6 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-#[cfg(feature = "gameplay")]
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 #[cfg(feature = "commands")]
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
@@ -136,7 +134,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaFallingBlockPlugin)
             .add(VanillaBlocksPlugin)
             .add(BlockBreakPlugin)
-            .add(VanillaMobAiPlugin);
+            .add_group(VanillaMobsPlugins);
         let group = group.add(InventoryPersistencePlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaBlockPlacePlugin);

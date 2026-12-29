@@ -4,8 +4,6 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::World;
-use bevy_ecs::query::Has;
-use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -15,19 +13,15 @@ use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_body_grid::BodyGrid;
-use mcrs_minecraft_body_grid::BodyIds;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::TileBodies;
-use mcrs_minecraft_body_grid::grid_row;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_entity::{BodyRotation, FallDistance, Transform, Velocity};
+use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_entity::{BodyRotation, FallDistance, Player, Transform, Velocity};
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
@@ -48,28 +42,32 @@ use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
-use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_engine_health::Dying;
-use mcrs_minecraft_engine_health::InitialHealth;
-use mcrs_minecraft_engine_health::spawn_health;
-use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
+use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+use mcrs_minecraft_engine_physics_fixtures::load_section;
+use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_voxel::{BlockStateId, SectionPos};
 
 const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");
 
@@ -92,15 +90,39 @@ fn advance_clock(mut clock: ResMut<BirthClock>) {
     clock.0 += 1;
 }
 
-fn grid_app() -> App {
+fn loaded_app() -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let mut app = App::new();
-    app.add_plugins((MotionPassPlugin, DamagePlugin));
+    app.add_plugins((DimensionPlugin, MotionPassPlugin, DamagePlugin));
+    load_columns(app.world_mut());
     app
 }
 
+fn load_columns(world: &mut World) {
+    let dimension = world
+        .spawn((
+            Dimension,
+            DimensionTypeConfig::new(-64, 384),
+            SectionIndex::new(),
+            ColumnIndex::default(),
+        ))
+        .id();
+    for x in -1..=4 {
+        for z in -1..=0 {
+            for y in 3..=4 {
+                load_section(
+                    world,
+                    dimension,
+                    SectionPos::new(x, y, z),
+                    BlockStateId::AIR,
+                );
+            }
+        }
+    }
+}
+
 fn app(crowding: Crowding) -> App {
-    let mut app = grid_app();
+    let mut app = loaded_app();
     app.insert_resource(Ground(TestFixture::new()));
     app.init_resource::<BirthClock>();
     app.add_plugins(ServerMotionPlugin::<GroundBlocks<'static>>::default());
@@ -184,108 +206,73 @@ fn two_overlapping_mobs_push_each_other_apart() {
     assert_eq!(far.velocity, DVec3::ZERO);
 }
 
-#[test]
-fn the_body_grid_equals_a_full_rebuild_after_spawn_move_death_and_despawn() {
-    let mut app = grid_app();
-    let mobs: Vec<Entity> = [0.5, 3.0, 31.5, 40.0, -10.0]
-        .into_iter()
-        .zip(1..)
-        .map(|(x, index)| mob(&mut app, index, DVec3::new(x, 64.0, 0.5)))
-        .collect();
-    tick(&mut app);
-    assert_grid_rebuilt(&mut app);
-    let [first, second, third, fourth, fifth] = mobs[..] else {
-        panic!("five mobs");
-    };
-    let mut transform = (app.world_mut().get_mut::<Transform>(first)).expect("a mob");
-    transform.translation = DVec3::new(70.0, 64.0, 0.5);
-    kill(&mut app, second);
-    app.world_mut().despawn(third);
-    app.world_mut().entity_mut(fourth).remove::<MotionId>();
-    app.world_mut().entity_mut(fifth).remove::<EntityType>();
-    mob(&mut app, 6, DVec3::new(-10.2, 64.0, 0.5));
-    tick(&mut app);
-    assert_grid_rebuilt(&mut app);
+#[derive(Clone, Copy)]
+enum Neighbour {
+    Mob,
+    Player,
 }
 
 #[test]
-fn the_body_grid_equals_a_full_rebuild_while_mobs_push_each_other() {
-    let mut app = app(Crowding::default());
-    for (index, x) in (1..).zip([0.5, 0.7, 0.9]) {
-        mob(&mut app, index, DVec3::new(x, 64.0, 0.5));
-    }
-    tick(&mut app);
-    for _ in 0..5 {
-        let before = rebuilt_tiles(&mut app);
+fn a_mob_is_pushed_by_each_neighbour_that_a_section_of_its_reach_holds() {
+    let cases = [
+        (
+            "across a section border",
+            DVec3::new(0.5, 63.9, 0.5),
+            DVec3::new(0.7, 64.1, 0.5),
+            Neighbour::Mob,
+        ),
+        (
+            "across a column border",
+            DVec3::new(15.9, 64.0, 0.5),
+            DVec3::new(16.1, 64.0, 0.5),
+            Neighbour::Mob,
+        ),
+        (
+            "a player with a tiny mob",
+            DVec3::new(16.25, 64.0, 0.5),
+            DVec3::new(15.98, 64.0, 0.5),
+            Neighbour::Player,
+        ),
+    ];
+    for (name, at, other, neighbour) in cases {
+        let mut app = app(Crowding::default());
+        let pushed = mob(&mut app, 1, at);
+        match neighbour {
+            Neighbour::Mob => {
+                mob(&mut app, 2, other);
+            }
+            Neighbour::Player => {
+                shrink(&mut app, pushed);
+                app.world_mut().spawn((
+                    Player,
+                    PlayerGameMode(GameMode::Survival),
+                    Owner(PlayerSession(1)),
+                    EntityUuid::from_u128(2),
+                    Transform {
+                        translation: other,
+                        ..Transform::IDENTITY
+                    },
+                    Pose::Standing,
+                ));
+            }
+        }
         tick(&mut app);
-        assert_eq!(grid_tiles(&app), before);
+        let velocity = state(&app, pushed).velocity.x;
+        assert!(
+            velocity != 0.0 && (velocity > 0.0) == (at.x > other.x),
+            "{name}: {velocity}"
+        );
     }
 }
 
-const TILES: [TileKey; 6] = [
-    TileKey::new(-2, 0, 0),
-    TileKey::new(-1, 0, 0),
-    TileKey::new(0, 0, 0),
-    TileKey::new(1, 0, 0),
-    TileKey::new(2, 0, 0),
-    TileKey::new(3, 0, 0),
-];
-
-fn assert_grid_rebuilt(app: &mut App) {
-    let expected = rebuilt_tiles(app);
-    assert_eq!(grid_tiles(app), expected);
-}
-
-fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
-    let world = app.world_mut();
-    let rows: Vec<GridRow> = (world.query_filtered::<(
-        Entity,
-        &EntityUuid,
-        Kinematics,
-        &StepOutcome,
-        &MotionId,
-        &Attributes,
-        Has<Dying>,
-    ), (With<Gait>, With<EntityType>)>())
-    .iter(world)
-    .map(
-        |(entity, key, kinematics, outcome, id, attributes, dying)| {
-            let flags = if dying {
-                GridFlags::empty()
-            } else {
-                GridFlags::PUSHABLE
-            };
-            let scale = attributes.instances().value_or_default(Attribute::Scale);
-            grid_row(
-                BodyIds {
-                    key: *key,
-                    root_vehicle: id.0,
-                    host: entity.to_bits(),
-                },
-                &kinematics.state(),
-                outcome.path,
-                &MotionRow::zombie(),
-                scale,
-                flags,
-            )
-        },
-    )
-    .collect();
-    let rebuild = |tile: TileKey| {
-        let inside: Vec<GridRow> = (rows.iter())
-            .filter(|row| TileKey::at(row.position) == tile)
-            .copied()
-            .collect();
-        let mut gathered = TileBodies::default();
-        gathered.fill(tile, &inside);
-        gathered.rows().to_vec()
-    };
-    TILES.map(rebuild).to_vec()
-}
-
-fn grid_tiles(app: &App) -> Vec<Vec<GridRow>> {
-    let grid = app.world().resource::<BodyGrid>();
-    TILES.map(|tile| grid.tile(tile).rows().to_vec()).to_vec()
+fn shrink(app: &mut App, mob: Entity) {
+    let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Zombie).expect("bases");
+    let mut instances = AttributeInstances::new(bases);
+    let _ = instances
+        .apply(Attribute::Scale, &InstanceEdit::SetBase(0.1))
+        .expect("a base of the scale");
+    spawn_attributes(app.world_mut().commands().entity(mob), instances);
+    app.world_mut().flush();
 }
 
 #[test]

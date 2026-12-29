@@ -1,14 +1,14 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::push_entity;
 use mcrs_minecraft_collision_query::EntityCollider;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::PushFlags;
+use mcrs_minecraft_collision_query::PushRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::TeamSlot;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::push_entity;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -74,10 +74,10 @@ fn replay(
         for (min, max, state) in fixture::changes_before(fixture, tick) {
             world.fill(min, max, state);
         }
-        let rows: Vec<GridRow> = entities
+        let rows: Vec<PushRow> = entities
             .iter()
             .enumerate()
-            .filter_map(|(index, entity)| grid_row(entity, index))
+            .filter_map(|(index, entity)| push_row(entity, index))
             .collect();
         let colliders = ListedEntities {
             colliders: colliders.to_vec(),
@@ -91,7 +91,7 @@ fn replay(
             let Some(Some(expected)) = entity.recorded.ticks.get(tick).copied() else {
                 continue;
             };
-            let own = grid_row(entity, index);
+            let own = push_row(entity, index);
             actions.clear();
             let living = entity.row.category.is_living();
             let orientation = OrientationState::default();
@@ -133,11 +133,11 @@ fn replay(
     }
 }
 
-fn grid_row(entity: &Simulated<'_>, index: usize) -> Option<GridRow> {
+fn push_row(entity: &Simulated<'_>, index: usize) -> Option<PushRow> {
     entity.row.category.is_living().then(|| {
         let id = EntityId(index as u32 + 1);
         let width = entity.row.dimensions.width;
-        GridRow {
+        PushRow {
             position: entity.body.position,
             previous: entity.body.position,
             half_width: width / 2.0,
@@ -147,9 +147,9 @@ fn grid_row(entity: &Simulated<'_>, index: usize) -> Option<GridRow> {
             root_vehicle: id,
             team: TeamSlot::default(),
             flags: if entity.recorded.kind == "armor_stand" {
-                GridFlags::empty()
+                PushFlags::empty()
             } else {
-                GridFlags::PUSHABLE
+                PushFlags::PUSHABLE
             },
             push_targets: if entity.recorded.kind == "armor_stand" {
                 PushTargets::None

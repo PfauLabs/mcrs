@@ -1,23 +1,27 @@
 use std::time::Duration;
 use std::time::Instant;
 
-use bevy_app::FixedUpdate;
-use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::ResMut;
 use bevy_tasks::available_parallelism;
+use criterion::BatchSize;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
-use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
-use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
+use glam::DVec3;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
+use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_physics_fixtures::TestRng;
 
 const WARM_UP_TICKS: u32 = 100;
 const SEED: u64 = 11;
 const SPREAD_HALF: i32 = 16;
 const MOBS: u32 = 100_000;
+const CROWD: u32 = 1000;
 
 fn threads() -> usize {
     let threads = std::env::var("MCRS_BENCH_THREADS")
@@ -34,22 +38,6 @@ fn warm(mut scene: TestScene) -> TestScene {
         scene.step();
     }
     scene
-}
-
-#[derive(Resource, Default)]
-struct RebuildClock {
-    start: Option<Instant>,
-    spent: Duration,
-}
-
-fn start_rebuild(mut clock: ResMut<RebuildClock>) {
-    clock.start = Some(Instant::now());
-}
-
-fn end_rebuild(mut clock: ResMut<RebuildClock>) {
-    if let Some(start) = clock.start.take() {
-        clock.spent += start.elapsed();
-    }
 }
 
 fn entity_pass(criterion: &mut Criterion) {
@@ -108,29 +96,31 @@ fn at_rest_with_input(criterion: &mut Criterion) {
     );
 }
 
-fn rebuild(criterion: &mut Criterion) {
+fn crowded_section() -> TestScene {
+    let mut scene = TestScene::new(1, 0, 0, SEED);
+    let mut rng = TestRng(SEED);
+    for index in 0..CROWD {
+        let position = DVec3::new(rng.range(0.5, 15.5), f64::from(FLOOR), rng.range(0.5, 15.5));
+        scene.spawn(
+            EntityId(index),
+            EntityUuid::from_u128(u128::from(index)),
+            BodyStart::new(BodyState {
+                position,
+                ..BodyState::default()
+            }),
+            EntityType::Zombie,
+        );
+    }
+    scene.step();
+    scene
+}
+
+fn push(criterion: &mut Criterion) {
     let threads = threads();
-    let mut scene = TestScene::spread(SPREAD_HALF, MOBS, SEED);
-    scene.app.init_resource::<RebuildClock>();
-    scene.app.add_systems(
-        FixedUpdate,
-        (
-            start_rebuild.in_set(MotionRelease),
-            end_rebuild.in_set(MotionSteps),
-        ),
-    );
-    let mut scene = warm(scene);
     criterion.bench_function(
-        &format!("rebuild alone of 100k rows of the spread tick, {threads} threads"),
+        &format!("push tick of 1000 mobs in one section, {threads} threads"),
         |bencher| {
-            bencher.iter_custom(|iterations| {
-                scene.app.world_mut().resource_mut::<RebuildClock>().spent = Duration::ZERO;
-                for _ in 0..iterations {
-                    scene.steer();
-                    scene.step();
-                }
-                scene.app.world().resource::<RebuildClock>().spent
-            });
+            bencher.iter_batched_ref(crowded_section, TestScene::step, BatchSize::PerIteration);
         },
     );
 }
@@ -142,6 +132,6 @@ criterion_group!(
     pens,
     at_rest,
     at_rest_with_input,
-    rebuild
+    push
 );
 criterion_main!(benches);

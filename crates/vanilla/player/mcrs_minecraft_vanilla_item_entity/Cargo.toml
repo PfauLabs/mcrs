@@ -24,6 +24,7 @@ mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_entity_motion_replication.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_slot_gate.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
@@ -49,6 +50,8 @@ mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_physics_fixtures.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
@@ -57,6 +60,5 @@ mcrs_minecraft_collision_query.workspace = true
 bevy_tasks.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true
 mcrs_voxel.workspace = true
-mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

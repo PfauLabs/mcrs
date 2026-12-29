@@ -5,12 +5,10 @@ use bevy_ecs::entity::Entity;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
-use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
-use mcrs_minecraft_engine_physics_fixtures::still_ai;
+use mcrs_minecraft_engine_physics_fixtures::StillAiPlugin;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_mob_view::PathOrder;
 
 const PIGS: u32 = 2_000;
@@ -37,7 +35,7 @@ fn crowd(searches: usize) -> (Errands, Vec<Entity>) {
     errands
         .scene
         .app
-        .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
+        .add_plugins(StillAiPlugin)
         .insert_resource(PathBudget {
             nodes_per_tick: searches * PIG_NODES,
         });

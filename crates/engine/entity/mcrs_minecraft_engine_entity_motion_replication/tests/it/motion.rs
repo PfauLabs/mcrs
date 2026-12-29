@@ -32,6 +32,7 @@ use mcrs_minecraft_engine_physics_fixtures::{moving_state, rest_of, spawn_moving
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::RestState;
@@ -66,7 +67,11 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
     .init_resource::<EntityIdCounter>()
     .insert_resource(Baked::new(Tables::new(blocks.table)))
-    .add_plugins((EntityMotionPlugin, EntityMotionReplicationPlugin));
+    .add_plugins((
+        DimensionPlugin,
+        EntityMotionPlugin,
+        EntityMotionReplicationPlugin,
+    ));
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {
             ambiguity_detection: LogLevel::Error,

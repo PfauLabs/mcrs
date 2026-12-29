@@ -7,7 +7,8 @@ paths:
   - "crates/rules/world/mcrs_minecraft_simulation_queue/**"
   - "crates/rules/physics/**"
   - "crates/rules/mob/mcrs_minecraft_mob_ai/**"
-  - "crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/**"
+  - "crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/**"
+  - "crates/vanilla/world/mcrs_minecraft_vanilla_mobs/**"
   - "crates/vanilla/player/**"
   - "crates/rules/mob/mcrs_minecraft_goals/**"
   - "crates/rules/mob/mcrs_minecraft_mob_control/**"
@@ -78,8 +79,9 @@ detection set to error.
   `PendingHits` (`docs/damage.md`). When you move one packet to its observer, move every packet
   that reads or writes the same state of the player: the order holds only when all of them apply
   at their arrival.
-- **The plugin that owns an entity fills the index of that entity.** `DimPlayerPlugin` adds the
-  rebuild of `BodyGrid`. A consumer of an index does not decide whether the index is filled.
+- **The plugin that owns an index fills it.** `DimensionPlugin` links each entity with a
+  `Transform` to its section and owns `LargestEntity`. A consumer of an index does not add or
+  initialize it.
 - **`PlayerFileState` is the save.** Before you read a field as live state, find the system that
   updates it each tick.
 - **A hit that depends on another hit uses `PendingHits::push_follow_up`.** Do not add an apply

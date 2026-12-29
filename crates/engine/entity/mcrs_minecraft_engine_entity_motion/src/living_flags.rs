@@ -1,4 +1,4 @@
-use mcrs_minecraft_collision_query::GridFlags;
+use mcrs_minecraft_collision_query::PushFlags;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_entity_tick::Liveness;
 
@@ -9,9 +9,9 @@ pub(crate) const fn liveness(dying: Option<&Dying>) -> Liveness {
     }
 }
 
-pub(crate) const fn living_flags(liveness: Liveness) -> GridFlags {
+pub(crate) const fn living_flags(liveness: Liveness) -> PushFlags {
     match liveness {
-        Liveness::Alive => GridFlags::PUSHABLE,
-        Liveness::Dying => GridFlags::empty(),
+        Liveness::Alive => PushFlags::PUSHABLE,
+        Liveness::Dying => PushFlags::empty(),
     }
 }

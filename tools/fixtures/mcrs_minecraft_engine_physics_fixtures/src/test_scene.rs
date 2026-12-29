@@ -9,6 +9,7 @@ use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
 use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::system::SystemState;
+use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
@@ -21,6 +22,7 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
 use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
+use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health, type_max_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::{BodyRotation, Transform, Velocity};
@@ -28,16 +30,13 @@ use mcrs_minecraft_engine_entity_motion::{
     BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_entity,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health};
-use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_random::WorldSeed;
 
 use crate::moving_entity::{moving_state, rest_of};
-use crate::still_ai::still_ai;
+use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_section::{
@@ -75,7 +74,6 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
-use mcrs_minecraft_engine_health::type_max_health;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobExtras;
@@ -85,6 +83,19 @@ use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
 const HEIGHT: u32 = 4096;
+
+pub fn load_section(world: &mut World, dimension: Entity, at: SectionPos, state: BlockStateId) {
+    let stage = SectionStage::Loaded;
+    let section = world.spawn((at, InDimension(dimension), stage)).id();
+    let Some(mut index) = world.get_mut::<SectionIndex>(dimension) else {
+        return;
+    };
+    index.insert(at, section);
+    let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
+    index.land(at, section, blocks, None, Ticking::Static);
+    world.write_message(SectionStageChanged::spawned(section, at, dimension, stage));
+    let _ = world.run_system_once(reconcile_columns);
+}
 
 pub struct TestScene {
     pub app: App,
@@ -201,22 +212,7 @@ impl TestScene {
     }
 
     pub fn load_section(&mut self, at: SectionPos, state: BlockStateId) {
-        let world = self.app.world_mut();
-        let stage = SectionStage::Loaded;
-        let section = world.spawn((at, InDimension(self.dimension), stage)).id();
-        let Some(mut index) = world.get_mut::<SectionIndex>(self.dimension) else {
-            return;
-        };
-        index.insert(at, section);
-        let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
-        index.land(at, section, blocks, None, Ticking::Static);
-        world.write_message(SectionStageChanged::spawned(
-            section,
-            at,
-            self.dimension,
-            stage,
-        ));
-        let _ = world.run_system_once(reconcile_columns);
+        load_section(self.app.world_mut(), self.dimension, at, state);
     }
 
     pub fn set_block(&mut self, at: BlockPos, state: BlockStateId) -> Result<BlockStateId, Denied> {
@@ -567,7 +563,7 @@ impl TestScene {
 
     fn add_still_ai(&mut self) {
         self.app
-            .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
+            .add_plugins(StillAiPlugin)
             .insert_resource(WorldSeed(0))
             .insert_resource(GameTime(0))
             .add_systems(

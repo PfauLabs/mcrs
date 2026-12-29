@@ -18,10 +18,8 @@ use mcrs_minecraft_engine_entity_motion::entity_bounds;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerShape;
-use mcrs_minecraft_engine_section::ColumnIndex;
-use mcrs_minecraft_engine_section::ColumnSections;
 use mcrs_minecraft_engine_section::LargestEntity;
-use mcrs_minecraft_engine_section::SectionEntities;
+use mcrs_minecraft_engine_section::SectionSearch;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::BlocksPlacement;
@@ -29,8 +27,6 @@ use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_voxel::ColumnPos;
-use mcrs_voxel::SectionPos;
 
 type LivePlayer<'a> = (
     Entity,
@@ -52,9 +48,7 @@ type Blocker = (With<BlocksPlacement>, With<Contacts>, Without<Owner>);
 
 #[derive(SystemParam)]
 pub struct NearbyEntities<'w, 's> {
-    dimensions: Query<'w, 's, &'static ColumnIndex>,
-    columns: Query<'w, 's, &'static ColumnSections>,
-    holding: Query<'w, 's, &'static SectionEntities>,
+    search: SectionSearch<'w, 's>,
     largest: Res<'w, LargestEntity>,
     positions: Query<'w, 's, (Entity, &'static Transform), With<Owner>>,
     players: Query<'w, 's, LivePlayer<'static>, With<Owner>>,
@@ -124,27 +118,10 @@ impl NearbyEntities<'_, '_> {
         });
     }
 
-    fn candidates(&self, area: Aabb, mut each: impl FnMut(Entity)) {
-        let Ok(index) = self.dimensions.single() else {
-            return;
-        };
+    fn candidates(&self, area: Aabb, each: impl FnMut(Entity)) {
         let reach = Reach::grown(area, self.largest.width, self.largest.height);
-        let (low, high) = (SectionPos::from(reach.low), SectionPos::from(reach.high));
-        for x in low.x..=high.x {
-            for z in low.z..=high.z {
-                let Some(column) = index
-                    .get(&ColumnPos::new(x, z))
-                    .and_then(|slot| self.columns.get(slot.entity).ok())
-                else {
-                    continue;
-                };
-                for section in column.loaded_between(low.y, high.y) {
-                    if let Ok(held) = self.holding.get(section) {
-                        held.iter().copied().for_each(&mut each);
-                    }
-                }
-            }
-        }
+        self.search
+            .entities_of_sections_in(reach.low, reach.high, each);
     }
 }
 

@@ -24,7 +24,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{GoalKey, GoalList, GoalSpec, MobGoals};
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{ControlFlags, OrderId, PathOrder, PathTarget, Progress};
-use mcrs_minecraft_vanilla_mob_ai::STROLL;
+use mcrs_minecraft_vanilla_mob_goals::STROLL;
 
 use crate::unafraid_mind::UnafraidMind;
 

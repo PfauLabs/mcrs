@@ -5,11 +5,11 @@ use bevy_ecs::system::Command;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use core::any::type_name;
+use core::marker::PhantomData;
 use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
 use mcrs_minecraft_engine_mob::ExpectedTarget;
 use mcrs_minecraft_engine_mob::TargetCause;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::MobGoals;
@@ -27,6 +27,8 @@ use crate::no_mind::NoMind;
 pub trait MindCommandsExt {
     fn set_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self;
 
+    fn set_default_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self;
+
     fn clear_mind(&mut self) -> &mut Self;
 
     fn remove_goal(&mut self, key: GoalKey) -> &mut Self;
@@ -39,13 +41,16 @@ pub trait MindCommandsExt {
 impl MindCommandsExt for EntityCommands<'_> {
     fn set_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self {
         self.queue(move |mut mob: EntityWorldMut| {
-            if mob.world().contains_resource::<AiSlot<A>>() {
+            if runs_mind::<A>(&mob) {
                 give_mind(&mut mob, Claim::Mob, mind);
-            } else {
-                tracing::error!(
-                    mind = type_name::<A>(),
-                    "the mob keeps its mind: no MobAiPlugin runs the new one"
-                );
+            }
+        })
+    }
+
+    fn set_default_mind<A: MobAi + Send + Sync + 'static>(&mut self, mind: A) -> &mut Self {
+        self.queue(move |mut mob: EntityWorldMut| {
+            if runs_mind::<A>(&mob) {
+                give_default_mind(&mut mob, mind);
             }
         })
     }
@@ -96,15 +101,23 @@ pub(crate) fn edit_goals(mob: &mut EntityWorldMut, edit: impl FnOnce(&mut MobGoa
 }
 
 #[derive(Resource)]
-pub(crate) struct AiSlot<A: 'static> {
-    pub(crate) slot: u32,
-    pub(crate) ai_for: fn(EntityType) -> Option<A>,
+pub(crate) struct RunsMind<A: 'static>(pub(crate) PhantomData<fn() -> A>);
+
+fn runs_mind<A: 'static>(mob: &EntityWorldMut) -> bool {
+    let runs = mob.world().contains_resource::<RunsMind<A>>();
+    if !runs {
+        tracing::error!(
+            mind = type_name::<A>(),
+            "the mob keeps its mind: no MobAiPlugin runs the new one"
+        );
+    }
+    runs
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Claim {
     Mob,
-    Type { slot: u32 },
+    Default,
     Goal,
 }
 
@@ -114,14 +127,12 @@ struct MindClaim {
     release: fn(&mut EntityWorldMut),
 }
 
-pub(crate) fn give_type_mind<A: MobAi + Send + Sync + 'static>(
-    mob: &mut EntityWorldMut,
-    slot: u32,
-    mind: A,
-) {
-    let claim = Claim::Type { slot };
-    if mob.get::<MindClaim>().is_none_or(|held| claim < held.claim) {
-        give_mind(mob, claim, mind);
+fn give_default_mind<A: MobAi + Send + Sync + 'static>(mob: &mut EntityWorldMut, mind: A) {
+    if mob
+        .get::<MindClaim>()
+        .is_none_or(|held| Claim::Default < held.claim)
+    {
+        give_mind(mob, Claim::Default, mind);
     }
 }
 

@@ -1,9 +1,11 @@
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_goals::{Goals, KeyedGoal, MobGoals};
 use mcrs_minecraft_mob_ai::{
     AiRules, AiScratch, GoalWorld, MobAi, PlayerRows, TargetCandidates, Turn,
 };
 use mcrs_minecraft_mob_view::Intents;
-use mcrs_minecraft_vanilla_mob_ai::{IDLE_RULES, IdleGoal, IdleGoals};
+use mcrs_minecraft_resource::TagKey;
+use mcrs_minecraft_vanilla_mob_goals::{IDLE_RULES, IdleGoal, IdleGoals};
 
 const LOOK_BLOCKS: f64 = 6.0;
 
@@ -20,6 +22,8 @@ pub(crate) struct UnafraidMind {
 }
 
 impl MobAi for UnafraidMind {
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = None;
+
     fn rules(&self) -> &'static AiRules {
         &IDLE_RULES
     }

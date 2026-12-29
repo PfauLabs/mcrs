@@ -1,6 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::MIN_PUSH_DISTANCE;
-use mcrs_minecraft_body_grid::push_axis;
+use mcrs_minecraft_collision_query::MIN_PUSH_DISTANCE;
+use mcrs_minecraft_collision_query::push_axis;
 use mcrs_minecraft_collision_shape::Aabb;
 
 use crate::Limits;
