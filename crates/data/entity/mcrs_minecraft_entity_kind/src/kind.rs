@@ -1,10 +1,11 @@
 use bevy_ecs::component::Component;
+use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::blocks_placement::BlocksPlacement;
 use crate::client_motion::ClientMotion;
 use crate::fire_immune::FireImmune;
-use crate::for_each_entity_kind;
+use crate::has_kind::for_each_entity_kind;
 use crate::head_limits::HeadLimits;
 use crate::tracking::{TrackingRange, TracksVelocity, UpdateInterval};
 
@@ -52,3 +53,15 @@ macro_rules! kinds {
 }
 
 for_each_entity_kind!(kinds);
+
+pub fn insert_kind(mut entity: EntityCommands, entity_type: EntityType) {
+    macro_rules! insert {
+        ($($group:ident { $($name:ident)+ })+) => {
+            match entity_type {
+                $($(EntityType::$name => entity.insert($name),)+)+
+                _ => return,
+            }
+        };
+    }
+    for_each_entity_kind!(insert);
+}

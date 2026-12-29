@@ -1,6 +1,5 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-#[macro_export]
 macro_rules! for_each_entity_kind {
     ($callback:ident) => {
         $callback! {
@@ -50,6 +49,9 @@ macro_rules! for_each_entity_kind {
         }
     };
 }
+#[cfg(feature = "bevy")]
+pub(crate) use for_each_entity_kind;
+
 #[must_use]
 pub const fn has_kind(entity_type: EntityType) -> bool {
     macro_rules! is_listed {

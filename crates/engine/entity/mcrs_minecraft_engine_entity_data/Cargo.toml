@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity_data"
-description = "The kind of an entity type, the synced values of an entity as Bevy components and the table that binds each value to its entry on the wire"
+description = "The synced values of an entity as Bevy components and the table that binds each value to its entry on the wire"
 version.workspace = true
 edition.workspace = true
 
@@ -16,7 +16,7 @@ bevy_ecs.workspace = true
 glam.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
-mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_shape.workspace = true

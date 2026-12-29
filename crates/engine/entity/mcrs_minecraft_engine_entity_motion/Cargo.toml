@@ -36,7 +36,7 @@ mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_entity_kind.workspace = true
+mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose.workspace = true
