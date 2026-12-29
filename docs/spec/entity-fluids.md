@@ -122,8 +122,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
      with no such cell.
   3. The entity is in a fluid when the fluid height of that fluid is more than 0.
 - **Postconditions:**
-  - The result does not change until the next base entity tick. The item entity is an exception
-    (IEN-MOV-006).
+  - The result does not change until the next base entity tick. The exceptions are the item entity
+    (IEN-MOV-006), primed TNT (EXP-TNT-004) and the falling block (FBK-TCK-001).
   - An entity with no fluid box touches no fluid cell.
   - Make the fluid box larger by 1 on `x` and `z`. When a chunk that holds a block of this box is
     not loaded, the entity touches no fluid cell in this tick.
@@ -136,7 +136,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
   - An entity that touches no fluid cell is in no fluid, and its eyes are in no fluid (FLD-EYE-001).
     No current pushes it (FLD-CUR-002). It keeps no result of the tick before.
   - An entity that enters water makes a splash, except in its first tick. It enters water when
-    it is in water now, and it was not in water with its box or its eyes in the tick before.
+    it is in water now, and it was not in water with its box or its eyes in the tick before. An
+    experience orb, a primed TNT and a falling block make no splash.
 
 Provenance: `source_suggested`. Kind: client agreement, and deviation for a chunk that is not complete
 (FLD-DEV-001). Confidence: medium.

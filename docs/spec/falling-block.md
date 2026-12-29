@@ -283,8 +283,13 @@ these steps for a falling block:
 7. Apply the drag of PHY-ORD-005.
 
 A falling block has none of the other steps of the tick of an entity. It does not burn, it has no
-air supply, a fluid current does not push it, and the removal below the world does not apply to
-it. FBK-TCK-005 replaces that removal.
+air supply, and the removal below the world does not apply to it. FBK-TCK-005 replaces that
+removal.
+
+A falling block does no fluid update (FLD-DET-002, `entity-fluids.md`), before or after the move.
+Thus no current pushes it, water and lava change neither its gravity nor its drag, and it makes no
+splash. A fluid does not give it the needs-sync mark of TRK-UPD-001. A concrete powder finds water
+with its own test (FBK-TCK-003). A bubble column still acts on it in step 3 (FLD-BBL-001).
 
 **FBK-TCK-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). A falling block
 that lands in a tick is removed in that tick, except at a target cell that holds `moving_piston`

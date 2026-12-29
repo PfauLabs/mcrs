@@ -255,14 +255,19 @@ decreases by 1 when it is above 0 and is not 32767. The pickup delay 32767 never
 **IEN-MOV-003** (`source_suggested`, wire, confidence medium). The server gives an item entity the
 "needs sync" mark of TRK-UPD-001 in two cases:
 
-- the velocity changed by a length of more than 0.1 from the start of step 6 to the end of step 9
-  of IEN-MOV-006;
+- the velocity changed much in the tick. Let `v0` be the velocity at the start of step 6 of
+  IEN-MOV-006, and `v1` the velocity at the end of step 9. The square of the length of `v1 − v0`
+  is more than 0.01, in f64;
 - at the end of the tick, the item entity touches a fluid (IEN-MOV-006, step 9).
 
 An item entity touches a fluid when its fluid box overlaps a block with a fluid, and the surface of
 that fluid is at or above the bottom of the fluid box. Thus an item entity in a fluid gets the mark
 in each tick. The vanilla client simulates the motion of an item entity itself, so this mark also
 corrects a client that differs from the server.
+
+These two cases apply only to an item entity. The ticks of an experience orb, a primed TNT and a
+falling block have no such tests. XP-ORB-001 and XP-ORB-003 (`experience.md`) state when an orb
+gets the mark.
 
 **IEN-MOV-004** (`black_box_confirmed`, semantic, confidence high). When the `y` of an item entity is less than the
 minimum `y` of the dimension minus 64, the server removes the item entity.
