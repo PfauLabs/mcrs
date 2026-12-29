@@ -1793,6 +1793,8 @@ changes to 0 in each of these cases:
   tick (PHY-FALL-004);
 - the entity rides another entity.
 
+For a player on the server, the fluids also change the fall distance (PHY-SRV-004).
+
 **PHY-FALL-003** (`source_suggested`, semantic, confidence: medium). The server keeps the fall
 distance of a player from the moves that the client sends. For each accepted move, it uses the
 displacement and the on-ground bit of the packet in PHY-FALL-001. If the move goes up, the fall
@@ -2949,6 +2951,12 @@ server, the server applies the block effects (PHY-GRV-014, PHY-GRV-018) to its o
 player. It does not update the fall distance in that step (PHY-FALL-003). The velocity of that
 copy decreases by 0.98 in each tick (PHY-GRV-009). PHY-CMP-023 states each change of that velocity
 and its order.
+
+The fluids change the fall distance of a player that does not fly:
+
+- in water, the fall distance becomes 0;
+- in lava, the server halves the fall distance for each accepted move;
+- in a bubble column cell below the top of the column, the fall distance becomes 0.
 
 **PHY-SRV-011** (`source_suggested`, client agreement, confidence: medium). A player that rides a
 vehicle does not move by its own motion step. The vehicle sets the position of the player after
