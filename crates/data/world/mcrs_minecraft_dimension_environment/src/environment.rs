@@ -227,6 +227,18 @@ impl<'a> DimensionEnvironment<'a> {
                 && *dimension != mcrs_minecraft_dimension_key::dimension_keys::THE_END,
         }
     }
+
+    #[must_use]
+    pub fn has_fast_lava(&self) -> bool {
+        self.plain_base(PlainAttribute::GameplayFastLava) == PlainValue::Boolean(true)
+    }
+
+    fn plain_base(&self, attribute: PlainAttribute) -> PlainValue {
+        let base = default_plain(attribute);
+        self.attributes
+            .get(attribute.into())
+            .map_or(base, |entry| entry.apply_plain(base))
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -245,15 +257,11 @@ impl DimensionAttributes {
         timelines: &[&Timeline],
         clock_count: usize,
     ) -> Result<Self, EnvironmentError> {
-        let mut plain = PlainAttribute::ALL.map(|attribute| {
-            let base = default_plain(attribute);
-            let entry = dimension.attributes.get(attribute.into());
-            PlainStack {
-                attribute,
-                base: entry.map_or(base, |entry| entry.apply_plain(base)),
-                dimension_entry: entry.is_some(),
-                tracks: Vec::new(),
-            }
+        let mut plain = PlainAttribute::ALL.map(|attribute| PlainStack {
+            attribute,
+            base: dimension.plain_base(attribute),
+            dimension_entry: dimension.attributes.get(attribute.into()).is_some(),
+            tracks: Vec::new(),
         });
         let mut heap = HeapAttribute::ALL.map(|attribute| {
             let base = default_value(attribute.into());

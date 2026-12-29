@@ -1,7 +1,7 @@
 mod ai_candidates;
 mod ai_memory;
-mod ai_panic_causes;
 mod ai_players;
+mod ai_tags;
 mod alert_mobs;
 mod anger_mobs;
 mod block_goal_world;
@@ -14,7 +14,7 @@ mod senses;
 mod target_outbox;
 mod think_mobs;
 
-pub use ai_panic_causes::AiPanicCauses;
+pub use ai_tags::AiPanicCauses;
 pub use alert_mobs::TargetAlert;
 pub use block_goal_world::MobTargets;
 pub use mind_commands::MindCommandsExt;

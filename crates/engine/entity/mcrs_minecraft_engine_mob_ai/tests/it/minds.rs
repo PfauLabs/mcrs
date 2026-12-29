@@ -82,6 +82,13 @@ impl<const X: i32> MobAi for Walk<X> {
     {
         intents.path = Some(PathIntent::Go(PathOrder::to(Errands::to([X, 0, 0]))));
     }
+
+    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+    }
 }
 
 fn default_for_pigs<A: MobAi + Send + Sync + 'static>(app: &mut App, mind: fn() -> A) {
@@ -245,6 +252,13 @@ impl MobAi for Stare {
             cos: 0.0,
             sin: -1.0,
         });
+    }
+
+    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
     }
 }
 
@@ -488,6 +502,13 @@ impl MobAi for Rival {
         P: PlayerRows + ?Sized,
     {
         goals.evaluate(&mut RivalGoal(self.0, intents), ControlFlags::NONE);
+    }
+
+    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
     }
 }
 

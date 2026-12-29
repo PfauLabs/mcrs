@@ -1,5 +1,6 @@
 #![no_std]
 
+mod float;
 mod goal_names;
 mod idle_goals;
 mod look_around;
@@ -9,7 +10,11 @@ mod parts;
 mod random_position;
 mod stroll;
 
+pub use float::float_goal;
+pub use float::float_tick;
+pub use float::should_float;
 pub use goal_names::ANGRY_PLAYER_TARGET;
+pub use goal_names::FLOAT;
 pub use goal_names::HURT_BY_TARGET;
 pub use goal_names::LOOK_AROUND;
 pub use goal_names::LOOK_AT_PLAYER;

@@ -22,7 +22,7 @@ The rules are in `docs/spec/pathfinding.md` (PATH-ORD), `docs/spec/mob-goals.md`
 - **Mind**: the part that evaluates the vanilla goals of one mob and gives its orders.
 - **Order**: an instruction to a mob to go to a block or to an entity.
 - **Goal of a plugin**: a goal that a plugin adds beside the goals of the mind.
-- **Control**: `move` or `look`. A goal holds the controls that it uses.
+- **Control**: `move`, `look`, `target` or `jump`. A goal holds the controls that it uses.
 
 ## Problem
 
@@ -51,8 +51,10 @@ walk.
 
 `PathFlags` says which ways the path search of one mob accepts: open doors, closed wooden doors, the
 surface of water and fences. A mob without the component passes open doors only. The flags change
-the path, not the body. No goal opens a door or keeps a mob afloat. A plugin that sets these flags
-does that work itself.
+the path, not the body. No goal opens a door. A plugin that sets the door flags does that work itself.
+
+The float goal of a mind keeps a mob afloat. `KindMindPlugin` gives the surface flag with the mind of
+a kind (`with_path_flags`). Thus a plugin that removes the goal or adds it also writes `PathFlags`.
 
 The flags act at the next search, the same as the path costs (PATH-MAL-002). `WATER_SURFACE` also acts
 on the walk along the path, in each tick (PATH-FOL-001). A change does not start a search, so no system
@@ -70,6 +72,16 @@ kernel, so the kernel needs no trait object.
 
 A component of the plugin carries the goal. To insert the component adds the goal, and to remove it
 removes the goal. A goal thus cannot outlive the state that it needs.
+
+### A goal can tick in each game tick
+
+The full evaluation runs each other tick (GOAL-FRM-002). The float goal asks for a jump for one tick.
+Thus it must act in each tick. A goal of a mind states this in its `KeyedGoal`, and the selector
+ticks such a running goal also between the evaluations. The mind gets these ticks through
+`MobAi::tick`, which each mind implements. A goal of a plugin cannot state this.
+
+The jump is a request of one tick in `Intents`. The control that writes `Steering` consumes it. No
+system must clear it. A goal of a plugin that holds `jump` drops the jump of the mind.
 
 ### An order has an identity
 
@@ -266,5 +278,5 @@ rules of a mind that has these goals. A plugin does not add the vanilla mobs for
 ## What would reopen this
 
 - Brains arrive and need a priority against the goals of plugins.
-- Plugins need a goal that runs in each tick, or a start condition that needs a path search.
+- Plugins need a start condition that needs a path search.
 - A plugin wants to give a mob a vanilla goal that its type does not have.

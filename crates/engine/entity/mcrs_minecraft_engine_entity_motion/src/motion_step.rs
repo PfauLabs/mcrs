@@ -9,13 +9,13 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Local;
+use bevy_ecs::system::ParallelCommands;
 use bevy_ecs::system::Populated;
 use bevy_ecs::system::Query;
-use bevy_ecs::system::ReadOnlySystemParam;
+use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::StaticSystemParam;
 use bevy_ecs::system::SystemParam;
-use bevy_ecs::system::SystemParamItem;
 use bevy_ecs::world::Mut;
 use bevy_ecs::world::Ref;
 use bevy_utils::Parallel;
@@ -35,6 +35,7 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_entity::BodyRotation;
+use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -57,7 +58,9 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -68,6 +71,8 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
+use crate::BlockPass;
+use crate::BlockSource;
 use crate::Expired;
 use crate::Expiry;
 use crate::ExpiryCause;
@@ -81,14 +86,6 @@ use crate::motion_collection::MoverQueues;
 use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 use crate::push_entities::Shoved;
-
-pub trait BlockSource: ReadOnlySystemParam {
-    fn lend(source: &SystemParamItem<'_, '_, Self>, pass: impl BlockPass);
-}
-
-pub trait BlockPass {
-    fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables);
-}
 
 const VIEWER_LAG: u32 = 1;
 
@@ -138,9 +135,11 @@ pub(crate) struct StepBuffers {
 
 #[derive(SystemParam)]
 pub(crate) struct DriftParts<'w, 's> {
+    lava_current: Res<'w, LavaCurrent>,
     movers: ResMut<'w, MoverQueues>,
     expired: ResMut<'w, Expired>,
     buffers: Local<'s, Parallel<StepBuffers>>,
+    commands: ParallelCommands<'w, 's>,
 }
 
 type ServerEntities<'w, 's> = Populated<
@@ -264,16 +263,20 @@ impl DriftParts<'_, '_> {
         side: Side,
     ) -> (DriftInput<'a, W>, &'a Parallel<StepBuffers>) {
         let Self {
+            lava_current,
             movers,
             expired,
             buffers,
+            commands,
         } = self;
         let pass = DriftInput {
             world,
             tables,
             side,
+            lava_current: **lava_current,
             movers: &movers.0,
             expired: &expired.queues,
+            commands,
         };
         (pass, &**buffers)
     }
@@ -288,8 +291,10 @@ struct DriftInput<'a, W> {
     world: &'a W,
     tables: &'a Tables,
     side: Side,
+    lava_current: LavaCurrent,
     movers: &'a PassQueue<Vec<Entity>>,
     expired: &'a PassQueue<Vec<Expiry>>,
+    commands: &'a ParallelCommands<'a, 'a>,
 }
 
 impl<'a, W> DriftInput<'a, W> {
@@ -493,6 +498,12 @@ fn advance<W: CollisionWorld>(
     if !gait.state().same_bits(&gait_before) {
         gait.set_changed();
     }
+    let climbing = gait.state().climbing;
+    if at.kind.climb == ClimbRule::Wall && climbing != gait_before.climbing {
+        pass.commands.command_scope(|mut commands| {
+            commands.entity(at.entity).try_insert(Climbing(climbing));
+        });
+    }
     if !rest.state().same_bits(&rest_before) {
         rest.set_changed();
     }
@@ -632,6 +643,7 @@ fn simulate<W: CollisionWorld>(
             travel: at.travel,
             walks_on_powder_snow: false,
             liveness: at.liveness,
+            lava_current: pass.lava_current,
         }),
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);

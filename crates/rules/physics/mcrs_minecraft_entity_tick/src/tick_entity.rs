@@ -17,12 +17,14 @@ use crate::RestState;
 use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
+use crate::fluid::enter_fluids;
 use crate::move_entity::entity_offset_block;
 use crate::move_entity::friction_below;
 use crate::move_entity::move_entity;
 use crate::open_air;
 use crate::rest::same_bits;
 use crate::travel;
+use crate::travel::FluidTravel;
 use crate::travel::TravelInput;
 use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Scratch;
@@ -43,6 +45,7 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::fluid_jump_threshold;
 
 const DRAG: f32 = 0.98;
 const GROUND_BOUNCE: DVec3 = DVec3::new(0.7, -0.5, 0.7);
@@ -122,8 +125,9 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
         return TickOutcome::default();
     };
     let body = &mut *moving.body;
-    let gait = &mut *living.gait;
-    gait.jump_delay = gait.jump_delay.saturating_sub(1);
+    let attributes = living.attributes;
+    let dimensions = row.dimensions.scaled(attributes.scale as f32);
+    enter_fluids(view, row, dimensions, living.lava_current, body);
     for component in [
         &mut body.velocity.x,
         &mut body.velocity.y,
@@ -134,8 +138,6 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
         }
     }
     let steering = living.steering.copied().unwrap_or_default();
-    let attributes = living.attributes;
-    let dimensions = row.dimensions.scaled(attributes.scale as f32);
     let omnidirectional = row.category == Category::Omnidirectional;
     let air_drag = attributes.air_drag_modifier as f32;
     let vertical_drag = if omnidirectional {
@@ -152,18 +154,15 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
         vertical_drag,
         dimensions,
     );
-    if !steering.jump {
-        gait.jump_delay = 0;
-    } else if body.flags.on_ground && gait.jump_delay == 0 {
-        jump(
-            view,
-            body,
-            attributes.jump_strength,
-            living.effects.jump_boost,
-            None,
-        );
-        gait.jump_delay = JUMP_DELAY;
-    }
+    jump_step(
+        view,
+        living,
+        row.fluid_jump,
+        &steering,
+        dimensions.eye_height,
+        body,
+    );
+    let gait = &mut *living.gait;
     let effects = living.effects;
     if effects.slow_falling || effects.levitation.is_some() {
         body.fall_distance = 0.0;
@@ -188,6 +187,8 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
             jump: steering.jump,
             omnidirectional,
             climbs_powder_snow: gait.in_powder_snow && living.walks_on_powder_snow,
+            climb_rule: row.climb,
+            wall_contact: gait.climbing,
             player: false,
         };
         let moved = travel::travel(view, &input, body, scratch);
@@ -207,7 +208,47 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
         weaving: effects.weaving,
     };
     block_effects::apply(view, &context, body, Some(gait), actions);
+    gait.climbing = travel::climb(
+        view,
+        row.climb,
+        body.flags.horizontal_collision,
+        body.position,
+    )
+    .is_some();
     TickOutcome::default()
+}
+
+fn jump_step<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    living: &mut LivingMoving<'_>,
+    fluid_jump: f64,
+    steering: &Steering,
+    eye_height: f32,
+    body: &mut BodyState,
+) {
+    let gait = &mut *living.gait;
+    gait.jump_delay = gait.jump_delay.saturating_sub(1);
+    if !steering.jump {
+        gait.jump_delay = 0;
+        return;
+    }
+    let limit = if body.flags.on_ground {
+        fluid_jump_threshold(eye_height)
+    } else {
+        0.0
+    };
+    if body.fluid.water_height.max(body.fluid.lava_height) > limit {
+        body.velocity.y += fluid_jump;
+    } else if body.flags.on_ground && gait.jump_delay == 0 {
+        jump(
+            view,
+            body,
+            living.attributes.jump_strength,
+            living.effects.jump_boost,
+            None,
+        );
+        gait.jump_delay = JUMP_DELAY;
+    }
 }
 
 fn living_mover(
@@ -227,6 +268,9 @@ fn living_mover(
         movement_efficiency: Some(attributes.movement_efficiency as f32),
         powder_snow_solid: row.powder_snow_solid,
         walks_on_powder_snow,
+        fluid: Some(FluidTravel {
+            jump_threshold: fluid_jump_threshold(dimensions.eye_height),
+        }),
         ..Mover::new(key, dimensions, side)
     }
 }

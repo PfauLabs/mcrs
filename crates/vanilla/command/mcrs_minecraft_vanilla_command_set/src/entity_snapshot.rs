@@ -3,13 +3,13 @@ use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_channel::SourceMob;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::CustomName;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::ItemHoverMap;
-use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::Named;
@@ -21,8 +21,8 @@ pub struct EntitySnapshot<'a> {
     pub entity: Entity,
     pub id: EntityId,
     pub key: EntityUuid,
-    pub state: BodyState,
-    pub orientation: Option<OrientationState>,
+    pub transform: &'a Transform,
+    pub turns: bool,
     pub health: Option<&'a HealthState>,
     pub dying: bool,
     pub entity_type: EntityType,
@@ -34,15 +34,15 @@ pub struct EntitySnapshot<'a> {
 
 impl<'a> EntitySnapshot<'a> {
     pub fn position(&self) -> DVec3 {
-        self.state.position
+        self.transform.translation
     }
 
     pub fn look(&self) -> Look {
-        self.orientation
-            .map_or_else(Look::default, |orientation| Look {
-                yaw: orientation.yaw,
-                pitch: orientation.pitch,
-            })
+        if self.turns {
+            self.transform.rotation.into()
+        } else {
+            Look::default()
+        }
     }
 
     pub fn source(&self) -> SourceMob {

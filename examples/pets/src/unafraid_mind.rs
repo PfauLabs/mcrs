@@ -49,6 +49,13 @@ impl MobAi for UnafraidMind {
         };
         goals.evaluate(&mut mind, turn.view.disabled);
     }
+
+    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+    }
 }
 
 struct UnafraidTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {

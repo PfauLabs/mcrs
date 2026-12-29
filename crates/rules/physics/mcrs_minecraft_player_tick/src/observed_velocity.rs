@@ -77,7 +77,7 @@ pub fn observed_velocity<W: CollisionWorld, B: EntityColliders>(
         delta.y
     };
     let moved_vertical = vertical;
-    let climbs = travel::climbable(view, start.body.position).is_some();
+    let climbs = travel::climbable(view, end.position).is_some();
     if !stuck && climbs && (flags.horizontal_collision || observation.jump) {
         vertical = 0.2;
     }

@@ -22,6 +22,8 @@ prescribe an architecture.
 - **Level height** of a fluid cell: `f32(amount) / 9.0F`.
 - **Surface height** of a fluid cell: FLD-SURF-001. The **surface** is at the `y` of the cell plus
   the surface height.
+- **Falling fluid**: a fluid that is not a source and has the amount 8. A block above fed it. A fluid
+  cell that is not a source and does not fall has an amount from 1 to 7.
 - **Fluid box** of an entity: FLD-DET-001.
 - **In** a fluid, **in water**, **in lava**, **fluid height**: FLD-DET-002.
 - **Path contact**: FLD-DET-003.
@@ -277,7 +279,8 @@ medium.
      `a + (s − a) · q`. Here `s` is the speed that the attribute `movement_speed` gives.
   3. With the effect `dolphins_grace`, `k` is `0.96F`.
   4. Accelerate by the input vector with `a`. Then move by `v`.
-  5. When the entity has a horizontal collision on a climbable block, set `v.y` to 0.2.
+  5. When the entity has a horizontal collision and is on a climbable block at the new position,
+     set `v.y` to 0.2. The jump input does not count.
   6. Multiply `v.x` and `v.z` by `k`, and `v.y` by `0.8F`.
   7. Sink (FLD-PHY-004). Then climb out (FLD-PHY-005).
 
@@ -343,6 +346,12 @@ client agreement. Confidence: medium.
 - **Postconditions:** a player that stands in water of a depth of 0.4 or less jumps as on land.
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
+
+A mob whose flag `can_float` is false jumps in a fluid with more lift. When this rule selects the
+fluid jump for such a mob, the jump adds 0.3 to `v.y`, not `0.04F`. This applies to each mob of that
+kind. The flag is false for `zombie` and `zombified_piglin`.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ### FLD-PHY-007: Swim direction of a player
 

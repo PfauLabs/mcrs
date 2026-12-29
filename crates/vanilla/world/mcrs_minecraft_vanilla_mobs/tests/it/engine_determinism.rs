@@ -75,7 +75,7 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: Id<DamageType> = Id::checked(7, 8).expect("an id");
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 5_038_829_861_099_576_154;
+const SHORT_GOLDEN: u64 = 811_621_731_524_703_454;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Seen {
@@ -124,6 +124,14 @@ impl MobAi for Watched {
             walk: matches!(intents.path, Some(PathIntent::Go(_))),
             panic: intents.panic,
         });
+    }
+
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        self.goals.tick(turn, goals, intents);
     }
 }
 
@@ -380,6 +388,14 @@ impl MobAi for SecondAi {
         P: PlayerRows + ?Sized,
     {
         self.0.evaluate(turn, goals, intents, scratch);
+    }
+
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        self.0.tick(turn, goals, intents);
     }
 }
 

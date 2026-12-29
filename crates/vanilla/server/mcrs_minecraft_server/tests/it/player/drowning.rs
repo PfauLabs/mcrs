@@ -1,3 +1,4 @@
+use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use bevy_time::TimeUpdateStrategy;
@@ -5,19 +6,22 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules, InDimension};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{FallDistance, Transform};
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
-use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{FallDistancePlugin, TeleportSync, player_network_id};
 use mcrs_minecraft_engine_section::WorldViewMut;
+use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
@@ -25,6 +29,10 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::AIR_SUPPLY;
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
+};
 use mcrs_minecraft_server::{
     VanillaDeathMessagesPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
     VanillaEnvironmentDamagePlugin,
@@ -38,6 +46,10 @@ use crate::command::commands::load_stone_column;
 use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, own_decoded};
 
 const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
+
+fn fall_distance_plugin(app: &mut App) {
+    app.add_plugins(FallDistancePlugin);
+}
 
 struct Arena {
     server: PlayServer,
@@ -57,6 +69,7 @@ impl Arena {
             VanillaRespawnPlugin::default(),
         ));
         app.add_dimension_plugin(MobEffectPlugin);
+        app.add_dimension_plugin(fall_distance_plugin);
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut server = PlayServer::start(app, &[], 2);
         load_stone_column(&mut server);
@@ -94,6 +107,27 @@ impl Arena {
         let mut world_view = system_state.get_mut(self.server.world()).unwrap();
         let mut view = world_view.get_mut(dimension).unwrap();
         view.set_block(pos, state).unwrap();
+    }
+
+    fn confirm_teleport(&mut self) {
+        let Some(id) = self
+            .server
+            .world()
+            .get::<TeleportSync>(self.player)
+            .and_then(TeleportSync::pending)
+            .map(|pending| pending.id)
+        else {
+            return;
+        };
+        self.server.queue(
+            self.conn,
+            &ServerboundAcceptTeleportation {
+                teleport_id: VarInt(id),
+                position: FEET.into(),
+                look: Look::default(),
+            },
+        );
+        let _ = self.tick_packets(2);
     }
 
     fn submerge_eyes(&mut self, block: Block) {
@@ -143,6 +177,41 @@ fn has_damage_event(packets: &[PacketPayload], entity_id: i32) -> bool {
     decoded::<ClientboundDamageEvent>(packets)
         .iter()
         .any(|event| event.entity_id.0 == entity_id)
+}
+
+#[test]
+fn the_fall_distance_of_a_player_follows_the_fluid_around_it() {
+    let cases = [
+        (Block::Air, 64, false, 4.5),
+        (Block::Water, 64, false, 0.0),
+        (Block::Water, 63, false, 0.0),
+        (Block::Lava, 64, false, 2.25),
+        (Block::BubbleColumn, 64, false, 0.0),
+        (Block::Air, 64, true, 0.0),
+    ];
+    for (block, y, flying, expected) in cases {
+        let mut arena = Arena::start();
+        arena.set_block(BlockPos::new(4, y, 4), block);
+        let _ = arena.tick_packets(2);
+        arena.confirm_teleport();
+        let player = arena.player;
+        let world = arena.server.world();
+        world.entity_mut(player).insert(PlayerFlying(flying));
+        world.get_mut::<FallDistance>(player).unwrap().0 = 4.0;
+        arena.server.queue(
+            arena.conn,
+            &ServerboundMovePlayerPos {
+                position: (FEET - DVec3::Y * 0.5).into(),
+                flags: MoveFlags::new(),
+            },
+        );
+        let _ = arena.tick_packets(3);
+        assert_eq!(
+            arena.server.world().get::<FallDistance>(player).unwrap().0,
+            expected,
+            "{block:?} at y {y}, flying: {flying}"
+        );
+    }
 }
 
 #[test]

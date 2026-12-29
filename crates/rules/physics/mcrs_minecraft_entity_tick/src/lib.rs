@@ -1,5 +1,6 @@
 mod block_action;
 pub mod block_effects;
+mod fluid;
 mod move_entity;
 mod move_outcome;
 mod move_path;
@@ -14,6 +15,7 @@ mod tick_entity;
 pub mod travel;
 
 pub use block_action::BlockAction;
+pub use fluid::fluid_contact;
 pub use move_entity::entity_offset_block;
 pub use move_entity::move_entity;
 pub use move_entity::speed_factor;

@@ -1,7 +1,10 @@
+use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Category;
+use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_pose::Dimensions;
 
 #[must_use]
@@ -25,11 +28,27 @@ fn type_row(entity_type: EntityType) -> Option<MotionRow> {
         EntityType::FallingBlock => MotionRow::falling_block(dimensions),
         EntityType::Tnt => MotionRow::primed_tnt(dimensions),
         EntityType::ExperienceOrb => MotionRow::experience_orb(dimensions),
-        _ if is_living(entity_type) => MotionRow {
-            head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
-            ..MotionRow::living(Category::Walker, dimensions)
+        EntityType::Spider | EntityType::CaveSpider => MotionRow {
+            climb: ClimbRule::Wall,
+            stuck_ignore: StuckIgnore::One(InsideEffect::Cobweb),
+            ..walker(entity_type, dimensions)
         },
+        EntityType::Zombie | EntityType::ZombifiedPiglin => {
+            walker(entity_type, dimensions).sinking()
+        }
+        EntityType::Frog => MotionRow {
+            pushed_by_current: false,
+            ..walker(entity_type, dimensions)
+        },
+        _ if is_living(entity_type) => walker(entity_type, dimensions),
         _ => return None,
     };
     Some(row)
+}
+
+fn walker(entity_type: EntityType, dimensions: Dimensions) -> MotionRow {
+    MotionRow {
+        head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
+        ..MotionRow::living(Category::Walker, dimensions)
+    }
 }

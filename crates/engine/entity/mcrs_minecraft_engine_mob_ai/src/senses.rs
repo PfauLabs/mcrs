@@ -1,3 +1,4 @@
+use crate::ai_tags::AiFloatableFluid;
 use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
 use glam::DVec3;
@@ -21,6 +22,7 @@ use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::CombatFacts;
 use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_pathfind::MalusTable;
 
@@ -31,6 +33,7 @@ pub(crate) struct Senses {
     attributes: Option<&'static Attributes>,
     transform: &'static Transform,
     on_ground: &'static OnGround,
+    fluid: &'static FluidContact,
     no_ai: Option<&'static NoAi>,
     pub(crate) age: &'static Age,
     dying: Has<Dying>,
@@ -49,6 +52,8 @@ pub(crate) struct Sensed<'a> {
     height: f32,
     pub(crate) position: DVec3,
     pub(crate) on_ground: bool,
+    pub(crate) fluid: FluidContact,
+    pub(crate) in_floatable_water: bool,
     pub(crate) alive: bool,
     pub(crate) held: bool,
     pub(crate) hits: Option<&'a HitRecordState>,
@@ -56,7 +61,7 @@ pub(crate) struct Sensed<'a> {
 }
 
 impl SensesItem<'_, '_> {
-    pub(crate) fn sensed(&self) -> Option<Sensed<'_>> {
+    pub(crate) fn sensed(&self, floatable: AiFloatableFluid) -> Option<Sensed<'_>> {
         let size = entity_dimensions(*self.kind, self.attributes)?;
         Some(Sensed {
             key: *self.key,
@@ -65,6 +70,8 @@ impl SensesItem<'_, '_> {
             height: size.height,
             position: self.transform.translation,
             on_ground: self.on_ground.0,
+            fluid: *self.fluid,
+            in_floatable_water: floatable.water && self.fluid.in_water(),
             alive: !self.dying,
             held: self.held || self.no_ai == Some(&NoAi(true)),
             hits: self.hits.map(HitRecord::state),

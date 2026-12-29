@@ -24,6 +24,7 @@ use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
 use mcrs_voxel::BlockPos;
@@ -39,10 +40,10 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         key: EntityUuid::from_u128(key << 64 | key),
         position,
         eye_height: 1.0,
-        flags: if in_water {
-            flags.union(MobFlags::IN_WATER)
-        } else {
-            flags
+        flags,
+        fluid: FluidContact {
+            water_height: if in_water { 1.0 } else { 0.0 },
+            ..FluidContact::default()
         },
         idle_time: 0,
         damage: None,

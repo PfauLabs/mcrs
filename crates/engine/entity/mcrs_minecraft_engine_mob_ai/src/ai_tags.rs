@@ -1,6 +1,11 @@
 use std::marker::PhantomData;
 
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::Res;
+use bevy_ecs::system::ResMut;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::fluid_tag_keys::ENTITY_FLOATABLE;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
@@ -47,4 +52,20 @@ impl<A> Default for AiPanicCauses<A> {
     fn default() -> Self {
         Self::new([])
     }
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct AiFloatableFluid {
+    pub(crate) water: bool,
+}
+
+pub(crate) fn set_floatable_fluid(
+    registries: Res<CurrentRegistries>,
+    mut floatable: ResMut<AiFloatableFluid>,
+) {
+    let water = registries.tags::<Fluid>().is_some_and(|tags| {
+        tags.id(ENTITY_FLOATABLE)
+            .is_some_and(|tag| tags.contains(tag, Fluid::Water.id()))
+    });
+    floatable.set_if_neq(AiFloatableFluid { water });
 }

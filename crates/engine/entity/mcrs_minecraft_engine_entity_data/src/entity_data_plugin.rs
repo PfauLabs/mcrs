@@ -16,7 +16,7 @@ use crate::display_values::{
 };
 use crate::interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 use crate::item_frame_values::{Front, ItemRotation};
-use crate::mob_values::{LeftHanded, NoAi};
+use crate::mob_values::{Climbing, LeftHanded, NoAi};
 use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible};
 use crate::text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
@@ -91,6 +91,8 @@ impl Plugin for EntityDataPlugin {
             .collect();
         app.entity_data(&mobs)
             .bits::<(NoAi, LeftHanded)>(index::MOB_FLAGS);
+        app.entity_data(&[EntityType::Spider, EntityType::CaveSpider])
+            .bits::<(Climbing,)>(index::CLIMB_FLAGS);
         app.entity_data(&[EntityType::Wolf])
             .entry::<Anger>(index::WOLF_ANGER_END);
     }
