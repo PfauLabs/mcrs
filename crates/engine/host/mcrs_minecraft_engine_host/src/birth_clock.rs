@@ -11,20 +11,6 @@ impl Plugin for BirthClockPlugin {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        reason = "advances the birth clock by one on every fixed tick"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the counter changes on every write, so a comparison never skips one"
-    )
-)]
 pub(crate) fn advance_birth_clock(mut clock: ResMut<BirthClock>) {
     clock.0 = clock.0.saturating_add(1);
 }

@@ -12,7 +12,7 @@ use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
 
 use crate::host_app;
 use crate::support::placing_app_with;
-use mcrs_minecraft_registry_fixtures::test_item_table;
+use crate::support::test_item_table;
 
 #[derive(Debug, PartialEq, Eq)]
 struct TableAddresses {

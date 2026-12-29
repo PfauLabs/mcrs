@@ -348,14 +348,6 @@ fn light_change(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready or relit in this tick: the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
 pub(crate) fn land_viewed_columns(
     mut store: ResMut<ColumnStoreLink>,
     dims: Single<(&mut ColumnStreams, &ColumnLoading, Has<HasSkyLight>)>,
@@ -480,13 +472,6 @@ fn raise_wanted_columns(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "reads the wall clock through column_trace::mark; see issue #1180"
-    )
-)]
 fn project_ready_columns(
     dims: Option<Single<(&ColumnIndex, &mut ColumnStreams)>>,
     mut changes: MessageReader<SectionStageChanged>,
@@ -555,13 +540,6 @@ fn project_ready_columns(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "reads the wall clock through column_trace::mark; see issue #1180"
-    )
-)]
 fn take_lit_columns(
     mut settled: MessageReader<ColumnLightSettled>,
     dims: Option<
@@ -657,21 +635,6 @@ fn encode_ready(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "reads the wall clock through column_trace::mark; see issue #1180"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the column snapshot, the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(17))]
 fn publish_ready_columns(
     mut dims: Query<(&ColumnIndex, &mut ColumnStreams, Has<HasSkyLight>)>,
     snapshots: ColumnSnapshots,

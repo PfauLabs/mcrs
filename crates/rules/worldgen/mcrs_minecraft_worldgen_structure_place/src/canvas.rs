@@ -200,13 +200,6 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one probabilistic box fill"
-        )
-    )]
     pub fn generate_maybe_box(
         &mut self,
         probability: f32,

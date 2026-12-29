@@ -240,7 +240,6 @@ pub(crate) fn clear_session_chat(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn chat_arrived(
     mut messages: MessageReader<ChatMessage>,
     mut feedback: MessageReader<DebugFeedback>,

@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
@@ -6,7 +7,6 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPickItemFromBlock;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_voxel::BlockPos;
 
 use super::block_place::{Placer, on_the_ground, placer_in};

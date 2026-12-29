@@ -1,7 +1,7 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
-use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block::{BlockSimulationSet, FallStartSet};
 use mcrs_minecraft_engine_channel::PrepareJoin;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTicketSet;
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -79,6 +79,7 @@ impl Plugin for RespawnPlugin {
                     .chain()
                     .in_set(TickSet::WorldWrite)
                     .after(BlockSimulationSet)
+                    .before(FallStartSet)
                     .before(DamageSet::Collect),
             );
     }

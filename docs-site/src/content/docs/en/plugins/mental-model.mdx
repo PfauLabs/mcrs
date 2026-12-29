@@ -1,6 +1,6 @@
 ---
 title: From objects to data
-description: The three shifts a Java developer needs before writing an mcrs plugin - data instead of objects, no global server, parallel by data access.
+description: The three shifts a Java developer needs before writing an mcrs plugin - data instead of objects, no global server, no main thread.
 sidebar:
   order: 2
 kind: explanation
@@ -107,9 +107,9 @@ If you have used dependency injection, you already know this pattern. The functi
 
 ## There is no main thread
 
-Bevy compares the signatures of your systems. Two systems that touch different data run at the same time, and you write no code for it. Two systems that write the same data conflict, so you tell Bevy which one goes first with `.before()` or `.after()`. Bevy finds these conflicts when it builds the schedule at startup. The Rust compiler does not catch them.
+Bevy compares the signatures of your systems. Dimensions tick at the same time, and a system with much work splits it across threads. Inside one dimension, two systems that touch different data can run at the same time, and you write no code for it. Two systems that write the same data conflict, so you tell Bevy which one goes first with `.before()` or `.after()`. Bevy finds these conflicts when it builds the schedule at startup. The Rust compiler does not catch them.
 
-You never call `Bukkit.getScheduler().runTask(...)` to get back to the main thread, because there is no such thread. The model also differs from Folia. Folia splits the world into regions by position, while mcrs splits the work by the data each system touches.
+You never call `Bukkit.getScheduler().runTask(...)` to get back to the main thread, because there is no such thread. The model also differs from Folia. Folia splits the world into regions by position, while mcrs splits the work by dimension, by entities inside a heavy system and by the data each system touches.
 
 Each dimension has one simulation world. A query sees only the entities of its dimension, and dimensions can tick in parallel. Time, weather and game rules are shared between them, so that data has one writer and every dimension reads a snapshot of it.[^357] When one dimension needs something from another, it sends a message.
 

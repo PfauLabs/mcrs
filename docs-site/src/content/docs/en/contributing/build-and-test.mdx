@@ -10,15 +10,14 @@ tracking: [269, 507, 726, 848]
 sources:
   - README.md
   - AGENTS.md
+  - tools/schedule-graph/README.md
   - .config/nextest.toml
-  - xtask/src/checks.rs
-  - xtask/src/trigger.rs
   - .github/workflows/checks.yml
   - .github/workflows/scheduled-tests.yml
   - .github/workflows/cache-warm.yml
   - .github/actions/rust/action.yml
   - pr:691
-  - scripts/hooks/run-checks
+  - scripts/hooks/pre-commit
   - rust-toolchain.toml
   - .claude/hooks/bash-guard.sh
   - crates/render/mesh/mcrs_minecraft_mesh_format/src/pack.rs
@@ -48,7 +47,6 @@ The detailed build guide is not written yet. It will appear before the alpha for
 |---|---|
 | `crates/` | The Rust crates, {fact('crates')} of them. |
 | `tools/` | The snapshot update tool, fixtures, the vanilla oracle and benchmarks. |
-| `xtask/` | The check runner that CI and the local hooks use. |
 | `assets/` | The version file, reports from the game and local data packs. |
 | `docs/` | Specifications and design notes. The [docs index](https://github.com/PfauLabs/mcrs/blob/main/docs/README.md) lists them. |
 | `docs-site/` | This site. |
@@ -57,7 +55,7 @@ The detailed build guide is not written yet. It will appear before the alpha for
 
 ```bash
 cargo nextest run -p <crate>        # one crate
-cargo run -p xtask -- test          # changed crates and their dependents, before a push
+cargo clippy -p <crate> --all-targets -- -D warnings
 cargo nextest run --profile full    # plus the exhaustive sweeps
 ```
 
@@ -71,7 +69,7 @@ A test name carries a tier prefix such as `exhaustive::` or `gpu::`, and each pr
 |---|---|
 | `default` | Everything except `exhaustive::`, `gpu::`, `online::` and `vanilla_server::` tests. |
 | `ci` | The same filter as `default`, and it does not stop at the first failure. |
-| `ci-hosted` | The filter of `ci`, for the `test` trigger on a GitHub-hosted machine. A test may run 5 minutes, and the whole run 30 minutes. |
+| `ci-hosted` | The filter of `ci`, for the job `test` on a GitHub-hosted machine. A test may run 5 minutes, and the whole run 30 minutes. |
 | `miri` | The filter of `ci`, for the Miri job. A test may run 5 minutes, and the whole run 30 minutes. |
 | `full` | The default tier plus `exhaustive::` and `online::`. The scheduled CI job and the `worldgen-full` job use it. |
 | `gpu` | Only `gpu::` tests. They need a machine with a Metal GPU. |
@@ -79,15 +77,19 @@ A test name carries a tier prefix such as `exhaustive::` or `gpu::`, and each pr
 
 The default profile has a five-minute limit for the whole run and stops a test after four 15-second timeout periods. The `full`, `gpu` and `vanilla-server` profiles allow five 60-second periods per test; `full`, `ci-hosted` and `miri` also allow 30 minutes for the whole run. Put expensive sweeps in `exhaustive::` so ordinary runs skip them.
 
-## Run the xtask checks before a push
+## Draw the order of the systems
 
-CI and the local hooks run the same `xtask` checks. `scripts/hooks/run-checks <trigger>` builds `xtask` and runs the checks that belong to the trigger. You can run the same checks yourself before a push:
+Run `cargo run -p mcrs_minecraft_schedule_graph -- --schedule FixedUpdate` before you change the order of the systems of a dimension. The [schedule-graph README](https://github.com/PfauLabs/mcrs/blob/main/tools/schedule-graph/README.md) tells you what the tool writes and what it needs.
+
+## Check the formatting at each commit
+
+`scripts/hooks/pre-commit` checks the formatting of the staged Rust files. To run it at each commit, link it once:
 
 ```bash
-scripts/hooks/run-checks push
+ln -s ../../scripts/hooks/pre-commit "$(git rev-parse --git-common-dir)/hooks/pre-commit"
 ```
 
-See [Repository checks](/docs/en/contributing/checks/) for the trigger and check tables and the ECS lint driver's scope and limits.
+Nothing runs at a push. [Repository checks](/docs/en/contributing/checks/) lists the command of each CI check.
 
 ## Client and experiment tools
 
@@ -107,23 +109,24 @@ Read the diff before you commit it. If a blessed file changed and you cannot say
 
 The workflow `.github/workflows/checks.yml` runs on every pull request to `main` and on every push to `main`. Its first job, `changes`, reads the file list of the pull request. If every file is documentation, agent instructions or a GitHub form, the Rust jobs do not run. Such files are under `docs/`, `docs-site/`, `.agents/` or `.claude/`, or they are the issue forms, the pull request template, `CODEOWNERS`, `.coderabbit.yaml`, a Markdown file in the repository root or a `LICENSE-*` file.
 
-Which Rust jobs run depends on where the pull request comes from.
+Three Rust jobs run at the same time: `lint`, `clippy` and `test`. [Repository checks](/docs/en/contributing/checks/) lists their steps.
 
-| Source | Jobs |
+| Source | Where the jobs run |
 |---|---|
-| A branch of this repository | `static` runs the `lint` and `clippy` triggers at the same time, each in its own target directory, and `test` runs the `test` trigger. Both jobs are `self-hosted`, on the project's own runner. |
-| A fork | `fork-lint`, `fork-clippy` and `fork-test`, each on a GitHub-hosted `ubuntu-24.04` machine. They start from the build caches that the `cache-warm` workflow saves on `main` once a week and when `Cargo.lock` or the toolchain changes. |
-| A push to `main` | `static` and `test`, plus `client-jar-cache`, which saves the game's client jar for the other jobs. |
+| A branch of this repository, or a push to `main` | On the project's own runners. |
+| A fork | On GitHub-hosted `ubuntu-24.04` machines. The jobs start from the build caches that the `cache-warm` workflow saves on `main` once a week and when `Cargo.lock` or the toolchain changes. |
+
+A push to `main` also runs `client-jar-cache`, which saves the game's client jar for the other jobs.
 
 When a pull request from a branch of this repository changes a world generation crate, the noise or biome crate or the block entity oracle, the job `worldgen-full` also runs. It runs the `full` profile on the project's own runner for each changed crate of that group and the crates of the group that depend on it.
 
-Two more jobs depend on the changed files. The job `docs` runs when the pull request touches `docs/`, `docs-site/`, `crates/`, `tools/`, `xtask/`, `scripts/`, `assets/`, `.github/`, `AGENTS.md` or another path of a page source. It installs the site, runs `npm test`, `npm run check` and `npm run build`, then warns about pages whose sources changed. [Write these docs](/docs/en/contributing/docs/) describes the warning. The job `miri` runs the tests of the item engine crate under Miri with the `miri` profile. It starts when that crate, `rust-toolchain.toml` or `.config/nextest.toml` changes, and on a manual run.
+Two more jobs depend on the changed files. The job `docs` runs when the pull request touches `docs/`, `docs-site/`, `crates/`, `tools/`, `scripts/`, `assets/`, `.github/`, `AGENTS.md` or another path of a page source. It installs the site, runs `npm test`, `npm run check` and `npm run build`, then warns about pages whose sources changed. [Write these docs](/docs/en/contributing/docs/) describes the warning. The job `miri` runs the tests of the item engine crate under Miri with the `miri` profile. It starts when that crate, `rust-toolchain.toml` or `.config/nextest.toml` changes, and on a manual run.
 
-When a gating job fails, the workflow cancels the run, so the result appears at once. A final job, `checks`, fails unless every job that applies passed.
+When a job on the project's own runners fails, the workflow cancels the run, so the result appears at once. A final job, `checks`, fails unless every job that applies passed.
 
-On a GitHub-hosted machine the `test` trigger uses the `ci-hosted` profile, and Cargo resolves features for the selected packages only. In CI the tests skip every crate that depends on wgpu and everything above it. Those tests run locally only, so run them yourself when you touch the client or the renderer.
+The job `test` runs the tests of the whole workspace, not only of the changed crates. On a GitHub-hosted machine it uses the `ci-hosted` profile, and Cargo resolves features for the selected packages only. In CI the tests skip every crate that depends on wgpu and everything above it. Those tests run locally only, so run them yourself when you touch one of these crates or a crate that one of them uses directly. [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#testing) has the command that lists the crates to test.
 
-A scheduled workflow, `scheduled tests`, runs the `full` trigger every night on the project's own runner and opens an issue when it fails.
+A scheduled workflow, `scheduled tests`, runs the `full` profile every night on the project's own runner and opens an issue when it fails.
 
 <Aside type="note" title="Spec coverage report">
 A report of specification rules that no test names is planned.[^507] It will list the gaps and fail nothing.

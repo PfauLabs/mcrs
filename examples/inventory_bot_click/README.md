@@ -38,5 +38,4 @@ sent no correction.
 
 ```sh
 cargo nextest run -p mcrs_minecraft_inventory_bot_click --profile full
-cargo run -p xtask -- lint
 ```

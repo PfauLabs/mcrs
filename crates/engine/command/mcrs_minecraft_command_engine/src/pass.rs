@@ -62,7 +62,6 @@ type PlayerRow = (
     Option<&'static Health>,
 );
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn commands_pending(
     queue: Res<CommandQueue>,
     handoffs: Option<Res<Messages<CommandHandoff>>>,
@@ -71,13 +70,6 @@ pub(crate) fn commands_pending(
     !waits.is_idle() || !queue.is_empty() || handoffs.is_some_and(|handoffs| !handoffs.is_empty())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "command handlers run as systems against the whole dimension world"
-    )
-)]
 pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
     let is_ready = world
         .get_resource::<CommandWaits>()

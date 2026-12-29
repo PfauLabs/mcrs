@@ -48,13 +48,11 @@ impl PlayerEntryChanges {
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 #[must_use]
 pub fn entries_changed(changes: Res<EntryChanges>) -> bool {
     !changes.0.0.is_empty()
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 #[must_use]
 pub fn player_entries_changed(changes: Res<PlayerEntryChanges>) -> bool {
     !changes.0.0.is_empty()

@@ -33,7 +33,6 @@ pub(crate) struct ContainerStacks {
     labels: MenuLabelText,
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
 pub(crate) fn container_draw(
     screens: MenuScreens,
     player: Query<(&PlayerHolders, &Menus)>,

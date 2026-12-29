@@ -79,13 +79,6 @@ fn save_options(mut file: ResMut<OptionsFile>) {
     file.write = Some(IoTaskPool::get().spawn(async move { write_options(&path, &text) }));
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the app exits after this frame, so the options must reach the disk before the process ends"
-    )
-)]
 fn save_options_at_exit(mut file: ResMut<OptionsFile>) {
     let file = file.bypass_change_detection();
     if let Some(write) = file.write.take() {

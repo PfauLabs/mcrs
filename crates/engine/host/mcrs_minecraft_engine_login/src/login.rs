@@ -256,14 +256,6 @@ fn slow_login_reason() -> Text {
     Text::translate("multiplayer.disconnect.slow_login", Vec::new())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "builds the disconnect text only for a login that timed out"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub(crate) fn end_slow_logins(
     mut logins: Query<(
         Entity,

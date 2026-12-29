@@ -15,9 +15,5 @@ description prints as empty. A malformed response or mismatched pong is an error
 
 The executable uses the protocol and network crates without Bevy.
 
-```sh
-cargo run -p xtask -- lint
-```
-
 The exchange follows STATUS-SEQ-001 and STATUS-JSON-001 through STATUS-JSON-005
 in `docs/spec/status.md`.

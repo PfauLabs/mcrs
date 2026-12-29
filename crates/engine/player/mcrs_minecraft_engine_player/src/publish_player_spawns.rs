@@ -21,14 +21,6 @@ use crate::replicated::{Replicated, Visibility};
 
 pub(crate) type UnreplicatedPlayer = (With<Player>, Without<Replicated>);
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when a player first enters replication: the values of the entity data that do not fit inline and, for an unlisted player, a copy of the profile"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn publish_player_spawns(
     players: Query<
         (

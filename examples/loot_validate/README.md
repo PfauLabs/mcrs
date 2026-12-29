@@ -35,8 +35,4 @@ A table of the vanilla pack is checked as well as a table of the pack.
 The executable uses the registry, block, item table and loot table crates without
 Bevy and without the engine.
 
-```sh
-cargo run -p xtask -- lint
-```
-
 The checks follow LOOT-CTX-013 in `docs/spec/loot.md`.

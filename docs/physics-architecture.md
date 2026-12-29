@@ -398,7 +398,7 @@ Entity rows are deleted (planned: #1067). The code still has mob rows until the 
 | per-thread queues (planned) | per thread: crowd candidates, impulses, damage, claims, expiry | the motion pass and the groups; one serial system applies them (§3.7) |
 
 `predict` takes `ResMut<PlayerRows>` and `Res<BodyGrid>`; `entity_tick` takes the rest.
-Bevy runs them in parallel.
+Bevy can run them at the same time.
 
 ### 6.3 Entities and the life cycle
 
@@ -599,7 +599,7 @@ Open points:
 | L0 | network threads, per connection, after the frame decode | MVC-CHK-023; a NaN or infinite value disconnects (engine fix E4) |
 | L1 | network threads, per connection, in stream order (MVC-LAY-003) | `MoveGuard`; the probes of a lag-compensated check (§8.5) |
 | L1 → L2 | `DimInputs` | one `ClientTick` per client tick |
-| L2 | the world, `Simulate`, parallel over players | in parallel with `entity_tick` |
+| L2 | the world, `Simulate`, parallel over players | can run at the same time as `entity_tick` |
 
 L0 and L1 leave the serial `bridge_inbound` loop (~5 ms at 50k packets per tick today).
 

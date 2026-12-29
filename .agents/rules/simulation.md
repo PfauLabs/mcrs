@@ -34,6 +34,9 @@ paths:
 (section 2) and of determinism (section 18). Simulation schedules are tested with ambiguity
 detection set to error.
 
+A new `.chain()`, or an order after a system that queues commands, adds a sync point and lowers the
+parallelism of the phase. Check it with [`tools/schedule-graph`](../../tools/schedule-graph/README.md).
+
 ## Mirrored state
 
 - **A server state that a client mirrors has one projection into packets.** The join, the

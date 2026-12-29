@@ -81,8 +81,8 @@ Fixtures and developer tools live in `tools/`, outside the layers.
   `RelativeFlags` in `mcrs_minecraft_core`, which the translation hops use.
 - A `pub` item in layers 1–5 is a commitment to users. Keep the rest
   `pub(crate)`, and give errors that cross a public boundary a type a caller can
-  match on. `anyhow` is only for tests, `tools/` and `examples/`; `xtask lint`
-  rejects it in the dependencies of a crate under `crates/`.
+  match on. `anyhow` is only for tests, `tools/` and `examples/`; the layer test
+  (`cargo nextest run -p mcrs_crate_layers`) rejects it in a crate under `crates/`.
 - A crate that is specific to the game is named `mcrs_minecraft_*`. `mcrs_*`
   is for a concept that is proven generic.
 
@@ -134,7 +134,8 @@ from the repository; generated reports and definitions are written by
 If it ships as JSON, read it from the asset. Derive sets from the registry and
 the loaded assets instead of hand-writing lists: a data pack that adds a track,
 a biome or a clock is picked up without a code change. A shape is a `Serialize`
-/ `Deserialize` implementation, validated at load.
+/ `Deserialize` implementation, validated at load. A registry identity comes from
+`cargo run -p mcrs_minecraft_keys_generator`; never write `impl Registered` by hand.
 
 A limit on what a screen shows is one input. The gesture and the planner both
 read it. Do not add a second planning method for one screen. An entry that the
@@ -160,12 +161,11 @@ materialization one owner. See the skill `bevy-ecs`.
   exception: it completes, with its cascade, at the turn of its packet (RFD 65).
 - **A write and its application are one operation.** Do not split them into a message and a flush
   that the caller must remember.
-- `mcrs_lint` (`docs/ecs-lint.md`) checks these rules:
-  - No system takes `&mut World`.
-  - The tick never waits.
-  - No allocation in a steady-state tick.
-  - Systems are gated by run conditions.
-  - State that flips often is a value, not a marker.
+- No system takes `&mut World`.
+- The tick never waits.
+- No allocation in a steady-state tick.
+- Systems are gated by run conditions.
+- State that flips often is a value, not a marker.
 - Global mutable state has one writer in the main app and reaches dimension
   sub-apps as a read-only snapshot.
 - A fact that the server and the client both hold is one component in the shared
@@ -279,17 +279,16 @@ See the skill `rust-style`.
 - `lib.rs` and every module with submodules hold only `mod` lines and
   re-exports.
 - No comments outside `examples/`, except `// SAFETY:` and the `// @generated`
-  first line of a generated file. The check
-  `cargo run -p xtask -- commit` rejects a comment;
-  `cargo run -p xtask -- strip-comments` removes them.
+  first line of a generated file. No check finds a comment; the review does.
 
 ## Working discipline
 
 - A `refactor` pull request changes no behaviour.
 - One way to do one thing. A migration ends with the old path deleted, in the PR
   that moves its last caller. A re-export of the old path is not a deletion.
-- Before you write a helper, a value type or a test fixture, read `docs/crates.md`
-  and search the workspace for it, `tests/` and `tools/fixtures/` included. Use the one that exists. When the canonical
+- Before you write a helper, a value type or a test fixture, search the workspace for it,
+  `tests/` and `tools/fixtures/` included. `docs/README.md` has the command that lists the crates
+  with their descriptions. Use the one that exists. When the canonical
   crate lacks it, add it there, never a local copy. Delete a duplicate that you
   find in code you touch in the same change.
 - Commit messages are plain, domain-focused Conventional Commits. No task name
@@ -302,7 +301,19 @@ See the skill `rust-style`.
 Do not write tests by default.
 
 - Run `cargo nextest run -p <crate>` for the crates you touched.
-- Before a push, run `cargo run -p xtask -- test`. It tests the changed crates and their dependents. CI skips the crates that depend on wgpu, so only this local run covers them.
+- CI does not test the crates that depend on wgpu. A change to one of them needs a local
+  `cargo nextest run -p <crate>` before the push. A change to a crate that one of them uses
+  directly needs a local `cargo nextest run -p <consumer>` for each such consumer. This command
+  lists them:
+
+  ```sh
+  cargo metadata --no-deps --format-version 1 | jq -r --arg crate <crate> '
+    [.packages[] | {name, needs: [.dependencies[].name]}] as $all
+    | def users: . as $of | [$all[] | select(any(.needs[]; IN($of[]))).name];
+    (["wgpu"] | until(users - . == []; . + users | unique)) as $gpu
+    | [$crate] | users[] | select(IN($gpu[]))'
+  ```
+
 - Never delete or weaken a test to go green. If a test fails, check that single
   test at `HEAD` to see whether you broke it.
 - Sweeps live in a `mod exhaustive`; the default profile skips `exhaustive::` and `--profile full` runs it.
@@ -318,7 +329,8 @@ Do not write tests by default.
   When some fields can change in the test and others must not, move the fields
   that must not change into their own type and compare that type.
 - **A test about game data reads the shipped data** through the fixtures, not
-  through a literal that states every field.
+  through a literal that states every field. A parity test (`parity.rs`, `*_parity.rs`)
+  always loads a fixture.
 - **Share expensive fixtures** through a `LazyLock`.
 
 ## Agents and context

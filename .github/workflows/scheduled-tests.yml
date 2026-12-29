@@ -26,7 +26,7 @@ jobs:
           test-tools: true
 
       - name: run the full test tier
-        run: scripts/hooks/run-checks full
+        run: cargo nextest run --workspace ${{ env.WGPU_EXCLUDES }} --locked --profile full
 
       - name: build and test a tree exported from git
         if: always()

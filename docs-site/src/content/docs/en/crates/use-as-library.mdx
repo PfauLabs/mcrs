@@ -22,7 +22,6 @@ sources:
   - rust-toolchain.toml
   - crates/wire/core/mcrs_minecraft_core/src/version.rs
   - examples/README.md
-  - examples/dependencies.json
   - issue:321
   - issue:287
   - issue:288
@@ -65,7 +64,7 @@ import Status from '~/components/Status.astro';
 You can use an mcrs crate in your own Rust project today through a git dependency with a pinned commit and a nightly compiler. The crates are not on crates.io. This docs check did not test the route in a clean external project, so the setup below remains WIP with known limits.
 
 <Aside type="caution" title="WIP">
-Publishing the protocol, network and game data crates waits for a decision.[^321] The question is whether publishing and stable Rust are goals at all while the project follows one game snapshot at a time. Seven library examples under `examples/` each have a test of their dependency tree.[^288] Minimal server, lobby and arena examples are planned.[^287]
+Publishing the protocol, network and game data crates waits for a decision.[^321] The question is whether publishing and stable Rust are goals at all while the project follows one game snapshot at a time. Library examples are under `examples/`.[^288] Minimal server, lobby and arena examples are planned.[^287]
 </Aside>
 
 ## 1. Add a git dependency with a pinned rev

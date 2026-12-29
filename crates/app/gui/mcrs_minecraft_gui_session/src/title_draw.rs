@@ -34,7 +34,6 @@ pub(crate) struct TitleTexts {
     lines: Vec<TitleText>,
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 pub(crate) fn draw(
     atlas: Option<Res<GuiAtlasLayout>>,
     font: Option<Res<Font>>,

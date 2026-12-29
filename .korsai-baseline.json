@@ -5903,11 +5903,6 @@
     },
     {
       "rule": "unwired-code",
-      "key": "mcrs_minecraft_server::minecraft_server_plugins::MinecraftServerPlugins::embedded",
-      "fingerprint": "dd4725b42472c9e4"
-    },
-    {
-      "rule": "unwired-code",
       "key": "mcrs_minecraft_simulation::chain::ChainLimit::from_property",
       "fingerprint": "98f572e6c819b4bd"
     },

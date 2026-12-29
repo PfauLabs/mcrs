@@ -105,6 +105,7 @@ pub(crate) struct DimensionParts {
     seed: DimensionSeed,
     builders: DimensionBuilders,
     plugins: DimensionPlugins,
+    executor: DimensionExecutor,
 }
 
 pub(crate) fn collect_dimension(
@@ -131,6 +132,10 @@ pub(crate) fn collect_dimension(
         plugins: host
             .get_resource::<DimensionPlugins>()
             .cloned()
+            .unwrap_or_default(),
+        executor: host
+            .get_resource::<DimensionExecutor>()
+            .copied()
             .unwrap_or_default(),
     };
     Ok(CollectedDimension { facts, disk, parts })
@@ -169,6 +174,7 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
         seed,
         builders,
         plugins,
+        executor,
     } = parts;
     add_engine_parts(&mut sub_app, rules);
     builders.build(&seed, &facts.build(), &mut sub_app)?;
@@ -177,7 +183,9 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     plugins_ready(&mut sub_app, &facts.dimension).await;
     sub_app.finish();
     sub_app.cleanup();
-    run_schedules_on_one_thread(sub_app.world_mut());
+    if executor == DimensionExecutor::Single {
+        run_schedules_on_one_thread(sub_app.world_mut());
+    }
     Ok(sub_app)
 }
 
@@ -273,7 +281,6 @@ fn add_inbox_systems(sub_app: &mut SubApp) {
     );
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn heightmaps_pending(
     pending: Res<mcrs_minecraft_engine_columns::PendingColumnHeightmaps>,
 ) -> bool {
@@ -388,6 +395,13 @@ pub struct ChunkRecordCompression(pub RecordCompression);
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SynchronousChunkWrites(pub SynchronousWrites);
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DimensionExecutor {
+    Single,
+    #[default]
+    Multi,
+}
 
 fn column_disk(
     world: &World,

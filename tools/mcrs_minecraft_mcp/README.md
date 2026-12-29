@@ -134,7 +134,8 @@ plugin only for `--control`.
 - `server_ready` of the mcrs server means that the console takes commands. A server that was built
   before it logged this line never gets ready.
 - `server_ready` and `client_joined` are log lines. A change of those lines breaks them.
-- `build` builds the release profile only.
+- `build` builds the `visual` profile only: release without fat LTO. Do not take performance numbers
+  from it.
 - On a locked screen the windowed client draws nothing: `world_ready` stays false and a
   capture is black. The headless client works there.
 - `world_ready` does not wait for the player to land. The player can fall from the spawn

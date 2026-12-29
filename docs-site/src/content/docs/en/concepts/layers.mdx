@@ -9,14 +9,12 @@ stability: changing
 tracking: [60, 180, 287, 321, 460, 545, 566, 784]
 sources:
   - crates/wire/core/mcrs_minecraft_core/src/version.rs
-  - xtask/src/layer_dependencies.rs
   - README.md
   - AGENTS.md
   - CLAUDE.md
-  - xtask/src/layer_dependencies.rs
+  - tools/mcrs_crate_layers/tests/it/main.rs
   - docs/minecraft-bevy-sharding-architecture.md
   - examples/README.md
-  - examples/dependencies.json
   - crates/rules/entity/mcrs_minecraft_swing/src/lib.rs
   - crates/rules/entity/mcrs_minecraft_swing/src/swing_tracker.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/lib.rs
@@ -26,7 +24,6 @@ sources:
   - issue:288
   - docs/swing.md
   - docs/damage.md
-  - docs/crates.md
   - crates/engine/host/mcrs_minecraft_engine_server/src/lib.rs
   - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs
   - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/stages.rs
@@ -60,7 +57,7 @@ mcrs is a repository of {fact('crates')} crates, sorted into eight layers. Each 
 
 Every crate lives under [`crates/`](https://github.com/PfauLabs/mcrs/tree/main/crates), in the folder of its layer: `crates/<layer>/<group>/<crate>`, where layer 4 is split into `data` and `rules`. Fixtures and developer tools live in `tools/`, outside the layers. A crate specific to the game is named `mcrs_minecraft_<name>`. A crate for a concept that does not depend on the game is named `mcrs_<name>`, such as `mcrs_molang` and `mcrs_voxel`. The [crate map](/docs/en/crates/overview/) lists every crate with its layer.
 
-Bevy is an optional feature below layer 5, and tokio is optional below layer 3, because only the network layer talks to tokio. CI checks some boundaries with `layer-dependencies` (`xtask/src/layer_dependencies.rs`): a crate under `crates/` must not depend on a crate of a higher layer. Thus a wire or network crate cannot link a game data crate, and a rendering crate cannot depend on a network or engine crate. No automatic check confirms the finer boundaries, such as the ones between the inventory crates.
+Bevy is an optional feature below layer 5, and tokio is optional below layer 3, because only the network layer talks to tokio. CI checks some boundaries with a test, `tools/mcrs_crate_layers/tests/it/main.rs`: a crate under `crates/` must not depend on a crate of a higher layer. Thus a wire or network crate cannot link a game data crate, and a rendering crate cannot depend on a network or engine crate. No automatic check confirms the finer boundaries, such as the ones between the inventory crates.
 
 The engine is split by data ownership; the [crate map](/docs/en/crates/overview/) gives the current boundaries.
 
@@ -88,7 +85,7 @@ The layer rule makes Bevy optional below layer 5, and a new library crate starts
 
 The crates are not published on crates.io. One thing blocks that: some crates embed files from outside their folder.[^321] A git dependency works, and [Use the crates in your project](/docs/en/crates/use-as-library/) covers that route.
 
-The first library examples live in [`examples/`](https://github.com/PfauLabs/mcrs/tree/main/examples). Each one is a workspace package with a list of crates it must not link in `examples/dependencies.json`, and CI fails when one of those crates enters its dependency tree.[^288]
+The first library examples live in [`examples/`](https://github.com/PfauLabs/mcrs/tree/main/examples). Each one is a workspace package.[^288] No check tests which crates an example links.
 
 | Example | What it shows |
 |---|---|
@@ -113,4 +110,4 @@ Next: [World data: sections, columns, entities](/docs/en/concepts/world-and-enti
 [^180]: <Status issue={180} /> The direction: mcrs as a library, from a proxy to a full server.
 [^321]: <Status issue={321} /> Tracks the work that lets the protocol, network and game data crates be published.
 [^287]: <Status issue={287} /> Plans the minimal server, lobby and arena examples.
-[^288]: <Status issue={288} /> Adds workspace members under `examples/` with a check of the dependency tree of each example.
+[^288]: <Status issue={288} /> Adds workspace members under `examples/`.

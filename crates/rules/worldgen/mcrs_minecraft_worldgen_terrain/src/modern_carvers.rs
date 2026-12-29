@@ -534,13 +534,6 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
 }
 
 #[cfg(test)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one chunk's carving"
-    )
-)]
 pub fn apply_modern_carvers(
     column: &mut ColumnBlocks,
     chunk_x: i32,

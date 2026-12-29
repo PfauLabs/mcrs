@@ -57,6 +57,12 @@ pub struct MinecraftServerPlugins {
 
 impl Default for MinecraftServerPlugins {
     fn default() -> Self {
+        Self::over(ServerNetworkPlugin::default())
+    }
+}
+
+impl MinecraftServerPlugins {
+    fn over(network: ServerNetworkPlugin) -> Self {
         Self {
             core: ServerCorePlugin {
                 #[cfg(feature = "worldgen")]
@@ -68,12 +74,10 @@ impl Default for MinecraftServerPlugins {
             world_gen: WorldGenPlugin::default(),
             lighting: LightingPlugin,
             respawn: VanillaRespawnPlugin::default(),
-            network: ServerNetworkPlugin::default(),
+            network,
         }
     }
-}
 
-impl MinecraftServerPlugins {
     #[must_use]
     pub fn with_local_packs(mut self, extra: impl IntoIterator<Item = String>) -> Self {
         self.core.local_packs.extend(extra);
@@ -81,15 +85,9 @@ impl MinecraftServerPlugins {
     }
 
     pub fn embedded() -> Self {
-        let defaults = Self::default();
-        Self {
-            core: ServerCorePlugin {
-                owns_task_pools: false,
-                ..defaults.core
-            },
-            network: ServerNetworkPlugin::embedded(),
-            ..defaults
-        }
+        let mut plugins = Self::over(ServerNetworkPlugin::embedded());
+        plugins.core.owns_task_pools = false;
+        plugins
     }
 }
 

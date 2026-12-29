@@ -12,9 +12,6 @@ sources:
   - docs/clean-room.md
   - crates/engine/core/mcrs_minecraft_assets/Cargo.toml
   - crates/network/mcrs_minecraft_network/Cargo.toml
-  - xtask/src/checks.rs
-  - docs/ecs-lint.md
-  - lints/src/lints.rs
   - docs/rfd/0001-requests-for-discussion.md
   - docs/rfd/0002-mission-principles-values.md
   - docs/rfd/0003-using-llms.md
@@ -38,15 +35,15 @@ A new language does not fix that, and neither does a prompt that says "rewrite M
 
 ## The ECS is the engine
 
-ECS stands for entity component system. The state of the world is components and resources, and the behaviour is systems. A system is one transformation over every entity that has the data it names. The Bevy scheduler runs systems in parallel when their data access does not overlap, and a system can also split its entities across threads. Nobody writes a lock for that.
+ECS stands for entity component system. The state of the world is components and resources, and the behaviour is systems. A system is one transformation over every entity that has the data it names. Dimensions tick at the same time, and a system with much work splits its entities across threads. Inside one dimension, the Bevy scheduler runs systems with separate data at the same time, and systems with an explicit order run in that order. Nobody writes a lock for that.
 
-The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the hot path. This is work in progress.[^566] The repository's [ECS lint driver](/docs/en/contributing/checks/) checks rules such as avoiding exclusive systems, tick allocations and frequently changing markers. The model is explained in [From objects to data](/docs/en/plugins/mental-model/).
+The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the hot path. This is work in progress.[^566] The model is explained in [From objects to data](/docs/en/plugins/mental-model/).
 
 ## Work runs in parallel when it touches different data
 
 A common way to use more cores is to move single jobs off the main thread, such as pathfinding or entity tracking. mcrs looks at what each piece of work reads and writes.
 
-Take a mob farm and the redstone that drives it. They sit in the same chunks, yet mob AI and redstone run in parallel, and so do two farms at opposite ends of a base. Work that really interacts stays together and runs in order, and the result is the same on any number of threads.
+Take a mob farm and the redstone that drives it. They sit in the same chunks, yet the design target is that mob AI and redstone can run at the same time, and so can two farms at opposite ends of a base. Work that really interacts stays together and runs in order, and the goal is the same result on any number of threads.
 
 Redstone itself is not implemented yet, so the farm example is the design target.[^190] The details are in [How a tick runs in parallel](/docs/en/concepts/parallel-tick/).
 
