@@ -20,6 +20,7 @@ use mcrs_minecraft_mob_ai::Concealment;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::visibility_factor;
+use mcrs_minecraft_mob_ai::visible_reach;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
@@ -52,21 +53,56 @@ impl AiPlayers<'_, '_, '_> {
 }
 
 impl PlayerRows for AiPlayers<'_, '_, '_> {
-    fn players(&self) -> impl Iterator<Item = PlayerRow> {
-        self.0.iter().map(player_row)
+    fn player(&self, id: EntityId) -> Option<PlayerRow> {
+        self.0
+            .iter()
+            .find(|(owner, ..)| network_id(owner) == id)
+            .map(player_row)
+    }
+
+    fn visible_near(&self, position: DVec3, range: f64) -> impl Iterator<Item = PlayerRow> {
+        let unconcealed = visibility_factor(Concealment {
+            sneaking: false,
+            invisible_armor: None,
+        });
+        let farthest = visible_reach(range, unconcealed);
+        self.0.iter().filter_map(move |item| {
+            let (_, _, transform, mode, health, _, shift, effects, slots) = item;
+            if !candidate_state(mode, player_alive(health)).is_qualified() {
+                return None;
+            }
+            let distance = transform.translation.distance_squared(position);
+            if distance > farthest * farthest {
+                return None;
+            }
+            let factor = visibility(shift.is_some_and(|shift| shift.0), effects, slots);
+            let reach = visible_reach(range, factor);
+            (distance <= reach * reach).then(|| row_with_visibility(item, factor))
+        })
     }
 }
 
-pub(crate) fn player_row(
-    (owner, uuid, transform, mode, health, shape, shift, effects, slots): PlayerItem<'_>,
+fn network_id(owner: &Owner) -> EntityId {
+    EntityId(player_network_id(owner.0).cast_unsigned())
+}
+
+pub(crate) fn player_row(item: PlayerItem<'_>) -> PlayerRow {
+    let (.., shift, effects, slots) = item;
+    let factor = visibility(shift.is_some_and(|shift| shift.0), effects, slots);
+    row_with_visibility(item, factor)
+}
+
+fn row_with_visibility(
+    (owner, uuid, transform, mode, health, shape, ..): PlayerItem<'_>,
+    visibility: f32,
 ) -> PlayerRow {
     PlayerRow {
-        player: EntityId(player_network_id(owner.0).cast_unsigned()),
+        player: network_id(owner),
         key: *uuid,
         position: transform.translation,
         eye_height: shape.dimensions().eye_height,
         state: candidate_state(mode, player_alive(health)),
-        visibility: visibility(shift.is_some_and(|shift| shift.0), effects, slots),
+        visibility,
         vehicle: None,
     }
 }
