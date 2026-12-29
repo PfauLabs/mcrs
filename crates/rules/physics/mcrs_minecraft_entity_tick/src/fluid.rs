@@ -17,6 +17,7 @@ use mcrs_minecraft_core::fluid_level_height;
 use mcrs_minecraft_core::fluid_surface_height;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::FluidContact;
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_voxel::BlockPos;
@@ -28,8 +29,8 @@ const SHALLOW: f64 = 0.4;
 const EDGE_DROP: f32 = 0.888_888_9;
 const WALL_PULL: DVec3 = DVec3::new(0.0, -6.0, 0.0);
 const WATER_CURRENT: f64 = 0.014;
-pub const LAVA_CURRENT: f64 = 0.002_333_333_333_333_333_5;
-pub const FAST_LAVA_CURRENT: f64 = 0.007;
+const LAVA_CURRENT: f64 = 0.002_333_333_333_333_333_5;
+const FAST_LAVA_CURRENT: f64 = 0.007;
 const SLOW_SQUARED: f64 = 9.0e-6;
 const LEAST_PUSH: f64 = 0.004_500_000_000_000_000_5;
 
@@ -122,7 +123,7 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     row: &MotionRow,
     dimensions: Dimensions,
-    lava_current: f64,
+    lava_current: LavaCurrent,
     body: &mut BodyState,
 ) {
     body.fluid = FluidContact::default();
@@ -131,6 +132,10 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     };
     body.fluid = found.contact();
     if row.pushed_by_current {
+        let lava_current = match lava_current {
+            LavaCurrent::Normal => LAVA_CURRENT,
+            LavaCurrent::Fast => FAST_LAVA_CURRENT,
+        };
         let push = found.water.push(WATER_CURRENT) + found.lava.push(lava_current);
         body.velocity += least_push(push, body.velocity);
     }

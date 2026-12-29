@@ -12,7 +12,6 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
-use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -25,6 +24,7 @@ use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -108,7 +108,7 @@ impl Subject {
                 travel: TravelState::default(),
                 walks_on_powder_snow: false,
                 liveness,
-                lava_current: LAVA_CURRENT,
+                lava_current: LavaCurrent::Normal,
             }),
         }
     }

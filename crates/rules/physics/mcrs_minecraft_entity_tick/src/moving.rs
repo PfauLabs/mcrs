@@ -1,6 +1,7 @@
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -32,7 +33,7 @@ pub struct LivingMoving<'a> {
     pub travel: TravelState,
     pub walks_on_powder_snow: bool,
     pub liveness: Liveness,
-    pub lava_current: f64,
+    pub lava_current: LavaCurrent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

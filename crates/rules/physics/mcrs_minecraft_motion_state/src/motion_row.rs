@@ -6,7 +6,7 @@ use mcrs_minecraft_pose::Dimensions;
 
 const LIFETIME: u32 = 6000;
 const FLUID_JUMP: f64 = 0.04_f32 as f64;
-pub const SINKER_FLUID_JUMP: f64 = 0.3;
+const SINKER_FLUID_JUMP: f64 = 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionRow {
@@ -62,14 +62,20 @@ impl MotionRow {
     }
 
     #[must_use]
-    pub fn zombie() -> Self {
+    pub fn sinking(self) -> Self {
         Self {
             fluid_jump: SINKER_FLUID_JUMP,
-            ..Self::living(
-                Category::Walker,
-                Dimensions::scalable(0.6, 1.95).with_eye_height(1.74),
-            )
+            ..self
         }
+    }
+
+    #[must_use]
+    pub fn zombie() -> Self {
+        Self::living(
+            Category::Walker,
+            Dimensions::scalable(0.6, 1.95).with_eye_height(1.74),
+        )
+        .sinking()
     }
 
     #[must_use]

@@ -4,7 +4,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::SINKER_FLUID_JUMP;
 use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_pose::Dimensions;
 
@@ -33,13 +32,9 @@ fn type_row(entity_type: EntityType) -> Option<MotionRow> {
         EntityType::Spider | EntityType::CaveSpider => MotionRow {
             climb: ClimbRule::Wall,
             stuck_ignore: StuckIgnore::One(InsideEffect::Cobweb),
-            head_yaw_limit: HeadLimits::of(entity_type).map(|limits| limits.head_yaw_limit),
-            ..MotionRow::living(Category::Walker, dimensions)
-        },
-        EntityType::ZombifiedPiglin => MotionRow {
-            fluid_jump: SINKER_FLUID_JUMP,
             ..walker(entity_type, dimensions)
         },
+        EntityType::ZombifiedPiglin => walker(entity_type, dimensions).sinking(),
         EntityType::Frog => MotionRow {
             pushed_by_current: false,
             ..walker(entity_type, dimensions)

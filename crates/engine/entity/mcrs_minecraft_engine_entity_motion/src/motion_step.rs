@@ -8,7 +8,6 @@ use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::Has;
 use bevy_ecs::query::QueryData;
-use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::ParallelCommands;
 use bevy_ecs::system::Populated;
@@ -46,8 +45,6 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
-use mcrs_minecraft_entity_tick::FAST_LAVA_CURRENT;
-use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -64,6 +61,7 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::ClimbRule;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -90,19 +88,6 @@ use crate::motion_collection::MoverQueues;
 use crate::motion_row::motion_row;
 use crate::pass_queue::PassQueue;
 use crate::push_entities::Shoved;
-
-#[derive(Resource, Clone, Copy, Debug, PartialEq)]
-pub struct LavaCurrent(pub f64);
-
-impl LavaCurrent {
-    pub const FAST: Self = Self(FAST_LAVA_CURRENT);
-}
-
-impl Default for LavaCurrent {
-    fn default() -> Self {
-        Self(LAVA_CURRENT)
-    }
-}
 
 const VIEWER_LAG: u32 = 1;
 
@@ -285,7 +270,7 @@ impl DriftParts<'_, '_> {
             tables,
             side,
             stirred,
-            lava_current: lava_current.0,
+            lava_current: **lava_current,
             movers: &movers.0,
             expired: &expired.queues,
             commands,
@@ -304,7 +289,7 @@ struct DriftInput<'a, W> {
     tables: &'a Tables,
     side: Side,
     stirred: &'a StirredTiles,
-    lava_current: f64,
+    lava_current: LavaCurrent,
     movers: &'a PassQueue<Vec<Entity>>,
     expired: &'a PassQueue<Vec<Expiry>>,
     commands: &'a ParallelCommands<'a, 'a>,

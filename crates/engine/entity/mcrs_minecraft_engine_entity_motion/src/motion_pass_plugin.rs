@@ -11,12 +11,12 @@ use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_motion_state::LavaCurrent;
 
 use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
-use crate::LavaCurrent;
 use crate::StirredTiles;
 use crate::motion_collection::MoverQueues;
 use crate::motion_collection::clear_movers;

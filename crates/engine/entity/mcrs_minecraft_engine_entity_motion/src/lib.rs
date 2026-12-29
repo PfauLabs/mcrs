@@ -36,7 +36,6 @@ pub use motion_pass_plugin::ServerMotionPlugin;
 pub use motion_pass_plugin::ViewerMotionPlugin;
 pub use motion_row::motion_row;
 pub use motion_row::moves_as_living;
-pub use motion_step::LavaCurrent;
 pub use motion_step::takes_step;
 pub use orb_target::OrbTarget;
 pub use pass_queue::BlockPass;

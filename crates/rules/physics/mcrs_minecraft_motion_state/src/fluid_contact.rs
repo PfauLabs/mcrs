@@ -36,6 +36,14 @@ impl FluidContact {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+pub enum LavaCurrent {
+    #[default]
+    Normal,
+    Fast,
+}
+
 #[must_use]
 pub fn fluid_jump_threshold(eye_height: f32) -> f64 {
     if f64::from(eye_height) < 0.4 {

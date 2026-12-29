@@ -6,8 +6,6 @@ use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_tick::BlockAction;
-use mcrs_minecraft_entity_tick::FAST_LAVA_CURRENT;
-use mcrs_minecraft_entity_tick::LAVA_CURRENT;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -20,6 +18,7 @@ use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -60,7 +59,7 @@ fn tick(
     body: BodyState,
     steering: Steering,
 ) -> (BodyState, Vec<BlockAction>) {
-    tick_in(world, kind, body, steering, LAVA_CURRENT)
+    tick_in(world, kind, body, steering, LavaCurrent::Normal)
 }
 
 fn tick_in(
@@ -68,7 +67,7 @@ fn tick_in(
     kind: EntityType,
     mut body: BodyState,
     steering: Steering,
-    lava_current: f64,
+    lava_current: LavaCurrent,
 ) -> (BodyState, Vec<BlockAction>) {
     let tables = Tables::new(common::table().clone());
     let mut world = world.clone();
@@ -202,35 +201,35 @@ fn fld_cur_002_the_current_pushes_the_types_that_it_can_push() {
             "pig on a slope",
             EntityType::Pig,
             world(&water),
-            LAVA_CURRENT,
+            LavaCurrent::Normal,
             [0.0112, 0.0],
         ),
         (
             "pig in slow lava",
             EntityType::Pig,
             world(&lava),
-            LAVA_CURRENT,
+            LavaCurrent::Normal,
             [0.00225, 0.0],
         ),
         (
             "pig in fast lava",
             EntityType::Pig,
             world(&lava),
-            FAST_LAVA_CURRENT,
+            LavaCurrent::Fast,
             [0.0035, 0.0],
         ),
         (
             "pig beside a wall",
             EntityType::Pig,
             world(&shaft("stone")),
-            LAVA_CURRENT,
+            LavaCurrent::Normal,
             [0.0, -0.0162],
         ),
         (
             "pig beside ice",
             EntityType::Pig,
             world(&shaft("ice")),
-            LAVA_CURRENT,
+            LavaCurrent::Normal,
             [0.0, -0.005],
         ),
     ];
