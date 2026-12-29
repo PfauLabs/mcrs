@@ -1795,10 +1795,19 @@ changes to 0 in each of these cases:
 
 For a player on the server, the fluids also change the fall distance (PHY-SRV-004).
 
-**PHY-FALL-003** (`source_suggested`, semantic, confidence: medium). The server keeps the fall
-distance of a player from the moves that the client sends. For each accepted move, it uses the
-displacement and the on-ground bit of the packet in PHY-FALL-001. If the move goes up, the fall
-distance changes to 0.
+**PHY-FALL-003** (`source_suggested`, semantic, confidence: high). The server keeps the fall
+distance of a player from the moves that the client sends. For each accepted move, it does these
+steps in order:
+
+1. Add the descent of the move to the fall distance.
+2. Multiply by 0 when this move has path contact with water (FLD-DET-003). Do the same when an
+   earlier move since the last fluid update had it, or the player was in water at that update.
+3. Else multiply by 0.5 when the player was in lava at the last fluid update.
+4. Do the landing with the on-ground bit of the packet (PHY-FALL-001 steps 4 and 5).
+
+If the move goes up, the fall distance changes to 0. A move that enters lava adds its full descent.
+A move that leaves lava is still halved. mcrs does not test the path of a move longer than 300
+squared blocks, the coarse speed limit of MVC-MODE-005.
 
 **PHY-FALL-004** (`source_suggested`, client agreement, confidence: medium). The reset for the
 tag `fall_damage_resetting` applies to each entity that the blocks inside the box affect
@@ -2954,7 +2963,7 @@ and its order.
 
 The fluids change the fall distance of a player that does not fly:
 
-- in water, the fall distance becomes 0;
+- in water, or after a move whose path touches water, the fall distance becomes 0 (PHY-FALL-003);
 - in lava, the server halves the fall distance for each accepted move;
 - in a bubble column cell below the top of the column, the fall distance becomes 0.
 

@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_bus::{
     DisconnectCause, GameTime, OutboundPlayerPacket, PacketPayload, disconnect, to,
 };
 use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -24,17 +25,26 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 
 use crate::loaded_client::UnloadedClient;
+use crate::player_dimensions::PlayerShape;
 use crate::player_request::{
     LevelLoadStarts, PlayerMotionSet, PlayerRequest, apply_player_requests, send_level_packets,
 };
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
+use mcrs_minecraft_collision_query::{NoEntities, Tables, View};
+use mcrs_minecraft_collision_table::BlockWorld;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_core::RelativeFlags;
 use mcrs_minecraft_engine_section::SectionMembershipSet;
+use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_entity_tick::MovePath;
+use mcrs_minecraft_entity_tick::block_effects::water_on_path;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
+
+const LONGEST_SWEPT_SQUARED: f64 = 300.0;
 
 pub struct FallDistancePlugin;
 
@@ -237,13 +247,17 @@ type MovingPlayer = (
     Option<&'static mut LastMove>,
     Option<&'static mut FallDistance>,
     Option<&'static PlayerFlying>,
-    Option<&'static FluidContact>,
+    Option<&'static mut FluidContact>,
+    Option<&'static InDimension>,
+    Option<PlayerShape>,
 );
 
 #[derive(SystemParam)]
 struct MovingPlayers<'w, 's> {
     players: Query<'w, 's, MovingPlayer, Without<UnloadedClient>>,
     time: Res<'w, GameTime>,
+    world: WorldView<'w, 's>,
+    tables: Option<Res<'w, Baked<Tables>>>,
     packets: MessageWriter<'w, OutboundPlayerPacket>,
 }
 
@@ -284,13 +298,39 @@ impl MovingPlayers<'_, '_> {
             last_move,
             fall_distance,
             flying,
-            fluid,
+            mut fluid,
+            dimension,
+            shape,
         )) = self.players.get_mut(player)
         else {
             return;
         };
         let next = movement.position.map_or(transform.translation, reachable);
-        let delta = next - transform.translation;
+        let path = MovePath {
+            start: transform.translation,
+            end: next,
+        };
+        let delta = path.end - path.start;
+        if let Some(contact) = fluid.as_mut()
+            && let Some(dimension) = dimension
+            && let Some(shape) = shape
+            && let Some(tables) = self.tables.as_deref()
+            && let Some(blocks) = self.world.get(dimension.0)
+            && delta != DVec3::ZERO
+            && delta.length_squared() <= LONGEST_SWEPT_SQUARED
+        {
+            let world = BlockWorld {
+                blocks: &blocks,
+                table: &tables.collision,
+            };
+            let view = View::new(&world, &NoEntities, tables);
+            if water_on_path(view, path, shape.dimensions()) {
+                contact
+                    .reborrow()
+                    .map_unchanged(|contact| &mut contact.path_water)
+                    .set_if_neq(true);
+            }
+        }
         transform.set_if_neq(transform.with_translation(next));
         if let Some(mut last_move) = last_move {
             last_move.set_if_neq(LastMove {
@@ -307,7 +347,8 @@ impl MovingPlayers<'_, '_> {
             let next = if stops_fall {
                 0.0
             } else {
-                (fall_distance.0 - delta.y) * fluid.map_or(1.0, FluidContact::fall_multiplier)
+                (fall_distance.0 - delta.y)
+                    * fluid.as_deref().map_or(1.0, FluidContact::fall_multiplier)
             };
             fall_distance.set_if_neq(FallDistance(next));
         }

@@ -182,15 +182,16 @@ fn has_damage_event(packets: &[PacketPayload], entity_id: i32) -> bool {
 #[test]
 fn the_fall_distance_of_a_player_follows_the_fluid_around_it() {
     let cases = [
-        (Block::Air, false, 4.5),
-        (Block::Water, false, 0.0),
-        (Block::Lava, false, 2.25),
-        (Block::BubbleColumn, false, 0.0),
-        (Block::Air, true, 0.0),
+        (Block::Air, 64, false, 4.5),
+        (Block::Water, 64, false, 0.0),
+        (Block::Water, 63, false, 0.0),
+        (Block::Lava, 64, false, 2.25),
+        (Block::BubbleColumn, 64, false, 0.0),
+        (Block::Air, 64, true, 0.0),
     ];
-    for (block, flying, expected) in cases {
+    for (block, y, flying, expected) in cases {
         let mut arena = Arena::start();
-        arena.set_block(BlockPos::new(4, 64, 4), block);
+        arena.set_block(BlockPos::new(4, y, 4), block);
         let _ = arena.tick_packets(2);
         arena.confirm_teleport();
         let player = arena.player;
@@ -208,7 +209,7 @@ fn the_fall_distance_of_a_player_follows_the_fluid_around_it() {
         assert_eq!(
             arena.server.world().get::<FallDistance>(player).unwrap().0,
             expected,
-            "{block:?}, flying: {flying}"
+            "{block:?} at y {y}, flying: {flying}"
         );
     }
 }

@@ -29,6 +29,7 @@ use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::StuckIgnore;
+use mcrs_minecraft_pose::Dimensions;
 
 const WHOLE_PART: f64 = 0.999_990_000_000_252_6;
 
@@ -110,8 +111,12 @@ fn inside_blocks<W: CollisionWorld, B: EntityColliders>(
                 let Some(part) = sweep_part(&from, delta, &cell) else {
                     continue;
                 };
-                if fluid {
-                    path_contact(view, &from, delta, part, &block, at, body);
+                if fluid && fluid_touches(view, &from, delta, part, &block, at) {
+                    if block.flags.contains(BlockFlags::WATER) {
+                        body.fluid.path_water = true;
+                    } else {
+                        body.fluid.path_lava = true;
+                    }
                 }
                 if !block.acts_inside() {
                     continue;
@@ -141,24 +146,42 @@ fn inside_blocks<W: CollisionWorld, B: EntityColliders>(
     touched_powder_snow
 }
 
-fn path_contact<W: CollisionWorld, B: EntityColliders>(
+fn fluid_touches<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     from: &Aabb,
     delta: DVec3,
     part: Part,
     cell: &StateCollision,
     at: BlockPos,
-    body: &mut BodyState,
-) {
+) -> bool {
     let top = DVec3::new(1.0, surface_height(view, cell, at), 1.0);
-    if !centre_touches(from, delta, part, &[Aabb::new(DVec3::ZERO, top)], at) {
-        return;
-    }
-    if cell.flags.contains(BlockFlags::WATER) {
-        body.fluid.path_water = true;
-    } else {
-        body.fluid.path_lava = true;
-    }
+    centre_touches(from, delta, part, &[Aabb::new(DVec3::ZERO, top)], at)
+}
+
+#[must_use]
+pub fn water_on_path<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    path: MovePath,
+    dimensions: Dimensions,
+) -> bool {
+    let from = Aabb::of_entity(path.start, dimensions.width, dimensions.height).deflate(CLIP);
+    let to = Aabb::of_entity(path.end, dimensions.width, dimensions.height).deflate(CLIP);
+    let delta = to.min - from.min;
+    let [x0, y0, z0] = from.min.min(to.min).to_array().map(floor_block);
+    let [x1, y1, z1] = from.max.max(to.max).to_array().map(floor_block);
+    any_section(view.world, [x0, y0, z0], [x1, y1, z1], |masks| masks.fluid)
+        && (z0..=z1).any(|z| {
+            (y0..=y1).any(|y| {
+                (x0..=x1).any(|x| {
+                    let at = BlockPos::new(x, y, z);
+                    let cell = view.tables.collision.state(state_at(view.world, at));
+                    let bounds = Aabb::new(at.as_dvec3(), at.as_dvec3() + DVec3::ONE);
+                    cell.flags.contains(BlockFlags::WATER)
+                        && sweep_part(&from, delta, &bounds)
+                            .is_some_and(|part| fluid_touches(view, &from, delta, part, &cell, at))
+                })
+            })
+        })
 }
 
 fn inside_boxes<'t, W: CollisionWorld, B: EntityColliders>(
