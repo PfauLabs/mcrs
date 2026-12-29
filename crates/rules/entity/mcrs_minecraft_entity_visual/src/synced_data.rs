@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
-use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, FireImmune, UpdateInterval, has_kind};
+use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, UpdateInterval, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use mcrs_minecraft_registries::Named;
@@ -10,14 +10,6 @@ pub type NameText = mcrs_minecraft_item::Text<Named>;
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
 const BURIED_WARDEN_HEIGHT: f32 = 1.0;
-const ON_FIRE: u8 = 1 << 0;
-const CROUCHING: u8 = 1 << 1;
-const SPRINTING: u8 = 1 << 3;
-const SWIMMING: u8 = 1 << 4;
-const INVISIBLE: u8 = 1 << 5;
-const FALL_FLYING: u8 = 1 << 7;
-
-pub const UPSIDE_DOWN_NAMES: [&str; 2] = ["Dinnerbone", "Grumm"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VariantId {
@@ -106,12 +98,8 @@ impl KindData {
 }
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SyncedData {
-    pub shared_flags: u8,
-    pub upside_down: bool,
-    pub custom_name: Option<NameText>,
-    pub name_visible: bool,
     pub pose: Pose,
     pub health: f32,
     pub baby: bool,
@@ -123,10 +111,6 @@ pub struct SyncedData {
 impl Default for SyncedData {
     fn default() -> Self {
         Self {
-            shared_flags: 0,
-            upside_down: false,
-            custom_name: None,
-            name_visible: false,
             pose: Pose::Standing,
             health: 1.0,
             baby: false,
@@ -199,36 +183,6 @@ impl SyncedData {
     #[must_use]
     pub fn is_dying(&self) -> bool {
         self.health <= 0.0
-    }
-
-    #[must_use]
-    pub fn is_on_fire(&self, fire_immune: FireImmune) -> bool {
-        self.shared_flags & ON_FIRE != 0 && !fire_immune.0
-    }
-
-    #[must_use]
-    pub fn is_sneaking(&self) -> bool {
-        self.shared_flags & CROUCHING != 0
-    }
-
-    #[must_use]
-    pub fn is_sprinting(&self) -> bool {
-        self.shared_flags & SPRINTING != 0
-    }
-
-    #[must_use]
-    pub fn is_swimming(&self) -> bool {
-        self.shared_flags & SWIMMING != 0
-    }
-
-    #[must_use]
-    pub fn is_invisible(&self) -> bool {
-        self.shared_flags & INVISIBLE != 0
-    }
-
-    #[must_use]
-    pub fn is_fall_flying(&self) -> bool {
-        self.shared_flags & FALL_FLYING != 0
     }
 }
 

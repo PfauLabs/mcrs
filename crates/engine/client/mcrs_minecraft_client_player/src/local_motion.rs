@@ -71,11 +71,13 @@ pub(crate) fn on_set_entity_data(
     if !own {
         return;
     }
-    let Ok((id, motion, mut synced)) = player.single_mut() else {
+    let Ok((id, motion, mut held)) = player.single_mut() else {
         return;
     };
     let entries = &packet.metadata.0;
+    let mut synced = *held;
     apply_entity_data(&mut synced, EntityType::Player, entries);
+    held.set_if_neq(synced);
     received.receive(
         EntityType::Player,
         entries,

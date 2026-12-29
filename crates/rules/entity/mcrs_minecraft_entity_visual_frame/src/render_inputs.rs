@@ -1,7 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::{SpinAttacking, UsingItem};
 use mcrs_minecraft_entity_visual::{
     Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId, walk::WalkFrame,
 };
@@ -11,7 +9,7 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
 
 use crate::arm_swing::ArmSwing;
-use crate::render_flags::{RenderFlags, RenderFlagsQuery};
+use crate::render_flags::{RenderFlags, RenderFlagsQuery, RenderFlagsRow, draws_fire};
 use crate::sleeping_bed::{SleepingBed, bed_y_rotation};
 use crate::tick_velocity::TickVelocity;
 use crate::warden_events::WardenEvents;
@@ -60,7 +58,7 @@ impl<'a>
         &'a Age,
         Option<&'a Living>,
         &'a SyncedData,
-        (Option<&'a UsingItem>, Option<&'a SpinAttacking>),
+        RenderFlagsRow<'a>,
         Option<&'a Equipment>,
         Option<&'a PlayerPoseTicks>,
         Option<&'a TickVelocity>,
@@ -91,7 +89,7 @@ impl<'a>
             &'a Age,
             Option<&'a Living>,
             &'a SyncedData,
-            (Option<&'a UsingItem>, Option<&'a SpinAttacking>),
+            RenderFlagsRow<'a>,
             Option<&'a Equipment>,
             Option<&'a PlayerPoseTicks>,
             Option<&'a TickVelocity>,
@@ -246,7 +244,7 @@ impl RenderInputs<'_> {
         } = self.living_frame(partial_tick, alive);
         let eye_height = data.eye_height(*self.kind);
         let movement = motion.movement();
-        let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };
+        let upside_down_sign = if self.flags.upside_down { -1.0 } else { 1.0 };
         let bed = self
             .bed
             .and_then(|bed| bed.0)
@@ -269,7 +267,7 @@ impl RenderInputs<'_> {
             moving: movement.abs().max_element() > MOVING_DISTANCE,
             on_ground: self.on_ground.0,
             in_water: motion.in_water,
-            upside_down: data.upside_down,
+            upside_down: self.flags.upside_down,
             riding: false,
             has_rider: false,
             alive,
@@ -277,12 +275,12 @@ impl RenderInputs<'_> {
             model_scale: data.scale,
             saddled: !data.baby && self.equipment.is_some_and(Equipment::is_saddled),
             pose: data.pose,
-            on_fire: data.is_on_fire(FireImmune::of(*self.kind)),
-            sneaking: data.is_sneaking(),
-            sprinting: data.is_sprinting(),
-            swimming: data.is_swimming(),
-            invisible: data.is_invisible(),
-            fall_flying: data.is_fall_flying(),
+            on_fire: draws_fire(*self.kind, self.flags.on_fire),
+            sneaking: self.flags.sneaking,
+            sprinting: self.flags.sprinting,
+            swimming: self.flags.swimming,
+            invisible: self.flags.invisible,
+            fall_flying: self.flags.fall_flying,
             spin_attacking: self.flags.spin_attacking,
             using_item: self.flags.using_item,
             swim_amount: self

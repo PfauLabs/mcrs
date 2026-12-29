@@ -232,7 +232,9 @@ fn on_set_entity_data(
         return;
     };
     let entries = &packet.metadata.0;
-    apply_entity_data(&mut data, kind, entries);
+    let mut synced = *data;
+    apply_entity_data(&mut synced, kind, entries);
+    data.set_if_neq(synced);
     received.receive(
         kind,
         entries,

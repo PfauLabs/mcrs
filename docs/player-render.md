@@ -62,7 +62,8 @@ Each input has one writer for one entity. The renderer reads and never writes.
 | placement of a tick | `Motion` | `entity_visual` | the tick; the packet side and `move_entity` set the target |
 | age | `Age` | `entity_visual` | the tick |
 | yaws, walk, hurt, death | `Living` | `entity_visual` | the tick; the packet side sets the targets |
-| pose, baby, scale, variant, flags | `SyncedData` | `entity_visual` | the packet side, or a host |
+| pose, baby, scale, variant | `SyncedData` | `entity_visual` | the packet side, or a host |
+| name, shared flags, living flags | one component for each value, such as `OnFire` | `entity_value` | the packet side, or a host |
 | equipment | `Equipment` | `entity_visual` | the packet side, or a host |
 | light at the eye | `EntityLight` | `entity_visual` | the client, from its columns, for each entity; an application with no column store sets the value |
 | tick rate | `ServerTicking` | `server_ticking` | the packet side, or a host |

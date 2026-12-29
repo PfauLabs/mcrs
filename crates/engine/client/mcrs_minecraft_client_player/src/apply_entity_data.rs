@@ -1,17 +1,12 @@
 use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{KindData, NameText, SyncedData, UPSIDE_DOWN_NAMES, VariantId};
-use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_entity_visual::{KindData, SyncedData, VariantId};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, SnifferState};
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY, CUSTOM_NAME,
-    DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH, NAME_VISIBLE, POSE,
-    SHARED_FLAGS,
+    ARMOR_STAND_FLAG_MARKER, ARMOR_STAND_FLAG_SMALL, ARMOR_STAND_FLAGS, BABY,
+    DISPLAY_TELEPORT_DURATION, HEALTH, INTERACTION_HEIGHT, INTERACTION_WIDTH, POSE,
 };
-use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::{RawText, TextContent};
 
 const PIGLIN_BABY: u8 = 17;
 
@@ -42,12 +37,6 @@ fn mark_interaction_size(synced: &mut SyncedData, kind: EntityType, index: u8) {
 fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<'_>) {
     let living = LivingKind::of(kind).is_some();
     match (entry.index, &entry.value) {
-        (SHARED_FLAGS, MetaDataValue::Byte(flags)) => synced.shared_flags = *flags as u8,
-        (CUSTOM_NAME, MetaDataValue::OptionalText(raw)) => {
-            synced.custom_name = raw.as_ref().and_then(read_name);
-            synced.upside_down = synced.custom_name.as_ref().is_some_and(is_upside_down_name);
-        }
-        (NAME_VISIBLE, MetaDataValue::Boolean(visible)) => synced.name_visible = *visible,
         (POSE, MetaDataValue::Pose(pose)) => synced.pose = *pose,
         (HEALTH, MetaDataValue::Float(health)) if living => synced.health = *health,
         (index, MetaDataValue::Boolean(baby)) if baby_index(kind) == Some(index) => {
@@ -57,10 +46,6 @@ fn apply_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataEntry<
         (_, MetaDataValue::FrogVariant(id)) => synced.variant = Some(VariantId::Frog(*id)),
         _ => {}
     }
-}
-
-fn read_name(raw: &RawText<'_>) -> Option<NameText> {
-    NameText::decode(&mut raw.as_bytes()).ok()
 }
 
 fn baby_index(kind: EntityType) -> Option<u8> {
@@ -155,28 +140,10 @@ fn apply_kind_entry(synced: &mut SyncedData, kind: EntityType, entry: &MetadataE
     true
 }
 
-fn is_upside_down_name(name: &Text<Named>) -> bool {
-    let mut plain = String::new();
-    push_plain(name, &mut plain);
-    UPSIDE_DOWN_NAMES.contains(&plain.as_str())
-}
-
-fn push_plain(text: &Text<Named>, plain: &mut String) {
-    if let TextContent::Text { text } = &text.content {
-        plain.push_str(text);
-    }
-    for child in &text.extra {
-        push_plain(child, plain);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Direction;
-    use mcrs_minecraft_entity_kind::FireImmune;
-    use mcrs_minecraft_item_shape::NoNames;
-    use mcrs_minecraft_item_shape_codec::write_text;
     use mcrs_minecraft_resource_id::Id;
 
     fn entry(index: u8, value: MetaDataValue<'static>) -> MetadataEntry<'static> {
@@ -191,44 +158,14 @@ mod tests {
             &mut data,
             EntityType::Pig,
             &[
-                entry(0, MetaDataValue::Byte(0x21)),
                 entry(9, MetaDataValue::Float(0.0)),
                 entry(16, MetaDataValue::Boolean(true)),
                 entry(19, MetaDataValue::PigVariant(variant)),
             ],
         );
-        assert!(data.is_on_fire(FireImmune::of(EntityType::Pig)));
-        assert!(data.is_invisible());
         assert!(data.is_dying());
         assert!(data.baby);
         assert_eq!(data.variant, Some(VariantId::Pig(variant)));
-    }
-
-    #[test]
-    fn the_plain_text_of_the_custom_name_turns_an_entity_upside_down() {
-        let type_data = EntityType::Pig;
-        let mut data = SyncedData::default();
-        let name = |text: Text<Named>| {
-            let mut scratch = Vec::new();
-            let raw = write_text(&text, &NoNames, &mut scratch)
-                .expect("the name encodes")
-                .into_owned();
-            entry(2, MetaDataValue::OptionalText(Some(raw)))
-        };
-        apply_entity_data(&mut data, type_data, &[name(Text::text("Dinner") + "bone")]);
-        assert!(data.upside_down, "the siblings count in the plain text");
-        apply_entity_data(&mut data, type_data, &[name(Text::text("dinnerbone"))]);
-        assert!(!data.upside_down, "the comparison is case sensitive");
-        apply_entity_data(&mut data, type_data, &[name(Text::text("Grumm"))]);
-        apply_entity_data(
-            &mut data,
-            type_data,
-            &[entry(2, MetaDataValue::OptionalText(None))],
-        );
-        assert!(!data.upside_down, "a removed name is not upside down");
-        assert_eq!(data.custom_name, None, "a removed name clears the tag text");
-        apply_entity_data(&mut data, type_data, &[name(Text::text("Pig"))]);
-        assert_eq!(data.custom_name, Some(Text::text("Pig")));
     }
 
     #[test]

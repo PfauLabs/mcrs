@@ -63,10 +63,13 @@ pub const ARMOR_STAND_FLAG_ARMS: u8 = 1 << 2;
 pub const ARMOR_STAND_FLAG_NO_BASE_PLATE: u8 = 1 << 3;
 pub const ARMOR_STAND_FLAG_MARKER: u8 = 1 << 4;
 
+pub const SHARED_FLAG_ON_FIRE: u8 = 1 << 0;
 pub const SHARED_FLAG_SHIFT: u8 = 1 << 1;
 pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
+pub const SHARED_FLAG_SWIMMING: u8 = 1 << 4;
 pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;
 pub const SHARED_FLAG_GLOWING: u8 = 1 << 6;
+pub const SHARED_FLAG_FALL_FLYING: u8 = 1 << 7;
 
 pub const LIVING_FLAG_USING_ITEM: u8 = 1 << 0;
 pub const LIVING_FLAG_SPIN_ATTACK: u8 = 1 << 2;

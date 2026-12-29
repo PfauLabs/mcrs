@@ -4,6 +4,7 @@ use mcrs_minecraft_client_session::{InSession, LocalPlayer};
 use mcrs_minecraft_engine_entity_visual::host_living_entity;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::Invisible;
 use mcrs_minecraft_entity_view::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,
 };
@@ -46,7 +47,7 @@ impl Plugin for InventoryFigurePlugin {
                                         .or_else(
                                             any_match_filter::<(
                                                 With<LocalPlayer>,
-                                                Or<(Changed<SyncedData>, Changed<LocalMotion>)>,
+                                                Or<(Changed<Invisible>, Changed<LocalMotion>)>,
                                             )>,
                                         ),
                                 ),
@@ -96,16 +97,16 @@ pub(crate) fn pose_inventory_figure(
     top: Option<Single<&ShowsFigure, With<TopScreen>>>,
     size: Res<GuiSize>,
     pointer: Res<GuiPointer>,
-    player: Query<(&SyncedData, Option<&LocalMotion>), With<LocalPlayer>>,
+    player: Query<(Option<&Invisible>, Option<&LocalMotion>), With<LocalPlayer>>,
     mut figures: Query<
         (&mut Living, &mut Motion, &mut SyncedData),
         (With<InventoryFigure>, Without<LocalPlayer>),
     >,
     mut view: ResMut<FigureView>,
 ) {
-    let shown = player.single().ok().and_then(|(data, motion)| {
+    let shown = player.single().ok().and_then(|(invisible, motion)| {
         let placement = top.as_deref().and_then(|figure| figure.0)?;
-        (!data.is_invisible()).then_some((placement, motion))
+        (!invisible.is_some_and(|invisible| invisible.0)).then_some((placement, motion))
     });
     let Some((placement, motion)) = shown else {
         view.set_if_neq(FigureView(None));
@@ -161,7 +162,7 @@ mod tests {
                 framebuffer: UVec2::new(427, 240),
             });
         let world = app.world_mut();
-        world.spawn((LocalPlayer, SyncedData::default()));
+        world.spawn(LocalPlayer);
         let entry = ScreenEntry {
             replace: ScreenReplace::None,
         };

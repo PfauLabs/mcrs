@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::Invisible;
 use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_visual::{
     ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, SyncedData,
@@ -60,9 +61,14 @@ fn spawn_local_player_avatar(
 }
 
 #[must_use]
-fn views_of(mode: CameraMode, pose: Pose, data: &SyncedData, game_mode: GameMode) -> EntityViews {
+fn views_of(
+    mode: CameraMode,
+    pose: Pose,
+    invisible: Invisible,
+    game_mode: GameMode,
+) -> EntityViews {
     let drawn = !mode.is_first_person() || pose == Pose::Sleeping;
-    let hidden = data.is_invisible() && game_mode != GameMode::Spectator;
+    let hidden = invisible.0 && game_mode != GameMode::Spectator;
     if !drawn || hidden {
         EntityViews(0)
     } else {
@@ -98,7 +104,7 @@ fn place_local_player_avatar(
             &PreviousPosition,
             &LocalMotion,
             &Health,
-            &SyncedData,
+            Option<&Invisible>,
             Option<&PlayerGameMode>,
         ),
         With<LocalPlayer>,
@@ -108,7 +114,7 @@ fn place_local_player_avatar(
         (With<LocalPlayerAvatar>, Without<LocalPlayer>),
     >,
 ) {
-    let (transform, previous, local, health, source, game_mode) = player.into_inner();
+    let (transform, previous, local, health, invisible, game_mode) = player.into_inner();
     let (mut motion, mut data, mut views) = avatar.into_inner();
     let yaw = transform.rotation.yaw();
     let placement = Placement::new(
@@ -128,7 +134,7 @@ fn place_local_player_avatar(
     views.set_if_neq(views_of(
         *mode,
         local.0.pose,
-        source,
+        invisible.copied().unwrap_or_default(),
         game_mode.map(|mode| mode.0).unwrap_or_default(),
     ));
 }
@@ -245,33 +251,44 @@ mod tests {
         let cases = [
             (
                 ThirdPersonBack,
-                0x20,
+                true,
                 Pose::Standing,
                 GameMode::Survival,
                 false,
             ),
             (
                 ThirdPersonBack,
-                0x20,
+                true,
                 Pose::Standing,
                 GameMode::Spectator,
                 true,
             ),
-            (ThirdPersonBack, 0, Pose::Standing, GameMode::Survival, true),
-            (FirstPerson, 0, Pose::Standing, GameMode::Survival, false),
-            (FirstPerson, 0, Pose::Sleeping, GameMode::Survival, true),
-            (FirstPerson, 0x20, Pose::Sleeping, GameMode::Survival, false),
+            (
+                ThirdPersonBack,
+                false,
+                Pose::Standing,
+                GameMode::Survival,
+                true,
+            ),
+            (
+                FirstPerson,
+                false,
+                Pose::Standing,
+                GameMode::Survival,
+                false,
+            ),
+            (FirstPerson, false, Pose::Sleeping, GameMode::Survival, true),
+            (FirstPerson, true, Pose::Sleeping, GameMode::Survival, false),
         ];
-        for (mode, flags, pose, game_mode, drawn) in cases {
+        for (mode, invisible, pose, game_mode, drawn) in cases {
             let (mut app, player, avatar) = app_with_avatar();
             *app.world_mut().resource_mut::<CameraMode>() = mode;
             app.world_mut()
                 .entity_mut(player)
                 .insert(PlayerGameMode(game_mode));
             app.world_mut()
-                .get_mut::<SyncedData>(player)
-                .unwrap()
-                .shared_flags = flags;
+                .entity_mut(player)
+                .insert(Invisible(invisible));
             app.world_mut()
                 .get_mut::<LocalMotion>(player)
                 .unwrap()
@@ -286,7 +303,7 @@ mod tests {
             assert_eq!(
                 app.world().get::<EntityViews>(avatar),
                 Some(&expected),
-                "{mode:?} {flags:#x} {pose:?} {game_mode:?}"
+                "{mode:?} {invisible} {pose:?} {game_mode:?}"
             );
         }
     }

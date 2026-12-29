@@ -4,10 +4,12 @@ use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
+use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, ShiftKey};
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData, TickRun};
-use mcrs_minecraft_entity_visual_frame::{EntityLight, NameTag, name_text};
+use mcrs_minecraft_entity_visual_frame::EntityLight;
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
@@ -218,17 +220,25 @@ fn sync_name_tags(
     clock: Option<Res<EntityClock>>,
     skins: Option<Res<ProfileSkins>>,
     hud: Option<Res<HudVisibility>>,
-    entities: Query<(
-        &ClientEntity,
-        &EntityType,
-        &Motion,
-        &TickRun,
-        &SyncedData,
-        Option<&NameTag>,
-        Option<&EntityLight>,
-        Option<&EntityViews>,
-        Has<CameraEntity>,
-    )>,
+    entities: Query<
+        (
+            &ClientEntity,
+            &EntityType,
+            &Motion,
+            &TickRun,
+            &SyncedData,
+            (
+                Option<&CustomName>,
+                Option<&NameVisible>,
+                Option<&ShiftKey>,
+                Option<&Invisible>,
+            ),
+            Option<&EntityLight>,
+            Option<&EntityViews>,
+            Has<CameraEntity>,
+        ),
+        Or<(With<CustomName>, With<kind::Player>)>,
+    >,
     mut tags: ResMut<NameTags>,
     mut scratch: Local<Scratch>,
 ) {
@@ -248,25 +258,38 @@ fn sync_name_tags(
     } = &mut *scratch;
     through.clear();
     world.clear();
-    for (entity, &kind, motion, run, data, host, light, views, camera_entity) in &entities {
+    for (
+        entity,
+        &kind,
+        motion,
+        run,
+        data,
+        (custom_name, name_visible, shift_key, invisible),
+        light,
+        views,
+        camera_entity,
+    ) in &entities
+    {
         let player = kind == EntityType::Player;
         let profile = skins
             .as_deref()
             .filter(|_| player)
             .and_then(|skins| skins.name(entity.uuid.as_u128()));
         let frame = matches!(kind, EntityType::ItemFrame | EntityType::GlowItemFrame);
-        let custom_name = data.custom_name.as_ref().filter(|_| !frame);
-        let text = name_text(host, custom_name, profile);
+        let custom_name = custom_name
+            .and_then(|name| name.0.as_ref())
+            .filter(|_| !frame);
+        let text = custom_name.or(profile);
         let position = motion.frame_position(run.partial_tick(partial_tick));
         let inputs = TagInputs {
             distance_squared: eye.distance_squared(position),
-            crouching: data.is_sneaking(),
+            crouching: shift_key.is_some_and(|held| held.0),
             player,
             named: text.is_some(),
-            name_visible: data.name_visible,
+            name_visible: name_visible.is_some_and(|visible| visible.0),
             targeted: false,
             camera_entity,
-            hidden: data.is_invisible()
+            hidden: invisible.is_some_and(|invisible| invisible.0)
                 || views.is_some_and(|views| views.0 & EntityViews::WORLD.0 == 0),
             has_passenger: false,
             hud_hidden,
@@ -590,11 +613,9 @@ mod tests {
             },
             EntityType::Pig,
             Motion::new(Placement::new(DVec3::ZERO, 0.0, 0.0), DVec3::ZERO),
-            SyncedData {
-                custom_name: Some(NameText::text("Pig")),
-                name_visible: true,
-                ..SyncedData::default()
-            },
+            SyncedData::default(),
+            CustomName(Some(NameText::text("Pig"))),
+            NameVisible(true),
         ));
         let drawn = |app: &mut App| {
             app.update();

@@ -6,7 +6,8 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_kind::{LivingKind, Tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{
-    FrozenTicks, Sitting, SleepingPosition, SpinAttacking, UsingItem,
+    CustomName, FallFlying, FrozenTicks, Invisible, NameVisible, OnFire, PlayerSprinting, ShiftKey,
+    Sitting, SleepingPosition, SpinAttacking, Swimming, UsingItem,
 };
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -25,6 +26,30 @@ impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(on_set_entity_data);
         app.received_data(EntityType::ALL)
+            .entry(index::SHARED_FLAGS, |value, entity| {
+                if let MetaDataValue::Byte(flags) = value {
+                    let holds = |bit| flags.cast_unsigned() & bit != 0;
+                    entity.set(OnFire(holds(index::SHARED_FLAG_ON_FIRE)));
+                    entity.set(ShiftKey(holds(index::SHARED_FLAG_SHIFT)));
+                    entity.set(PlayerSprinting(holds(index::SHARED_FLAG_SPRINT)));
+                    entity.set(Swimming(holds(index::SHARED_FLAG_SWIMMING)));
+                    entity.set(Invisible(holds(index::SHARED_FLAG_INVISIBLE)));
+                    entity.set(FallFlying(holds(index::SHARED_FLAG_FALL_FLYING)));
+                }
+            })
+            .entry(index::CUSTOM_NAME, |value, entity| {
+                if let MetaDataValue::OptionalText(raw) = value {
+                    let name = raw
+                        .as_ref()
+                        .and_then(|raw| Text::decode(&mut raw.as_bytes()).ok());
+                    entity.set(CustomName(name));
+                }
+            })
+            .entry(index::NAME_VISIBLE, |value, entity| {
+                if let MetaDataValue::Boolean(visible) = value {
+                    entity.set(NameVisible(*visible));
+                }
+            })
             .entry(index::TICKS_FROZEN, |value, entity| {
                 if let MetaDataValue::VarInt(ticks) = value
                     && entity.target() == ReceivedTarget::Own
@@ -63,6 +88,16 @@ fn kinds_that(holds: impl Fn(EntityType) -> bool) -> Vec<EntityType> {
 #[must_use]
 pub fn initial_entity_data() -> impl Bundle {
     (
+        (
+            OnFire::default(),
+            ShiftKey::default(),
+            PlayerSprinting::default(),
+            Swimming::default(),
+            Invisible::default(),
+            FallFlying::default(),
+        ),
+        CustomName::default(),
+        NameVisible::default(),
         FrozenTicks::default(),
         UsingItem::default(),
         SpinAttacking::default(),

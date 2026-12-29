@@ -3,15 +3,15 @@ use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::{
     EntityAnimation, EntityProperties, Pose, QuerySource, ScopeRate,
 };
-use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, OnFire};
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks,
     SyncedData, TickRun,
 };
 use mcrs_minecraft_entity_visual_frame::{
     ArmSwing, EntityLight, FrameValues, RenderFlagsChanged, RenderInputs, RenderInputsQuery,
-    SleepingBed, TickVelocity, WardenEvents,
+    SleepingBed, TickVelocity, WardenEvents, draws_fire, is_upside_down,
 };
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::Equippable;
@@ -183,6 +183,7 @@ type TickInputs = (
     &'static Age,
     Option<&'static Living>,
     &'static SyncedData,
+    (Option<&'static OnFire>, Option<&'static CustomName>),
     Option<&'static EntityLight>,
     Option<&'static EntityViews>,
     Has<FramePosed>,
@@ -195,6 +196,7 @@ type TickChanged = Or<(
     Changed<Living>,
     Changed<Age>,
     Changed<SyncedData>,
+    RenderFlagsChanged,
     Changed<EntityLight>,
     Changed<EntityViews>,
     Added<EntitySlot>,
@@ -213,13 +215,14 @@ fn write_entity_tick(
     clock: EntityClock,
     assets: &EntityAssets,
     arena: &mut SlotArena,
-    (slot, &kind, motion, age, living, data, light, views, posed, run): (
+    (slot, &kind, motion, age, living, data, (on_fire, name), light, views, posed, run): (
         Ref<EntitySlot>,
         &EntityType,
         &Motion,
         &Age,
         Option<&Living>,
         &SyncedData,
+        (Option<&OnFire>, Option<&CustomName>),
         Option<&EntityLight>,
         Option<&EntityViews>,
         bool,
@@ -277,7 +280,7 @@ fn write_entity_tick(
             radius: f16_up(radius),
             flags: CULL_VALID
                 | views.copied().unwrap_or(EntityViews::WORLD).cull_flags()
-                | if death_time > 0 || data.upside_down {
+                | if death_time > 0 || is_upside_down(name) {
                     CULL_FULL_RIG_ONLY
                 } else {
                     0
@@ -306,7 +309,7 @@ fn write_entity_tick(
     }
     let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
     state.sky_light = light.sky.min(15);
-    state.block_light = if data.is_on_fire(FireImmune::of(kind)) {
+    state.block_light = if draws_fire(kind, on_fire.is_some_and(|on_fire| on_fire.0)) {
         15
     } else {
         light.block.min(15)
@@ -756,11 +759,16 @@ mod tests {
     use mcrs_molang::Literal;
 
     use super::*;
-    use crate::slot_upload::SCATTER_FRESH;
+    use crate::slot_upload::{SCATTER_FRESH, SlotUpload};
     use crate::test_entity::living_entity;
     use crate::{EntityPasses, EntityViewPlugin};
-    use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
+    use mcrs_minecraft_entity_library::{CULL_VIEWS_SHIFT, StateRecord};
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
+    use mcrs_minecraft_entity_value::{
+        FallFlying, Invisible, PlayerSprinting, ShiftKey, SpinAttacking, Swimming, UsingItem,
+    };
+    use mcrs_minecraft_entity_visual::Placement;
+    use mcrs_minecraft_item::Text;
     use mcrs_minecraft_pose::Pose;
 
     #[test]
@@ -1057,6 +1065,95 @@ mod tests {
         ];
         for (name, change, expected) in cases {
             assert_eq!(writes_layers(change), expected, "{name}");
+        }
+    }
+
+    fn value_packs(expression: &str) -> [EntityPack; 2] {
+        let scripts = format!(r#""scripts": {{"scale": "{expression}"}},"#);
+        [
+            pig_pack(
+                &scripts,
+                "Texture.default",
+                &[],
+                &PropertyDeclarations::default(),
+            ),
+            spinner_pack(expression),
+        ]
+    }
+
+    fn records(app: &App, entity: Entity) -> (CullRecord, StateRecord) {
+        let slot = app.world().get::<EntitySlot>(entity).unwrap().slot;
+        let arena = app.world().resource::<SlotArena>();
+        (*arena.cull(slot).unwrap(), *arena.state(slot).unwrap())
+    }
+
+    fn settled_upload(app: &mut App) -> SlotUpload {
+        for _ in 0..2 {
+            app.update();
+        }
+        app.world_mut().resource_mut::<SlotArena>().take_upload()
+    }
+
+    fn write_everything(app: &mut App, entity: Entity) {
+        app.world_mut().resource_mut::<EntityAssets>().generation += 1;
+        let mut run = app.world_mut().get_mut::<TickRun>(entity).unwrap();
+        run.set_changed();
+    }
+
+    #[test]
+    fn a_value_that_changes_alone_leaves_the_records_of_a_full_rewrite() {
+        let upside_down = CustomName(Some(Text::text("Grumm")));
+        let look_down = Placement::new(glam::DVec3::ZERO, 0.0, 30.0);
+        let cases: [(&str, &str, &dyn Fn(&mut EntityWorldMut)); 9] = [
+            ("fire", "1 + q.is_on_fire", &|entity| {
+                entity.insert(OnFire(true));
+            }),
+            ("sneaking", "1 + q.is_sneaking", &|entity| {
+                entity.insert(ShiftKey(true));
+            }),
+            ("sprinting", "1 + q.is_sprinting", &|entity| {
+                entity.insert(PlayerSprinting(true));
+            }),
+            ("swimming", "1 + q.is_swimming", &|entity| {
+                entity.insert(Swimming(true));
+            }),
+            ("invisible", "1 + q.is_invisible", &|entity| {
+                entity.insert(Invisible(true));
+            }),
+            ("fall flying", "1 + q.is_fall_flying", &|entity| {
+                entity.insert(FallFlying(true));
+            }),
+            ("using item", "1 + q.is_using_item", &|entity| {
+                entity.insert(UsingItem(true));
+            }),
+            ("spin attacking", "1 + q.is_spin_attacking", &|entity| {
+                entity.insert(SpinAttacking(true));
+            }),
+            ("upside down", "1 + q.target_x_rotation", &|entity| {
+                entity.insert(upside_down.clone());
+            }),
+        ];
+        for (name, expression, change) in cases {
+            for pack in value_packs(expression) {
+                let mut app = test_app(pack);
+                app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+                let entity = app
+                    .world_mut()
+                    .spawn((living_entity(EntityType::Pig), TickRun::Stopped))
+                    .insert(Motion::new(look_down, look_down.position))
+                    .id();
+                settled_upload(&mut app);
+
+                change(&mut app.world_mut().entity_mut(entity));
+                let changed = settled_upload(&mut app);
+                assert_ne!(changed.bytes(), 0, "{name} changes no record");
+                let held = records(&app, entity);
+
+                write_everything(&mut app, entity);
+                let rewritten = settled_upload(&mut app);
+                assert_eq!(records(&app, entity), held, "{name}");
+                assert_eq!(rewritten.bytes(), 0, "{name}: {rewritten:?}");
+            }
         }
     }
 
