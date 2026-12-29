@@ -275,7 +275,6 @@ fn input_box(
     );
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(27))]
 pub(crate) fn draw(
     (chat, lines): (Res<Chat>, Res<crate::chat_input::ChatLines>),
     tick: Res<GuiTick>,
@@ -385,7 +384,6 @@ pub(crate) fn draw(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn chat_fading(
     tick: Res<GuiTick>,
     chat: Res<Chat>,

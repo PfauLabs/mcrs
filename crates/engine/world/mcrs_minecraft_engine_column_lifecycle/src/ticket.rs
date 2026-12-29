@@ -179,13 +179,6 @@ fn despawn_chunks(
     }
 }
 
-#[cfg_attr(
-    all(mcrs_lint, not(target_family = "wasm")),
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the column trace log stamps wall-clock times only when the trace log exists, which a debug run enables"
-    )
-)]
 pub fn spawn_chunks(
     mut dims: Populated<(Entity, &mut ColumnLoading, &mut SectionIndex)>,
     mut commands: Commands,

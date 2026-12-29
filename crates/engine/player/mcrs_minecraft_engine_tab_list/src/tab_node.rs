@@ -83,7 +83,6 @@ pub(crate) fn note_changed_children(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn tab_nodes_changed(changes: Res<TabNodeChanges>) -> bool {
     !changes.is_empty()
 }

@@ -208,7 +208,6 @@ pub(super) fn init_gui_pass(
     });
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn gui_pass_stale(
     pass: Option<Res<GuiPass>>,
     sprites: Option<Res<Sprites>>,
@@ -402,7 +401,6 @@ pub(super) fn upload_glyphs(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn gui_viewport_changed(pass: Option<Res<GuiPass>>, views: GuiViews) -> bool {
     let (Some(pass), Some(view)) = (pass, views.view()) else {
         return false;

@@ -212,7 +212,6 @@ fn receive_nodes(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn views_changed(changes: Res<TabPlayerChanges>) -> bool {
     !changes.is_empty()
 }
@@ -241,7 +240,6 @@ fn show_hats(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn lists_changed(lists: Res<TabLists>) -> bool {
     lists.is_changed()
 }

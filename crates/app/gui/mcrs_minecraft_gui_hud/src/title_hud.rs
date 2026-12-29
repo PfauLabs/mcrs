@@ -64,7 +64,6 @@ fn partial_tick(fixed: Option<&Time<Fixed>>) -> f32 {
     fixed.map_or(1.0, Time::<Fixed>::overstep_fraction)
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn title_drawing_moves(
     titles: Option<Res<Titles>>,
     chat: Option<Res<Chat>>,

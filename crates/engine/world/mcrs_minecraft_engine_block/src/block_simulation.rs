@@ -226,14 +226,6 @@ fn tables_baked<B: Send + Sync + 'static>(
     blocks.is_some() && rules.is_some() && random_ticks.is_some()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the broadcast marks allocate only for a section whose blocks change in this tick: the block update entries, and the simulation shard steps that grow their scheduling queues in the simulation crate, and the update entries and the data of a changed block entity move into the outbound packets"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
 fn run_block_simulation<B, D>(random: RandomTicking, step: BlockStep<B, D>)
 where
     B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
@@ -317,13 +309,6 @@ where
     );
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "the observers of simulation tickets and of section despawns write the index, so it must exist before any later command applies"
-    )
-)]
 fn index_random_ticks(world: &mut World) {
     let Some(table) = world.get_resource::<Baked<RandomTickTable>>() else {
         return;

@@ -53,7 +53,7 @@ jobs:
               code=false
             fi
             worldgen=$(grep -E '^(crates|tools)/' "${RUNNER_TEMP}/files" | tr '/' '\n' | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
-            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|lints/|scripts/|src/|tests/|tools/|xtask/|AGENTS\.md$|CONTRIBUTING\.md$|Cargo\.toml$|LICENSE-APACHE$|LICENSE-MIT$|LICENSE-VALENCE-MIT$|README\.md$|rust-toolchain\.toml$)' "${RUNNER_TEMP}/files"; then
+            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|scripts/|src/|tests/|tools/|xtask/|AGENTS\.md$|CONTRIBUTING\.md$|Cargo\.toml$|LICENSE-APACHE$|LICENSE-MIT$|LICENSE-VALENCE-MIT$|README\.md$|rust-toolchain\.toml$)' "${RUNNER_TEMP}/files"; then
               docs=true
             fi
             if grep -qE '^(crates/engine/item/mcrs_minecraft_engine_item/|rust-toolchain\.toml$|\.config/nextest\.toml$)' "${RUNNER_TEMP}/files"; then
@@ -140,11 +140,9 @@ jobs:
 
       - uses: ./.github/actions/rust
 
-      - name: build the xtask driver and the lint driver
+      - name: build the xtask driver
         timeout-minutes: 15
-        run: |
-          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
-          "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" lint-driver
+        run: cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
 
       - name: install the korsai version of the lint baseline
         run: |
@@ -235,11 +233,9 @@ jobs:
         with:
           test-tools: true
 
-      - name: build the xtask driver and the lint driver
+      - name: build the xtask driver
         timeout-minutes: 15
-        run: |
-          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
-          "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" lint-driver
+        run: cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
 
       - name: run the tests
         timeout-minutes: 15
@@ -328,8 +324,6 @@ jobs:
       - uses: ./.github/actions/rust
 
       - name: check the launcher, the server and the client for Windows
-        env:
-          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: ''
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends g++-mingw-w64-x86-64
@@ -374,7 +368,6 @@ jobs:
             echo "no changed generation crate is left in the tree"
             exit 0
           fi
-          scripts/hooks/run-checks lint-driver
           cargo nextest run --profile full --locked --no-tests=pass "$@" -E "${filter}"
 
       - name: cancel the run so that checks reports at once
@@ -436,7 +429,6 @@ jobs:
       - name: run the tests of the item engine under Miri
         env:
           MIRIFLAGS: -Zmiri-ignore-leaks
-          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: ""
         run: cargo miri nextest run --locked -p mcrs_minecraft_engine_item --profile miri
 
   client-jar-cache:

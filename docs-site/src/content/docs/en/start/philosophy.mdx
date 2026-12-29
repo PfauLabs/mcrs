@@ -13,8 +13,6 @@ sources:
   - crates/engine/core/mcrs_minecraft_assets/Cargo.toml
   - crates/network/mcrs_minecraft_network/Cargo.toml
   - xtask/src/checks.rs
-  - docs/ecs-lint.md
-  - lints/src/lints.rs
   - docs/rfd/0001-requests-for-discussion.md
   - docs/rfd/0002-mission-principles-values.md
   - docs/rfd/0003-using-llms.md
@@ -40,7 +38,7 @@ A new language does not fix that, and neither does a prompt that says "rewrite M
 
 ECS stands for entity component system. The state of the world is components and resources, and the behaviour is systems. A system is one transformation over every entity that has the data it names. Dimensions tick at the same time, and a system with much work splits its entities across threads. Inside one dimension, the Bevy scheduler runs systems with separate data at the same time, and systems with an explicit order run in that order. Nobody writes a lock for that.
 
-The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the hot path. This is work in progress.[^566] The repository's [ECS lint driver](/docs/en/contributing/checks/) checks rules such as avoiding exclusive systems, tick allocations and frequently changing markers. The model is explained in [From objects to data](/docs/en/plugins/mental-model/).
+The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the hot path. This is work in progress.[^566] The model is explained in [From objects to data](/docs/en/plugins/mental-model/).
 
 ## Work runs in parallel when it touches different data
 

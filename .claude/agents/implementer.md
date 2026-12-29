@@ -27,8 +27,17 @@ them.
 - Run the check of the brief once, at the end. After a failure, fix it and rerun only the
   failed tests.
 - Run `cargo run -p xtask -- commit` once, before the commit.
+- Do not run `cargo run -p xtask -- lint`. The orchestrator runs it once, before the push. The
+  one exception is a brief for the skeleton commit of a new crate or subsystem.
+- Run `cargo check` and `cargo clippy` only with `-p <crate>`; CI does the full check. The `-p` is
+  always required, also after `cd` into the directory of a crate. Once, at
+  the end of a change that touches many crates, you can prefix the command with
+  `MCRS_WORKSPACE_CHECK=1`.
 - Run a long command with `run_in_background: true` and wait for its notification, or use
   `Monitor`. Do not poll with `sleep`.
+- Run `cargo check`, `cargo clippy`, `cargo build` and `cargo nextest` with
+  `run_in_background: true`. A developer machine can queue them, and the wait counts toward
+  the tool timeout. When a command prints that it waits for a slot, do not start it again.
 - Never edit `.lint-expectations` or `.korsai-baseline.json`, and never add `#[allow(..)]`
   or `korsai-ignore`. A finding that you cannot fix in the design goes in the report.
 - Commit once at the end, files added by name, message in Conventional Commits form. Do not

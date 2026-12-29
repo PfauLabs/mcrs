@@ -1,7 +1,6 @@
 [env]
 BEVY_ASSET_ROOT = { value = ".", relative = true }
 MCRS_WORKSPACE_ROOT = { value = ".", relative = true }
-MCRS_LINT_TICK_SCHEDULES = "TickDimensions,OutboundFlush,PreGamePass,ColumnLanding"
 JEMALLOC_SYS_WITH_MALLOC_CONF = "background_thread:true,dirty_decay_ms:2000,muzzy_decay_ms:0"
 
 [target.wasm32-unknown-unknown]
@@ -31,4 +30,4 @@ feature-unification = true
 feature-unification = "workspace"
 
 [alias]
-xtask = "run --quiet --locked -p xtask --target-dir target/xtask --config build.rustc-workspace-wrapper='' --"
+xtask = "run --quiet --locked -p xtask --target-dir target/xtask --"

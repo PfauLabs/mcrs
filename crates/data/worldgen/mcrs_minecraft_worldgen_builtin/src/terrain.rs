@@ -297,13 +297,6 @@ fn mountain_ridge(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "each call builds one spline variant from its own heights and flags, and the calls list them as a table"
-    )
-)]
 fn erosion_offset(
     c: &Coordinates,
     low_valley: f32,

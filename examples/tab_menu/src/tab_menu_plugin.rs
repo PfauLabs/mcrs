@@ -122,7 +122,6 @@ fn clock_text(seconds: u32) -> TabText {
 }
 
 // The attribute tells the linter of this repository that the condition fires on an event.
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn a_second_passed(mut ticks: Local<u32>) -> bool {
     *ticks = (*ticks + 1) % SECOND;
     *ticks == 0

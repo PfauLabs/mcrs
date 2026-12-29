@@ -253,13 +253,6 @@ fn hit(world: &mut World, player: Entity, hit: Hit) -> Result<(), DimensionChang
     Ok(())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "an order goes through the world-level player API, which a command and a plugin also call"
-    )
-)]
 pub(crate) fn obey_orders(world: &mut World) {
     let Some(mut written) = world.get_resource_mut::<Messages<OrderedPlayer>>() else {
         return;
