@@ -20,7 +20,7 @@ impl Plugin for MobLootPlugin {
             drop_mob_loot
                 .run_if(on_message::<Died>)
                 .in_set(DamageSet::Report)
-                .before(PlayerDropSet)
+                .before_ignore_deferred(PlayerDropSet)
                 .after(FallStartSet),
         );
     }

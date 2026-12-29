@@ -233,6 +233,11 @@ not have it, so an app counts each tick one time. On the client, the own player 
      `death_time`. The effect tick of a player follows this set, inside `HealthSet::PlayerTick`.
 - In `DamageSet::Report`, the readers of `Damaged` and `Died` see the hits of both runs.
   `PlayerDeathSet::Describe` follows this set. A reader never names one run of the hits.
+- The commands of both runs apply one time, before `HealthSet::PlayerCount`. `DamageSet::Report` then
+  sees `Dying` of each death. A system between `DamageSet::Apply` and `HealthSet::PlayerCount` tests
+  `Health::has_health`, because `Dying` is not there yet.
+- The open menu of a dead player closes in `DamageSet::Report`. Its inventory drops after that set
+  and before `EnterLevelSet`, so the closed menu gives its items back first.
 - `HealthSet::Requests` follows `DamageSet::Report`. There `apply_health_requests` applies the
   reset of a respawn.
 

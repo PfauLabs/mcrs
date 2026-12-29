@@ -85,11 +85,11 @@ fn order_hits(app: &mut App) {
     app.configure_sets(
         FixedUpdate,
         (DamageSet::Collect, DamageSet::Filter, DamageSet::Apply)
-            .chain()
+            .chain_ignore_deferred()
             .in_set(TickSet::WorldWrite)
             .in_set(GameTickSystems)
             .after(MotionPass)
-            .before(HealthSet::PlayerTick),
+            .before_ignore_deferred(HealthSet::PlayerTick),
     );
     app.configure_sets(
         FixedUpdate,
@@ -98,16 +98,16 @@ fn order_hits(app: &mut App) {
             DamageSet::PlayerFilter,
             DamageSet::PlayerApply,
         )
-            .chain()
+            .chain_ignore_deferred()
             .in_set(HealthSet::PlayerTick)
-            .after(HealthSet::PlayerCooldown)
+            .after_ignore_deferred(HealthSet::PlayerCooldown)
             .before(HealthSet::PlayerCount),
     );
     app.configure_sets(
         FixedUpdate,
         DamageSet::Report
             .in_set(TickSet::WorldWrite)
-            .after(HealthSet::PlayerTick)
+            .after_ignore_deferred(HealthSet::PlayerTick)
             .before(HealthSet::Requests),
     );
 }

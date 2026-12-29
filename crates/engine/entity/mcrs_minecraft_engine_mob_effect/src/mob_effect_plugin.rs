@@ -56,7 +56,7 @@ impl Plugin for MobEffectPlugin {
                 )
                     .run_if(any_with_component::<ActiveEffects>)
                     .in_set(HealthSet::PlayerTick)
-                    .after(HealthSet::PlayerCount),
+                    .after_ignore_deferred(HealthSet::PlayerCount),
                 apply_effect_edits
                     .run_if(on_message::<EffectEdit>)
                     .in_set(MobEffectSet::Write)

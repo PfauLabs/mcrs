@@ -77,7 +77,7 @@ impl Plugin for PlayerDeathPlugin {
             respawn_players
                 .run_if(on_message::<RespawnRequest>)
                 .in_set(TickSet::WorldWrite)
-                .after(DamageSet::Report)
+                .after_ignore_deferred(DamageSet::Report)
                 .before(HealthSet::Requests),
         );
         app.configure_sets(

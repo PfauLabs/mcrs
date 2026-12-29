@@ -10,8 +10,9 @@ use mcrs_minecraft_engine_health::Died;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_health::RespawnRequest;
-use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
+use mcrs_minecraft_engine_player_flow::{EnterLevelSet, InboundPlayerDespawnSet};
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 use mcrs_minecraft_vanilla_item_launch::PlayerDropSet;
 
@@ -36,20 +37,27 @@ impl Plugin for DeathDropsPlugin {
             .add_systems(
                 FixedUpdate,
                 (
-                    close_menu_at_death.run_if(on_message::<Died>),
-                    drop_inventory.run_if(on_message::<Died>),
-                    drop_held_at_respawn.run_if(on_message::<RespawnRequest>),
+                    close_menu_at_death
+                        .run_if(on_message::<Died>)
+                        .in_set(DamageSet::Report),
+                    (
+                        drop_inventory.run_if(on_message::<Died>),
+                        drop_held_at_respawn.run_if(on_message::<RespawnRequest>),
+                    )
+                        .chain_ignore_deferred()
+                        .in_set(TickSet::WorldWrite)
+                        .after(DamageSet::Report)
+                        .before_ignore_deferred(EnterLevelSet)
+                        .before_ignore_deferred(HealthSet::Requests),
                 )
-                    .chain()
-                    .in_set(PlayerDropSet)
-                    .in_set(DamageSet::Report),
+                    .in_set(PlayerDropSet),
             )
             .add_systems(
                 FixedUpdate,
                 drop_held_at_removal
                     .run_if(any_with_component::<Dying>)
                     .in_set(HealthSet::PlayerTick)
-                    .after(HealthSet::PlayerCount),
+                    .after_ignore_deferred(HealthSet::PlayerCount),
             )
             .add_systems(
                 Update,

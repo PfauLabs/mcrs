@@ -425,7 +425,9 @@ reader of the health.
     that is present while the health is 0 or less.
   - `follow_health` covers each write in place by the owner, which gives no hook: the apply of the
     hits, the apply of the health requests and `clamp_health`. It gives the cause `Death`.
-- The dying test is `Has<Dying>`, for the pass, the AI and the pose.
+- The dying test is `Has<Dying>`, for the pass, the AI of the mob itself and the pose. The choice of a
+  target and the air of a player test `Health::has_health`, because they can run before the commands
+  of a hit apply.
 - The timers are counts, not end ticks. The save keeps counts (DMG-HIT-006), and a body that does
   not tick must not count.
 - Each counter has one function in `mcrs_minecraft_damage`. Three systems call them, and each visits

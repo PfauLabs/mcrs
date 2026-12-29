@@ -109,7 +109,7 @@ The vanilla `/damage` and `/kill` effects push their hits for players and mobs t
 
 To cancel packet attacks and other hits queued before simulation, put your system in `DamageSet::PacketFilter`. To cancel a command hit, add a system to `DamageSet::PacketFilter` of the `CommandSettle` schedule that edits `CommandHits`. `DamageSet::Filter` handles the later, post-motion batch and does not intercept those packet attacks. The hits of a player's own tick, such as the drowning hit, pass only `DamageSet::PlayerFilter`, so a system that must see every hit joins all three filter sets.[^pr1394] Each hook reads the requests with `requests()` and removes them with `retain()`.
 
-Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Damaged`, and a death also produces `Died`; both players and mobs use the same damage kernel.
+Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Damaged`, and a death also produces `Died`; both players and mobs use the same damage kernel. In `DamageSet::Report`, a dead entity already has `Dying`. In `DamageSet::PlayerCollect` and `DamageSet::PlayerFilter` it can still be missing after a death in `DamageSet::Apply`, so test `Health::has_health` there.
 
 ## Read health and defence
 
