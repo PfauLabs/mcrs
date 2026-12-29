@@ -17,7 +17,9 @@ use mcrs_minecraft_engine_column_lifecycle::{
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_section::{ChunkSpawnSet, ColumnIndex, SectionStageChanged};
+use mcrs_minecraft_engine_section::{
+    ChunkSpawnSet, ColumnIndex, ColumnSections, SectionStageChanged,
+};
 use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
@@ -87,6 +89,7 @@ impl Plugin for ColumnStreamPlugin {
                 .in_set(ColumnStreamSet),
         );
         app.register_required_components::<ColumnLoading, ColumnStreams>();
+        app.register_required_components::<ColumnSections, RelitSections>();
         app.add_message::<ColumnTicket>();
         app.add_message::<ColumnCoverage>();
         app.add_message::<ColumnUnproduced>();
@@ -120,7 +123,6 @@ pub struct ColumnStreams {
     subscribed: FxHashMap<ColumnPos, SubscriptionId>,
     pending: FxHashMap<ColumnPos, Pending>,
     held: FxHashMap<ColumnPos, HeldLight>,
-    relit: FxHashMap<ColumnPos, RelitSections>,
     awaited: Vec<ColumnPos>,
     queued: Vec<ColumnPos>,
     ready: Vec<ColumnPos>,
@@ -180,7 +182,6 @@ impl ColumnStreams {
         self.subscribed.remove(&column);
         self.pending.remove(&column);
         self.held.remove(&column);
-        self.relit.remove(&column);
     }
 
     fn send(
@@ -192,7 +193,6 @@ impl ColumnStreams {
     ) -> Option<ReadyColumn> {
         let subscription = self.subscribed.get(&column).copied()?;
         self.pending.remove(&column);
-        self.relit.remove(&column);
         if light.unlit == UnlitColumn::Dark {
             let next = HeldLight::of(&stored);
             let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != next);
@@ -477,6 +477,7 @@ fn project_ready_columns(
     mut changes: MessageReader<SectionStageChanged>,
     mut relit: MessageReader<SectionRelit>,
     positions: Query<&SectionPos>,
+    mut relit_sections: Query<&mut RelitSections>,
     landed: LandedColumns,
     light_gated: Option<Res<LightGated>>,
     mut awaiting_light: MessageWriter<ColumnAwaitsLight>,
@@ -493,11 +494,16 @@ fn project_ready_columns(
             continue;
         };
         let column = ColumnPos::from(*pos);
-        if streams.holds(column) {
-            streams.relit.entry(column).or_default().note(change);
-            relit_held.push(column);
-        } else {
+        if !streams.holds(column) {
             candidates.push(column);
+            continue;
+        }
+        let Some(slot) = column_index.get(&column) else {
+            continue;
+        };
+        if let Ok(mut sections) = relit_sections.get_mut(slot.entity) {
+            sections.note(change);
+            relit_held.push(column);
         }
     }
     relit_held.sort_unstable();
@@ -550,6 +556,7 @@ fn take_lit_columns(
             &mut ColumnStreams,
         )>,
     >,
+    mut relit_sections: Query<&mut RelitSections>,
     light: Query<(&SectionPos, &BlockLight, &SkyLight)>,
     mut changes: MessageWriter<ColumnChange>,
     traces: Option<Res<ColumnTraceLog>>,
@@ -565,13 +572,18 @@ fn take_lit_columns(
             streams.set(column, Pending::Ready);
             continue;
         }
-        let Some(relit) = streams.relit.remove(&column) else {
+        let Some(slot) = column_index.get(&column) else {
             continue;
         };
-        if !column_index.0.contains_key(&column) || !streams.holds(column) {
+        let Ok(mut relit) = relit_sections.get_mut(slot.entity) else {
+            continue;
+        };
+        if !streams.holds(column) {
+            relit.clear();
             continue;
         }
         let mut unheld = relit.take_unheld(streams.held.get_mut(&column), &light);
+        relit.clear();
         if unheld.is_empty() {
             continue;
         }
@@ -702,7 +714,7 @@ mod tests {
         PendingColumnHeightmaps, WantKind,
     };
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot, SectionIndex, SectionStates};
+    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, SectionStates};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::BlockStateId;
