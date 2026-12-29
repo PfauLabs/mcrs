@@ -256,7 +256,9 @@ observer applies it at the trigger, so a later packet of the same tick reads the
 
 ### Tick phases
 
-The phases are those of `TickSet`. The sync points are the ends of the phases.
+The phases are those of `TickSet`. A sync point is a point where the world applies the commands that
+systems queued. Each phase ends with a sync point. The section "What a phase queues" lists the sync
+points inside the phases.
 
 1. **Commands**, in `FixedPreUpdate`, after `DimInboxDrain::After` and the dispatch of the inbound
    packets. After each command with an effect, the executor runs `CommandSettle`.
@@ -285,8 +287,8 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    gate (DMG-PLR-002):
    `HealthSet::PlayerCooldown`, `DamageSet::PlayerCollect` to `DamageSet::PlayerApply`, and
    `HealthSet::PlayerCount`. Then the effect tick of each player (EFX-TCK-001). Then
-   `DamageSet::Report`. Then the body, player and health
-   requests apply, before `Project`. The body requests are superseded.
+   `DamageSet::Report`. Then the respawns, the drops of the dead players and the entry into a level
+   run, and the health and player requests apply, before `Project`. The body requests are superseded.
 10. **Merge point**: the grants of the AI proposals (AIT-CPL-002) and the claim arbitration
     (PHY-CMP-017). They are not requests, and this RFD does not design them.
 11. **`Project` and `Output`**: replication, as RFD 57 states.
@@ -298,6 +300,36 @@ accepted in this tick (PHY-CMP-021), and it finds a spawn or a teleport of this 
 and the pass are a chain in `MotionSteps`, so one freeze gate covers both. The push step only reads
 positions. Thus each mob sees the positions of the start of the step, and no copy of a position is
 necessary. `ItemEntitySet` runs after `AfterPass`.
+
+### What a phase queues
+
+A command that a system queues in one phase is visible in the next phase. A sync point inside a phase
+exists only when the body of a later system of the same phase reads what an earlier system queued.
+All systems of the world stop at a sync point, so each one must have a reader:
+
+| Place | What is queued before it | What reads it after it |
+|-|-|-|
+| `Decide`, after `MobSet::Think` | the changes that a mind makes to its mob | the systems of `MobSet::Alert` |
+| `Decide`, after `MobSet::Alert` and before `MobSet::Walk` | the orders and the anger of the mobs | the check of the orders, then the walk |
+| `Simulate`, before the item and orb steps | the motion parts of new entities | the systems that step these entities |
+| `Simulate`, before the push | the entity ids and the parts of a new body | the push and the pass |
+| `Simulate`, after `SectionMembershipSet::AfterPass` | the results of the pass | the items, the effects and the falling blocks |
+| `Simulate`, at `FallingBlockSet::LandingReview` | `Landed` | the review and the landings |
+| `WorldWrite`, before the apply of the hits | `PendingFall`, the effect edits and the respawn requests | the review of the falls, the air of the players and the hits |
+| `WorldWrite`, after the apply of the hits | `Dying` and the falling blocks | the counts of the players |
+| `WorldWrite`, after the respawns | the start state of a new life | the death messages and the drops |
+| `Project`, two times | the columns, the sections and the facts about the players | the section stages and tickets, then the wake of the blocks and the death screen |
+| after `Project` | the new sections and the slot writes of plugins | the fetch of the section data, the launch of the drops |
+| before `Output` | the item entities of the drops | no engine system: Bevy puts a sync point before each exclusive system, here the save of the players |
+
+The systems between `Project` and `Output` are the fetch of the section data, `InventorySet::Drops`
+and `InventoryServerSet::Sync`. They read what `Project` queued and finish before `Output`, so a
+system of `Output` finds each packet of the tick.
+
+The order of two systems inside a phase thus uses `after_ignore_deferred`, `before_ignore_deferred`
+or `chain_ignore_deferred`. A plain edge states that the later body reads what the earlier system
+queued. The skipped sync point moves on: the next plain edge of the later system applies the commands
+of both. An edge on a set gives this duty to each system of the set.
 
 ### The write queue
 

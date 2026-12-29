@@ -34,8 +34,24 @@ paths:
 (section 2) and of determinism (section 18). Simulation schedules are tested with ambiguity
 detection set to error.
 
-A new `.chain()`, or an order after a system that queues commands, adds a sync point and lowers the
-parallelism of the phase. Check it with [`tools/schedule-graph`](../../tools/schedule-graph/README.md).
+## Order of the systems
+
+These rules apply to the engine and to each plugin. RFD 58, "What a phase queues", lists the sync
+points and their readers.
+
+- **Put each simulation system into a phase set of `TickSet`.** Do not order it only against single
+  systems of other crates.
+- **What a system queues is visible in the next phase.** Commands, spawns and inserts follow this
+  rule. A value that a system writes in place is visible at once to a later system.
+- **Order systems inside a phase with `after_ignore_deferred`, `before_ignore_deferred` and
+  `chain_ignore_deferred`.** They give the order and add no sync point.
+- **Use a plain `.after`, `.before` or `.chain` only when the body of the later system reads what the
+  earlier one queued.** Such an edge adds a sync point, and all systems of the world stop there.
+- **Order a set only at its first system when the set has an inner order.** An ignore edge on a set
+  makes each member apply the pending commands at its next plain edge.
+
+Check a new order with [`tools/schedule-graph`](../../tools/schedule-graph/README.md). It shows each
+sync point and the pairs of systems that have no order.
 
 ## Mirrored state
 

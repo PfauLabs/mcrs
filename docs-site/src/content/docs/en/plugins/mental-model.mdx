@@ -25,6 +25,8 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - docs/minecraft-bevy-sharding-architecture.md
+  - docs/rfd/0058-entity-physics-pass.md
+  - crates/engine/world/mcrs_minecraft_engine_tick/src/tick.rs
 verified:
   snapshot: "26.4"
   commit: f8fb518ba
@@ -137,7 +139,25 @@ How strict the guarantee is depends on the part of the game. The project defines
 
 Outside the exact tier, mcrs matches the distributions of the reference game's random numbers and does not reproduce its exact sequences.
 
-For your plugin this comes down to one rule. If one of your systems must run before another, say so with `.before()` or `.after()`, and never rely on the order you happen to observe. CI runs the simulation schedules with ambiguity detection set to error, so an unordered conflict fails a test.[^323] The tests are [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs) and [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/schedule_ambiguity.rs).
+For your plugin this comes down to one rule. If one of your systems must run before another, state the order, and never rely on the order you happen to observe. CI runs the simulation schedules with ambiguity detection set to error, so an unordered conflict fails a test.[^323] The tests are [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs) and [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/schedule_ambiguity.rs).
+
+## A tick has phases
+
+The tick of a dimension runs in `FixedUpdate` as a chain of phases. Each phase is a value of `TickSet` from the crate `mcrs_minecraft_engine_tick`, in this order:
+
+| Phase | What happens |
+|---|---|
+| `DomainInput` | Finished light results and spawns enter the world |
+| `ClientInput` | Digs advance, moves of players apply, then the hits of attack packets |
+| `Decide` | Mobs count their timers, think and choose a path |
+| `Simulate` | Entities move, items merge, falling blocks land |
+| `WorldWrite` | Blocks tick, hits apply, players die and respawn |
+| `Project` | Columns load, and the state of the world becomes packets |
+| `Output` | Player saves are written |
+
+Put your system in one of these sets with `.in_set(TickSet::Decide)`. What it queues through `Commands` is visible in the next phase. A value it writes directly in a component is visible at once to every system that runs later.
+
+Inside one phase, order your systems with `.after_ignore_deferred()`, `.before_ignore_deferred()` or `.chain_ignore_deferred()`. Use a plain `.after()`, `.before()` or `.chain()` only when the later system reads something the earlier one queued. A plain order after a system with `Commands` adds a sync point, and every system of the dimension stops there while Bevy applies the queue.
 
 ## An error does not stop the server
 
