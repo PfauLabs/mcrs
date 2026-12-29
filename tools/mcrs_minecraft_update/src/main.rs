@@ -75,8 +75,8 @@ report.
 block-entities writes the geometry files and the data files of the static block entities under
 assets/mcrs from the oracle artefacts and the shape table; --check fails when they differ.
 
-entity-types writes the size, the tracking range, the update interval, the class, the fire immunity
-and the peaceful rule of every entity type into
+entity-types writes the size, the baby size and age scale, the tracking range, the update interval,
+the class, the fire immunity, the peaceful rule and the summonable flag of every entity type into
 crates/data/entity/mcrs_minecraft_entity_kind/src/entity_type_table.rs from the fixtures entity_types and attributes. Run it after recapture of one of them.
 
 bedrock checks out the tag of Mojang/bedrock-samples and writes

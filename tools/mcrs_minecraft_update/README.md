@@ -222,8 +222,9 @@ cargo run -p mcrs_minecraft_update -- entity-types
 ```
 
 `crates/data/entity/mcrs_minecraft_entity_kind/src/entity_type_table.rs` holds the width, the height,
-the eye height, the tracking range in columns, the update interval in ticks, the class and the fire
-immunity of each entity type, in the order of the protocol ids of `EntityType`. The command reads
+the eye height, the baby size and age scale, the tracking range in columns, the update interval in
+ticks, the class, the fire immunity, the peaceful rule and the summonable flag of each entity type,
+in the order of the protocol ids of `EntityType`. The command reads
 them from the fixture `entity_types`, which the task `dumpEntityTypes` of `tools/vanilla-oracle`
 captures from the game.
 

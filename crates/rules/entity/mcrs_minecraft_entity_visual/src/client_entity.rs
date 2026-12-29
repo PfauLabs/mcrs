@@ -56,11 +56,9 @@ impl ClientEntity {
             if let Some(buried) = buried_warden(self.kind, data.pose) {
                 return Some(buried);
             }
-            let size = if data.baby {
-                EntitySize::baby_of(self.kind)
-            } else {
-                EntitySize::of(self.kind)
-            };
+            let size = EntitySize::baby_of(self.kind)
+                .filter(|_| data.baby)
+                .unwrap_or_else(|| EntitySize::of(self.kind));
             Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height)
         } else {
             return None;

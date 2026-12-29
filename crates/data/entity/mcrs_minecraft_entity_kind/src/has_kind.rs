@@ -1,8 +1,5 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-use crate::by_type::by_type;
-use crate::entity_type_table::ALLOWED_IN_PEACEFUL;
-
 #[macro_export]
 macro_rules! for_each_entity_kind {
     ($callback:ident) => {
@@ -53,7 +50,6 @@ macro_rules! for_each_entity_kind {
         }
     };
 }
-
 #[must_use]
 pub const fn has_kind(entity_type: EntityType) -> bool {
     macro_rules! is_listed {
@@ -62,9 +58,4 @@ pub const fn has_kind(entity_type: EntityType) -> bool {
         };
     }
     for_each_entity_kind!(is_listed)
-}
-
-#[must_use]
-pub const fn is_allowed_in_peaceful(entity_type: EntityType) -> bool {
-    matches!(by_type(&ALLOWED_IN_PEACEFUL, entity_type), Some(true))
 }

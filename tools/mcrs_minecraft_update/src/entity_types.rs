@@ -28,6 +28,16 @@ struct Type {
     update_interval: u32,
     fire_immune: bool,
     allowed_in_peaceful: bool,
+    summonable: bool,
+    baby: Option<Baby>,
+}
+
+#[derive(Deserialize)]
+struct Baby {
+    width: f32,
+    height: f32,
+    eye_height: f32,
+    age_scale: f32,
 }
 
 #[derive(Deserialize)]
@@ -112,6 +122,23 @@ fn generate(types: &str, attributes: &str) -> Result<String, UpdateError> {
     write_column(&mut out, "SIZES", "[f32; 3]", &rows, |row| {
         format!("[{:?}, {:?}, {:?}]", row.width, row.height, row.eye_height)
     });
+    write_column(&mut out, "BABY_SIZES", "Option<[f32; 3]>", &rows, |row| {
+        row.baby.as_ref().map_or_else(
+            || "None".to_owned(),
+            |baby| {
+                format!(
+                    "Some([{:?}, {:?}, {:?}])",
+                    baby.width, baby.height, baby.eye_height
+                )
+            },
+        )
+    });
+    write_column(&mut out, "AGE_SCALES", "Option<f32>", &rows, |row| {
+        row.baby.as_ref().map_or_else(
+            || "None".to_owned(),
+            |baby| format!("Some({:?})", baby.age_scale),
+        )
+    });
     write_column(&mut out, "TRACKING_RANGES", "u32", &rows, |row| {
         row.tracking_range_chunks.to_string()
     });
@@ -126,6 +153,9 @@ fn generate(types: &str, attributes: &str) -> Result<String, UpdateError> {
     });
     write_column(&mut out, "ALLOWED_IN_PEACEFUL", "bool", &rows, |row| {
         row.allowed_in_peaceful.to_string()
+    });
+    write_column(&mut out, "SUMMONABLE", "bool", &rows, |row| {
+        row.summonable.to_string()
     });
     Ok(out)
 }

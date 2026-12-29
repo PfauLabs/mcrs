@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_mob::{DeathTable, MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
-use mcrs_minecraft_entity_kind::{has_kind, is_allowed_in_peaceful, is_mob};
+use mcrs_minecraft_entity_kind::{has_kind, is_allowed_in_peaceful, is_mob, is_summonable};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_item::ItemHoverMap;
@@ -153,7 +153,7 @@ fn summon_entity(
         nbt,
     } = call.input;
     let entity_type = EntityType::get(name).ok_or_else(CommandFailure::failed)?;
-    if matches!(entity_type, EntityType::Player | EntityType::FishingBobber) {
+    if !is_summonable(entity_type) {
         return Err(CommandFailure::translate(
             "entity.not_summonable",
             vec![name.to_string().into()],

@@ -108,11 +108,10 @@ impl Seat {
         let ride = ride(vehicle.kind);
         let shape = shape(vehicle, ride);
         let data = vehicle.data;
-        let sc = if data.baby {
-            data.scale as f32 * AgeScale::of(vehicle.kind).0
-        } else {
-            data.scale as f32
-        };
+        let sc = data.scale as f32
+            * AgeScale::of(vehicle.kind)
+                .filter(|_| data.baby)
+                .map_or(1.0, |age| age.0);
         let rule = match (ride.own, data.kind_data) {
             (Own::Boat { chest }, _) => Rule::Boat {
                 seat: EntitySize::of(vehicle.kind).height / 3.0,
@@ -405,14 +404,12 @@ fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
         return Shape::fixed(buried.width, buried.height, f64::from(buried.height));
     }
     let type_size = EntitySize::of(vehicle.kind);
-    let (size, age) = if data.baby {
-        (
-            EntitySize::baby_of(vehicle.kind),
-            Factor::both(AgeScale::of(vehicle.kind).0),
-        )
-    } else {
-        (type_size, Factor::ONE)
-    };
+    let (size, age) = EntitySize::baby_of(vehicle.kind)
+        .zip(AgeScale::of(vehicle.kind))
+        .filter(|_| data.baby)
+        .map_or((type_size, Factor::ONE), |(size, age)| {
+            (size, Factor::both(age.0))
+        });
     match (vehicle.kind, data.kind_data) {
         (EntityType::Player | EntityType::Mannequin, _) => {
             let dimensions = data.pose.player_dimensions();
