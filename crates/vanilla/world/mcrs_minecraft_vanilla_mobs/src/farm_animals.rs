@@ -7,16 +7,20 @@ use mcrs_minecraft_pathfind::MalusTable;
 
 use crate::FarmAnimalGoals;
 use crate::farm_animal_goals::LAND_ANIMAL;
+use crate::farm_animal_goals::afloat_path_flags;
 use crate::farm_animal_goals::land_animal_path_costs;
 
 pub struct PigPlugin;
 
 impl Plugin for PigPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(KindMindPlugin::<kind::Pig, _>::new(
-            || FarmAnimalGoals::new(1.25),
-            land_animal_path_costs,
-        ));
+        app.add_plugins(
+            KindMindPlugin::<kind::Pig, _>::new(
+                || FarmAnimalGoals::new(1.25),
+                land_animal_path_costs,
+            )
+            .with_path_flags(afloat_path_flags()),
+        );
     }
 }
 
@@ -24,10 +28,13 @@ pub struct CowPlugin;
 
 impl Plugin for CowPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(KindMindPlugin::<kind::Cow, _>::new(
-            || FarmAnimalGoals::new(2.0),
-            land_animal_path_costs,
-        ));
+        app.add_plugins(
+            KindMindPlugin::<kind::Cow, _>::new(
+                || FarmAnimalGoals::new(2.0),
+                land_animal_path_costs,
+            )
+            .with_path_flags(afloat_path_flags()),
+        );
     }
 }
 
@@ -35,10 +42,13 @@ pub struct SheepPlugin;
 
 impl Plugin for SheepPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(KindMindPlugin::<kind::Sheep, _>::new(
-            || FarmAnimalGoals::new(1.25),
-            land_animal_path_costs,
-        ));
+        app.add_plugins(
+            KindMindPlugin::<kind::Sheep, _>::new(
+                || FarmAnimalGoals::new(1.25),
+                land_animal_path_costs,
+            )
+            .with_path_flags(afloat_path_flags()),
+        );
     }
 }
 
@@ -46,9 +56,12 @@ pub struct ChickenPlugin;
 
 impl Plugin for ChickenPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(KindMindPlugin::<kind::Chicken, _>::new(
-            || FarmAnimalGoals::new(1.4),
-            || MalusTable::new(LAND_ANIMAL.into_iter().chain([(PathType::Water, 0.0)])),
-        ));
+        app.add_plugins(
+            KindMindPlugin::<kind::Chicken, _>::new(
+                || FarmAnimalGoals::new(1.4),
+                || MalusTable::new(LAND_ANIMAL.into_iter().chain([(PathType::Water, 0.0)])),
+            )
+            .with_path_flags(afloat_path_flags()),
+        );
     }
 }

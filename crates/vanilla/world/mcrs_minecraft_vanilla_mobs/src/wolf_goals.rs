@@ -35,8 +35,11 @@ use mcrs_minecraft_vanilla_mob_goals::PREY_WAIT;
 use mcrs_minecraft_vanilla_mob_goals::RESET_UNIVERSAL_ANGER;
 use mcrs_minecraft_vanilla_mob_goals::SKELETON_TARGET;
 use mcrs_minecraft_vanilla_mob_goals::SKELETON_WAIT;
+use mcrs_minecraft_vanilla_mob_goals::float_goal;
+use mcrs_minecraft_vanilla_mob_goals::float_tick;
+use mcrs_minecraft_vanilla_mob_goals::should_float;
 
-const WOLF_GOALS: [KeyedGoal; 8] = [
+const WOLF_GOALS: [KeyedGoal; 9] = [
     KeyedGoal::new(HURT_BY_TARGET, GoalList::Target, 3, ControlFlags::TARGET),
     KeyedGoal::new(
         ANGRY_PLAYER_TARGET,
@@ -52,12 +55,15 @@ const WOLF_GOALS: [KeyedGoal; 8] = [
         8,
         ControlFlags::NONE,
     ),
+    float_goal(1),
     IdleGoal::Stroll.keyed(8),
     IdleGoal::LookAtPlayer.keyed(10),
     IdleGoal::LookAround.keyed(10),
 ];
 
 const TARGETS: usize = 5;
+const FLOAT: usize = TARGETS;
+const IDLE: usize = FLOAT + 1;
 
 const LOOK_RANGE: f64 = 8.0;
 const TARGET_INTERVAL: u32 = 10;
@@ -153,6 +159,20 @@ impl MobAi for WolfGoals {
         };
         goals.evaluate(&mut mind, turn.view.disabled);
     }
+
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        let mut mind = WolfTurn {
+            turn,
+            goals: self,
+            intents,
+            scratch: &mut AiScratch::default(),
+        };
+        goals.tick_between_evaluations(&mut mind);
+    }
 }
 
 struct WolfTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
@@ -168,7 +188,7 @@ where
     P: PlayerRows + ?Sized,
 {
     fn idle_goal(goal: usize) -> Option<IdleGoal> {
-        goal.checked_sub(TARGETS).and_then(IdleGoal::at)
+        goal.checked_sub(IDLE).and_then(IdleGoal::at)
     }
 }
 
@@ -182,6 +202,9 @@ where
         if let Some(slot) = self.goals.targets.get_mut(goal) {
             return slot.can_start(turn, self.scratch);
         }
+        if goal == FLOAT {
+            return should_float(turn.view);
+        }
         Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_start(idle, turn, LOOK_RANGE))
     }
 
@@ -189,6 +212,9 @@ where
         let turn = self.turn;
         if let Some(slot) = self.goals.targets.get_mut(goal) {
             return slot.can_continue(turn);
+        }
+        if goal == FLOAT {
+            return should_float(turn.view);
         }
         Self::idle_goal(goal)
             .is_some_and(|idle| self.goals.idle.can_continue(idle, turn, LOOK_RANGE))
@@ -213,7 +239,9 @@ where
     }
 
     fn tick(&mut self, goal: usize) {
-        if let Some(idle) = Self::idle_goal(goal) {
+        if goal == FLOAT {
+            float_tick(self.turn, self.intents);
+        } else if let Some(idle) = Self::idle_goal(goal) {
             self.goals.idle.tick(idle, self.turn, self.intents);
         }
     }

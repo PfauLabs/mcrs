@@ -33,6 +33,7 @@ use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_pathfind::PathFlags;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
@@ -68,6 +69,7 @@ impl<A> Default for MobAiPlugin<A> {
 pub struct KindMindPlugin<K, A> {
     mind: fn() -> A,
     path_costs: fn() -> MalusTable,
+    path_flags: PathFlags,
     kind: PhantomData<fn() -> K>,
 }
 
@@ -77,8 +79,15 @@ impl<K, A> KindMindPlugin<K, A> {
         Self {
             mind,
             path_costs,
+            path_flags: PathFlags::default(),
             kind: PhantomData,
         }
+    }
+
+    #[must_use]
+    pub fn with_path_flags(mut self, path_flags: PathFlags) -> Self {
+        self.path_flags = path_flags;
+        self
     }
 }
 
@@ -91,6 +100,7 @@ where
         app.add_dimension_plugin(KindMindDimensionPlugin::<K, A> {
             mind: self.mind,
             path_costs: self.path_costs,
+            path_flags: self.path_flags,
             kind: PhantomData,
         });
     }
@@ -103,6 +113,7 @@ where
 pub(crate) struct KindMindDimensionPlugin<K, A> {
     mind: fn() -> A,
     path_costs: fn() -> MalusTable,
+    path_flags: PathFlags,
     kind: PhantomData<fn() -> K>,
 }
 
@@ -111,6 +122,7 @@ impl<K, A> Clone for KindMindDimensionPlugin<K, A> {
         Self {
             mind: self.mind,
             path_costs: self.path_costs,
+            path_flags: self.path_flags,
             kind: PhantomData,
         }
     }
@@ -124,7 +136,7 @@ where
     fn build(&self, app: &mut App) {
         app.add_plugins(MobAiPlugin::<A>::default());
         app.add_observer(give_kind_mind::<K, A>(self.mind));
-        app.add_observer(give_kind_path_costs::<K>(self.path_costs));
+        app.add_observer(give_kind_paths::<K>(self.path_costs, self.path_flags));
     }
 }
 
@@ -139,13 +151,16 @@ fn give_kind_mind<K: Component, A: MobAi + Send + Sync + 'static>(
     }
 }
 
-fn give_kind_path_costs<K: Component>(
+fn give_kind_paths<K: Component>(
     path_costs: fn() -> MalusTable,
+    path_flags: PathFlags,
 ) -> impl FnMut(On<Add<Navigation>>, Query<(), With<K>>, Commands) {
     move |add, mobs, mut commands| {
         let mob = add.event().entity;
         if mobs.contains(mob) {
-            commands.entity(mob).insert_if_new(path_costs());
+            commands
+                .entity(mob)
+                .insert_if_new((path_costs(), path_flags));
         }
     }
 }

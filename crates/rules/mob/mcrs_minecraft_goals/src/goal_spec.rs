@@ -9,6 +9,7 @@ pub struct GoalSpec {
     pub priority: u8,
     pub flags: ControlFlags,
     pub interrupt: Interrupt,
+    pub ticks: GoalTicks,
 }
 
 impl GoalSpec {
@@ -19,6 +20,7 @@ impl GoalSpec {
             priority,
             flags,
             interrupt: Interrupt::Permitted,
+            ticks: GoalTicks::InEvaluations,
         }
     }
 }
@@ -37,6 +39,18 @@ impl KeyedGoal {
             spec: GoalSpec::new(list, priority, flags),
         }
     }
+
+    #[must_use]
+    pub const fn every_tick(mut self) -> Self {
+        self.spec.ticks = GoalTicks::EveryTick;
+        self
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GoalTicks {
+    InEvaluations,
+    EveryTick,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

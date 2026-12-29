@@ -2,6 +2,7 @@ use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::GoalSpec;
+use mcrs_minecraft_goals::GoalTicks;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::Interrupt;
 use mcrs_minecraft_goals::KeyedGoal;
@@ -84,6 +85,25 @@ fn first_of_two_equal_goals_wins_and_the_second_never_interrupts_it() {
         [Event::Start(0), Event::Tick(0), Event::Tick(0)]
     );
     assert_eq!(running(&goals), [true, false]);
+}
+
+#[test]
+fn only_a_running_every_tick_goal_ticks_between_evaluations() {
+    let spec = GoalSpec::new(GoalList::Action, 4, ControlFlags::MOVE);
+    let mut goals = of_mind(&[
+        spec,
+        GoalSpec {
+            flags: ControlFlags::JUMP,
+            ticks: GoalTicks::EveryTick,
+            ..spec
+        },
+    ]);
+    let mut script = Script::new(2);
+    script.startable = vec![true, true];
+    goals.evaluate(&mut script, ControlFlags::NONE);
+    script.events.clear();
+    goals.tick_between_evaluations(&mut script);
+    assert_eq!(script.events, [Event::Tick(1)]);
 }
 
 #[test]

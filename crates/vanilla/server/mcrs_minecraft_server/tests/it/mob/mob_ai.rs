@@ -12,6 +12,9 @@ use mcrs_minecraft_engine_entity_data::LeftHanded;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::MobExtras;
+use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
@@ -31,6 +34,7 @@ use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_server::VanillaMobsPlugins;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_mob_goals::FLOAT;
 use mcrs_minecraft_vanilla_mob_goals::PANIC;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
 use mcrs_voxel::BlockPos;
@@ -431,4 +435,58 @@ fn ord_016_a_mob_keeps_its_order_without_ai_and_moves_when_the_ai_returns() {
         }
         assert_eq!(flags, row.flags, "{}", row.nbt);
     }
+}
+
+fn mob_heights(server: &mut PlayServer) -> Vec<(EntityType, Entity, f64)> {
+    let world = server.world();
+    let mut mobs: Vec<_> = world
+        .query_filtered::<(&EntityType, Entity, &Transform), With<Mob>>()
+        .iter(world)
+        .map(|(kind, mob, transform)| (*kind, mob, transform.translation.y))
+        .collect();
+    mobs.sort_by_key(|(kind, ..)| *kind != EntityType::Pig);
+    mobs
+}
+
+#[test]
+fn a_mob_stays_at_the_surface_of_deep_water_only_with_the_float_goal() {
+    let (mut server, operator) = start();
+    run(&mut server, operator, "gamemode spectator");
+    run(
+        &mut server,
+        operator,
+        "fill 4 64 4 12 69 12 minecraft:stone",
+    );
+    run(
+        &mut server,
+        operator,
+        "fill 5 64 5 11 69 11 minecraft:water",
+    );
+    server.ticks(operator, 2);
+    for (uuid, entity_type, x) in [(2, EntityType::Pig, 7.5), (3, EntityType::Wolf, 9.5)] {
+        server.world().write_message(MobSpawnRequest {
+            entity_type,
+            position: DVec3::new(x, 68.0, x),
+            uuid,
+            setup: SpawnSetup::None,
+            extras: MobExtras::default(),
+        });
+    }
+    server.ticks(operator, 60);
+    for tick in 0..200 {
+        server.ticks(operator, 1);
+        let mobs = mob_heights(&mut server);
+        assert!(
+            mobs.len() == 2 && mobs.iter().all(|(.., y)| *y > 68.5),
+            "tick {tick}: {mobs:?}"
+        );
+    }
+
+    let pig = mob_heights(&mut server)[0].1;
+    let world = server.world();
+    world.commands().entity(pig).remove_goal(FLOAT);
+    world.flush();
+    server.ticks(operator, 200);
+    let mobs = mob_heights(&mut server);
+    assert!(mobs[0].2 < 65.0 && mobs[1].2 > 68.5, "{mobs:?}");
 }

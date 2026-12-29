@@ -66,6 +66,7 @@ impl AiMemory {
         let marks = [
             (sensed.alive, MobFlags::ALIVE),
             (sensed.on_ground, MobFlags::ON_GROUND),
+            (sensed.fluid.in_water(), MobFlags::IN_WATER),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
         ];
         let flags = marks
@@ -77,6 +78,7 @@ impl AiMemory {
             position,
             eye_height: sensed.eye_height,
             flags,
+            fluid: sensed.fluid,
             idle_time: self.idle_time,
             damage,
             disabled: ControlFlags::NONE,

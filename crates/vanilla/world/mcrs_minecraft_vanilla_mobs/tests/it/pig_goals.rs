@@ -24,6 +24,7 @@ use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
 use mcrs_voxel::BlockPos;
@@ -44,6 +45,7 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         } else {
             flags
         },
+        fluid: FluidContact::default(),
         idle_time: 0,
         damage: None,
         disabled: ControlFlags::NONE,

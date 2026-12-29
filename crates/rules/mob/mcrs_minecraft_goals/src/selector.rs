@@ -4,6 +4,7 @@ use core::ops::Range;
 use crate::GoalEntry;
 use crate::GoalList;
 use crate::GoalSpec;
+use crate::GoalTicks;
 use crate::Interrupt;
 use mcrs_minecraft_mob_view::ControlFlags;
 
@@ -34,6 +35,14 @@ impl Selector {
         let targets = entries.partition_point(|entry| entry.goal.spec.list == GoalList::Target);
         for members in [0..targets, targets..entries.len()] {
             self.evaluate_list(entries, goals, disabled, members);
+        }
+    }
+
+    pub(crate) fn tick_between_evaluations<G: Goals>(&self, entries: &[GoalEntry], goals: &mut G) {
+        for (goal, entry) in entries.iter().enumerate() {
+            if entry.goal.spec.ticks == GoalTicks::EveryTick && self.is_running(goal) {
+                goals.tick(goal);
+            }
         }
     }
 

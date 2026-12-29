@@ -1,6 +1,7 @@
 use crate::ControlFlags;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_motion_state::FluidContact;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MobView {
@@ -8,6 +9,7 @@ pub struct MobView {
     pub position: DVec3,
     pub eye_height: f32,
     pub flags: MobFlags,
+    pub fluid: FluidContact,
     pub idle_time: u32,
     pub damage: Option<DamageRecord>,
     pub disabled: ControlFlags,

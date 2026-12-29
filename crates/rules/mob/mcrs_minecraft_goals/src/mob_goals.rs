@@ -16,6 +16,7 @@ use crate::GoalEntry;
 use crate::GoalKey;
 use crate::GoalList;
 use crate::GoalSpec;
+use crate::GoalTicks;
 use crate::Goals;
 use crate::KeyedGoal;
 use crate::Selector;
@@ -269,6 +270,25 @@ impl MobGoals {
         self.selection = Selection::Done;
     }
 
+    #[must_use]
+    pub fn has_work_between_evaluations(&self) -> bool {
+        self.entries.iter().enumerate().any(|(at, entry)| {
+            entry.is_of_mind()
+                && entry.goal.spec.ticks == GoalTicks::EveryTick
+                && self.selector.is_running(at)
+        })
+    }
+
+    pub fn tick_between_evaluations<G: Goals>(&mut self, mind: &mut G) {
+        let mut goals = ListedGoals {
+            entries: &self.entries,
+            removed: &self.removed,
+            mind,
+        };
+        self.selector
+            .tick_between_evaluations(&self.entries, &mut goals);
+    }
+
     pub fn finish_evaluation(
         &mut self,
         navigation: &mut Navigation,
@@ -280,6 +300,11 @@ impl MobGoals {
         }
         self.selection = Selection::Due;
         self.end_system_orders(navigation, Selector::is_running);
+        self.apply_intents(navigation, intents);
+        self.change_target()
+    }
+
+    pub fn apply_intents(&mut self, navigation: &mut Navigation, intents: &mut Intents) {
         let held = self.system_flags();
         let path = intents.path.take();
         match if held.contains(ControlFlags::MOVE) {
@@ -294,7 +319,7 @@ impl MobGoals {
         if held.contains(ControlFlags::LOOK) && intents.look != Some(LookIntent::EndAround) {
             intents.look = None;
         }
-        self.change_target()
+        intents.jump &= !held.contains(ControlFlags::JUMP);
     }
 
     pub fn forget_orders(&mut self) {
