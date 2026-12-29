@@ -205,3 +205,42 @@ fn a_bound_on_a_section_boundary_is_exact() {
     assert_eq!(floors(&bounded), floors(&unbounded));
     assert_eq!(bounded.sky_floor(BlockColumn { x: 0, z: 0 }), 32);
 }
+
+#[test]
+fn an_unloaded_column_drops_its_surface() {
+    let sections = stack();
+    let mut world = world();
+    load(&mut world, &sections);
+    let surface = surface_of(&sections);
+    let kept = Arc::downgrade(&surface);
+    world.update_now(vec![Edit::SetColumnSurface {
+        column: ColumnPos::new(0, 0),
+        surface,
+    }]);
+    assert!(kept.upgrade().is_some());
+
+    world.update_now((0..SECTIONS_Y).map(|y| Edit::UnloadSection {
+        pos: SectionPos::new(0, y, 0),
+    }));
+
+    assert!(kept.upgrade().is_none());
+}
+
+#[test]
+fn a_surface_that_comes_after_its_column_left_is_not_kept() {
+    let sections = stack();
+    let mut world = world();
+    load(&mut world, &sections);
+    world.update_now((0..SECTIONS_Y).map(|y| Edit::UnloadSection {
+        pos: SectionPos::new(0, y, 0),
+    }));
+
+    let surface = surface_of(&sections);
+    let kept = Arc::downgrade(&surface);
+    world.update_now(vec![Edit::SetColumnSurface {
+        column: ColumnPos::new(0, 0),
+        surface,
+    }]);
+
+    assert!(kept.upgrade().is_none());
+}
