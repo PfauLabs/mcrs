@@ -28,6 +28,3 @@ feature-unification = true
 
 [resolver]
 feature-unification = "workspace"
-
-[alias]
-xtask = "run --quiet --locked -p xtask --target-dir target/xtask --"

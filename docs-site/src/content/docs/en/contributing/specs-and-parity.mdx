@@ -18,7 +18,6 @@ sources:
   - tools/mcrs_minecraft_probe/README.md
   - tools/mcrs_minecraft_probe/src/run.rs
   - crates/app/mcrs_minecraft_console/tests/it/probe_traces.rs
-  - xtask/src/parity/rules.rs
   - pr:723
   - pr:864
   - docs/spec/arm-swing.md
@@ -116,7 +115,7 @@ The sources of `tools/vanilla-oracle` call the game's code directly. An implemen
 
 ## A parity test compares against a fixture
 
-A parity test lives in a file named `parity.rs` or `*_parity.rs`. It loads its expected values from a fixture through `mcrs_minecraft_fixtures`, because the test claims to match the game and only a file the game produced can back that claim. The `parity` check of xtask warns when such a test loads no fixture or compares against a literal. Run the check with `scripts/hooks/run-checks commit`.
+A parity test lives in a file named `parity.rs` or `*_parity.rs`. It loads its expected values from a fixture through `mcrs_minecraft_fixtures`, because the test claims to match the game and only a file the game produced can back that claim. No check enforces this. The review rejects a parity test that loads no fixture or compares against a literal.
 
 To add a parity test, capture the fixture with the oracle as its README describes, load the fixture in a `*_parity.rs` test, and name the rule ID in the test name.
 

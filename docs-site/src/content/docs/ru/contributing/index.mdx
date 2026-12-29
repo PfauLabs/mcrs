@@ -48,7 +48,7 @@ mcrs реализует поведение игры по спецификаци�
 | Объем задачи | Одна проблема в одной группе крейтов, включая нужные код, тесты и документацию. Посторонние переименования, уборка и рефакторинг идут в отдельные PR. |
 | Размер | Не больше 1000 добавленных строк без учета сгенерированных данных. Перед крупной правкой согласуйте в issue, как разделить ее на стек PR. |
 | Дизайн | Новому крейту, зависимости или подсистеме нужен опубликованный RFD. |
-| Настройки проекта | Менять `.github/`, `xtask/`, `.config/`, `clippy.toml` или `AGENTS.md` можно только по issue, которая этого просит. |
+| Настройки проекта | Менять `.github/`, `.config/`, `clippy.toml` или `AGENTS.md` можно только по issue, которая этого просит. |
 
 Приведите выполненные команды и их настоящий вывод. Для правок клиента, рендерера и GUI нужны скриншоты до и после. В разделе "Models" описания PR перечислите все модели и работу каждой: код, тесты, спецификации, ревью или текст PR. Если моделей не было, напишите "none". За каждую строку отвечает человек, открывший PR; на вопросы ревью он отвечает своими словами.
 
@@ -64,7 +64,7 @@ mcrs реализует поведение игры по спецификаци�
 
 ```bash
 cargo nextest run -p <crate>        # один крейт
-cargo run -p xtask -- test          # измененные крейты и их зависимые, перед push
+cargo clippy -p <crate> --all-targets -- -D warnings
 cargo nextest run --profile full    # плюс исчерпывающие прогоны
 ```
 
@@ -88,8 +88,8 @@ cargo nextest run --profile full    # плюс исчерпывающие про
 | [.agents/rules](https://github.com/PfauLabs/mcrs/tree/main/.agents/rules) | По одному файлу правил на домен: `codec`, `memory`, `rendering`, `simulation` и `translation`. В заголовке правила перечислены пути крейтов, к которым оно относится. `.claude/rules/` ссылается на эти файлы. |
 | [.claude/agents](https://github.com/PfauLabs/mcrs/tree/main/.claude/agents) | Роли `implementer`, `spec-author` и `reviewer` и два помощника, которые только читают: `Explore` ищет код, а `log-reader` выписывает падения из лога тестов или CI. Модель роли задана в ее файле. |
 | [.claude/hooks/agent-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/agent-guard.sh) | Хук Claude Code, который запускает помощников `Explore` и `log-reader` на модели `haiku`. |
-| [.claude/hooks/bash-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/bash-guard.sh) | Хук Claude Code, который отклоняет `cargo test`, ожидание через `sleep` или цикл опроса, исключение debt-growth, запись в базовую линию линтов из shell и `cargo check` или `cargo clippy` по всему workspace. Префикс `MCRS_WORKSPACE_CHECK=1` разрешает одну такую команду. Почему не используется `cargo test`, объясняет страница [Сборка и тесты](/docs/ru/contributing/build-and-test/). |
-| [.claude/hooks/edit-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/edit-guard.sh) | Хук Claude Code, который отклоняет правку базовой линии линтов и правку, которая добавляет `#[allow(..)]` или `korsai-ignore` в файл Rust. |
+| [.claude/hooks/bash-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/bash-guard.sh) | Хук Claude Code, который отклоняет `cargo test`, ожидание через `sleep` или цикл опроса, метку `debt-growth`, запись в baseline korsai из shell и `cargo check` или `cargo clippy` по всему workspace. Префикс `MCRS_WORKSPACE_CHECK=1` разрешает одну такую команду. Почему не используется `cargo test`, объясняет страница [Сборка и тесты](/docs/ru/contributing/build-and-test/). |
+| [.claude/hooks/edit-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/edit-guard.sh) | Хук Claude Code, который отклоняет правку baseline korsai и правку, которая добавляет `#[allow(..)]` или `korsai-ignore` в файл Rust. |
 
 Claude Code сам подгружает скиллы, правила и роли. С другим инструментом то же самое делается вручную. Там, где `AGENTS.md` называет скилл, прочитайте `.agents/skills/<name>/SKILL.md`. Перед правкой крейта прочитайте правило его домена. Чтобы дать агенту роль, скопируйте ее текст из `.claude/agents/` в задание агента.
 

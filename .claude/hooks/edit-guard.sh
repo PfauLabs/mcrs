@@ -10,8 +10,8 @@ def deny(reason):
     sys.stderr.write(reason + "\n")
     sys.exit(2)
 
-if os.path.basename(path) in (".lint-expectations", ".korsai-baseline.json"):
-    deny("The lint baselines belong to the owner. Remove the new debt; the xtask command lint-baseline records a lower debt.")
+if os.path.basename(path) == ".korsai-baseline.json":
+    deny("The korsai baseline belongs to the owner. Remove the new debt; the owner records a lower debt with korsai check --write-baseline.")
 
 if not path.endswith(".rs"):
     sys.exit(0)

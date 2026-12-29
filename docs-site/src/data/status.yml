@@ -178,8 +178,8 @@
 - id: tools
   title: { en: Tools, ru: Инструменты }
   works:
-    en: "One command moves the project to a new game version. Also the vanilla oracle, mob bench, client recorder, Molang corpus, xtask checks and a probe that compares scripted server sessions with a vanilla trace. The MCP launcher starts servers and clients and drives off-screen input and capture; off-screen rendering targets 60 frames per second by default, and MCRS_OFFSCREEN_FPS changes the rate."
-    ru: "Одна команда переводит проект на новую версию игры. Еще oracle ванили, mob bench, client recorder, корпус Molang, проверки xtask и probe, который сравнивает скриптовые сессии сервера с трассой ванили. Лаунчер MCP запускает серверы и клиенты, управляет вводом и захватом кадров без окна; без окна клиент по умолчанию рисует 60 кадров в секунду, частоту меняет MCRS_OFFSCREEN_FPS."
+    en: "One command moves the project to a new game version. Also the vanilla oracle, mob bench, client recorder, Molang corpus, a layer test and a probe that compares scripted server sessions with a vanilla trace. The MCP launcher starts servers and clients and drives off-screen input and capture; off-screen rendering targets 60 frames per second by default, and MCRS_OFFSCREEN_FPS changes the rate."
+    ru: "Одна команда переводит проект на новую версию игры. Еще oracle ванили, mob bench, client recorder, корпус Molang, тест слоев и probe, который сравнивает скриптовые сессии сервера с трассой ванили. Лаунчер MCP запускает серверы и клиенты, управляет вводом и захватом кадров без окна; без окна клиент по умолчанию рисует 60 кадров в секунду, частоту меняет MCRS_OFFSCREEN_FPS."
   missing:
     en: "Tools that launch vanilla need the Java version pinned in assets/minecraft/version.json; the oracle and client input agent compile for that version too."
     ru: "Инструментам, которые запускают ванильную игру, нужна версия Java из assets/minecraft/version.json; oracle и агент ввода клиента компилируются под ту же версию."
@@ -191,12 +191,12 @@
 - id: library
   title: { en: Crates as a library, ru: Крейты как библиотека }
   works:
-    en: "{crates} crates. Seven library examples in examples/, each with a check of its dependency tree, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window. Rule presets are available as a standalone library API."
-    ru: "Крейтов: {crates}. Семь примеров библиотеки в examples/, у каждого проверяется дерево зависимостей, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна. Пресеты правил доступны через отдельный библиотечный API."
+    en: "{crates} crates. Library examples in examples/, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window. Rule presets are available as a standalone library API."
+    ru: "Крейтов: {crates}. Примеры библиотеки в examples/, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна. Пресеты правил доступны через отдельный библиотечный API."
   missing:
     en: "Nothing is published on crates.io, the server, lobby and arena examples are not written, and the API is not stable. Rule presets are not wired into gameplay. No automatic check confirms that a crate builds without Bevy, without std or for wasm32."
     ru: "На crates.io ничего не опубликовано, примеров сервера, лобби и арены нет, API не стабилен. Пресеты правил не подключены к геймплею. Сборку крейта без Bevy, без std и под wasm32 автоматически ничто не подтверждает."
   state: partial
   issues: [180, 287, 321, 299, 669, 677]
-  evidence: "xtask/src/dependency_tree.rs; examples/dependencies.json; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs"
+  evidence: "examples/README.md; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs"
   verified: 2026-12-23

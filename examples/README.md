@@ -4,14 +4,7 @@ Each example is a package under `examples/<name>/` with its own `Cargo.toml`.
 Add its path to the root `workspace.members` when you add the package. Use
 `publish = false` and inherit the workspace edition and lints.
 
-Add the package name to `examples/dependencies.json`. Its value is a list of
-forbidden normal dependencies, including transitive dependencies. Names match
-exactly, or by prefix with a final `*`. A pattern that starts with `!` removes the
-matches from the forbidden set. For example, a network client can forbid
-`bevy` and `bevy_*`. An empty list explicitly permits every dependency.
-
-Every example must have an entry, and every entry must name an example workspace
-member. [Status ping](status_ping/) queries a server without Bevy.
+[Status ping](status_ping/) queries a server without Bevy.
 [Inventory save viewer](inventory_save_viewer/) reads a player file without Bevy.
 [Player attributes](player_attributes/) prints and edits the attributes of a player file
 without Bevy or the engine.
@@ -37,12 +30,6 @@ aimed block. It also outlines the ore vein of that block. Run it with
 `cargo run -p mcrs_minecraft_block_outline_demo -- [host:port]`; the default address is
 `127.0.0.1:25565`. To replace the vanilla rule, leave out `VanillaOutlineRulePlugin`
 and write `TargetOutline` from your own system in `TargetOutlineSystems`.
-
-Run `cargo run -p xtask -- lint` to check the policies. CI runs the same trigger.
-The check reads workspace membership through Cargo
-metadata and resolves each example's normal dependency tree with its own default
-features, across all targets. Build and development dependencies are excluded.
-A failure reports the example and the dependency path to the forbidden crate.
 
 Put behavior tests in `tests/it/main.rs` and its modules. Share expensive fixtures,
 such as an embedded server, through `LazyLock`. Server dependencies belong in

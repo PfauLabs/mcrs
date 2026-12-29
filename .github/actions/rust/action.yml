@@ -3,7 +3,7 @@ description: Install the pinned toolchain on a hosted runner and restore the bui
 
 inputs:
   test-tools:
-    description: Also install the test runner and restore the client jar.
+    description: Also install the test runner, restore the client jar and set WGPU_EXCLUDES.
     default: 'false'
   cache-key:
     description: Shared key of the build cache; empty keeps the key of the job.
@@ -61,3 +61,15 @@ runs:
       with:
         path: ~/.minecraft/versions
         key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
+
+    - name: list the crates that depend on wgpu
+      if: inputs.test-tools == 'true'
+      shell: bash
+      run: |
+        excludes=$(cargo metadata --no-deps --locked --format-version 1 | jq -r '
+          [.packages[] | {name, needs: [.dependencies[].name]}] as $all
+          | def grow: . as $gpu
+              | [$all[] | select(.name | IN($gpu[]) | not) | select(any(.needs[]; IN($gpu[]))) | .name]
+              | if . == [] then $gpu else $gpu + . | grow end;
+          ["wgpu"] | grow | .[1:] | map("--exclude=" + .) | join(" ")')
+        echo "WGPU_EXCLUDES=${excludes}" >> "$GITHUB_ENV"

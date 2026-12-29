@@ -96,21 +96,17 @@ leak or a file count that a skeleton shows before the logic exists.
   - the systems with their schedules and run conditions;
   - stub functions that already make the calls and the constructions between modules.
     korsai builds its module graph from calls and constructions, not from type names.
-- For a new crate or a new subsystem, run `cargo run -p xtask -- lint` once on the skeleton
-  commit. The plan is approved when it passes and the owner accepts the skeleton.
+- For a new crate or a new subsystem, run korsai and the layer test ("Check budget") once on
+  the skeleton commit. The plan is approved when it passes and the owner accepts the skeleton.
 - The logic comes after the skeleton is approved. A step that must change the skeleton stops
   and reports; the orchestrator changes the skeleton.
-- A change of a korsai or xtask rule reruns these checks on each open branch
+- A change of a korsai or layer rule reruns these checks on each open branch
   on the same day.
 
 ## Waiting
 
-- Run a long command with `run_in_background: true`. The harness tells you when it
-  exits.
-- Run `cargo check`, `cargo clippy`, `cargo build` and `cargo nextest` with
-  `run_in_background: true`. A developer machine can queue heavy cargo commands, and the
-  wait counts toward the tool timeout.
-- When a command prints that it waits for a slot, do not start the same command again.
+- Run each heavy command (`cargo check`, `clippy`, `build`, `nextest`) with
+  `run_in_background: true`. The harness tells you when it exits.
 - Wait for a line in a log or a file with `Monitor`.
 - Do not poll with `sleep`, with `until` or with `while` loops in a `Bash` command. The hook
   `.claude/hooks/bash-guard.sh` denies them there. A `Monitor` command can use them.
@@ -118,27 +114,18 @@ leak or a file count that a skeleton shows before the logic exists.
 
 ## Check budget
 
-- An agent runs `cargo nextest run -p <crate>` for its crate once, at the end of its
-  step, and `cargo run -p xtask -- commit` once, before its commit.
-- While it works, an agent runs `cargo run -p xtask -- quick`. It checks comments and
-  formatting. It compiles nothing.
-- `cargo run -p xtask -- lint` runs once for a branch, before the push. The orchestrator runs
-  it, in the background. No agent runs it after a step or after a review fix. The one
-  exception is the skeleton commit of a new crate or subsystem. A failed run gets one fix
-  and one rerun.
-- Clippy is not a part of `lint`. An agent does not run clippy while it works.
-- `cargo run -p xtask -- clippy` runs once, before the push. It runs after `lint`, not at the
-  same time.
-- To compile or check while you work, name the crate: `cargo check -p <crate>`. CI does the
-  full check.
-- `cargo check` and `cargo clippy` over the whole workspace are denied by
-  `.claude/hooks/bash-guard.sh`. A command without `-p` is such a command, also after `cd` into the
-  directory of a crate. Always give `-p <crate>`.
-- The prefix `MCRS_WORKSPACE_CHECK=1` permits one such command. Use it once, at the end of a
-  change that touches many crates, such as a rename or the removal of an attribute.
-- `cargo clippy` does not deny warnings. It does not replace `xtask clippy`.
-- `cargo run -p xtask -- test` runs once, before the push. CI runs the full suite.
-- A run that fails gives one fix and one rerun of the failed tests only.
+- At the end of its step, an agent runs `cargo clippy -p <crate> --all-targets -- -D warnings`
+  and `cargo nextest run -p <crate>` for the crates it touched. A failure gives one fix and one
+  rerun of what failed.
+- At the commit, `scripts/hooks/pre-commit` checks the formatting. CI does the rest: the whole
+  workspace, korsai, `cargo machete`, the layer test and the generated keys.
+- For a skeleton commit, run `korsai check . --all-features --baseline .korsai-baseline.json` and
+  `cargo nextest run -p mcrs_crate_layers` before the push.
+- CI does not test the crates that depend on wgpu. A change to one of them needs a local
+  `cargo nextest run -p <crate>` before the push.
+- `.claude/hooks/bash-guard.sh` denies `cargo check` and `cargo clippy` without `-p <crate>`, also
+  after `cd` into the directory of a crate. The prefix `MCRS_WORKSPACE_CHECK=1` permits one such
+  command, at the end of a change that touches many crates.
 
 ## Measurements
 
@@ -148,11 +135,12 @@ leak or a file count that a skeleton shows before the logic exists.
 
 ## Debt
 
-- `.lint-expectations`, `.korsai-baseline.json`, `#[allow(..)]` and `korsai-ignore`
-  belong to the owner. A finding is a design problem: change the design.
+- `.korsai-baseline.json`, `#[allow(..)]` and `korsai-ignore` belong to the owner. A finding
+  is a design problem: change the design.
 - The hook `.claude/hooks/edit-guard.sh` denies an edit that adds an `allow` or a
-  `korsai-ignore`, or that edits a baseline file.
-- `cargo run -p xtask -- lint-baseline` is allowed only when the debt goes down.
+  `korsai-ignore`, or that edits the baseline.
+- When the debt goes down, the owner records it with
+  `korsai check . --all-features --write-baseline .korsai-baseline.json`.
 
 ## The brief
 
@@ -166,7 +154,7 @@ Files: <paths with the line ranges you already know>.
 Read first: <at most two documents, with section names>.
 Sources: <implementer: the specification only, never the reference; a gap is a question to me.>
 Tests: none, unless this brief names the test to write.
-Check: cargo nextest run -p <crate>, once at the end; cargo run -p xtask -- quick while you work. No xtask lint: the orchestrator runs it once, before the push.
+Check: once at the end, cargo clippy -p <crate> --all-targets -- -D warnings and cargo nextest run -p <crate>.
 Done when: <the result that someone can observe>.
 Report: commit, files changed, the tail of the check output, open points.
 ```

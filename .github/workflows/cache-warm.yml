@@ -50,10 +50,13 @@ jobs:
           sudo mkswap /swapfile-ci
           sudo swapon /swapfile-ci
 
-      - name: build the dependencies of the check
+      - name: build the tests
+        if: matrix.check == 'test'
+        run: CARGO_BUILD_JOBS=2 cargo nextest run --workspace ${{ env.WGPU_EXCLUDES }} --no-run --locked --profile ci-hosted
+
+      - name: run clippy
+        if: matrix.check == 'clippy'
         run: |
-          if [ "${{ matrix.check }}" = test ]; then
-            CARGO_BUILD_JOBS=2 cargo nextest run --workspace --no-run --locked --profile ci-hosted
-          else
-            scripts/hooks/run-checks "${{ matrix.check }}"
-          fi
+          cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev --locked -- -D warnings
+          cargo clippy --workspace --lib --bins --locked -- -D warnings -D clippy::disallowed_methods
+          cargo clippy -p mcrs_minecraft_server --lib --no-default-features --features client-jar --config 'resolver.feature-unification="selected"' --locked -- -D warnings -D clippy::disallowed_methods

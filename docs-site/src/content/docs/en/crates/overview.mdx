@@ -10,7 +10,6 @@ tracking: [19, 60, 287, 289, 291, 293, 294, 295, 296, 297, 298, 299, 302, 321, 1
 sources:
   - Cargo.toml
   - README.md
-  - xtask/src/layer_dependencies.rs
   - AGENTS.md
   - examples/README.md
   - crates/wire/mcrs_minecraft_data_value/Cargo.toml
@@ -21,7 +20,6 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_tab_tables/Cargo.toml
   - examples/homes/README.md
   - examples/tab_menu/README.md
-  - examples/dependencies.json
   - docs/inventory-client-design.md
   - issue:321
   - issue:288
@@ -312,7 +310,6 @@ sources:
   - crates/rules/mob/mcrs_minecraft_pathfind/Cargo.toml
   - crates/data/registry/mcrs_minecraft_resource_pack/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/Cargo.toml
-  - docs/crates.md
   - docs/rfd/0005-gui-crates.md
   - docs/rfd/0036-engine-core-cut.md
   - docs/rfd/0037-engine-player-world-cut.md
@@ -338,7 +335,7 @@ import Status from '~/components/Status.astro';
 mcrs is {fact('crates')} crates under `crates/`, and you can take them one at a time. This page lists all of them by layer. Use it to find the crate you need and to see what it brings with it.
 
 <Aside type="caution" title="WIP">
-The tables below are copied from every crate manifest. The canonical [package map](https://github.com/PfauLabs/mcrs/blob/main/docs/crates.md) is generated from the manifests and checked by xtask. The site tables have their own verification date.
+The tables below are copied from every crate manifest. The `description` of a manifest is canonical, and the tables have their own verification date. The [docs index](https://github.com/PfauLabs/mcrs/blob/main/docs/README.md) has the command that lists the current descriptions.
 </Aside>
 
 ## How to read the tables
@@ -355,7 +352,7 @@ The table below names the crates to start with for five kinds of project. Use a 
 
 | You build | Start with | State |
 |---|---|---|
-| A proxy | `mcrs_minecraft_protocol` and `mcrs_minecraft_network`. In both, Bevy is off by default, and `xtask` checks that neither links a game data crate | The crates exist. The proxy library itself, with routing and forwarding, is tracked in <Status issue={296} />, and online mode in <Status issue={82} /> |
+| A proxy | `mcrs_minecraft_protocol` and `mcrs_minecraft_network`. In both, Bevy is off by default, and the layer test checks that neither links a game data crate | The crates exist. The proxy library itself, with routing and forwarding, is tracked in <Status issue={296} />, and online mode in <Status issue={82} /> |
 | A bot | The same two crates, plus `mcrs_minecraft_client_world`, which keeps the world state of a client without a window or a renderer. It needs Bevy. For the inventory add `mcrs_minecraft_inventory_client`, which applies the inventory packets, `mcrs_minecraft_inventory_input`, which holds the clicks that a bot asks for, `mcrs_minecraft_inventory_predict`, which predicts and sends them, and `mcrs_minecraft_container_click`, which represents the click kind, button and menu entry | The client state is split from rendering (<Status issue={301} />). The walker bot is tracked in <Status issue={302} /> |
 | A map or a world viewer | `mcrs_minecraft_anvil` for regions, `mcrs_minecraft_chunk` and `mcrs_minecraft_block` for the data, `mcrs_minecraft_mesh` for meshes | The crates exist. Top-down tiles without a window are tracked in <Status issue={297} />, and a model viewer in <Status issue={298} /> |
 | A tool for NBT, commands or data packs | `mcrs_minecraft_nbt`, `mcrs_minecraft_snbt`, `mcrs_minecraft_nbt_path`, `mcrs_command`, `mcrs_command_graph`, `mcrs_command_reader`, `mcrs_command_syntax`, `mcrs_minecraft_datapack` | The crates exist. `mcrs_command` and `mcrs_minecraft_snbt` read and write what the game reads and writes. `mcrs_minecraft_nbt_path` parses an NBT path and selects, creates and sets tags, but no test compares it with the game yet |

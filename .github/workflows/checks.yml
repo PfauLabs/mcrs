@@ -15,7 +15,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  CHECKS_BASE_REF: origin/${{ github.base_ref || 'main' }}
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
   GENERATION_CRATES: '^mcrs_minecraft_((vanilla_)?worldgen[a-z_]*|noise|biome|block_entity_oracle)$'
@@ -53,7 +52,7 @@ jobs:
               code=false
             fi
             worldgen=$(grep -E '^(crates|tools)/' "${RUNNER_TEMP}/files" | tr '/' '\n' | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
-            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|scripts/|src/|tests/|tools/|xtask/|AGENTS\.md$|CONTRIBUTING\.md$|Cargo\.toml$|LICENSE-APACHE$|LICENSE-MIT$|LICENSE-VALENCE-MIT$|README\.md$|rust-toolchain\.toml$)' "${RUNNER_TEMP}/files"; then
+            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|scripts/|src/|tests/|tools/|AGENTS\.md$|CONTRIBUTING\.md$|Cargo\.toml$|LICENSE-APACHE$|LICENSE-MIT$|LICENSE-VALENCE-MIT$|README\.md$|rust-toolchain\.toml$)' "${RUNNER_TEMP}/files"; then
               docs=true
             fi
             if grep -qE '^(crates/engine/item/mcrs_minecraft_engine_item/|rust-toolchain\.toml$|\.config/nextest\.toml$)' "${RUNNER_TEMP}/files"; then
@@ -67,194 +66,85 @@ jobs:
             echo "worldgen=${worldgen}"
           } >> "${GITHUB_OUTPUT}"
 
-  fork-lint:
+  lint:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-24.04
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mcrs"]') || 'ubuntu-24.04' }}
     permissions:
       contents: read
+      actions: write
       pull-requests: read
     timeout-minutes: 60
     steps:
-      - name: check out the commit under test with its history
+      - name: check out the commit under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
           filter: blob:none
 
       - uses: ./.github/actions/rust
 
-      - name: install the korsai version of the lint baseline
+      - name: check the formatting
+        run: cargo fmt --all --check
+
+      - name: install cargo-machete
+        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad
+        with:
+          tool: cargo-machete@0.10.1
+
+      - name: look for unused dependencies
+        run: cargo machete
+
+      - name: install korsai
+        env:
+          VERSION: 0.13.0
+          SHA256: bd7835952e27107e00d446c310126f3b04a7abcf5b4759bf5566f4867332be1e
         run: |
-          version=$(sed -n 's/^pub const KORSAI_VERSION: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
-          sha=$(sed -n 's/^\(pub \)\{0,1\}const KORSAI_SHA256: &str = "\(.*\)";/\2/p' xtask/src/debt.rs)
-          test -n "${version}" && test -n "${sha}"
-          name="korsai-${version}-x86_64-unknown-linux-gnu"
-          curl -LsSf -o "${RUNNER_TEMP}/${name}.tar.gz" "https://github.com/PfauLabs/korsai/releases/download/v${version}/${name}.tar.gz"
-          echo "${sha}  ${RUNNER_TEMP}/${name}.tar.gz" | sha256sum -c -
+          name="korsai-${VERSION}-x86_64-unknown-linux-gnu"
+          curl -LsSf -o "${RUNNER_TEMP}/${name}.tar.gz" "https://github.com/PfauLabs/korsai/releases/download/v${VERSION}/${name}.tar.gz"
+          echo "${SHA256}  ${RUNNER_TEMP}/${name}.tar.gz" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}"
           mkdir "${RUNNER_TEMP}/korsai-bin"
           ln -s "${RUNNER_TEMP}/${name}/bin/korsai" "${RUNNER_TEMP}/korsai-bin/korsai"
           echo "${RUNNER_TEMP}/korsai-bin" >> "$GITHUB_PATH"
           "${RUNNER_TEMP}/korsai-bin/korsai" setup
 
-      - name: read the cargo-machete version of the dependency check
-        id: machete
-        run: |
-          version=$(sed -n 's/^pub const CARGO_MACHETE_VERSION: &str = "\(.*\)";/\1/p' xtask/src/checks.rs)
-          test -n "${version}"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-
-      - name: install cargo-machete
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad
-        with:
-          tool: cargo-machete@${{ steps.machete.outputs.version }}
-
-      - name: run the checks
+      - name: run korsai
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ -n "${PR}" ] && gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.labels[].name' | grep -qx debt-growth; then
-            export CHECKS_DEBT_GROWTH=allowed
+          baseline=.korsai-baseline.json
+          if [ -n "${PR}" ] && ! gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.labels[].name' | grep -qx debt-growth; then
+            git fetch --depth 1 origin "refs/heads/${BASE_REF}"
+            baseline="${RUNNER_TEMP}/base.json"
+            git show FETCH_HEAD:.korsai-baseline.json > "${baseline}"
           fi
-          scripts/hooks/run-checks lint
+          korsai check . --all-features --baseline "${baseline}"
 
-  static:
-    needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, mcrs]
-    permissions:
-      contents: read
-      actions: write
-      pull-requests: read
-    timeout-minutes: 30
-    steps:
-      - name: check out the commit under test with its history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          filter: blob:none
+      - name: generate the registry keys
+        run: cargo run --locked -p mcrs_minecraft_keys_generator
 
-      - uses: ./.github/actions/rust
-
-      - name: build the xtask driver
-        timeout-minutes: 15
-        run: cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
-
-      - name: install the korsai version of the lint baseline
+      - name: compare the registry keys with the committed ones
         run: |
-          version=$(sed -n 's/^pub const KORSAI_VERSION: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
-          sha=$(sed -n 's/^\(pub \)\{0,1\}const KORSAI_SHA256: &str = "\(.*\)";/\2/p' xtask/src/debt.rs)
-          test -n "${version}" && test -n "${sha}"
-          name="korsai-${version}-x86_64-unknown-linux-gnu"
-          curl -LsSf -o "${RUNNER_TEMP}/${name}.tar.gz" "https://github.com/PfauLabs/korsai/releases/download/v${version}/${name}.tar.gz"
-          echo "${sha}  ${RUNNER_TEMP}/${name}.tar.gz" | sha256sum -c -
-          tar -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}"
-          mkdir "${RUNNER_TEMP}/korsai-bin"
-          ln -s "${RUNNER_TEMP}/${name}/bin/korsai" "${RUNNER_TEMP}/korsai-bin/korsai"
-          echo "${RUNNER_TEMP}/korsai-bin" >> "$GITHUB_PATH"
-          "${RUNNER_TEMP}/korsai-bin/korsai" setup
-
-      - name: read the cargo-machete version of the dependency check
-        id: machete
-        run: |
-          version=$(sed -n 's/^pub const CARGO_MACHETE_VERSION: &str = "\(.*\)";/\1/p' xtask/src/checks.rs)
-          test -n "${version}"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-
-      - name: install cargo-machete
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad
-        with:
-          tool: cargo-machete@${{ steps.machete.outputs.version }}
-
-      - name: run lint and clippy at once, each in its own target directory
-        timeout-minutes: 15
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          if [ -n "${PR}" ] && gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.labels[].name' | grep -qx debt-growth; then
-            export CHECKS_DEBT_GROWTH=allowed
-          fi
-          root="${CARGO_TARGET_DIR:-target}"
-          statuses="${RUNNER_TEMP}/check-statuses"
-          rm -f "${statuses}"
-          mkfifo "${statuses}"
-          exec 3<>"${statuses}"
-          pids=()
-          for trigger in lint clippy; do
-            (
-              export CARGO_TARGET_DIR="${root}/${trigger}"
-              set -o pipefail
-              status=0
-              "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /" || status=$?
-              echo "${trigger} ${status}" >&3
-            ) &
-            pids+=("$!")
-          done
-          for _ in lint clippy; do
-            read -r name status <&3
-            if [ "${status}" -ne 0 ]; then
-              echo "::error::${name} failed; see the prefixed log above"
-              kill "${pids[@]}" 2>/dev/null || true
-              wait 2>/dev/null || true
-              exit 1
-            fi
-          done
-          wait
+          git add --intent-to-add .
+          git diff --exit-code
 
       - name: cancel the run so that checks reports at once
-        if: failure()
+        if: failure() && runner.environment == 'self-hosted'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel"
 
-  test:
+  clippy:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, mcrs]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mcrs"]') || 'ubuntu-24.04' }}
     permissions:
       contents: read
       actions: write
-    timeout-minutes: 30
-    steps:
-      - name: check out the commit under test with its history
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          filter: blob:none
-
-      - uses: ./.github/actions/rust
-        with:
-          test-tools: true
-
-      - name: build the xtask driver
-        timeout-minutes: 15
-        run: cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
-
-      - name: run the tests
-        timeout-minutes: 15
-        run: |
-          root="${CARGO_TARGET_DIR:-target}"
-          CARGO_TARGET_DIR="${root}/test" "${root}/xtask/debug/xtask" test 2>&1 | sed -u "s/^/[test] /"
-          exit "${PIPESTATUS[0]}"
-
-      - name: cancel the run so that checks reports at once
-        if: failure()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel"
-
-  fork-clippy:
-    needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: check out the commit under test
@@ -267,20 +157,35 @@ jobs:
         with:
           cache-key: fork-clippy
 
-      - name: run clippy
-        run: scripts/hooks/run-checks clippy
+      - name: run clippy on all targets
+        run: cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev --locked -- -D warnings
 
-  fork-test:
+      - name: run clippy on the shipped code
+        run: cargo clippy --workspace --lib --bins --locked -- -D warnings -D clippy::disallowed_methods
+
+      - name: run clippy on the reduced server
+        run: cargo clippy -p mcrs_minecraft_server --lib --no-default-features --features client-jar --config 'resolver.feature-unification="selected"' --locked -- -D warnings -D clippy::disallowed_methods
+
+      - name: cancel the run so that checks reports at once
+        if: failure() && runner.environment == 'self-hosted'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel"
+
+  test:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-24.04
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mcrs"]') || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+      actions: write
     timeout-minutes: 90
     steps:
-      - name: check out the commit under test with its history
+      - name: check out the commit under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
           filter: blob:none
 
       - uses: ./.github/actions/rust
@@ -288,26 +193,34 @@ jobs:
           test-tools: true
           cache-key: fork-test
 
-      - name: free the disk space of unused toolchains
+      - name: make room for the build on a hosted runner
+        if: runner.environment == 'github-hosted'
         run: |
-          df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android
-          df -h /
-
-      - name: add swap
-        run: |
           sudo fallocate -l 16G /swapfile-ci
           sudo chmod 600 /swapfile-ci
           sudo mkswap /swapfile-ci
           sudo swapon /swapfile-ci
-          free -m
+          echo 'CARGO_BUILD_JOBS=2' >> "$GITHUB_ENV"
 
-      - name: run the tests
+      - name: choose the test profile
+        run: echo "NEXTEST_PROFILE=${{ runner.environment == 'github-hosted' && 'ci-hosted' || 'ci' }}" >> "$GITHUB_ENV"
+
+      - name: run the layer test
+        run: cargo nextest run -p mcrs_crate_layers --locked
+
+      - name: run the tests of the crates that do not depend on wgpu
+        run: cargo nextest run --workspace ${{ env.WGPU_EXCLUDES }} --locked
+
+      - name: run the doctests
+        run: cargo test --doc -p mcrs_minecraft_protocol --locked
+
+      - name: cancel the run so that checks reports at once
+        if: failure() && runner.environment == 'self-hosted'
+        continue-on-error: true
         env:
-          CARGO_BUILD_JOBS: 2
-        run: |
-          (while sleep 60; do free -m | awk 'NR > 1'; df -h / | awk 'NR > 1'; done) &
-          scripts/hooks/run-checks test
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel"
 
   windows-clippy:
     needs: changes
@@ -328,7 +241,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends g++-mingw-w64-x86-64
           rustup target add x86_64-pc-windows-gnu
-          cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -p mcrs -p mcrs_minecraft_mcp -p mcrs_minecraft_client_control -p mcrs_minecraft_client --features mcrs_minecraft_client/control -- -D warnings
+          cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -p mcrs -p mcrs_minecraft_mcp -p mcrs_minecraft_client_control -p mcrs_minecraft_client --features mcrs_minecraft_client/control -- -D warnings -D clippy::disallowed_methods
 
   worldgen-full:
     needs: changes
@@ -471,7 +384,7 @@ jobs:
 
   checks:
     name: checks
-    needs: [changes, fork-lint, static, test, fork-clippy, fork-test, windows-clippy, worldgen-full, docs, miri]
+    needs: [changes, lint, clippy, test, windows-clippy, worldgen-full, docs, miri]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

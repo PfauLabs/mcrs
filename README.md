@@ -156,7 +156,7 @@ cargo run --release -p mcrs_minecraft_client --example block_viewer --features p
 
 ```bash
 cargo nextest run -p <crate>        # one crate
-cargo run -p xtask -- test          # changed crates and their dependents, before a push
+cargo clippy -p <crate> --all-targets -- -D warnings
 cargo nextest run --profile full    # plus the exhaustive sweeps
 ```
 

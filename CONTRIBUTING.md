@@ -33,7 +33,7 @@ refactor and a second fix go in their own pull requests.
 - One crate group, such as `mcrs_minecraft_worldgen_*`.
 - No new crate, no new dependency, no new subsystem without a published RFD. See
   [docs/rfd/0001-requests-for-discussion.md](docs/rfd/0001-requests-for-discussion.md).
-- No change to `.github/`, `xtask/`, `.config/`, `clippy.toml` or `AGENTS.md` unless the issue asks
+- No change to `.github/`, `.config/`, `clippy.toml` or `AGENTS.md` unless the issue asks
   for it.
 
 Split a larger change into a stack of pull requests, and agree on the split in the issue first.
