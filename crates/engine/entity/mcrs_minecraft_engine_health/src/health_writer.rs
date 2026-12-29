@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Commands, Query, ResMut, SystemParam};
 
-use crate::health::{HealthParts, HealthSnapshot, Stored, follow_health};
+use crate::health::{DyingChange, HealthParts, HealthSnapshot, Stored, follow_health};
 use crate::shown_health::show_health;
 use crate::timer_work::{TimerList, TimerWork};
 
@@ -22,6 +22,7 @@ impl HealthWriter<'_, '_> {
         let Ok(mut parts) = self.targets.get_mut(target) else {
             return;
         };
+        let previous = parts.load().health;
         if parts.store(next) == Stored::Same {
             return;
         }
@@ -32,8 +33,56 @@ impl HealthWriter<'_, '_> {
             TimerList::of(parts.player),
             &next.health,
             &next.timers,
-            parts.dying,
+            DyingChange::between(&previous, &next.health),
         );
-        show_health(self.commands.reborrow(), target, parts.shown, &next.health);
+        if parts.shows_health {
+            show_health(self.commands.reborrow(), target, &previous, &next.health);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy_app::App;
+    use bevy_ecs::system::RunSystemOnce;
+    use mcrs_minecraft_damage::HealthState;
+
+    use super::*;
+    use crate::HealthPlugin;
+    use crate::health::{Dying, Health};
+    use crate::shown_health::{DeathPose, ShownHealth};
+
+    #[test]
+    fn the_last_of_several_writes_of_one_system_decides_what_viewers_see() {
+        for (writes, health, dying) in [
+            (&[10.0, 20.0][..], 20.0, false),
+            (&[0.0, 20.0], 20.0, false),
+            (&[0.0, 20.0, 0.0], 0.0, true),
+        ] {
+            let mut app = App::new();
+            app.add_plugins(HealthPlugin);
+            let world = app.world_mut();
+            let target = world.spawn(Health::new(HealthState::new(20.0))).id();
+            world
+                .run_system_once(move |mut writer: HealthWriter| {
+                    for &health in writes {
+                        let next = HealthSnapshot {
+                            health: HealthState::new(health),
+                            ..writer.get(target).unwrap()
+                        };
+                        writer.set(target, &next);
+                    }
+                })
+                .unwrap();
+            assert_eq!(
+                (
+                    world.get::<ShownHealth>(target),
+                    world.get::<Dying>(target).is_some(),
+                    world.get::<DeathPose>(target).is_some(),
+                ),
+                (Some(&ShownHealth(health)), dying, dying),
+                "{writes:?}"
+            );
+        }
     }
 }

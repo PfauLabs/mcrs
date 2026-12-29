@@ -15,7 +15,7 @@ const CLIENT_DEFAULT_HEALTH: f32 = 1.0;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 #[component(immutable)]
-pub(crate) struct ShownHealth(f32);
+pub(crate) struct ShownHealth(pub(crate) f32);
 
 impl Default for ShownHealth {
     fn default() -> Self {
@@ -62,12 +62,11 @@ impl EntryView for ShownAir {
 pub(crate) fn show_health(
     mut commands: Commands,
     owner: Entity,
-    shown: Option<&ShownHealth>,
-    health: &HealthState,
+    previous: &HealthState,
+    next: &HealthState,
 ) {
-    let current = ShownHealth(health.health);
-    if shown.is_some_and(|shown| *shown != current) {
-        commands.entity(owner).insert(current);
+    if next.health != previous.health {
+        commands.entity(owner).try_insert(ShownHealth(next.health));
     }
 }
 

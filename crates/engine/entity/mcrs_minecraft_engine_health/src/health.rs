@@ -2,7 +2,7 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
-use bevy_ecs::query::QueryData;
+use bevy_ecs::query::{Has, QueryData};
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState};
@@ -117,16 +117,16 @@ pub(crate) fn follow_health(
     list: TimerList,
     health: &HealthState,
     timers: &HurtTimersState,
-    dying: Option<&Dying>,
+    change: DyingChange,
 ) {
-    match dying_change(health.has_health(), dying.is_some()) {
+    match change {
         DyingChange::Remove => {
-            commands.entity(target).remove::<Dying>();
+            commands.entity(target).try_remove::<Dying>();
         }
         DyingChange::Insert => {
             commands
                 .entity(target)
-                .insert(Dying::new(DyingState::default(), DyingCause::Death));
+                .try_insert(Dying::new(DyingState::default(), DyingCause::Death));
         }
         DyingChange::Keep => {}
     }
@@ -142,7 +142,7 @@ fn follow_inserted_health(mut world: DeferredWorld, context: HookContext) {
     let Some(health) = entity.get::<Health>() else {
         return;
     };
-    match dying_change(health.has_health(), entity.contains::<Dying>()) {
+    match DyingChange::of(entity.contains::<Dying>(), health.has_health()) {
         DyingChange::Remove => {
             world
                 .commands()
@@ -160,17 +160,23 @@ fn follow_inserted_health(mut world: DeferredWorld, context: HookContext) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DyingChange {
+pub(crate) enum DyingChange {
     Remove,
     Insert,
     Keep,
 }
 
-const fn dying_change(has_health: bool, dying: bool) -> DyingChange {
-    match (has_health, dying) {
-        (true, true) => DyingChange::Remove,
-        (false, false) => DyingChange::Insert,
-        (true, false) | (false, true) => DyingChange::Keep,
+impl DyingChange {
+    pub(crate) const fn between(previous: &HealthState, next: &HealthState) -> Self {
+        Self::of(!previous.has_health(), next.has_health())
+    }
+
+    const fn of(dying: bool, has_health: bool) -> Self {
+        match (dying, has_health) {
+            (true, true) => Self::Remove,
+            (false, false) => Self::Insert,
+            (true, false) | (false, true) => Self::Keep,
+        }
     }
 }
 
@@ -180,9 +186,8 @@ pub(crate) struct HealthParts {
     health: &'static mut Health,
     timers: &'static mut HurtTimers,
     record: &'static mut HitRecord,
-    pub(crate) dying: Option<&'static Dying>,
     pub(crate) player: Option<&'static Player>,
-    pub(crate) shown: Option<&'static ShownHealth>,
+    pub(crate) shows_health: Has<ShownHealth>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

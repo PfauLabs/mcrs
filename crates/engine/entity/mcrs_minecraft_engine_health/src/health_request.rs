@@ -1,6 +1,7 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageCursor, Messages};
+use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -12,7 +13,7 @@ use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_entity_key::RequestRun;
 
 use crate::health::{
-    Dying, Health, HealthParts, HealthSnapshot, HurtTimers, follow_health, stated_amount,
+    DyingChange, Health, HealthParts, HealthSnapshot, HurtTimers, follow_health, stated_amount,
 };
 use crate::shown_health::{ShownHealth, show_health};
 use crate::timer_work::{TimerList, TimerWork};
@@ -91,6 +92,7 @@ pub(crate) fn apply_health_requests(
             continue;
         };
         let mut next = parts.load();
+        let previous = next.health;
         let mut reset = false;
         for request in group {
             match request.write {
@@ -124,6 +126,11 @@ pub(crate) fn apply_health_requests(
             }
         }
         parts.store(&next);
+        let change = if reset && !next.health.has_health() {
+            DyingChange::Insert
+        } else {
+            DyingChange::between(&previous, &next.health)
+        };
         follow_health(
             commands.reborrow(),
             &mut work,
@@ -131,9 +138,11 @@ pub(crate) fn apply_health_requests(
             TimerList::of(parts.player),
             &next.health,
             &next.timers,
-            parts.dying.filter(|_| !reset || next.health.has_health()),
+            change,
         );
-        show_health(commands.reborrow(), target, parts.shown, &next.health);
+        if parts.shows_health {
+            show_health(commands.reborrow(), target, &previous, &next.health);
+        }
     }
 }
 
@@ -147,9 +156,8 @@ type ClampTargets<'w, 's> = Query<
         &'static mut Health,
         &'static HurtTimers,
         &'static Attributes,
-        Option<&'static Dying>,
         Option<&'static Player>,
-        Option<&'static ShownHealth>,
+        Has<ShownHealth>,
     ),
 >;
 
@@ -164,7 +172,7 @@ pub(crate) fn clamp_health(
         if change.attribute != Attribute::MaxHealth {
             continue;
         }
-        let Ok((mut health, timers, attributes, dying, player, shown)) =
+        let Ok((mut health, timers, attributes, player, shows_health)) =
             targets.get_mut(change.target)
         else {
             continue;
@@ -184,9 +192,11 @@ pub(crate) fn clamp_health(
                 TimerList::of(player),
                 &next,
                 timers.state(),
-                dying,
+                DyingChange::between(&state, &next),
             );
-            show_health(commands.reborrow(), change.target, shown, &next);
+            if shows_health {
+                show_health(commands.reborrow(), change.target, &state, &next);
+            }
         }
     }
 }
