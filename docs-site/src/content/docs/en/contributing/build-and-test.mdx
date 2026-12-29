@@ -61,7 +61,7 @@ cargo nextest run --profile full    # plus the exhaustive sweeps
 
 The runner is [cargo-nextest](https://nexte.st). The repository pins the Rust toolchain in `rust-toolchain.toml`, and `.config/nextest.toml` pins the minimum version of the runner. Do not use `cargo test`, because it ignores `.config/nextest.toml` and most crates set `doctest = false`. A Claude Code hook in the repository rejects it.
 
-The tests read the game's data pack, so every profile first runs a setup script that installs the game's client jar and unpacks its data pack into your cache directory. You do not download anything by hand, but the first run needs network access to Mojang.
+The tests read the game's data pack, so every profile first runs a setup script that installs the game's client jar. The tests read the data pack straight from the jar. You do not download anything by hand, but the first run needs network access to Mojang.
 
 A test name carries a tier prefix such as `exhaustive::` or `gpu::`, and each profile selects tests by that prefix.
 

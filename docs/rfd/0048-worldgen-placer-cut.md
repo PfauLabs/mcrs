@@ -273,8 +273,8 @@ moves:
 
 ### The decoration steps of the feature types
 
-The update tool unpacks the data pack of the pinned client jar into the cache directory
-(`mcrs_minecraft_client_jar::vanilla_data`). A script read the field `features` of each biome of
+At that time the update tool unpacked the data pack of the pinned client jar into the cache
+directory. A script read the field `features` of each biome of
 that data pack at `56fa5da96`, and of the pack `assets/mcrs/datapacks/beta`. The index of a list
 in `features` is the decoration step. The script followed each placed feature to its configured
 feature. It also followed each nested feature: the field `feature` of a placed feature and of a

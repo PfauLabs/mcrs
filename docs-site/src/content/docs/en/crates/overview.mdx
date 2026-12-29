@@ -238,6 +238,7 @@ sources:
   - crates/data/storage/mcrs_minecraft_volume/Cargo.toml
   - crates/wire/mcrs_minecraft_wire/Cargo.toml
   - crates/wire/mcrs_minecraft_wire_macros/Cargo.toml
+  - crates/wire/mcrs_zip/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_builtin/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_carver/Cargo.toml
@@ -412,6 +413,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_voxel_shape` | Voxel shapes of blocks: boxes, face occlusion masks and an interning registry |
 | `mcrs_minecraft_wire` | Encode and decode traits, variable-length integers, hex digits, primitive codecs and the block state number for the Minecraft: Java Edition protocol |
 | `mcrs_minecraft_wire_macros` | Derive macros for the codec traits of mcrs_minecraft_wire |
+| `mcrs_zip` | Reads the central directory of a zip archive, inflates its entries and indexes them as a file tree, over bytes that the caller holds |
 
 ### Layer 3: Network
 
@@ -443,7 +445,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_chunk` | Chunk storage: PalettedContainer, voxel palettes, section light storage and nibbles, column heights, and the chunk status keys |
 | `mcrs_minecraft_chunk_key` | The keys of the chunk status registry |
 | `mcrs_minecraft_client_column` | The column of a Minecraft client: the decode of a chunk packet into sections, light and signs, and the changes that later packets apply |
-| `mcrs_minecraft_client_jar` | Locates, downloads and unpacks the vanilla client jar |
+| `mcrs_minecraft_client_jar` | Locates, downloads and opens the vanilla client jar, and reads its data pack in place |
 | `mcrs_minecraft_command_tree` | The nodes of the command tree that the commands packet carries |
 | `mcrs_minecraft_container_click` | The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec |
 | `mcrs_minecraft_datapack` | The stack of data packs or resource packs: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes |

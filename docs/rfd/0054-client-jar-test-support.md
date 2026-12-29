@@ -8,6 +8,8 @@ This RFD moves the test support of `mcrs_minecraft_client_jar` out of `src/`. It
 
 The maintainer has made no determination on this RFD. The text marks each choice "Proposed". The author proposes each choice from the facts in section "What is known". Names of crates that exist today drop the prefix `mcrs_minecraft_`. The new crates have their full names.
 
+Superseded in part: the data pack is no longer extracted. `client_jar::vanilla_dir` and `worldgen_fixtures::vanilla_dir` are deleted. The test support of `client_jar` is `installed_vanilla`, `vanilla_file` and `vanilla_files`, which read the jar in place. Where this RFD names `vanilla_dir`, read these three functions.
+
 ## Terms
 
 This RFD uses each of these words with one meaning only. The other terms have the meanings of RFD 51, section "Terms".
