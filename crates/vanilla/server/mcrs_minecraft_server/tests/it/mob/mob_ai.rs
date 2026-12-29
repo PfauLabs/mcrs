@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
+use mcrs_minecraft_environment_damage::FireTicks;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{PathOrder, PathTarget, Progress};
@@ -31,6 +32,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::MOB_FLAGS;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
+use mcrs_minecraft_server::VanillaEnvironmentDamagePlugin;
 use mcrs_minecraft_server::VanillaMobsPlugins;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
@@ -132,6 +134,30 @@ fn a_cactus_hit_makes_a_resting_pig_panic_and_run() {
         horizontal_distance(rested[0], ran[0]) > 0.5,
         "the panicking pig runs: {rested:?} to {ran:?}"
     );
+}
+
+#[test]
+fn a_burning_pig_runs_to_the_water_that_it_sees() {
+    let (mut server, operator) = start_with(|app| {
+        app.add_plugins(VanillaEnvironmentDamagePlugin);
+    });
+    run(&mut server, operator, "summon minecraft:pig 8 64 8");
+    run(
+        &mut server,
+        operator,
+        "fill 11 64 8 11 64 8 minecraft:water",
+    );
+    server.ticks(operator, 40);
+    let [pig] = &mob_entities(&mut server)[..] else {
+        panic!("one pig is in the world");
+    };
+    let pig = pig.entity;
+    server.world().entity_mut(pig).insert(FireTicks::new(600));
+
+    server.ticks(operator, 40);
+
+    let at = BlockPos::from(pig_positions(&mut server)[0]);
+    assert_eq!(at, BlockPos::new(10, 64, 8));
 }
 
 #[test]

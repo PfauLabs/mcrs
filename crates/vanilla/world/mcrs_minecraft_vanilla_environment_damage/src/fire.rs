@@ -1,0 +1,280 @@
+use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::query::{QueryData, With, Without};
+use bevy_ecs::system::{Commands, Populated, Query, Res, ResMut, SystemParam};
+use bevy_ecs::world::Ref;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_damage::{DamageSource, Hit};
+use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget, PendingHits};
+use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity_data::OnFire;
+use mcrs_minecraft_engine_entity_motion::{BlockContact, BlockContacts};
+use mcrs_minecraft_engine_entity_motion_state::ticked;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
+use mcrs_minecraft_entity_kind::FireImmune;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_environment_damage::{BurnStep, FireContact, FireTicks, Flammability};
+use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::{Age, FluidContact};
+use mcrs_minecraft_resource_id::Id;
+
+use crate::fire_types::FireTypes;
+use crate::ignition::FireTouch;
+
+const BURN_DAMAGE: f32 = 1.0;
+const FIRE_DAMAGE: f32 = 1.0;
+const SOUL_FIRE_DAMAGE: f32 = 2.0;
+const LAVA_DAMAGE: f32 = 4.0;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Victim {
+    target: HitTarget,
+    flammability: Flammability,
+    alive: bool,
+    fluid: FluidContact,
+}
+
+#[derive(SystemParam)]
+pub(crate) struct FireStep<'w, 's> {
+    contacts: Res<'w, BlockContacts>,
+    blocks: Res<'w, Blocks>,
+    types: Res<'w, FireTypes>,
+    clock: Res<'w, BirthClock>,
+    pending: ResMut<'w, PendingHits>,
+    commands: Commands<'w, 's>,
+}
+
+impl FireStep<'_, '_> {
+    fn burn(
+        &mut self,
+        victim: &Victim,
+        fire: &mut FireTicks,
+        shown: Option<&OnFire>,
+        in_lava: bool,
+    ) {
+        if fire.burn(victim.flammability, in_lava) == BurnStep::Burns {
+            self.hit(victim.target, self.types.on_fire, BURN_DAMAGE);
+        }
+        show(self.commands.reborrow(), victim.target.entity, shown, *fire);
+    }
+
+    fn touch(&mut self, victim: &Victim, before: FireTicks) -> Option<FireTicks> {
+        let contact = self
+            .contacts
+            .of(&victim.target.key)
+            .filter(|_| victim.alive);
+        let mut touched = FireContact {
+            fire: false,
+            lava: contact.is_some_and(|contact| contact.toucher.path_lava),
+            extinguisher: victim.alive && (victim.fluid.path_water || victim.fluid.in_water()),
+        };
+        let fire_damage = contact.and_then(|contact| self.walk(contact, &mut touched));
+        if let Some(amount) = fire_damage {
+            touched.fire = true;
+            self.hit(victim.target, self.types.in_fire, amount);
+        }
+        if touched.lava && !victim.flammability.fire_immune {
+            self.hit(victim.target, self.types.lava, LAVA_DAMAGE);
+        }
+        let touch = FireTouch {
+            entity: victim.target.entity,
+            before,
+            contact: touched,
+            flammability: victim.flammability,
+            key: victim.target.key,
+            tick: self.clock.0,
+        };
+        let settled = touch.without_ignition();
+        if settled.is_none() {
+            self.commands.queue(touch);
+        }
+        settled
+    }
+
+    fn walk(&self, contact: &BlockContact, touched: &mut FireContact) -> Option<f32> {
+        let mut fire_damage: Option<f32> = None;
+        for &state in self.contacts.blocks(contact) {
+            let block = self.blocks.block_index(state);
+            let damage = if block == Some(Block::Fire.id()) {
+                FIRE_DAMAGE
+            } else if block == Some(Block::SoulFire.id()) {
+                SOUL_FIRE_DAMAGE
+            } else {
+                touched.lava |= block == Some(Block::LavaCauldron.id());
+                continue;
+            };
+            fire_damage = Some(fire_damage.map_or(damage, |most| most.max(damage)));
+        }
+        fire_damage
+    }
+
+    fn hit(&mut self, target: HitTarget, damage_type: Option<Id<DamageType>>, amount: f32) {
+        let Some(damage_type) = damage_type else {
+            return;
+        };
+        let writer = WriterKey::Entity { key: target.key };
+        let hit = Hit::new(amount, DamageSource::of(damage_type));
+        self.pending.push(target, writer, hit, None);
+    }
+}
+
+fn show(mut commands: Commands, entity: Entity, shown: Option<&OnFire>, fire: FireTicks) {
+    let burning = OnFire(fire.is_burning());
+    if shown.copied().unwrap_or_default() != burning {
+        commands.entity(entity).try_insert(burning);
+    }
+}
+
+fn burning_time(attributes: Option<&Attributes>) -> f64 {
+    attributes
+        .and_then(|attributes| attributes.instances().value(Attribute::BurningTime))
+        .unwrap_or(1.0)
+}
+
+#[derive(QueryData)]
+pub(crate) struct Mob {
+    entity: Entity,
+    key: &'static EntityUuid,
+    kind: &'static EntityType,
+    transform: &'static Transform,
+    fluid: &'static FluidContact,
+    attributes: Option<&'static Attributes>,
+    fire_immune: Option<&'static FireImmune>,
+    health: Option<&'static Health>,
+    shown: Option<&'static OnFire>,
+    age: Ref<'static, Age>,
+}
+
+impl MobItem<'_, '_> {
+    fn victim(&self) -> Victim {
+        let fire_immune = self
+            .fire_immune
+            .copied()
+            .unwrap_or_else(|| FireImmune::of(*self.kind));
+        Victim {
+            target: HitTarget {
+                entity: self.entity,
+                key: *self.key,
+                position: self.transform.translation,
+            },
+            flammability: Flammability {
+                is_player: false,
+                fire_immune: fire_immune.0,
+                invulnerable: false,
+                burning_time: burning_time(self.attributes),
+            },
+            alive: self.health.is_none_or(Health::has_health),
+            fluid: *self.fluid,
+        }
+    }
+}
+
+pub(crate) fn burn_mobs(
+    mut burning: Query<(Mob, &mut FireTicks), Without<Player>>,
+    others: Query<Mob, (Without<Player>, Without<FireTicks>)>,
+    contacts: Res<BlockContacts>,
+    mut step: FireStep,
+) {
+    for (mob, mut ticks) in &mut burning {
+        if !ticked(&mob.age) {
+            continue;
+        }
+        let victim = mob.victim();
+        let mut fire = *ticks;
+        step.burn(&victim, &mut fire, mob.shown, victim.fluid.in_lava());
+        let burned_out = !fire.is_burning();
+        let Some(settled) = step.touch(&victim, fire) else {
+            ticks.set_if_neq(fire);
+            continue;
+        };
+        if burned_out && !settled.is_burning() {
+            step.commands.entity(mob.entity).try_remove::<FireTicks>();
+        }
+        ticks.set_if_neq(settled);
+    }
+    for contact in contacts.entries() {
+        let Ok(mob) = others.get(contact.toucher.entity) else {
+            continue;
+        };
+        if let Some(fire) = step.touch(&mob.victim(), FireTicks::default())
+            && fire.is_burning()
+        {
+            step.commands.entity(mob.entity).try_insert(fire);
+        }
+    }
+}
+
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct Burner {
+    entity: Entity,
+    key: &'static EntityUuid,
+    transform: &'static Transform,
+    fluid: &'static FluidContact,
+    mode: &'static PlayerGameMode,
+    health: Option<&'static Health>,
+    attributes: Option<&'static Attributes>,
+    shown: Option<&'static OnFire>,
+    ticks: &'static mut FireTicks,
+}
+
+impl BurnerItem<'_, '_> {
+    fn victim(&self) -> Victim {
+        Victim {
+            target: HitTarget {
+                entity: self.entity,
+                key: *self.key,
+                position: self.transform.translation,
+            },
+            flammability: Flammability {
+                is_player: true,
+                fire_immune: false,
+                invulnerable: Abilities::new(self.mode.0).invulnerable,
+                burning_time: burning_time(self.attributes),
+            },
+            alive: self.health.is_none_or(Health::has_health),
+            fluid: *self.fluid,
+        }
+    }
+}
+
+pub(crate) fn burn_players(mut players: Populated<Burner, With<Player>>, mut step: FireStep) {
+    for mut player in &mut players {
+        let victim = player.victim();
+        let mut fire = *player.ticks;
+        step.burn(&victim, &mut fire, player.shown, victim.fluid.in_lava());
+        player.ticks.set_if_neq(fire);
+    }
+}
+
+pub(crate) fn touch_players(mut players: Populated<Burner, With<Player>>, mut step: FireStep) {
+    for mut player in &mut players {
+        let victim = player.victim();
+        if player.mode.0 == GameMode::Spectator || !victim.alive {
+            continue;
+        }
+        if let Some(fire) = step.touch(&victim, *player.ticks) {
+            player.ticks.set_if_neq(fire);
+        }
+    }
+}
+
+pub(crate) fn clear_fire_at_death(
+    death: On<Add<Dying>>,
+    mut players: Query<(Option<&OnFire>, &mut FireTicks), With<Player>>,
+    mut commands: Commands,
+) {
+    let Ok((shown, mut ticks)) = players.get_mut(death.entity) else {
+        return;
+    };
+    let cleared = FireTicks::new(ticks.ticks().min(0));
+    ticks.set_if_neq(cleared);
+    show(commands.reborrow(), death.entity, shown, cleared);
+}

@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_engine_entity_data.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_engine_tile_delta.workspace = true

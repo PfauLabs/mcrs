@@ -6,8 +6,10 @@ use mcrs_voxel::BlockPos;
 use crate::BlockAction;
 use crate::MovePath;
 use crate::Mover;
+use crate::Side;
 use crate::fluid::surface_height;
 use crate::move_entity::entity_offset_block;
+use crate::travel::FluidTravel;
 use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -28,7 +30,9 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_pose::Dimensions;
@@ -78,6 +82,36 @@ pub fn apply<W: CollisionWorld, B: EntityColliders>(
     }
 }
 
+#[must_use]
+pub fn touch_blocks<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    key: EntityUuid,
+    dimensions: Dimensions,
+    path: MovePath,
+    actions: &mut Vec<BlockAction>,
+) -> FluidContact {
+    let mut mover = Mover::new(key, dimensions, Side::Server { authority: true });
+    mover.fluid = Some(FluidTravel {
+        jump_threshold: 0.0,
+    });
+    let mut body = BodyState {
+        position: path.end,
+        ..BodyState::default()
+    };
+    let context = EffectContext {
+        mover: &mover,
+        stuck_ignore: StuckIgnore::None,
+        powder_snow_needs_inside: false,
+        path,
+        dy: 0.0,
+        flying: false,
+        updates_fall: false,
+        weaving: false,
+    };
+    inside_blocks(view, &context, &mut body, actions);
+    body.fluid
+}
+
 fn inside_blocks<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
@@ -93,13 +127,25 @@ fn inside_blocks<W: CollisionWorld, B: EntityColliders>(
         mover.width,
         mover.height,
         |masks| masks.inside || fluids && masks.fluid,
-        |block| fluids && block.flags.contains(BlockFlags::WATER) || block.acts_inside(),
+        |block| {
+            fluids
+                && block
+                    .flags
+                    .intersects(BlockFlags::FLUID | BlockFlags::WATER)
+                || block.acts_inside()
+        },
         |sweep, block, at, part| {
             if fluids
-                && block.flags.contains(BlockFlags::WATER)
+                && block
+                    .flags
+                    .intersects(BlockFlags::FLUID | BlockFlags::WATER)
                 && fluid_touches(view, sweep, part, &block, at)
             {
-                body.fluid.path_water = true;
+                if block.flags.contains(BlockFlags::WATER) {
+                    body.fluid.path_water = true;
+                } else {
+                    body.fluid.path_lava = true;
+                }
             }
             if !block.acts_inside() {
                 return ControlFlow::Continue(());
@@ -181,8 +227,8 @@ fn fluid_touches<W: CollisionWorld, B: EntityColliders>(
     at: BlockPos,
 ) -> bool {
     let top = DVec3::new(1.0, surface_height(view, cell, at), 1.0);
-    let water = [Aabb::new(DVec3::ZERO, top)];
-    centre_touches(&sweep.from, sweep.delta, part, &water, at)
+    let fluid = [Aabb::new(DVec3::ZERO, top)];
+    centre_touches(&sweep.from, sweep.delta, part, &fluid, at)
 }
 
 #[must_use]

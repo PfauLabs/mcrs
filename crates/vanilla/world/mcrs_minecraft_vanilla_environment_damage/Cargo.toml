@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_environment_damage"
-description = "Vanilla environmental damage in dimension worlds: player air supply and drowning"
+description = "Vanilla environmental damage in dimension worlds: player air supply and drowning, fire and lava"
 version.workspace = true
 edition.workspace = true
 
@@ -11,6 +11,11 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_attribute_key.workspace = true

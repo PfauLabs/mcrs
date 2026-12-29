@@ -84,6 +84,32 @@ impl LastMove {
     }
 }
 
+const LONGEST_PATH: f64 = 10.0;
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct AcceptedPath {
+    ends: Option<[DVec3; 2]>,
+}
+
+impl AcceptedPath {
+    fn extend(&mut self, from: DVec3, to: DVec3) {
+        let start = match self.ends {
+            Some([start, end]) if end == from => start,
+            _ => from,
+        };
+        let sweeps = (to - start).length_squared() <= LONGEST_PATH * LONGEST_PATH;
+        self.ends = Some([if sweeps { start } else { to }, to]);
+    }
+
+    #[must_use]
+    pub fn take_start(&mut self, position: DVec3) -> DVec3 {
+        match self.ends.take() {
+            Some([start, end]) if end == position => start,
+            _ => position,
+        }
+    }
+}
+
 pub struct MovementPlugin;
 
 impl Plugin for MovementPlugin {
@@ -99,6 +125,9 @@ impl Plugin for MovementPlugin {
         app.add_message::<LevelLoadStarts>();
         if let Err(error) = app.try_register_required_components::<Player, OnGround>() {
             tracing::error!("a player does not require its on-ground flag: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, AcceptedPath>() {
+            tracing::error!("a player does not require its accepted path: {error}");
         }
         app.configure_sets(
             FixedPreUpdate,
@@ -277,6 +306,7 @@ type MovingPlayer = (
     &'static mut Transform,
     &'static mut OnGround,
     Option<&'static mut LastMove>,
+    Option<&'static mut AcceptedPath>,
     Option<&'static mut FallDistance>,
     Option<&'static PlayerFlying>,
     Option<&'static mut FluidContact>,
@@ -328,6 +358,7 @@ impl MovingPlayers<'_, '_> {
             mut transform,
             mut on_ground,
             last_move,
+            accepted_path,
             fall_distance,
             flying,
             mut fluid,
@@ -343,6 +374,11 @@ impl MovingPlayers<'_, '_> {
             end: next,
         };
         let delta = path.end - path.start;
+        if let Some(mut accepted_path) = accepted_path
+            && movement.position.is_some()
+        {
+            accepted_path.extend(path.start, path.end);
+        }
         if let Some(contact) = fluid.as_mut()
             && let Some(dimension) = dimension
             && let Some(shape) = shape

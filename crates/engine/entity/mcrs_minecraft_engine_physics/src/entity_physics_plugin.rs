@@ -46,6 +46,10 @@ impl Plugin for EntityPhysicsPlugin {
         app.init_resource::<EntityIdCounter>();
         app.init_resource::<CrowdDamageType>();
         app.add_message::<MobSpawnRequest>();
+        app.configure_sets(
+            FixedUpdate,
+            DamageSet::CollectCrowds.in_set(DamageSet::Collect),
+        );
         app.add_systems(
             FixedUpdate,
             (
@@ -63,7 +67,9 @@ impl Plugin for EntityPhysicsPlugin {
                     .run_if(has_expired)
                     .in_set(MotionPass)
                     .after(MotionEffects),
-                hit_crowds.run_if(has_crowds).in_set(DamageSet::Collect),
+                hit_crowds
+                    .run_if(has_crowds)
+                    .in_set(DamageSet::CollectCrowds),
             ),
         );
     }

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_environment_damage"
-description = "The state of a living entity that its surroundings change and that makes a hit, without Bevy: the air supply"
+description = "The state of a living entity that its surroundings change and that makes a hit, without Bevy: the air supply, the fire ticks"
 version.workspace = true
 edition.workspace = true
 
@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
+libm.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 
 [features]

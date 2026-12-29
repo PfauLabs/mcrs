@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, MobAttributesPlugin
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
 };
-use mcrs_minecraft_environment_damage::Air;
+use mcrs_minecraft_environment_damage::{Air, FireTicks};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::DamageSet;
@@ -63,6 +63,9 @@ impl Plugin for HurtTimerCountPlugin {
     fn build(&self, app: &mut App) {
         if let Err(error) = app.try_register_required_components::<Player, Air>() {
             tracing::error!("a player does not require its air supply: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, FireTicks>() {
+            tracing::error!("a player does not require its fire ticks: {error}");
         }
         app.init_resource::<TimerWork>();
         app.configure_sets(

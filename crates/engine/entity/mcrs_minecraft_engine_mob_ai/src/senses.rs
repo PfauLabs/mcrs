@@ -17,7 +17,9 @@ use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_environment_damage::FireTicks;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::CombatFacts;
@@ -39,6 +41,8 @@ pub(crate) struct Senses {
     dying: Has<Dying>,
     held: Has<MotionHold>,
     hits: Option<&'static HitRecord>,
+    fire: Option<&'static FireTicks>,
+    fire_immune: Option<&'static FireImmune>,
     hurt_by: Option<&'static HurtBy>,
     attack_target: &'static AttackTarget,
     anger: Option<&'static Anger>,
@@ -56,6 +60,7 @@ pub(crate) struct Sensed<'a> {
     pub(crate) in_floatable_water: bool,
     pub(crate) alive: bool,
     pub(crate) held: bool,
+    pub(crate) on_fire: bool,
     pub(crate) hits: Option<&'a HitRecordState>,
     pub(crate) malus: Option<&'a MalusTable>,
 }
@@ -75,6 +80,12 @@ impl SensesItem<'_, '_> {
             alive: !self.dying,
             held: self.held || self.no_ai == Some(&NoAi(true)),
             hits: self.hits.map(HitRecord::state),
+            on_fire: self.fire.is_some_and(|fire| fire.is_burning())
+                && !self
+                    .fire_immune
+                    .copied()
+                    .unwrap_or_else(|| FireImmune::of(*self.kind))
+                    .0,
             malus: self.malus,
         })
     }

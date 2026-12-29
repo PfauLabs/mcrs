@@ -24,7 +24,7 @@ pub use game_mode::{
 };
 pub use level_info::{LevelInfo, LevelState, level_info_packets};
 pub use loaded_client::{LoadedClientPlugin, UnloadedClient};
-pub use movement::{FallDistancePlugin, LastMove, LastMovePlugin, MovementPlugin};
+pub use movement::{AcceptedPath, FallDistancePlugin, LastMove, LastMovePlugin, MovementPlugin};
 pub use network_id::player_network_id;
 pub use own_attributes_set::OwnAttributesSet;
 pub use player_dimensions::{PlayerShape, PlayerShapeItem, player_dimensions, player_scale};

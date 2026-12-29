@@ -17,7 +17,7 @@ use crate::display_values::{
 use crate::interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 use crate::item_frame_values::{Front, ItemRotation};
 use crate::mob_values::{Climbing, LeftHanded, NoAi};
-use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible};
+use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible, OnFire};
 use crate::text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
     TextOpacity, TextShadow,
@@ -35,7 +35,7 @@ pub struct EntityDataPlugin;
 impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.entity_data(EntityType::ALL)
-            .bits::<(Invisible, Glowing)>(index::SHARED_FLAGS)
+            .bits::<(OnFire, Invisible, Glowing)>(index::SHARED_FLAGS)
             .entry::<CustomName>(index::CUSTOM_NAME)
             .entry::<NameVisible>(index::NAME_VISIBLE);
         app.entity_data(&DISPLAYS)

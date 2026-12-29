@@ -18,6 +18,8 @@ use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
 use crate::StirredTiles;
+use crate::block_contacts::collect_block_contacts;
+use crate::block_contacts::contacts_pending;
 use crate::motion_collection::MoverQueues;
 use crate::motion_collection::clear_movers;
 use crate::motion_collection::collect_movers;
@@ -61,6 +63,9 @@ impl Plugin for MotionPassPlugin {
                     .in_set(MotionPass)
                     .after(MotionSteps)
                     .before(MotionEffects),
+                collect_block_contacts
+                    .run_if(contacts_pending)
+                    .in_set(MotionEffects),
                 collect_step_effects
                     .run_if(step_effects_pending)
                     .in_set(MotionEffects),

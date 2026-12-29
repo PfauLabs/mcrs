@@ -4,6 +4,7 @@ pub struct FluidContact {
     pub water_height: f64,
     pub lava_height: f64,
     pub path_water: bool,
+    pub path_lava: bool,
 }
 
 impl FluidContact {
@@ -33,6 +34,7 @@ impl FluidContact {
         self.water_height.to_bits() == other.water_height.to_bits()
             && self.lava_height.to_bits() == other.lava_height.to_bits()
             && self.path_water == other.path_water
+            && self.path_lava == other.path_lava
     }
 }
 

@@ -77,6 +77,7 @@ mod mob {
     pub(crate) mod pig_watch;
 }
 mod player {
+    mod burning;
     mod death_drops;
     mod death_messages;
     mod drowning;
