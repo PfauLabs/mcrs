@@ -24,6 +24,7 @@ use mcrs_minecraft_item_tooltip::item_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_registries::{Entries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
@@ -31,7 +32,6 @@ use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_voxel::BlockPos;
-use serde::de::DeserializeOwned;
 use std::collections::HashSet;
 use std::num::NonZeroI64;
 use uuid::Uuid;
@@ -194,27 +194,12 @@ fn summon_entity(
         .and_then(Registries::entries::<LootTable>);
     let (summon, uuid) =
         read_summon(entity_type, nbt, spawns.table.as_deref(), loot_tables).ok_or_else(failed)?;
-    if order.tick != births.tick() {
-        *order = SummonOrder {
-            tick: births.tick(),
-            ..SummonOrder::default()
-        };
-    }
-    if let Some(uuid) = uuid
-        && taken(&mut order, &context, uuid)
-    {
-        return Err(CommandFailure::translate(
-            "commands.summon.failed.uuid",
-            vec![],
-        ));
-    }
     let birth = BirthSource::Command {
         spawn: BlockPos::from(position),
         source: BlockPos::from(source.position),
     };
-    let sequence = order.sequences.next(births.tick(), &birth);
-    let uuid = uuid.unwrap_or_else(|| births.born(&birth, sequence).as_u128());
-    order.uuids.insert(uuid);
+    let uuid = claim_uuid(&mut order, &context, &births, &birth, uuid)
+        .ok_or_else(|| CommandFailure::translate("commands.summon.failed.uuid", vec![]))?;
     let custom_name = match &summon {
         Summon::Mob { extras, .. } => extras
             .custom_name
@@ -257,12 +242,32 @@ fn summon_entity(
     Ok(1)
 }
 
-fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool {
-    if context.lookup().is_uuid_taken(uuid) {
-        order.uuids.remove(&uuid);
-        return true;
+fn claim_uuid(
+    order: &mut SummonOrder,
+    context: &VanillaContext,
+    births: &EntityBirths,
+    birth: &BirthSource,
+    asked: Option<u128>,
+) -> Option<u128> {
+    if order.tick != births.tick() {
+        *order = SummonOrder {
+            tick: births.tick(),
+            ..SummonOrder::default()
+        };
     }
-    order.uuids.contains(&uuid)
+    if let Some(uuid) = asked {
+        if context.lookup().is_uuid_taken(uuid) {
+            order.uuids.remove(&uuid);
+            return None;
+        }
+        if order.uuids.contains(&uuid) {
+            return None;
+        }
+    }
+    let sequence = order.sequences.next(births.tick(), birth);
+    let uuid = asked.unwrap_or_else(|| births.born(birth, sequence).as_u128());
+    order.uuids.insert(uuid);
+    Some(uuid)
 }
 
 #[derive(Default)]
@@ -279,14 +284,9 @@ fn read_keys(
     let extras = &mut summoned.extras;
     for (key, tag) in compound {
         match (key.as_str(), tag) {
-            ("UUID", NbtTag::IntArray(words)) => {
-                if let [a, b, c, d] = words[..] {
-                    let word = |value: i32| u128::from(value.cast_unsigned());
-                    summoned.uuid = Some(word(a) << 96 | word(b) << 64 | word(c) << 32 | word(d));
-                }
-            }
-            ("NoAI", tag) => load(tag, &mut extras.no_ai),
-            ("OnGround", tag) => load(tag, &mut extras.on_ground),
+            ("UUID", NbtTag::IntArray(words)) => summoned.uuid = uuid_of(&words),
+            ("NoAI", tag) => load(&tag, &mut extras.no_ai, |number| number.to_i8() != 0),
+            ("OnGround", tag) => load(&tag, &mut extras.on_ground, |number| number.to_i8() != 0),
             ("CustomName", tag) => extras.custom_name = from_tag(tag).ok(),
             ("Tags", NbtTag::List(tags)) => {
                 extras.tags = tags
@@ -305,7 +305,7 @@ fn read_keys(
                 extras.death_loot.table = DeathTable::Table(table);
             }
             ("DeathLootTableSeed", seed) => {
-                extras.death_loot.seed = NonZeroI64::new(from_tag(seed).ok()?);
+                extras.death_loot.seed = NonZeroI64::new(Number::of(&seed)?.to_i64());
             }
             ("Tags" | "UUID" | "PersistenceRequired", _) => {}
             _ => return None,
@@ -314,9 +314,9 @@ fn read_keys(
     Some(summoned)
 }
 
-fn load<T: DeserializeOwned>(tag: NbtTag, value: &mut T) {
-    if let Ok(loaded) = from_tag(tag) {
-        *value = loaded;
+fn load<T>(tag: &NbtTag, value: &mut T, convert: impl Fn(Number) -> T) {
+    if let Some(number) = Number::of(tag) {
+        *value = convert(number);
     }
 }
 
@@ -348,9 +348,9 @@ fn read_item_keys(compound: NbtCompound, table: &ItemTable) -> Option<SummonedIt
             ("Item", NbtTag::Compound(saved)) => {
                 stack = Some(ItemStack::normalize(read_saved(&saved, table).ok()?, table));
             }
-            ("Age", tag) => load(tag, &mut values.age),
-            ("PickupDelay", tag) => load(tag, &mut values.pickup_delay),
-            ("Health", tag) => load(tag, &mut values.health),
+            ("Age", tag) => load(&tag, &mut values.age, Number::to_i16),
+            ("PickupDelay", tag) => load(&tag, &mut values.pickup_delay, Number::to_i16),
+            ("Health", tag) => load(&tag, &mut values.health, Number::to_i16),
             ("Owner", NbtTag::IntArray(words)) => owner = uuid_of(&words),
             ("Thrower", NbtTag::IntArray(words)) => thrower = uuid_of(&words),
             ("UUID", NbtTag::IntArray(words)) => uuid = uuid_of(&words),

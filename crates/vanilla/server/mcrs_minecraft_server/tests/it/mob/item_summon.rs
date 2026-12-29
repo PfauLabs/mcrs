@@ -74,6 +74,40 @@ fn summoned_items_need_a_stack_match_selectors_and_fall() {
     a_summoned_item_without_its_stack_or_with_an_unknown_key_fails(&mut server, operator);
     an_entity_selector_finds_a_summoned_item_and_kill_removes_it(&mut server, operator);
     ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(&mut server, operator);
+    trk_sum_003_item_numbers_convert_to_shorts(&mut server, operator);
+}
+
+fn trk_sum_003_item_numbers_convert_to_shorts(server: &mut PlayServer, operator: Entity) {
+    let value = |age, pickup_delay, health| ItemEntity {
+        age,
+        pickup_delay,
+        health,
+    };
+    let rows = [
+        (
+            "Age:40000,PickupDelay:40000,Health:2.7d",
+            value(-25534, -25536, 2),
+        ),
+        (
+            "Age:2.7d,PickupDelay:40000.0d,Health:40000.0f",
+            value(4, 32767, 32767),
+        ),
+        (r#"Age:-2.7d,PickupDelay:"7",Health:"7""#, value(-1, 0, 5)),
+    ];
+    for (nbt, expected) in rows {
+        run(server, operator, "kill @e[type=minecraft:item]");
+        let line = format!(
+            r#"summon minecraft:item 4 70 4 {{Item:{{id:"minecraft:stone",count:1}},{nbt}}}"#
+        );
+        assert_eq!(
+            run(server, operator, &line),
+            "commands.summon.success",
+            "{nbt}"
+        );
+        let world = server.world();
+        let values: Vec<ItemEntity> = world.query::<&ItemEntity>().iter(world).copied().collect();
+        assert_eq!(values, [expected], "{nbt}");
+    }
 }
 
 #[test]

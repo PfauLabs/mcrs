@@ -13080,7 +13080,6 @@ dependencies = [
  "mcrs_minecraft_vanilla_command_set",
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_voxel",
- "serde",
  "tracing",
  "uuid",
 ]
