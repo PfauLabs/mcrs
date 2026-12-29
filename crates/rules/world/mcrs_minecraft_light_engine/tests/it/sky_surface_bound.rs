@@ -217,13 +217,19 @@ fn an_unloaded_column_drops_its_surface() {
         column: ColumnPos::new(0, 0),
         surface,
     }]);
-    assert!(kept.upgrade().is_some());
+    assert!(
+        kept.upgrade().is_some(),
+        "a loaded column keeps its surface"
+    );
 
     world.update_now((0..SECTIONS_Y).map(|y| Edit::UnloadSection {
         pos: SectionPos::new(0, y, 0),
     }));
 
-    assert!(kept.upgrade().is_none());
+    assert!(
+        kept.upgrade().is_none(),
+        "the unload of the last section drops the surface"
+    );
 }
 
 #[test]
@@ -242,5 +248,8 @@ fn a_surface_that_comes_after_its_column_left_is_not_kept() {
         surface,
     }]);
 
-    assert!(kept.upgrade().is_none());
+    assert!(
+        kept.upgrade().is_none(),
+        "a column without sections takes no surface"
+    );
 }
