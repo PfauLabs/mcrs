@@ -6,8 +6,8 @@ use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_pathfind::MalusTable;
 
 use crate::FarmAnimalGoals;
+use crate::farm_animal_goals::AFLOAT_PATH_FLAGS;
 use crate::farm_animal_goals::LAND_ANIMAL;
-use crate::farm_animal_goals::afloat_path_flags;
 use crate::farm_animal_goals::land_animal_path_costs;
 
 pub struct PigPlugin;
@@ -19,7 +19,7 @@ impl Plugin for PigPlugin {
                 || FarmAnimalGoals::new(1.25),
                 land_animal_path_costs,
             )
-            .with_path_flags(afloat_path_flags()),
+            .with_path_flags(AFLOAT_PATH_FLAGS),
         );
     }
 }
@@ -33,7 +33,7 @@ impl Plugin for CowPlugin {
                 || FarmAnimalGoals::new(2.0),
                 land_animal_path_costs,
             )
-            .with_path_flags(afloat_path_flags()),
+            .with_path_flags(AFLOAT_PATH_FLAGS),
         );
     }
 }
@@ -47,7 +47,7 @@ impl Plugin for SheepPlugin {
                 || FarmAnimalGoals::new(1.25),
                 land_animal_path_costs,
             )
-            .with_path_flags(afloat_path_flags()),
+            .with_path_flags(AFLOAT_PATH_FLAGS),
         );
     }
 }
@@ -61,7 +61,7 @@ impl Plugin for ChickenPlugin {
                 || FarmAnimalGoals::new(1.4),
                 || MalusTable::new(LAND_ANIMAL.into_iter().chain([(PathType::Water, 0.0)])),
             )
-            .with_path_flags(afloat_path_flags()),
+            .with_path_flags(AFLOAT_PATH_FLAGS),
         );
     }
 }

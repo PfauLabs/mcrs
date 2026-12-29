@@ -40,9 +40,8 @@ pub(crate) fn land_animal_path_costs() -> MalusTable {
     MalusTable::new(LAND_ANIMAL)
 }
 
-pub(crate) const fn afloat_path_flags() -> PathFlags {
-    PathFlags::PASS_DOORS.union(PathFlags::WATER_SURFACE)
-}
+pub(crate) const AFLOAT_PATH_FLAGS: PathFlags =
+    PathFlags::PASS_DOORS.union(PathFlags::WATER_SURFACE);
 
 const FARM_ANIMAL_GOALS: [KeyedGoal; 5] = [
     float_goal(0),

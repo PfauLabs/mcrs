@@ -1,5 +1,5 @@
-use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
+use crate::ai_tags::AiPanicCauses;
 use crate::senses::Sensed;
 use crate::target_outbox::plugin_release;
 use bevy_ecs::change_detection::Mut;
@@ -66,7 +66,6 @@ impl AiMemory {
         let marks = [
             (sensed.alive, MobFlags::ALIVE),
             (sensed.on_ground, MobFlags::ON_GROUND),
-            (sensed.fluid.in_water(), MobFlags::IN_WATER),
             (sensed.in_floatable_water, MobFlags::IN_FLOATABLE_WATER),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
         ];

@@ -2,13 +2,13 @@ use crate::MobAiState;
 use crate::ai_candidates::AiCandidates;
 use crate::ai_memory::AiMemory;
 use crate::ai_memory::AiStep;
-use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::ai_players::Players;
+use crate::ai_tags::AiFloatableFluid;
+use crate::ai_tags::AiPanicCauses;
 use crate::alert_mobs::TargetAlert;
 use crate::anger_mobs::UniversalAngerSpread;
 use crate::block_goal_world::BlockGoalWorld;
-use crate::senses::AiFloatableFluids;
 use crate::senses::Senses;
 use crate::target_outbox::OrderedRequest;
 use crate::target_outbox::TargetOutbox;
@@ -64,7 +64,7 @@ pub(crate) struct Thinker<A: Send + Sync + 'static> {
 pub(crate) struct Targeting<'w, 's> {
     candidates: AiCandidates<'w, 's>,
     difficulty: Res<'w, WorldDifficulty>,
-    floatable: Res<'w, AiFloatableFluids>,
+    floatable: Res<'w, AiFloatableFluid>,
     buffers: Local<'s, Parallel<(TargetOutbox, AiScratch)>>,
     requests: Local<'s, Vec<OrderedRequest>>,
     commands: Commands<'w, 's>,
@@ -75,7 +75,7 @@ pub(crate) struct Targeting<'w, 's> {
 struct ThinkPass<'a, A: 'static> {
     candidates: &'a AiCandidates<'a, 'a>,
     difficulty: Difficulty,
-    floatable: AiFloatableFluids,
+    floatable: AiFloatableFluid,
     universal_anger: bool,
     tick: u64,
     seed: WorldSeed,

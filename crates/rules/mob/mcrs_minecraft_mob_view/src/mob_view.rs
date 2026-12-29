@@ -30,7 +30,6 @@ impl MobFlags {
     pub const NONE: Self = Self(0);
     pub const ALIVE: Self = Self(1);
     pub const ON_GROUND: Self = Self(1 << 1);
-    pub const IN_WATER: Self = Self(1 << 2);
     pub const ON_FIRE: Self = Self(1 << 3);
     pub const CONTROLLED: Self = Self(1 << 4);
     pub const IN_FLOATABLE_WATER: Self = Self(1 << 5);

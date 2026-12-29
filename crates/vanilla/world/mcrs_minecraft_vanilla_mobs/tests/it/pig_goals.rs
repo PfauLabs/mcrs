@@ -40,12 +40,11 @@ fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
         key: EntityUuid::from_u128(key << 64 | key),
         position,
         eye_height: 1.0,
-        flags: if in_water {
-            flags.union(MobFlags::IN_WATER)
-        } else {
-            flags
+        flags,
+        fluid: FluidContact {
+            water_height: if in_water { 1.0 } else { 0.0 },
+            ..FluidContact::default()
         },
-        fluid: FluidContact::default(),
         idle_time: 0,
         damage: None,
         disabled: ControlFlags::NONE,

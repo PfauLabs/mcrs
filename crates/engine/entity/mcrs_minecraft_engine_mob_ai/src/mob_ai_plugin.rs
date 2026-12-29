@@ -43,7 +43,9 @@ use std::marker::PhantomData;
 use crate::MobAiState;
 use crate::ai_memory::end_orders;
 use crate::ai_memory::forget_orders;
-use crate::ai_panic_causes::AiPanicCauses;
+use crate::ai_tags::AiFloatableFluid;
+use crate::ai_tags::AiPanicCauses;
+use crate::ai_tags::set_floatable_fluid;
 use crate::alert_mobs::TargetAlert;
 use crate::alert_mobs::alert_mobs;
 use crate::anger_mobs::UniversalAngerSpread;
@@ -52,8 +54,6 @@ use crate::anger_mobs::spread_universal_anger;
 use crate::anger_mobs::update_anger;
 use crate::mind_commands::MindCommandsExt;
 use crate::mind_commands::RunsMind;
-use crate::senses::AiFloatableFluids;
-use crate::senses::set_floatable_fluids;
 use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
@@ -200,10 +200,10 @@ where
         app.insert_resource(RunsMind::<A>(PhantomData));
         app.init_resource::<AiPanicCauses<A>>();
         if slot == 0 {
-            app.init_resource::<AiFloatableFluids>();
+            app.init_resource::<AiFloatableFluid>();
             app.add_systems(
                 FixedUpdate,
-                set_floatable_fluids
+                set_floatable_fluid
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
                     .after(TickSet::ClientInput)
                     .before(MobSet::Think),

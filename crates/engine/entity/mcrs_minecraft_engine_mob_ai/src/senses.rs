@@ -1,13 +1,8 @@
-use bevy_ecs::change_detection::DetectChangesMut;
+use crate::ai_tags::AiFloatableFluid;
 use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::Res;
-use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_block_key::fluid_tag_keys::ENTITY_FLOATABLE;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_damage::HitRecordState;
@@ -30,23 +25,6 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_pathfind::MalusTable;
-use mcrs_minecraft_registries::CurrentRegistries;
-
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct AiFloatableFluids {
-    pub(crate) water: bool,
-}
-
-pub(crate) fn set_floatable_fluids(
-    registries: Res<CurrentRegistries>,
-    mut floatable: ResMut<AiFloatableFluids>,
-) {
-    let water = registries.tags::<Fluid>().is_some_and(|tags| {
-        tags.id(ENTITY_FLOATABLE)
-            .is_some_and(|tag| tags.contains(tag, Fluid::Water.id()))
-    });
-    floatable.set_if_neq(AiFloatableFluids { water });
-}
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
@@ -83,7 +61,7 @@ pub(crate) struct Sensed<'a> {
 }
 
 impl SensesItem<'_, '_> {
-    pub(crate) fn sensed(&self, floatable: AiFloatableFluids) -> Option<Sensed<'_>> {
+    pub(crate) fn sensed(&self, floatable: AiFloatableFluid) -> Option<Sensed<'_>> {
         let size = entity_dimensions(*self.kind, self.attributes)?;
         Some(Sensed {
             key: *self.key,
