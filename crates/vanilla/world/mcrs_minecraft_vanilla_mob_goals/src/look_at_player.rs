@@ -1,11 +1,9 @@
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_mob_ai::CandidateState;
-use mcrs_minecraft_mob_ai::FULLY_VISIBLE;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
-use mcrs_minecraft_mob_ai::visible_reach;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
@@ -88,13 +86,8 @@ fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     let view = turn.view;
     let eye = view.eye();
     let mut best: Option<(f64, PlayerRow)> = None;
-    let farthest = visible_reach(range, FULLY_VISIBLE);
-    for row in turn.players.qualified_near(view.position, farthest) {
+    for row in turn.players.visible_near(view.position, range) {
         if row.vehicle == Some(view.key) {
-            continue;
-        }
-        let reach = visible_reach(range, row.visibility);
-        if row.position.distance_squared(view.position) > reach * reach {
             continue;
         }
         let distance = row.position.distance_squared(eye);
