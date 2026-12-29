@@ -1117,8 +1117,13 @@ a climbable block, the travel step changes:
    `max(v.y, -0.15F)`.
 2. Set `v.y` to 0 when `v.y < 0`, the entity is a player and its shift key state is on. This step
    does not apply when the block is `scaffolding`.
-3. After the move, set `v.y` to 0.2 when the horizontal collision flag is true. Also set `v.y` to
-   0.2 when the entity has the jump input. This step occurs before gravity and drag.
+3. After the move, test the conditions above again at the new position. When the entity is on a
+   climbable block there, set `v.y` to 0.2 if the horizontal collision flag is true. Also set it
+   to 0.2 if the entity has the jump input. This step occurs before gravity and drag.
+
+Example: a ladder is only in the cell at `y` = 0. A mob has its feet at `y` = 0.9, `v.y` = 0.1176
+and the jump input. The move ends at `y` = 1.0176, above the ladder. Step 3 does not apply. Gravity
+and drag give `v.y` = 0.036848.
 
 On a climbable block, the fall distance changes to 0 before the move.
 
@@ -3009,7 +3014,7 @@ The result is the velocity before the zero cutoff of the next tick.
 1. For each horizontal axis `A`, let `u_A = 0` when the axis is clipped, else `u_A = Δ_A`.
 2. Multiply `u_x` and `u_z` by the speed factor at the end position (PHY-GRV-012).
 3. Let `u_y = 0` when the vertical collision flag is true, else `u_y = Δ_y`. If the climb rule of
-   PHY-GRV-019 step 3 applies, let `u_y = 0.2`.
+   PHY-GRV-019 step 3 applies at the end position, let `u_y = 0.2`.
 4. Without the flight state: with `levitation`, `y = u_y + (0.05 × (a + 1) - u_y) × 0.2`. Else
    `y = u_y - g`, with the effective gravity `g` for `v.y = u_y` (PHY-GRV-002). Here `u_y` is
    the value before the climb rule of step 3.

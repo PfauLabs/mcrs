@@ -96,8 +96,9 @@ pub fn travel<W: CollisionWorld, B: EntityColliders>(
         body.fall_distance = 0.0;
     }
     let (outcome, gravity) = move_own(view, input, body, scratch);
-    if (climb.is_some() || input.climbs_powder_snow)
-        && (body.flags.horizontal_collision || input.jump)
+    if (body.flags.horizontal_collision || input.jump)
+        && (input.climbs_powder_snow
+            || self::climb(view, input.climb_rule, input.wall_contact, body.position).is_some())
     {
         body.velocity.y = CLIMB_UP;
     }
@@ -157,10 +158,11 @@ fn travel_in_fluid<W: CollisionWorld, B: EntityColliders>(
         }
     };
     accelerate(body, input.input, acceleration, input.yaw);
-    let climbs =
-        in_water && climb(view, input.climb_rule, input.wall_contact, body.position).is_some();
     let (outcome, gravity) = move_own(view, input, body, scratch);
-    if climbs && body.flags.horizontal_collision {
+    if in_water
+        && body.flags.horizontal_collision
+        && climb(view, input.climb_rule, input.wall_contact, body.position).is_some()
+    {
         body.velocity.y = CLIMB_UP;
     }
     let deep_in_lava = !in_water && start.fluid.lava_height > fluid.jump_threshold;

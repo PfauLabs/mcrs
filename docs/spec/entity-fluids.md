@@ -279,7 +279,8 @@ medium.
      `a + (s − a) · q`. Here `s` is the speed that the attribute `movement_speed` gives.
   3. With the effect `dolphins_grace`, `k` is `0.96F`.
   4. Accelerate by the input vector with `a`. Then move by `v`.
-  5. When the entity has a horizontal collision on a climbable block, set `v.y` to 0.2.
+  5. When the entity has a horizontal collision and is on a climbable block at the new position,
+     set `v.y` to 0.2. The jump input does not count.
   6. Multiply `v.x` and `v.z` by `k`, and `v.y` by `0.8F`.
   7. Sink (FLD-PHY-004). Then climb out (FLD-PHY-005).
 

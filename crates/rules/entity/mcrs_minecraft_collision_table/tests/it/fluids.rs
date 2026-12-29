@@ -276,22 +276,29 @@ fn fld_bbl_001_a_bubble_column_moves_a_mob_up_or_down() {
 }
 
 #[test]
-fn fld_phy_005_and_006_a_jump_climbs_out_only_when_the_place_above_is_free() {
-    let world = world(&[
+fn fld_phy_005_and_006_and_grv_019_a_jump_climbs_only_when_the_place_above_allows_it() {
+    let bank: &[Fill<'_>] = &[
         ([-2, 0, -2], [0, 0, 2], "water"),
         ([1, 0, -2], [1, 0, 2], "stone"),
-    ]);
+    ];
+    let ladder: &[Fill<'_>] = &[([0, 0, 0], [0, 0, 0], "ladder[facing=north]")];
     let jump = Steering {
         jump: true,
         ..Steering::default()
     };
-    for (height, y) in [(0.5, 0.3), (0.0, 0.027)] {
-        let start = body(MIDDLE + DVec3::Y * height, DVec3::new(0.2, 0.0, 0.0));
+    let cases = [
+        (bank, 0.5, [0.2, 0.0], 0.3),
+        (bank, 0.0, [0.2, 0.0], 0.027),
+        (ladder, 0.9, [0.0, 0.1176], 0.036848),
+    ];
+    for (fills, height, [x, velocity_y], y) in cases {
+        let world = world(fills);
+        let start = body(MIDDLE + DVec3::Y * height, DVec3::new(x, velocity_y, 0.0));
         let (end, _) = tick(&world, EntityType::Pig, start, jump);
         assert_near(
             end.velocity,
             DVec3::new(0.0, y, 0.0),
-            &format!("a pig {height} above the bottom"),
+            &format!("a pig {height} above the bottom of {fills:?}"),
         );
     }
 }
