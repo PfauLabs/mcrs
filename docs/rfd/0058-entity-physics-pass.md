@@ -709,8 +709,8 @@ A planned feature follows these rules:
 
 - A feature never takes mutable access to an owned component. A missing request kind comes to the
   owner crate with the feature.
-- `Air` is an owned component of the damage plugin. Each `Player` has it, and a health request
-  resets it. A mob gets it together with its air step and the maximum of its type (ENV-AIR-001). The air step pushes the drowning hit.
+- `Air` is a component that `HurtTimerCountPlugin` of the health crate gives to each `Player`. The
+  respawn of a player resets it. A mob gets it together with its air step and the maximum of its type (ENV-AIR-001). The air step pushes the drowning hit.
 - A hit of the base entity tick of a player is written in `DamageSet::PlayerCollect` and applies in
   `DamageSet::PlayerApply`.
 - A hit of the base entity tick of an entity that is not a player gets one more run of the apply of

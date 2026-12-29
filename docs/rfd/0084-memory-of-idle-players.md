@@ -80,8 +80,9 @@ Such a component uses sparse storage. Examples are `PreGame`, `Latency`, `Replic
 its spawn to its end.
 
 A component that a server can remove before the player leaves also uses sparse storage. `GameProfile`
-is an example. `PlayerFileState` holds only the values that the server reads or changes. The
-other values that were in `PlayerFileState` are in `CarriedFileState`. A player has this component only when one of
+is an example. `PlayerFood`, `FireTicks`, `FrozenTicks` and `PortalCooldown` hold the values of the
+player file that the server reads or changes. The other values of the file that no component owns
+are in `CarriedFileState`. A player has this component only when one of
 these values differs from the default.
 
 ### 4. The body grid exists only while living bodies move

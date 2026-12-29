@@ -94,7 +94,7 @@ Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Dam
 
 ## Read health and defence
 
-`PlayerDeathPlugin`, installed by `VanillaEntityAttributesPlugin`, gives players the same `Health`, `HurtTimers` and `HitRecord` components as mobs. `Health` holds current health and absorption, and `HurtTimers` holds the hurt and cooldown counters. `HitRecord` holds the last hit and its game time as a `u64`. A dying entity also has `Dying`, with the death counter. The persisted registry saves the health state. Food remains in `PlayerFileState` until hunger has its own owner.[^pr1082]
+`PlayerDeathPlugin`, installed by `VanillaEntityAttributesPlugin`, gives players the same `Health`, `HurtTimers` and `HitRecord` components as mobs. `Health` holds current health and absorption, and `HurtTimers` holds the hurt and cooldown counters. `HitRecord` holds the last hit and its game time as a `u64`. A dying entity also has `Dying`, with the death counter. The persisted registry saves the health state. Food is the component `PlayerFood`, which the same registry saves; no system lowers the food level yet.[^pr1082]
 
 Maximum health has one function: `max_health` of `mcrs_minecraft_damage`, over the attribute instances. `player_max_health` of `mcrs_minecraft_engine_health` gives the value for a player. It uses the base of the player type when the player has no `Attributes`, because only `MobAttributesPlugin` inserts them. When an attribute change lowers maximum health, `clamp_health` lowers health to it in `HealthSet::Clamp`, before the health packet.
 

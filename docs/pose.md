@@ -44,7 +44,7 @@ They must not take the physics kernel or the entity registries for that.
 1. Ingest: `player_input` sets `ShiftKey` and bit 1 of the shared flags at once (POSE-SRV-002).
 2. Movement.
 3. `PoseSystems::Select`: the vanilla system calls `select_pose` for every player each tick
-   (PHY-BOX-006). It writes `Pose` with `set_if_neq`. User systems run after it.
+   (PHY-BOX-006). It inserts `Pose` when the pose is different. User systems run after it.
 4. `PublishPlayerEntries`: an observer queues each source component that a system replaces.
    `publish_player_data` reads the queue and publishes the changed entity data entries of the player
    for the viewers. It sends the changed entries to the player, but never the pose (POSE-NET-003,

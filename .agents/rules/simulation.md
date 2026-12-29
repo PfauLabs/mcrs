@@ -82,8 +82,8 @@ detection set to error.
 - **The plugin that owns an index fills it.** `DimensionPlugin` links each entity with a
   `Transform` to its section and owns `LargestEntity`. A consumer of an index does not add or
   initialize it.
-- **`PlayerFileState` is the save.** Before you read a field as live state, find the system that
-  updates it each tick.
+- **`PlayerFood`, `FireTicks`, `FrozenTicks`, `PortalCooldown` and `CarriedFileState` are the
+  save.** Before you read one of them as live state, find the system that updates it each tick.
 - **A hit that depends on another hit uses `PendingHits::push_follow_up`.** Do not add an apply
   point.
 

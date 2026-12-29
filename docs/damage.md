@@ -15,7 +15,7 @@ migration.
 | `HurtTimers` on a living entity | authoritative truth: `last_damage`, `damage_cooldown`, `hurt_time` | the health crate: `HealthWriter`, `apply_health_requests`, `spawn_health`, the three count systems of `HurtTimerCountPlugin` |
 | `Dying` on a living entity in the dying state | authoritative truth: `death_time` and a `DyingCause` (`Death` or `NoHealth`) | the health crate: it inserts and removes the component with the health; the count systems advance `death_time` |
 | `HitRecord` on a living entity | authoritative truth: the last accepted hit and the strike count | the health crate: `HealthWriter`, `apply_health_requests`, `spawn_health` |
-| `Air` on a player | authoritative truth: the air supply in ticks. An entity that is not a player has no air step yet, so it has no `Air` | the health crate: `HurtTimerCountPlugin` gives it to each `Player`; the air step of a feature calls `Air::breathe`; the client writes the value of the server through `HealthRequest::set_air` |
+| `Air` on a player | authoritative truth: the air supply in ticks. An entity that is not a player has no air step yet, so it has no `Air` | no single owner: `HurtTimerCountPlugin` of the health crate gives it to each `Player`; the air step of a feature, the respawn of a player and the load of a player replace it with an insert; on the client, the entity data of the own player and its spawn replace it |
 | maximum health | derived from the attribute `max_health` on each read | none |
 | "has health", "is dying", "died" | derived: `Health::has_health`, `Has<Dying>`, `Dying::died` | none |
 | `Defence` of a hit | derived at each hit: armor and toughness from the attributes of the target; no stored component | none: the `SystemParam` `Defences` builds it when `hurt` asks for it; cost: one read of the attributes for each hit that passes the gate |
@@ -28,8 +28,9 @@ migration.
 
 A player and a mob carry the same four components, and a player also has `Air`. No second model of a living entity exists.
 The crate `mcrs_minecraft_engine_health` is the one owner of these components. Each other crate
-reads them, and changes them only through a hit, a `HealthRequest` or `HealthWriter`. `Air` has
-one exception: the air step of a feature changes it through `Air::breathe`, the only method that changes it. `Living` in
+reads them, and changes them only through a hit, a `HealthRequest` or `HealthWriter`. `Air` is
+the exception: it is an immutable component, and another crate replaces it with an insert. The air
+step of a feature copies the value, changes the copy with `Air::breathe` and inserts it. `Living` in
 `mcrs_minecraft_motion_state` has no health fields. The motion step reads the dying state from
 `Has<Dying>`.
 
@@ -37,7 +38,9 @@ one exception: the air step of a feature changes it through `Air::breathe`, the 
   `Dying` with the cause `NoHealth` when the health is 0 or less, and removes `Dying` when the health is more
   than 0. The hook covers each insert and each replace of `Health`. A write in place gives no
   hook: `HealthWriter`, the apply of the health requests and `clamp_health` insert `Dying`
-  with the cause `Death`, or remove it, after the write.
+  with the cause `Death`, or remove it, after the write. They compare the health before the write
+  with the health after it. They do not read `Dying`, because its insert or its removal can still
+  wait in the commands of the same system.
 - `HealthPlugin` works without the hit pipeline: health requests, the clamp, the start health, the
   timers, the dying state and the synced values. It adds `MobAttributesPlugin` and
   `HurtTimerCountPlugin` when the app does not have them. `DamagePlugin` adds `HealthPlugin` when
@@ -60,15 +63,14 @@ one exception: the air step of a feature changes it through `Air::breathe`, the 
   An entity spawned with a health of 0 is in the dying state, but it did not die. The pose
   `dying` follows `died` (DMG-DTH-006).
 - A `HealthRequest` holds one `HealthWrite`. The writes are these:
-  - `Reset` sets the maximum health, clears the timers and `HitRecord`, and fills `Air`. A
-    respawn on the server sends it.
+  - `Reset` sets the maximum health, and clears the timers and `HitRecord`. A respawn on
+    the server sends it. It does not change `Air`: the system that sends it inserts a full `Air`.
   - `Set` sets the health and keeps the timers.
   - `Received` sets the health, and sets the damage cooldown when the health changes. A lower
     health sets the hurt cooldown, and a higher health sets the heal cooldown.
   - `SetAbsorption` sets the absorption.
-  - `SetAir` sets the air supply of a player.
   - `SetDamageCooldown` sets the damage cooldown. A damage event packet sets the hurt cooldown.
-- `HealthRequest::reset`, `set`, `received`, `set_absorption`, `set_air`, `set_damage_cooldown` and
+- `HealthRequest::reset`, `set`, `received`, `set_absorption`, `set_damage_cooldown` and
   `damage_event` make the requests. A request holds no order tag. `apply_health_requests` sorts
   the requests by target with a stable sort, so the requests of one target keep their order of
   arrival. It applies the writes of one target in that order and writes one result for each
