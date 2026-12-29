@@ -3,6 +3,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_damage::{DamageSet, Died};
 use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_vanilla_item_launch::PlayerDropSet;
 
 use crate::drop_mob_loot::drop_mob_loot;
 
@@ -16,7 +17,8 @@ impl Plugin for MobLootPlugin {
             FixedUpdate,
             drop_mob_loot
                 .run_if(on_message::<Died>)
-                .in_set(DamageSet::Report),
+                .in_set(DamageSet::Report)
+                .before(PlayerDropSet),
         );
     }
 }
