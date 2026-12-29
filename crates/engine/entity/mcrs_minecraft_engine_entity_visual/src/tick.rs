@@ -101,7 +101,10 @@ impl<A: TickingArea> Step<'_, A> {
             return;
         };
         let is_player = *item.kind == EntityType::Player;
-        let ticks = self.ticking.runs() || is_player || self.riders.carry_a_player(id, scan);
+        let ticks = self.ticking.runs()
+            || is_player
+            || matches!(carrier, Carrier::Seat(..))
+            || self.riders.carry_a_player(id, scan);
         item.run.set_if_neq(if ticks {
             TickRun::Ticks
         } else {

@@ -143,21 +143,23 @@ fn a_frozen_world_ticks_only_its_steps() {
 }
 
 #[test]
-fn a_frozen_world_ticks_the_players_and_the_vehicles_they_ride() {
+fn a_frozen_world_ticks_the_players_the_vehicles_they_ride_and_each_passenger_of_them() {
     const PLAYER: i32 = 6;
     const HORSE: i32 = 7;
     const BOAT: i32 = 8;
+    const BESIDE: i32 = 9;
     let mut client = pig_at(0.0);
     for (id, kind) in [
         (PLAYER, EntityType::Player),
         (HORSE, EntityType::Horse),
         (BOAT, EntityType::Pig),
+        (BESIDE, EntityType::Pig),
     ] {
         client.receive(add_entity(id, kind, DVec3::new(0.5, 64.0, 4.0), 0.0, 0.0));
     }
     client.receive(ClientboundSetPassengers {
         vehicle: VarInt(BOAT),
-        passengers: vec![VarInt(HORSE)],
+        passengers: vec![VarInt(BESIDE), VarInt(HORSE)],
     });
     client.receive(ClientboundSetPassengers {
         vehicle: VarInt(HORSE),
@@ -176,9 +178,10 @@ fn a_frozen_world_ticks_the_players_and_the_vehicles_they_ride() {
         )
     };
     assert_eq!(
-        [PIG, PLAYER, HORSE, BOAT].map(|id| state(&mut client, id)),
+        [PIG, PLAYER, HORSE, BOAT, BESIDE].map(|id| state(&mut client, id)),
         [
             (0, TickRun::Stopped),
+            (2, TickRun::Ticks),
             (2, TickRun::Ticks),
             (2, TickRun::Ticks),
             (2, TickRun::Ticks),
