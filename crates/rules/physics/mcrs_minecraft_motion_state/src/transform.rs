@@ -15,14 +15,6 @@ impl Transform {
     };
 
     #[inline]
-    pub fn from_xyz(x: f64, y: f64, z: f64) -> Self {
-        Self {
-            translation: DVec3::new(x, y, z),
-            rotation: Rotation::ZERO,
-        }
-    }
-
-    #[inline]
     pub fn from_translation(translation: DVec3) -> Self {
         Self {
             translation,

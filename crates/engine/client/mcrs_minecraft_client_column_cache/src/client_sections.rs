@@ -99,6 +99,7 @@ mod tests {
     use crate::column_fixtures::{air_column_section, drained};
     use crate::column_store::ColumnStore;
     use bevy::ecs::prelude::World;
+    use bevy::math::DVec3;
     use mcrs_minecraft_client_column::Column;
     use mcrs_minecraft_engine_section::{ColumnSections, InSection, SectionLookup};
     use mcrs_minecraft_motion_state::Transform;
@@ -217,7 +218,7 @@ mod tests {
         app.add_plugins(ClientSectionsPlugin);
         let stander = app
             .world_mut()
-            .spawn(Transform::from_xyz(1.0, 1.0, 1.0))
+            .spawn(Transform::from_translation(DVec3::new(1.0, 1.0, 1.0)))
             .id();
         let mut store = ColumnStore::default();
         for (name, step, expected) in cases {

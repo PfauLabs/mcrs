@@ -149,7 +149,7 @@ fn a_frozen_tick_counts_only_a_player_and_a_paused_game_counts_no_one() {
 #[test]
 fn an_entity_without_motion_state_takes_hits_and_dies_at_the_position_of_the_hit_entry() {
     let mut app = scene::app(Executor::Single);
-    let transform = Transform::from_xyz(3.5, 70.0, -2.5);
+    let transform = Transform::from_translation(DVec3::new(3.5, 70.0, -2.5));
     let player = app
         .world_mut()
         .spawn((EntityUuid::from_u128(7), transform))

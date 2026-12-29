@@ -7,7 +7,7 @@ pub struct Rotation {
 }
 
 impl Rotation {
-    pub const ZERO: Self = Self {
+    pub(crate) const ZERO: Self = Self {
         yaw: 0.0,
         pitch: 0.0,
     };

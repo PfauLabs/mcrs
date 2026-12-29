@@ -213,7 +213,10 @@ mod tests {
         };
         let entity = app
             .world_mut()
-            .spawn((sized, Transform::from_xyz(1.0, 1.0, 1.0)))
+            .spawn((
+                sized,
+                Transform::from_translation(DVec3::new(1.0, 1.0, 1.0)),
+            ))
             .id();
         let before = held(&app);
         app.world_mut().entity_mut(entity).remove::<Transform>();
