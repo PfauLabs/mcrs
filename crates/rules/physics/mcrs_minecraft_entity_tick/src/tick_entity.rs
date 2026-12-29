@@ -53,6 +53,11 @@ const SMALL_SPEED: f64 = 0.003;
 const JUMP_DELAY: u8 = 10;
 const AIR_SPEED: f32 = 0.02;
 const ITEM_STOP: f64 = 1.0e-6;
+const BUOYANT_DEPTH: f64 = 0.1_f32 as f64;
+const WATER_SLOWDOWN: f64 = 0.99_f32 as f64;
+const LAVA_SLOWDOWN: f64 = 0.95_f32 as f64;
+const RISE: f64 = 5.0e-4_f32 as f64;
+const TOP_RISE_SPEED: f64 = 0.06_f32 as f64;
 const MOVED: f64 = 2.500_000_3e-7_f32 as f64;
 const STABLE_TURN: f32 = 15.0;
 const STABLE_TICKS: u8 = 10;
@@ -127,7 +132,7 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
     let body = &mut *moving.body;
     let attributes = living.attributes;
     let dimensions = row.dimensions.scaled(attributes.scale as f32);
-    enter_fluids(view, row, dimensions, living.lava_current, body);
+    enter_fluids(view, row, dimensions, moving.lava_current, body);
     for component in [
         &mut body.velocity.x,
         &mut body.velocity.y,
@@ -331,6 +336,9 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
     let body = &mut *moving.body;
     let start = body.position;
     let category = row.category;
+    if category == Category::Item {
+        enter_fluids(view, row, row.dimensions, moving.lava_current, body);
+    }
     let resting_item = category == Category::Item
         && body.flags.on_ground
         && body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z <= CLIP
@@ -347,7 +355,7 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         }
         _ => true,
     };
-    if falls {
+    if falls && !(category == Category::Item && float(body)) {
         body.velocity.y -= gravity;
     }
     let fall_velocity = body.velocity.y;
@@ -386,9 +394,49 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         weaving: false,
     };
     block_effects::apply(view, &context, body, None, actions);
-    if resting_item {
-        return outcome;
+    if !resting_item {
+        settle(
+            view,
+            side,
+            category,
+            body,
+            fall_velocity,
+            gravity,
+            &mut outcome,
+        );
     }
+    if category == Category::Item {
+        enter_fluids(view, row, row.dimensions, moving.lava_current, body);
+        outcome.needs_sync = body.fluid.in_water() || body.fluid.in_lava();
+    }
+    outcome
+}
+
+fn float(body: &mut BodyState) -> bool {
+    let slowdown = if body.fluid.water_height > BUOYANT_DEPTH {
+        WATER_SLOWDOWN
+    } else if body.fluid.lava_height > BUOYANT_DEPTH {
+        LAVA_SLOWDOWN
+    } else {
+        return false;
+    };
+    body.velocity.x *= slowdown;
+    body.velocity.z *= slowdown;
+    if body.velocity.y < TOP_RISE_SPEED {
+        body.velocity.y += RISE;
+    }
+    true
+}
+
+fn settle<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    side: Side,
+    category: Category,
+    body: &mut BodyState,
+    fall_velocity: f64,
+    gravity: f64,
+    outcome: &mut TickOutcome,
+) {
     if category == Category::FallingBlock && body.flags.on_ground && side.applies_corrections() {
         body.velocity *= GROUND_BOUNCE;
         outcome.landed = true;
@@ -404,7 +452,6 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
             }
         }
     }
-    outcome
 }
 
 fn drag_and_ground_rule<W: CollisionWorld, B: EntityColliders>(
@@ -457,6 +504,7 @@ pub struct TickOutcome {
     pub landed: bool,
     pub stuck_in_block: bool,
     pub bounced: bool,
+    pub needs_sync: bool,
 }
 
 pub fn turn_body(

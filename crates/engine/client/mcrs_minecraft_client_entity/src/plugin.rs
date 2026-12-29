@@ -18,6 +18,7 @@ use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion};
 use mcrs_minecraft_server_ticking::WorldTicks;
 
 use crate::fuse::burn_fuses;
+use crate::lava_current::enter_lava_current;
 use crate::network_entities::{NetworkEntities, clear_network_entities};
 use crate::orb_interpolation::step_orb_turns;
 use crate::passengers::{seat_local_player, stop_local_passenger, stop_passengers};
@@ -47,7 +48,8 @@ impl Plugin for ClientEntityPlugin {
         if !app.is_plugin_added::<WorldTimePlugin>() {
             app.add_plugins(WorldTimePlugin);
         }
-        app.add_message::<ConnectionEnded>()
+        app.add_observer(enter_lava_current)
+            .add_message::<ConnectionEnded>()
             .init_resource::<NetworkEntities>()
             .init_resource::<RememberedVehicle>()
             .add_message::<EntityDamaged>()

@@ -202,7 +202,7 @@ impl MobTracker {
         let count = tick.wrapping_sub(start);
         let dirty = self.dirty();
         let moved = self.update_interval == UpdateInterval::Never && self.displaced();
-        if interval_ends || dirty || moved {
+        if interval_ends || dirty || moved || self.latest.needs_sync {
             let (sent, since_sync) = (self.sent, self.since_sync);
             if let Err(error) = all_or_nothing(bytes, |bytes| {
                 self.update(id, count, dirty, attributes, bytes)
@@ -219,6 +219,7 @@ impl MobTracker {
         }
         self.start = start;
         self.latest.bounced = false;
+        self.latest.needs_sync = false;
         self.open = self.open.saturating_add(1);
         self.last = tick;
         Ok(())

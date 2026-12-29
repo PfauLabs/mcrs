@@ -222,6 +222,7 @@ fn bench_entities(c: &mut Criterion) {
                     last_path: &mut path,
                     rest: &mut rest,
                     no_gravity: false,
+                    lava_current: LavaCurrent::Normal,
                     living: Some(LivingMoving {
                         steering: None,
                         gait: &mut gait,
@@ -231,7 +232,6 @@ fn bench_entities(c: &mut Criterion) {
                         travel: TravelState::default(),
                         walks_on_powder_snow: false,
                         liveness: Liveness::Alive,
-                        lava_current: LavaCurrent::Normal,
                     }),
                 }),
                 true,
@@ -264,6 +264,7 @@ fn bench_entities(c: &mut Criterion) {
                     last_path: &mut path,
                     rest: &mut rest,
                     no_gravity: false,
+                    lava_current: LavaCurrent::Normal,
                     living: None,
                 }),
                 false,

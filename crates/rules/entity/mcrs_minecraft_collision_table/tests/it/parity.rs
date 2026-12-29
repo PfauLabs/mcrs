@@ -105,6 +105,7 @@ fn replay(
                 last_path: &mut entity.path,
                 rest: &mut entity.rest,
                 no_gravity: entity.no_gravity,
+                lava_current: LavaCurrent::Normal,
                 living: living.then_some(LivingMoving {
                     steering: None,
                     gait: &mut entity.gait,
@@ -114,7 +115,6 @@ fn replay(
                     travel: entity.travel,
                     walks_on_powder_snow: false,
                     liveness: Liveness::Alive,
-                    lava_current: LavaCurrent::Normal,
                 }),
             };
             tick_entity(view, SERVER, moving, true, &mut actions, &mut scratch);

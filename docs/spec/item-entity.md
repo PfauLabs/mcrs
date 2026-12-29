@@ -262,7 +262,7 @@ decreases by 1 when it is above 0 and is not 32767. The pickup delay 32767 never
 An item entity touches a fluid when its fluid box overlaps a block with a fluid, and the surface of
 that fluid is at or above the bottom of the fluid box. Thus an item entity in a fluid gets the mark
 in each tick. The vanilla client simulates the motion of an item entity itself, so this mark also
-corrects the client after D3 and D4.
+corrects a client that differs from the server.
 
 **IEN-MOV-004** (`black_box_confirmed`, semantic, confidence high). When the `y` of an item entity is less than the
 minimum `y` of the dimension minus 64, the server removes the item entity.
@@ -284,32 +284,17 @@ tick of an item entity in this order:
    example the damage of lava, `fire` and `cactus`.
 7. Look for merge partners (IEN-MRG-001). The merge reads the age before step 8.
 8. Increase the age (IEN-AGE-001).
-9. Find whether the item entity touches a fluid at its new position, and set the "needs sync"
-   mark (IEN-MOV-003). This step applies no current (D3).
+9. Do the fluid update again at the new position (IEN-MOV-007). Then set the "needs sync" mark
+   when the item entity touches a fluid (IEN-MOV-003).
 10. When the age is 6000 or more, remove the item entity.
 
 A pickup is not a step of this tick. It occurs in the tick of the player (IEN-PCK-001). For
 example, an item entity with the age 5999 can merge in step 7 and is then removed in step 10.
 
-**IEN-MOV-007** (`source_suggested`, semantic, confidence medium). The fluid update applies one
-current for each kind of fluid that the item entity touches, once in a tick (D3). A kind of fluid
-is `minecraft:water` or `minecraft:lava`. A source block and a flowing block of one kind are the same
-kind. For one kind:
-
-1. Let `h` be the fluid height of the kind. Let `S` be the sum of the flow vectors of the blocks of
-   the kind that the item entity touches. When `h < 0.4`, multiply `S` by `h` (D4).
-2. When `|S|²` is less than 1.0E-5F, the kind adds no current.
-3. Otherwise the current of the kind is `normalize(S) × 2s`. `s` is 0.014 for water. For lava, `s`
-   is 0.0023333333333333335, or 0.007 in a dimension with the attribute `fast_lava`.
-
-Let `I` be the sum of the currents of all kinds. When `(v.x + I.x)² + (v.z + I.z)²` is less than
-9.0E-6, and `|I|` is more than 2.0E-5 and less than 0.009, scale `I` to the length 0.009. Then add
-`I` to `v`. The factor 2 and the length 0.009 keep the speed of an item entity in a current near
-the speed in the reference, which applies the current two times in a tick.
-
-When a chunk that holds a block of the fluid box, larger by 1 on `x` and `z`, is not loaded, the
-fluid update finds no fluid and applies no current. `entity-fluids.md`, FLD-CUR-001, states the flow
-vector of a fluid block.
+**IEN-MOV-007** (`source_suggested`, semantic, confidence medium). The fluid update finds the
+contact of FLD-DET-002 and applies the current of FLD-CUR-002 (`entity-fluids.md`). An item entity
+is not a player. Thus each kind of fluid pushes with `normalize(S)` times its current strength. A
+tick applies the current two times, at two positions (IEN-MOV-006, steps 3 and 9).
 
 ## 4. Age and the end of the lifetime
 
@@ -594,22 +579,6 @@ Each Bedrock value comes from the public protocol documentation or is not known 
   viewer shows the old count of the partner until another change of its stack.
 - **Visible to the client**: yes, only for a stack whose maximum stack size is above 64.
 
-**D3.**
-
-- **Rule**: IEN-MOV-006, IEN-MOV-007.
-- **Reference**: a tick has two fluid updates, before and after the move. Each applies the
-  current, so a tick applies it two times, at two positions.
-- **Visible to the client**: yes, a small difference of the path in a current. The "needs sync"
-  mark of IEN-MOV-003 corrects the client in each tick in a fluid.
-
-**D4.**
-
-- **Rule**: IEN-MOV-007.
-- **Reference**: in a shallow fluid, the factor `h` of a block is the fluid height over the blocks
-  visited before it, in the order of `x`, `y`, `z`. Thus the push depends on the order of the
-  search, not only on the fluid.
-- **Visible to the client**: yes, only at the edge of a shallow fluid.
-
 **D6.**
 
 - **Rule**: IEN-SPN-004.
@@ -633,8 +602,6 @@ None. The motion of an item entity on land and in air keeps the quirks of `entit
   one merge in a tick, a pile of `n` item entities at rest needs about `log2(n)` searches, 40 ticks
   apart. A pile of 8 item entities stays visible for up to 120 ticks. Is this delay accepted, or
   does the arbitration of PHY-CMP-017 run more than one round in a tick?
-- **Q5**: D3 and D4. Players build water streams that move items. The speed in a current is not
-  measured. Does the owner accept D3 and D4?
 - **Q6**: D6 and IEN-PCK-006. Both have one cause: an insertion for a player in creative mode
   destroys the items that find no room. D6 corrects the `give` command, but IEN-PCK-006 keeps the
   pickup. Does the owner want one rule for both?

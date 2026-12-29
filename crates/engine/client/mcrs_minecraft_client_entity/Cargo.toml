@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_core.workspace = true
+mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_world_time.workspace = true
@@ -49,6 +50,7 @@ mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_server_ticking = { workspace = true, features = ["bevy"] }
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
@@ -65,7 +67,6 @@ mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 uuid.workspace = true

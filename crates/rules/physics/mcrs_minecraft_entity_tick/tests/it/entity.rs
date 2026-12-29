@@ -99,6 +99,7 @@ impl Subject {
             last_path: &mut self.path,
             rest: &mut self.rest,
             no_gravity: self.no_gravity,
+            lava_current: LavaCurrent::Normal,
             living: self.gait.as_mut().map(|gait| LivingMoving {
                 steering: None,
                 gait,
@@ -108,7 +109,6 @@ impl Subject {
                 travel: TravelState::default(),
                 walks_on_powder_snow: false,
                 liveness,
-                lava_current: LavaCurrent::Normal,
             }),
         }
     }

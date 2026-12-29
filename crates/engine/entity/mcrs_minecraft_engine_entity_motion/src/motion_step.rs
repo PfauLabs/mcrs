@@ -554,6 +554,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         last_path: &mut path,
         rest: rest.bypass_change_detection().step(),
         no_gravity,
+        lava_current: pass.lava_current,
         living: None,
     };
     let kernel = tick_entity(view, pass.side, moving, written, actions, scratch);
@@ -571,7 +572,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         pass.expired.push(expiry);
     }
     if same_bits(&start, &body) {
-        if external {
+        if external || kernel.needs_sync {
             pass.moved(entity);
         }
         return;
@@ -581,6 +582,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         || body.position != start.position
         || body.flags != start.flags
         || kernel.bounced
+        || kernel.needs_sync
         || written && body.velocity != start.velocity;
     if moved {
         pass.moved(entity);
@@ -634,6 +636,7 @@ fn simulate<W: CollisionWorld>(
         last_path: lent.path,
         rest: lent.rest,
         no_gravity: at.no_gravity,
+        lava_current: pass.lava_current,
         living: Some(LivingMoving {
             steering: at.steering,
             gait: lent.gait,
@@ -643,7 +646,6 @@ fn simulate<W: CollisionWorld>(
             travel: at.travel,
             walks_on_powder_snow: false,
             liveness: at.liveness,
-            lava_current: pass.lava_current,
         }),
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);
