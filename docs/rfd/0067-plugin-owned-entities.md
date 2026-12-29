@@ -258,8 +258,11 @@ players. It runs only when the queue holds something or when a player enters a w
 - A player that enters a world gets all entries of the components that it has, defaults included.
 - The own client never gets the pose (CK-SET-003). It selects the pose itself.
 - An absent component makes no entry. A server without health sends no health.
-- `EntryBytes` holds the encoded entries. Up to 22 bytes need no allocation, and the entries of a
-  player without extra rows fit.
+- `EntryBytes` holds the encoded entries. Up to 22 bytes need no allocation. The entries of a
+  player without extra rows fit while its air is zero or more. Below zero, the air takes 5 bytes
+  instead of at most 2, and the held entries can take 25 bytes. The report of a player that drowns
+  can thus allocate. Space for 25 bytes adds 8 bytes to the state that a codec keeps
+  for each player.
 - The codec does not compare the entries of a player. A value that changes and returns in one tick
   can thus send one redundant entry.
 
