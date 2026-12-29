@@ -40,5 +40,10 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
     let dimension_world = crate::host_app::world(&mut app, dimension);
     reports.extend(ambiguous_schedules("dimension", dimension_world));
 
-    assert!(reports.is_empty(), "{}", reports.join("\n"));
+    assert!(
+        reports.is_empty(),
+        "{}\nFor a dimension schedule, draw it with `cargo run -p mcrs_minecraft_schedule_graph -- \
+         --schedule <name>`, click one of the two systems, then add an order.",
+        reports.join("\n")
+    );
 }

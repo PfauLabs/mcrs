@@ -9,6 +9,7 @@ stability: changing
 tracking: [153, 160, 181, 190, 1110, 1180]
 sources:
   - docs/physics-architecture.md
+  - tools/schedule-graph/README.md
   - docs/minecraft-bevy-sharding-architecture.md
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/examples/state_hash.rs
@@ -69,6 +70,16 @@ mcrs is built on Bevy ECS, short for entity component system. In an ECS, behavio
 Many factors affect the tick: the load, the plugins, the number of cores and the cost of running systems on several threads. In some cases `multi` can show a worse median tick than `single`. Measure both modes on your server, in the situations that matter to you, and keep the one that fits your case.
 
 System sets, which are named groups of systems, fix the order between the groups. The project also checks the schedule for ambiguity, as section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md) describes. The tick is split into a few phases with few sync points.[^364]
+
+## See the order of the systems
+
+You can draw the systems of one dimension world with their order edges and sync points. This command writes a page to `target/schedule-graph/index.html`:
+
+```sh
+cargo run -p mcrs_minecraft_schedule_graph -- --schedule FixedUpdate
+```
+
+The page needs Graphviz `dot` on `PATH`, which `brew install graphviz` gives on macOS. It shows the systems of the mcrs server only, so a system of a plugin that another application adds is not there. The [tool's README](https://github.com/PfauLabs/mcrs/blob/main/tools/schedule-graph/README.md) tells you how to read it.
 
 ## Entities read frozen positions and write their own components
 

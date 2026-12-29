@@ -10,6 +10,7 @@ tracking: [269, 507, 726, 848]
 sources:
   - README.md
   - AGENTS.md
+  - tools/schedule-graph/README.md
   - .config/nextest.toml
   - xtask/src/checks.rs
   - xtask/src/trigger.rs
@@ -78,6 +79,10 @@ A test name carries a tier prefix such as `exhaustive::` or `gpu::`, and each pr
 | `vanilla-server` | Only `vanilla_server::` tests. They run through [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh). |
 
 The default profile has a five-minute limit for the whole run and stops a test after four 15-second timeout periods. The `full`, `gpu` and `vanilla-server` profiles allow five 60-second periods per test; `full`, `ci-hosted` and `miri` also allow 30 minutes for the whole run. Put expensive sweeps in `exhaustive::` so ordinary runs skip them.
+
+## Draw the order of the systems
+
+Run `cargo run -p mcrs_minecraft_schedule_graph -- --schedule FixedUpdate` before you change the order of the systems of a dimension. The [schedule-graph README](https://github.com/PfauLabs/mcrs/blob/main/tools/schedule-graph/README.md) tells you what the tool writes and what it needs.
 
 ## Run the xtask checks before a push
 

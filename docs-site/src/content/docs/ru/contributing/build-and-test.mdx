@@ -52,6 +52,10 @@ cargo nextest run --profile full    # плюс исчерпывающие про
 
 У профиля default весь прогон ограничен пятью минутами, а отдельный тест останавливается после четырех периодов по 15 секунд. Профили `full`, `gpu` и `vanilla-server` допускают пять периодов по 60 секунд на тест; `full`, `ci-hosted` и `miri` также допускают 30 минут на весь прогон. Дорогие переборы помещают в `exhaustive::`, чтобы обычный прогон их пропускал.
 
+## Нарисуйте порядок систем
+
+Запустите `cargo run -p mcrs_minecraft_schedule_graph -- --schedule FixedUpdate`, прежде чем менять порядок систем измерения. Что пишет инструмент и что ему нужно, объясняет [README schedule-graph](https://github.com/PfauLabs/mcrs/blob/main/tools/schedule-graph/README.md).
+
 ## Запустите проверки xtask перед push
 
 CI и локальные хуки выполняют одни и те же проверки `xtask`. `scripts/hooks/run-checks <trigger>` собирает `xtask` и выполняет проверки, которые относятся к триггеру. Те же проверки можно запустить самому перед push:
