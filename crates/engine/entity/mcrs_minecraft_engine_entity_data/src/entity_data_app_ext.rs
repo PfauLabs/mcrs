@@ -1,7 +1,6 @@
 use bevy_app::App;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-use crate::entry_changes::PlayerEntryChanges;
 use crate::entry_table::{Arrival, BitsSource, EntryTable, RowPart, ValueSource};
 use crate::entry_value::{BitsValue, EntryValue, EntryView};
 
@@ -11,7 +10,6 @@ pub trait EntityDataAppExt {
 
 impl EntityDataAppExt for App {
     fn entity_data<'a>(&'a mut self, kinds: &'a [EntityType]) -> EntityDataRows<'a> {
-        self.init_resource::<PlayerEntryChanges>();
         EntityDataRows { app: self, kinds }
     }
 }

@@ -1,6 +1,7 @@
 use bevy_ecs::entity::EntityHashSet;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
+use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Local, Query, Res, ResMut};
 use bevy_ecs::world::FilteredEntityRef;
 use mcrs_engine_tile_delta::EntityEvent;
@@ -21,6 +22,9 @@ use mcrs_minecraft_replication::{
 };
 
 use crate::replicated::Replicated;
+
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PublishPlayerEntries;
 
 pub(crate) struct ShownPose;
 

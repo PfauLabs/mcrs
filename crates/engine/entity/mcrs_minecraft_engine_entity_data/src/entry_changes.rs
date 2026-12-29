@@ -65,14 +65,16 @@ pub fn player_entries_changed(changes: Res<PlayerEntryChanges>) -> bool {
 #[derive(SystemParam)]
 struct ChangeQueues<'w, 's> {
     players: Query<'w, 's, (), With<kind::Player>>,
-    of_players: ResMut<'w, PlayerEntryChanges>,
+    of_players: Option<ResMut<'w, PlayerEntryChanges>>,
     of_others: Option<ResMut<'w, EntryChanges>>,
 }
 
 impl ChangeQueues<'_, '_> {
     fn push(&mut self, change: EntryChange) {
         if self.players.contains(change.entity) {
-            self.of_players.0.0.push(change);
+            if let Some(of_players) = &mut self.of_players {
+                of_players.0.0.push(change);
+            }
         } else if let Some(of_others) = &mut self.of_others {
             of_others.0.0.push(change);
         }

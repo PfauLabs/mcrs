@@ -1,16 +1,13 @@
 use crate::despawn_inbound_player::despawn_inbound_player;
 use crate::pose_systems::PoseSystems;
-use crate::publish_player_data::{ShownPose, publish_player_data};
-use crate::publish_player_entries::{
-    EntrySourceChanged, PublishPlayerEntries, publish_player_entries,
-};
+use crate::publish_player_data::{PublishPlayerEntries, ShownPose, publish_player_data};
 use crate::send_own_attributes::send_own_attributes;
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
-use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
+use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::{
     Commands, Deferred, Local, ParamBuilder, QueryParamBuilder, Res, SystemParamBuilder,
 };
@@ -19,7 +16,7 @@ use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::{
-    EntityDataAppExt, player_entries_changed, read_entry_components,
+    EntityDataAppExt, PlayerEntryChanges, player_entries_changed, read_entry_components,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_health::HealthSet;
@@ -85,6 +82,7 @@ impl Plugin for DimPlayerPlugin {
             FixedPostUpdate,
             PlayerMotionSet::Teleport.before(VoxelUpdateSet::NetworkSync),
         );
+        app.init_resource::<PlayerEntryChanges>();
         app.entity_data(&[EntityType::Player])
             .entry::<ShownPose>(POSE);
         app.add_systems(
@@ -104,15 +102,6 @@ impl Plugin for DimPlayerPlugin {
             )
                 .build_system(publish_player_data)
                 .run_if(player_entries_changed.or_else(on_message::<PlayerEnteredWorld>))
-                .in_set(PublishPlayerEntries),
-        );
-        app.add_systems(
-            FixedUpdate,
-            publish_player_entries
-                .run_if(
-                    any_match_filter::<EntrySourceChanged>
-                        .or_else(on_message::<PlayerEnteredWorld>),
-                )
                 .in_set(PublishPlayerEntries),
         );
         app.add_systems(

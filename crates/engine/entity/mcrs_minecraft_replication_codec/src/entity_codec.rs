@@ -55,6 +55,7 @@ pub struct EntityCodec {
 #[derive(Clone, Debug)]
 struct UnsentEntries {
     subject: EntityId,
+    order: usize,
     entries: EntryBytes,
 }
 
@@ -264,6 +265,7 @@ impl EntityCodec {
                     state.held.clone_from(&report.held);
                     self.unsent.push(UnsentEntries {
                         subject,
+                        order: self.unsent.len(),
                         entries: report.changed.clone(),
                     });
                     self.restated.push(subject);
@@ -423,7 +425,8 @@ impl EntityCodec {
     fn write_state(&mut self, table: &mut CrowdTable) {
         self.restated.sort_unstable();
         self.restated.dedup();
-        self.unsent.sort_by_key(|unsent| unsent.subject);
+        self.unsent
+            .sort_unstable_by_key(|unsent| (unsent.subject, unsent.order));
         for subject in self.restated.drain(..) {
             let Some(state) = self.subjects.get_mut(&subject) else {
                 continue;

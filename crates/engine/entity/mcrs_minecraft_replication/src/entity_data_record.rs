@@ -15,8 +15,7 @@ pub struct EntityDataRecord<'a> {
 impl<'a> EntityDataRecord<'a> {
     #[must_use]
     pub fn of(entity_id: VarInt, entries: &'a EntryBytes) -> Option<Self> {
-        let _ = Self { entity_id, entries };
-        None
+        (!entries.as_bytes().is_empty()).then_some(Self { entity_id, entries })
     }
 }
 
