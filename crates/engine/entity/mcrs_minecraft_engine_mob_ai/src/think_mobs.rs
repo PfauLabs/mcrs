@@ -8,6 +8,7 @@ use crate::ai_players::Players;
 use crate::alert_mobs::TargetAlert;
 use crate::anger_mobs::UniversalAngerSpread;
 use crate::block_goal_world::BlockGoalWorld;
+use crate::senses::AiFloatableFluids;
 use crate::senses::Senses;
 use crate::target_outbox::OrderedRequest;
 use crate::target_outbox::TargetOutbox;
@@ -63,6 +64,7 @@ pub(crate) struct Thinker<A: Send + Sync + 'static> {
 pub(crate) struct Targeting<'w, 's> {
     candidates: AiCandidates<'w, 's>,
     difficulty: Res<'w, WorldDifficulty>,
+    floatable: Res<'w, AiFloatableFluids>,
     buffers: Local<'s, Parallel<(TargetOutbox, AiScratch)>>,
     requests: Local<'s, Vec<OrderedRequest>>,
     commands: Commands<'w, 's>,
@@ -73,6 +75,7 @@ pub(crate) struct Targeting<'w, 's> {
 struct ThinkPass<'a, A: 'static> {
     candidates: &'a AiCandidates<'a, 'a>,
     difficulty: Difficulty,
+    floatable: AiFloatableFluids,
     universal_anger: bool,
     tick: u64,
     seed: WorldSeed,
@@ -117,6 +120,7 @@ pub(crate) fn think_mobs<A>(
     let Targeting {
         candidates,
         difficulty,
+        floatable,
         buffers,
         requests,
         commands,
@@ -126,6 +130,7 @@ pub(crate) fn think_mobs<A>(
     let pass = ThinkPass {
         candidates,
         difficulty: difficulty.difficulty(),
+        floatable: **floatable,
         universal_anger: rules.is_on(GameRule::UniversalAnger),
         tick: now,
         seed: *seed,
@@ -169,7 +174,7 @@ where
             control,
             mut mob_ai,
         } = thinker;
-        let Some(sensed) = senses.sensed() else {
+        let Some(sensed) = senses.sensed(self.floatable) else {
             return;
         };
         let step = if self.blocks.takes_step(sensed.position, sensed.held) {

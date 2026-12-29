@@ -52,6 +52,8 @@ use crate::anger_mobs::spread_universal_anger;
 use crate::anger_mobs::update_anger;
 use crate::mind_commands::MindCommandsExt;
 use crate::mind_commands::RunsMind;
+use crate::senses::AiFloatableFluids;
+use crate::senses::set_floatable_fluids;
 use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
@@ -198,6 +200,14 @@ where
         app.insert_resource(RunsMind::<A>(PhantomData));
         app.init_resource::<AiPanicCauses<A>>();
         if slot == 0 {
+            app.init_resource::<AiFloatableFluids>();
+            app.add_systems(
+                FixedUpdate,
+                set_floatable_fluids
+                    .run_if(resource_exists_and_changed::<CurrentRegistries>)
+                    .after(TickSet::ClientInput)
+                    .before(MobSet::Think),
+            );
             app.add_observer(forget_orders);
             app.add_observer(end_orders);
             app.add_message::<TargetAlert>();

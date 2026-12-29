@@ -7448,6 +7448,7 @@ dependencies = [
  "bevy_utils",
  "glam",
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_block_key",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",

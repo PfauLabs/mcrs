@@ -67,6 +67,7 @@ impl AiMemory {
             (sensed.alive, MobFlags::ALIVE),
             (sensed.on_ground, MobFlags::ON_GROUND),
             (sensed.fluid.in_water(), MobFlags::IN_WATER),
+            (sensed.in_floatable_water, MobFlags::IN_FLOATABLE_WATER),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
         ];
         let flags = marks

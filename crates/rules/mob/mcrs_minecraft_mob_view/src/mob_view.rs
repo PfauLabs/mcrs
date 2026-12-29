@@ -33,6 +33,7 @@ impl MobFlags {
     pub const IN_WATER: Self = Self(1 << 2);
     pub const ON_FIRE: Self = Self(1 << 3);
     pub const CONTROLLED: Self = Self(1 << 4);
+    pub const IN_FLOATABLE_WATER: Self = Self(1 << 5);
     pub const IN_PANIC: Self = Self(1 << 6);
 
     #[must_use]
