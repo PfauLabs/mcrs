@@ -165,26 +165,29 @@ struct Facing {
 impl Facing {
     fn of(motion: &Motion, living: Option<&Living>, dying: bool, frame: Option<f32>) -> Self {
         match living {
-            Some(living) if !dying => {
-                let walk = frame.map_or(
-                    WalkFrame {
+            Some(living) => {
+                let (body_yaw, head_yaw) =
+                    frame.map_or((living.body_yaw, living.head_yaw), |partial_tick| {
+                        (
+                            living.body_yaw_at(partial_tick),
+                            living.head_yaw_at(partial_tick),
+                        )
+                    });
+                let walk = match frame {
+                    _ if dying => WalkFrame::default(),
+                    Some(partial_tick) => living.walk.frame(partial_tick),
+                    None => WalkFrame {
                         position: living.walk.position * living.walk.scale,
                         speed: living.walk.speed.current,
                     },
-                    |partial_tick| living.walk.frame(partial_tick),
-                );
+                };
                 Self {
-                    body_yaw: living.body_yaw,
-                    head_yaw: living.head_yaw,
+                    body_yaw,
+                    head_yaw,
                     walk_position: walk.position,
                     walk_speed: walk.speed,
                 }
             }
-            Some(living) => Self {
-                body_yaw: living.body_yaw,
-                head_yaw: living.head_yaw,
-                ..Self::default()
-            },
             None => Self {
                 body_yaw: motion.current.yaw,
                 head_yaw: motion.current.yaw,
@@ -1120,8 +1123,14 @@ mod tests {
     }
 
     #[test]
-    fn a_frame_posed_entity_walks_by_the_partial_tick_of_its_run() {
-        let mut living = Living::default();
+    fn a_frame_posed_entity_turns_and_walks_by_the_partial_tick_of_its_run() {
+        let mut living = Living {
+            previous_body_yaw: 10.0,
+            body_yaw: 50.0,
+            previous_head_yaw: 20.0,
+            head_yaw: 100.0,
+            ..Living::default()
+        };
         living.walk.advance(1.0, 1.0);
         living.walk.advance(1.0, 1.0);
         let walk = living.walk;
@@ -1140,11 +1149,23 @@ mod tests {
                 drawn = upload
                     .ticks
                     .last()
-                    .map(|entry| (entry.record.walk_position, entry.record.walk_speed))
+                    .map(|entry| {
+                        (
+                            entry.record.body_yaw,
+                            entry.record.head_yaw,
+                            entry.record.walk_position,
+                            entry.record.walk_speed,
+                        )
+                    })
                     .or(drawn);
                 assert_eq!(
                     drawn,
-                    Some((frame.position.to_bits(), frame.speed.to_bits())),
+                    Some((
+                        TickRecord::turn_from_degrees(10.0 + 40.0 * partial_tick),
+                        TickRecord::turn_from_degrees(20.0 + 80.0 * partial_tick),
+                        frame.position.to_bits(),
+                        frame.speed.to_bits(),
+                    )),
                     "{run:?} {partial_tick}"
                 );
             }

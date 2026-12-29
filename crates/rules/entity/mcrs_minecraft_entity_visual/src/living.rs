@@ -1,4 +1,5 @@
 use mcrs_minecraft_entity_kind::CORPSE_REMOVAL_TICKS;
+use mcrs_minecraft_trig as trig;
 
 use crate::body_turn::BodyTurn;
 use crate::head_turn::HeadTurn;
@@ -37,7 +38,21 @@ impl Living {
     }
 
     #[must_use]
+    pub fn head_yaw_at(&self, partial_tick: f32) -> f32 {
+        frame_yaw(partial_tick, self.previous_head_yaw, self.head_yaw)
+    }
+
+    #[must_use]
+    pub fn body_yaw_at(&self, partial_tick: f32) -> f32 {
+        frame_yaw(partial_tick, self.previous_body_yaw, self.body_yaw)
+    }
+
+    #[must_use]
     pub fn death_ended(&self) -> bool {
         self.death_time >= u32::from(CORPSE_REMOVAL_TICKS)
     }
+}
+
+fn frame_yaw(partial_tick: f32, previous: f32, current: f32) -> f32 {
+    trig::wrap_degrees(trig::alerp(partial_tick, previous, current))
 }

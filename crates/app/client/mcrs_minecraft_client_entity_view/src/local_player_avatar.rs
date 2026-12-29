@@ -128,7 +128,7 @@ fn feed_local_player_tick(
         1,
     );
     if living.head_yaw != yaw {
-        living.head_yaw = yaw;
+        living.head_turn.start_within(yaw, 1);
     }
 }
 
@@ -295,7 +295,8 @@ mod tests {
         assert_eq!(motion.current.position, DVec3::new(10.0, 64.0, -3.0));
         assert_eq!(motion.current.yaw, 90.0);
         assert_eq!(motion.current.pitch, 15.0);
-        assert_eq!(app.world().get::<Living>(avatar).unwrap().head_yaw, 90.0);
+        let living = app.world().get::<Living>(avatar).unwrap();
+        assert_eq!((living.previous_head_yaw, living.head_yaw), (0.0, 90.0));
     }
 
     #[test]

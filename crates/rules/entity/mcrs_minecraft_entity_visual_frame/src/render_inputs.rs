@@ -234,16 +234,8 @@ impl RenderInputs<'_> {
             };
         };
         LivingFrame {
-            body_yaw: trig::wrap_degrees(trig::alerp(
-                partial_tick,
-                living.previous_body_yaw,
-                living.body_yaw,
-            )),
-            head_yaw: trig::wrap_degrees(trig::alerp(
-                partial_tick,
-                living.previous_head_yaw,
-                living.head_yaw,
-            )),
+            body_yaw: living.body_yaw_at(partial_tick),
+            head_yaw: living.head_yaw_at(partial_tick),
             walk: if alive {
                 living.walk.frame(partial_tick)
             } else {
