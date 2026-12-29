@@ -613,17 +613,19 @@ that the table does not list has the defaults. The experiment is TRK-E9 of `enti
 |------|-----------------|-------------|----------------|
 | default | 10 | 40 | 75 |
 | `frog` | 35 | 40 | 5 |
-| `wolf` while the sitting pose is set | 10 | 20 | 75 |
 | `breeze` | 25 | 40 | 30 |
 | `dolphin`, `axolotl` | 10 | 1 | 1 |
 | `sniffer` | 10 | 40 | 50 |
 | `camel`, `camel_husk` | 10 | 40 | 30 |
 | `goat` | 10 | 40 | 15 |
-| `armadillo` | 10 | 40 | 32; 0 while it is rolled up |
+| `armadillo` | 10 | 40 | 32 |
 | `ravager` | 10 | 40 | 45 |
 | `slime`, `magma_cube`, `sulfur_cube` | 10 | 0 | 75 |
 | `guardian`, `elder_guardian` | 10 | 180 | 75 |
 | `shulker` | 10 | 180 | 180 |
+
+This rule does not cover the pitch limit of a wolf while the sitting pose is set. It does not cover
+the head yaw limit of an armadillo while it is rolled up (section 9, U7).
 
 A goal can give another head turn speed and another pitch limit for its look target (GOAL-CTL-003).
 The client uses only the head yaw limit (`client-entities.md`, CENTS-BODY-001). Some types also have a
@@ -1445,3 +1447,5 @@ flags of each goal.
   ANIM-TYPE-005 repeats the malus rows of GOAL-ANI-005. A change must update both documents.
   ANIM-TYPE-005 refers to `pathfinding.md` for the walk value from the light. GOAL-POS-004 states
   that value; `pathfinding.md` does not.
+- **U7**: no rule states the pitch limit of a wolf that sits, or the head yaw limit of an armadillo
+  that is rolled up.

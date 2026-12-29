@@ -140,8 +140,10 @@ These types do not track velocity: `player`, `bat`, `wither`, `llama_spit`,
 `end_crystal`, `evoker_fangs`, `item_frame`, `glow_item_frame`, `leash_knot`, `painting` and
 `cushion`. The type artefact
 (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`) states
-"allowed in peaceful" of each type, in its field `allowed_in_peaceful`. The type data has one more
-field, "fire immune". G1 does not read "fire immune". G2 adds the fields fire-immune,
+"summonable" of each type in its field `summonable`, and "allowed in peaceful" in
+`allowed_in_peaceful`. For a type that can be a baby, the field `baby` gives the size and the age
+scale of its standing baby at scale 1. The size is the width, the height and the eye height. The
+baby of an armor stand is a small armor stand. The type data has one more field, "fire immune". G1 does not read "fire immune". G2 adds the fields fire-immune,
 the base `armor` and the hit kind (`default_attributes` of the fixture `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`); the
 zombified piglin is fire-immune, with the armor 2 and the normal hit kind.
 

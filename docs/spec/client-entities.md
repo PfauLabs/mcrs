@@ -1619,9 +1619,9 @@ Factors of the state (item 5, step 2). The entity data indices are those of
 Special boxes of a living entity:
 
 - `sniffer` in the digging state (index 18 has the value 5): the box has the type width and the
-  height `f32(1.75f − 0.4f)`, with the default points. Its eye height is `0.81f`. A baby multiplies
-  the width, the height and the eye height by its age scale, 0.5f. Thus the eye height of a baby that
-  digs is `0.405f`. The factor `s` applies after that. A vanilla server does not let a baby dig.
+  height `f32(1.75f − 0.4f)`, with the default points. A baby multiplies the width and the height by
+  its age scale, 0.5f. The factor `s` applies after that. A vanilla server does not let a baby dig.
+  Section 20 records the eye height of a sniffer that digs.
 - `warden` in the pose `digging` or `emerging`: a fixed box with the type width and the height 1.
   The passenger point is `(0, 1, 0)`. The factor `s` does not apply.
 - `armor_stand` with the marker flag (index 15, bit `0x10`): a fixed box with the width 0 and the
@@ -1798,9 +1798,9 @@ items 7 and 8. Kind: semantic. Confidence: high.
      1. Let `D` be the height of the current box. In the pose `sitting`, the box of an adult is
         1.7 × `f32(2.375f − 1.43f)`, and the box of a baby is 0.95 × 0.425. In each other pose,
         the box of an adult is the type box 1.7 × 2.375, and the box of a baby is 0.95 × 1.4.
-        The eye height of a baby is 0.41 in the pose `sitting` and 1.38 in each other pose. The
-        eye height of an adult is 0.845 in the pose `sitting`, else the eye height of the type.
-        Then `s` scales the box and the eye height.
+        In each pose except `sitting`, the eye height of a baby is 1.38, and the eye height of an
+        adult is that of the type. Then `s` scales the box and the eye height. Section 20 records
+        the eye height of a camel that sits.
      2. The camel sits when the last pose tick (index 20) is less than 0. Let
         `t = T − |last pose tick|`, with `T` the game time of the client
         (`client-weather-time.md`, section 0.1, "Game time"). Before the first `set_time` of a
@@ -1929,6 +1929,8 @@ Provenance: `design`. Reason: the default kind for an accident of the reference.
   the change of its own yaw and limits the yaw of that passenger. A horse type and a chicken set
   the body yaw of a living passenger (`mob-animals.md`, ANIM-TYPE-002). CENTS-RIDE-008 does not
   need these rotations, because the seat position does not depend on the yaw of the passenger.
+- No rule states the eye height of a camel in the pose `sitting`, for an adult or for a baby.
+- No rule states the eye height of a sniffer in the digging state.
 
 ---
 
