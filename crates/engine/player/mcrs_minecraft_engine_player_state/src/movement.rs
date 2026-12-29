@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerFlying};
 use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
-use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{FluidContact, OnGround};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
     ServerboundMovePlayerPosRot, ServerboundMovePlayerRot, ServerboundMovePlayerStatusOnly,
@@ -42,6 +42,9 @@ impl Plugin for FallDistancePlugin {
     fn build(&self, app: &mut bevy_app::App) {
         if let Err(error) = app.try_register_required_components::<Player, FallDistance>() {
             tracing::error!("a player does not require its fall distance: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, FluidContact>() {
+            tracing::error!("a player does not require its fluid contact: {error}");
         }
     }
 }
@@ -234,6 +237,7 @@ type MovingPlayer = (
     Option<&'static mut LastMove>,
     Option<&'static mut FallDistance>,
     Option<&'static PlayerFlying>,
+    Option<&'static FluidContact>,
 );
 
 #[derive(SystemParam)]
@@ -272,8 +276,16 @@ impl MovingPlayers<'_, '_> {
         if self.answer_pending_teleport(player, movement.look) {
             return;
         }
-        let Ok((_, mut state, mut transform, mut on_ground, last_move, fall_distance, flying)) =
-            self.players.get_mut(player)
+        let Ok((
+            _,
+            mut state,
+            mut transform,
+            mut on_ground,
+            last_move,
+            fall_distance,
+            flying,
+            fluid,
+        )) = self.players.get_mut(player)
         else {
             return;
         };
@@ -295,7 +307,7 @@ impl MovingPlayers<'_, '_> {
             let next = if stops_fall {
                 0.0
             } else {
-                fall_distance.0 - delta.y
+                (fall_distance.0 - delta.y) * fluid.map_or(1.0, FluidContact::fall_multiplier)
             };
             fall_distance.set_if_neq(FallDistance(next));
         }

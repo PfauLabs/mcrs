@@ -19,6 +19,17 @@ impl FluidContact {
     }
 
     #[must_use]
+    pub fn fall_multiplier(&self) -> f64 {
+        if self.path_water || self.in_water() {
+            0.0
+        } else if self.in_lava() {
+            0.5
+        } else {
+            1.0
+        }
+    }
+
+    #[must_use]
     pub fn same_bits(&self, other: &Self) -> bool {
         self.water_height.to_bits() == other.water_height.to_bits()
             && self.lava_height.to_bits() == other.lava_height.to_bits()

@@ -49,18 +49,41 @@ impl Immersion {
     }
 }
 
-pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Immersions {
+    water: Immersion,
+    lava: Immersion,
+}
+
+impl Immersions {
+    fn contact(&self) -> FluidContact {
+        FluidContact {
+            water_height: self.water.height,
+            lava_height: self.lava.height,
+            ..FluidContact::default()
+        }
+    }
+}
+
+#[must_use]
+pub fn fluid_contact<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
-    row: &MotionRow,
+    position: DVec3,
     dimensions: Dimensions,
-    lava_current: f64,
-    body: &mut BodyState,
-) {
-    body.fluid = FluidContact::default();
-    let bounds = fluid_box(body.position, dimensions);
+) -> FluidContact {
+    immersions(view, position, dimensions)
+        .map_or_else(FluidContact::default, |found| found.contact())
+}
+
+fn immersions<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    position: DVec3,
+    dimensions: Dimensions,
+) -> Option<Immersions> {
+    let bounds = fluid_box(position, dimensions);
     let (low, high) = cells(&bounds);
     if !any_section(view.world, low, high, |masks| masks.fluid) {
-        return;
+        return None;
     }
     let mut water = Immersion::default();
     let mut lava = Immersion::default();
@@ -81,7 +104,7 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
                 } else {
                     &mut lava
                 };
-                fluid.height = fluid.height.max(surface - body.position.y);
+                fluid.height = fluid.height.max(surface - position.y);
                 let flow = flow(view, &cell, at);
                 fluid.flow += if fluid.height < SHALLOW {
                     flow * fluid.height
@@ -92,13 +115,23 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
         }
     }
     let touched = water.height > 0.0 || lava.height > 0.0;
-    if !touched || !surroundings_loaded(view.world, &bounds) {
+    (touched && surroundings_loaded(view.world, &bounds)).then_some(Immersions { water, lava })
+}
+
+pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    row: &MotionRow,
+    dimensions: Dimensions,
+    lava_current: f64,
+    body: &mut BodyState,
+) {
+    body.fluid = FluidContact::default();
+    let Some(found) = immersions(view, body.position, dimensions) else {
         return;
-    }
-    body.fluid.water_height = water.height;
-    body.fluid.lava_height = lava.height;
+    };
+    body.fluid = found.contact();
     if row.pushed_by_current {
-        let push = water.push(WATER_CURRENT) + lava.push(lava_current);
+        let push = found.water.push(WATER_CURRENT) + found.lava.push(lava_current);
         body.velocity += least_push(push, body.velocity);
     }
 }

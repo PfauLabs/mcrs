@@ -27,7 +27,6 @@ use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::StuckIgnore;
 
@@ -327,7 +326,7 @@ fn fall_distance<W: CollisionWorld, B: EntityColliders>(
         body.fall_distance -= context.dy;
     }
     if context.mover.fluid.is_some() {
-        body.fall_distance *= fall_multiplier(&body.fluid);
+        body.fall_distance *= body.fluid.fall_multiplier();
     }
     if body.flags.on_ground {
         if body.fall_distance > 0.0 {
@@ -338,16 +337,6 @@ fn fall_distance<W: CollisionWorld, B: EntityColliders>(
             });
         }
         body.fall_distance = 0.0;
-    }
-}
-
-fn fall_multiplier(fluid: &FluidContact) -> f64 {
-    if fluid.path_water || fluid.in_water() {
-        0.0
-    } else if fluid.in_lava() {
-        0.5
-    } else {
-        1.0
     }
 }
 
