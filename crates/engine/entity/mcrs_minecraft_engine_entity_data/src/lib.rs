@@ -33,7 +33,7 @@ pub use insert_kind::insert_kind;
 pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 pub use item_frame_values::{Front, ItemRotation};
 pub use mob_values::{LeftHanded, NoAi};
-pub use shared_values::{CustomName, Glowing, Invisible, NameVisible};
+pub use shared_values::Glowing;
 pub use text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
     TextOpacity, TextShadow,

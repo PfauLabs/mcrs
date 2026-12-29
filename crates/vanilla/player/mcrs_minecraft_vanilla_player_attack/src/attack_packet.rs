@@ -18,15 +18,14 @@ use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player_state::{
-    ClientLevel, LastMove, PlayerShape, PlayerSprinting, UnloadedClient,
-};
+use mcrs_minecraft_engine_player_state::{ClientLevel, LastMove, PlayerShape, UnloadedClient};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::damage_type_keys::PLAYER_ATTACK;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::ActiveEffects;
@@ -251,7 +250,7 @@ pub(crate) fn on_attack(
     };
     let kind = attack_kind(
         strength > FULL_STRENGTH,
-        sprinting.is_sprinting(),
+        sprinting.0,
         &motion,
         attributes,
         || target.living && motion.allows_critical(&surroundings, at, shape.bounds(at)),

@@ -5,27 +5,24 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_damage::{Air, HealthState};
-use mcrs_minecraft_engine_entity_data::{EntryData, EntryValue, EntryView};
+use mcrs_minecraft_engine_entity_data::{EntryData, EntryView};
+use mcrs_minecraft_entity_value::ShownHealth;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 
 use crate::health::{Dying, Health};
 
-const CLIENT_DEFAULT_HEALTH: f32 = 1.0;
+pub(crate) struct HealthEntry;
 
-#[derive(Component, Clone, Copy, Debug, PartialEq)]
-#[component(immutable)]
-pub(crate) struct ShownHealth(pub(crate) f32);
+impl EntryView for HealthEntry {
+    type Source = ShownHealth;
 
-impl Default for ShownHealth {
-    fn default() -> Self {
-        Self(CLIENT_DEFAULT_HEALTH)
+    fn entry(health: &ShownHealth) -> EntryData {
+        EntryData::Value(MetaDataValue::Float(health.0))
     }
-}
 
-impl EntryValue for ShownHealth {
-    fn entry(&self) -> EntryData {
-        EntryData::Value(MetaDataValue::Float(self.0))
+    fn default_entry() -> EntryData {
+        Self::entry(&ShownHealth::default())
     }
 }
 

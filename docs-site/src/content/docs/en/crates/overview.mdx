@@ -186,6 +186,7 @@ sources:
   - crates/rules/physics/mcrs_minecraft_player_tick/Cargo.toml
   - crates/engine/player/mcrs_minecraft_player_holders/Cargo.toml
   - crates/data/entity/mcrs_minecraft_pose/Cargo.toml
+  - crates/data/entity/mcrs_minecraft_entity_value/Cargo.toml
   - crates/data/item/mcrs_minecraft_potion/Cargo.toml
   - crates/data/variant/mcrs_minecraft_predicate/Cargo.toml
   - crates/wire/mcrs_minecraft_profile/Cargo.toml
@@ -460,6 +461,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_entity_key` | The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it |
 | `mcrs_minecraft_entity_kind` | The kinds of the entity types and the values of an entity type |
 | `mcrs_minecraft_entity_type_key` | The keys of the entity type registry and of its tags |
+| `mcrs_minecraft_entity_value` | The values of an entity that the server sends and the client holds: the name and its visibility, invisibility, sneaking, sprinting, the shown health and the freeze time |
 | `mcrs_minecraft_environment` | Environment timelines and world clocks |
 | `mcrs_minecraft_environment_attribute` | Environment attributes, their values and their modifiers |
 | `mcrs_minecraft_environment_key` | The keys of the timeline, world clock, activity and environment attribute registries |

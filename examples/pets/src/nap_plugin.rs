@@ -2,8 +2,9 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::{entity::Entity, query::With, system::Commands, system::Local, system::Query};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_entity_data::{CustomName, NoAi};
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_entity_value::CustomName;
 
 /// Turns the AI of the pig `Stays` off or on each 200 ticks. Its mind and its goals stay.
 pub(crate) struct NapPlugin;

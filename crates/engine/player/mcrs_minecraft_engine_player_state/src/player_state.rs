@@ -9,6 +9,7 @@ use core::cell::Cell;
 
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use mcrs_minecraft_entity_value::FrozenTicks;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_text::Text;
@@ -340,9 +341,6 @@ impl Default for PlayerFood {
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FireTicks(pub i16);
-
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FrozenTicks(pub i32);
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PortalCooldown(pub i32);

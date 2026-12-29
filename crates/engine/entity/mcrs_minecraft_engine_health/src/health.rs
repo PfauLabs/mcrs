@@ -7,8 +7,8 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_damage::{DyingState, HealthState, HitRecordState, HurtTimersState};
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_entity_value::ShownHealth;
 
-use crate::shown_health::ShownHealth;
 use crate::timer_work::{TimerList, TimerWork};
 
 #[derive(Component, Debug, PartialEq)]

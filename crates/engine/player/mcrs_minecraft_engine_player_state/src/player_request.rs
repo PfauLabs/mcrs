@@ -9,9 +9,9 @@ use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, t
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::RequestRun;
+use mcrs_minecraft_entity_value::PlayerSprinting;
 
 use crate::level_info::{LevelState, level_info_packets};
-use crate::player_sprinting::PlayerSprinting;
 use crate::teleport::{Arrival, LevelLoad, TeleportSync};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -109,7 +109,7 @@ pub(crate) fn apply_player_requests(
                 PlayerWrite::Place(_) => {}
                 PlayerWrite::StopSprint { read_at } => {
                     if let Some(sprinting) = sprinting.as_ref()
-                        && sprinting.is_sprinting()
+                        && sprinting.0
                         && sprinting.last_changed() == read_at
                     {
                         commands.entity(target).try_insert(PlayerSprinting(false));

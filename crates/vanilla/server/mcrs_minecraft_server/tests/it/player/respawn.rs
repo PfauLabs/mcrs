@@ -26,8 +26,7 @@ use mcrs_minecraft_engine_mob_effect::{
     EffectAction, EffectEdit, EffectEditReview, MobEffectPlugin,
 };
 use mcrs_minecraft_engine_player_state::{
-    FireTicks, FrozenTicks, PlayerFileState, PlayerFood, PlayerSprinting, PortalCooldown, ShiftKey,
-    UnloadedClient, player_network_id,
+    FireTicks, PlayerFileState, PlayerFood, PortalCooldown, UnloadedClient, player_network_id,
 };
 use mcrs_minecraft_engine_shared::{
     PersistedRegistry, PersistedSnapshot, PlayerFlying, SavedSpawn,
@@ -35,6 +34,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_data_key::damage_type_keys::GENERIC;
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
+use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
@@ -1221,11 +1221,7 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
     let _ = server.ticks_all(2);
     let player = server.player(anchor);
     let held = (
-        server
-            .world()
-            .get::<PlayerSprinting>(player)
-            .unwrap()
-            .is_sprinting(),
+        server.world().get::<PlayerSprinting>(player).unwrap().0,
         *server.world().get::<ShiftKey>(player).unwrap(),
     );
     server.queue(
@@ -1258,11 +1254,7 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
     let _ = server.ticks_all(2);
     let player = server.player(anchor);
     let respawned = (
-        server
-            .world()
-            .get::<PlayerSprinting>(player)
-            .unwrap()
-            .is_sprinting(),
+        server.world().get::<PlayerSprinting>(player).unwrap().0,
         *server.world().get::<ShiftKey>(player).unwrap(),
     );
 
