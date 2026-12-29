@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use bevy_app::{App, Last};
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, Messages};
 use bevy_ecs::resource::Resource;
@@ -8,18 +9,23 @@ use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
+use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_entity::{
+    ChangeDimensionRequest, DimensionChangeCause, FallDistance, Transform,
+};
 use mcrs_minecraft_engine_health::RespawnRequest;
-use mcrs_minecraft_engine_player_state::UnloadedClient;
-use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
+use mcrs_minecraft_engine_player_state::{
+    FireTicks, FrozenTicks, PlayerFileState, PlayerFood, PlayerSprinting, PortalCooldown, ShiftKey,
+    UnloadedClient, player_network_id,
+};
 use mcrs_minecraft_engine_shared::{
     PersistedRegistry, PersistedSnapshot, PlayerFlying, SavedSpawn,
 };
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
@@ -385,6 +391,65 @@ fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
         Some(&PlayerFlying(false)),
         "PLD-RST-002 takes the flight from the game mode alone"
     );
+}
+
+#[derive(Bundle, Clone, Copy, Debug, Default, PartialEq)]
+struct OneLife {
+    file: PlayerFileState,
+    air: Air,
+    fall: FallDistance,
+    speeds: AbilitySpeeds,
+}
+
+#[test]
+fn pld_rst_002_a_respawn_gives_the_start_values_of_a_new_player() {
+    let spent = OneLife {
+        file: PlayerFileState {
+            food: PlayerFood {
+                level: 3,
+                saturation: 0.0,
+                exhaustion: 1.0,
+            },
+            fire: FireTicks(80),
+            frozen: FrozenTicks(90),
+            portal_cooldown: PortalCooldown(70),
+        },
+        air: Air::new(60),
+        fall: FallDistance(9.0),
+        speeds: AbilitySpeeds {
+            flying: 0.2,
+            walking: 0.3,
+        },
+    };
+    for died_in in ["minecraft:overworld", "minecraft:the_end"] {
+        let mut server = overworld_and_end();
+        load_stone_column(&mut server);
+        let dim = host_app::label_of(&server.app, died_in);
+        let (anchor, _) = server.join_in(dim, PLAYER, "player");
+        let _ = server.ticks_all(2);
+        let player = server.player_in(dim, anchor).unwrap();
+        server.world_in(dim).entity_mut(player).insert(spent);
+        kill_and_respawn(&mut server, dim, anchor);
+        let _ = server.ticks_all(6);
+
+        let player = server.player(anchor);
+        let life = server.world().entity(player);
+        assert_eq!(
+            OneLife {
+                file: PlayerFileState {
+                    food: *life.get().unwrap(),
+                    fire: *life.get().unwrap(),
+                    frozen: *life.get().unwrap(),
+                    portal_cooldown: *life.get().unwrap(),
+                },
+                air: *life.get().unwrap(),
+                fall: *life.get().unwrap(),
+                speeds: *life.get().unwrap(),
+            },
+            OneLife::default(),
+            "{died_in}"
+        );
+    }
 }
 
 fn fly_in_creative(world: &mut bevy_ecs::world::World, player: Entity) {

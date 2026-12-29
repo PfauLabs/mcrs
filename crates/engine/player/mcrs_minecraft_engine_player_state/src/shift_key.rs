@@ -3,6 +3,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Commands, Component, Entity, On, Query, With, Without};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::{BitsValue, EntityDataAppExt};
+use mcrs_minecraft_engine_health::Revived;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -33,6 +34,7 @@ impl Plugin for ShiftKeyPlugin {
             .bit::<ShiftKey>(SHARED_FLAGS);
         app.add_observer(handle_player_input);
         app.add_observer(handle_interact);
+        app.add_observer(release_revived_shift);
     }
 }
 
@@ -61,6 +63,12 @@ fn handle_interact(
         event.entity,
         packet.using_secondary_action,
     );
+}
+
+fn release_revived_shift(revived: On<Revived>, players: Query<&ShiftKey>, mut commands: Commands) {
+    if players.get(revived.player).is_ok_and(|held| held.0) {
+        commands.entity(revived.player).try_insert(ShiftKey(false));
+    }
 }
 
 fn set_shift(

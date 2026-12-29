@@ -311,6 +311,7 @@ A request to an entity goes to the owner of the component. Each kind of request 
 | `CommandHits` | the hits of one command | the damage plugin, in `CommandSettle` |
 | `BodyRequest` | superseded | none |
 | player request | a placement, a sprint stop | the player motion plugin |
+| `Revived` | the start of the next life of a player | each owner of a value that lasts one life, in an observer |
 | health request | a reset (respawn) or a set (client packets) | the damage plugin |
 | restore | the values of a save, through the persisted codec of the owner | the owner, at the load |
 | `AttributeEdit` | put or remove a modifier, set a base, replace an instance, clear the modifiers, reset to the bases | the attribute plugin, at the trigger |

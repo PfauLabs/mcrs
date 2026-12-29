@@ -6,6 +6,7 @@ use crate::op_level::{refresh_op_levels, send_op_level};
 use crate::persistence;
 use crate::player_dimension_change::receive_transfers;
 use crate::player_order::{OrderedPlayer, obey_orders};
+use crate::revived_file_state::reset_file_state;
 use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{
     any_component_removed, any_match_filter, on_message, resource_exists,
@@ -44,6 +45,7 @@ impl Plugin for PlayerFlowPlugin {
         app.add_message::<OrderedPlayer>();
         app.add_message::<OutboundPlayerLeft>();
         app.add_message::<OutboundPlayerReleased>();
+        app.add_observer(reset_file_state);
         app.add_systems(
             FixedUpdate,
             derive_view_distances
