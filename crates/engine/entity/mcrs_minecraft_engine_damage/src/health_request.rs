@@ -5,11 +5,12 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{
-    Air, HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
+    HURT_COOLDOWN, HealthState, HitRecordState, HurtTimersState, max_health,
 };
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_entity_key::RequestRun;
+use mcrs_minecraft_environment_damage::Air;
 
 use crate::health::{Dying, Health, HealthParts, HealthSnapshot, HurtTimers, follow_health};
 use crate::health::{TimerList, TimerWork, stated_amount};

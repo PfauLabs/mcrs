@@ -7,7 +7,7 @@ use bevy_ecs::schedule::common_conditions::{
     any_with_component, on_message, resource_exists_and_changed,
 };
 use bevy_ecs::system::IntoSystem;
-use mcrs_minecraft_damage::{Air, DamageTypeRules, HurtBy};
+use mcrs_minecraft_damage::{DamageTypeRules, HurtBy};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, MobAttributesPlugin
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
 };
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::DamageSet;

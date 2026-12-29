@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::MainArm;
-use mcrs_minecraft_damage::Air;
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::DisplayedSkinParts;

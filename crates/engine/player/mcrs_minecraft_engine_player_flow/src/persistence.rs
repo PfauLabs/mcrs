@@ -6,7 +6,6 @@ use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSlice};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::{MaxViewDistance, VERSION};
-use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::{
     Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
 };
@@ -18,6 +17,7 @@ use mcrs_minecraft_engine_mob_attributes::{
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::OnGround;

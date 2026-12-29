@@ -5568,6 +5568,7 @@ dependencies = [
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_experience",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_inventory_file",
@@ -6863,6 +6864,7 @@ dependencies = [
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_mob_effect",
@@ -7752,7 +7754,6 @@ dependencies = [
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_core",
- "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_block_update",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_column_streams",
@@ -7770,6 +7771,7 @@ dependencies = [
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_item",
  "mcrs_minecraft_mob_effect",
@@ -7844,6 +7846,7 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_mob_effect",
@@ -8560,6 +8563,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_environment_damage"
+version = "0.6.0"
+dependencies = [
+ "bevy_ecs",
+ "mcrs_minecraft_entity_key",
+]
+
+[[package]]
 name = "mcrs_minecraft_environment_key"
 version = "0.6.0"
 dependencies = [
@@ -8986,7 +8997,6 @@ dependencies = [
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_world",
- "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_visual",
@@ -8998,6 +9008,7 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_experience",
  "mcrs_minecraft_font",
  "mcrs_minecraft_game_mode",
@@ -12179,13 +12190,13 @@ dependencies = [
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_core",
- "mcrs_minecraft_damage",
  "mcrs_minecraft_debug_value",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_profile",
@@ -12448,6 +12459,7 @@ dependencies = [
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_environment_key",
  "mcrs_minecraft_falling_block",
  "mcrs_minecraft_fixtures",
@@ -13205,6 +13217,7 @@ dependencies = [
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_mob_effect",
  "mcrs_minecraft_registries",
@@ -13311,7 +13324,6 @@ dependencies = [
  "bevy_time",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
- "mcrs_minecraft_damage",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_engine_bus",
@@ -13333,6 +13345,7 @@ dependencies = [
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_environment_damage",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_inventory_client_view",
  "mcrs_minecraft_inventory_file",

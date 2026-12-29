@@ -7,7 +7,6 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::{FallDistance, Transform};
@@ -18,6 +17,7 @@ use mcrs_minecraft_engine_player_state::{FallDistancePlugin, TeleportSync, playe
 use mcrs_minecraft_engine_section::WorldViewMut;
 use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
