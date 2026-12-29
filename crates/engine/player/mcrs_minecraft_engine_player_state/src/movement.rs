@@ -109,7 +109,7 @@ impl Plugin for MovementPlugin {
                 apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                 send_level_packets.run_if(on_message::<LevelLoadStarts>),
             )
-                .chain()
+                .chain_ignore_deferred()
                 .in_set(PlayerMotionSet::OrderRequests),
         );
         app.add_systems(

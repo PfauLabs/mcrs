@@ -51,18 +51,15 @@ impl Plugin for InventorySyncPlugin {
             .add_systems(
                 FixedUpdate,
                 (
-                    (
-                        note_client_selection
-                            .run_if(on_message::<InventoryInput>)
-                            .after_ignore_deferred(InventorySet::Drops),
-                        send_full_state.run_if(any_full_send),
-                    )
-                        .chain_ignore_deferred(),
+                    note_client_selection
+                        .run_if(on_message::<InventoryInput>)
+                        .after_ignore_deferred(InventorySet::Drops),
+                    send_full_state.run_if(any_full_send),
                     resend_held_slot.run_if(on_message::<HeldSlotResend>),
                     sync_held_slot.run_if(any_with_component::<SentSelected>),
                     sync_menus.run_if(on_message::<SyncWork>.or_eager(on_message::<SlotChanged>)),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(InventoryServerSet::Sync),
             )
             .add_observer(open_menu_sync)
