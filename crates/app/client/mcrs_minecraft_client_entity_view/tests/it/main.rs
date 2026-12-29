@@ -9,7 +9,7 @@ use mcrs_minecraft_client_column_cache::ColumnChange;
 use mcrs_minecraft_client_entity_view::ClientEntityRenderPlugin;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement, SyncedData};
+use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement};
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 pub fn drawing_app() -> App {
@@ -29,6 +29,5 @@ pub fn client_entity(kind: EntityType, position: DVec3) -> impl Bundle {
         },
         kind,
         Motion::new(Placement::new(position, 0.0, 0.0), position),
-        SyncedData::default(),
     )
 }

@@ -8,7 +8,7 @@ use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, ShiftKey};
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData, TickRun};
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormQuery, Motion, TickRun};
 use mcrs_minecraft_entity_visual_frame::EntityLight;
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
@@ -226,7 +226,7 @@ fn sync_name_tags(
             &EntityType,
             &Motion,
             &TickRun,
-            &SyncedData,
+            EntityFormQuery,
             (
                 Option<&CustomName>,
                 Option<&NameVisible>,
@@ -263,7 +263,7 @@ fn sync_name_tags(
         &kind,
         motion,
         run,
-        data,
+        form,
         (custom_name, name_visible, shift_key, invisible),
         light,
         views,
@@ -311,7 +311,7 @@ fn sync_name_tags(
         );
         let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
         let placed = pieces(draw, &tag, &matrix, glyphs, light, BACKGROUND_OPACITY);
-        let at = anchor(position, data.box_height(kind));
+        let at = anchor(position, EntityForm::from(form).box_height(kind));
         let block = at.floor();
         let around = (at - block).as_vec3();
         let cell = block.as_ivec3().to_array();
@@ -587,7 +587,8 @@ mod tests {
 
     #[test]
     fn ceren_name_001_hidden_name_tags_hide_each_name_tag() {
-        use mcrs_minecraft_entity_visual::{NameText, Placement};
+        use mcrs_minecraft_entity_visual::Placement;
+        use mcrs_minecraft_item::Text;
         use mcrs_minecraft_protocol::uuid::Uuid;
 
         let font = Font::default();
@@ -613,8 +614,7 @@ mod tests {
             },
             EntityType::Pig,
             Motion::new(Placement::new(DVec3::ZERO, 0.0, 0.0), DVec3::ZERO),
-            SyncedData::default(),
-            CustomName(Some(NameText::text("Pig"))),
+            CustomName(Some(Text::text("Pig"))),
             NameVisible(true),
         ));
         let drawn = |app: &mut App| {

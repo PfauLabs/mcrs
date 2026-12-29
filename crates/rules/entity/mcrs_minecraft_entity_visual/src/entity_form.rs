@@ -1,36 +1,18 @@
+#[cfg(feature = "bevy")]
+use bevy_ecs::query::{Changed, Or};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
-use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, UpdateInterval, has_kind};
+use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{Baby, EntityScale};
 use mcrs_minecraft_pose::{Dimensions, Pose};
-use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_resource_id::Id;
-
-pub type NameText = mcrs_minecraft_item::Text<Named>;
 
 const INTERACTION_EYE_FACTOR: f32 = 0.85;
 const BURIED_WARDEN_HEIGHT: f32 = 1.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VariantId {
-    Pig(Id<PigVariant>),
-    Frog(Id<FrogVariant>),
-}
-
-impl VariantId {
-    #[must_use]
-    pub fn number(self) -> u16 {
-        match self {
-            Self::Pig(id) => id.number(),
-            Self::Frog(id) => id.number(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[cfg_attr(feature = "bevy", component(immutable))]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum KindData {
-    #[default]
-    None,
     Size(i32),
     HorseFlags(u8),
     LastPoseTick(i64),
@@ -53,8 +35,8 @@ pub enum KindData {
 
 impl KindData {
     #[must_use]
-    pub const fn initial(kind: EntityType) -> Self {
-        match kind {
+    pub const fn initial(kind: EntityType) -> Option<Self> {
+        Some(match kind {
             EntityType::Phantom => Self::Size(0),
             EntityType::Slime | EntityType::MagmaCube | EntityType::SulfurCube => Self::Size(1),
             EntityType::Horse
@@ -80,67 +62,53 @@ impl KindData {
             EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
                 Self::TeleportDuration(0)
             }
-            _ => Self::None,
-        }
-    }
-
-    #[must_use]
-    pub(crate) fn interaction_point_height(self) -> Option<f32> {
-        match self {
-            Self::Interaction {
-                height,
-                size_received,
-                ..
-            } => Some(if size_received { height } else { 0.0 }),
-            _ => None,
-        }
+            _ => return None,
+        })
     }
 }
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SyncedData {
+pub type EntityFormQuery = EntityFormRow<'static>;
+
+pub type EntityFormRow<'a> = (
+    Option<&'a Pose>,
+    Option<&'a Baby>,
+    Option<&'a EntityScale>,
+    Option<&'a KindData>,
+);
+
+#[cfg(feature = "bevy")]
+pub type EntityFormChanged = Or<(
+    Changed<Pose>,
+    Changed<Baby>,
+    Changed<EntityScale>,
+    Changed<KindData>,
+)>;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct EntityForm {
     pub pose: Pose,
-    pub health: f32,
-    pub baby: bool,
-    pub variant: Option<VariantId>,
-    pub scale: f64,
-    pub kind_data: KindData,
+    pub baby: Baby,
+    pub scale: EntityScale,
+    pub kind_data: Option<KindData>,
 }
 
-impl Default for SyncedData {
-    fn default() -> Self {
+impl From<EntityFormRow<'_>> for EntityForm {
+    fn from((pose, baby, scale, kind_data): EntityFormRow<'_>) -> Self {
         Self {
-            pose: Pose::Standing,
-            health: 1.0,
-            baby: false,
-            variant: None,
-            scale: 1.0,
-            kind_data: KindData::None,
+            pose: pose.copied().unwrap_or_default(),
+            baby: baby.copied().unwrap_or_default(),
+            scale: scale.copied().unwrap_or_default(),
+            kind_data: kind_data.copied(),
         }
     }
 }
 
-impl SyncedData {
+impl EntityForm {
     #[must_use]
-    pub fn interpolation_length(&self, kind: EntityType) -> u32 {
-        if let KindData::TeleportDuration(ticks) = self.kind_data {
-            return ticks.max(0).cast_unsigned();
-        }
-        if kind == EntityType::Interaction {
-            return 0;
-        }
-        match UpdateInterval::of(kind) {
-            UpdateInterval::Ticks(ticks) => ticks.get(),
-            UpdateInterval::Never => 0,
-        }
-    }
-
-    #[must_use]
-    pub fn dimensions(&self, kind: EntityType) -> Option<Dimensions> {
+    pub fn dimensions(self, kind: EntityType) -> Option<Dimensions> {
         match self.kind_data {
-            KindData::Marker(true) => return Some(Dimensions::fixed(0.0, 0.0)),
-            KindData::Interaction { width, height, .. } => {
+            Some(KindData::Marker(true)) => return Some(Dimensions::fixed(0.0, 0.0)),
+            Some(KindData::Interaction { width, height, .. }) => {
                 return Some(Dimensions::fixed(width, height));
             }
             _ => {}
@@ -152,7 +120,7 @@ impl SyncedData {
             if let Some(buried) = buried_warden(kind, self.pose) {
                 return Some(buried);
             }
-            let scale = if self.baby {
+            let scale = if self.baby.0 {
                 BabyScale::of(kind).0
             } else {
                 1.0
@@ -162,12 +130,12 @@ impl SyncedData {
         } else {
             return None;
         };
-        Some(dimensions.scaled(self.scale as f32))
+        Some(dimensions.scaled(self.scale.0 as f32))
     }
 
     #[must_use]
-    pub fn eye_height(&self, kind: EntityType) -> f64 {
-        if let Some(height) = self.kind_data.interaction_point_height() {
+    pub fn eye_height(self, kind: EntityType) -> f64 {
+        if let Some(height) = self.interaction_point_height() {
             return f64::from(INTERACTION_EYE_FACTOR * height);
         }
         self.dimensions(kind)
@@ -175,14 +143,20 @@ impl SyncedData {
     }
 
     #[must_use]
-    pub fn box_height(&self, kind: EntityType) -> f64 {
+    pub fn box_height(self, kind: EntityType) -> f64 {
         self.dimensions(kind)
             .map_or(0.0, |dimensions| f64::from(dimensions.height))
     }
 
-    #[must_use]
-    pub fn is_dying(&self) -> bool {
-        self.health <= 0.0
+    fn interaction_point_height(self) -> Option<f32> {
+        match self.kind_data {
+            Some(KindData::Interaction {
+                height,
+                size_received,
+                ..
+            }) => Some(if size_received { height } else { 0.0 }),
+            _ => None,
+        }
     }
 }
 

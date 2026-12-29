@@ -7,7 +7,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::Sitting;
-use mcrs_minecraft_entity_visual::{Motion, SyncedData};
+use mcrs_minecraft_entity_visual::{EntityForm, EntityFormQuery, Motion};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::frame_target::FrameTargetSystems;
@@ -59,7 +59,7 @@ fn index_spectator_blocks(blocks: Res<Blocks>, mut table: ResMut<SpectatorBlocks
 
 type Cats = (
     &'static EntityType,
-    &'static SyncedData,
+    EntityFormQuery,
     &'static Motion,
     &'static Sitting,
 );
@@ -137,10 +137,10 @@ impl SpectatorBlocks {
 fn sitting_cat_in_box_above(cats: &Query<Cats>, pos: BlockPos) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter().any(|(&kind, data, motion, sitting)| {
+    cats.iter().any(|(&kind, form, motion, sitting)| {
         kind == EntityType::Cat
             && sitting.0
-            && data.dimensions(kind).is_some_and(|size| {
+            && EntityForm::from(form).dimensions(kind).is_some_and(|size| {
                 Aabb::of_entity(motion.current.position, size.width, size.height)
                     .intersects(&lid_box)
             })
@@ -393,7 +393,6 @@ mod tests {
                     uuid: mcrs_minecraft_protocol::uuid::Uuid::from_u128(1),
                 },
                 EntityType::Cat,
-                SyncedData::default(),
                 Sitting(sitting),
                 Motion::new(Placement::new(position, 0.0, 0.0), DVec3::ZERO),
             ));

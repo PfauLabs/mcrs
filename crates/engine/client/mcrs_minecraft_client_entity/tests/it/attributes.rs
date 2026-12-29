@@ -114,13 +114,13 @@ fn the_scale_of_an_entity_follows_its_entries() {
             )],
         ),
     );
-    assert_eq!(client.inputs(PIG, |inputs| inputs.data.scale), 3.0);
+    assert_eq!(client.inputs(PIG, |inputs| inputs.form.scale.0), 3.0);
 
     deliver(
         &mut client,
         update(PIG, vec![entry(Attribute::Scale, 0.5, Vec::new())]),
     );
-    assert_eq!(client.inputs(PIG, |inputs| inputs.data.scale), 0.5);
+    assert_eq!(client.inputs(PIG, |inputs| inputs.form.scale.0), 0.5);
 }
 
 fn spawn_info() -> PlayerSpawnInfo {

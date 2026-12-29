@@ -41,6 +41,32 @@ impl<'a> ReceivedEntity<'a> {
                 }
             });
     }
+
+    pub fn insert<C: Component + PartialEq>(&mut self, value: C) {
+        self.commands
+            .queue_silenced(move |mut entity: EntityWorldMut| {
+                if entity.get::<C>() != Some(&value) {
+                    entity.insert(value);
+                }
+            });
+    }
+
+    pub fn update<C: Component + Copy + PartialEq>(
+        &mut self,
+        change: impl FnOnce(&mut C) + Send + 'static,
+    ) {
+        self.commands
+            .queue_silenced(move |mut entity: EntityWorldMut| {
+                let Some(&held) = entity.get::<C>() else {
+                    return;
+                };
+                let mut next = held;
+                change(&mut next);
+                if next != held {
+                    entity.insert(next);
+                }
+            });
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

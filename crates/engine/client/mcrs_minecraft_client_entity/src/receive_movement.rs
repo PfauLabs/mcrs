@@ -13,7 +13,8 @@ use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation, SyncedData,
+    KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
+    interpolation_length,
 };
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_player_motion_state::teleported;
@@ -303,7 +304,7 @@ pub(crate) struct MovedEntity {
     pub(crate) kind: &'static EntityType,
     pub(crate) motion: &'static mut Motion,
     on_ground: &'static mut OnGround,
-    data: &'static SyncedData,
+    kind_data: Option<&'static KindData>,
     simulated: Option<SimulatedEntity>,
     orb: Option<(&'static mut OrbTarget, &'static mut OrbTurn)>,
     velocity: &'static mut Velocity,
@@ -373,8 +374,8 @@ impl MovedEntityItem<'_, '_> {
     }
 
     fn start_motion(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>) {
-        let length = self.data.interpolation_length(*self.kind);
-        if let KindData::TeleportDuration(_) = self.data.kind_data {
+        let length = interpolation_length(*self.kind, self.kind_data);
+        if let Some(KindData::TeleportDuration(_)) = self.kind_data {
             self.motion.replace_target(path, rotation, length);
         } else {
             self.motion.start(path, rotation, length);

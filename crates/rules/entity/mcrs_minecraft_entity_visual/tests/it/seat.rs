@@ -1,7 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::Baby;
 use mcrs_minecraft_entity_visual::{
-    KindData, KindTicks, Placement, Seat, SeatSlot, SeatVehicle, SyncedData,
+    EntityForm, KindData, KindTicks, Placement, Seat, SeatSlot, SeatVehicle,
 };
 use mcrs_minecraft_pose::Pose;
 
@@ -16,36 +17,36 @@ fn up(y: f64) -> DVec3 {
     DVec3::new(0.0, y, 0.0)
 }
 
-fn data(kind: EntityType) -> SyncedData {
-    SyncedData {
+fn form(kind: EntityType) -> EntityForm {
+    EntityForm {
         kind_data: KindData::initial(kind),
-        ..SyncedData::default()
+        ..EntityForm::default()
     }
 }
 
-fn with(kind: EntityType, edit: impl FnOnce(&mut SyncedData)) -> (EntityType, SyncedData) {
-    let mut data = data(kind);
-    edit(&mut data);
-    (kind, data)
+fn with(kind: EntityType, edit: impl FnOnce(&mut EntityForm)) -> (EntityType, EntityForm) {
+    let mut form = form(kind);
+    edit(&mut form);
+    (kind, form)
 }
 
-fn plain(kind: EntityType) -> (EntityType, SyncedData) {
-    (kind, data(kind))
+fn plain(kind: EntityType) -> (EntityType, EntityForm) {
+    (kind, form(kind))
 }
 
-fn seat_vehicle((kind, data): &(EntityType, SyncedData)) -> SeatVehicle<'_> {
+fn seat_vehicle((kind, form): &(EntityType, EntityForm)) -> SeatVehicle<'static> {
     SeatVehicle {
         kind: *kind,
-        data,
+        form: *form,
         ticks: KindTicks::default(),
         walk: None,
     }
 }
 
 fn seat(
-    vehicle: &(EntityType, SyncedData),
+    vehicle: &(EntityType, EntityForm),
     yaw: f32,
-    passenger: &(EntityType, SyncedData),
+    passenger: &(EntityType, EntityForm),
     slot: SeatSlot,
     game_time: i64,
 ) -> DVec3 {
@@ -70,9 +71,9 @@ fn check<const N: usize>(cases: [Case; N]) {
 
 type Case = (
     &'static str,
-    (EntityType, SyncedData),
+    (EntityType, EntityForm),
     f32,
-    (EntityType, SyncedData),
+    (EntityType, EntityForm),
     SeatSlot,
     DVec3,
 );
@@ -93,7 +94,7 @@ fn each_seat_is_the_turned_point_of_the_type_less_the_vehicle_point() {
             "a pig carries a baby happy ghast by its scaled vehicle point",
             plain(EntityType::Pig),
             0.0,
-            with(EntityType::HappyGhast, |data| data.baby = true),
+            with(EntityType::HappyGhast, |form| form.baby = Baby(true)),
             ONE,
             up(f(0.868_75)) - up(f(-0.5) * f(0.2375)),
         ),
@@ -101,7 +102,7 @@ fn each_seat_is_the_turned_point_of_the_type_less_the_vehicle_point() {
             "a baby piglin has the vehicle point of a baby zombie",
             plain(EntityType::Pig),
             0.0,
-            with(EntityType::Piglin, |data| data.baby = true),
+            with(EntityType::Piglin, |form| form.baby = Baby(true)),
             ONE,
             up(f(0.868_75)) - up(f(0.1875)),
         ),
@@ -130,12 +131,12 @@ fn an_interaction_carries_at_its_point_size() {
         ),
         (
             "an interaction with a size entry of 1.0 carries one block up",
-            with(EntityType::Interaction, |data| {
-                data.kind_data = KindData::Interaction {
+            with(EntityType::Interaction, |form| {
+                form.kind_data = Some(KindData::Interaction {
                     width: 1.0,
                     height: 1.0,
                     size_received: true,
-                };
+                });
             }),
             0.0,
             stand,
@@ -144,12 +145,12 @@ fn an_interaction_carries_at_its_point_size() {
         ),
         (
             "an interaction carries at the height of its entry",
-            with(EntityType::Interaction, |data| {
-                data.kind_data = KindData::Interaction {
+            with(EntityType::Interaction, |form| {
+                form.kind_data = Some(KindData::Interaction {
                     width: 1.0,
                     height: 2.0,
                     size_received: true,
-                };
+                });
             }),
             0.0,
             stand,
@@ -165,7 +166,7 @@ fn the_entity_data_changes_the_box_and_the_points() {
     check([
         (
             "a small armor stand carries at half its height",
-            with(EntityType::ArmorStand, |data| data.baby = true),
+            with(EntityType::ArmorStand, |form| form.baby = Baby(true)),
             0.0,
             stand,
             ONE,
@@ -173,9 +174,9 @@ fn the_entity_data_changes_the_box_and_the_points() {
         ),
         (
             "a marker armor stand carries at its position, also when small",
-            with(EntityType::ArmorStand, |data| {
-                data.baby = true;
-                data.kind_data = KindData::Marker(true);
+            with(EntityType::ArmorStand, |form| {
+                form.baby = Baby(true);
+                form.kind_data = Some(KindData::Marker(true));
             }),
             0.0,
             stand,
@@ -184,7 +185,7 @@ fn the_entity_data_changes_the_box_and_the_points() {
         ),
         (
             "a crouching mannequin carries at the crouching height",
-            with(EntityType::Mannequin, |data| data.pose = Pose::Crouching),
+            with(EntityType::Mannequin, |form| form.pose = Pose::Crouching),
             0.0,
             stand,
             ONE,
@@ -192,7 +193,7 @@ fn the_entity_data_changes_the_box_and_the_points() {
         ),
         (
             "a swimming mannequin carries at the swimming height",
-            with(EntityType::Mannequin, |data| data.pose = Pose::Swimming),
+            with(EntityType::Mannequin, |form| form.pose = Pose::Swimming),
             0.0,
             stand,
             ONE,
@@ -200,7 +201,7 @@ fn the_entity_data_changes_the_box_and_the_points() {
         ),
         (
             "a sleeping mannequin carries at the sleeping height",
-            with(EntityType::Mannequin, |data| data.pose = Pose::Sleeping),
+            with(EntityType::Mannequin, |form| form.pose = Pose::Sleeping),
             0.0,
             stand,
             ONE,
@@ -224,8 +225,8 @@ fn the_entity_data_changes_the_box_and_the_points() {
         ),
         (
             "a phantom of the size 4 scales its point",
-            with(EntityType::Phantom, |data| {
-                data.kind_data = KindData::Size(4);
+            with(EntityType::Phantom, |form| {
+                form.kind_data = Some(KindData::Size(4));
             }),
             0.0,
             stand,

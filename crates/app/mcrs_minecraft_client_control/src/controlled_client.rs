@@ -32,7 +32,7 @@ use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, Motion};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_volume::BlockVolume;
@@ -196,7 +196,7 @@ impl ControlledClient<'_, '_> {
             None => reply::Target::None,
             Some(block_target::Target::Entity(hit)) => self.entities.get(hit.entity).map_or(
                 reply::Target::None,
-                |(_, client, motion, _, &kind)| {
+                |(_, client, motion, _, _, &kind)| {
                     reply::Target::Entity(entity_state(client, kind, motion, position))
                 },
             ),
@@ -217,7 +217,7 @@ impl ControlledClient<'_, '_> {
         let mut entities: Vec<reply::EntityState> = self
             .entities
             .iter()
-            .map(|(_, client, motion, _, &kind)| entity_state(client, kind, motion, position))
+            .map(|(_, client, motion, _, _, &kind)| entity_state(client, kind, motion, position))
             .filter(|entity| entity.distance <= radius)
             .collect();
         entities.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -266,9 +266,9 @@ impl ControlledClient<'_, '_> {
             .entities
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
-            .map(|(_, _, motion, data, &kind)| {
-                let height = data.dimensions(kind).map_or(0.0, |size| size.height);
-                motion.current.position + DVec3::Y * f64::from(height) / 2.0
+            .map(|(_, _, motion, _, form, &kind)| {
+                let height = EntityForm::from(form).box_height(kind);
+                motion.current.position + DVec3::Y * height / 2.0
             })
             .ok_or(Missing::Entity)?;
         self.look_at(center)

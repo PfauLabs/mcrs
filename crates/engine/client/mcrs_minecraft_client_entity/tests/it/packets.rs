@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData, TickRun};
+use mcrs_minecraft_entity_visual::{ClientEntity, TickRun};
 use mcrs_minecraft_entity_visual_frame::FrameValues;
 use mcrs_minecraft_server_ticking::ServerTicking;
 
@@ -283,12 +283,7 @@ fn a_warden_reads_its_pose_its_events_and_its_swing() {
         for id in [PLAIN_WARDEN, WARDEN] {
             client.receive(add_entity(id, EntityType::Warden, DVec3::ZERO, 0.0, 0.0));
             let entity = client.entity(id).unwrap();
-            client
-                .app
-                .world_mut()
-                .get_mut::<SyncedData>(entity)
-                .unwrap()
-                .pose = pose;
+            client.app.world_mut().entity_mut(entity).insert(pose);
         }
         for event in events {
             client.receive(ClientboundEntityEvent {

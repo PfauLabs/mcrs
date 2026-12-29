@@ -13,6 +13,7 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::WireLookup;
@@ -20,11 +21,14 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 use mcrs_minecraft_registries::{CurrentRegistries, Named};
 
+use crate::entity_form_data::{add_entity_form_rows, kinds_that};
+
 pub struct EntityDataPlugin;
 
 impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(on_set_entity_data);
+        add_entity_form_rows(app);
         app.received_data(EntityType::ALL)
             .entry(index::SHARED_FLAGS, |value, entity| {
                 if let MetaDataValue::Byte(flags) = value {
@@ -80,11 +84,6 @@ impl Plugin for EntityDataPlugin {
     }
 }
 
-fn kinds_that(holds: impl Fn(EntityType) -> bool) -> Vec<EntityType> {
-    let kinds = EntityType::ALL.iter().copied();
-    kinds.filter(|&kind| holds(kind)).collect()
-}
-
 #[must_use]
 pub fn initial_entity_data() -> impl Bundle {
     (
@@ -96,6 +95,7 @@ pub fn initial_entity_data() -> impl Bundle {
             Invisible::default(),
             FallFlying::default(),
         ),
+        Pose::default(),
         CustomName::default(),
         NameVisible::default(),
         FrozenTicks::default(),

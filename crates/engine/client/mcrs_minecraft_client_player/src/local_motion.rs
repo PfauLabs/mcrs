@@ -8,7 +8,6 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{MotionAttributes, OrientationState};
 use mcrs_minecraft_player_motion_state::{
@@ -19,7 +18,6 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::apply_entity_data::apply_entity_data;
 use crate::local_player::{LastSentInput, Sprint};
 use mcrs_minecraft_client_session::{
     AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned, initial_entity_data,
@@ -59,7 +57,7 @@ pub(crate) fn on_set_entity_data(
     event: On<AcceptedEntityData>,
     connections: Query<&JoinedGame>,
     received: Res<ReceivedData>,
-    mut player: Query<(Entity, &mut LocalMotion, &mut SyncedData), With<LocalPlayer>>,
+    mut player: Query<(Entity, &mut LocalMotion), With<LocalPlayer>>,
     mut commands: Commands,
 ) {
     let Some(packet) = event.packet() else {
@@ -71,25 +69,26 @@ pub(crate) fn on_set_entity_data(
     if !own {
         return;
     }
-    let Ok((id, motion, mut held)) = player.single_mut() else {
+    let Ok((id, motion)) = player.single_mut() else {
         return;
     };
     let entries = &packet.metadata.0;
-    let mut synced = *held;
-    apply_entity_data(&mut synced, EntityType::Player, entries);
-    held.set_if_neq(synced);
     received.receive(
         EntityType::Player,
         entries,
         &mut ReceivedEntity::new(ReceivedTarget::Own, commands.entity(id)),
     );
-    let sends_pose = entries
+    let sent_pose = entries
         .iter()
-        .any(|entry| entry.index == POSE && matches!(entry.value, MetaDataValue::Pose(_)));
-    if sends_pose {
+        .rev()
+        .find_map(|entry| match (entry.index, &entry.value) {
+            (POSE, MetaDataValue::Pose(pose)) => Some(*pose),
+            _ => None,
+        });
+    if let Some(pose) = sent_pose {
         motion
             .map_unchanged(|motion| &mut motion.0.pose)
-            .set_if_neq(synced.pose);
+            .set_if_neq(pose);
     }
 }
 
@@ -111,7 +110,7 @@ pub(crate) fn on_local_player_spawned(
             LastSentInput::default(),
         ));
         if !event.spawn.kept().entity_data() {
-            player.insert((SyncedData::default(), initial_entity_data()));
+            player.insert(initial_entity_data());
         }
     }
 }

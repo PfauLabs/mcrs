@@ -28,4 +28,4 @@ mcrs_minecraft_trig.workspace = true
 
 [features]
 default = []
-bevy = ["dep:bevy_ecs", "mcrs_minecraft_entity_value/bevy", "mcrs_minecraft_entity_visual/bevy", "mcrs_minecraft_motion_state/bevy"]
+bevy = ["dep:bevy_ecs", "mcrs_minecraft_entity_value/bevy", "mcrs_minecraft_entity_visual/bevy", "mcrs_minecraft_motion_state/bevy", "mcrs_minecraft_pose/bevy"]

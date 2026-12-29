@@ -10,3 +10,10 @@ impl Default for ShownHealth {
         Self(CLIENT_DEFAULT_HEALTH)
     }
 }
+
+impl ShownHealth {
+    #[must_use]
+    pub fn is_dying(self) -> bool {
+        self.0 <= 0.0
+    }
+}

@@ -4,13 +4,12 @@ use mcrs_minecraft_entity_animation::{
     EntityAnimation, EntityProperties, Pose, QuerySource, ScopeRate,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::{CustomName, OnFire};
+use mcrs_minecraft_entity_value::{CustomName, OnFire, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks,
-    SyncedData, TickRun,
+    ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks, TickRun,
 };
 use mcrs_minecraft_entity_visual_frame::{
-    ArmSwing, EntityLight, FrameValues, RenderFlagsChanged, RenderInputs, RenderInputsQuery,
+    ArmSwing, EntityLight, FrameValues, RenderInputs, RenderInputsQuery, RenderStateChanged,
     SleepingBed, TickVelocity, WardenEvents, draws_fire, is_upside_down,
 };
 use mcrs_minecraft_item_equipment::EquipmentSlot;
@@ -182,7 +181,7 @@ type TickInputs = (
     &'static Motion,
     &'static Age,
     Option<&'static Living>,
-    &'static SyncedData,
+    (Option<&'static ShownHealth>, Option<&'static DataPose>),
     (Option<&'static OnFire>, Option<&'static CustomName>),
     Option<&'static EntityLight>,
     Option<&'static EntityViews>,
@@ -195,8 +194,7 @@ type TickChanged = Or<(
     Changed<Motion>,
     Changed<Living>,
     Changed<Age>,
-    Changed<SyncedData>,
-    RenderFlagsChanged,
+    RenderStateChanged,
     Changed<EntityLight>,
     Changed<EntityViews>,
     Added<EntitySlot>,
@@ -215,13 +213,13 @@ fn write_entity_tick(
     clock: EntityClock,
     assets: &EntityAssets,
     arena: &mut SlotArena,
-    (slot, &kind, motion, age, living, data, (on_fire, name), light, views, posed, run): (
+    (slot, &kind, motion, age, living, (health, pose), (on_fire, name), light, views, posed, run): (
         Ref<EntitySlot>,
         &EntityType,
         &Motion,
         &Age,
         Option<&Living>,
-        &SyncedData,
+        (Option<&ShownHealth>, Option<&DataPose>),
         (Option<&OnFire>, Option<&CustomName>),
         Option<&EntityLight>,
         Option<&EntityViews>,
@@ -234,7 +232,7 @@ fn write_entity_tick(
     let fraction = ((position - block) * 65536.0)
         .as_uvec3()
         .min(glam::UVec3::splat(65535));
-    let dying = data.is_dying();
+    let dying = health.copied().unwrap_or_default().is_dying();
     let facing = Facing::of(motion, living, dying);
     let pitch = (motion.current.pitch / 180.0 * 32767.0)
         .round()
@@ -269,7 +267,10 @@ fn write_entity_tick(
         .get(usize::from(slot.definition))
         .copied()
         .unwrap_or(1.0)
-        .max(extra_culling_radius(kind, data.pose))
+        .max(extra_culling_radius(
+            kind,
+            pose.copied().unwrap_or_default(),
+        ))
         * state.drawn_scale()
         + MOVEMENT_MARGIN;
     let death_time = living.map_or(0, |living| living.death_time);
@@ -405,14 +406,13 @@ fn write_entity_layers(
 ) {
     let assets = writers.assets;
     let inputs = RenderInputs::from(inputs);
-    let data = inputs.data;
     let (Some(entity), Some(tables)) = (
         assets.pack.entities.get(usize::from(slot.definition)),
         assets.library.definitions.get(usize::from(slot.definition)),
     ) else {
         return;
     };
-    let variant = assets.variant(*inputs.kind, data.variant);
+    let variant = assets.variant(*inputs.kind, inputs.variant);
     let look = GameLook::of(*inputs.kind, variant, model.copied(), skin.copied());
     let frame = inputs.frame(1.0);
     let properties = TickProperties {
@@ -470,9 +470,10 @@ fn write_entity_layers(
         }
         state.layer_mask |= 1 << layer;
     }
-    state.flags = (state.flags & !STATE_BABY) | if data.baby { STATE_BABY } else { 0 };
-    let base_scale = if data.baby { tables.baby_scale } else { 1.0 };
-    state.scale = f16_up((data.scale as f32 * base_scale * script_scale).max(0.0));
+    let baby = inputs.form.baby.0;
+    state.flags = (state.flags & !STATE_BABY) | if baby { STATE_BABY } else { 0 };
+    let base_scale = if baby { tables.baby_scale } else { 1.0 };
+    state.scale = f16_up((inputs.form.scale.0 as f32 * base_scale * script_scale).max(0.0));
     state.input = u32::MAX;
     if tables
         .program
@@ -504,8 +505,7 @@ pub(crate) fn write_layers(
     changed: Query<
         LayerInputs,
         Or<(
-            Changed<SyncedData>,
-            RenderFlagsChanged,
+            RenderStateChanged,
             Changed<Equipment>,
             Added<EntitySlot>,
             Changed<PlayerModel>,
@@ -607,9 +607,8 @@ type InputRows = (
 type InputChanged = Or<(
     Added<EntitySlot>,
     Changed<TickRun>,
-    Or<(Changed<Motion>, Changed<OnGround>, RenderFlagsChanged)>,
+    Or<(Changed<Motion>, Changed<OnGround>, RenderStateChanged)>,
     Changed<Age>,
-    Changed<SyncedData>,
     Changed<Living>,
     Changed<Equipment>,
     Changed<RecordedClips>,
@@ -641,7 +640,7 @@ fn update_animation(
     };
     let inputs = RenderInputs::from(inputs);
     let frame = inputs.frame(run.partial_tick(writers.clock.partial_tick));
-    let variant = assets.variant(*inputs.kind, inputs.data.variant);
+    let variant = assets.variant(*inputs.kind, inputs.variant);
     let properties = TickProperties {
         held: properties,
         age: tick_age(run, inputs.age),
@@ -765,7 +764,8 @@ mod tests {
     use mcrs_minecraft_entity_library::{CULL_VIEWS_SHIFT, StateRecord};
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
     use mcrs_minecraft_entity_value::{
-        FallFlying, Invisible, PlayerSprinting, ShiftKey, SpinAttacking, Swimming, UsingItem,
+        Baby, EntityScale, FallFlying, Invisible, PlayerSprinting, ShiftKey, SpinAttacking,
+        Swimming, UsingItem,
     };
     use mcrs_minecraft_entity_visual::Placement;
     use mcrs_minecraft_item::Text;
@@ -936,10 +936,7 @@ mod tests {
             let entity = app
                 .world_mut()
                 .spawn((living_entity(EntityType::Frog), TickRun::Ticks))
-                .insert(SyncedData {
-                    pose,
-                    ..SyncedData::default()
-                })
+                .insert(pose)
                 .id();
             app.update();
             app.update();
@@ -1104,7 +1101,9 @@ mod tests {
     fn a_value_that_changes_alone_leaves_the_records_of_a_full_rewrite() {
         let upside_down = CustomName(Some(Text::text("Grumm")));
         let look_down = Placement::new(glam::DVec3::ZERO, 0.0, 30.0);
-        let cases: [(&str, &str, &dyn Fn(&mut EntityWorldMut)); 9] = [
+        let mut walking = Living::default();
+        walking.walk.speed.current = 0.4;
+        let cases: [(&str, &str, &dyn Fn(&mut EntityWorldMut)); 13] = [
             ("fire", "1 + q.is_on_fire", &|entity| {
                 entity.insert(OnFire(true));
             }),
@@ -1132,6 +1131,18 @@ mod tests {
             ("upside down", "1 + q.target_x_rotation", &|entity| {
                 entity.insert(upside_down.clone());
             }),
+            ("pose", "1 + q.is_sleeping", &|entity| {
+                entity.insert(Pose::Sleeping);
+            }),
+            ("health", "1 + q.is_alive", &|entity| {
+                entity.insert(ShownHealth(0.0));
+            }),
+            ("baby", "1 + q.is_baby", &|entity| {
+                entity.insert(Baby(true));
+            }),
+            ("scale", "1 + q.model_scale", &|entity| {
+                entity.insert(EntityScale(2.0));
+            }),
         ];
         for (name, expression, change) in cases {
             for pack in value_packs(expression) {
@@ -1140,7 +1151,7 @@ mod tests {
                 let entity = app
                     .world_mut()
                     .spawn((living_entity(EntityType::Pig), TickRun::Stopped))
-                    .insert(Motion::new(look_down, look_down.position))
+                    .insert((Motion::new(look_down, look_down.position), walking.clone()))
                     .id();
                 settled_upload(&mut app);
 
