@@ -100,7 +100,7 @@ impl Plugin for MovementPlugin {
                     .before_ignore_deferred(SectionMembershipSet::AfterPlayerMoves),
                 PlayerMotionSet::Requests
                     .in_set(TickSet::WorldWrite)
-                    .after(HealthSet::Requests),
+                    .after_ignore_deferred(HealthSet::Requests),
             ),
         );
         app.add_systems(
@@ -125,7 +125,7 @@ impl Plugin for MovementPlugin {
                     apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                     send_level_packets.run_if(on_message::<LevelLoadStarts>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(PlayerMotionSet::Requests),
             ),
         );

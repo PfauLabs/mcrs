@@ -62,7 +62,7 @@ impl Plugin for DamagePlugin {
                     .in_set(DamageSet::PlayerApply),
                 forget_attackers
                     .run_if(any_with_component::<HurtBy>)
-                    .after(HealthSet::Requests)
+                    .after_ignore_deferred(HealthSet::Requests)
                     .in_set(TickSet::WorldWrite),
             ),
         );

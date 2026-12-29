@@ -102,7 +102,7 @@ impl Plugin for FallingBlockDimensionPlugin {
                 (
                     FallingBlockSet::StartReview
                         .in_set(TickSet::WorldWrite)
-                        .after(BlockSimulationSet),
+                        .after_ignore_deferred(BlockSimulationSet),
                     FallingBlockSet::LandingReview
                         .in_set(TickSet::Simulate)
                         .after(MotionPass),
@@ -121,7 +121,7 @@ impl Plugin for FallingBlockDimensionPlugin {
                 )
                     .chain()
                     .in_set(TickSet::WorldWrite)
-                    .after(BlockSimulationSet)
+                    .after_ignore_deferred(BlockSimulationSet)
                     .run_if(resource_exists::<Baked<FallingBlockRules>>),
             )
             .add_systems(

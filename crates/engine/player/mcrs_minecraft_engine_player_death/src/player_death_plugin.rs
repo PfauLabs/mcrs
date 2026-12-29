@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_health::{Died, HealthSet, RespawnRequest};
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PublishPlayerEntries;
 use mcrs_minecraft_engine_player_flow::EnterLevelSet;
-use mcrs_minecraft_engine_player_state::OwnAttributesSet;
+use mcrs_minecraft_engine_player_state::{OwnAttributesSet, PlayerMotionSet};
 use mcrs_minecraft_engine_tick::TickSet;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -85,7 +85,7 @@ impl Plugin for PlayerDeathPlugin {
             EnterLevelSet
                 .in_set(TickSet::WorldWrite)
                 .after(respawn_players)
-                .before(HealthSet::Requests),
+                .before_ignore_deferred(PlayerMotionSet::Requests),
         );
     }
 }

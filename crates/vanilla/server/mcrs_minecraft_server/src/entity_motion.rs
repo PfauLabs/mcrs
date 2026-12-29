@@ -37,7 +37,7 @@ pub(crate) fn build_dimension_mobs(
     sub_app.configure_sets(
         FixedUpdate,
         (
-            BlockSimulationSet.before(MobEffectSet::Write),
+            BlockSimulationSet.before_ignore_deferred(MobEffectSet::Write),
             MobEffectSet::Project.before(PublishPlayerEntries),
         ),
     );

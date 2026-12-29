@@ -202,10 +202,10 @@ where
                         ),
                         drop_lost_targets,
                     )
-                        .chain()
+                        .chain_ignore_deferred()
                         .after(MotionPass)
-                        .after(HealthSet::Requests)
-                        .after(PlayerMotionSet::Requests)
+                        .after_ignore_deferred(HealthSet::Requests)
+                        .after_ignore_deferred(PlayerMotionSet::Requests)
                         .in_set(TickSet::WorldWrite),
                 ),
             );
