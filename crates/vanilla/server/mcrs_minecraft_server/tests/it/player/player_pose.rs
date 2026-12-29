@@ -1,3 +1,4 @@
+use mcrs_minecraft_engine_entity_data::Glowing;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_pose::Pose;
@@ -5,7 +6,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
-use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, SHARED_FLAGS};
+use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, SHARED_FLAG_GLOWING, SHARED_FLAGS};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerCommandAction, PlayerInputFlags, ServerboundPlayerCommand, ServerboundPlayerInput,
 };
@@ -51,6 +52,13 @@ fn entries_of(records: &[(i32, Vec<u8>)], player: i32) -> Vec<MetadataEntry<'_>>
         .collect()
 }
 
+fn flags(value: i8) -> MetadataEntry<'static> {
+    MetadataEntry {
+        index: SHARED_FLAGS,
+        value: MetaDataValue::Byte(value),
+    }
+}
+
 #[test]
 fn the_flags_of_a_player_share_one_byte_and_a_late_viewer_gets_the_held_values() {
     let mut app = host_app::make_host_app();
@@ -63,10 +71,6 @@ fn the_flags_of_a_player_share_one_byte_and_a_late_viewer_gets_the_held_values()
     server.ticks_all(3);
     server.load(runner);
     let id = player_network_id(server.session_of(runner).unwrap());
-    let flags = |value| MetadataEntry {
-        index: SHARED_FLAGS,
-        value: MetaDataValue::Byte(value),
-    };
     let steps = [
         (Step::Shift(true), 0x02),
         (Step::Sprint(PlayerCommandAction::StartSprinting), 0x0a),
@@ -112,6 +116,26 @@ fn the_flags_of_a_player_share_one_byte_and_a_late_viewer_gets_the_held_values()
         value: MetaDataValue::Float(20.0),
     };
     assert_eq!(entries_of(&records, id), [flags(0x08), health]);
+}
+
+#[test]
+fn the_shared_values_of_a_player_reach_its_viewers_without_the_motion_plugins() {
+    let mut server = PlayServer::start(host_app::make_host_app(), &[], 0);
+    load_stone_column(&mut server);
+    let dim = server.dim;
+    let glower = server.admit(dim, Uuid::from_u128(1), "Glower");
+    let watcher = server.admit(dim, Uuid::from_u128(2), "Watcher");
+    server.ticks_all(3);
+    let id = player_network_id(server.session_of(glower).unwrap());
+    let player = server.player(glower);
+    server.world().entity_mut(player).insert(Glowing(true));
+    let packets = server.ticks_all(2);
+    let session = server.session_of(watcher).unwrap();
+    let records = replicated(&sent_to(session, packets));
+    assert_eq!(
+        entries_of(&records, id),
+        [flags(SHARED_FLAG_GLOWING.cast_signed())]
+    );
 }
 
 #[derive(Clone, Copy, Debug)]

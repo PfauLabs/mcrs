@@ -231,6 +231,8 @@ and pushes one `MobReport::Entries` for each entity. The system runs only when t
 something. It comes before the spawns, so that a new entity does not report the values of its spawn
 bundle a second time. No system scans the population, and no component holds a copy of the entries.
 
+- **Each plugin that reads a queue adds the rows.** It adds `EntityDataPlugin` when the app does not
+  have it. The flags and the name of a player thus work on a server without the motion plugin.
 - **The spawn reads the current components.** The system drops a change of an entity that has no
   published tile yet, or that is gone.
 - **Absent means default.** The spawn bundle holds only the values that the entity has and that

@@ -16,7 +16,8 @@ use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::{
-    EntityDataAppExt, PlayerEntryChanges, player_entries_changed, read_entry_components,
+    EntityDataAppExt, EntityDataPlugin, PlayerEntryChanges, player_entries_changed,
+    read_entry_components,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_health::HealthSet;
@@ -82,6 +83,9 @@ impl Plugin for DimPlayerPlugin {
             FixedPostUpdate,
             PlayerMotionSet::Teleport.before(VoxelUpdateSet::NetworkSync),
         );
+        if !app.is_plugin_added::<EntityDataPlugin>() {
+            app.add_plugins(EntityDataPlugin);
+        }
         app.init_resource::<PlayerEntryChanges>();
         app.entity_data(&[EntityType::Player])
             .entry::<ShownPose>(POSE);
