@@ -51,6 +51,11 @@ impl ActiveEffects {
         self.contains(MobEffect::BreathOfTheNautilus)
     }
 
+    #[must_use]
+    pub fn resists_fire(&self) -> bool {
+        self.contains(MobEffect::FireResistance)
+    }
+
     fn position(&self, kind: MobEffect) -> Result<usize, usize> {
         self.effects
             .binary_search_by_key(&kind, |effect| effect.kind)

@@ -23,8 +23,10 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
+use mcrs_minecraft_mob_effect::ActiveEffects;
 
 use crate::Damaged;
 use crate::Died;
@@ -56,6 +58,8 @@ pub struct Defences<'w, 's> {
             Option<&'static EntityType>,
             Option<&'static PlayerGameMode>,
             Option<&'static Attributes>,
+            Option<&'static FireImmune>,
+            Option<&'static ActiveEffects>,
         ),
     >,
 }
@@ -63,7 +67,8 @@ pub struct Defences<'w, 's> {
 impl Defences<'_, '_> {
     #[must_use]
     pub fn of(&self, target: Entity) -> TargetDefences<'_> {
-        let Ok((entity_type, mode, attributes)) = self.targets.get(target) else {
+        let Ok((entity_type, mode, attributes, fire_immune, effects)) = self.targets.get(target)
+        else {
             return TargetDefences {
                 gate: HitGate::default(),
                 attributes: None,
@@ -72,6 +77,13 @@ impl Defences<'_, '_> {
         let mut immune = entity_type.map_or(DamageTags::empty(), |&entity_type| {
             self.immunity.immune(entity_type)
         });
+        let fire_immune = fire_immune
+            .copied()
+            .or_else(|| entity_type.map(|&entity_type| FireImmune::of(entity_type)));
+        if fire_immune == Some(FireImmune(true)) || effects.is_some_and(ActiveEffects::resists_fire)
+        {
+            immune = immune.union(DamageTags::IS_FIRE);
+        }
         if entity_type == Some(&EntityType::Player) {
             immune = immune.union(switched_off(&self.rules));
         }
