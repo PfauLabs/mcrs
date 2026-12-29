@@ -65,9 +65,9 @@ mcrs runs work in parallel according to the data it reads and writes. This page 
 
 ## How the systems of one world share the tick
 
-mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. Dimensions tick at the same time. Inside one dimension, systems with separate data run at the same time, and systems with an explicit order run in that order. A sync point, where Bevy applies queued commands, stops all of them. With `MCRS_DIMENSION_EXECUTOR=single` the systems of a dimension run one after the other. The host app always runs its systems one after the other. In both modes, a system with much work splits its entities or tiles on the compute pool.
+mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. Dimensions tick at the same time. Inside one dimension, the systems run one after the other by default. With `MCRS_DIMENSION_EXECUTOR=multi`, systems with separate data run at the same time, and systems with an explicit order run in that order. A sync point, where Bevy applies queued commands, then stops all of them. The host app always runs its systems one after the other. In both modes, a system with much work splits its entities or tiles on the compute pool.
 
-Many factors affect the tick: the load, the plugins, the number of cores and the cost of running systems on several threads. In some cases `multi` can show a worse median tick than `single`. Measure both modes on your server, in the situations that matter to you, and keep the one that fits your case.
+Many factors affect the tick: the load, the plugins, the number of cores and the cost of running systems on several threads. In our measurements with 0, 200 and 2000 players, `single` had the lower median tick. Measure both modes on your server, in the situations that matter to you, and keep the one that fits your case.
 
 System sets, which are named groups of systems, fix the order between the groups. The project also checks the schedule for ambiguity, as section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md) describes. The tick is split into a few phases with few sync points.[^364]
 
@@ -139,7 +139,7 @@ The example checks the design and makes no claim about speed. It needs a nightly
 |---|---|
 | Parallel motion query over frozen positions, hash equal across thread counts | in the code, covered by the example above |
 | Dimensions ticking at the same time, each world on a thread of its own | in the code, covered by `tick_determinism.rs` |
-| Systems of one dimension with separate data running at the same time | in the code, covered by `tick_determinism.rs` |
+| Systems of one dimension with separate data running at the same time, with `MCRS_DIMENSION_EXECUTOR=multi` | in the code, covered by `tick_determinism.rs` |
 | Lighting and world generation on one background pool, applied at a tick boundary | in the code |
 | Block simulation: scheduled ticks, block updates, shards | partly: kernels exist, shards that merge and split are <Status issue={160} /> |
 | Redstone | not started: <Status issue={190} /> |

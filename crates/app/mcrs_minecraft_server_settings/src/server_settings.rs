@@ -41,8 +41,8 @@ pub enum ReadModeSetting {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DimensionExecutorSetting {
-    Single,
     #[default]
+    Single,
     Multi,
 }
 
@@ -416,7 +416,7 @@ mod tests {
             ("BIND_ADDRESS", " 127.0.0.1 "),
             ("PORT", " 25570 "),
             ("COMPUTE_THREADS", "8"),
-            ("DIMENSION_EXECUTOR", " Single "),
+            ("DIMENSION_EXECUTOR", " Multi "),
             ("NETWORK_READ_MODE", " IO_uring "),
             ("WORLD_SEED", "-1"),
             ("WORLD_PRESET", " Flat "),
@@ -452,7 +452,7 @@ mod tests {
                 bind_address: Some([127, 0, 0, 1].into()),
                 port: Some(25570),
                 compute_threads: NonZeroUsize::new(8),
-                dimension_executor: DimensionExecutorSetting::Single,
+                dimension_executor: DimensionExecutorSetting::Multi,
                 network_read_mode: ReadModeSetting::IoUring,
                 default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,

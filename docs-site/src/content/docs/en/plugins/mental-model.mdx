@@ -109,7 +109,7 @@ If you have used dependency injection, you already know this pattern. The functi
 
 ## There is no main thread
 
-Bevy compares the signatures of your systems. Dimensions tick at the same time, and a system with much work splits it across threads. Inside one dimension, two systems that touch different data can run at the same time, and you write no code for it. Two systems that write the same data conflict, so you tell Bevy which one goes first with `.before()` or `.after()`. Bevy finds these conflicts when it builds the schedule at startup. The Rust compiler does not catch them.
+Bevy compares the signatures of your systems. Dimensions tick at the same time, and a system with much work splits it across threads. Inside one dimension, systems run one after the other by default. With `MCRS_DIMENSION_EXECUTOR=multi`, two systems that touch different data can run at the same time, and you write no code for it. Two systems that write the same data conflict, so you tell Bevy which one goes first with `.before()` or `.after()`. Bevy finds these conflicts when it builds the schedule at startup. The Rust compiler does not catch them.
 
 You never call `Bukkit.getScheduler().runTask(...)` to get back to the main thread, because there is no such thread. The model also differs from Folia. Folia splits the world into regions by position, while mcrs splits the work by dimension, by entities inside a heavy system and by the data each system touches.
 

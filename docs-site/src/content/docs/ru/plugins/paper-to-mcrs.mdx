@@ -54,7 +54,7 @@ import { Aside } from '@astrojs/starlight/components';
 | `runTaskTimer` | Система в `FixedUpdate`, по умолчанию 20 тиков в секунду (`DEFAULT_TPS`) | <Status state="works" doc="crates/engine/host/mcrs_minecraft_engine_server/src/runner.rs" /> | Состояние храните в ресурсе или `Local<T>`. Планированием занимается Bevy, собственного планировщика в mcrs нет |
 | `runTaskLater` | Счетчик тиков или `GameTime` в измерении; `Res<Time<Fixed>>` в главном приложении | <Status state="works" /> | Пишется вручную, готовых хелперов нет |
 | `runTask` для возврата в главный поток | Не нужен. Главного потока в смысле Bukkit нет | <Status issue={357} /> | См. [От объектов к данным](/docs/ru/plugins/mental-model/) |
-| `runTaskAsynchronously` | Пулы задач Bevy есть, но документированного паттерна для плагинов нет | <Status state="partial" /> | Issue нет. Измерения тикают одновременно, а тяжелая система делит работу между потоками. Внутри одного измерения системы с непересекающимися данными работают одновременно |
+| `runTaskAsynchronously` | Пулы задач Bevy есть, но документированного паттерна для плагинов нет | <Status state="partial" /> | Issue нет. Измерения тикают одновременно, а тяжелая система делит работу между потоками. Внутри одного измерения системы с непересекающимися данными работают одновременно только с `MCRS_DIMENSION_EXECUTOR=multi` |
 
 ## Игроки и миры
 
