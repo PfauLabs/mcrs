@@ -11,7 +11,7 @@ use mcrs_minecraft_client_connection::{ClientNetworkPlugin, JoinRequest};
 use mcrs_minecraft_client_player::ClientPlayerPlugin;
 use mcrs_minecraft_client_session::{
     ChunkCacheCenter, ChunkCacheRadius, ClientRegistriesPlugin, CurrentDimension, GAME_CLIENTBOUND,
-    JoinedGame, PlayerViewPlugin,
+    JoinedGame,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -41,11 +41,7 @@ pub fn joining_client(server: SocketAddr, view_distance: u8) -> App {
         play: Some(GAME_CLIENTBOUND),
         account: None,
     });
-    client.add_plugins((
-        ColumnCachePlugin::default(),
-        PlayerViewPlugin,
-        ClientPlayerPlugin,
-    ));
+    client.add_plugins((ColumnCachePlugin::default(), ClientPlayerPlugin));
     client.add_observer(on_player_position);
     add_client_registries(&mut client);
     client.finish();
