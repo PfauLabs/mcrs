@@ -132,6 +132,9 @@ where
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockSimulationSet;
 
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FallStartSet;
+
 impl<B, D> Plugin for BlockSimulationPlugin<B, D>
 where
     B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,

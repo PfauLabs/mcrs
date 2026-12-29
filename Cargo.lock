@@ -13495,6 +13495,7 @@ dependencies = [
  "bevy_ecs",
  "glam",
  "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
