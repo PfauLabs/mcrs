@@ -8,7 +8,9 @@ use mcrs_minecraft_client_session::{
     AcceptedEntityData, CurrentDimension, InSession, JoinedGame, LocalPlayer, LocalPlayerSpawned,
 };
 use mcrs_minecraft_engine_entity::{Passengers, Riding, Velocity};
-use mcrs_minecraft_engine_entity_data::insert_kind;
+use mcrs_minecraft_engine_entity_data::{
+    ReceivedData, ReceivedEntity, ReceivedTarget, insert_kind,
+};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
@@ -217,6 +219,8 @@ fn on_set_entity_data(
         Option<&mut ItemEntityStack>,
         Option<&mut NoGravity>,
     )>,
+    received: Res<ReceivedData>,
+    mut commands: Commands,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -227,8 +231,14 @@ fn on_set_entity_data(
     let Ok((&kind, mut data, mut fuse, mut stack, mut gravity)) = query.get_mut(entity) else {
         return;
     };
-    apply_entity_data(&mut data, kind, &packet.metadata.0);
-    for entry in &packet.metadata.0 {
+    let entries = &packet.metadata.0;
+    apply_entity_data(&mut data, kind, entries);
+    received.receive(
+        kind,
+        entries,
+        &mut ReceivedEntity::new(ReceivedTarget::Other, commands.entity(entity)),
+    );
+    for entry in entries {
         match (
             entry.index,
             &entry.value,

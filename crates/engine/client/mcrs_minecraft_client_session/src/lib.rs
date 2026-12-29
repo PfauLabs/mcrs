@@ -18,7 +18,7 @@ mod session;
 pub use asset_source::asset_source;
 pub use collision_tables::ClientPhysicsTables;
 pub use custom_payload::{CustomPayload, CustomPayloadAppExt, CustomPayloadChannel};
-pub use entity_data::{AcceptedEntityData, EntityDataPlugin};
+pub use entity_data::{AcceptedEntityData, EntityDataPlugin, initial_entity_data};
 pub use game_packets::GAME_CLIENTBOUND;
 pub use hud_visibility::{HudVisibility, hud_hidden};
 pub use joined_game::{CurrentDimension, JoinSettings, JoinedGame, JoinedGamePlugin};

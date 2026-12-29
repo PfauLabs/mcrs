@@ -1,6 +1,7 @@
 #![no_std]
 
 mod custom_name;
+mod entity_flags;
 mod frozen_ticks;
 mod invisible;
 mod name_visible;
@@ -9,6 +10,7 @@ mod shift_key;
 mod shown_health;
 
 pub use custom_name::CustomName;
+pub use entity_flags::Sitting;
 pub use frozen_ticks::FrozenTicks;
 pub use invisible::Invisible;
 pub use name_visible::NameVisible;

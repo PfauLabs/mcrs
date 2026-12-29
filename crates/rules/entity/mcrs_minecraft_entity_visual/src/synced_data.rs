@@ -19,11 +19,8 @@ const INVISIBLE: u8 = 1 << 5;
 const FALL_FLYING: u8 = 1 << 7;
 const USING_ITEM: u8 = 1 << 0;
 const SPIN_ATTACK: u8 = 1 << 2;
-const SITTING: u8 = 1 << 0;
 
 pub const UPSIDE_DOWN_NAMES: [&str; 2] = ["Dinnerbone", "Grumm"];
-
-pub const FULLY_FROZEN_TICKS: i32 = 140;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VariantId {
@@ -119,12 +116,10 @@ pub struct SyncedData {
     pub custom_name: Option<NameText>,
     pub name_visible: bool,
     pub pose: Pose,
-    pub ticks_frozen: i32,
     pub living_flags: u8,
     pub health: f32,
     pub sleeping_position: Option<BlockPos>,
     pub baby: bool,
-    pub tame_flags: u8,
     pub variant: Option<VariantId>,
     pub scale: f64,
     pub kind_data: KindData,
@@ -138,12 +133,10 @@ impl Default for SyncedData {
             custom_name: None,
             name_visible: false,
             pose: Pose::Standing,
-            ticks_frozen: 0,
             living_flags: 0,
             health: 1.0,
             sleeping_position: None,
             baby: false,
-            tame_flags: 0,
             variant: None,
             scale: 1.0,
             kind_data: KindData::None,
@@ -253,16 +246,6 @@ impl SyncedData {
     #[must_use]
     pub fn is_spin_attacking(&self) -> bool {
         self.living_flags & SPIN_ATTACK != 0
-    }
-
-    #[must_use]
-    pub fn is_sitting(&self) -> bool {
-        self.tame_flags & SITTING != 0
-    }
-
-    #[must_use]
-    pub fn is_fully_frozen(&self) -> bool {
-        self.ticks_frozen >= FULLY_FROZEN_TICKS
     }
 }
 
