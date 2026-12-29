@@ -178,9 +178,12 @@ pub(crate) fn pose_inventory_figure(
 mod tests {
     use super::*;
     use crate::figure_projection::SURVIVAL_FIGURE_AT_ORIGIN;
-    use mcrs_minecraft_engine_entity_visual::{EntityTickPlugin, TickingArea};
+    use mcrs_minecraft_client_entity::ClientEntityPlugin;
+    use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession};
+    use mcrs_minecraft_entity_visual::HURT_TICKS;
     use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry, ScreenReplace};
-    use mcrs_voxel::ColumnPos;
+    use mcrs_minecraft_protocol::VarInt;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDamageEvent;
 
     #[test]
     fn the_figure_view_follows_the_figure_of_the_top_screen() {
@@ -216,26 +219,13 @@ mod tests {
         assert!(!shown(&mut app), "the inventory closed");
     }
 
-    #[derive(Resource)]
-    struct OpenArea;
-
-    impl TickingArea for OpenArea {
-        fn holds(&self, _: ColumnPos) -> bool {
-            true
-        }
-    }
-
     #[test]
     fn the_figure_has_the_clock_and_the_walk_of_the_local_player() {
-        let mut app = App::new();
-        app.add_plugins((
-            InventoryFigurePlugin,
-            EntityTickPlugin::<OpenArea>::default(),
-        ));
+        let mut session =
+            TestSession::new((InventoryFigurePlugin, ClientEntityPlugin), LocalPlayer);
         let mut living = Living::default();
         living.walk.advance(1.0, 1.0);
-        living.hurt();
-        let world = app.world_mut();
+        let world = session.app.world_mut();
         let avatar = world
             .spawn((
                 host_living_entity(EntityType::Player, Uuid::nil(), Placement::default()).unwrap(),
@@ -244,6 +234,15 @@ mod tests {
             .insert((Age::new(100), living))
             .id();
         let figure = world.spawn(inventory_figure(Uuid::nil()).unwrap()).id();
+        session
+            .receive(ClientboundDamageEvent {
+                entity_id: VarInt(OWN_PLAYER),
+                damage_type: VarInt(0),
+                cause_entity_id: VarInt(0),
+                direct_entity_id: VarInt(0),
+                source_position: None,
+            })
+            .unwrap();
         let clock = |app: &App, entity: Entity| {
             let entity = app.world().entity(entity);
             let living = entity.get::<Living>().unwrap();
@@ -255,11 +254,14 @@ mod tests {
             )
         };
         for tick in [HostTick::Alone, HostTick::Stopped, HostTick::Stopped] {
+            let app = &mut session.app;
             app.world_mut().entity_mut(avatar).insert(tick);
             app.world_mut().run_schedule(FixedUpdate);
             app.update();
-            assert_eq!(clock(&app, figure), clock(&app, avatar), "{tick:?}");
+            assert_eq!(clock(app, figure), clock(app, avatar), "{tick:?}");
         }
+        let figure = session.app.world().get::<Living>(figure).unwrap();
+        assert_eq!(figure.hurt_time, HURT_TICKS - 1);
     }
 
     #[test]

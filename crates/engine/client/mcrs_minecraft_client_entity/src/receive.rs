@@ -3,6 +3,7 @@ use std::num::NonZeroU32;
 use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_client_player::LocalPlayerAvatar;
 use mcrs_minecraft_client_session::{
     AcceptedEntityData, CurrentDimension, InSession, JoinedGame, LocalPlayer, LocalPlayerSpawned,
     insert_entity_form,
@@ -346,6 +347,7 @@ fn on_damage_event(
     entities: Res<NetworkEntities>,
     connections: Query<&JoinedGame>,
     own_player: Query<Entity, With<LocalPlayer>>,
+    avatar: Query<Entity, With<LocalPlayerAvatar>>,
     clients: Query<&ClientEntity>,
     mut living: Query<&mut Living>,
     mut damaged: MessageWriter<EntityDamaged>,
@@ -357,19 +359,19 @@ fn on_damage_event(
     let own = connections
         .get(event.entity)
         .is_ok_and(|joined| joined.player_id == network_id);
-    let entity = if own {
-        own_player.single().ok()
+    let (entity, drawn) = if own {
+        (own_player.single().ok(), avatar.single().ok())
     } else {
-        entities.get(network_id)
+        let entity = entities.get(network_id);
+        (entity, entity)
     };
-    let Some(entity) = entity else {
-        return;
-    };
-    if let Ok(mut living) = living.get_mut(entity) {
+    if let Some(drawn) = drawn
+        && let Ok(mut living) = living.get_mut(drawn)
+    {
         living.hurt();
         living.walk.hurt();
     }
-    let Ok(damage_type) = u32::try_from(packet.damage_type.0) else {
+    let (Some(entity), Ok(damage_type)) = (entity, u32::try_from(packet.damage_type.0)) else {
         return;
     };
     let uuid_of = |shifted_id: i32| {
@@ -392,11 +394,24 @@ fn on_damage_event(
 fn on_hurt_animation(
     event: On<Received<ClientboundHurtAnimation>>,
     entities: Res<NetworkEntities>,
+    connections: Query<&JoinedGame>,
+    avatar: Query<Entity, With<LocalPlayerAvatar>>,
     mut living: Query<&mut Living>,
 ) {
-    if let Some(packet) = event.packet()
-        && let Some(entity) = entities.get(packet.entity_id.0)
-        && let Ok(mut living) = living.get_mut(entity)
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let network_id = packet.entity_id.0;
+    let own = connections
+        .get(event.entity)
+        .is_ok_and(|joined| joined.player_id == network_id);
+    let drawn = if own {
+        avatar.single().ok()
+    } else {
+        entities.get(network_id)
+    };
+    if let Some(drawn) = drawn
+        && let Ok(mut living) = living.get_mut(drawn)
     {
         living.hurt();
     }

@@ -267,8 +267,7 @@ fn write_entity_tick(
         walk_position: facing.walk_position.to_bits(),
         walk_speed: facing.walk_speed.to_bits(),
     };
-    let fresh = slot.is_added();
-    let freshness = if fresh {
+    let freshness = if slot.is_added() {
         Freshness::Fresh
     } else if posed {
         Freshness::Posed
@@ -312,8 +311,7 @@ fn write_entity_tick(
         Some(living) if living.hurt_time > 0 => {
             (age_now - (HURT_TICKS as i32 - living.hurt_time as i32)) as f32
         }
-        _ if fresh => NEVER_HURT,
-        _ => state.hurt_start,
+        _ => NEVER_HURT,
     };
     match run {
         TickRun::Ticks => {
@@ -843,6 +841,20 @@ mod tests {
             upload.ticks.is_empty(),
             "an equal record is not written again"
         );
+    }
+
+    #[test]
+    fn the_hurt_start_ends_with_the_hurt_time() {
+        let mut app = test_app(EntityPack::corpus().unwrap().clone());
+        let pig = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
+        app.world_mut().entity_mut(pig).insert(Age::new(40));
+        for (hurt_time, expected) in [(HURT_TICKS, 40.0), (4, 34.0), (0, NEVER_HURT)] {
+            app.world_mut().get_mut::<Living>(pig).unwrap().hurt_time = hurt_time;
+            app.update();
+            let slot = app.world().get::<EntitySlot>(pig).unwrap().slot;
+            let state = app.world().resource::<SlotArena>().state(slot).unwrap();
+            assert_eq!(state.hurt_start, expected, "hurt time {hurt_time}");
+        }
     }
 
     fn white_texture() -> TextureImage {

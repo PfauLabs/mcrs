@@ -5,16 +5,18 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
-    ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRotateHead,
-    ClientboundSetPassengers, ClientboundSwingAnimation, ClientboundTeleportEntity,
-    ClientboundTickingState, ClientboundTickingStep, PositionPath, VecDelta,
+    ClientboundHurtAnimation, ClientboundMoveEntityPos, ClientboundRemoveEntities,
+    ClientboundRotateHead, ClientboundSetPassengers, ClientboundSwingAnimation,
+    ClientboundTeleportEntity, ClientboundTickingState, ClientboundTickingStep, PositionPath,
+    VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
 
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};
+use mcrs_minecraft_client_player::LocalPlayerAvatar;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
-use mcrs_minecraft_entity_visual::{ClientEntity, TickRun};
+use mcrs_minecraft_entity_visual::{ClientEntity, Living, TickRun};
 use mcrs_minecraft_entity_visual_frame::FrameValues;
 use mcrs_minecraft_server_ticking::ServerTicking;
 
@@ -321,10 +323,15 @@ fn a_warden_reads_its_pose_its_events_and_its_swing() {
 }
 
 #[test]
-fn a_damage_event_with_the_own_id_damages_the_local_player() {
+fn a_damage_and_a_hurt_with_the_own_id_reach_the_local_player_and_its_avatar() {
     const OWN_PLAYER: i32 = 7;
     let mut client = Client::new();
     let player = client.app.world_mut().spawn(LocalPlayer).id();
+    let avatar = client
+        .app
+        .world_mut()
+        .spawn((LocalPlayerAvatar, Living::default()))
+        .id();
     client.join(JoinedGame {
         player_id: OWN_PLAYER,
         dimensions: Vec::new(),
@@ -349,6 +356,24 @@ fn a_damage_event_with_the_own_id_damages_the_local_player() {
             .collect::<Vec<_>>(),
         vec![player]
     );
+    let mut hurt = Living::default();
+    hurt.hurt();
+    let mut damaged = hurt.clone();
+    damaged.walk.hurt();
+    let world = client.app.world();
+    assert_eq!(world.get::<Living>(avatar), Some(&damaged));
+
+    client
+        .app
+        .world_mut()
+        .entity_mut(avatar)
+        .insert(Living::default());
+    client.receive(ClientboundHurtAnimation {
+        entity_id: VarInt(OWN_PLAYER),
+        yaw: 0.0,
+    });
+    let world = client.app.world();
+    assert_eq!(world.get::<Living>(avatar), Some(&hurt));
 }
 
 #[test]
