@@ -4,7 +4,9 @@ use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
-use mcrs_minecraft_client_session::{AcceptedEntityData, InSession, JoinedGame, LocalPlayer};
+use mcrs_minecraft_client_session::{
+    AcceptedEntityData, CurrentDimension, InSession, JoinedGame, LocalPlayer, LocalPlayerSpawned,
+};
 use mcrs_minecraft_engine_entity::{Riding, Velocity};
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_mob_attributes::{
@@ -26,8 +28,8 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
-    ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
-    ClientboundSetEquipment, ClientboundSwingAnimation, ClientboundUpdateAttributes,
+    ClientboundRemoveEntities, ClientboundRotateHead, ClientboundSetEquipment,
+    ClientboundSwingAnimation, ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::{Hand, SwingAnimationKind, entity_data_index};
@@ -66,8 +68,8 @@ pub(crate) fn add_observers(app: &mut bevy_app::App) {
         .add_observer(on_entity_event)
         .add_observer(on_warden_event)
         .add_observer(on_swing)
-        .add_observer(on_login)
-        .add_observer(on_respawn)
+        .add_observer(on_enter_dimension)
+        .add_observer(on_local_player_spawned)
         .add_observer(on_set_passengers);
     receive_movement::add_observers(app);
 }
@@ -178,20 +180,16 @@ fn on_remove_entities(
     }
 }
 
-fn on_login(
-    _event: On<Received<ClientboundLogin>>,
+fn on_enter_dimension(
+    _event: On<Insert<CurrentDimension>>,
     mut entities: ResMut<NetworkEntities>,
     mut commands: Commands,
 ) {
     entities.despawn_all(commands.reborrow());
 }
 
-fn on_respawn(
-    _event: On<Received<ClientboundRespawn>>,
-    mut entities: ResMut<NetworkEntities>,
-    mut commands: Commands,
-) {
-    entities.despawn_all(commands.reborrow());
+fn on_local_player_spawned(event: On<LocalPlayerSpawned>, mut commands: Commands) {
+    commands.entity(event.entity).try_remove::<Riding>();
 }
 
 fn on_rotate_head(
