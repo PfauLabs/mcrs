@@ -11,8 +11,8 @@ pub(crate) fn living_entity(kind: EntityType) -> impl Bundle {
         ClientEntity {
             network_id: i32::MIN,
             uuid: <_>::default(),
-            kind,
         },
+        kind,
         Motion::new(placement, placement.position),
         Age::new(0),
         SyncedData::default(),

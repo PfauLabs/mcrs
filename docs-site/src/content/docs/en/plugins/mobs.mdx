@@ -6,8 +6,13 @@ sidebar:
 kind: how-to
 audience: [jvm, rust]
 stability: changing
-tracking: [228, 231, 1203, 1218]
+tracking: [228, 231]
 sources:
+  - crates/rules/mob/mcrs_minecraft_goals/src/goal_spec.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob/src/targets.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/teleport.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/path_query.rs
+  - examples/pets/src/scout_plugin.rs
   - examples/pets/src/pets_plugin.rs
   - examples/pets/src/main.rs
   - examples/pets/src/pasture_plugin.rs
@@ -64,7 +69,7 @@ A goal is one behaviour that competes with the other goals of a mob. A plugin ad
 2. In a system of `MobSet::Order`, say each time whether the goal wants to run: `MobGoals::want`.
 3. While the goal runs, give it an order with `MobGoals::go`.
 
-A goal has a name (`GoalKey`), a priority and control flags. Two goals cannot have one name, and a mob holds at most 32 goals. The server reports both errors in the log.
+A goal has a name (`GoalKey`), a list, a priority and control flags. The list is `GoalList::Action` for a behaviour and `GoalList::Target` for a goal that chooses an attack target. Two goals cannot have one name, and a mob holds at most 32 goals. The server reports both errors in the log.
 
 <Example file="examples/pets/src/pets_plugin.rs" from="const FOLLOW_PLAYER" to="const FOLLOW_PRIORITY" title="The name and the priority" />
 
@@ -82,7 +87,7 @@ A mob without a mind also runs the goals of plugins.
 
 ## Priorities and control flags
 
-The flags say what a goal controls: `move`, `look`, `target`, or nothing. One flag has one running goal at a time.
+The flags say what a goal controls: `move`, `look`, `target`, or nothing. In each list, one flag has one running goal at a time.
 
 - A smaller priority number wins. A goal takes a flag from a running goal only when its number is smaller.
 - At the same priority, the goals of the mind come first, then the goals of plugins in the order of their registration.
@@ -122,6 +127,8 @@ The vanilla animals stroll, look at a player and look around. A mind of a plugin
 ## Find and hold a target
 
 The attack target of a mob is the component `AttackTarget`. Queue `AttackTargetRequest` to change it. An observer of `AttackTargetChange` can refuse the change. The cause of a change by a goal is `TargetCause::HurtBy` for revenge and `TargetCause::Nearest` for a hunt. It is the same when the goal stops and clears its target.
+
+`AttackTarget` comes from `mcrs_minecraft_engine_mob`, and `AttackTarget::get()` gives the UUID of the target, or `None`. A request of a plugin has the cause `TargetCause::Plugin`. Its field `expected` takes `ExpectedTarget::Any`, or `ExpectedTarget::Stored(old)` to change the target only while the mob still holds `old`. A request for an entity without the component does nothing.
 
 `MobTargets` is a system parameter of the dimension world. `nearest(mob, types, range, accepts)` gives the nearest entity that the vanilla target goals would take: it can be attacked, and the mob sees it within the range. Your condition `accepts(entity, candidate)` gets each entity that can be attacked within the range, also one that the mob does not see. The search tests the line of sight after your condition. Thus only the returned entity is sure to be visible.
 
@@ -228,6 +235,10 @@ app.add_observer(move |mut change: On<AttackTargetChange>| {
 
 A goal that asked for a different target stops and keeps your target. A new target that does not exist, is dead or cannot be attacked is cleared like any other.
 
+The server also clears a target that the mob can no longer attack, such as a dead entity, a creative or spectator player, or any player in peaceful. That change has the cause `TargetCause::Lost`.
+
+No mob attacks its target yet. Of the vanilla mobs, only the wild wolf chooses one, and the server cannot summon a wolf yet.[^pr1594]
+
 ## Choose the phase of your system
 
 The tick of the mobs has five sets, in this order. No set runs while the ticks are frozen or the game is paused:
@@ -291,6 +302,8 @@ The search is for mobs that walk. Mobs that swim or fly and doors that a mob ope
 
 `MobLootPlugin` of the vanilla server rolls a loot table when a mob dies. By default the table is `<namespace>:entities/<kind>`. To choose another table for one mob, insert the component `DeathLootTable` of `mcrs_minecraft_engine_mob` on the mob. Each mob has this component. Its field `table` is `DeathTable::OfKind` for the table of the kind, `DeathTable::Table(id)` for a table of your choice, or `DeathTable::Nothing` for no drops. Its field `seed` makes the roll repeat: `Some(seed)`, a `NonZeroI64`, gives the same stacks each time while the table and the facts that it reads, such as the weapon of the attacker, stay the same. `None` gives a new roll. `/summon` sets the same component from `DeathLootTable` and `DeathLootTableSeed`. The command fails when the table does not exist or the seed is not a number.
 
+Before the stacks of a death reach the world, the server triggers the event `MobDeathDrops` of `mcrs_minecraft_vanilla_mob_loot` on the mob. Its field `stacks` is the same list as in the [drops event of a block](/docs/en/plugins/blocks/#react-to-a-broken-block), with the same rules. For no drops, call `retain(|_| false)` on it.
+
 To roll a loot table in your own system, take the system parameter `LootHost` of `mcrs_minecraft_engine_loot` in a dimension world. It reads the blocks, weather, clocks and entities that the conditions of a table ask about. `view` gives that reader, for example for a predicate check. Call `roll` with a `LootRoll`: the table, the `LootContext`, the random stream (`LootStream::Keyed` or `LootStream::Seeded`) and `placed`, which gives one entity another position for this roll, such as the position of a death. The app needs `LootBakePlugin`, which the vanilla server adds. Without it, a system that takes `LootHost` cannot run.
 
 ## Turn the AI of a mob off and on
@@ -326,4 +339,5 @@ A plugin that moves an entity without the navigation can show a path or goals to
 
 [^1203]: <Status issue={1203} /> Asks where the navigation of a mob lives.
 [^231]: <Status issue={231} /> Tracks the path search of the mobs.
+[^pr1594]: <Status pr={1594} state="works" /> Adds the attack target of a mob, its request and its change event.
 [^1218]: <Status issue={1218} /> The specification of the debug view of mob paths.

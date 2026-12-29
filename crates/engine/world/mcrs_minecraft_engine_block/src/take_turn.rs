@@ -2,7 +2,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::Query;
 use bevy_ecs::system::{In, Res, ResMut};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
-use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops};
+use mcrs_minecraft_engine_block_update::{BlockBroken, BlockDrops, BlockDropsRolled};
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_session::Owner;
@@ -10,7 +10,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_simulation::Broken;
 
 use crate::block_break::send_break_events;
-use crate::block_step::{BlockStep, DropRolls, Moment, Stepper};
+use crate::block_step::{BlockStep, DropRolls, Moment, StepScratch, Stepper};
 use crate::block_turn::{
     BlockBreak, BlockTurn, BrokenBlocks, NotRun, TurnError, TurnReport, TurnResult,
 };
@@ -46,7 +46,9 @@ where
         .get_mut(dimension)
         .ok_or(TurnError::NotRun(NotRun::NoDimension))?;
     let moment = kernel.turn(time.0);
-    let mut stepper = kernel.stepper(CellVolume { view, simulation }, &mut scratch.out);
+    let StepScratch { out, drops, .. } = &mut *scratch;
+    let mut stepper = kernel.stepper(CellVolume { view, simulation }, out);
+    let mut rolled = [None, None];
     match &turn {
         BlockTurn::Break(hit) => {
             let breaker = (hit.breaker)
@@ -57,8 +59,12 @@ where
             if let Some(broken) = &stepper.out.broken {
                 send_break_events(broken, breaker, &mut packets, &mut outlets.changes);
                 if stepper.out.report.changed_writes > 0 {
-                    let stacks = &mut *outlets.stacks;
-                    broken_blocks.push(roll_break(hit, broken, &stepper, &rolls, moment, stacks));
+                    rolled = roll_break(hit, broken, &stepper, &rolls, moment, drops);
+                    broken_blocks.push(BlockBroken {
+                        at: hit.pos,
+                        state: broken.hit.state,
+                        breaker: hit.breaker,
+                    });
                 }
             }
         }
@@ -67,7 +73,15 @@ where
     }
     outlets.marks.mark_writes(&stepper.out.writes);
     let streams = streams.get(dimension).ok();
-    let report = stepper.hand_off(moment, &block_entities, streams, &rolls, &mut outlets);
+    let report = stepper.hand_off(
+        moment,
+        &block_entities,
+        streams,
+        &rolls,
+        &mut outlets,
+        drops,
+    );
+    outlets.dropped.write_batch(rolled.into_iter().flatten());
     let changed = report.changed_writes;
     match report.first_refusal {
         Some(refusal) if changed == 0 => Err(TurnError::Refused(refusal)),
@@ -81,34 +95,32 @@ fn roll_break<B, D>(
     stepper: &Stepper<B>,
     rolls: &DropRolls<D>,
     moment: Moment,
-    stacks: &mut Vec<ItemStack>,
-) -> BlockBroken
+    drops: &mut Vec<ItemStack>,
+) -> [Option<BlockDropsRolled>; 2]
 where
     B: BlockBehaviour<WorldKinds>,
     D: BlockDrops + Send + Sync + 'static,
 {
-    let mut drops = Vec::new();
-    if hit.drops {
-        if let Some(other) = broken.other {
-            let block = rolls.dropping(other.pos, other.state, None, moment);
-            let after_hit = |at| {
-                if at == broken.hit.pos {
-                    Some(broken.hit.left)
-                } else {
-                    stepper.block_before(at)
-                }
-            };
-            drops.extend(rolls.roll(&block, after_hit, stacks));
-        }
-        if hit.breaker.is_none() || harvests(stepper.definitions, broken.hit.state) {
-            let block = rolls.dropping(hit.pos, broken.hit.state, hit.breaker, moment);
-            drops.extend(rolls.roll(&block, |at| stepper.block_before(at), stacks));
-        }
+    if !hit.drops {
+        return [None, None];
     }
-    BlockBroken {
-        at: hit.pos,
-        state: broken.hit.state,
-        breaker: hit.breaker,
-        drops,
-    }
+    let of_other = broken.other.and_then(|other| {
+        let block = rolls.dropping(other.pos, other.state, None, moment);
+        let after_hit = |at| {
+            if at == broken.hit.pos {
+                Some(broken.hit.left)
+            } else {
+                stepper.block_before(at)
+            }
+        };
+        let rolled = rolls.roll(&block, after_hit, drops)?;
+        Some(BlockDropsRolled {
+            breaker: hit.breaker,
+            ..rolled
+        })
+    });
+    let of_hit = (hit.breaker.is_none() || harvests(stepper.definitions, broken.hit.state))
+        .then(|| rolls.dropping(hit.pos, broken.hit.state, hit.breaker, moment))
+        .and_then(|block| rolls.roll(&block, |at| stepper.block_before(at), drops));
+    [of_other, of_hit]
 }

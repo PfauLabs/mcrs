@@ -15,6 +15,7 @@ pub use dimension_bundle::DimensionBundle;
 pub use dimension_plugin::DimensionPlugin;
 pub use dimension_seed::DimensionSeed;
 pub use dimension_seed::NotInSeed;
+pub use section_membership_plugin::SectionMembershipPlugin;
 pub use server_loop::VoxelServerPlugin;
 pub use server_loop::run_schedules_on_one_thread;
 pub use server_loop::run_server_loop;

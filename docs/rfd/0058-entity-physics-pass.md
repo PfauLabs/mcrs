@@ -518,6 +518,19 @@ kernel.
   cause stops a body for ever.
 - `Rest` holds a second `BodyState`. It stays only while a bench shows a gain above the noise.
 
+**The wake.** `wake_near_changed_blocks` wakes the resting bodies near a change of blocks. It reads
+a message that implements `ChangedBlocks`. It searches the section links, so its cost follows the
+changes. The box of the search uses the size in `LargestEntity` (PHY-RCH-005).
+
+- The server wakes for `BlockPlaced` in `DomainInput`.
+- The server wakes for `SectionStageChanged` after the section links move. This covers a chunk that
+  loads or unloads (PHY-SKIP-002).
+- The client wakes for `ColumnChange`, after the section links move and before the pass.
+
+The client holds its columns and sections as entities, and `ClientSectionsPlugin` makes them follow
+the column store. `ColumnStore` stays the only owner of the blocks. The section entities only index
+and link.
+
 **The step test.** One function, `ticked(&Ref<Age>)`, beside `Age`, tells "this body did a step in
 this tick" on both sides.
 

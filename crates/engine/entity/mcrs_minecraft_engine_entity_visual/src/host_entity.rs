@@ -30,11 +30,11 @@ pub fn host_living_entity(
     let client = ClientEntity {
         network_id: HOST_NETWORK_ID,
         uuid,
-        kind,
     };
     Some((
         HostEntity,
         client,
+        kind,
         Motion::new(placement, placement.position),
         Age::new(0),
         SyncedData::default(),

@@ -57,6 +57,10 @@ fn client_over_a_floor() -> Client {
         Column::unlit(-4, vec![air_section(0); 8]),
     );
     store.set_block(FLOOR, state("minecraft:stone"));
+    let arrived = store
+        .get(ColumnPos::new(0, 0))
+        .expect("the column is in the store")
+        .clone();
     let blocks = test_corpus().0.clone();
     let registries = CurrentRegistries::new(test_registries().clone());
     let tables = ClientPhysicsTables::new(TABLES.clone());
@@ -66,6 +70,10 @@ fn client_over_a_floor() -> Client {
     client.app.insert_resource(registries);
     client.app.insert_resource(test_item_table());
     client.app.insert_resource(tables);
+    client
+        .app
+        .world_mut()
+        .write_message(ColumnChange::Arrived(ColumnPos::new(0, 0), arrived));
     client
 }
 

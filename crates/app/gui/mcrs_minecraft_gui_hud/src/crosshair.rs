@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Living, SyncedData};
+use mcrs_minecraft_entity_visual::{Living, SyncedData};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
 
@@ -137,7 +137,7 @@ fn aim_crosshair(
         ),
         With<LocalPlayer>,
     >,
-    entities: Query<(&ClientEntity, &SyncedData, Has<Living>)>,
+    entities: Query<(&EntityType, &SyncedData, Has<Living>)>,
     stacks: Option<Stacks>,
     spectator_targets: SpectatorTargets,
     mut aim: ResMut<CrosshairAim>,
@@ -168,7 +168,7 @@ fn aim_crosshair(
     let living = in_reach && entity.is_some_and(|(_, data, living)| living && data.health > 0.0);
     let spectator_target = *mode == GameMode::Spectator
         && match (target, entity) {
-            (Some(Target::Entity(_)), Some((client, ..))) => carries_chest(client.kind),
+            (Some(Target::Entity(_)), Some((&kind, ..))) => carries_chest(kind),
             (Some(Target::Block(hit)), _) => spectator_targets.is_target(hit.pos),
             _ => false,
         };
@@ -291,6 +291,7 @@ mod tests {
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+    use mcrs_minecraft_entity_visual::ClientEntity;
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
 
     use mcrs_minecraft_client_world::block_target::EntityHit;
@@ -440,8 +441,8 @@ mod tests {
             ClientEntity {
                 network_id: 1,
                 uuid: mcrs_minecraft_protocol::uuid::Uuid::from_u128(1),
-                kind,
             },
+            kind,
             SyncedData {
                 health: health.unwrap_or(1.0),
                 ..SyncedData::default()

@@ -28,6 +28,12 @@ sources:
   - crates/rules/entity/mcrs_minecraft_damage/src/hurt.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/mob_news.rs
   - pr:1078
+  - pr:1337
+  - pr:1350
+  - docs/damage.md
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_pass_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity/src/physics.rs
+  - pr:1598
   - pr:1106
   - docs/lag-compensation.md
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/player_attack.rs
@@ -46,9 +52,9 @@ sources:
   - crates/engine/command/mcrs_minecraft_command_engine/src/executor.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 import Example from '~/components/Example.astro';
@@ -66,19 +72,21 @@ System sets, which are named groups of systems, fix the order between the groups
 
 One system can still have many entities to process. The motion pass splits its Bevy query into parallel batches:
 
-1. Before the pass, a push system finds the neighbours of each mob. It searches the entity lists of the nearby sections, and it computes the velocity after the pushes. An entity in a section that is not loaded is not a neighbour.
-2. `MotionStep` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the blocks without changing them, and writes its own motion components.
+1. Before the pass, the push system `push_entities` finds the neighbours of each mob. It searches the entity lists of the nearby sections, and it computes the velocity after the pushes. An entity in a section that is not loaded is not a neighbour.
+2. `step_server_entities` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the blocks without changing them, and writes its own motion components.
 3. The pass collects movers and expiries. Later systems consume these results and the crowd damage candidates of the push; this damage applies after the pass.
 
-The push system only reads positions, and it finishes before the pass moves anything. So all entities read the same positions from the start of the step. The design note calls this Jacobi. No copy of the positions is made. To find entities near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position. Tiles group replication interest and wake resting entities near a changed block.
+The push system only reads positions, and it finishes before the pass moves anything. So all entities read the same positions from the start of the step. The design note calls this Jacobi. No copy of the positions is made. To find entities near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position. Tiles group replication interest. A changed block wakes the resting entities in the sections near it.
 
 The cost of a search grows with the number of entities in the sections that it visits, not with the number of entities that are close. In one measurement on 16 threads, a tick with 1000 mobs in one section took 0.72 ms. The earlier design with a separate grid took 0.30 ms.
 
-Players are Bevy entities too. The mob AI reads their components through the player query, and the player publisher queries those components to produce tile events. Push rows are a short-lived projection for the push, not another player entity or another health model. Player movement uses a separate path from `MotionStep`.
+Players are Bevy entities too. The mob AI reads their components through the player query, and the player publisher queries those components to produce tile events. Push rows are a short-lived projection for the push, not another player entity or another health model. Player movement uses a separate path from the motion pass.
 
-## Hits have two apply points
+The motion of an entity lives in plain components: `Transform`, `Velocity`, `BodyRotation`, `FallDistance` and `OnGround`. To change an entity, a plugin writes the component. The push and the motion pass read the new value in the next tick.[^pr1598]
 
-Packet and command hits apply before simulation so knockback can affect the same tick's motion; hits produced by motion apply afterward. Each batch has its own ordering policy, filter and report sets, described in [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).[^pr1078][^pr1106]
+## Hits apply at three points
+
+Packet hits apply before simulation so knockback can affect the same tick's motion; hits produced by motion apply afterward. A command hit applies in the `CommandSettle` schedule right after its command, so the next command reads the new health.[^pr1337] Each batch has its own ordering policy, filter and report sets, described in [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).[^pr1078][^pr1106]
 
 ## The result is the same on any thread count
 
@@ -143,3 +151,5 @@ Next: [The road to many nodes](/docs/en/concepts/scaling/).
 [^324]: <Status issue={324} /> Tracks fixed component sizes and a count of section memory.
 [^pr1078]: <Status pr={1078} state="works" /> Adds the sorted damage step, mob defence and health replication for resting mobs.
 [^pr1106]: <Status pr={1106} state="works" /> Adds [pre-motion packet damage](/docs/en/plugins/damage-and-death/).
+[^pr1337]: <Status pr={1337} state="works" /> Splits health into owned components and applies command hits before the next command.
+[^pr1598]: <Status pr={1598} state="works" /> Holds the motion of an entity in `Transform` and plain components and removes the request message.

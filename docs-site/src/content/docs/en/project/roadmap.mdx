@@ -13,14 +13,15 @@ sources:
   - issue:182
   - issue:566
   - issue:437
+  - CLAUDE.md
   - docs/rfd/0002-mission-principles-values.md
   - examples/README.md
   - examples/dependencies.json
   - examples/worldgen_preview/README.md
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 
@@ -39,7 +40,7 @@ The project has no tracking epics in the usual sense. Four open issues with the 
 
 ### mcrs as a library, from a proxy to a full server
 
-A proxy, a bot, a lobby, a minigame, a world map and a full server need different prefixes of the same layers, and none of them should pay for a layer it does not use.[^180] The [published mission](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0002-mission-principles-values.md) puts developers who depend on those crates first. The issue defines seven layers, and each layer depends only on the layers below it. From the bottom they are data and wire, network, game data, engine, vanilla, rendering and applications. Every `pub` item in layers 1 to 4 is a commitment to users.
+A proxy, a bot, a lobby, a minigame, a world map and a full server need different prefixes of the same layers, and none of them should pay for a layer it does not use.[^180] The [published mission](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0002-mission-principles-values.md) puts developers who depend on those crates first. The repository now has eight layers, each in its own folder `crates/<layer>/`. From the bottom they are base, wire, network, game data and rules, engine, vanilla, rendering and applications. Each layer depends only on the layers below it, except that rendering and engine are siblings. Every `pub` item in layers 1 to 5 is a commitment to users.
 
 Today the repository has {fact('crates')} crates. The crates are not published yet.[^321] The [`examples/` packages](https://github.com/PfauLabs/mcrs/tree/main/examples) already show standalone library uses, including world-generation previews; minimal server, lobby and arena examples remain planned under `topic:library-examples`.
 

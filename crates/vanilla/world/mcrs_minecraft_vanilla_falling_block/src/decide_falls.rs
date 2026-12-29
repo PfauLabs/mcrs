@@ -166,6 +166,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
                         commands.reborrow(),
                         self.rules,
                         self.definitions,
+                        entity,
                         fall.carried,
                         motion.position,
                         motion.key,

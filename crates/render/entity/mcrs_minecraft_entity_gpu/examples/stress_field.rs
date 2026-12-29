@@ -139,8 +139,8 @@ fn spawn(world: &mut World, seed: &mut u64) -> Vec<Pig> {
                     ClientEntity {
                         network_id: pigs.len() as i32,
                         uuid: <_>::default(),
-                        kind: EntityType::Pig,
                     },
+                    EntityType::Pig,
                     Motion::new(Placement::new(position, heading, 0.0), position),
                     Age::new(0),
                     SyncedData::default(),
