@@ -18,7 +18,7 @@ translated_from: 28a968cce
 | `clippy` | `cargo clippy --workspace --lib --bins -- -D warnings -D clippy::disallowed_methods` | В коде библиотек и программ нет предупреждений и вызовов методов, которые запрещает `clippy.toml`. Тестам эти методы разрешены. |
 | `clippy` | Те же флаги для библиотеки `mcrs_minecraft_server` с одной фичей `client-jar` | Урезанный сервер собирается без предупреждений. |
 | `test` | `cargo nextest run -p mcrs_crate_layers` | Крейт в `crates/` зависит только от своего слоя и слоев ниже. От крейта render зависят только крейты render и app, а сам крейт render не зависит ни от сети, ни от движка. Путь вне `crates/` допустим только как dev- или build-зависимость, а `anyhow` - только как dev-зависимость. |
-| `test` | `cargo nextest run --workspace` без крейтов, которые зависят от wgpu | Тесты проходят. |
+| `test` | `cargo nextest run --workspace` без крейтов, которые зависят от wgpu | Тесты проходят. Исключенные крейты тестируйте локально, как описано на странице [Сборка и тесты](/docs/ru/contributing/build-and-test/#что-ci-запускает-на-вашем-pull-request). |
 | `test` | `cargo test --doc -p mcrs_minecraft_protocol` | Пример из README крейта работает. |
 
 Версии korsai и cargo-machete закреплены в workflow.
@@ -27,7 +27,7 @@ translated_from: 28a968cce
 
 Нарушение этих правил не найдет ни одна проверка, поэтому за ними следит ревью:
 
-- Никаких комментариев вне `examples/`, кроме `// SAFETY:`.
+- Никаких комментариев вне `examples/`, кроме `// SAFETY:` и `// @generated` в первой строке сгенерированного файла.
 - Parity-тест загружает фикстуру игры. Подробнее на странице [Спецификации и parity-тесты](/docs/ru/contributing/specs-and-parity/).
 - Идентичность реестра не пишется руками.
 

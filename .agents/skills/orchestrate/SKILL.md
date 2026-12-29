@@ -121,8 +121,9 @@ leak or a file count that a skeleton shows before the logic exists.
   workspace, korsai, `cargo machete`, the layer test and the generated keys.
 - For a skeleton commit, run `korsai check . --all-features --baseline .korsai-baseline.json` and
   `cargo nextest run -p mcrs_crate_layers` before the push.
-- CI does not test the crates that depend on wgpu. A change to one of them needs a local
-  `cargo nextest run -p <crate>` before the push.
+- CI does not test the crates that depend on wgpu. A change to one of them, or to a crate that
+  one of them uses directly, needs a local `cargo nextest run -p` of the wgpu crate before the
+  push. `AGENTS.md`, "Testing", has the command that lists these consumers.
 - `.claude/hooks/bash-guard.sh` denies `cargo check` and `cargo clippy` without `-p <crate>`, also
   after `cd` into the directory of a crate. The prefix `MCRS_WORKSPACE_CHECK=1` permits one such
   command, at the end of a change that touches many crates.

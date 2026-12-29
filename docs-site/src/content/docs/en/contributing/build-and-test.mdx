@@ -124,7 +124,7 @@ Two more jobs depend on the changed files. The job `docs` runs when the pull req
 
 When a job on the project's own runners fails, the workflow cancels the run, so the result appears at once. A final job, `checks`, fails unless every job that applies passed.
 
-The job `test` runs the tests of the whole workspace, not only of the changed crates. On a GitHub-hosted machine it uses the `ci-hosted` profile, and Cargo resolves features for the selected packages only. In CI the tests skip every crate that depends on wgpu and everything above it. Those tests run locally only, so run them yourself when you touch the client or the renderer.
+The job `test` runs the tests of the whole workspace, not only of the changed crates. On a GitHub-hosted machine it uses the `ci-hosted` profile, and Cargo resolves features for the selected packages only. In CI the tests skip every crate that depends on wgpu and everything above it. Those tests run locally only, so run them yourself when you touch one of these crates or a crate that one of them uses directly. [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#testing) has the command that lists the crates to test.
 
 A scheduled workflow, `scheduled tests`, runs the `full` profile every night on the project's own runner and opens an issue when it fails.
 

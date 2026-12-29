@@ -47,6 +47,9 @@ Say what you changed, how you checked it, and what you saw. Paste the commands a
 output. "Tests pass" is not evidence. A change to the client, the renderer or the GUI needs a
 screenshot before and after.
 
+CI does not test the crates that depend on wgpu. If you change one of them, or a crate that one of
+them uses directly, run its tests locally. `AGENTS.md`, "Testing", has the command that lists them.
+
 ### Say which models you used
 
 In the section "Models" of the pull request template, list the models you used and what each one

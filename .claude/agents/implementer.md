@@ -26,7 +26,8 @@ them.
 - No workspace-wide test run and no benchmark unless the brief asks for it.
 - At the end, run the check of the brief once: by default `cargo clippy -p <crate> --all-targets
   -- -D warnings` and `cargo nextest run -p <crate>`. After a failure, fix it and rerun only
-  what failed. CI does the rest.
+  what failed. CI does the rest, except the tests of the crates that depend on wgpu: test the
+  ones that you touched, and the direct consumers that `AGENTS.md`, "Testing", lists.
 - Run `cargo fmt --all` before the commit.
 - Always give `-p <crate>` to `cargo check` and `cargo clippy`, also after `cd` into the
   directory of a crate. Once, at the end of a change that touches many crates, you can prefix

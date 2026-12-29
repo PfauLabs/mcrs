@@ -32,7 +32,7 @@ Each check is a plain command, and CI runs it as its own step. [Build and test](
 | `clippy` | `cargo clippy --workspace --lib --bins -- -D warnings -D clippy::disallowed_methods` | No warning in the shipped code, and no call of a method that `clippy.toml` disallows. Tests can call these methods. |
 | `clippy` | The same flags on the library of `mcrs_minecraft_server` with only the feature `client-jar` | The reduced server builds without a warning. |
 | `test` | `cargo nextest run -p mcrs_crate_layers` | A crate under `crates/` depends only on its own layer and the layers below it. Only render and app crates depend on a render crate, and a render crate depends on no network or engine crate. A path outside `crates/` is a dev-dependency or a build dependency, and `anyhow` is only a dev-dependency. |
-| `test` | `cargo nextest run --workspace`, without the crates that depend on wgpu | The tests pass. |
+| `test` | `cargo nextest run --workspace`, without the crates that depend on wgpu | The tests pass. Test the left-out crates locally, as [Build and test](/docs/en/contributing/build-and-test/#what-ci-runs-on-your-pull-request) says. |
 | `test` | `cargo test --doc -p mcrs_minecraft_protocol` | The example in the README of the crate runs. |
 
 The workflow pins the versions of korsai and cargo-machete.
@@ -41,7 +41,7 @@ The workflow pins the versions of korsai and cargo-machete.
 
 No check finds a breach of these rules, so the review does:
 
-- No comments outside `examples/`, except `// SAFETY:`.
+- No comments outside `examples/`, except `// SAFETY:` and the `// @generated` first line of a generated file.
 - A parity test loads a fixture of the game. See [Specs and parity](/docs/en/contributing/specs-and-parity/).
 - No registry identity is written by hand.
 

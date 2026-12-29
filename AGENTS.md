@@ -302,7 +302,18 @@ Do not write tests by default.
 
 - Run `cargo nextest run -p <crate>` for the crates you touched.
 - CI does not test the crates that depend on wgpu. A change to one of them needs a local
-  `cargo nextest run -p <crate>` before the push.
+  `cargo nextest run -p <crate>` before the push. A change to a crate that one of them uses
+  directly needs a local `cargo nextest run -p <consumer>` for each such consumer. This command
+  lists them:
+
+  ```sh
+  cargo metadata --no-deps --format-version 1 | jq -r --arg crate <crate> '
+    [.packages[] | {name, needs: [.dependencies[].name]}] as $all
+    | def users: . as $of | [$all[] | select(any(.needs[]; IN($of[]))).name];
+    (["wgpu"] | until(users - . == []; . + users | unique)) as $gpu
+    | [$crate] | users[] | select(IN($gpu[]))'
+  ```
+
 - Never delete or weaken a test to go green. If a test fails, check that single
   test at `HEAD` to see whether you broke it.
 - Sweeps live in a `mod exhaustive`; the default profile skips `exhaustive::` and `--profile full` runs it.
