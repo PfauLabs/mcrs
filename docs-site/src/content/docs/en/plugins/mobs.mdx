@@ -91,7 +91,7 @@ The flags say what a goal controls: `move`, `look`, `target`, `jump`, or nothing
 
 The panic of a pig has the priority 1 and its stroll has 6. The pet goal above has 3: a hit pig panics, and no stroll starts while the pig follows you.
 
-The farm animals and the wolf stay afloat in water and lava through the goal `FLOAT`. A goal of a mind that must act in each game tick, not each other tick, is built with `KeyedGoal::every_tick`, and the mind implements `MobAi::tick`. A jump is a request that lasts one tick: a mind sets `Intents::jump`, and a system of your plugin calls `MobControl::jump`. A running goal of a plugin with the flag `jump` drops the jumps of the mind.
+The farm animals and the wolf stay afloat in water and lava through the goal `FLOAT`. A goal of a mind that must act in each game tick, not each other tick, is built with `KeyedGoal::every_tick`. Each mind implements `MobAi::tick`, which gives these ticks to its goals. A goal of a plugin does not have these ticks. A jump is a request that lasts one tick: a mind sets `Intents::jump`, and a system of your plugin calls `MobControl::jump`. A running goal of a plugin with the flag `jump` drops the jumps of the mind.
 
 ## Remove a goal of the mind
 

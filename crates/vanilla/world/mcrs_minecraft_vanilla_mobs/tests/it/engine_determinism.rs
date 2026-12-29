@@ -125,6 +125,14 @@ impl MobAi for Watched {
             panic: intents.panic,
         });
     }
+
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        self.goals.tick(turn, goals, intents);
+    }
 }
 
 fn watched() -> Watched {
@@ -380,6 +388,14 @@ impl MobAi for SecondAi {
         P: PlayerRows + ?Sized,
     {
         self.0.evaluate(turn, goals, intents, scratch);
+    }
+
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        self.0.tick(turn, goals, intents);
     }
 }
 

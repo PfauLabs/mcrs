@@ -34,12 +34,10 @@ pub trait MobAi {
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized;
 
-    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
     where
         W: GoalWorld + TargetCandidates + ?Sized,
-        P: PlayerRows + ?Sized,
-    {
-    }
+        P: PlayerRows + ?Sized;
 }
 
 #[derive(Debug)]

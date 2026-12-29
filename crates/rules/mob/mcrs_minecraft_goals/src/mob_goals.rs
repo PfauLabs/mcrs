@@ -274,7 +274,7 @@ impl MobGoals {
     pub fn has_work_between_evaluations(&self) -> bool {
         self.entries.iter().enumerate().any(|(at, entry)| {
             entry.is_of_mind()
-                && entry.goal.spec.ticks == GoalTicks::EveryTick
+                && entry.goal.ticks == GoalTicks::EveryTick
                 && self.selector.is_running(at)
         })
     }

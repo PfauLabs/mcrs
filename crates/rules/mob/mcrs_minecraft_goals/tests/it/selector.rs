@@ -39,11 +39,16 @@ fn of_mind(specs: &[GoalSpec]) -> MobGoals {
         .map(|(&spec, name)| KeyedGoal {
             key: GoalKey::new(name),
             spec,
+            ticks: GoalTicks::InEvaluations,
         })
         .collect();
+    of_keyed(&keyed)
+}
+
+fn of_keyed(keyed: &[KeyedGoal]) -> MobGoals {
     let mut goals = MobGoals::default();
     let mut refusals = Vec::new();
-    goals.set_mind_goals(&keyed, None, |refusal| refusals.push(refusal));
+    goals.set_mind_goals(keyed, None, |refusal| refusals.push(refusal));
     assert_eq!(refusals, []);
     goals
 }
@@ -89,14 +94,20 @@ fn first_of_two_equal_goals_wins_and_the_second_never_interrupts_it() {
 
 #[test]
 fn only_a_running_every_tick_goal_ticks_between_evaluations() {
-    let spec = GoalSpec::new(GoalList::Action, 4, ControlFlags::MOVE);
-    let mut goals = of_mind(&[
-        spec,
-        GoalSpec {
-            flags: ControlFlags::JUMP,
-            ticks: GoalTicks::EveryTick,
-            ..spec
-        },
+    let mut goals = of_keyed(&[
+        KeyedGoal::new(
+            GoalKey::new(NAMES[0]),
+            GoalList::Action,
+            4,
+            ControlFlags::MOVE,
+        ),
+        KeyedGoal::new(
+            GoalKey::new(NAMES[1]),
+            GoalList::Action,
+            4,
+            ControlFlags::JUMP,
+        )
+        .every_tick(),
     ]);
     let mut script = Script::new(2);
     script.startable = vec![true, true];
@@ -224,9 +235,13 @@ fn a_goal_with_no_flag_runs_beside_the_holders() {
 
 #[test]
 fn plg_001_the_goal_that_takes_a_name_second_gets_no_place() {
-    let goal = |name: &'static str, priority| KeyedGoal {
-        key: GoalKey::new(name),
-        spec: GoalSpec::new(GoalList::Action, priority, ControlFlags::MOVE),
+    let goal = |name: &'static str, priority| {
+        KeyedGoal::new(
+            GoalKey::new(name),
+            GoalList::Action,
+            priority,
+            ControlFlags::MOVE,
+        )
     };
     let first = goal("test:first", 1);
     let taken = goal("test:taken", 2);

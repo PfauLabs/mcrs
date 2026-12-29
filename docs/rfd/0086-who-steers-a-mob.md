@@ -76,8 +76,9 @@ removes the goal. A goal thus cannot outlive the state that it needs.
 ### A goal can tick in each game tick
 
 The full evaluation runs each other tick (GOAL-FRM-002). The float goal asks for a jump for one tick.
-Thus it must act in each tick. A goal states this in its `GoalSpec`, and the selector ticks such a
-running goal also between the evaluations. The mind gets these ticks through `MobAi::tick`.
+Thus it must act in each tick. A goal of a mind states this in its `KeyedGoal`, and the selector
+ticks such a running goal also between the evaluations. The mind gets these ticks through
+`MobAi::tick`, which each mind implements. A goal of a plugin cannot state this.
 
 The jump is a request of one tick in `Intents`. The control that writes `Steering` consumes it. No
 system must clear it. A goal of a plugin that holds `jump` drops the jump of the mind.

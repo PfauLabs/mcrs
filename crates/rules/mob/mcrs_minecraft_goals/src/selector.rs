@@ -40,7 +40,7 @@ impl Selector {
 
     pub(crate) fn tick_between_evaluations<G: Goals>(&self, entries: &[GoalEntry], goals: &mut G) {
         for (goal, entry) in entries.iter().enumerate() {
-            if entry.goal.spec.ticks == GoalTicks::EveryTick && self.is_running(goal) {
+            if entry.goal.ticks == GoalTicks::EveryTick && self.is_running(goal) {
                 goals.tick(goal);
             }
         }
