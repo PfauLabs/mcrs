@@ -31,7 +31,7 @@ impl Plugin for SectionMembershipPlugin {
         app.configure_sets(
             FixedUpdate,
             (
-                SectionMembershipSet::AfterClientInput.in_set(TickSet::ClientInput),
+                SectionMembershipSet::AfterPlayerMoves.in_set(TickSet::ClientInput),
                 SectionMembershipSet::AfterPass
                     .in_set(TickSet::Simulate)
                     .after_ignore_deferred(MotionPass),
@@ -46,7 +46,7 @@ impl Plugin for SectionMembershipPlugin {
             (
                 follow_transforms
                     .run_if(any_with_component::<Transform>)
-                    .in_set(SectionMembershipSet::AfterClientInput),
+                    .in_set(SectionMembershipSet::AfterPlayerMoves),
                 follow_transforms
                     .run_if(any_with_component::<Transform>)
                     .in_set(SectionMembershipSet::AfterPass),

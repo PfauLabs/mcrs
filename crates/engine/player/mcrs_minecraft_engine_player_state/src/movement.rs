@@ -97,7 +97,7 @@ impl Plugin for MovementPlugin {
                 PlayerMotionSet::PacketRequests
                     .in_set(TickSet::ClientInput)
                     .after_ignore_deferred(DamageSet::PacketReport)
-                    .before_ignore_deferred(SectionMembershipSet::AfterClientInput),
+                    .before_ignore_deferred(SectionMembershipSet::AfterPlayerMoves),
                 PlayerMotionSet::Requests
                     .in_set(TickSet::WorldWrite)
                     .after(HealthSet::Requests),
