@@ -8,7 +8,7 @@ use mcrs_minecraft_entity_value::Invisible;
 use mcrs_minecraft_entity_view::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,
 };
-use mcrs_minecraft_entity_visual::{Living, Motion, Placement, SyncedData};
+use mcrs_minecraft_entity_visual::{Living, Motion, Placement};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_pose::Pose;
@@ -99,10 +99,11 @@ pub(crate) fn pose_inventory_figure(
     pointer: Res<GuiPointer>,
     player: Query<(Option<&Invisible>, Option<&LocalMotion>), With<LocalPlayer>>,
     mut figures: Query<
-        (&mut Living, &mut Motion, &mut SyncedData),
+        (Entity, &mut Living, &mut Motion, &Pose),
         (With<InventoryFigure>, Without<LocalPlayer>),
     >,
     mut view: ResMut<FigureView>,
+    mut commands: Commands,
 ) {
     let shown = player.single().ok().and_then(|(invisible, motion)| {
         let placement = top.as_deref().and_then(|figure| figure.0)?;
@@ -130,8 +131,10 @@ pub(crate) fn pose_inventory_figure(
     let body_yaw = -angles.turn;
     let head_yaw = 2.0 * body_yaw;
     let pitch = -angles.tilt;
-    for (mut living, motion, data) in &mut figures {
-        data.map_unchanged(|data| &mut data.pose).set_if_neq(pose);
+    for (figure, mut living, motion, &held) in &mut figures {
+        if held != pose {
+            commands.entity(figure).insert(pose);
+        }
         if living.body_yaw != body_yaw || living.head_yaw != head_yaw {
             living.body_yaw = body_yaw;
             living.head_yaw = head_yaw;

@@ -5,10 +5,10 @@ use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
-};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion, Placement};
 use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_pose::Pose;
 use uuid::Uuid;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,7 +46,8 @@ pub fn host_living_entity(
         kind,
         Motion::new(placement, placement.position),
         Age::new(0),
-        SyncedData::default(),
+        Pose::default(),
+        ShownHealth::default(),
         Living::new(placement.yaw),
         Equipment::default(),
     ))

@@ -22,7 +22,8 @@ use mcrs_minecraft_client_world::EyeInWaterSystems;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity_visual::{Living, SyncedData};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::Living;
 use mcrs_minecraft_fog::CameraMedium;
 use mcrs_minecraft_game_mode::AbilitySpeeds;
 use mcrs_minecraft_numeric::{Ticked, lerp};
@@ -210,9 +211,9 @@ fn field_of_view(
 }
 
 #[must_use]
-fn death_time(avatar: &Query<(&Living, &SyncedData), With<LocalPlayerAvatar>>) -> Option<u32> {
-    let (living, data) = avatar.single().ok()?;
-    data.is_dying().then_some(living.death_time)
+fn death_time(avatar: &Query<(&Living, &ShownHealth), With<LocalPlayerAvatar>>) -> Option<u32> {
+    let (living, health) = avatar.single().ok()?;
+    health.is_dying().then_some(living.death_time)
 }
 
 #[must_use]
@@ -364,7 +365,7 @@ fn place_camera(
         With<LocalPlayer>,
     >,
     third_person: ThirdPerson,
-    avatar: Query<(&Living, &SyncedData), With<LocalPlayerAvatar>>,
+    avatar: Query<(&Living, &ShownHealth), With<LocalPlayerAvatar>>,
     camera: Single<
         (
             &mut CameraFilters,

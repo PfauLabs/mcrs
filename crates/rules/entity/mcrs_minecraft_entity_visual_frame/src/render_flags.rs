@@ -24,7 +24,7 @@ pub(crate) type RenderFlagsRow<'a> = (
 );
 
 #[cfg(feature = "bevy")]
-pub type RenderFlagsChanged = Or<(
+pub(crate) type RenderFlagsChanged = Or<(
     Changed<OnFire>,
     Changed<ShiftKey>,
     Changed<PlayerSprinting>,

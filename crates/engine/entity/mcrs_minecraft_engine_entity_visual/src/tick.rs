@@ -6,10 +6,10 @@ use glam::DVec3;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Passengers, Player, Riding};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::FallFlying;
+use mcrs_minecraft_entity_value::{FallFlying, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, KindTicks, Living, Motion, PlayerPoseTicks, Seat, SeatSlot, SeatVehicle,
-    SyncedData, TickRun, tick_entity,
+    ClientEntity, EntityForm, EntityFormQuery, KindTicks, Living, LivingTick, Motion,
+    PlayerPoseTicks, Seat, SeatSlot, SeatVehicle, TickRun, tick_entity,
 };
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_server_ticking::ServerTicking;
@@ -62,7 +62,8 @@ pub(crate) struct Ticked {
     motion: &'static mut Motion,
     age: &'static mut Age,
     living: Option<&'static mut Living>,
-    data: &'static SyncedData,
+    form: EntityFormQuery,
+    health: Option<&'static ShownHealth>,
     fall_flying: Option<&'static FallFlying>,
     pose_ticks: Option<&'static mut PlayerPoseTicks>,
     kind_ticks: &'static mut KindTicks,
@@ -114,27 +115,31 @@ impl<A: TickingArea> Step<'_, A> {
                 Carrier::Idle => false,
             };
         let next = if ran {
+            let form = EntityForm::from(item.form);
             let mut living = item.living;
             tick_entity(
                 *item.kind,
                 &mut item.motion,
                 &mut item.age,
-                living.as_deref_mut(),
-                item.data,
+                living.as_deref_mut().map(|living| LivingTick {
+                    living,
+                    pose: form.pose,
+                    baby: form.baby,
+                    health: item.health.copied().unwrap_or_default(),
+                }),
                 self.ticking.tick_speed(),
             );
             if let Some(mut pose_ticks) = item.pose_ticks {
-                pose_ticks.advance(
-                    item.data.pose,
-                    item.fall_flying.copied().unwrap_or_default(),
-                );
+                pose_ticks.advance(form.pose, item.fall_flying.copied().unwrap_or_default());
             }
             let mut ticks = *item.kind_ticks;
-            ticks.advance(&item.data.kind_data);
+            if let Some(kind_data) = &form.kind_data {
+                ticks.advance(kind_data);
+            }
             item.kind_ticks.set_if_neq(ticks);
             let vehicle = SeatVehicle {
                 kind: *item.kind,
-                data: item.data,
+                form,
                 ticks,
                 walk: living.as_deref().map(|living| &living.walk),
             };

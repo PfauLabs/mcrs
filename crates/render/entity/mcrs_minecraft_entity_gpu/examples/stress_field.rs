@@ -56,9 +56,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{
     EntityAssets, EntityClock, EntityPasses, EntityViewPlugin, SlotArena,
 };
-use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
-};
+use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion, Placement};
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_motion_state::Age;
@@ -143,7 +141,6 @@ fn spawn(world: &mut World, seed: &mut u64) -> Vec<Pig> {
                     EntityType::Pig,
                     Motion::new(Placement::new(position, heading, 0.0), position),
                     Age::new(0),
-                    SyncedData::default(),
                     living,
                     equipment,
                 ))

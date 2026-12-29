@@ -6,9 +6,8 @@ use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::{Pose, Scaling};
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
+use crate::entity_form::{EntityForm, KindData, buried_warden};
 use crate::placement::Placement;
-use crate::synced_data::buried_warden;
-use crate::synced_data::{KindData, SyncedData};
 use crate::walk::Walk;
 
 use EntityType as T;
@@ -87,7 +86,7 @@ impl KindTicks {
 #[derive(Clone, Copy, Debug)]
 pub struct SeatVehicle<'a> {
     pub kind: EntityType,
-    pub data: &'a SyncedData,
+    pub form: EntityForm,
     pub ticks: KindTicks,
     pub walk: Option<&'a Walk>,
 }
@@ -111,13 +110,13 @@ impl Seat {
     pub fn of(vehicle: SeatVehicle<'_>, at: &Placement, game_time: i64) -> Self {
         let ride = ride(vehicle.kind);
         let shape = shape(vehicle, ride);
-        let data = vehicle.data;
-        let sc = if data.baby {
-            data.scale as f32 * ride.age_scale
+        let form = vehicle.form;
+        let sc = if form.baby.0 {
+            form.scale.0 as f32 * ride.age_scale
         } else {
-            data.scale as f32
+            form.scale.0 as f32
         };
-        let rule = match (ride.own, data.kind_data) {
+        let rule = match (ride.own, form.kind_data) {
             (Own::Boat { chest }, _) => Rule::Boat {
                 seat: EntitySize::of(vehicle.kind).height / 3.0,
                 chest,
@@ -127,10 +126,10 @@ impl Seat {
                 chest,
             },
             (Own::Minecart, _) => Rule::Minecart,
-            (Own::Camel, KindData::LastPoseTick(last_pose_tick)) => Rule::Camel(Camel {
+            (Own::Camel, Some(KindData::LastPoseTick(last_pose_tick))) => Rule::Camel(Camel {
                 sc,
                 height: shape.height,
-                baby: data.baby,
+                baby: form.baby.0,
                 last_pose_tick,
                 game_time,
             }),
@@ -144,7 +143,7 @@ impl Seat {
                 let lift = 0.12 * angle * 2.0 * walk.speed.current.min(0.25);
                 Rule::Strider { lift: lift * sc }
             }
-            (Own::Cube, KindData::Size(size)) => Rule::Cube {
+            (Own::Cube, Some(KindData::Size(size))) => Rule::Cube {
                 seat: f64::from(shape.height) - CUBE_SEAT_DROP * f64::from(size) * f64::from(sc),
             },
             _ => Rule::Points,
@@ -165,7 +164,7 @@ impl Seat {
             Some(lift) => {
                 let own = shape(passenger, rider);
                 if self.shape.width <= own.width {
-                    DVec3::new(0.0, lift * f64::from(passenger.data.scale as f32), 0.0)
+                    DVec3::new(0.0, lift * f64::from(passenger.form.scale.0 as f32), 0.0)
                 } else {
                     own.vehicle()
                 }
@@ -392,28 +391,28 @@ impl Shape {
 }
 
 fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
-    let data = vehicle.data;
-    let scale = Factor::both(data.scale as f32);
-    if data.pose == Pose::Sleeping {
+    let form = vehicle.form;
+    let scale = Factor::both(form.scale.0 as f32);
+    if form.pose == Pose::Sleeping {
         return Shape::fixed(SLEEPING_SIZE, SLEEPING_SIZE, f64::from(SLEEPING_SIZE));
     }
-    if let Some(buried) = buried_warden(vehicle.kind, data.pose) {
+    if let Some(buried) = buried_warden(vehicle.kind, form.pose) {
         return Shape::fixed(buried.width, buried.height, f64::from(buried.height));
     }
     let type_size = EntitySize::of(vehicle.kind);
-    let age = if data.baby {
+    let age = if form.baby.0 {
         Factor::both(ride.age_scale)
     } else {
         Factor::ONE
     };
-    match (vehicle.kind, data.kind_data) {
+    match (vehicle.kind, form.kind_data) {
         (EntityType::Player | EntityType::Mannequin, _) => {
-            let dimensions = data.pose.player_dimensions();
+            let dimensions = form.pose.player_dimensions();
             let factors = match dimensions.scaling {
                 Scaling::Fixed => [Factor::ONE; 3],
                 Scaling::Scalable => [Factor::ONE, Factor::ONE, scale],
             };
-            let vehicle = match data.pose {
+            let vehicle = match form.pose {
                 Pose::FallFlying
                 | Pose::Swimming
                 | Pose::SpinAttack
@@ -430,19 +429,21 @@ fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
         }
         (
             EntityType::Interaction,
-            KindData::Interaction {
+            Some(KindData::Interaction {
                 width,
                 height,
                 size_received,
-            },
+            }),
         ) => {
             let point = if size_received { height } else { 0.0 };
             return Shape::fixed(width, height, f64::from(point));
         }
-        (EntityType::ArmorStand, KindData::Marker(true)) => return Shape::fixed(0.0, 0.0, 0.0),
+        (EntityType::ArmorStand, Some(KindData::Marker(true))) => {
+            return Shape::fixed(0.0, 0.0, 0.0);
+        }
         (EntityType::Camel | EntityType::CamelHusk, _) => {
-            let sitting = data.pose == Pose::Sitting;
-            let size = match (data.baby, sitting) {
+            let sitting = form.pose == Pose::Sitting;
+            let size = match (form.baby.0, sitting) {
                 (false, false) => (CAMEL_WIDTH, CAMEL_HEIGHT),
                 (false, true) => (CAMEL_WIDTH, CAMEL_HEIGHT - CAMEL_SITTING_DROP),
                 (true, false) => (CAMEL_BABY_WIDTH, CAMEL_BABY_HEIGHT),
@@ -455,7 +456,7 @@ fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
                 [Factor::ONE, Factor::ONE, scale],
             );
         }
-        (EntityType::Sniffer, KindData::Digging(true)) => {
+        (EntityType::Sniffer, Some(KindData::Digging(true))) => {
             return Shape::new(
                 (type_size.width, SNIFFER_DIGGING_HEIGHT),
                 Points::One(DVec3::new(0.0, f64::from(SNIFFER_DIGGING_HEIGHT), 0.0)),
@@ -467,7 +468,7 @@ fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
     }
     let state = state_factor(vehicle);
     match ride.baby {
-        Some(baby) if data.baby => Shape::new(
+        Some(baby) if form.baby.0 => Shape::new(
             baby.size.of(type_size),
             Points::One(baby.passenger),
             baby.vehicle,
@@ -490,29 +491,31 @@ fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
 }
 
 fn state_factor(vehicle: SeatVehicle<'_>) -> Factor {
-    match (vehicle.kind, vehicle.data.kind_data) {
-        (EntityType::Goat, _) if vehicle.data.pose == Pose::LongJumping => Factor::both(0.7),
-        (EntityType::Phantom, KindData::Size(size)) => Factor::both(1.0 + 0.15 * size as f32),
-        (EntityType::Pufferfish, KindData::PuffState(state)) => Factor::both(match state {
+    match (vehicle.kind, vehicle.form.kind_data) {
+        (EntityType::Goat, _) if vehicle.form.pose == Pose::LongJumping => Factor::both(0.7),
+        (EntityType::Phantom, Some(KindData::Size(size))) => Factor::both(1.0 + 0.15 * size as f32),
+        (EntityType::Pufferfish, Some(KindData::PuffState(state))) => Factor::both(match state {
             0 => 0.5,
             1 => 0.7,
             _ => 1.0,
         }),
-        (EntityType::Salmon, KindData::SizeType(size)) => Factor::both(match size.clamp(0, 2) {
-            0 => 0.5,
-            2 => 1.5,
-            _ => 1.0,
-        }),
+        (EntityType::Salmon, Some(KindData::SizeType(size))) => {
+            Factor::both(match size.clamp(0, 2) {
+                0 => 0.5,
+                2 => 1.5,
+                _ => 1.0,
+            })
+        }
         (
             EntityType::Slime | EntityType::MagmaCube | EntityType::SulfurCube,
-            KindData::Size(size),
+            Some(KindData::Size(size)),
         ) => Factor::both(size as f32),
         (
             EntityType::Shulker,
-            KindData::Shulker {
+            Some(KindData::Shulker {
                 attach_face: Direction::Down,
                 ..
-            },
+            }),
         ) => Factor {
             width: 1.0,
             height: 1.0 + vehicle.ticks.peek,

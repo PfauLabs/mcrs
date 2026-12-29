@@ -8,10 +8,10 @@ use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::Invisible;
+use mcrs_minecraft_entity_value::{Invisible, ShownHealth};
 use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_visual::{
-    ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, SyncedData,
+    ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::join::ServerProfile;
@@ -110,12 +110,13 @@ fn place_local_player_avatar(
         With<LocalPlayer>,
     >,
     avatar: Single<
-        (&mut Motion, &mut SyncedData, &mut EntityViews),
+        (Entity, &mut Motion, &Pose, &ShownHealth, &mut EntityViews),
         (With<LocalPlayerAvatar>, Without<LocalPlayer>),
     >,
+    mut commands: Commands,
 ) {
     let (transform, previous, local, health, invisible, game_mode) = player.into_inner();
-    let (mut motion, mut data, mut views) = avatar.into_inner();
+    let (avatar, mut motion, &pose, &shown, mut views) = avatar.into_inner();
     let yaw = transform.rotation.yaw();
     let placement = Placement::new(
         previous.lerp(transform.translation, time.overstep_fraction_f64()),
@@ -125,12 +126,13 @@ fn place_local_player_avatar(
     if motion.current != placement {
         motion.current = placement;
     }
-    data.reborrow()
-        .map_unchanged(|data| &mut data.pose)
-        .set_if_neq(local.0.pose);
-    data.reborrow()
-        .map_unchanged(|data| &mut data.health)
-        .set_if_neq(health.state().health);
+    if pose != local.0.pose {
+        commands.entity(avatar).insert(local.0.pose);
+    }
+    let health = ShownHealth(health.state().health);
+    if shown != health {
+        commands.entity(avatar).insert(health);
+    }
     views.set_if_neq(views_of(
         *mode,
         local.0.pose,
@@ -157,7 +159,6 @@ mod tests {
             .spawn((
                 player_at(position, yaw, pitch),
                 LocalMotion(PlayerState::default()),
-                SyncedData::default(),
             ))
             .id();
         give_health(app, player, 20.0);
@@ -304,6 +305,46 @@ mod tests {
                 app.world().get::<EntityViews>(avatar),
                 Some(&expected),
                 "{mode:?} {invisible} {pose:?} {game_mode:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_slot_systems_read_the_pose_and_the_health_of_the_player_in_the_same_frame() {
+        #[derive(Resource, Default)]
+        struct Drawn(Option<(Pose, ShownHealth)>);
+
+        let mut app = App::new();
+        app.init_resource::<Time<Fixed>>()
+            .init_resource::<CameraMode>()
+            .init_resource::<Drawn>()
+            .add_plugins(LocalPlayerAvatarPlugin)
+            .add_systems(
+                PostUpdate,
+                (|avatar: Single<(&Pose, &ShownHealth), With<LocalPlayerAvatar>>,
+                  mut drawn: ResMut<Drawn>| {
+                    let (&pose, &health) = avatar.into_inner();
+                    drawn.0 = Some((pose, health));
+                })
+                .in_set(EntitySlotSystems),
+            );
+        let player = spawn_player(&mut app, DVec3::ZERO, 0.0, 0.0);
+        app.world_mut().spawn((
+            host_living_entity(EntityType::Player, Uuid::default(), Placement::default()).unwrap(),
+            LocalPlayerAvatar,
+            EntityViews(0),
+        ));
+        for (pose, health) in [(Pose::Swimming, 7.0), (Pose::Crouching, 0.0)] {
+            app.world_mut()
+                .get_mut::<LocalMotion>(player)
+                .unwrap()
+                .0
+                .pose = pose;
+            give_health(&mut app, player, health);
+            app.update();
+            assert_eq!(
+                app.world().resource::<Drawn>().0,
+                Some((pose, ShownHealth(health)))
             );
         }
     }

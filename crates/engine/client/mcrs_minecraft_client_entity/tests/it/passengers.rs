@@ -9,7 +9,7 @@ use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
 use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
+use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_pose::Pose;
@@ -171,20 +171,18 @@ fn an_accepted_passenger_stands_and_a_skipped_entity_keeps_its_pose() {
         client
             .app
             .world_mut()
-            .get_mut::<SyncedData>(entity)
-            .expect("a client entity has data")
-            .pose = Pose::Sleeping;
+            .entity_mut(entity)
+            .insert(Pose::Sleeping);
     }
     client.receive(set_passengers(1, &[2, 99]));
     let poses: Vec<Pose> = [2, 3]
         .map(|id| {
             let entity = client.entity(id).expect("the entity was added");
-            client
+            *client
                 .app
                 .world()
-                .get::<SyncedData>(entity)
-                .expect("a client entity has data")
-                .pose
+                .get::<Pose>(entity)
+                .expect("a pig has a pose")
         })
         .into();
     assert_eq!(poses, [Pose::Standing, Pose::Sleeping]);

@@ -5,7 +5,8 @@ use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormQuery, Motion};
 
 use crate::block_target::{EntityBox, Reach, Target, target};
 use mcrs_minecraft_client_column_cache::ColumnStore;
@@ -22,7 +23,8 @@ pub type Targets = (
     Entity,
     &'static ClientEntity,
     &'static Motion,
-    &'static SyncedData,
+    Option<&'static ShownHealth>,
+    EntityFormQuery,
     &'static EntityType,
 );
 
@@ -57,11 +59,11 @@ pub fn pick(
         .normalize();
     let boxes = targets
         .iter()
-        .filter_map(|(entity, _, motion, data, &kind)| {
-            if !is_aimable(kind) || data.is_dying() {
+        .filter_map(|(entity, _, motion, health, form, &kind)| {
+            if !is_aimable(kind) || health.is_some_and(|health| health.is_dying()) {
                 return None;
             }
-            let size = data.dimensions(kind)?;
+            let size = EntityForm::from(form).dimensions(kind)?;
             let aabb = Aabb::of_entity(motion.current.position, size.width, size.height);
             Some(EntityBox {
                 entity,
@@ -120,7 +122,7 @@ mod tests {
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement, SyncedData};
+    use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement};
     use mcrs_minecraft_protocol::uuid::Uuid;
 
     use super::*;
@@ -182,7 +184,6 @@ mod tests {
                     Placement::new(DVec3::new(0.0, 1.0, 2.0), 0.0, 0.0),
                     DVec3::ZERO,
                 ),
-                SyncedData::default(),
             ))
             .id();
         let target = |app: &mut App| {

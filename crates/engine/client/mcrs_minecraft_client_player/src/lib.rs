@@ -1,5 +1,4 @@
 mod abilities;
-mod apply_entity_data;
 mod client_player_plugin;
 mod experience;
 mod game_mode;
@@ -14,7 +13,6 @@ mod player_load;
 mod previous_position;
 mod respawn_screen;
 
-pub use apply_entity_data::apply_entity_data;
 pub use client_player_plugin::ClientPlayerPlugin;
 pub use game_mode::PermissionLevel;
 pub use hardcore_mode::HardcoreMode;
