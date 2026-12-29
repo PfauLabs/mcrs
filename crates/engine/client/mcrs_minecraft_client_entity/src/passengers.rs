@@ -25,7 +25,7 @@ pub(crate) fn on_set_passengers(
     entities: Res<NetworkEntities>,
     connections: Query<&JoinedGame>,
     own_player: Query<Entity, With<LocalPlayer>>,
-    kinds: Query<&ClientEntity>,
+    kinds: Query<&EntityType>,
     vehicles: Query<&Passengers>,
     riding: Query<&Riding>,
     mut data: Query<&mut SyncedData>,
@@ -54,12 +54,9 @@ pub(crate) fn on_set_passengers(
             commands.entity(passenger).try_remove::<Riding>();
         }
     }
-    let carries_none = kinds.get(vehicle).is_ok_and(|client| {
-        matches!(
-            client.kind,
-            EntityType::Marker | EntityType::OminousItemSpawner
-        )
-    });
+    let carries_none = kinds
+        .get(vehicle)
+        .is_ok_and(|kind| matches!(kind, EntityType::Marker | EntityType::OminousItemSpawner));
     if carries_none {
         return;
     }
@@ -163,7 +160,7 @@ pub(crate) fn seat_local_player(
         With<LocalPlayer>,
     >,
     vehicles: Query<(
-        &ClientEntity,
+        &EntityType,
         &SyncedData,
         &KindTicks,
         Option<&Living>,
@@ -173,7 +170,7 @@ pub(crate) fn seat_local_player(
     game_time: Option<Res<GameTime>>,
 ) {
     let (id, riding, data, mut motion, mut transform) = player.into_inner();
-    let Ok((vehicle, vehicle_data, ticks, living, vehicle_motion, passengers)) =
+    let Ok((&vehicle_kind, vehicle_data, ticks, living, vehicle_motion, passengers)) =
         vehicles.get(riding.0)
     else {
         return;
@@ -183,7 +180,7 @@ pub(crate) fn seat_local_player(
     };
     let seat = Seat::of(
         SeatVehicle {
-            kind: vehicle.kind,
+            kind: vehicle_kind,
             data: vehicle_data,
             ticks: *ticks,
             walk: living.map(|living| &living.walk),

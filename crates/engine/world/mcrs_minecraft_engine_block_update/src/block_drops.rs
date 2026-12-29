@@ -3,6 +3,7 @@ use bevy_ecs::event::Event;
 use bevy_ecs::message::Message;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_voxel::{BlockPos, BlockStateId};
+use smallvec::SmallVec;
 
 pub trait BlockDrops {
     fn drops(
@@ -26,9 +27,11 @@ pub struct DroppingBlock {
 }
 
 #[derive(Message, Clone, Debug)]
-pub struct ItemDropped {
+pub struct BlockDropsRolled {
     pub at: BlockPos,
-    pub stack: ItemStack,
+    pub state: BlockStateId,
+    pub breaker: Option<Entity>,
+    pub stacks: SmallVec<[ItemStack; 1]>,
 }
 
 #[derive(Event, Clone, Debug)]
@@ -36,5 +39,4 @@ pub struct BlockBroken {
     pub at: BlockPos,
     pub state: BlockStateId,
     pub breaker: Option<Entity>,
-    pub drops: Vec<ItemDropped>,
 }

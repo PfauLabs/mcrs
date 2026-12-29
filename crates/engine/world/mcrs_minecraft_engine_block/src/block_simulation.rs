@@ -13,7 +13,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, WorldKinds};
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_block_update::{BlockDrops, FallRequest, ItemDropped};
+use mcrs_minecraft_engine_block_update::{BlockDrops, BlockDropsRolled, FallRequest};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
@@ -145,7 +145,7 @@ where
         app.init_resource::<BrokenBlocks>();
         let turn = app.world_mut().register_system(take_turn::<B, D>);
         app.insert_resource(TurnRunner(turn));
-        app.add_message::<ItemDropped>();
+        app.add_message::<BlockDropsRolled>();
         app.add_message::<FallRequest>();
         app.add_systems(
             FixedUpdate,
@@ -254,6 +254,7 @@ where
         out,
         random_seed,
         random_listing,
+        drops,
     } = &mut *scratch;
     let now = random.now();
     let moment = Moment::of_block_tick(now);
@@ -303,7 +304,14 @@ where
     marks.mark_writes(of_events);
     let entities = stepper.block_entities(&block_entities);
     marks.send_to_newcomers(&entities, streams, &mut outlets.changes);
-    stepper.hand_off(moment, &block_entities, streams, &rolls, &mut outlets);
+    stepper.hand_off(
+        moment,
+        &block_entities,
+        streams,
+        &rolls,
+        &mut outlets,
+        drops,
+    );
 }
 
 #[cfg_attr(

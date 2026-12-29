@@ -16,9 +16,9 @@ sources:
   - rust-toolchain.toml
   - issue:321
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -36,22 +36,22 @@ Add both crates to your `Cargo.toml` as git dependencies with the same `rev`:
 
 ```toml
 [dependencies]
-mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "51d45c26ae772bd71fb1e02caae8cab2e5ad4495" }
-mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "51d45c26ae772bd71fb1e02caae8cab2e5ad4495" }
+mcrs_minecraft_snbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
+mcrs_minecraft_nbt = { git = "https://github.com/PfauLabs/mcrs", rev = "f8fb518baf383107c296955d1820bb523ff3dd5f" }
 ```
 
 Always give a `rev`, because there are no releases on crates.io and `main` moves with each game snapshot. The two crates need the same `rev` because the tag types that `mcrs_minecraft_snbt` returns come from `mcrs_minecraft_nbt`.
 
 You also need a nightly compiler. The repository pins `nightly-2026-09-02` in [`rust-toolchain.toml`](https://github.com/PfauLabs/mcrs/blob/main/rust-toolchain.toml), but that file applies only inside the mcrs checkout, so you pick a nightly for your project yourself. Nobody has checked whether `mcrs_minecraft_snbt` also builds on stable. A build on stable is part of the work that makes the crates publishable.[^321]
 
-Both crates are on the list of crates that CI builds without Bevy, so this dependency does not pull Bevy in. You can confirm it with the `cargo tree` command from [Use the crates in your project](/docs/en/crates/use-as-library/).
+Both crates are in the wire layer, and their manifests name no Bevy dependency. No automatic check confirms it, so look at your own dependency tree with the `cargo tree` command from [Use the crates in your project](/docs/en/crates/use-as-library/).
 
 ## 2. Parse and write
 
 Put this in `src/main.rs`:
 
 ```rust
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_snbt::{parse_compound, write};
 
 fn main() {

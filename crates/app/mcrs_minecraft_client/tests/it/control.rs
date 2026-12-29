@@ -71,10 +71,10 @@ impl Controller {
 
 fn pig(world: &mut World) -> Option<(Entity, i32)> {
     world
-        .query::<(Entity, &ClientEntity)>()
+        .query::<(Entity, &ClientEntity, &EntityType)>()
         .iter(world)
-        .find(|(_, client)| client.kind == EntityType::Pig)
-        .map(|(entity, client)| (entity, client.network_id))
+        .find(|(_, _, kind)| **kind == EntityType::Pig)
+        .map(|(entity, client, _)| (entity, client.network_id))
 }
 
 #[derive(Resource, Default)]

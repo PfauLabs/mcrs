@@ -368,7 +368,7 @@ Entities, mobs included, are Bevy ECS entities with components (issue #1067). A 
 entities (#97) compared a tile-segmented store of rows in spatial order with components and a section
 cache. Rows take 30.6 ms for each tick. Components take 35.3 ms. The difference does not pay for a second
 storage model, for a tile address on each access, or for a second replication path. The hot
-loop skips quiet tiles through `StirredTiles`, and the sections give the spatial lookup.
+loop skips the kernel for an entity at rest, and the sections give the spatial lookup.
 Planned: the code still holds rows until the migration of mobs to entities.
 
 ---
@@ -684,7 +684,7 @@ Chosen architecture (`physics-architecture.md`):
 - a Jacobi tick: a parallel map over a frozen start-of-tick state;
 - components for the hot and the cold fields, with a section cache for the hot loop;
 - one spatial index of entities: the links between sections and their entities;
-- rest per tile: a quiet tile costs no work;
+- rest per entity: a change of blocks wakes only the entities in the near sections;
 - a batched path for entities in air;
 - AI, sensing and pathfinding in one parallel pass over the mobs inside the tick, with a delay of one tick.
 

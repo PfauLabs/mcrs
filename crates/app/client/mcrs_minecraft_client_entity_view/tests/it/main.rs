@@ -26,8 +26,8 @@ pub fn client_entity(kind: EntityType, position: DVec3) -> impl Bundle {
         ClientEntity {
             network_id: 1,
             uuid: Uuid::from_u128(1),
-            kind,
         },
+        kind,
         Motion::new(Placement::new(position, 0.0, 0.0), position),
         SyncedData::default(),
     )

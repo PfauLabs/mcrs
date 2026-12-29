@@ -1,6 +1,8 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{Component, Entity, Message, MessageWriter, Query};
 use bevy_ecs::system::SystemParam;
+use mcrs_minecraft_engine_block_update::ChangedBlocks;
+use mcrs_voxel::BlockPos;
 use mcrs_voxel::SectionPos;
 
 use mcrs_minecraft_engine_dimension::InDimension;
@@ -40,6 +42,15 @@ impl SectionStageChanged {
 
     pub fn left(&self) -> bool {
         self.from == Some(SectionStage::Loaded) && self.to != SectionStage::Loaded
+    }
+}
+
+impl ChangedBlocks for SectionStageChanged {
+    fn bounds(&self) -> Option<(BlockPos, BlockPos)> {
+        (self.landed() || self.left()).then(|| {
+            let low = self.pos.min_block();
+            (low, BlockPos::new(low.x + 15, low.y + 15, low.z + 15))
+        })
     }
 }
 

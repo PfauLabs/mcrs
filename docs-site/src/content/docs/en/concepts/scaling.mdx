@@ -25,16 +25,18 @@ sources:
   - issue:160
   - issue:162
   - issue:167
+  - docs/rfd/0057-replication-in-dimension.md
+  - pr:1280
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="WIP">
-This page describes a direction. One process exists in code, and several nodes do not.[^181] The source note [`docs/cells.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/cells.md) is a working note and has no authority. Its status block lists the parts that the entity design in `docs/physics-architecture.md` replaced. Where this page and a note disagree, the code and the newer note win.
+This page describes a direction. One process exists in code, and several nodes do not.[^181] The source note [`docs/cells.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/cells.md) is a working note and has no authority. Its status block names `docs/physics-architecture.md` as the authority for the simulation of entities. Where this page and a note disagree, the code and the newer note win.
 </Aside>
 
 ## The target is ten thousand players in one dimension
@@ -62,7 +64,7 @@ Work inside a dimension can already run in parallel, as [How a tick runs in para
 
 ## What exists today
 
-- Each dimension is one world. The worlds tick in lockstep, either inline or each on a thread. The fields `worlds` and `muxer` of `ServerCorePlugin` choose the placement, in `crates/engine/host/mcrs_minecraft_engine_server/src/server_core_plugin.rs`.
+- Each dimension is one world. Support for several cells in one dimension was removed, because no setup used it and nothing measured it.[^pr1280] The worlds tick in lockstep, either inline or each on a thread. The fields `worlds` and `muxer` of `ServerCorePlugin` choose the placement, in `crates/engine/host/mcrs_minecraft_engine_server/src/server_core_plugin.rs`.
 - A muxer stage runs on a link from the host. The host talks to each dimension over a link, with one input and one output per tick.
 - The data layer serves cold columns, with generation and light stages on a thread. A world with a save keeps its cold columns in the Anvil region files of each dimension, and a world without one keeps them in memory.
 - Each viewer sees every player in tracking range, and gets the moves of all of them at the full rate, every 2 ticks. In a dimension with more than 128 players, the muxer checks who is in range every 10 ticks, and at once after a large move or a respawn.
@@ -75,6 +77,7 @@ Inside a dimension, mobs are Bevy entities. Their publisher derives tile crossin
 ## What is still design
 
 - A dimension in another process, together with an edge as its own process that holds every connection. This part is split into separate tasks: shards that run in parallel, and the steps of distribution from a link between processes to a coordinator.[^181][^160][^162][^167]
+- Replication of entities inside the dimension world. RFD 57 proposes that the tick of a dimension ends with a projection phase that pairs viewers and encodes the bytes, so the host holds no copy of an entity. It is in discussion and not in the code.[^rfd57]
 
 ## The simplest server stays simple
 
@@ -89,3 +92,5 @@ Next: [Parity with vanilla](/docs/en/concepts/parity/).
 [^160]: <Status issue={160} /> Shards form, merge and split, and run in parallel.
 [^162]: <Status issue={162} /> The first distribution task: an opt-in plugin group behind a link trait.
 [^167]: <Status issue={167} /> The last distribution task: a coordinator with an ownership map and load balancing.
+[^pr1280]: <Status pr={1280} state="works" /> Makes a dimension one world and deletes the cell count switch, the crossing between cells and the halo.
+[^rfd57]: <Status doc="docs/rfd/0057-replication-in-dimension.md" /> The proposal that replication of entities runs in the dimension world.

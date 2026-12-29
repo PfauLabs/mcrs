@@ -228,6 +228,7 @@ fn sync_name_tags(
     hud: Option<Res<HudVisibility>>,
     entities: Query<(
         &ClientEntity,
+        &EntityType,
         &Motion,
         &TickRun,
         &SyncedData,
@@ -255,16 +256,13 @@ fn sync_name_tags(
     } = &mut *scratch;
     through.clear();
     world.clear();
-    for (entity, motion, run, data, host, light, views, camera_entity) in &entities {
-        let player = entity.kind == EntityType::Player;
+    for (entity, &kind, motion, run, data, host, light, views, camera_entity) in &entities {
+        let player = kind == EntityType::Player;
         let profile = skins
             .as_deref()
             .filter(|_| player)
             .and_then(|skins| skins.name(entity.uuid.as_u128()));
-        let frame = matches!(
-            entity.kind,
-            EntityType::ItemFrame | EntityType::GlowItemFrame
-        );
+        let frame = matches!(kind, EntityType::ItemFrame | EntityType::GlowItemFrame);
         let custom_name = data.custom_name.as_ref().filter(|_| !frame);
         let text = name_text(host, custom_name, profile);
         let position = motion.frame_position(run.partial_tick(partial_tick));
@@ -298,7 +296,7 @@ fn sync_name_tags(
         );
         let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
         let placed = pieces(draw, &tag, &matrix, glyphs, light, BACKGROUND_OPACITY);
-        let at = anchor(position, entity.box_height(data));
+        let at = anchor(position, data.box_height(kind));
         let block = at.floor();
         let around = (at - block).as_vec3();
         let cell = block.as_ivec3().to_array();
@@ -597,8 +595,8 @@ mod tests {
             ClientEntity {
                 network_id: 1,
                 uuid: Uuid::from_u128(1),
-                kind: EntityType::Pig,
             },
+            EntityType::Pig,
             Motion::new(Placement::new(DVec3::ZERO, 0.0, 0.0), DVec3::ZERO),
             SyncedData {
                 custom_name: Some(NameText::text("Pig")),

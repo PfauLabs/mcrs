@@ -6,7 +6,7 @@ sidebar:
 kind: how-to
 audience: [admin, jvm]
 stability: changing
-tracking: [299, 316, 317, 876, 956, 1161, 1175]
+tracking: [299, 316, 317, 876, 956, 1161]
 sources:
   - src/main.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_core_plugin.rs
@@ -33,6 +33,7 @@ sources:
   - crates/rules/inventory/mcrs_minecraft_loot_table/src/loot_tables.rs
   - crates/rules/inventory/mcrs_minecraft_loot_table_bake/src/loot_issue.rs
   - examples/loot_validate/README.md
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_loot/src/death_loot_table.rs
   - examples/loot_validate/src/main.rs
   - examples/worldgen_preview/README.md
   - examples/worldgen_preview/src/main.rs
@@ -41,10 +42,12 @@ sources:
   - pr:1089
   - pr:1091
   - pr:1097
+  - pr:1176
+  - pr:1236
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 import Media from '~/components/Media.astro';
@@ -69,13 +72,15 @@ Local packs are layered by folder name in ascending order, and a later name wins
 
 The [`check_pack` example](https://github.com/PfauLabs/mcrs/blob/main/crates/data/registry/mcrs_minecraft_registry_fixtures/examples/check_pack.rs) of `mcrs_minecraft_registry_fixtures` accepts an arbitrary standard pack directory with `pack.mcmeta` and `data/`. It layers that pack above the test base of vanilla plus the repository's `mcrs` and `beta` packs, prints registry diagnostics without starting a server, and exits with an error if loading fails or any diagnostic is an error. A standard pack cannot have the same folder name as an enabled local pack.[^1097]
 
-A block drops what its loot table yields, and the server looks the table up by name among the tables of all loaded packs, so a table under the same name in a local pack changes the drop. When each dimension world starts, the server checks the tables and writes every problem to the log as an error, such as an unknown item, a missing table or a table that refers back to itself. The [`loot_validate` example](https://github.com/PfauLabs/mcrs/blob/main/examples/loot_validate/README.md) runs the same loot-table check without a server and prints each problem on its own line; it loads the supplied standard pack over vanilla, without the repository's local packs.
+A block drops what its loot table yields, and the server looks the table up by name among the tables of all loaded packs, so a table under the same name in a local pack changes the drop. A mob that dies drops what the table `entities/<type>` yields, and the server finds that table by name too. When the server starts, it checks the tables and writes every problem to the log as an error, such as an unknown item, a missing table or a table that refers back to itself. The [`loot_validate` example](https://github.com/PfauLabs/mcrs/blob/main/examples/loot_validate/README.md) runs the same loot-table check without a server and prints each problem on its own line; it loads the supplied standard pack over vanilla, without the repository's local packs.
 
 Invalid world-generation data can stop startup. If the server cannot build the shared generation data, or rejects a dimension's pack data as invalid, it logs the error and exits before accepting players. Some missing or unsupported generation data instead leaves a dimension without generation and logs the reason.[^pr1091]
 
 ## Preview terrain
 
 The same generator can run without a server or Bevy. The [`worldgen_preview` example](https://github.com/PfauLabs/mcrs/blob/main/examples/worldgen_preview/README.md) writes top views and vertical slices as PNG images, including terrain from extra standard data packs. [Use mcrs as a library](/docs/en/crates/use-as-library/#library-entry-points) describes the generator API.[^1097]
+
+Two more flags give the area as data. `--world <dir>` writes it as Anvil region files, `<dir>/region/r.<x>.<z>.mca`, at the status `full`, with blocks, biomes, heightmaps and block entities, and without light, ticks, structures, entities or `level.dat`. It is for reading the area, not for playing in it, and the columns of the area replace the same columns of an existing region file. `--climate <file>` writes the six climate signals of the dimension (`temperature`, `vegetation`, `continentalness`, `erosion`, `depth` and `weirdness`) as JSON on a grid at sea level, `--climate-step` blocks apart, 4 by default.[^1176] `--out` is optional. A run with only `--climate` samples the noise router and generates no chunk, so a grid over a large area stays cheap.[^1236]
 
 <div class="mcrs-media-row">
 <Media src="picture/worldgen-preview-top-block.png" alt="Top view of 384 by 384 blocks: forest, plains, a river and lakes" caption="top_block.png, the map colour of the highest block" />
@@ -90,9 +95,11 @@ The server cannot reload a pack while it runs, so restart it after changing one.
 
 ## Next
 
-[Connections, proxies and operators](/docs/en/server/connections/) covers how players reach the server and who receives operator rights.
+[Connections and proxies](/docs/en/server/connections/) and [Who can join: accounts, old clients and limits](/docs/en/server/login/) cover how players reach the server and who receives operator rights.
 
 [^1089]: <Status pr={1089} state="works" /> Adds extra local packs and a join position through server settings.
+[^1176]: <Status pr={1176} state="works" /> Writes the preview area as region files and its climate as JSON.
+[^1236]: <Status pr={1236} state="works" /> Writes the climate of the preview area without generating it.
 [^1097]: <Status pr={1097} state="works" /> Adds server-free area generation and previews, and stacks extra standard packs.
 [^pr1091]: <Status pr={1091} state="works" /> Builds the generator of a dimension without Bevy and exits with an error on invalid world-generation data.
 [^316]: <Status issue={316} /> Plans the reload of data packs while the server runs.

@@ -1,8 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_kind::FireImmune;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
-    walk::WalkFrame,
+    Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId, walk::WalkFrame,
 };
 use mcrs_minecraft_motion_state::{Age, OnGround};
 use mcrs_minecraft_numeric as numeric;
@@ -18,7 +18,7 @@ pub const TICKS_PER_SECOND: f32 = 20.0;
 pub const MOVING_DISTANCE: f64 = 1e-5;
 
 pub type RenderInputsQuery = (
-    &'static ClientEntity,
+    &'static EntityType,
     &'static Motion,
     &'static OnGround,
     &'static Age,
@@ -34,7 +34,7 @@ pub type RenderInputsQuery = (
 
 #[derive(Clone, Copy, Debug)]
 pub struct RenderInputs<'a> {
-    pub entity: &'a ClientEntity,
+    pub kind: &'a EntityType,
     pub motion: &'a Motion,
     pub on_ground: &'a OnGround,
     pub age: &'a Age,
@@ -50,7 +50,7 @@ pub struct RenderInputs<'a> {
 
 impl<'a>
     From<(
-        &'a ClientEntity,
+        &'a EntityType,
         &'a Motion,
         &'a OnGround,
         &'a Age,
@@ -66,7 +66,7 @@ impl<'a>
 {
     fn from(
         (
-            entity,
+            kind,
             motion,
             on_ground,
             age,
@@ -79,7 +79,7 @@ impl<'a>
             swing,
             warden,
         ): (
-            &'a ClientEntity,
+            &'a EntityType,
             &'a Motion,
             &'a OnGround,
             &'a Age,
@@ -94,7 +94,7 @@ impl<'a>
         ),
     ) -> Self {
         Self {
-            entity,
+            kind,
             motion,
             on_ground,
             age,
@@ -236,7 +236,7 @@ impl RenderInputs<'_> {
             death_ticks,
             hurt_time,
         } = self.living_frame(partial_tick, alive);
-        let eye_height = self.entity.eye_height(data);
+        let eye_height = data.eye_height(*self.kind);
         let movement = motion.movement();
         let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };
         let bed = self
@@ -269,7 +269,7 @@ impl RenderInputs<'_> {
             model_scale: data.scale,
             saddled: !data.baby && self.equipment.is_some_and(Equipment::is_saddled),
             pose: data.pose,
-            on_fire: data.is_on_fire(FireImmune::of(self.entity.kind)),
+            on_fire: data.is_on_fire(FireImmune::of(*self.kind)),
             sneaking: data.is_sneaking(),
             sprinting: data.is_sprinting(),
             swimming: data.is_swimming(),

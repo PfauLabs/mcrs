@@ -31,6 +31,7 @@ use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
@@ -195,8 +196,8 @@ impl ControlledClient<'_, '_> {
             None => reply::Target::None,
             Some(block_target::Target::Entity(hit)) => self.entities.get(hit.entity).map_or(
                 reply::Target::None,
-                |(_, client, motion, _)| {
-                    reply::Target::Entity(entity_state(client, motion, position))
+                |(_, client, motion, _, &kind)| {
+                    reply::Target::Entity(entity_state(client, kind, motion, position))
                 },
             ),
             Some(block_target::Target::Block(hit)) => reply::Target::Block {
@@ -216,7 +217,7 @@ impl ControlledClient<'_, '_> {
         let mut entities: Vec<reply::EntityState> = self
             .entities
             .iter()
-            .map(|(_, client, motion, _)| entity_state(client, motion, position))
+            .map(|(_, client, motion, _, &kind)| entity_state(client, kind, motion, position))
             .filter(|entity| entity.distance <= radius)
             .collect();
         entities.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -265,8 +266,8 @@ impl ControlledClient<'_, '_> {
             .entities
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
-            .map(|(_, client, motion, data)| {
-                let height = client.dimensions(data).map_or(0.0, |size| size.height);
+            .map(|(_, _, motion, data, &kind)| {
+                let height = data.dimensions(kind).map_or(0.0, |size| size.height);
                 motion.current.position + DVec3::Y * f64::from(height) / 2.0
             })
             .ok_or(Missing::Entity)?;
@@ -382,11 +383,16 @@ impl ControlledClient<'_, '_> {
     }
 }
 
-fn entity_state(client: &ClientEntity, motion: &Motion, from: DVec3) -> reply::EntityState {
+fn entity_state(
+    client: &ClientEntity,
+    kind: EntityType,
+    motion: &Motion,
+    from: DVec3,
+) -> reply::EntityState {
     let position = motion.current.position;
     reply::EntityState {
         id: client.network_id,
-        kind: client.kind.as_static_str().to_owned(),
+        kind: kind.as_static_str().to_owned(),
         x: position.x,
         y: position.y,
         z: position.z,

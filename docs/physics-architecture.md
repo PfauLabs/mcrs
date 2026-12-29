@@ -535,15 +535,15 @@ depend on the replication crate, on `mcrs_minecraft_engine_physics` or on
 `mcrs_minecraft_engine_world`. A host adds `ServerMotionPlugin` or `ViewerMotionPlugin` with its
 `BlockSource` and places `MotionPass` in its tick. The pass is a private system of the plugin in
 `MotionSteps`, the part of `MotionPass` after `MotionRelease`. The block source lends the collision
-world and the kernel tables to the pass. After `MotionSteps`, the plugin replaces the list of `Movers`. Before the pass, the host gives the tiles of the changed blocks to
-`StirredTiles::replace`. On a server,
+world and the kernel tables to the pass. After `MotionSteps`, the plugin replaces the list of `Movers`. For each message that changes blocks, the host adds
+`wake_near_changed_blocks`, which wakes the resting entities in the near sections. On a server,
 `EntityMotionPlugin` of `mcrs_minecraft_engine_physics` does these steps over `BlockWorld`.
 A plugin adds a kind in these steps:
 
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
    spawn it with `spawn_server_entity`, which also inserts the `EntityUuid` and the `EntityType`. On a
-   client, give it motion with `insert_motion` and the type; the pass of the client reads the type from
-   `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
+   client, give it motion with `insert_motion` and the type; the pass reads the `EntityType` of the
+   entity. Give a `BodyStart`. The row of the type decides the components: only a type that
    `moves_as_living` gets `Gait` and `BodyRotation`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps, the

@@ -141,7 +141,7 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     }
 }
 
-pub(crate) fn fluid_box(position: DVec3, dimensions: Dimensions) -> Aabb {
+fn fluid_box(position: DVec3, dimensions: Dimensions) -> Aabb {
     Aabb::of_entity(position, dimensions.width, dimensions.height).deflate(INSET)
 }
 
@@ -226,7 +226,7 @@ fn least_push(push: DVec3, velocity: DVec3) -> DVec3 {
     }
 }
 
-pub(crate) fn surroundings_loaded<W: CollisionWorld>(world: &W, bounds: &Aabb) -> bool {
+fn surroundings_loaded<W: CollisionWorld>(world: &W, bounds: &Aabb) -> bool {
     let margin = DVec3::new(LOADED_MARGIN, 0.0, LOADED_MARGIN);
     let (low, high) = cells(&Aabb::new(bounds.min - margin, bounds.max + margin));
     let y = low[1] >> 4;

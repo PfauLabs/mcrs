@@ -91,14 +91,14 @@ pub(crate) fn assign_slots(
     mut commands: Commands,
     assets: Res<EntityAssets>,
     mut arena: ResMut<SlotArena>,
-    entities: Query<(Entity, &ClientEntity), Without<EntitySlot>>,
+    entities: Query<(Entity, &EntityType), (With<ClientEntity>, Without<EntitySlot>)>,
 ) {
     let input_values = assets.library.input_values();
     if arena.input_values() != input_values {
         arena.set_input_values(input_values);
     }
-    for (entity, client) in &entities {
-        let Some(&definition) = assets.kinds.get(&client.kind) else {
+    for (entity, kind) in &entities {
+        let Some(&definition) = assets.kinds.get(kind) else {
             continue;
         };
         let slot = arena.allocate();
@@ -178,7 +178,7 @@ impl Facing {
 
 type TickInputs = (
     Ref<'static, EntitySlot>,
-    &'static ClientEntity,
+    &'static EntityType,
     &'static Motion,
     &'static Age,
     Option<&'static Living>,
@@ -213,9 +213,9 @@ fn write_entity_tick(
     clock: EntityClock,
     assets: &EntityAssets,
     arena: &mut SlotArena,
-    (slot, client, motion, age, living, data, light, views, posed, run): (
+    (slot, &kind, motion, age, living, data, light, views, posed, run): (
         Ref<EntitySlot>,
-        &ClientEntity,
+        &EntityType,
         &Motion,
         &Age,
         Option<&Living>,
@@ -266,7 +266,7 @@ fn write_entity_tick(
         .get(usize::from(slot.definition))
         .copied()
         .unwrap_or(1.0)
-        .max(extra_culling_radius(client.kind, data.pose))
+        .max(extra_culling_radius(kind, data.pose))
         * state.drawn_scale()
         + MOVEMENT_MARGIN;
     let death_time = living.map_or(0, |living| living.death_time);
@@ -306,7 +306,7 @@ fn write_entity_tick(
     }
     let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
     state.sky_light = light.sky.min(15);
-    state.block_light = if data.is_on_fire(FireImmune::of(client.kind)) {
+    state.block_light = if data.is_on_fire(FireImmune::of(kind)) {
         15
     } else {
         light.block.min(15)
@@ -409,8 +409,8 @@ fn write_entity_layers(
     ) else {
         return;
     };
-    let variant = assets.variant(inputs.entity.kind, data.variant);
-    let look = GameLook::of(inputs.entity.kind, variant, model.copied(), skin.copied());
+    let variant = assets.variant(*inputs.kind, data.variant);
+    let look = GameLook::of(*inputs.kind, variant, model.copied(), skin.copied());
     let frame = inputs.frame(1.0);
     let properties = TickProperties {
         held: properties,
@@ -645,7 +645,7 @@ fn update_animation(
     };
     let inputs = RenderInputs::from(inputs);
     let frame = inputs.frame(run.partial_tick(writers.clock.partial_tick));
-    let variant = assets.variant(inputs.entity.kind, inputs.data.variant);
+    let variant = assets.variant(*inputs.kind, inputs.data.variant);
     let properties = TickProperties {
         held: properties,
         age: tick_age(run, inputs.age),
