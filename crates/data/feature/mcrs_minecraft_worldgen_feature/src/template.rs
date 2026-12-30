@@ -161,6 +161,7 @@ fn template_entity(
     if let Some((id, reason)) = report_as.zip(reason) {
         tracing::warn!(
             template = %id,
+            kind = entity.kind().map(BlockEntityType::as_static_str),
             ?pos,
             %reason,
             "a block entity of a template did not load fully: {}",
