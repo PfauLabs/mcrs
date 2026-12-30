@@ -1,10 +1,12 @@
 use crate::sign_text_layout::{SignQuad, span_quads};
+use bevy::ecs::relationship::RelationshipTarget;
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use mcrs_minecraft_client_session::{HudVisibility, LocalPlayer, hud_hidden};
 use mcrs_minecraft_client_world::block_target::Target;
 use mcrs_minecraft_client_world::frame_target::{FrameTarget, FrameTargetSystems};
+use mcrs_minecraft_engine_entity::Passengers;
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -239,6 +241,7 @@ fn sync_name_tags(
                 Option<&NameVisible>,
                 Option<&ShiftKey>,
                 Option<&Invisible>,
+                Option<&Passengers>,
             ),
             Option<&EntityLight>,
             Option<&EntityViews>,
@@ -276,7 +279,7 @@ fn sync_name_tags(
         (drawn_at, motion),
         run,
         (form, ticks),
-        (custom_name, name_visible, shift_key, invisible),
+        (custom_name, name_visible, shift_key, invisible, passengers),
         light,
         views,
         camera_entity,
@@ -304,7 +307,7 @@ fn sync_name_tags(
             camera_entity,
             hidden: invisible.is_some_and(|invisible| invisible.0)
                 || views.is_some_and(|views| views.0 & EntityViews::WORLD.0 == 0),
-            has_passenger: false,
+            has_passenger: passengers.is_some_and(|riders| !riders.is_empty()),
             hud_hidden,
         };
         let (Some(draw), Some(text)) = (tag_draw(&inputs), text) else {
