@@ -51,7 +51,11 @@ A new engine crate, `mcrs_minecraft_engine_mob_effect`, runs in each dimension w
   only the entities that have effects. An add inserts the component, and the last removal
   removes it.
 - `send_effect_packets` reads `EffectChanged` and sends EFX-NET-002 to EFX-NET-004 to the
-  owner of the entity.
+  owner of the entity. It sends an added or an updated effect only when the entity still has that
+  effect, so the client never shows an effect that a respawn removed in the same tick.
+- An `EffectEdit` that is written before a respawn belongs to the old life, and `Revived` removes its
+  effect. To give an effect at a respawn, write the `EffectEdit` in an observer of `Revived`. It
+  applies after the removal.
 - The persistence registry keeps `ActiveEffects` under the key `active_effects`. The same
   registration carries the effects through a dimension change. A system sends EFX-NET-007 on
   join, on respawn and on a dimension change.
