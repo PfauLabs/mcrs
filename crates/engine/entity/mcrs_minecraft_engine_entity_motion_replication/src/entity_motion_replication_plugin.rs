@@ -83,7 +83,10 @@ impl Plugin for EntityMotionReplicationPlugin {
             MotionPublish.in_set(TickSet::Project).after(MobPublish),
         );
         app.configure_sets(FixedUpdate, OwnAttributesSet.before(MobPublish));
-        app.configure_sets(FixedUpdate, MobPublish.after(HealthSet::Clamp));
+        app.configure_sets(
+            FixedUpdate,
+            MobPublish.in_set(TickSet::Project).after(HealthSet::Clamp),
+        );
         app.add_systems(
             FixedUpdate,
             (

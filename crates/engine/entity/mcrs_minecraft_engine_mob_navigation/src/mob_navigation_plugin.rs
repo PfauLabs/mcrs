@@ -19,9 +19,9 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
 use mcrs_minecraft_engine_entity_motion::orientation_state;
 use mcrs_minecraft_engine_health::HealthSet;
-use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_player_state::EntityTeleported;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -55,8 +55,8 @@ struct MobTick;
 
 impl Plugin for MobNavigationPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobPlugin>() {
-            app.add_plugins(MobPlugin);
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
         }
         app.init_resource::<PathBudget>();
         app.init_resource::<WorldDifficulty>();

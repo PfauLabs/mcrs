@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity"
-description = "The player marker and the riding relation, which the server and the client both hold"
+description = "The player marker, the riding relation and the index of the entities by UUID, which the server and the client both hold"
 version.workspace = true
 edition.workspace = true
 
@@ -11,5 +11,10 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_app.workspace = true
 bevy_ecs.workspace = true
+hashbrown.workspace = true
+mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
+rustc-hash.workspace = true
+smallvec.workspace = true
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }

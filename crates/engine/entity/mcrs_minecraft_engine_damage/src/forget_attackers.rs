@@ -6,8 +6,8 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_health::{Health, LifeReset};
-use mcrs_minecraft_engine_mob::EntityIndex;
 
 pub(crate) fn forget_attackers(
     time: Res<GameTime>,

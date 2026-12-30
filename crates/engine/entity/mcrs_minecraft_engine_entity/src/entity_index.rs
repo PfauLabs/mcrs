@@ -1,3 +1,5 @@
+use bevy_app::App;
+use bevy_app::Plugin;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::lifecycle::Remove;
@@ -5,13 +7,14 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
+use hashbrown::HashMap;
+use hashbrown::hash_map::Entry;
 use mcrs_minecraft_entity_key::EntityUuid;
-use rustc_hash::FxHashMap;
+use rustc_hash::FxBuildHasher;
 use smallvec::SmallVec;
-use std::collections::hash_map::Entry;
 
 #[derive(Resource, Debug, Default)]
-pub struct EntityIndex(FxHashMap<EntityUuid, SmallVec<[Entity; 1]>>);
+pub struct EntityIndex(HashMap<EntityUuid, SmallVec<[Entity; 1]>, FxBuildHasher>);
 
 impl EntityIndex {
     #[must_use]
@@ -20,7 +23,18 @@ impl EntityIndex {
     }
 }
 
-pub(crate) fn index_entity(
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EntityIndexPlugin;
+
+impl Plugin for EntityIndexPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<EntityIndex>()
+            .add_observer(index_entity)
+            .add_observer(forget_entity);
+    }
+}
+
+fn index_entity(
     add: On<Add<EntityUuid>>,
     uuids: Query<&EntityUuid>,
     mut index: ResMut<EntityIndex>,
@@ -31,7 +45,7 @@ pub(crate) fn index_entity(
     }
 }
 
-pub(crate) fn forget_entity(
+fn forget_entity(
     remove: On<Remove<EntityUuid>>,
     uuids: Query<&EntityUuid>,
     mut index: ResMut<EntityIndex>,

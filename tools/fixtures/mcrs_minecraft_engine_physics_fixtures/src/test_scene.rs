@@ -73,7 +73,7 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
-use mcrs_minecraft_engine_mob::EntityIndex;
+use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;

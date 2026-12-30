@@ -3,7 +3,7 @@ use bevy_ecs::message::Messages;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_engine_mob::EntityIndex;
+use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;

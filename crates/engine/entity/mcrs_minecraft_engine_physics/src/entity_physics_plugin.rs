@@ -8,6 +8,7 @@ use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
@@ -38,6 +39,9 @@ impl Plugin for EntityPhysicsPlugin {
         }
         if !app.is_plugin_added::<MobAttributesPlugin>() {
             app.add_plugins(MobAttributesPlugin);
+        }
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
         }
         if !app.is_plugin_added::<MobPlugin>() {
             app.add_plugins(MobPlugin);

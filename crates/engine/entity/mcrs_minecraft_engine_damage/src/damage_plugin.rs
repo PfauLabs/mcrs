@@ -7,9 +7,9 @@ use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::{DamageTypeRules, HurtBy};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_health::{HealthPlugin, HealthSet};
-use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_tick::{CommandSettle, GameTickSystems, SettleSet, TickSet};
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -31,8 +31,8 @@ impl Plugin for DamagePlugin {
         if !app.is_plugin_added::<HealthPlugin>() {
             app.add_plugins(HealthPlugin);
         }
-        if !app.is_plugin_added::<MobPlugin>() {
-            app.add_plugins(MobPlugin);
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
         }
         app.init_resource::<GameTime>();
         app.init_resource::<PendingHits>();

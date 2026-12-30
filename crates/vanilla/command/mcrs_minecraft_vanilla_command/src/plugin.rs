@@ -8,8 +8,8 @@ use bevy_app::{App, Plugin};
 use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
 use mcrs_minecraft_engine_loot::LootBakePlugin;
-use mcrs_minecraft_engine_mob::MobPlugin;
 
 pub struct VanillaCommandsPlugin;
 
@@ -49,8 +49,8 @@ struct CommandStatePlugin;
 
 impl Plugin for CommandStatePlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobPlugin>() {
-            app.add_plugins(MobPlugin);
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
         }
         if !app.is_plugin_added::<DamagePlugin>() {
             app.add_plugins(DamagePlugin);
