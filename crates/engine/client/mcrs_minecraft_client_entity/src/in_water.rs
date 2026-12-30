@@ -5,9 +5,10 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_motion_state::{StepOutcome, ticked};
 use mcrs_minecraft_engine_entity_visual::HostOf;
+use mcrs_minecraft_entity_kind::FluidTest;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityFormQuery, FluidTest, KindTicks, Motion, entity_box, is_boat,
+    ClientEntity, EntityFormQuery, KindTicks, Motion, entity_box, is_boat,
 };
 use mcrs_minecraft_motion_state::{Age, Transform};
 use mcrs_minecraft_volume::BlockVolume;

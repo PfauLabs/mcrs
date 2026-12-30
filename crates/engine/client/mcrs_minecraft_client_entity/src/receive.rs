@@ -19,11 +19,11 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
-use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::{FluidTest, LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{EntityScale, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, FluidTest, Living, Motion, OrbTurn, PlayerPoseTicks, is_simulated,
+    ClientEntity, Equipment, Living, Motion, OrbTurn, PlayerPoseTicks, is_simulated,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
