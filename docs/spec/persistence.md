@@ -2995,8 +2995,10 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Rule:** SAVE-CHUNK-001, and `container-loot.md`, CTL-GEN-004.
 - **Reference:** the game reads each entry alone.
   - The game logs an error for an entry of the cases 1, 3 and 4 of SAVE-CHUNK-001. The entry is
-    lost. The chunk packet has no chunk entry for its block. A later read of the block data gives a
-    block entity with default values, and the next save has it.
+    lost. The chunk packet has no chunk entry for its block. For a block that has a block entity
+    type, a later read of the block data gives a block entity with default values, and the next save
+    has it. For a block that has no block entity type, such as `minecraft:stone`, the world and the
+    next save have no block entity.
   - Such an entry does not remove an earlier valid entry with the same position. Example: a chest
     keeps its stacks when a second entry of its position has an unknown `id`.
   - An entry of the case 5 is a normal entry for the game. When it is the later of two entries, the
