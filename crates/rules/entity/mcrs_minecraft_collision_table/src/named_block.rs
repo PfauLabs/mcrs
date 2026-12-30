@@ -1,10 +1,12 @@
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::BlockMotion;
+use mcrs_minecraft_collision_shape::Floor;
 use mcrs_minecraft_collision_shape::InsideEffect;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct NamedBlock {
     pub(crate) flags: BlockFlags,
+    pub(crate) floor: Floor,
     pub(crate) inside: InsideEffect,
     pub(crate) speed_factor: f32,
     pub(crate) jump_factor: f32,
@@ -15,6 +17,7 @@ impl NamedBlock {
     pub(crate) fn of(path: &str) -> Self {
         let mut named = Self {
             flags: BlockFlags::empty(),
+            floor: Floor::Other,
             inside: InsideEffect::None,
             speed_factor: BlockMotion::DEFAULT.speed_factor,
             jump_factor: BlockMotion::DEFAULT.jump_factor,
@@ -38,7 +41,8 @@ impl NamedBlock {
             "water" => named.flags |= BlockFlags::OWN_SPEED_FACTOR | BlockFlags::LIQUID_BLOCK,
             "lava" => named.flags |= BlockFlags::LIQUID_BLOCK,
             "bubble_column" => named.flags |= BlockFlags::OWN_SPEED_FACTOR,
-            "grass_block" => named.flags |= BlockFlags::GRASS_BLOCK,
+            "grass_block" => named.floor = Floor::Grass,
+            "mycelium" => named.floor = Floor::Mycelium,
             "moving_piston" => named.flags |= BlockFlags::MOVING_PISTON | BlockFlags::COARSE_PISTON,
             "piston" | "sticky_piston" | "piston_head" => named.flags |= BlockFlags::COARSE_PISTON,
             "nether_portal" | "end_portal" | "end_gateway" | "big_dripleaf" | "bamboo"

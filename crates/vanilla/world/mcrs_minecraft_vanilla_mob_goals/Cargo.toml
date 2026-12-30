@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_mob_goals"
-description = "The vanilla goals of passive mobs without Bevy: panic, random stroll, look at a player and look around, the random position searches and the goal names, for any mind"
+description = "The shared idle goals of mobs without Bevy: panic, random stroll, look at a player and look around, the random position searches and the goal names, for any mind"
 version.workspace = true
 edition.workspace = true
 

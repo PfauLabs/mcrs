@@ -1,5 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_collision_shape::Floor;
 use mcrs_minecraft_collision_shape::{
     Aabb, BlockFlags, BlockMotion, CollisionTableBuilder, InsideBoxes, InsideEffect, PathType,
     StateSpec,
@@ -62,6 +63,7 @@ impl Special {
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,
                 path,
+                floor: Floor::Other,
                 fluid_amount: 0,
             })?;
             Some((path, id))

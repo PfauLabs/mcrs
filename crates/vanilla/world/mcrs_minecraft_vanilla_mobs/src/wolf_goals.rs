@@ -35,9 +35,19 @@ use mcrs_minecraft_vanilla_mob_goals::PREY_WAIT;
 use mcrs_minecraft_vanilla_mob_goals::RESET_UNIVERSAL_ANGER;
 use mcrs_minecraft_vanilla_mob_goals::SKELETON_TARGET;
 use mcrs_minecraft_vanilla_mob_goals::SKELETON_WAIT;
+use mcrs_minecraft_vanilla_mob_goals::WalkValue;
 use mcrs_minecraft_vanilla_mob_goals::float_goal;
 use mcrs_minecraft_vanilla_mob_goals::float_tick;
 use mcrs_minecraft_vanilla_mob_goals::should_float;
+
+const IDLE_GOALS: [IdleGoal; 3] = [
+    IdleGoal::Stroll {
+        speed: 1.0,
+        walk: WalkValue::PreferGrass,
+    },
+    IdleGoal::LookAtPlayer { range: 8.0 },
+    IdleGoal::LookAround,
+];
 
 const WOLF_GOALS: [KeyedGoal; 9] = [
     KeyedGoal::new(HURT_BY_TARGET, GoalList::Target, 3, ControlFlags::TARGET),
@@ -56,16 +66,15 @@ const WOLF_GOALS: [KeyedGoal; 9] = [
         ControlFlags::NONE,
     ),
     float_goal(1),
-    IdleGoal::Stroll.keyed(8),
-    IdleGoal::LookAtPlayer.keyed(10),
-    IdleGoal::LookAround.keyed(10),
+    IDLE_GOALS[0].keyed(8),
+    IDLE_GOALS[1].keyed(10),
+    IDLE_GOALS[2].keyed(10),
 ];
 
 const TARGETS: usize = 5;
 const FLOAT: usize = TARGETS;
 const IDLE: usize = FLOAT + 1;
 
-const LOOK_RANGE: f64 = 8.0;
 const TARGET_INTERVAL: u32 = 10;
 const ANGER: AngerDuration = AngerDuration {
     shortest: 400,
@@ -188,7 +197,8 @@ where
     P: PlayerRows + ?Sized,
 {
     fn idle_goal(goal: usize) -> Option<IdleGoal> {
-        goal.checked_sub(IDLE).and_then(IdleGoal::at)
+        goal.checked_sub(IDLE)
+            .and_then(|at| IDLE_GOALS.get(at).copied())
     }
 }
 
@@ -205,7 +215,7 @@ where
         if goal == FLOAT {
             return should_float(turn.view);
         }
-        Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_start(idle, turn, LOOK_RANGE))
+        Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_start(idle, turn))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
@@ -216,8 +226,7 @@ where
         if goal == FLOAT {
             return should_float(turn.view);
         }
-        Self::idle_goal(goal)
-            .is_some_and(|idle| self.goals.idle.can_continue(idle, turn, LOOK_RANGE))
+        Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_continue(idle, turn))
     }
 
     fn start(&mut self, goal: usize) {

@@ -5,8 +5,8 @@ use glam::DVec3;
 use mcrs_voxel::{BlockStateId, StateTable};
 
 use crate::{
-    Aabb, BlockFlags, BlockMotion, BoxRange, CollisionTable, InsideEffect, InsideShape, PathType,
-    Shape, ShapeClass, ShapeId, StateCollision,
+    Aabb, BlockFlags, BlockMotion, BoxRange, CollisionTable, Floor, InsideEffect, InsideShape,
+    PathType, Shape, ShapeClass, ShapeId, StateCollision,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,6 +19,7 @@ pub struct StateSpec<'a> {
     pub motion: BlockMotion,
     pub path: PathType,
     pub fluid_amount: u8,
+    pub floor: Floor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +106,7 @@ impl CollisionTableBuilder {
             motion: spec.motion,
             path: spec.path,
             fluid_amount: spec.fluid_amount,
+            floor: spec.floor,
         });
         BlockStateId::checked(number, self.states.len())
     }

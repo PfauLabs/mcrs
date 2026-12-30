@@ -1,16 +1,27 @@
 mod farm_animal_goals;
 mod farm_animals;
 mod first_setup;
+mod idle_mob_goals;
+mod idle_mobs;
 mod peaceful_despawn;
+mod polar_bear;
 mod wolf;
 mod wolf_goals;
 
+pub use farm_animal_goals::EachPanicCause;
 pub use farm_animal_goals::FarmAnimalGoals;
+pub use farm_animal_goals::PanickingGoals;
 pub use farm_animals::ChickenPlugin;
 pub use farm_animals::CowPlugin;
+pub use farm_animals::MooshroomPlugin;
 pub use farm_animals::PigPlugin;
 pub use farm_animals::SheepPlugin;
 pub use first_setup::insert_first_setup;
+pub use idle_mobs::CaveSpiderPlugin;
+pub use idle_mobs::CreeperPlugin;
+pub use idle_mobs::IronGolemPlugin;
+pub use idle_mobs::SpiderPlugin;
 pub use peaceful_despawn::PeacefulDespawnPlugin;
+pub use polar_bear::PolarBearPlugin;
 pub use wolf::WolfPlugin;
 pub use wolf_goals::WolfGoals;

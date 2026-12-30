@@ -47,31 +47,28 @@ impl GoalWorld for FlatGround {
             return GroundCell {
                 flags: CellFlags::LEGACY_SOLID,
                 malus: -1.0,
-                walk_value: 0.0,
             };
         }
         match at.y {
             ..0 => GroundCell {
                 flags: CellFlags::LEGACY_SOLID.union(CellFlags::STABLE_FLOOR),
                 malus: -1.0,
-                walk_value: 0.0,
             },
             0 if self.pond.is_some_and(|pond| pond.holds(at)) => GroundCell {
                 flags: CellFlags::STABLE_FLOOR
                     .union(CellFlags::NO_COLLISION)
                     .union(CellFlags::WATER),
                 malus: WATER_MALUS,
-                walk_value: 0.0,
             },
             0 => GroundCell {
-                flags: CellFlags::STABLE_FLOOR.union(CellFlags::NO_COLLISION),
+                flags: CellFlags::STABLE_FLOOR
+                    .union(CellFlags::NO_COLLISION)
+                    .union(CellFlags::GRASS_FLOOR),
                 malus: 0.0,
-                walk_value: 10.0,
             },
             _ => GroundCell {
                 flags: CellFlags::NO_COLLISION,
                 malus: 0.0,
-                walk_value: 0.5,
             },
         }
     }

@@ -26,6 +26,7 @@ pub struct StateCollision {
     pub motion: BlockMotion,
     pub path: PathType,
     pub fluid_amount: u8,
+    pub floor: Floor,
 }
 
 const _: () = assert!(size_of::<StateCollision>() == 44);
@@ -39,6 +40,7 @@ impl StateCollision {
         motion: BlockMotion::DEFAULT,
         path: PathType::Open,
         fluid_amount: 0,
+        floor: Floor::Other,
     };
 
     #[must_use]
@@ -62,7 +64,17 @@ impl StateCollision {
     }
 
     pub(crate) fn key(&self) -> StateKey {
-        let class = match self.class {
+        let Self {
+            class,
+            flags,
+            inside,
+            inside_shape,
+            motion,
+            path,
+            fluid_amount,
+            floor,
+        } = *self;
+        let class = match class {
             ShapeClass::Empty => (0, 0),
             ShapeClass::FullCube => (1, 0),
             ShapeClass::OneBox(id) => (2, id.0),
@@ -70,24 +82,25 @@ impl StateCollision {
             ShapeClass::Scaffolding { bottom } => (4, u32::from(bottom)),
             ShapeClass::PowderSnow => (5, 0),
         };
-        let inside_shape = match self.inside_shape {
+        let inside_shape = match inside_shape {
             InsideShape::FullCube => (0, 0, 0),
             InsideShape::Boxes(range) => (1, range.start, range.end),
             InsideShape::Collision => (2, 0, 0),
         };
         StateKey {
             class,
-            flags: self.flags.bits(),
-            inside: self.inside as u8,
+            flags: flags.bits(),
+            inside: inside as u8,
             inside_shape,
             motion: [
-                self.motion.friction.to_bits(),
-                self.motion.speed_factor.to_bits(),
-                self.motion.jump_factor.to_bits(),
-                self.motion.bounce.to_bits(),
+                motion.friction.to_bits(),
+                motion.speed_factor.to_bits(),
+                motion.jump_factor.to_bits(),
+                motion.bounce.to_bits(),
             ],
-            path: self.path,
-            fluid_amount: self.fluid_amount,
+            path,
+            fluid_amount,
+            floor: floor as u8,
         }
     }
 }
@@ -101,6 +114,7 @@ pub(crate) struct StateKey {
     motion: [u32; 4],
     path: PathType,
     fluid_amount: u8,
+    floor: u8,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -182,6 +196,14 @@ impl CollisionTable {
     pub fn powder_snow_deep_inside(&self) -> BoxRange {
         self.powder_snow_deep_inside
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Floor {
+    #[default]
+    Other,
+    Grass,
+    Mycelium,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

@@ -178,16 +178,17 @@ fn a_drown_hit_each_80_ticks_keeps_a_pig_strolling_without_a_panic() {
 }
 
 #[test]
-fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
-    let animals: [(&str, EntityType); 3] = [
+fn summoned_cows_mooshrooms_sheep_and_chickens_get_their_ai_and_stroll() {
+    let animals: [(&str, EntityType); 4] = [
         ("cow", EntityType::Cow),
+        ("mooshroom", EntityType::Mooshroom),
         ("sheep", EntityType::Sheep),
         ("chicken", EntityType::Chicken),
     ];
     let (mut server, operator) = start();
     for (row, (name, _)) in animals.iter().enumerate() {
         for x in [3, 7, 11] {
-            let z = 3 + 5 * row;
+            let z = 2 + 4 * row;
             run(
                 &mut server,
                 operator,
@@ -218,7 +219,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     {
         let expected = match entity_type {
             EntityType::Pig | EntityType::Sheep => Some(1.25),
-            EntityType::Cow => Some(2.0),
+            EntityType::Cow | EntityType::Mooshroom => Some(2.0),
             EntityType::Chicken => Some(1.4),
             _ => None,
         };
@@ -229,7 +230,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
         );
         with_ai += 1;
     }
-    assert_eq!(with_ai, 9, "each animal has an AI");
+    assert_eq!(with_ai, 12, "each animal has an AI");
     let mut crosses_water = Vec::new();
     for (&entity_type, costs) in world
         .query_filtered::<(&EntityType, &MalusTable), With<Mob>>()

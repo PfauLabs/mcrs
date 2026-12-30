@@ -6,6 +6,7 @@ use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::BlockMotion;
 use mcrs_minecraft_collision_shape::CollisionTableBuilder;
+use mcrs_minecraft_collision_shape::Floor;
 use mcrs_minecraft_collision_shape::InsideBoxes;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
@@ -322,6 +323,7 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
                 boxes: &[],
                 context: None,
                 flags,
+                floor: Floor::Other,
                 fluid_amount: 0,
                 inside,
                 inside_shape: InsideBoxes::FullCube,

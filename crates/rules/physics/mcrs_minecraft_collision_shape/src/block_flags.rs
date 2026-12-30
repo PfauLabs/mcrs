@@ -24,7 +24,6 @@ bitflags::bitflags! {
         const SOLID_RENDER = 1 << 20;
         const LEGACY_SOLID = 1 << 21;
         const WATER = 1 << 22;
-        const GRASS_BLOCK = 1 << 23;
         const DOOR = 1 << 24;
         const LIQUID_BLOCK = 1 << 25;
         const FALLING_FLUID = 1 << 26;

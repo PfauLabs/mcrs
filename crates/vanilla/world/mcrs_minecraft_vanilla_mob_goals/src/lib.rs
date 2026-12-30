@@ -31,4 +31,5 @@ pub use panic::panic_record_fresh;
 pub use parts::ANGRY_PLAYER_WAIT;
 pub use parts::PREY_WAIT;
 pub use parts::SKELETON_WAIT;
+pub use random_position::WalkValue;
 pub use stroll::walk_to;

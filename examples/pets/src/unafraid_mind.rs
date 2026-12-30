@@ -5,14 +5,21 @@ use mcrs_minecraft_mob_ai::{
 };
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_resource::TagKey;
-use mcrs_minecraft_vanilla_mob_goals::{IDLE_RULES, IdleGoal, IdleGoals};
+use mcrs_minecraft_vanilla_mob_goals::{IDLE_RULES, IdleGoal, IdleGoals, WalkValue};
 
-const LOOK_BLOCKS: f64 = 6.0;
+const IDLE_GOALS: [IdleGoal; 3] = [
+    IdleGoal::Stroll {
+        speed: 1.0,
+        walk: WalkValue::PreferGrass,
+    },
+    IdleGoal::LookAtPlayer { range: 6.0 },
+    IdleGoal::LookAround,
+];
 
 const GOALS: [KeyedGoal; 3] = [
-    IdleGoal::Stroll.keyed(6),
-    IdleGoal::LookAtPlayer.keyed(7),
-    IdleGoal::LookAround.keyed(8),
+    IDLE_GOALS[0].keyed(6),
+    IDLE_GOALS[1].keyed(7),
+    IDLE_GOALS[2].keyed(8),
 ];
 
 /// A mind with the idle goals of the vanilla mobs and no panic.
@@ -66,28 +73,32 @@ struct UnafraidTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
 
 impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for UnafraidTurn<'_, '_, '_, W, P> {
     fn can_start(&mut self, goal: usize) -> bool {
-        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_start(idle, self.turn, LOOK_BLOCKS))
+        idle_goal(goal).is_some_and(|idle| self.idle.can_start(idle, self.turn))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
-        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_continue(idle, self.turn, LOOK_BLOCKS))
+        idle_goal(goal).is_some_and(|idle| self.idle.can_continue(idle, self.turn))
     }
 
     fn start(&mut self, goal: usize) {
-        if let Some(idle) = IdleGoal::at(goal) {
+        if let Some(idle) = idle_goal(goal) {
             self.idle.start(idle, self.turn, self.intents);
         }
     }
 
     fn stop(&mut self, goal: usize) {
-        if let Some(idle) = IdleGoal::at(goal) {
+        if let Some(idle) = idle_goal(goal) {
             self.idle.stop(idle, self.intents);
         }
     }
 
     fn tick(&mut self, goal: usize) {
-        if let Some(idle) = IdleGoal::at(goal) {
+        if let Some(idle) = idle_goal(goal) {
             self.idle.tick(idle, self.turn, self.intents);
         }
     }
+}
+
+fn idle_goal(goal: usize) -> Option<IdleGoal> {
+    IDLE_GOALS.get(goal).copied()
 }

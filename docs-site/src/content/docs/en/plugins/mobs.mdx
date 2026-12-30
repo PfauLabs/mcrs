@@ -41,6 +41,14 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_debug/src/debug_listeners.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_debug/src/mob_debug_plugin.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/goal_names.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/float.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/farm_animal_goals.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/farm_animals.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/idle_mob_goals.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/idle_mobs.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/polar_bear.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/wolf.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/wolf_goals.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs
   - docs/spec/mob-goals.md
@@ -96,7 +104,7 @@ The flags say what a goal controls: `move`, `look`, `target`, `jump`, or nothing
 
 The panic of a pig has the priority 1 and its stroll has 6. The pet goal above has 3: a hit pig panics, and no stroll starts while the pig follows you.
 
-The farm animals and the wolf stay afloat in water and lava through the goal `FLOAT`. A goal of a mind that must act in each game tick, not each other tick, is built with `KeyedGoal::every_tick`. Each mind implements `MobAi::tick`, which gives these ticks to its goals. A goal of a plugin does not have these ticks. A jump is a request that lasts one tick: a mind sets `Intents::jump`, and a system of your plugin calls `MobControl::jump`. A running goal of a plugin with the flag `jump` drops the jumps of the mind.
+The farm animals, the wolf, the spider, the cave spider, the creeper and the polar bear stay afloat in water and lava through the goal `FLOAT`. A goal of a mind that must act in each game tick, not each other tick, is built with `KeyedGoal::every_tick`. Each mind implements `MobAi::tick`, which gives these ticks to its goals. A goal of a plugin does not have these ticks. A jump is a request that lasts one tick: a mind sets `Intents::jump`, and a system of your plugin calls `MobControl::jump`. A running goal of a plugin with the flag `jump` drops the jumps of the mind.
 
 ## Remove a goal of the mind
 
@@ -121,9 +129,9 @@ The removal acts at the next full evaluation: a goal that runs stops, and it doe
 
 ## Use the idle goals in your mind
 
-The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
+The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind. Each goal holds its own values: `Stroll` and `PlainStroll` have a speed and a walk preference, `LookAtPlayer` has a range, and `LookAround` has none.
 
-<Example file="examples/pets/src/unafraid_mind.rs" from="const GOALS" title="The goals of the mind" />
+<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE_GOALS" to={"IDLE_GOALS[2].keyed(8),\n];"} title="The goals of the mind" />
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="The mind passes each call to IdleGoals" />
 
@@ -294,7 +302,7 @@ The component `PathFlags` of `mcrs_minecraft_pathfind` says which ways the path 
 |---|---|
 | `PASS_DOORS` | Goes through an open door. Without the flag, an open door blocks |
 | `CLOSED_DOORS` | Goes through a closed wooden door, together with `PASS_DOORS`. The mob does not open the door: it walks against it unless your plugin opens it |
-| `WATER_SURFACE` | Stays on the surface of water, not on the bottom. The flag changes the path only: the goal `FLOAT` holds the mob up. The farm animals and the wolf have both |
+| `WATER_SURFACE` | Stays on the surface of water, not on the bottom. The flag changes the path only: the goal `FLOAT` holds the mob up. The farm animals, the wolf, the spider, the cave spider, the creeper and the polar bear have both |
 | `WALK_OVER_FENCES` | Accepts a node on top of a fence. From level ground, the mob also needs a step height of 1.5 or more |
 
 ```rust

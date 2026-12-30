@@ -10,6 +10,7 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::Floor;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_dimension::Dimension;
@@ -30,8 +31,6 @@ use mcrs_minecraft_pathfind::block_path_type;
 use mcrs_minecraft_volume::Volume;
 use mcrs_voxel::BlockPos;
 
-const GRASS_WALK_VALUE: f32 = 10.0;
-const OTHER_WALK_VALUE: f32 = 0.5;
 const SIGHT_RANGE: f64 = 128.0;
 
 pub(crate) struct BlockGoalWorld<'a> {
@@ -84,6 +83,8 @@ impl GoalWorld for BlockGoalWorld<'_> {
                     .is_none(),
                 CellFlags::NO_COLLISION,
             ),
+            (below.floor == Floor::Grass, CellFlags::GRASS_FLOOR),
+            (below.floor == Floor::Mycelium, CellFlags::MYCELIUM_FLOOR),
         ];
         let flags = marks
             .into_iter()
@@ -92,11 +93,6 @@ impl GoalWorld for BlockGoalWorld<'_> {
         GroundCell {
             flags,
             malus: self.malus(at),
-            walk_value: if below.flags.contains(BlockFlags::GRASS_BLOCK) {
-                GRASS_WALK_VALUE
-            } else {
-                OTHER_WALK_VALUE
-            },
         }
     }
 
