@@ -12,6 +12,8 @@ const NAMESPACE_LEN: usize = NAMESPACE.len();
 const REMOVED: char = '!';
 const ATTRIBUTE: &str = "attribute";
 const EFFECTS: &str = "effects";
+const TIMELINE: &str = "minecraft:timeline";
+const TRACKS: &str = "tracks";
 const TYPE: &str = "type";
 const EFFECT_TYPES: [KeyTable; 4] = [
     KeyTable::EnchantmentEntityEffectType,
@@ -114,6 +116,25 @@ pub fn drop_source_only_effects(layouts: Option<LayoutPair>, body: &mut NbtTag) 
             .any(|table| source_only_in(layouts, table, value)),
         ATTRIBUTE => source_only_in(layouts, KeyTable::Attribute, value),
         _ => false,
+    })
+}
+
+pub fn drop_source_only_tracks(
+    layouts: Option<LayoutPair>,
+    registry: &str,
+    body: &mut NbtTag,
+) -> u64 {
+    let NbtTag::Compound(root) = body else {
+        return 0;
+    };
+    if registry != TIMELINE {
+        return 0;
+    }
+    let Some(NbtTag::Compound(tracks)) = child_mut(root, TRACKS) else {
+        return 0;
+    };
+    retain_counted(&mut tracks.child_tags, |(name, _)| {
+        !source_only_in(layouts, KeyTable::EnvironmentAttribute, name)
     })
 }
 

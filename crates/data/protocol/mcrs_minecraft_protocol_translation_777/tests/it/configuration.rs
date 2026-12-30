@@ -90,7 +90,7 @@ fn registry_cases() -> Vec<RegistryCase> {
     cases
 }
 
-fn variant_and_dimension_cases() -> [RegistryCase; 5] {
+fn variant_and_dimension_cases() -> [RegistryCase; 6] {
     let empty = || string("minecraft:intentionally_empty");
     [
         (
@@ -144,6 +144,25 @@ fn variant_and_dimension_cases() -> [RegistryCase; 5] {
                 compound(vec![(
                     "attributes",
                     compound(vec![("minecraft:visual/sky_color", string("#000000"))]),
+                )]),
+            )],
+        ),
+        (
+            registry_data(
+                "minecraft:timeline",
+                compound(vec![(
+                    "tracks",
+                    compound(vec![
+                        ("minecraft:visual/has_sky_occluder", compound(vec![])),
+                        ("minecraft:visual/sky_color", compound(vec![])),
+                    ]),
+                )]),
+            ),
+            vec![(
+                "minecraft:timeline",
+                compound(vec![(
+                    "tracks",
+                    compound(vec![("minecraft:visual/sky_color", compound(vec![]))]),
                 )]),
             )],
         ),
@@ -288,7 +307,7 @@ fn registry_data_takes_the_order_and_the_bodies_of_the_target() {
     }
     assert_eq!(
         session.counters().pruned,
-        2,
+        3,
         "block_sound_set has no form in 26.3, and has_sky_occluder has no key"
     );
 }

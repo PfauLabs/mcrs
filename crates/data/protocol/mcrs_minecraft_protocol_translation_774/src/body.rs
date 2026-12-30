@@ -9,7 +9,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, ValueRule, retain_counted,
+    ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, ValueRule,
+    drop_source_only_tracks, retain_counted,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -124,7 +125,8 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> BodyChanges {
     ) {
         asset_id(row, root);
     }
-    let pruned = attributes(body);
+    let pruned =
+        attributes(body).saturating_add(drop_source_only_tracks(NBT_RULES.layouts, registry, body));
     BodyChanges {
         degraded: saved(body),
         pruned,

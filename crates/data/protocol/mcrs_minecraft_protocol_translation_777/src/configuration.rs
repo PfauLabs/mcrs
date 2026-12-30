@@ -11,7 +11,8 @@ use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Direction, Frame, Records, SessionState, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    AddedTag, Ctx, Handled, Outcome, RegistryEntry, child_mut, retain_counted,
+    AddedTag, Ctx, Handled, Outcome, RegistryEntry, child_mut, drop_source_only_tracks,
+    retain_counted,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 use mcrs_minecraft_resource::rl;
@@ -162,6 +163,11 @@ pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), T
 fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
     c.session
         .count_pruned(drop_source_only_attributes(entry.tag));
+    c.session.count_pruned(drop_source_only_tracks(
+        NBT_RULES.layouts,
+        entry.registry,
+        entry.tag,
+    ));
     c.session
         .count_degraded(NBT_RULES.body(Direction::Down, entry.tag));
     if let Some(form) = SOUND_FORMS
