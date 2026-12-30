@@ -16,6 +16,7 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
+use mcrs_minecraft_engine_entity_motion::remove_transform_and_motion;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -289,6 +290,38 @@ fn an_entity_without_an_appearance_waits_unseen_and_spawns_with_it() {
         look: SpawnLook::Mob(MobLooks::default()),
     });
     assert_eq!(tick(&mut app), ["spawn", "move"]);
+}
+
+#[test]
+fn an_entity_with_an_appearance_spawns_each_time_that_it_gets_its_motion() {
+    let mut app = app(|blocks| blocks.stone);
+    let block = app
+        .world_mut()
+        .spawn(Appearance {
+            look: SpawnLook::Mob(MobLooks::default()),
+        })
+        .id();
+    assert!(tick(&mut app).is_empty(), "no event without motion");
+    assert!(app.world().get::<MotionId>(block).is_none(), "no id");
+
+    let mut ids = Vec::new();
+    for expected in [&["spawn", "move"][..], &["despawn", "spawn", "move"]] {
+        let world = app.world_mut();
+        remove_transform_and_motion(world.commands().entity(block));
+        spawn_server_entity(
+            world.commands().entity(block),
+            EntityUuid::from_u128(7),
+            EntityType::FallingBlock,
+            BodyStart::new(BodyState {
+                position: DVec3::new(0.5, 3.0, 0.5),
+                ..BodyState::default()
+            }),
+        );
+        world.flush();
+        assert_eq!(tick(&mut app), expected);
+        ids.push(*app.world().get::<MotionId>(block).unwrap());
+    }
+    assert_ne!(ids[0], ids[1], "a new motion takes a new id");
 }
 
 #[test]

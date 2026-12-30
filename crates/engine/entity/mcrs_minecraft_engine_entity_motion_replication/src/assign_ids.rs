@@ -1,14 +1,14 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
-use bevy_ecs::query::{With, Without};
+use bevy_ecs::query::{Has, With, Without};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
-use mcrs_minecraft_engine_entity_motion::Kinematics;
+use mcrs_minecraft_engine_entity_motion::{Contacts, Kinematics};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_motion_state::{BodyState, Rotation};
 use mcrs_minecraft_replication::ReportedEntry;
@@ -35,15 +35,18 @@ pub(crate) struct Release {
 }
 
 pub(crate) fn assign_id(
-    add: On<Add<Appearance>>,
-    numbered: Query<(), With<MotionId>>,
+    add: On<Add<(Appearance, Contacts)>>,
+    shown: Query<Has<MotionId>, (With<Appearance>, With<Contacts>, Without<Mob>)>,
     mut ids: ResMut<EntityIdCounter>,
     network_ids: Res<NetworkIds>,
     mut newcomers: ResMut<Newcomers>,
     mut commands: Commands,
 ) {
     let entity = add.event().entity;
-    if !numbered.contains(entity) {
+    let Ok(numbered) = shown.get(entity) else {
+        return;
+    };
+    if !numbered {
         let id = ids.allocate(|id| network_ids.is_live(id));
         commands.entity(entity).try_insert(MotionId(id));
     }
