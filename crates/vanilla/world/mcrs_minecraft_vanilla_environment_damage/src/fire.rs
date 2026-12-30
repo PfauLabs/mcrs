@@ -220,6 +220,7 @@ pub(crate) struct Burner {
     transform: &'static Transform,
     fluid: &'static FluidContact,
     mode: &'static PlayerGameMode,
+    fire_immune: &'static FireImmune,
     health: Option<&'static Health>,
     attributes: Option<&'static Attributes>,
     shown: Option<&'static OnFire>,
@@ -236,7 +237,7 @@ impl BurnerItem<'_, '_> {
             },
             flammability: Flammability {
                 is_player: true,
-                fire_immune: false,
+                fire_immune: self.fire_immune.0,
                 invulnerable: Abilities::new(self.mode.0).invulnerable,
                 burning_time: burning_time(self.attributes),
             },
