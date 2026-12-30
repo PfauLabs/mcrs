@@ -193,8 +193,14 @@ fn new_deleted_folder(deleted: &Path) -> Result<PathBuf, SaveError> {
                 last = last.max(number);
             }
         }
-        let folder = deleted.join(last.saturating_add(1).to_string());
-        fs::create_dir(&folder)?;
+        let folder = loop {
+            last = last.saturating_add(1);
+            let folder = deleted.join(last.to_string());
+            match fs::create_dir(&folder) {
+                Err(error) if error.kind() == ErrorKind::AlreadyExists && last < u64::MAX => {}
+                made => break made.map(|()| folder)?,
+            }
+        };
         force_directory(deleted)?;
         Ok(folder)
     };
@@ -212,5 +218,38 @@ fn io_error(path: &Path, source: io::Error) -> SaveError {
     SaveError::Io {
         path: path.to_owned(),
         source,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use std::sync::Barrier;
+
+    #[test]
+    fn two_deletes_at_the_same_time_choose_different_folders() {
+        const DELETES: usize = 200;
+        let deleted = std::env::temp_dir()
+            .join(format!("mcrs-parallel-deletes-{}", std::process::id()))
+            .join("deleted");
+        let start = Barrier::new(2);
+        let delete = || {
+            (0..DELETES)
+                .map(|_| {
+                    start.wait();
+                    new_deleted_folder(&deleted).map_err(|error| error.to_string())
+                })
+                .collect::<Vec<_>>()
+        };
+        let made: Vec<_> = std::thread::scope(|scope| {
+            [scope.spawn(delete), scope.spawn(delete)]
+                .into_iter()
+                .flat_map(|made| made.join().expect("a delete thread"))
+                .collect()
+        });
+        fs::remove_dir_all(deleted.parent().expect("the world folder")).expect("a world folder");
+        let made: Result<BTreeSet<PathBuf>, String> = made.into_iter().collect();
+        assert_eq!(made.map(|made| made.len()), Ok(2 * DELETES));
     }
 }
