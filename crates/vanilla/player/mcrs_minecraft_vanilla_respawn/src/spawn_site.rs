@@ -5,17 +5,17 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionLabel, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimension::{
+    Dimension, DimensionLabel, DimensionTypeConfig, GameRules, RunningDimension, RunningDimensions,
+};
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SolidHeightmap, SurfaceHeightmap};
-use mcrs_minecraft_motion_state::{Rotation, Transform};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::spawn_blocks::{SpawnBlocks, SpawnColumnHeights, lower_face_centre};
@@ -84,8 +84,7 @@ pub(crate) struct SpawnSite<'w, 's> {
 
 impl SpawnSite<'_, '_> {
     pub(crate) fn world_spawn(&self) -> Option<Respawn> {
-        let saved = self.saved.as_deref();
-        let target = self.respawn_dimension(saved)?;
+        let target = self.respawn_dimension()?;
         let placed = self.is_own(target).then(|| self.placement()).flatten();
         let (translation, search) = match placed {
             Some(translation) => (translation, SpawnSearch::Done),
@@ -95,15 +94,18 @@ impl SpawnSite<'_, '_> {
             dimension: target.label,
             transform: Transform {
                 translation,
-                rotation: spawn_rotation(saved),
+                rotation: self
+                    .saved
+                    .as_deref()
+                    .map(SavedSpawn::rotation)
+                    .unwrap_or_default(),
             },
             search,
         })
     }
 
     pub(crate) fn arrived_spawn(&self) -> ArrivedSpawn {
-        let saved = self.saved.as_deref();
-        let Some(target) = self.respawn_dimension(saved) else {
+        let Some(target) = self.respawn_dimension() else {
             return ArrivedSpawn::Elsewhere;
         };
         if !self.is_own(target) {
@@ -113,7 +115,11 @@ impl SpawnSite<'_, '_> {
             .map_or(ArrivedSpawn::Waiting, |translation| {
                 ArrivedSpawn::At(Transform {
                     translation,
-                    rotation: spawn_rotation(saved),
+                    rotation: self
+                        .saved
+                        .as_deref()
+                        .map(SavedSpawn::rotation)
+                        .unwrap_or_default(),
                 })
             })
     }
@@ -130,12 +136,14 @@ impl SpawnSite<'_, '_> {
     }
 
     pub(crate) fn spawn_hold(&self) -> Option<HotTicket> {
-        let target = self.respawn_dimension(self.saved.as_deref())?;
+        let target = self.respawn_dimension()?;
         self.is_own(target).then(|| self.join_hold())
     }
 
     fn spawn_centre(&self) -> DVec3 {
-        lower_face_centre(spawn_block(self.saved.as_deref()))
+        self.saved
+            .as_deref()
+            .map_or(DVec3::new(0.5, 0.0, 0.5), SavedSpawn::bottom_centre)
     }
 
     fn join_columns(&self) -> SpawnColumns {
@@ -183,13 +191,8 @@ impl SpawnSite<'_, '_> {
         })
     }
 
-    fn respawn_dimension(&self, saved: Option<&SavedSpawn>) -> Option<&RunningDimension> {
-        let running = self.running.as_deref()?;
-        let wanted = running.iter().find(|found| match saved {
-            Some(saved) => found.key == saved.0.dimension,
-            None => found.key == OVERWORLD,
-        });
-        wanted.or_else(|| running.iter().find(|found| found.key == OVERWORLD))
+    fn respawn_dimension(&self) -> Option<&RunningDimension> {
+        self.running.as_deref()?.world_spawn()
     }
 
     fn default_mode(&self) -> GameMode {
@@ -215,13 +218,7 @@ impl SpawnSite<'_, '_> {
             min_y: config.min_y,
             max_y: config.max_y(),
         };
-        let height_fix = || {
-            if self.spawns_over_void(index, spawn, config.min_y) {
-                None
-            } else {
-                blocks.height_fix(spawn)
-            }
-        };
+        let height_fix = || blocks.height_fix(spawn);
         if self.default_mode() == GameMode::Adventure {
             return height_fix().unwrap_or(centre);
         }
@@ -234,15 +231,6 @@ impl SpawnSite<'_, '_> {
             })
             .or_else(height_fix)
             .unwrap_or(centre)
-    }
-
-    fn spawns_over_void(&self, index: &ColumnIndex, spawn: BlockPos, min_y: i32) -> bool {
-        self.store
-            .as_deref()
-            .is_some_and(|store| !store.generates())
-            && self
-                .heights(index, spawn.x, spawn.z)
-                .is_some_and(|heights| heights.surface < min_y)
     }
 
     fn search_radius(&self) -> u32 {
@@ -268,12 +256,6 @@ fn spawn_block(saved: Option<&SavedSpawn>) -> BlockPos {
     saved.map_or(BlockPos::new(0, 0, 0), |saved| {
         let [x, y, z] = saved.0.pos;
         BlockPos::new(x, y, z)
-    })
-}
-
-fn spawn_rotation(saved: Option<&SavedSpawn>) -> Rotation {
-    saved.map_or(Rotation::new(0.0, 0.0), |saved| {
-        Rotation::new(saved.0.yaw, saved.0.pitch)
     })
 }
 

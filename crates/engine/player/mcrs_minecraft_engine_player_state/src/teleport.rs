@@ -79,6 +79,14 @@ pub struct Arrival {
     look_at: Option<ClientboundPlayerLookAt>,
     pub(crate) level_load: LevelLoad,
     kept: KeptPlayerData,
+    spot: ArrivalSpot,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ArrivalSpot {
+    #[default]
+    Exact,
+    WorldSpawn,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -101,6 +109,23 @@ impl Arrival {
             kept: KeptPlayerData::new()
                 .with_attribute_modifiers(true)
                 .with_entity_data(true),
+            spot: ArrivalSpot::Exact,
+        }
+    }
+
+    pub fn at_world_spawn(transform: Transform) -> Self {
+        Self {
+            spot: ArrivalSpot::WorldSpawn,
+            ..Self::absolute(transform)
+        }
+    }
+
+    #[must_use]
+    pub fn sent_to_world_spawn(self, transform: Transform) -> Self {
+        Self {
+            level_load: self.level_load,
+            kept: self.kept,
+            ..Self::at_world_spawn(transform)
         }
     }
 
@@ -144,6 +169,11 @@ impl Arrival {
     #[must_use]
     pub const fn kept(&self) -> KeptPlayerData {
         self.kept
+    }
+
+    #[must_use]
+    pub const fn spot(&self) -> ArrivalSpot {
+        self.spot
     }
 
     #[must_use]

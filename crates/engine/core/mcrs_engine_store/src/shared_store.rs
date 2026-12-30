@@ -10,8 +10,18 @@ use crate::store_stage::{StageOutput, StoreStage};
 pub struct SharedStore<D: DiskStore> {
     link: Link<StoreStage<D>>,
     ready: VecDeque<StoreOutput<D::Key, D::Chunk>>,
-    flushes_owed: usize,
-    last_flush_ok: bool,
+    requested: FlushTicket,
+    ended: FlushTicket,
+    written: FlushTicket,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct FlushTicket(u64);
+
+impl FlushTicket {
+    fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
 }
 
 impl<D: DiskStore> SharedStore<D> {
@@ -19,12 +29,16 @@ impl<D: DiskStore> SharedStore<D> {
         Self {
             link: Link::new(StoreStage::new(backing), host),
             ready: VecDeque::new(),
-            flushes_owed: 0,
-            last_flush_ok: true,
+            requested: FlushTicket::default(),
+            ended: FlushTicket::default(),
+            written: FlushTicket::default(),
         }
     }
 
     pub fn send(&mut self, input: StoreInput<D::Key, D::Chunk>) {
+        if matches!(input, StoreInput::Flush) {
+            self.requested = self.requested.next();
+        }
         self.link.send(input);
     }
 
@@ -37,8 +51,10 @@ impl<D: DiskStore> SharedStore<D> {
         for output in self.link.outputs() {
             match output {
                 StageOutput::Flushed { ok } => {
-                    self.flushes_owed = self.flushes_owed.saturating_sub(1);
-                    self.last_flush_ok = ok;
+                    self.ended = self.ended.next();
+                    if ok {
+                        self.written = self.ended;
+                    }
                 }
                 StageOutput::Answer(output) => self.ready.push_back(output),
             }
@@ -49,15 +65,18 @@ impl<D: DiskStore> SharedStore<D> {
         self.link.answered().await;
     }
 
-    pub fn request_flush(&mut self) {
-        self.flushes_owed += 1;
-        self.link.send(StoreInput::Flush);
+    pub fn request_flush(&mut self) -> FlushTicket {
+        self.send(StoreInput::Flush);
+        self.requested
     }
 
-    pub async fn flushed(&mut self) -> bool {
-        self.link.answered().await;
+    pub async fn flushed(&mut self, flush: FlushTicket) -> bool {
         self.collect();
-        self.flushes_owed == 0 && self.last_flush_ok
+        if self.ended < flush {
+            self.link.answered().await;
+            self.collect();
+        }
+        self.written >= flush
     }
 }
 
@@ -66,10 +85,13 @@ mod tests {
     use super::*;
     use crate::disk_store::{BatchRecord, DecodeEnd, DiskRead, EncodeEnd, Encoding, Reading};
     use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
+    use bevy_tasks::block_on;
     use mcrs_engine_link::Placement;
     use std::convert::Infallible;
 
-    struct Broken;
+    struct Broken {
+        failures: usize,
+    }
     impl DiskStore for Broken {
         type Key = u32;
         type Chunk = &'static str;
@@ -104,7 +126,13 @@ mod tests {
             &mut self,
             _: impl IntoIterator<Item = BatchRecord<'a, u32, &'static str>, IntoIter: Clone>,
         ) -> Result<(), Self::Error> {
-            Err(std::io::Error::other("full"))
+            match self.failures.checked_sub(1) {
+                Some(left) => {
+                    self.failures = left;
+                    Err(std::io::Error::other("full"))
+                }
+                None => Ok(()),
+            }
         }
     }
 
@@ -123,7 +151,7 @@ mod tests {
             });
             store.send(StoreInput::Get { key: 2 });
             store.send(StoreInput::Get { key: 1 });
-            bevy_tasks::block_on(store.answered());
+            block_on(store.answered());
 
             let answers: Vec<StoreOutput<u32, &'static str>> = store.answers().collect();
             assert_eq!(
@@ -145,7 +173,7 @@ mod tests {
     fn a_flush_reports_failure_and_keeps_the_answers() {
         for placement in [Placement::Inline, Placement::Thread] {
             let mut store: SharedStore<Broken> =
-                SharedStore::new(Backing::ReadWrite(Broken), placement);
+                SharedStore::new(Backing::ReadWrite(Broken { failures: 1 }), placement);
             store.send(StoreInput::Put {
                 key: 1,
                 chunk: VersionedChunk {
@@ -154,8 +182,8 @@ mod tests {
                 },
             });
             store.send(StoreInput::Get { key: 2 });
-            store.request_flush();
-            assert!(!bevy_tasks::block_on(store.flushed()), "{placement:?}");
+            let flush = store.request_flush();
+            assert!(!block_on(store.flushed(flush)), "{placement:?}");
             let answers: Vec<_> = store.answers().collect();
             assert_eq!(answers, [StoreOutput::Missing { key: 2 }], "{placement:?}");
         }
@@ -164,7 +192,30 @@ mod tests {
     #[test]
     fn a_flush_of_a_store_with_no_disk_succeeds() {
         let mut store: SharedStore<Broken> = SharedStore::new(Backing::None, Placement::Inline);
-        store.request_flush();
-        assert!(bevy_tasks::block_on(store.flushed()));
+        let flush = store.request_flush();
+        assert!(block_on(store.flushed(flush)));
+    }
+
+    #[test]
+    fn each_flush_has_its_own_end_and_a_later_good_one_covers_a_failed_one() {
+        for placement in [Placement::Inline, Placement::Thread] {
+            let mut store: SharedStore<Broken> =
+                SharedStore::new(Backing::ReadWrite(Broken { failures: 1 }), placement);
+            store.send(StoreInput::Put {
+                key: 1,
+                chunk: VersionedChunk {
+                    version: ChunkVersion(1),
+                    chunk: "x",
+                },
+            });
+            let failed = store.request_flush();
+            assert!(!block_on(store.flushed(failed)), "{placement:?}");
+
+            let good = store.request_flush();
+            let last = store.request_flush();
+            assert!(failed < good && good < last, "{placement:?}");
+            let ends = [last, good, failed].map(|flush| block_on(store.flushed(flush)));
+            assert_eq!(ends, [true; 3], "{placement:?}");
+        }
     }
 }

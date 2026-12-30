@@ -5,7 +5,7 @@ use mcrs_minecraft_block_support::SupportAndConnections;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::{BlockDropRules, BlockRules};
-use mcrs_minecraft_engine_cells::{DimSubAppHandle, drain_dim_spawn_queue};
+use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_server::VanillaFallingBlockPlugin;
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
@@ -87,7 +87,12 @@ fn a_dimension_opened_before_finish_is_refused() {
     let mut app = placing_app_with(test_item_table());
 
     host_app::enqueue_spawn(&mut app, "minecraft:overworld", "minecraft:overworld");
-    drain_dim_spawn_queue(&mut app);
+    host_app::carry_out_orders_until(&mut app, host_app::orders_are_answered);
+    assert_eq!(
+        app.should_exit(),
+        None,
+        "a refused dimension is no refused start"
+    );
 
     let mut opened = app.world_mut().query::<&DimSubAppHandle>();
     assert_eq!(opened.iter(app.world()).count(), 0);

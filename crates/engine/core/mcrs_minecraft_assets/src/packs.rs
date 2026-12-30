@@ -6,7 +6,6 @@ use bevy_asset::io::{
     AssetReader, AssetReaderError, AssetSource, AssetSourceBuilder, AssetSourceId,
     ErasedAssetReader, PathStream, Reader, VecReader,
 };
-use bevy_ecs::resource::Resource;
 use bevy_tasks::futures_lite::StreamExt;
 use mcrs_minecraft_datapack::{PACKS_ROOT, PackStorage, VANILLA_ROOT, below_vanilla_root};
 use std::path::Path;
@@ -45,7 +44,7 @@ async fn is_local_pack(reader: &dyn ErasedAssetReader, pack: &Path) -> bool {
         && !is_directory(reader, &pack.join("data")).await
 }
 
-#[derive(Resource, Clone, Debug)]
+#[derive(Clone, Debug)]
 pub struct PackRoots {
     pub assets: String,
     pub vanilla: PackStorage,
@@ -168,7 +167,7 @@ impl PackLayers {
 
 pub type BuiltinAsset = fn(&str) -> Option<Vec<u8>>;
 
-#[derive(Resource, Clone, Debug)]
+#[derive(Clone, Debug)]
 pub struct PackLayering {
     pub local_packs: Vec<String>,
     pub builtin: BuiltinAsset,
@@ -196,18 +195,13 @@ pub fn layered_file_source(roots: &PackRoots, layering: &PackLayering) -> AssetS
 
 pub const PACK_FILES: &str = "pack_files";
 
-pub fn register_pack_sources(app: &mut App, roots: &PackRoots, layering: PackLayering) {
-    app.register_asset_source(
-        AssetSourceId::Default,
-        layered_file_source(roots, &layering),
-    );
+pub fn register_pack_sources(app: &mut App, roots: &PackRoots, layering: &PackLayering) {
+    app.register_asset_source(AssetSourceId::Default, layered_file_source(roots, layering));
     app.register_asset_source(
         PACK_FILES,
         AssetSourceBuilder::platform_default(&roots.assets, None)
             .with_reader(pack_files_reader(roots)),
     );
-    app.insert_resource(roots.clone());
-    app.insert_resource(layering);
 }
 
 impl AssetReader for PackLayers {

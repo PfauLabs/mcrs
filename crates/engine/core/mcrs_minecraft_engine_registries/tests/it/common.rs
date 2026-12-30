@@ -31,7 +31,7 @@ fn register_packs(app: &mut App) {
         .get_resource_or_init::<RegistryAdditions>()
         .local_packs
         .extend(layering.local_packs.iter().cloned());
-    mcrs_minecraft_assets::packs::register_pack_sources(app, &pack_roots(), layering);
+    mcrs_minecraft_assets::packs::register_pack_sources(app, &pack_roots(), &layering);
 }
 
 pub fn run_to_playing() -> App {

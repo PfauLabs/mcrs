@@ -94,6 +94,7 @@ pub fn add_persistence(app: &mut App) {
         key: THE_NETHER.to_buf(),
         dimension_type: Id::checked(0, 1).expect("an id"),
         has_weather: false,
+        holds_world_spawn: false,
     });
     app.insert_resource(running);
     app.world_mut().spawn((Dimension, OVERWORLD.to_buf()));

@@ -79,8 +79,12 @@ impl Plugin for PlayerFlowPlugin {
         app.add_systems(
             FixedPreUpdate,
             (
-                receive_transfers.run_if(on_message::<PlayerTransfer>),
-                enter_levels.run_if(on_message::<EnterLevel>),
+                receive_transfers
+                    .run_if(on_message::<PlayerTransfer>)
+                    .in_set(InboundPlayerSpawnSet),
+                enter_levels
+                    .run_if(on_message::<EnterLevel>)
+                    .in_set(EnterLevelSet),
             )
                 .chain()
                 .in_set(DimInboxDrain::After),

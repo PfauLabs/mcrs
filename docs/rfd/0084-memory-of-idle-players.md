@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: discussion
 - Labels: engine, network, server, performance
+- Superseded in part by: RFD 89 (the plugin `DimensionAssetsPlugin`)
 
 This RFD states what an idle player and an unused part of the server can hold in memory. Read it
 before you add a component to a player, a buffer to a connection or a part to the server.
@@ -193,6 +194,10 @@ part.
 | `DimensionAssetsPlugin` | `mcrs_minecraft_engine_server` | the asset server of each dimension |
 | `LightingPlugin` | `mcrs_minecraft_vanilla_light` | the light engine and the copy of the light that the clients hold |
 
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `DimensionAssetsPlugin`
+is deleted. No system of a dimension read an asset, and each dimension paid for the asset server.
+`DimensionBuilders::share` gives a resource of the host to each dimension.
+
 These rules apply:
 
 - The plugin of a feature that moves entities adds `MotionPassPlugin`. No host adds it.
@@ -321,7 +326,8 @@ changed after the light was stored. A specification must first say when stored l
 - **Inert block tables when no plugin selects the rules.** A server that leaves the block plugins
   out then still pays for the simulation. It also hides a missing plugin.
 - **The same component registered by each reader.** The component then has no owner.
-- **No asset server in a dimension.** No part of the server reads an asset there. A dimension
+- **No asset server in a dimension.** **Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): this option is
+  now the design. The text below records the earlier reason. No part of the server reads an asset there. A dimension
   plugin of a user can read one, so the default group keeps it.
 
 ## What reopens this decision
