@@ -53,11 +53,12 @@ impl AimTargets<'_, '_> {
         player: Entity,
         transform: &PhysicsTransform,
         motion: Option<&LocalMotion>,
+        attributes: Option<&Attributes>,
         reach: Reach,
         blocks: &BlockDefinitions,
         store: &ColumnStore,
     ) -> Option<Target> {
-        let eye = local_dimensions(motion).eye(transform.translation);
+        let eye = local_dimensions(motion, attributes).eye(transform.translation);
         let rotation = transform.rotation;
         let direction = look_direction(rotation.yaw(), rotation.pitch())
             .as_dvec3()
@@ -134,9 +135,9 @@ pub(crate) fn aim_frame(
         .map(Attributes::instances)
         .and_then(Reach::from_instances);
     let target = match (reach, blocks, store) {
-        (Some(reach), Some(blocks), Some(store)) => {
-            targets.pick(entity, transform, motion, reach, &blocks.0, &store)
-        }
+        (Some(reach), Some(blocks), Some(store)) => targets.pick(
+            entity, transform, motion, attributes, reach, &blocks.0, &store,
+        ),
         _ => None,
     };
     frame.set_if_neq(FrameTarget(target));

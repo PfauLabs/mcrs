@@ -2,10 +2,12 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 
 use mcrs_minecraft_engine_slots::Selected;
-use mcrs_minecraft_motion_state::{Rotation, Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_entity_visual::Motion;
+use mcrs_minecraft_motion_state::{
+    FallDistance, Rotation, Transform as PhysicsTransform, Velocity,
+};
 
 use crate::local_player::{LastSentMovement, Sprint};
-use crate::previous_position::PreviousPosition;
 use mcrs_minecraft_client_session::LocalPlayer;
 
 pub fn player_at(position: DVec3, yaw: f32, pitch: f32) -> impl Bundle {
@@ -14,7 +16,8 @@ pub fn player_at(position: DVec3, yaw: f32, pitch: f32) -> impl Bundle {
     (
         LocalPlayer,
         physics,
-        PreviousPosition(position),
+        Motion::new(physics, DVec3::ZERO),
+        FallDistance::default(),
         Velocity(DVec3::ZERO),
         Sprint::default(),
         LastSentMovement::default(),

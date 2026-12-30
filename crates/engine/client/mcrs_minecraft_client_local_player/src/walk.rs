@@ -1,15 +1,25 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::{AttributeModifier, HomeSlot, Modifier, fold};
 use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_collision_query::{NoEntities, Scratch, View};
 use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_entity::SPRINT_MODIFIER;
+use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_value::{FallFlying, SleepingPosition, SpinAttacking};
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::{OrientationState, Transform as PhysicsTransform, Velocity};
-use mcrs_minecraft_player_motion_state::MoveRules;
+use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::{
+    FallDistance, MotionAttributes, OnGround, OrientationState, Transform as PhysicsTransform,
+    Velocity,
+};
+use mcrs_minecraft_player_motion_state::{
+    MoveRules, PlayerState, SneakingSpeed, SprintSpeed, WalkingSpeed,
+};
 use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -39,7 +49,10 @@ pub(crate) fn walk(
             &mut LocalMotion,
             &mut PhysicsTransform,
             &mut Velocity,
+            &mut OnGround,
+            &mut FallDistance,
             &mut Sprint,
+            Option<(&Attributes, &Abilities, &AbilitySpeeds)>,
             Option<&PlayerGameMode>,
             Option<&FallFlying>,
             Option<&SleepingPosition>,
@@ -55,7 +68,10 @@ pub(crate) fn walk(
         mut motion,
         mut transform,
         mut velocity,
+        mut on_ground,
+        mut fall_distance,
         mut sprint,
+        inputs,
         game_mode,
         fall_flying,
         sleeping,
@@ -78,7 +94,10 @@ pub(crate) fn walk(
         push: DVec3::ZERO,
         rules: rules.copied().unwrap_or_default(),
     };
-    let start = motion.0;
+    let mut start = motion.state(transform.translation, *velocity, *on_ground, *fall_distance);
+    if let Some((attributes, abilities, speeds)) = inputs {
+        set_motion_inputs(&mut start, attributes, *sprint, abilities, speeds);
+    }
     let mut next = start;
     let WalkBuffers { scratch, actions } = &mut *buffers;
     let ticked = tick_player(
@@ -101,16 +120,66 @@ pub(crate) fn walk(
             }
         }
     }
-    motion.set_if_neq(LocalMotion(next));
+    motion.set_if_neq(LocalMotion::of(&next));
     if transform.translation != next.body.position {
         transform.translation = next.body.position;
     }
-    if velocity.0 != next.body.velocity {
-        velocity.0 = next.body.velocity;
-    }
+    velocity.set_if_neq(Velocity(next.body.velocity));
+    on_ground.set_if_neq(OnGround(next.body.flags.on_ground));
+    fall_distance.set_if_neq(FallDistance(next.body.fall_distance));
     sprint.set_if_neq(Sprint {
         active: next.sprint0,
     });
+}
+
+pub fn set_motion_inputs(
+    state: &mut PlayerState,
+    attributes: &Attributes,
+    sprint: Sprint,
+    abilities: &Abilities,
+    ability_speeds: &AbilitySpeeds,
+) {
+    let instances = attributes.instances();
+    state.attributes = MotionAttributes::of(instances);
+    if let (Some(current), Some(other)) = (
+        instances.value(Attribute::MovementSpeed),
+        movement_speed_with(instances, (!sprint.active).then_some(SPRINT_MODIFIER)),
+    ) {
+        let [walking, sprinting] = if sprint.active {
+            [other, current]
+        } else {
+            [current, other]
+        };
+        state.walking_speed = WalkingSpeed(walking);
+        state.sprint_speed = SprintSpeed(sprinting);
+    }
+    if let Some(sneaking) = instances.value(Attribute::SneakingSpeed) {
+        state.sneaking_speed = SneakingSpeed(sneaking);
+    }
+    state.may_fly = abilities.may_fly;
+    state.flight_speed = ability_speeds.flying;
+}
+
+fn movement_speed_with(
+    instances: &AttributeInstances,
+    sprint_modifier: Option<AttributeModifier<'static>>,
+) -> Option<f64> {
+    let attribute = Attribute::MovementSpeed;
+    let base = instances.base(attribute)?;
+    let modifiers: &[InstanceModifier] = instances
+        .set()
+        .instance(attribute)
+        .map_or(&[], Instance::modifiers);
+    let kept = modifiers
+        .iter()
+        .filter(|kept| kept.id() != SPRINT_MODIFIER.id)
+        .map(|kept| Modifier {
+            operation: kept.operation(),
+            amount: kept.amount(),
+            slot: HomeSlot::from(kept.id()),
+        });
+    let value = fold(base, kept.chain(sprint_modifier.map(Modifier::from)));
+    Some(attribute.definition().range.clamp(value))
 }
 
 fn held(input: MovementInput, health: Option<&Health>) -> MovementInput {

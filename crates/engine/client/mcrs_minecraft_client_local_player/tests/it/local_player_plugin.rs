@@ -3,15 +3,16 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::AttributeModifier;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
+use mcrs_minecraft_client_local_player::set_motion_inputs;
+use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad, Sprint};
 use mcrs_minecraft_client_session_fixtures::{
     FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info,
 };
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
-use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_motion_state::MotionAttributes;
+use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode};
+use mcrs_minecraft_motion_state::{FallDistance, MotionAttributes, OnGround, Velocity};
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -103,7 +104,20 @@ fn after_two_ticks(
     }
     session.app.world_mut().run_schedule(Update);
     session.ticks(input, 1);
-    Some(session.component::<LocalMotion>()?.0)
+    let mut state = session.component::<LocalMotion>()?.state(
+        DVec3::ZERO,
+        Velocity::default(),
+        OnGround::default(),
+        FallDistance::default(),
+    );
+    set_motion_inputs(
+        &mut state,
+        session.component::<Attributes>()?,
+        *session.component::<Sprint>()?,
+        session.component::<Abilities>()?,
+        session.component::<AbilitySpeeds>()?,
+    );
+    Some(state)
 }
 
 struct Case {

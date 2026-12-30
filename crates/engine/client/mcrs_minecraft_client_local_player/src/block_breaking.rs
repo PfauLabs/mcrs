@@ -16,8 +16,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
-use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_motion_state::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -205,11 +204,11 @@ fn broken_state(blocks: &BlockDefinitions, old: BlockStateId) -> BlockStateId {
     }
 }
 
-fn knock_back_attacker(attacker: &mut PlayerState, attack_knockback: f32) {
-    let sprint = if attacker.sprint0 { 0.5 } else { 0.0 };
+fn knock_back_attacker(velocity: &mut DVec3, sprinting: &mut bool, attack_knockback: f32) {
+    let sprint = if *sprinting { 0.5 } else { 0.0 };
     if attack_knockback / 2.0 + sprint > 0.0 {
-        attacker.body.velocity *= DVec3::new(0.6, 1.0, 0.6);
-        attacker.sprint0 = false;
+        *velocity *= DVec3::new(0.6, 1.0, 0.6);
+        *sprinting = false;
     }
 }
 
@@ -223,7 +222,7 @@ fn is_operator_block(blocks: &BlockDefinitions, state: BlockStateId) -> bool {
 
 struct ClientWorld<'a, 'w, 's> {
     targets: &'a Query<'w, 's, Targets, Pickable>,
-    attacker: Option<Mut<'a, LocalMotion>>,
+    attacker: Option<(Mut<'a, LocalMotion>, Mut<'a, Velocity>)>,
     attack_knockback: f32,
     counter: Option<Mut<'a, AttackCounter>>,
     tick: Option<&'a GuiTick>,
@@ -292,9 +291,13 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                 });
                 self.reset_counter();
                 if kind == EntityType::Player
-                    && let Some(attacker) = self.attacker.as_mut()
+                    && let Some((motion, velocity)) = self.attacker.as_mut()
                 {
-                    knock_back_attacker(&mut attacker.0, self.attack_knockback);
+                    knock_back_attacker(
+                        &mut velocity.0,
+                        &mut motion.sprint0,
+                        self.attack_knockback,
+                    );
                 }
             }
             Outgoing::Spectate(entity) => {
@@ -333,7 +336,7 @@ fn attack(
         (
             Entity,
             &PhysicsTransform,
-            Option<&mut LocalMotion>,
+            Option<(&mut LocalMotion, &mut Velocity)>,
             Option<&Attributes>,
             Option<&PlayerGameMode>,
             Option<&PermissionLevel>,
@@ -377,7 +380,15 @@ fn attack(
     ) else {
         return;
     };
-    let target = targets.pick(entity, transform, motion.as_deref(), reach, &blocks, &store);
+    let target = targets.pick(
+        entity,
+        transform,
+        motion.as_ref().map(|(motion, _)| &**motion),
+        attributes,
+        reach,
+        &blocks,
+        &store,
+    );
     let attack_knockback = attributes
         .and_then(|attributes| attributes.instances().value(Attribute::AttackKnockback))
         .unwrap_or(0.0) as f32;
@@ -409,6 +420,7 @@ fn attack(
 mod tests {
     use super::*;
     use mcrs_minecraft_client_world::block_target::EntityHit;
+    use mcrs_minecraft_player_motion_state::PlayerState;
     use std::collections::HashSet;
 
     const STONE: BlockPos = BlockPos::new(0, 0, 0);
@@ -648,7 +660,11 @@ mod tests {
             let mut attacker = PlayerState::default();
             attacker.body.velocity = velocity;
             attacker.sprint0 = sprinting;
-            knock_back_attacker(&mut attacker, attack_knockback);
+            knock_back_attacker(
+                &mut attacker.body.velocity,
+                &mut attacker.sprint0,
+                attack_knockback,
+            );
             assert_eq!(
                 (attacker.body.velocity, attacker.sprint0),
                 (expected, false),

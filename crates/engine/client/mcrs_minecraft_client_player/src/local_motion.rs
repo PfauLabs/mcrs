@@ -1,60 +1,188 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_attribute_key::{AttributeModifier, HomeSlot, Modifier, fold};
 use mcrs_minecraft_engine_entity_data::{ReceivedData, ReceivedEntity, ReceivedTarget};
-use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity::SPRINT_MODIFIER;
-use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
+use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::{MotionAttributes, Transform as PhysicsTransform, Velocity};
-use mcrs_minecraft_player_motion_state::{
-    PlayerState, SneakingSpeed, SprintSpeed, Teleport, WalkingSpeed, teleported,
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::{
+    BodyState, FallDistance, MoveFlags, OnGround, Transform as PhysicsTransform, Velocity,
 };
+use mcrs_minecraft_player_motion_state::{PlayerState, Teleport, teleported};
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_voxel::BlockPos;
 
-use crate::local_player::{LastSentInput, Sprint};
+use crate::local_player::LastSentInput;
 use mcrs_minecraft_client_session::{
     AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned, initial_entity_data,
 };
 
-#[derive(Component, Clone, Copy, Debug, PartialEq)]
-pub struct LocalMotion(pub PlayerState);
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+pub struct LocalMotion {
+    pub pose: Pose,
+    pub jump_delay: u8,
+    pub sprint_timer: u8,
+    pub jump_timer: u8,
+    pub shift0: bool,
+    pub jump0: bool,
+    pub forward0: f32,
+    pub sprint0: bool,
+    pub flight0: bool,
+    pub crouching: bool,
+    pub swimming: bool,
+    pub in_powder_snow0: bool,
+    pub horizontal_collision: bool,
+    pub vertical_collision: bool,
+    pub below_collision: bool,
+    pub minor_collision: bool,
+    pub support: Option<BlockPos>,
+    pub support_missed: bool,
+    pub stuck: DVec3,
+}
+
+impl LocalMotion {
+    #[must_use]
+    pub fn of(state: &PlayerState) -> Self {
+        let PlayerState {
+            key: _,
+            body:
+                BodyState {
+                    position: _,
+                    velocity: _,
+                    flags:
+                        MoveFlags {
+                            on_ground: _,
+                            horizontal_collision,
+                            vertical_collision,
+                            below_collision,
+                            minor_collision,
+                        },
+                    support,
+                    support_missed,
+                    fall_distance: _,
+                    stuck,
+                },
+            pose,
+            jump_delay,
+            sprint_timer,
+            jump_timer,
+            shift0,
+            jump0,
+            forward0,
+            sprint0,
+            flight0,
+            crouching,
+            swimming,
+            item_use: _,
+            attributes: _,
+            walking_speed: _,
+            sneaking_speed: _,
+            sprint_speed: _,
+            effects: _,
+            may_fly: _,
+            flight_speed: _,
+            in_powder_snow0,
+        } = *state;
+        Self {
+            pose,
+            jump_delay,
+            sprint_timer,
+            jump_timer,
+            shift0,
+            jump0,
+            forward0,
+            sprint0,
+            flight0,
+            crouching,
+            swimming,
+            in_powder_snow0,
+            horizontal_collision,
+            vertical_collision,
+            below_collision,
+            minor_collision,
+            support,
+            support_missed,
+            stuck,
+        }
+    }
+
+    #[must_use]
+    pub fn state(
+        &self,
+        position: DVec3,
+        velocity: Velocity,
+        on_ground: OnGround,
+        fall_distance: FallDistance,
+    ) -> PlayerState {
+        PlayerState {
+            body: BodyState {
+                position,
+                velocity: velocity.0,
+                flags: MoveFlags {
+                    on_ground: on_ground.0,
+                    horizontal_collision: self.horizontal_collision,
+                    vertical_collision: self.vertical_collision,
+                    below_collision: self.below_collision,
+                    minor_collision: self.minor_collision,
+                },
+                support: self.support,
+                support_missed: self.support_missed,
+                fall_distance: fall_distance.0,
+                stuck: self.stuck,
+            },
+            pose: self.pose,
+            jump_delay: self.jump_delay,
+            sprint_timer: self.sprint_timer,
+            jump_timer: self.jump_timer,
+            shift0: self.shift0,
+            jump0: self.jump0,
+            forward0: self.forward0,
+            sprint0: self.sprint0,
+            flight0: self.flight0,
+            crouching: self.crouching,
+            swimming: self.swimming,
+            in_powder_snow0: self.in_powder_snow0,
+            ..PlayerState::new(position)
+        }
+    }
+
+    pub(crate) fn spawned(mode: GameMode) -> Self {
+        Self {
+            flight0: mode.always_flies(),
+            ..Self::default()
+        }
+    }
+}
 
 #[must_use]
-pub fn local_dimensions(motion: Option<&LocalMotion>) -> Dimensions {
-    motion.map_or(Pose::Standing.player_dimensions(), |motion| {
-        motion.0.attributes.player_dimensions(motion.0.pose)
-    })
+pub fn local_dimensions(
+    motion: Option<&LocalMotion>,
+    attributes: Option<&Attributes>,
+) -> Dimensions {
+    motion
+        .map_or(Pose::Standing, |motion| motion.pose)
+        .player_dimensions()
+        .scaled(attribute_value(attributes, Attribute::Scale) as f32)
 }
 
 pub fn teleport_local_player(
     teleport: &Teleport,
-    mut motion: Mut<LocalMotion>,
     mut transform: Mut<PhysicsTransform>,
     mut velocity: Mut<Velocity>,
 ) {
-    let mut state = motion.0;
     let landed = teleported(
-        state.body.position,
-        state.body.velocity,
+        transform.translation,
+        velocity.0,
         transform.rotation.into(),
         teleport,
     );
-    state.body.position = landed.position;
-    state.body.velocity = landed.velocity;
     transform.set_if_neq(PhysicsTransform {
-        translation: state.body.position,
+        translation: landed.position,
         rotation: landed.rotation,
     });
-    if velocity.0 != state.body.velocity {
-        velocity.0 = state.body.velocity;
-    }
-    motion.set_if_neq(LocalMotion(state));
+    velocity.set_if_neq(Velocity(landed.velocity));
 }
 
 pub(crate) fn on_set_entity_data(
@@ -91,131 +219,27 @@ pub(crate) fn on_set_entity_data(
         });
     if let Some(pose) = sent_pose {
         motion
-            .map_unchanged(|motion| &mut motion.0.pose)
+            .map_unchanged(|motion| &mut motion.pose)
             .set_if_neq(pose);
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Speeds {
-    walking: f64,
-    sprint: f64,
-}
-
 pub(crate) fn on_local_player_spawned(
     event: On<LocalPlayerSpawned>,
-    player: Query<(&PlayerGameMode, &PhysicsTransform)>,
+    player: Query<&PlayerGameMode>,
     mut commands: Commands,
 ) {
-    if let Ok((mode, transform)) = player.get(event.entity) {
+    if let Ok(mode) = player.get(event.entity) {
         let mut player = commands.entity(event.entity);
         player.insert((
-            LocalMotion::spawned(mode.0, transform.translation),
+            LocalMotion::spawned(mode.0),
+            Velocity::default(),
+            OnGround::default(),
+            FallDistance::default(),
             LastSentInput::default(),
         ));
         if !event.spawn.kept().entity_data() {
             player.insert(initial_entity_data());
         }
     }
-}
-
-impl LocalMotion {
-    pub(crate) fn spawned(mode: GameMode, position: DVec3) -> Self {
-        Self(PlayerState {
-            flight0: mode.always_flies(),
-            ..PlayerState::new(position)
-        })
-    }
-}
-
-pub fn write_motion_inputs(
-    mut players: Populated<
-        (
-            &mut LocalMotion,
-            &Attributes,
-            &Sprint,
-            &Abilities,
-            &AbilitySpeeds,
-        ),
-        (
-            With<LocalPlayer>,
-            Or<(
-                Changed<Attributes>,
-                Changed<Sprint>,
-                Changed<Abilities>,
-                Changed<AbilitySpeeds>,
-                Added<LocalMotion>,
-            )>,
-        ),
-    >,
-) {
-    for (mut motion, attributes, sprint, abilities, ability_speeds) in &mut players {
-        let instances = attributes.instances();
-        let mut next = motion.0;
-        let speeds = speeds(instances, *sprint).unwrap_or(Speeds {
-            walking: next.walking_speed.0,
-            sprint: next.sprint_speed.0,
-        });
-        next.attributes = MotionAttributes::of(instances);
-        next.walking_speed = WalkingSpeed(speeds.walking);
-        next.sneaking_speed = SneakingSpeed(
-            instances
-                .value(Attribute::SneakingSpeed)
-                .unwrap_or(next.sneaking_speed.0),
-        );
-        next.sprint_speed = SprintSpeed(speeds.sprint);
-        next.may_fly = abilities.may_fly;
-        next.flight_speed = ability_speeds.flying;
-        motion.set_if_neq(LocalMotion(next));
-    }
-}
-
-fn speeds(instances: &AttributeInstances, sprint: Sprint) -> Option<Speeds> {
-    let current = instances.value(Attribute::MovementSpeed)?;
-    let speeds = if sprint.active {
-        Speeds {
-            walking: value_replacing(
-                instances,
-                Attribute::MovementSpeed,
-                SPRINT_MODIFIER.id,
-                None,
-            )?,
-            sprint: current,
-        }
-    } else {
-        Speeds {
-            walking: current,
-            sprint: value_replacing(
-                instances,
-                Attribute::MovementSpeed,
-                SPRINT_MODIFIER.id,
-                Some(SPRINT_MODIFIER),
-            )?,
-        }
-    };
-    Some(speeds)
-}
-
-fn value_replacing(
-    instances: &AttributeInstances,
-    attribute: Attribute,
-    id: ResourceLocation<'_>,
-    replacement: Option<AttributeModifier<'static>>,
-) -> Option<f64> {
-    let base = instances.base(attribute)?;
-    let modifiers: &[InstanceModifier] = instances
-        .set()
-        .instance(attribute)
-        .map_or(&[], Instance::modifiers);
-    let appended = replacement.map(Modifier::from);
-    let kept = modifiers
-        .iter()
-        .filter(move |kept| kept.id() != id)
-        .map(|kept| Modifier {
-            operation: kept.operation(),
-            amount: kept.amount(),
-            slot: HomeSlot::from(kept.id()),
-        });
-    let value = fold(base, kept.chain(appended));
-    Some(attribute.definition().range.clamp(value))
 }
