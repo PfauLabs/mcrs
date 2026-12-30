@@ -8550,7 +8550,6 @@ dependencies = [
  "bevy",
  "glam",
  "mcrs_minecraft_entity_animation",
- "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_library",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_value",

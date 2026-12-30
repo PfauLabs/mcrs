@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use bevy::ecs::query::QueryItem;
+use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::{
     EntityAnimation, EntityProperties, Pose, QuerySource, ScopeRate,
@@ -8,7 +9,8 @@ use mcrs_minecraft_entity_animation::{
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{CustomName, OnFire, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks, TickRun,
+    ClientEntity, EntityForm, EntityFormQuery, EntityFormRow, Equipment, EquippableAsset,
+    HURT_TICKS, KindData, KindTicks, Living, Motion, PlayerPoseTicks, TickRun, entity_box,
     walk::WalkFrame,
 };
 use mcrs_minecraft_entity_visual_frame::{
@@ -75,6 +77,8 @@ pub(crate) struct EntityVm {
 }
 
 const MOVEMENT_MARGIN: f32 = 0.25;
+const BOX_MARGIN: f64 = 0.5;
+const EMPTY_BOX_REACH: DVec3 = DVec3::splat(2.0);
 const BURIED_WARDEN_REACH: Vec3 = Vec3::new(3.25, 5.0, 3.25);
 const NEVER_HURT: f32 = -1.0e9;
 
@@ -203,7 +207,11 @@ type TickInputs = (
     &'static PhysicsTransform,
     &'static Age,
     Option<&'static Living>,
-    (Option<&'static ShownHealth>, Option<&'static DataPose>),
+    (
+        Option<&'static ShownHealth>,
+        EntityFormQuery,
+        &'static KindTicks,
+    ),
     (Option<&'static OnFire>, Option<&'static CustomName>),
     Option<&'static EntityLight>,
     Option<&'static EntityViews>,
@@ -216,6 +224,8 @@ type TickChanged = Or<(
     Changed<PhysicsTransform>,
     Changed<Living>,
     Changed<Age>,
+    Changed<KindData>,
+    Changed<KindTicks>,
     RenderStateChanged,
     Changed<EntityLight>,
     Changed<EntityViews>,
@@ -231,6 +241,17 @@ fn extra_culling_radius(kind: EntityType, pose: DataPose) -> f32 {
     }
 }
 
+fn grown_box_radius(kind: EntityType, form: EntityForm, ticks: &KindTicks) -> f32 {
+    let size = entity_box(kind, form, ticks, DVec3::ZERO);
+    let extent = size.max - size.min;
+    let farthest_corner = if extent.cmpgt(DVec3::ZERO).all() {
+        size.min.abs().max(size.max.abs()) + BOX_MARGIN
+    } else {
+        EMPTY_BOX_REACH
+    };
+    farthest_corner.length() as f32
+}
+
 fn write_entity_tick(
     clock: EntityClock,
     assets: &EntityAssets,
@@ -241,7 +262,7 @@ fn write_entity_tick(
         transform,
         age,
         living,
-        (health, pose),
+        (health, form, ticks),
         (on_fire, name),
         light,
         views,
@@ -253,7 +274,7 @@ fn write_entity_tick(
         &PhysicsTransform,
         &Age,
         Option<&Living>,
-        (Option<&ShownHealth>, Option<&DataPose>),
+        (Option<&ShownHealth>, EntityFormRow, &KindTicks),
         (Option<&OnFire>, Option<&CustomName>),
         Option<&EntityLight>,
         Option<&EntityViews>,
@@ -294,17 +315,15 @@ fn write_entity_tick(
     let Some(mut state) = arena.state(slot.slot).copied() else {
         return;
     };
-    let radius = assets
-        .radii
+    let form = EntityForm::from(form);
+    let bounds_radius = assets
+        .bounds_radii
         .get(usize::from(slot.definition))
         .copied()
         .unwrap_or(1.0)
-        .max(extra_culling_radius(
-            kind,
-            pose.copied().unwrap_or_default(),
-        ))
-        * state.drawn_scale()
-        + MOVEMENT_MARGIN;
+        .max(extra_culling_radius(kind, form.pose))
+        * state.drawn_scale();
+    let radius = bounds_radius.max(grown_box_radius(kind, form, ticks)) + MOVEMENT_MARGIN;
     let death_time = living.map_or(0, |living| living.death_time);
     arena.write_cull(
         slot.slot,
@@ -1136,6 +1155,46 @@ mod tests {
             ),
             spinner_pack(expression),
         ]
+    }
+
+    #[test]
+    fn ceren_vis_002_the_cull_sphere_holds_the_grown_box_of_the_state() {
+        let radius = |kind: EntityType, state: Option<KindData>, scale: f64| {
+            let pack = EntityPack::corpus().unwrap().clone();
+            let mut app = test_app(pack);
+            let entity = app
+                .world_mut()
+                .spawn((living_entity(EntityType::Pig), EntityScale(scale)))
+                .id();
+            app.update();
+            let mut spawned = app.world_mut().entity_mut(entity);
+            spawned.insert(kind);
+            if let Some(state) = state {
+                spawned.insert(state);
+            }
+            write_everything(&mut app, entity);
+            app.update();
+            records(&app, entity).0.radius
+        };
+        let reach = |half_width: f32, height: f32| {
+            Vec3::new(half_width + 0.5, height + 0.5, half_width + 0.5).length()
+        };
+        for (kind, state, scale, reached) in [
+            (
+                EntityType::Slime,
+                Some(KindData::Size(8)),
+                1.0,
+                reach(2.08, 4.16),
+            ),
+            (EntityType::Ghast, None, 1.0, reach(2.0, 4.0)),
+            (EntityType::Ghast, None, 2.0, reach(4.0, 8.0)),
+        ] {
+            assert_eq!(
+                radius(kind, state, scale),
+                f16_up(reached + MOVEMENT_MARGIN),
+                "{kind:?} {state:?} {scale}"
+            );
+        }
     }
 
     #[test]
