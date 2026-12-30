@@ -6,6 +6,8 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{Dying, Revived};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 
+use crate::apply_effect_edit::remove_empty_effects;
+
 pub(crate) fn clear_removed_player_effects(
     players: Query<(Entity, &Dying), (With<Player>, With<ActiveEffects>, Changed<Dying>)>,
     mut commands: Commands,
@@ -19,12 +21,11 @@ pub(crate) fn clear_removed_player_effects(
 
 pub(crate) fn clear_revived_effects(
     revived: On<Revived>,
-    players: Query<(), With<ActiveEffects>>,
+    mut players: Query<&mut ActiveEffects>,
     mut commands: Commands,
 ) {
-    if players.contains(revived.player) {
-        commands
-            .entity(revived.player)
-            .try_remove::<ActiveEffects>();
+    if let Ok(mut effects) = players.get_mut(revived.player) {
+        *effects = ActiveEffects::default();
+        remove_empty_effects(&mut commands, revived.player);
     }
 }

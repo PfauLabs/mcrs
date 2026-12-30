@@ -33,13 +33,7 @@ impl Plugin for DimensionPlugin {
         });
         app.configure_sets(
             CommandSettle,
-            (
-                SettleSet::Hits,
-                SettleSet::Report,
-                SettleSet::Player,
-                SettleSet::Effects,
-            )
-                .chain(),
+            (SettleSet::Hits, SettleSet::Report, SettleSet::Player).chain(),
         );
         app.add_plugins(TicketPlugin);
         app.add_plugins(ColumnPlugin);

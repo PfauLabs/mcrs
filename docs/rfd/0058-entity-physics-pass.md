@@ -315,7 +315,7 @@ All systems of the world stop at a sync point, so each one must have a reader:
 | `Simulate`, before the push | the entity ids and the parts of a new body | the push and the pass |
 | `Simulate`, after `SectionMembershipSet::AfterPass` | the results of the pass | the items, the effects and the falling blocks |
 | `Simulate`, at `FallingBlockSet::LandingReview` | `Landed` | the review and the landings |
-| `WorldWrite`, before the apply of the hits | `PendingFall`, the effect edits and the respawn requests | the review of the falls, the air of the players and the hits |
+| `WorldWrite`, before the apply of the hits | `PendingFall` and the respawn requests | the review of the falls, the air of the players and the hits |
 | `WorldWrite`, after the apply of the hits | `Dying` and the falling blocks | the counts of the players |
 | `WorldWrite`, after `DamageSet::Report` | the changes that a reader of a death makes, and the items of the closed menu | the drops and the death messages |
 | `WorldWrite`, after the respawns | the start state of a new life | `apply_health_requests` and `enter_levels` |
@@ -347,6 +347,7 @@ A request to an entity goes to the owner of the component. Each kind of request 
 | `Revived` | the start of the next life of a player | each owner of a value that lasts one life, in an observer |
 | health request | a reset (respawn) or a set (client packets) | the damage plugin |
 | restore | the values of a save, through the persisted codec of the owner | the owner, at the load |
+| `EffectEdit` | add or remove an effect, clear the effects | the effect plugin, at the trigger |
 | `AttributeEdit` | put or remove a modifier, set a base, replace an instance, clear the modifiers, reset to the bases | the attribute plugin, at the trigger |
 | local request | superseded | none |
 
@@ -429,8 +430,8 @@ order. The push step puts its crowd candidates in `CrowdCandidates`.
   pushes a hit or sends a request. It writes no owned component.
 - After a command whose outbox had an effect, `settle` runs `CommandSettle` one time.
 - Each owner adds its call point system to `CommandSettle`: the hits, then the body and player
-  requests. So each kind of request keeps one apply function. The body requests are superseded. An `AttributeEdit` needs no call
-  point, because it applies at the trigger.
+  requests. So each kind of request keeps one apply function. The body requests are superseded. An `AttributeEdit`
+  and an `EffectEdit` need no call point, because they apply at the trigger.
 - The run applies only `CommandHits`, in the order of the pushes. The hits of an attack packet
   stay in `PendingHits` for the packet phase.
 - The run drains each request message, also one that another system sent after the last call

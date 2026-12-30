@@ -5,7 +5,7 @@ use bevy_ecs::query::QueryFilter;
 use bevy_ecs::system::{Commands, Local, Query};
 use mcrs_minecraft_mob_effect::{ActiveEffects, EffectChange};
 
-use crate::apply_effect_edits::publish;
+use crate::apply_effect_edit::{publish, remove_empty_effects};
 use crate::effect_changed::EffectChanged;
 
 pub(crate) fn tick_effects<F: QueryFilter>(
@@ -18,7 +18,7 @@ pub(crate) fn tick_effects<F: QueryFilter>(
         effects.tick(&mut changes);
         publish(entity, &mut changes, &mut changed);
         if effects.is_empty() {
-            commands.entity(entity).try_remove::<ActiveEffects>();
+            remove_empty_effects(&mut commands, entity);
         }
     }
 }

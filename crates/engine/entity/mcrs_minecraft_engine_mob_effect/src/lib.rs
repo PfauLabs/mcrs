@@ -2,7 +2,7 @@
 
 extern crate alloc;
 
-mod apply_effect_edits;
+mod apply_effect_edit;
 mod clear_effects;
 mod effect_changed;
 mod effect_edit;
