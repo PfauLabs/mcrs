@@ -1062,6 +1062,9 @@ These order conditions are required:
   `respawn`. The client drops an earlier one with its old world.
 - In the same dimension, the position of these packets and of `remove_entities` against `respawn`
   is free.
+- In another dimension, each packet that names an entity of the old dimension comes before the first
+  spawn bundle (TRK-ID-004 of `entity-tracking.md`). An example is a `remove_entities` that the
+  server sends without need. Its position against `respawn` is free.
 - When the chunk of the player changes, `set_chunk_cache_center` comes before the chunks of the new
   view. The client ignores a chunk that arrives outside its square.
 - A packet that names the network id of the local player comes after `respawn`. An example is
