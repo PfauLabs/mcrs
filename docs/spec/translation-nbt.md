@@ -26,6 +26,11 @@ differences, and cites this document.
   have in the same registry.
 - **Map by value**: a map that finds a reference by the value of a String, and not by its field.
   `translation-777.md`, TR777-CFG-006, states it.
+- **Short key** and **full key**: a short key is a String with no `:`, or with `:` as its first
+  character. Its namespace is `minecraft` (`registry.md`, REG-ID-001). Its full key is the key with
+  the namespace. The full key of `pig` and of `:pig` is `minecraft:pig`.
+- **Id position**: a place in NBT whose field gives the registry of the String in it. TRN-NBT-007
+  lists the id positions.
 
 ### 0.2 Provenance and confidence
 
@@ -79,10 +84,12 @@ hop documents state them. `translation-claims.md` states the claims of a contain
   shape. `translation-770.md`, TR770-TXT-001, item "Text fields of a block entity", lists the
   fields. A field that only a newer version has is also such a field.
 - **Item stack in a block entity:** a compound is an item stack when its String `id` is an item key.
-  It must also have a numeric `count` or a compound `components`.
+  It must also have a numeric `count` or a compound `components`. The `id` can be a short key
+  (TRN-NBT-007).
 - **Map by value:** the map by value applies only to the other Strings of a body, a block entity and
   the NBT of an entity. It never applies in a text, a component compound or an item
-  predicate. For the NBT of an entity in a component, TRN-HOP-001 states which hop applies it.
+  predicate. For the NBT of an entity in a component, TRN-HOP-001 states which hop applies it. It
+  finds only a full key. TRN-NBT-007 states the places of a short key.
 
 Provenance: `design`. Reason: the field of a name gives its registry. A map by value changes the
 words that a player reads, and a key with a conflict has one meaning only by its field. One map for
@@ -291,6 +298,65 @@ the key of the substitute. The packet must thus carry that key. A `cooldown_grou
 must then change too, or the packet does not name its stack. A component has one map in each carrier
 (TRN-NBT-001), so the persistent form follows the network form. Kind: semantic. Confidence: high.
 
+### TRN-NBT-007: Key with no namespace
+
+- **Observer:** the client and a player.
+- **Reader:** in an id position, the client reads a short key as its full key. A client that does not
+  have the full key gives the same result for the two forms.
+- **Behavior:** in an id position, the hop gives a short key the result of its full key. This
+  applies to the substitute, to each changed property, to each removal and to each counter.
+- **Form:** when the hop changes the key, it writes the new key as a full key. When the hop does
+  not change the key, the short key stays as it is.
+- **Id positions:** the table gives each id position of block entity data and of the NBT of an
+  entity.
+
+| Registry | Id position |
+|----------|-------------|
+| entity type | the `id` of an entity compound |
+| block | in a block state field of `translation-776.md`, TR776-CFG-006: a String, or the `Name` or the `id` of a compound |
+| item | the `id` of an item stack (TRN-NBT-001, item "Item stack in a block entity") |
+| item | the `id` of the compound in a field `Item`, `item` or `FireworksItem`, or in a value of `equipment`, also with no `count` |
+| item | in `sherds`: a String element of the list, or the `id` of a value of the compound |
+| block entity type | the `id` of the block entity itself |
+
+- **Entity compound:** these compounds are entity compounds, at each depth:
+  1. the compound `entity` of spawn data. The fields `SpawnData` and `spawn_data` hold spawn data,
+     and so does the `data` of each element of `SpawnPotentials` and `spawn_potentials`;
+  2. each element of the list `Passengers` of an entity compound;
+  3. the NBT of an entity in a component of a stack.
+- **Shapes:** in a component compound, an item predicate, a text and a dialog, the shape gives the
+  registry of each name (TRN-NBT-001). Each such name is an id position too.
+- **Each other String:** a short String out of an id position stays, also when its full key is a
+  source-only key. Such a String can be a text of a player. Examples are `final_state` of a jigsaw
+  block, `metadata` and `author` of a structure block, `message` of a test block and `Command`.
+- **Bodies:** the map by value does not change a short String of a body. The server writes the full
+  key of each reference in a body, so such a String is a text.
+- **Where:** the rule applies where the hop maps the NBT. A compound that TRN-HOP-001 marks with
+  "stays" does not change.
+- **Up hop:** the rule applies in the same positions. An example is the short key `potion` of an
+  entity type in the hop 769. It becomes `minecraft:splash_potion`.
+- **Source of a short key:** a command, a structure of a data pack and a save file can hold a short
+  key. The server writes the full key for each value that it decodes. It sends these values as it
+  got them:
+  1. each key of the compound `entity` of spawn data other than its `id`. Examples are the `id` of a
+     passenger, a block state and the `id` of a stack;
+  2. each key of `entity_data` and of `block_entity_data` in a stack, other than its `id`. An
+     example is `SpawnData.entity.id` of a spawner item.
+- **Result for a player:** the spawner shows the substitute of a source-only passenger and of a
+  source-only block. With no map, the client does not show the passenger or the block. The session
+  stays open in both cases.
+
+Provenance: `black_box_confirmed` (TRN-EXP-004,
+`docs/spec/fixtures/translation-nbt/short_keys_server.jsonl`) for the forms that the server sends.
+`black_box_confirmed` (TRN-EXP-005, `docs/spec/fixtures/translation-nbt/short_keys_client.jsonl`)
+for the reader of an entity type, a block and an item of an entity. `black_box_confirmed` (TRN-EXP-006,
+`docs/spec/fixtures/translation-nbt/short_keys_shapes.jsonl`) for the reader of a shape. `design` for
+the map and for the closed table.
+
+Reason: the client gives the two forms one meaning, so the hop must do the same. A word such as `egg`
+or `bush` is also a text, and only its field can give it the meaning of a key. The full key is the
+form that the server writes. Kind: wire. Confidence: high.
+
 ---
 
 ## 2. The client
@@ -463,6 +529,59 @@ valid. The stack, its other components and the other stacks stay.
 Result for a chest that the console places with the lock: the server loses only the entry that is not
 valid. The `items` of the same lock stay, and the chest stays locked. When no test stays, the chest
 opens.
+
+### TRN-EXP-004: Short keys from the server
+
+1. Run `docs/spec/fixtures/translation-nbt/short_keys_server.py` for 26.4.
+2. The console and a structure of a data pack place the same block entities with short keys.
+3. The data pack also adds a song and an enchantment that name their entries with short keys.
+4. The script stops the server, changes one entity type in the save to a short key, and starts it.
+5. Read the data that the client gets, in `short_keys_server.jsonl` of the same directory.
+
+Result: the three sources give the same forms.
+
+| Value | Form for the client |
+|-------|---------------------|
+| the `id` of the entity of a spawner and of a trial spawner | full key |
+| the `id` of a passenger, a block state and the `id` of a stack in that entity | short key |
+| the entity type in the spawn data of a spawner minecart in that entity | short key |
+| the entity type in the `block_entity_data` of a spawner item | short key |
+| the `id` of `block_entity_data`, a stack, a sherd, the effect of a beacon, the block of a piston | full key |
+| a sound and an item in the bodies of the song and the enchantment | full key |
+| the `final_state` of a jigsaw block, the texts of a structure block and of a test block | no change |
+
+### TRN-EXP-005: Short keys in the client
+
+1. Run `docs/spec/fixtures/translation-nbt/short_keys_client.py` for 1.21.4,
+   1.21.5, 1.21.6, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3.
+2. The console summons entities with short keys and reads each value back.
+3. A client looks at a row of spawners. It gets one injected `block_entity_data` for each spawner.
+4. Read the values and the keys that the log of the client names, in `short_keys_client.jsonl` of the
+   same directory.
+
+Result, in each release:
+
+- The server reads the short key of a passenger, of a block state and of a stack as the full key. A
+  stack with no `count` gives the count 1.
+- An unknown passenger and an unknown stack go away. An unknown block becomes `minecraft:air` in a
+  block display.
+- 26.3 reads the form with `id` and the form of a String for a block state. Each older release reads
+  only the form with `Name`.
+- The log of the client names no key for `minecraft:pig`, `pig`, `:pig` and the passenger `cow`.
+- For an unknown entity type, passenger, block or item, the log names the unknown key. A short key
+  gives the full key in the log. The two exceptions are in 1.21.4, where the log names a passenger by
+  its short key and names no block.
+- The session stays open after each injection.
+
+### TRN-EXP-006: Short keys in a shape
+
+1. Run the golden `item_plain` of `tools/vanilla-oracle/older-release/run.sh` for 26.1.2, for 26.2
+   and for 26.3. Give it `docs/spec/fixtures/translation-nbt/short_keys_shapes_cases.json`.
+2. Read each row in `short_keys_shapes.jsonl` of the same directory.
+
+Result: each release reads a short key in a hover `show_item`, a hover `show_entity`, a lock, a block
+predicate, an entity data and a stack of a container. It writes the full key. It rejects the short key
+`mcrs_none` in each of these places.
 
 ---
 

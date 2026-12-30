@@ -572,6 +572,8 @@ change them. Kind: wire. Confidence: medium.
   `minecraft:mob_effect` and `minecraft:potion`.
 - **Behavior:** a String value that is a key of the mapped set maps to its substitute (section 3).
   This applies to a String in a compound and to a String element of a list.
+- **Key with no namespace:** `translation-nbt.md`, TRN-NBT-007, gives the places where such a String
+  is a reference. The map by value finds only a full key.
 - **Same substitute:** a key can be in more than one registry of the mapped set. Each block key is
   also an item key, and both map to the same key (TR777-SUB-003). `minecraft:ice_ball` is an item
   and an entity type, and both map to `minecraft:snowball`.

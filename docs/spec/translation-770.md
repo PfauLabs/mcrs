@@ -411,6 +411,8 @@ Confidence: high.
 - **Behavior:** a String value that is a key of the mapped set maps to its substitute
   (section 4). This applies to a String in a compound and to a String element of a list.
   `minecraft:dried_ghast` is a block and an item, and both map to `minecraft:sniffer_egg`.
+- **Key with no namespace:** `translation-nbt.md`, TRN-NBT-007, gives the places where such a String
+  is a reference.
 - **Sound with no substitute:** the String becomes the compound of the direct form. An example is
   the field `sound_event` of a song (TR770-CFG-003).
 - **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,

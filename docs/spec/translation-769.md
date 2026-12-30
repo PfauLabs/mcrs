@@ -383,8 +383,8 @@ appears late. Kind: wire. Confidence: medium.
 - **Observer:** the 1.21.4 client.
 - **Scope:** each body of TR769-CFG-003, each NBT value of section 9, and each component in the
   saved form. These values name an entry by a String key.
-- **Full key:** a reference has its namespace. A String such as `bush` can be the name of a player,
-  so it stays.
+- **Key with no namespace:** `translation-nbt.md`, TRN-NBT-007, gives the places where such a String
+  is a reference. In each other place, it stays, because a String such as `bush` can be a text.
 - **Behavior:** a String that is a source-only key of an item, a block, an entity type or a sound
   maps to its substitute. The hop finds a reference by its value, as TR777-CFG-006 states.
 - **Sound:** a source-only sound with no substitute becomes the compound `{sound_id: <key>}`.
