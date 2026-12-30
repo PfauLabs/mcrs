@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tab_list::{OutboundTabNode, OutboundTabPlayer, TabPlayers, TabSource};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_shape::{IdNames, NameIds};
+use mcrs_minecraft_numeric::{clear_scratch, kept_capacity};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication_codec::remove_packet;
 use mcrs_minecraft_tab_list::{
@@ -173,6 +174,7 @@ impl TabLists {
         }
         entered.shrink_to(MAX_HELD_JOINERS);
         self.work.entered = entered;
+        self.release_spare();
     }
 
     fn admit(
@@ -392,6 +394,19 @@ impl TabLists {
             self.send(Occasion::Measurement, packets);
             self.measured.clear();
         }
+        self.release_spare();
+    }
+
+    fn release_spare(&mut self) {
+        let kept = kept_capacity(self.players.len(), self.players.capacity());
+        if kept < self.players.capacity() {
+            self.players.shrink_to(kept);
+            self.sessions.shrink_to(kept);
+            self.work = Work::default();
+            for table in self.tables.values_mut() {
+                table.table.release_spare();
+            }
+        }
     }
 
     pub fn measure_first(&mut self, session: PlayerSession) {
@@ -460,7 +475,7 @@ impl TabLists {
         }
         self.changed = false;
         let hidden = self.players.iter().filter(|player| player.is_hidden());
-        self.hidden.clear();
+        clear_scratch(&mut self.hidden);
         self.hidden.extend(hidden.map(|player| player.uuid));
         let Work {
             content,
@@ -658,8 +673,8 @@ impl TabLists {
             });
             rows.profiles(missing, &PacketTarget::PlayerSet(takers), packets);
         }
-        revealed.clear();
-        new_seers.clear();
+        clear_scratch(revealed);
+        clear_scratch(new_seers);
     }
 
     fn commit(&mut self) {
