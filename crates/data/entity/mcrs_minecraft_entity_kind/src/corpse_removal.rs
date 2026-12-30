@@ -1,1 +1,0 @@
-pub const CORPSE_REMOVAL_TICKS: u8 = 20;

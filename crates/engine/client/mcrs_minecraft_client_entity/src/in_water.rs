@@ -6,13 +6,13 @@ use mcrs_minecraft_collision_query::{NoEntities, View};
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_motion_state::{MotionPass, StepOutcome, ticked};
 use mcrs_minecraft_engine_entity_visual::HostOf;
-use mcrs_minecraft_entity_kind::FluidTest;
 use mcrs_minecraft_entity_tick::{boat_passenger_in_water, fluid_contact_of_box};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, DrawnAt, DrawnAtQuery, EntityFormQuery, KindTicks, Motion, entity_box, is_boat,
 };
 use mcrs_minecraft_entity_visual_frame::InWater;
+use mcrs_minecraft_motion_row::FluidTest;
 use mcrs_minecraft_motion_state::{Age, Transform};
 
 use crate::plugin::ClientEntityMotion;

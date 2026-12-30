@@ -5272,6 +5272,7 @@ dependencies = [
  "mcrs_minecraft_item_shape_codec",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
+ "mcrs_minecraft_motion_row",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_player_motion_state",
  "mcrs_minecraft_pose",
@@ -5312,6 +5313,7 @@ dependencies = [
  "mcrs_minecraft_client_session_fixtures",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion_state",
  "mcrs_minecraft_engine_entity_visual",
@@ -6380,7 +6382,6 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
- "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_trig",
 ]
@@ -8660,6 +8661,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_damage",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
@@ -10907,6 +10909,7 @@ name = "mcrs_minecraft_motion_row"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_pose",
 ]
 

@@ -204,9 +204,9 @@ mod tests {
     };
     use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_core::{Look, RelativeFlags};
+    use mcrs_minecraft_damage::CORPSE_REMOVAL_TICKS;
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
     use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
-    use mcrs_minecraft_entity_kind::CORPSE_REMOVAL_TICKS;
     use mcrs_minecraft_entity_visual::ClientEntity;
     use mcrs_minecraft_motion_state::{Age, Rotation};
     use mcrs_minecraft_player_motion_state::PlayerState;
