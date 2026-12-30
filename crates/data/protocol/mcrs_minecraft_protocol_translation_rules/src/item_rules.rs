@@ -1,4 +1,3 @@
-use crate::text::bare_key;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameIds, NameTable, Roots, Shape, ShapeTable};
@@ -6,7 +5,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::chunk::{child_mut, retain_counted};
+use crate::chunk::{bare_key, child_mut, retain_counted};
 
 const NAMESPACE: &str = "minecraft:";
 const NAMESPACE_LEN: usize = NAMESPACE.len();

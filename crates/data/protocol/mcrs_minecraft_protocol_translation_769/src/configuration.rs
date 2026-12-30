@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{Frame, HolderId, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::Position;
 use mcrs_minecraft_protocol_translation_rules::{
     AddedTag, Ctx, Handled, RegistryEntry, child_mut, registry_data,
 };
@@ -77,7 +78,8 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
         _ => {}
     }
-    c.session.count_degraded(body::compound(body));
+    c.session
+        .count_degraded(body::compound(body, Position::FullKeys));
     Ok(())
 }
 

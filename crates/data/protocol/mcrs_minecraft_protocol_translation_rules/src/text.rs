@@ -1,5 +1,7 @@
 use crate::chunk::BlockRule;
-use crate::chunk::{apply_block_rules, block_rule, child_mut, retain_counted};
+use crate::chunk::{
+    NAME as STATE_NAME, apply_block_rules, bare_key, block_rule, child_mut, retain_counted,
+};
 use crate::item_rules::{
     components_down, same_key, source_only_component, source_only_in, source_only_name,
     source_only_test,
@@ -67,12 +69,76 @@ const KEPT_VALUES: [&str; 5] = [
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const NAMESPACE: &str = "minecraft:";
 const CHAT_DECORATIONS: usize = 2;
+const COUNT: &str = "count";
 
-pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
-    match (key.strip_prefix(NAMESPACE.as_bytes()), key) {
-        (Some(bare), _) | (None, [b':', bare @ ..]) => bare,
-        (None, bare) => bare,
+pub const BLOCK_STATE_FIELDS: [&str; 6] = [
+    "BlockState",
+    "block_state",
+    "carriedBlockState",
+    "inBlockState",
+    "DisplayState",
+    "blockState",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Position {
+    FullKeys,
+    Entity,
+    SpawnData,
+    Potential,
+    Item,
+    ItemHolder,
+    State,
+    Sherds,
+    Id,
+    Other,
+}
+
+impl Position {
+    pub fn fields(self, compound: &NbtCompound) -> impl Fn(&str, &NbtTag) -> Self + use<> {
+        let id = match self {
+            Self::FullKeys => false,
+            Self::Entity | Self::Item | Self::State => true,
+            _ => is_stack(compound),
+        };
+        move |name, value| {
+            let identifies = id && name == ID || self == Self::State && name == STATE_NAME;
+            if identifies && matches!(value, NbtTag::String(_)) {
+                Self::Id
+            } else {
+                self.of_field(name)
+            }
+        }
     }
+
+    fn of_field(self, name: &str) -> Self {
+        match (self, name) {
+            (Self::FullKeys, _) => Self::FullKeys,
+            (Self::ItemHolder | Self::Sherds, _) | (_, "Item" | "item" | "FireworksItem") => {
+                Self::Item
+            }
+            (Self::Entity, "Passengers") | (Self::SpawnData, "entity") | (_, "entity_data") => {
+                Self::Entity
+            }
+            (Self::Potential, "data") | (_, "SpawnData" | "spawn_data") => Self::SpawnData,
+            (_, "SpawnPotentials" | "spawn_potentials") => Self::Potential,
+            (_, "equipment") => Self::ItemHolder,
+            (_, "sherds") => Self::Sherds,
+            (_, name) if BLOCK_STATE_FIELDS.contains(&name) => Self::State,
+            _ => Self::Other,
+        }
+    }
+}
+
+fn is_stack(compound: &NbtCompound) -> bool {
+    matches!(
+        compound.get(COUNT),
+        Some(NbtTag::Byte(_) | NbtTag::Short(_) | NbtTag::Int(_) | NbtTag::Long(_))
+    ) || matches!(compound.get(COMPONENTS), Some(NbtTag::Compound(_)))
+}
+
+fn is_short(key: &str) -> bool {
+    !key.contains(':') || key.starts_with(':')
 }
 
 pub struct KeySubstitute {
@@ -620,18 +686,44 @@ impl NbtRules {
     }
 
     pub fn body(&self, hop: Direction, tag: &mut NbtTag) -> u64 {
+        self.body_at(hop, tag, Position::FullKeys)
+    }
+
+    pub fn saved_data(&self, hop: Direction, tag: &mut NbtTag) -> u64 {
+        self.body_at(hop, tag, Position::Entity)
+    }
+
+    fn body_at(&self, hop: Direction, tag: &mut NbtTag, position: Position) -> u64 {
         match hop {
-            Direction::Down => self.body_value(tag, self.preference(""), &mut |compound| {
-                self.body_compound(compound)
-            }),
+            Direction::Down => self.body_value(
+                tag,
+                self.preference(""),
+                position,
+                &mut |compound, position| self.compound_at(compound, position),
+            ),
             Direction::Up => self.up_forms(tag),
         }
     }
 
     pub fn body_compound(&self, compound: &mut NbtCompound) -> u64 {
+        self.compound_at(compound, Position::FullKeys)
+    }
+
+    pub fn saved_compound(&self, compound: &mut NbtCompound) -> u64 {
+        self.compound_at(compound, Position::Entity)
+    }
+
+    pub fn apply_blocks(&self, compound: &mut NbtCompound, position: Position) {
+        if position == Position::State || !compound.get_string(STATE_NAME).is_some_and(is_short) {
+            apply_block_rules(compound, self.blocks);
+        }
+    }
+
+    fn compound_at(&self, compound: &mut NbtCompound, position: Position) -> u64 {
         let converted = self.apply_fields(Direction::Down, compound);
         let literal = self.objects == ObjectContent::Literal && literal_object(compound);
-        apply_block_rules(compound, self.blocks);
+        self.apply_blocks(compound, position);
+        let fields = position.fields(compound);
         let item = compound
             .get(COMPONENTS)
             .and(compound.get_string(ID))
@@ -668,9 +760,14 @@ impl NbtRules {
                 dropped = dropped.saturating_add(lost);
                 return true;
             }
-            dropped = dropped.saturating_add(
-                self.body_field(name, child, &mut |inner| self.body_compound(inner)),
-            );
+            let at = if name == PREDICATES {
+                Position::FullKeys
+            } else {
+                fields(name, child)
+            };
+            dropped = dropped.saturating_add(self.body_field(name, child, at, &mut |inner, at| {
+                self.compound_at(inner, at)
+            }));
             true
         });
         dropped
@@ -678,14 +775,6 @@ impl NbtRules {
 
     fn keeps_kept_value(&self, name: &str) -> bool {
         self.typed_fields == TypedFields::Kept && holds_text(&KEPT_VALUES, name)
-    }
-
-    pub(crate) fn keeps_values_of(&self, name: &str) -> bool {
-        never_changes(name)
-            || name == COMPONENTS
-            || name == PREDICATES
-            || same_key(LOCK, name)
-            || self.keeps_kept_value(name)
     }
 
     fn body_text(&self, name: &str, child: &mut NbtTag) -> Option<u64> {
@@ -712,7 +801,8 @@ impl NbtRules {
         &self,
         name: &str,
         child: &mut NbtTag,
-        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
+        at: Position,
+        compound: &mut impl FnMut(&mut NbtCompound, Position) -> u64,
     ) -> u64 {
         if never_changes(name) {
             return 0;
@@ -726,18 +816,18 @@ impl NbtRules {
                 return list
                     .iter_mut()
                     .filter(|child| !matches!(child, NbtTag::String(_)))
-                    .map(|child| self.body_value(child, hint, compound))
+                    .map(|child| self.body_value(child, hint, at, compound))
                     .fold(0, u64::saturating_add);
             }
             _ => {}
         }
         let NbtTag::String(key) = child else {
-            return self.body_value(child, hint, compound);
+            return self.body_value(child, hint, at, compound);
         };
         if let Some((rule, older)) = self.sounds() {
             if name == SOUND_ID {
                 if rule.sound_id == SoundIdKey::Substitute {
-                    self.map_key(hint, key);
+                    self.map_key(hint, at, key);
                 }
                 return 0;
             }
@@ -746,7 +836,7 @@ impl NbtRules {
                 return rule.degraded;
             }
         }
-        self.map_key(hint, key);
+        self.map_key(hint, at, key);
         0
     }
 
@@ -754,11 +844,12 @@ impl NbtRules {
         &self,
         tag: &mut NbtTag,
         hint: Option<&KeyPreference>,
-        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
+        at: Position,
+        compound: &mut impl FnMut(&mut NbtCompound, Position) -> u64,
     ) -> u64 {
         match tag {
-            NbtTag::Compound(inner) => compound(inner),
-            NbtTag::List(list) => self.body_list(list, hint, compound),
+            NbtTag::Compound(inner) => compound(inner, at),
+            NbtTag::List(list) => self.body_list(list, hint, at, compound),
             NbtTag::String(key) => {
                 let degraded = match self.sounds() {
                     Some((rule, older))
@@ -769,7 +860,7 @@ impl NbtRules {
                     }
                     _ => 0,
                 };
-                self.map_key(hint, key);
+                self.map_key(hint, at, key);
                 degraded
             }
             _ => 0,
@@ -780,7 +871,8 @@ impl NbtRules {
         &self,
         list: &mut [NbtTag],
         hint: Option<&KeyPreference>,
-        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
+        at: Position,
+        compound: &mut impl FnMut(&mut NbtCompound, Position) -> u64,
     ) -> u64 {
         let hint = hint.filter(|preference| preference.reach == Reach::ValueAndList);
         let direct = self.sounds().is_some_and(|(rule, older)| {
@@ -793,11 +885,11 @@ impl NbtRules {
         for child in list {
             let lost = match child {
                 NbtTag::String(key) if direct => {
-                    self.map_key(hint, key);
+                    self.map_key(hint, at, key);
                     *child = direct_sound(core::mem::take(key));
                     0
                 }
-                _ => self.body_value(child, hint, compound),
+                _ => self.body_value(child, hint, at, compound),
             };
             degraded = degraded.saturating_add(lost);
         }
@@ -815,8 +907,9 @@ impl NbtRules {
             .find(|row| row.field.is_none_or(|named| named == field))
     }
 
-    fn map_key(&self, hint: Option<&KeyPreference>, key: &mut String) {
-        if !key.starts_with(NAMESPACE) {
+    fn map_key(&self, hint: Option<&KeyPreference>, at: Position, key: &mut String) {
+        let id = matches!(at, Position::Id | Position::State | Position::Sherds);
+        if !(key.starts_with(NAMESPACE) || id && is_short(key)) {
             return;
         }
         if let Some(substitute) = self.substitute(hint, key) {

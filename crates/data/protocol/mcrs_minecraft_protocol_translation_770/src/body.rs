@@ -5,8 +5,8 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, TypedFields, ValueRule, child_mut,
-    drop_source_only_effects, names_source_only_attribute,
+    ListSounds, NbtRules, Place, Position, Refused, SoundIdKey, SoundRule, TypedFields, ValueRule,
+    child_mut, drop_source_only_effects, names_source_only_attribute,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -69,7 +69,10 @@ fn shearing_sound(hop: Direction, equippable: &mut NbtTag) -> Result<u64, Refuse
     if hop == Direction::Up {
         return Ok(0);
     }
-    Ok(NBT_RULES.body_field(SHEARING_SOUND, sound, &mut |inner| {
-        NBT_RULES.body_compound(inner)
-    }))
+    let at = Position::FullKeys;
+    Ok(
+        NBT_RULES.body_field(SHEARING_SOUND, sound, at, &mut |inner, _| {
+            NBT_RULES.body_compound(inner)
+        }),
+    )
 }

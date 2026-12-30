@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::Direction;
-use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, child_mut, same_key};
+use mcrs_minecraft_protocol_translation_rules::{KeySubstitute, Position, child_mut, same_key};
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 
 use crate::body::{self, NBT_RULES};
@@ -43,8 +43,7 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
         lost = lost.saturating_add(body::stack(&mut item));
         take(&mut item, COMPONENTS)
     });
-    lost = lost.saturating_add(body::compound(block));
-    NBT_RULES.map_short_keys(block);
+    lost = lost.saturating_add(body::compound(block, Position::Entity));
     if let Some(lock) = lock {
         block.put(LOCK, lock);
     }
@@ -135,10 +134,9 @@ fn spawned(entity: &mut NbtCompound) -> u64 {
 }
 
 fn equip(entity: &mut NbtCompound, id: Option<&str>) -> u64 {
-    let Some(NbtTag::Compound(mut equipment)) = take(entity, "equipment") else {
+    let Some(NbtTag::Compound(equipment)) = take(entity, "equipment") else {
         return 0;
     };
-    NBT_RULES.map_short_equipment_keys(&mut equipment);
     for (list, slots) in [("HandItems", &HANDS[..]), ("ArmorItems", &ARMOR[..])] {
         if slots.iter().any(|slot| equipment.get(slot).is_some()) {
             let stacks: Vec<NbtTag> = slots

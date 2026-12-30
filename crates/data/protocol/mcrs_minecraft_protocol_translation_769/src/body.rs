@@ -4,8 +4,7 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::LayoutPair;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    ListSounds, NbtRules, Refused, SoundIdKey, SoundRule, TextForm, apply_block_rules,
-    remove_hovers,
+    ListSounds, NbtRules, Position, Refused, SoundIdKey, SoundRule, TextForm, remove_hovers,
 };
 use mcrs_minecraft_text::field_name::{COMPONENTS, ID};
 use mcrs_minecraft_text::json_to_text;
@@ -17,6 +16,7 @@ use crate::text;
 const PAIR: Option<LayoutPair> = LayoutPair::above(PROTOCOL_1_21_4);
 const TEXTS: [&str; 4] = ["description", "title", "author", "style"];
 const COUNT: &str = "count";
+const OLDER_ITEM_FIELDS: [&str; 4] = ["HandItems", "ArmorItems", "body_armor_item", "SaddleItem"];
 const TEXT_COMPONENTS: [DataComponentType; 4] = [
     DataComponentType::CustomName,
     DataComponentType::ItemName,
@@ -66,16 +66,24 @@ pub(crate) fn json(text: &mut NbtTag) -> u64 {
     NBT_RULES.json(text).unwrap_or(1)
 }
 
-pub(crate) fn compound(compound: &mut NbtCompound) -> u64 {
+pub(crate) fn compound(compound: &mut NbtCompound, position: Position) -> u64 {
     if is_stack(compound) {
         return stack(compound);
     }
-    apply_block_rules(compound, &BLOCK_RULES);
+    NBT_RULES.apply_blocks(compound, position);
+    let fields = position.fields(compound);
     let mut lost = 0u64;
     for (name, child) in &mut compound.child_tags {
         lost = lost.saturating_add(match name.as_str() {
             name if TEXTS.contains(&name) => NBT_RULES.tree(Direction::Down, child),
-            name => NBT_RULES.body_field(name, child, &mut self::compound),
+            name => {
+                let at = if position == Position::Entity && OLDER_ITEM_FIELDS.contains(&name) {
+                    Position::Item
+                } else {
+                    fields(name, child)
+                };
+                NBT_RULES.body_field(name, child, at, &mut self::compound)
+            }
         });
     }
     lost

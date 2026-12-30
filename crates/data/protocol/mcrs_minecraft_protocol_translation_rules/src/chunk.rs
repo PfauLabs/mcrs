@@ -1,4 +1,3 @@
-use crate::text::bare_key;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
@@ -60,26 +59,17 @@ pub fn retain_counted<T>(items: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -
     u64::try_from(listed.saturating_sub(items.len())).unwrap_or(u64::MAX)
 }
 
-pub fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
-    let Some(NbtTag::String(name)) = compound.get(NAME) else {
-        return;
-    };
-    let rule = rules
-        .binary_search_by_key(&name.as_str(), |rule| rule.block)
-        .ok()
-        .and_then(|at| rules.get(at));
-    if let Some(rule) = rule {
-        apply_rule(compound, rule);
+pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
+    match (key.strip_prefix(b"minecraft:"), key) {
+        (Some(bare), _) | (None, [b':', bare @ ..]) => bare,
+        (None, bare) => bare,
     }
 }
 
-pub(crate) fn apply_short_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
+pub(crate) fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
     let Some(NbtTag::String(name)) = compound.get(NAME) else {
         return;
     };
-    if name.contains(':') && !name.starts_with(':') {
-        return;
-    }
     if let Some(rule) = block_rule(rules, bare_key(name.as_bytes())) {
         apply_rule(compound, rule);
     }
