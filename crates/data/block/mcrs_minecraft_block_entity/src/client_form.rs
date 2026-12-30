@@ -138,7 +138,6 @@ impl Form {
             (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::String),
             (Form::Text, _) => text(tag, lost, 0),
             (Form::Side, NbtTag::Compound(held)) => side(held, lost),
-            (Form::BlockState, NbtTag::String(_)) => Some(tag.clone()),
             (Form::BlockState, _) => rewritten::<BlockState>(tag),
             (Form::Compound, NbtTag::Compound(_)) => Some(tag.clone()),
             (Form::Patterns, NbtTag::List(layers)) => Some(listed(layers, lost, pattern_layer)),

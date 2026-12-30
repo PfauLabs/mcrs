@@ -4,7 +4,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::Error;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 use crate::client_data::{
     Loot, TrialSpawnerPhase, apply_load_defaults, client_form, is_loot_container, is_modelled,
@@ -33,6 +33,12 @@ pub struct Loaded {
     pub fault: Option<Error>,
 }
 
+#[derive(Debug)]
+pub struct ColumnLoaded {
+    pub loaded: Loaded,
+    pub moved_from: Option<BlockPos>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoLootTable;
 
@@ -49,37 +55,55 @@ impl SavedBlockEntity {
         mut compound: NbtCompound,
         front: impl FnOnce(Option<BlockPos>) -> JigsawFront,
     ) -> Loaded {
-        for axis in AXES {
-            let at = compound.get(axis).map(|tag| from_tag::<i32>(tag.clone()));
-            if let Some(Ok(at)) = at {
-                compound.put_int(axis, at);
+        write_axes_as_ints(&mut compound);
+        match compound.get_string("id").and_then(BlockEntityType::read) {
+            Some(kind) => {
+                let at = position_in(&compound);
+                read_as(kind, compound, || front(at))
             }
+            None => kept(compound, None),
         }
+    }
+
+    pub fn read_placed(
+        mut compound: NbtCompound,
+        kind: BlockEntityType,
+        at: BlockPos,
+        front: JigsawFront,
+    ) -> Loaded {
+        compound.put_string("id", kind.as_static_str().to_owned());
+        put_position(&mut compound, at);
+        read_as(kind, compound, || front)
+    }
+
+    pub fn read_in_column(
+        mut compound: NbtCompound,
+        column: ColumnPos,
+        block: impl FnOnce(BlockPos) -> Option<(BlockEntityType, JigsawFront)>,
+    ) -> ColumnLoaded {
+        write_axes_as_ints(&mut compound);
+        let mut moved_from = None;
+        let at = position_in(&compound).map(|saved| {
+            let at = wrap_into_column(saved, column);
+            if at != saved {
+                put_position(&mut compound, at);
+                moved_from = Some(saved);
+            }
+            at
+        });
         let kind = compound.get_string("id").and_then(BlockEntityType::read);
-        let Some(kind) = kind.filter(|kind| is_modelled(*kind)) else {
-            return Loaded {
-                entity: Self::Kept(compound),
-                fault: None,
-            };
+        let loaded = match (kind, at) {
+            (None, _) => kept(compound, Some("it names no block entity type")),
+            (_, None) => kept(compound, Some("it has no position")),
+            (Some(kind), Some(at)) => match block(at) {
+                Some((of_block, front)) if of_block == kind => read_as(kind, compound, || front),
+                _ => kept(
+                    compound,
+                    Some("the block at its position has no block entity of this type"),
+                ),
+            },
         };
-        let mut loaded = compound.clone();
-        apply_load_defaults(kind, &mut loaded, front(position_in(&compound)));
-        let (entry, unread) = ModelledBlockEntity::new(kind, loaded);
-        match entry
-            .check_nested()
-            .and_then(|()| check_loot(kind, &compound))
-        {
-            Ok(()) => Loaded {
-                entity: Self::Modelled(entry),
-                fault: unread.map(|key| {
-                    Error::SerdeError(format!("`{key}` has a value that does not read"))
-                }),
-            },
-            Err(error) => Loaded {
-                entity: Self::Kept(compound),
-                fault: Some(error),
-            },
-        }
+        ColumnLoaded { loaded, moved_from }
     }
 
     pub fn from_typed(typed: TypedBlockEntity) -> Result<Self, Error> {
@@ -120,10 +144,7 @@ impl SavedBlockEntity {
     }
 
     pub fn set_position(&mut self, pos: BlockPos) {
-        let saved = self.unsent_mut();
-        for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
-            saved.put_int(axis, at);
-        }
+        put_position(self.unsent_mut(), pos);
     }
 
     pub fn set_loot_seed(&mut self, seed: i64) {
@@ -211,6 +232,10 @@ impl ModelledBlockEntity {
         position_in(&self.saved)
     }
 
+    pub fn saved(&self) -> &NbtCompound {
+        &self.saved
+    }
+
     pub fn set_loot(&mut self, table: String, seed: i64) -> Result<(), NoLootTable> {
         let stacks = match loot_of(self.kind) {
             Loot::Never => return Err(NoLootTable),
@@ -232,6 +257,61 @@ impl ModelledBlockEntity {
         let loaded = self.client.as_deref().unwrap_or(&self.saved);
         sent_data(self.kind, loaded, phase)
     }
+}
+
+fn read_as(
+    kind: BlockEntityType,
+    compound: NbtCompound,
+    front: impl FnOnce() -> JigsawFront,
+) -> Loaded {
+    if !is_modelled(kind) {
+        return kept(compound, None);
+    }
+    let mut loaded = compound.clone();
+    apply_load_defaults(kind, &mut loaded, front());
+    let (entry, unread) = ModelledBlockEntity::new(kind, loaded);
+    match entry
+        .check_nested()
+        .and_then(|()| check_loot(kind, &compound))
+    {
+        Ok(()) => Loaded {
+            entity: SavedBlockEntity::Modelled(entry),
+            fault: unread
+                .map(|key| Error::SerdeError(format!("`{key}` has a value that does not read"))),
+        },
+        Err(error) => Loaded {
+            entity: SavedBlockEntity::Kept(compound),
+            fault: Some(error),
+        },
+    }
+}
+
+fn kept(compound: NbtCompound, reason: Option<&str>) -> Loaded {
+    Loaded {
+        entity: SavedBlockEntity::Kept(compound),
+        fault: reason.map(|reason| Error::SerdeError(reason.to_owned())),
+    }
+}
+
+fn write_axes_as_ints(compound: &mut NbtCompound) {
+    for axis in AXES {
+        let at = compound.get(axis).map(|tag| from_tag::<i32>(tag.clone()));
+        if let Some(Ok(at)) = at {
+            compound.put_int(axis, at);
+        }
+    }
+}
+
+fn put_position(compound: &mut NbtCompound, pos: BlockPos) {
+    for (axis, at) in AXES.into_iter().zip([pos.x, pos.y, pos.z]) {
+        compound.put_int(axis, at);
+    }
+}
+
+fn wrap_into_column(pos: BlockPos, column: ColumnPos) -> BlockPos {
+    let within =
+        |column: i32, at: i32| (column << SectionPos::BITS) | (at & ((1 << SectionPos::BITS) - 1));
+    BlockPos::new(within(column.x, pos.x), pos.y, within(column.z, pos.z))
 }
 
 fn put_loot_seed(saved: &mut NbtCompound, seed: i64) {
