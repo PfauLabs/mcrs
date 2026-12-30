@@ -218,6 +218,12 @@ impl KindRows {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum EntryKinds {
+    Every,
+    Only(EntityType),
+}
+
 #[derive(Resource, Debug, Default)]
 pub struct EntryTable {
     kinds: Vec<KindRows>,
@@ -262,8 +268,15 @@ impl EntryTable {
         }
     }
 
-    fn components(&self) -> impl Iterator<Item = ComponentId> {
-        self.kinds
+    fn components_of(&self, kinds: EntryKinds) -> impl Iterator<Item = ComponentId> {
+        let kinds = match kinds {
+            EntryKinds::Only(entity_type) => self
+                .kinds
+                .get(entity_type.id().index())
+                .map_or(&[][..], std::slice::from_ref),
+            EntryKinds::Every => &self.kinds,
+        };
+        kinds
             .iter()
             .flat_map(|kind| &kind.entries)
             .flat_map(EntryRow::components)
@@ -340,16 +353,20 @@ impl EntryTable {
     }
 }
 
-pub fn read_entry_components<D: QueryData, F: QueryFilter>(builder: &mut QueryBuilder<'_, D, F>) {
-    let components: Vec<_> = builder
-        .world()
-        .get_resource::<EntryTable>()
-        .into_iter()
-        .flat_map(EntryTable::components)
-        .collect();
-    builder.optional(|builder| {
-        for component in components {
-            builder.ref_id(component);
-        }
-    });
+pub fn read_entries_of<D: QueryData, F: QueryFilter>(
+    kinds: EntryKinds,
+) -> impl FnOnce(&mut QueryBuilder<'_, D, F>) {
+    move |builder| {
+        let components: Vec<_> = builder
+            .world()
+            .get_resource::<EntryTable>()
+            .into_iter()
+            .flat_map(|table| table.components_of(kinds))
+            .collect();
+        builder.optional(|builder| {
+            for component in components {
+                builder.ref_id(component);
+            }
+        });
+    }
 }
