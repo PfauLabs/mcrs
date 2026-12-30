@@ -117,7 +117,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                     .after(ColumnLifecycleSet)
                     .before(ColumnCoolSet)
                     .before(ColumnStreamSet),
-                advance_production::<H>
+                advance_production::<H>()
                     .run_if(production_has_work)
                     .in_set(ColumnStreamSet)
                     .in_set(ColumnProductionSet),

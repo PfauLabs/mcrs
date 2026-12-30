@@ -258,7 +258,8 @@ bundle a second time. No system scans the population, and no component holds a c
   and index replaces the first one and logs a warning. A plugin adds its rows when it is built, before the first tick.
 
 **Players.** `publish_player_data` in the set `PublishPlayerEntries` reads the queue of the
-players. It runs only when the queue holds something or when a player enters a world.
+players. It runs only when the queue holds something or when a player enters a world. The query of
+a player system declares only the rows of its kind.
 
 - Each player with a change makes one `PlayerData::Reported` for the viewers and one packet for its
   own client. Both hold only the changed entries, in the order of the index.
