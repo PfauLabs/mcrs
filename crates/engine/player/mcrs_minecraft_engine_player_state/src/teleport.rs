@@ -390,6 +390,11 @@ impl Arrival {
     }
 
     #[must_use]
+    pub fn moved_to(self, to: Transform) -> Self {
+        self.redirected(to, DimensionChange::Changes)
+    }
+
+    #[must_use]
     pub const fn transform(&self) -> Transform {
         self.transform
     }
@@ -408,12 +413,18 @@ impl Arrival {
     }
 
     #[must_use]
+    pub(crate) fn is_awaited(&self) -> bool {
+        self.level_load == LevelLoad::Starts || self.from.is_some()
+    }
+
+    #[must_use]
     fn redirected(self, to: Transform, dimension: DimensionChange) -> Self {
         let turned = to.rotation != self.transform.rotation;
         let look_at = self
             .look_at
             .filter(|_| dimension == DimensionChange::Stays && !turned);
         Self {
+            from: self.from,
             look_at,
             level_load: self.level_load,
             kept: self.kept,

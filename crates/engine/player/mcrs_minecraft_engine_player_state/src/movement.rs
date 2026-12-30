@@ -25,7 +25,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 
 use crate::loaded_client::UnloadedClient;
 use crate::player_request::{
-    LevelLoadStarts, PlayerMotionSet, PlayerRequest, apply_player_requests, send_level_packets,
+    LevelLoadStarts, PlayerMotionSet, PlayerRequest, apply_player_requests, redirect_placements,
+    send_level_packets,
 };
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
@@ -84,6 +85,7 @@ impl Plugin for MovementPlugin {
         app.add_observer(end_revived_fall);
         app.add_message::<PlayerRequest>();
         app.add_message::<LevelLoadStarts>();
+        app.add_observer(redirect_placements);
         if let Err(error) = app.try_register_required_components::<Player, OnGround>() {
             tracing::error!("a player does not require its on-ground flag: {error}");
         }

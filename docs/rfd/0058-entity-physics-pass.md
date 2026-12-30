@@ -166,6 +166,10 @@ request that refused a player.
 - The request sets the on-ground flag of a player (CMD-TP-024). For a player that changes
   dimension, the new dimension sets it.
 - One function places a player, for the request and for `apply_player_requests`.
+- The last order for the place of a player wins. A completed teleport discards a plain placement
+  that waits for that player. A placement that starts a level load or completes a change of
+  dimension stays, and it gets the place of the teleport. A level entry that waits gets it too. Thus
+  the client gets its level load one time, after the last position packet.
 - The fields of `Arrival` are private. Its constructors take the resolved transform and the
   relative step, so that the packet and the server agree.
 - A later portal uses this request. This supersedes `ChangeDimensionRequest` and its cause.

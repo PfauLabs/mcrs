@@ -184,6 +184,8 @@ When you change the destination, the client gets it as an absolute place. The se
 
 A cancelled player stays where it was, and `/teleport` does not count it. A redirected player is counted, and the answer of the command names the new place. A teleport of a player in another dimension applies later, so the sender does not learn the result: its answer names the requested place even when an observer cancels or redirects the teleport. The later commands of the same tick also see the requested place of that player.
 
+If several teleports of one player run in a tick, the last one wins. It also replaces a placement that still waits for a player who joins or respawns.
+
 After a completed teleport the server triggers `EntityTeleported` with the place that the player left. When the player changes dimension, the event comes in the world of the new dimension, after the player arrives there.
 
 ## Change an attribute

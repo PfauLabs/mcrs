@@ -2,7 +2,7 @@ use crate::RespawnDepartureRequest;
 use crate::client_view_distance::{ViewDistanceInputChanged, derive_view_distances};
 use crate::consume_inbound_player_spawn::{InboundPlayerSpawnSet, consume_inbound_player_spawn};
 use crate::departure::PlayerTransfer;
-use crate::enter_level_packets::{EnterLevel, EnterLevelSet, enter_levels};
+use crate::enter_level_packets::{EnterLevel, EnterLevelSet, enter_levels, redirect_level_entries};
 use crate::op_level::{refresh_op_levels, send_op_level};
 use crate::persistence;
 use crate::player_dimension_change::receive_transfers;
@@ -47,6 +47,7 @@ impl Plugin for PlayerFlowPlugin {
         app.add_message::<OutboundPlayerLeft>();
         app.add_message::<OutboundPlayerReleased>();
         app.add_observer(reset_file_state);
+        app.add_observer(redirect_level_entries);
         app.add_systems(
             FixedUpdate,
             derive_view_distances

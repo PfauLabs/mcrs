@@ -1,6 +1,8 @@
+use alloc::vec::Vec;
 use bevy_ecs::change_detection::{DetectChanges, Ref, Tick};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter, Messages};
+use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
@@ -54,6 +56,30 @@ pub(crate) struct LevelLoadStarts(PlayerSession);
 pub(crate) enum PlayerWrite {
     Place(Arrival),
     StopSprint { read_at: Tick },
+}
+
+pub(crate) fn redirect_placements(
+    teleported: On<EntityTeleported>,
+    placed: Query<&Transform>,
+    mut requests: ResMut<Messages<PlayerRequest>>,
+) {
+    let player = teleported.entity;
+    let Ok(&transform) = placed.get(player) else {
+        return;
+    };
+    if requests.is_empty() {
+        return;
+    }
+    let redirected: Vec<PlayerRequest> = requests
+        .drain()
+        .filter_map(|request| match request.write {
+            PlayerWrite::Place(arrival) if request.player == player => arrival
+                .is_awaited()
+                .then(|| PlayerRequest::place(player, arrival.moved_to(transform))),
+            _ => Some(request),
+        })
+        .collect();
+    requests.write_batch(redirected);
 }
 
 type Targets<'w, 's> = Query<

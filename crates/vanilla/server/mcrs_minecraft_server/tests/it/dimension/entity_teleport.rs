@@ -5,13 +5,17 @@ use bevy_ecs::system::{Command, Commands, Query, ResMut};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END};
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_state::{
-    EntityTeleportChange, EntityTeleportRequest, EntityTeleported, Place, TeleportRefusal,
+    Arrival, EntityTeleportChange, EntityTeleportRequest, EntityTeleported, Place, PlayerRequest,
+    TeleportRefusal,
 };
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 use crate::host_app::{self, PlayServer};
+use crate::support::{LevelStep, level_steps};
 
 #[derive(Clone, Copy, Debug)]
 enum Victim {
@@ -185,5 +189,92 @@ fn a_teleport_is_told_once_where_the_entity_is_after_its_move() {
         assert_eq!(shown_in(&mut server, end), there, "{case}");
         let resides = if changes { end } else { overworld };
         assert!(server.player_in(resides, anchor).is_some(), "{case}");
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Queued {
+    Placement,
+    FirstPlacement,
+    LevelEntry,
+}
+
+#[test]
+fn a_teleport_replaces_the_placement_that_waits_and_keeps_its_level_load() {
+    let to = Transform {
+        translation: DVec3::new(20.5, 90.0, -3.5),
+        rotation: Rotation::new(90.0, 10.0),
+    };
+    let waiting = Transform::from_translation(DVec3::new(100.5, 70.0, 100.5));
+    let cases = [
+        (Queued::Placement, vec![LevelStep::Position]),
+        (
+            Queued::FirstPlacement,
+            vec![
+                LevelStep::Position,
+                LevelStep::Position,
+                LevelStep::ChunkLoadStart,
+            ],
+        ),
+        (
+            Queued::LevelEntry,
+            vec![
+                LevelStep::Position,
+                LevelStep::Respawn { data_to_keep: 0 },
+                LevelStep::Position,
+                LevelStep::ChunkLoadStart,
+            ],
+        ),
+    ];
+    for (queued, expected) in cases {
+        let (mut server, _, anchor) = start(Observer::Watches);
+        let player = server.player(anchor);
+        let world = server.world();
+        match queued {
+            Queued::Placement => {
+                world.write_message(PlayerRequest::place(player, Arrival::absolute(waiting)));
+            }
+            Queued::FirstPlacement => {
+                let arrival = Arrival::absolute(waiting).starting_level_load();
+                world.write_message(PlayerRequest::place(player, arrival));
+            }
+            Queued::LevelEntry => {
+                let arrival = Arrival::respawned(waiting);
+                world.write_message(EnterLevel { player, arrival });
+            }
+        }
+        EntityTeleportRequest::to(player, to).apply(world).unwrap();
+
+        let packets = server.ticks(anchor, 3);
+
+        let positions: Vec<_> = packets
+            .iter()
+            .filter_map(|packet| match packet {
+                PacketPayload::PlayerPosition(position) => Some(position),
+                _ => None,
+            })
+            .collect();
+        for position in &positions {
+            assert_eq!(position.position, to.translation, "{queued:?}");
+            assert_eq!(position.look, to.rotation.into(), "{queued:?}");
+        }
+        let steps: Vec<LevelStep> = level_steps(&packets)
+            .into_iter()
+            .filter(|step| {
+                matches!(
+                    step,
+                    LevelStep::Position | LevelStep::ChunkLoadStart | LevelStep::Respawn { .. }
+                )
+            })
+            .collect();
+        assert_eq!(steps, expected, "{queued:?}");
+        let world = server.world();
+        assert_eq!(world.get(player), Some(&to), "{queued:?}");
+        let last = positions.last().unwrap();
+        assert_eq!(
+            host_app::pending_teleport(world, player),
+            Some((last.teleport_id.0, to.translation)),
+            "{queued:?}"
+        );
     }
 }

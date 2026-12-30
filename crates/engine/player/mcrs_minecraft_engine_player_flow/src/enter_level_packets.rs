@@ -2,6 +2,7 @@ use crate::op_level::{AnnouncedOpLevel, op_level_packets};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter, Messages};
+use bevy_ecs::observer::On;
 use bevy_ecs::prelude::With;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Query, Res, ResMut, SystemParam};
@@ -9,7 +10,9 @@ use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId};
-use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest, SentAbilities, respawn_packet};
+use mcrs_minecraft_engine_player_state::{
+    Arrival, EntityTeleported, PlayerRequest, SentAbilities, respawn_packet,
+};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     CommandTreePackets, DefaultOpLevel, OpList, PlayerEnteredWorld, PlayerFlying, PlayerOpLevel,
@@ -17,6 +20,7 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, PlayerGameMode};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
@@ -86,6 +90,34 @@ pub(crate) fn enter_levels(
         placements.write(PlayerRequest::place(player, arrival.starting_level_load()));
         entered.write(PlayerEnteredWorld { player });
     }
+}
+
+pub(crate) fn redirect_level_entries(
+    teleported: On<EntityTeleported>,
+    placed: Query<&Transform>,
+    mut entries: ResMut<Messages<EnterLevel>>,
+) {
+    let player = teleported.entity;
+    let Ok(&transform) = placed.get(player) else {
+        return;
+    };
+    if entries.is_empty() {
+        return;
+    }
+    let redirected: Vec<EnterLevel> = entries
+        .drain()
+        .map(|entry| {
+            if entry.player == player {
+                EnterLevel {
+                    arrival: entry.arrival.moved_to(transform),
+                    ..entry
+                }
+            } else {
+                entry
+            }
+        })
+        .collect();
+    entries.write_batch(redirected);
 }
 
 #[derive(SystemParam)]
