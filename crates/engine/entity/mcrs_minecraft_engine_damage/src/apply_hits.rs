@@ -77,10 +77,8 @@ impl Defences<'_, '_> {
         let mut immune = entity_type.map_or(DamageTags::empty(), |&entity_type| {
             self.immunity.immune(entity_type)
         });
-        let fire_immune = fire_immune
-            .copied()
-            .or_else(|| entity_type.map(|&entity_type| FireImmune::of(entity_type)));
-        if fire_immune == Some(FireImmune(true)) || effects.is_some_and(ActiveEffects::resists_fire)
+        if FireImmune::of_entity(fire_immune, entity_type)
+            || effects.is_some_and(ActiveEffects::resists_fire)
         {
             immune = immune.union(DamageTags::IS_FIRE);
         }

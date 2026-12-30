@@ -155,10 +155,6 @@ pub(crate) struct Mob {
 
 impl MobItem<'_, '_> {
     fn victim(&self) -> Victim {
-        let fire_immune = self
-            .fire_immune
-            .copied()
-            .unwrap_or_else(|| FireImmune::of(*self.kind));
         Victim {
             target: HitTarget {
                 entity: self.entity,
@@ -167,7 +163,7 @@ impl MobItem<'_, '_> {
             },
             flammability: Flammability {
                 is_player: false,
-                fire_immune: fire_immune.0,
+                fire_immune: FireImmune::of_entity(self.fire_immune, Some(self.kind)),
                 invulnerable: false,
                 burning_time: burning_time(self.attributes),
             },

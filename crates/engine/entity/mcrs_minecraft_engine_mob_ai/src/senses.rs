@@ -78,11 +78,7 @@ impl SensesItem<'_, '_> {
             held: self.held || self.no_ai == Some(&NoAi(true)),
             hits: self.hits.map(HitRecord::state),
             on_fire: self.fire.is_some_and(|fire| fire.is_burning())
-                && !self
-                    .fire_immune
-                    .copied()
-                    .unwrap_or_else(|| FireImmune::of(*self.kind))
-                    .0,
+                && !FireImmune::of_entity(self.fire_immune, Some(self.kind)),
             malus: self.malus,
         })
     }
