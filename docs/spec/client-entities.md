@@ -1811,8 +1811,8 @@ for the factors of the state.
   3. Each other type scales its adult box, its adult eye height and all its adult points by `g`. A
      `sulfur_cube` is an exception: the baby flag does not change its box and its eye height. Only
      its size (CENTS-RIDE-009, item 5) and `s` change them.
-  4. The age scale `g` is 0.5f, except: `turtle` 0.3f, `dolphin` 0.65f, `camel` and
-     `camel_husk` 0.6f, `goat` 0.55f, `happy_ghast` 0.2375f, `armadillo` 0.6f.
+  4. The age scale `g` is 0.5f, except: `turtle` 0.3f, `dolphin` 0.65f, `camel` 0.6f,
+     `goat` 0.55f, `happy_ghast` 0.2375f, `armadillo` 0.6f.
   5. In items 2 and 3, the width of the baby box is `f32(w · k)` and the height is `f32(h · k)`.
      `w` and `h` are the width and the height of the type (`entity_types.json`). `k` is the
      factor of the row or `g`. The factors of the state and the factor `s` of CENTS-RIDE-009,
