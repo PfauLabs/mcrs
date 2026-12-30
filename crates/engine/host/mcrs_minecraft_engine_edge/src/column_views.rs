@@ -66,7 +66,7 @@ pub(crate) struct UnpackedColumns {
 
 #[derive(Default)]
 pub struct ColumnViews {
-    players: FxHashMap<PlayerSession, PlayerColumns>,
+    players: FxHashMap<PlayerSession, Box<PlayerColumns>>,
     feeds: Feeds,
     requests: FxHashMap<Entity, Vec<ColumnRequest>>,
     sessions: Vec<PlayerSession>,
@@ -518,7 +518,7 @@ impl ColumnViews {
                 .players
                 .get(&session)
                 .filter(|_| !blocked.contains(&session));
-            let has_view = player.is_some_and(PlayerColumns::is_view_sent);
+            let has_view = player.is_some_and(|player| player.is_view_sent());
             let has_room = join.held.is_empty() || self.window.room() > 0;
             let ends = has_view && has_room || now.wrapping_sub(join.since) >= MAX_WAIT_TICKS;
             if ends {
@@ -646,7 +646,7 @@ impl ColumnViews {
         }
         let Some(player) = self.players.get_mut(&session) else {
             send_cache_view(None, view, session, out);
-            let mut player = PlayerColumns::new(dim, view);
+            let mut player = Box::new(PlayerColumns::new(dim, view));
             view.each_column(|column| {
                 player.queued.insert(column);
             });
