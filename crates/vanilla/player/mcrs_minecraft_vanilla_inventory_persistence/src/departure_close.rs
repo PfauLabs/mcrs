@@ -8,7 +8,7 @@ use bevy_ecs::system::In;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
-use bevy_ecs::world::{EntityRef, World};
+use bevy_ecs::world::World;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -86,25 +86,17 @@ pub(crate) fn close_at_leave(
         if let Some(&player) = index.0.get(&left.session)
             && carried.is_held_by(player)
         {
-            commands.run_system_cached_with(close_departing, player);
+            commands.run_system_cached_with(close_leaving, player);
         }
     }
 }
 
 pub(crate) fn close_at_dimension_change(
     departures: Res<DepartureRequests>,
-    players: Query<EntityRef>,
-    carried: CarriedItems,
     mut commands: Commands,
 ) {
     for player in departures.players() {
-        if carried.is_held_by(player)
-            && players
-                .get(player)
-                .is_ok_and(|player| check_departure(player).is_ok())
-        {
-            commands.run_system_cached_with(close_departing, player);
-        }
+        commands.run_system_cached_with(close_departing, player);
     }
 }
 
@@ -112,8 +104,18 @@ pub(crate) fn departures_requested(requests: Option<Res<DepartureRequests>>) -> 
     requests.is_some_and(|requests| requests.players().next().is_some())
 }
 
-fn close_departing(In(player): In<Entity>, mut close: DepartureClose) {
+fn close_leaving(In(player): In<Entity>, mut close: DepartureClose) {
     close.close(player);
+}
+
+fn close_departing(In(player): In<Entity>, carried: CarriedItems, mut close: DepartureClose) {
+    let departs = close
+        .world
+        .get_entity(player)
+        .is_ok_and(|player| check_departure(player).is_ok());
+    if departs && carried.is_held_by(player) {
+        close.close(player);
+    }
 }
 
 impl DepartureClose<'_, '_> {
