@@ -1,8 +1,9 @@
-# Feature placement: the update shape of a tree, the randomized integer provider and the bounds of a placement
+# Feature placement: the soil and the update shape of a tree, the randomized integer provider and the bounds of a placement
 
 Version: see `assets/minecraft/version.json`.
 
-This document states what a tree feature does after it placed its blocks, and how the block state
+This document states what a tree feature places below its trunk, what it does after it placed its
+blocks, and how the block state
 provider `minecraft:randomized_int` chooses a state. It also states the result of a write outside
 the vertical extent, and of a read or a write outside the placement area. It states the value of a
 biome read. It does not state the
@@ -17,6 +18,7 @@ shape of a trunk or of foliage, the selection of positions, or the order of feat
   tree feature placed a block through its root placer, trunk placer, foliage placer or tree
   decorator. A position that the tree feature skips is not a cell. A position that a placer sets
   two times is one cell.
+- **Soil cell**: a trunk cell below the lowest log of a trunk (FEA-TRE-004).
 - **Bounds**: the smallest box that holds each root cell, trunk cell, foliage cell and decoration
   cell.
 - **Update shape**: a set of positions inside the bounds. The positions are cells of the bounds.
@@ -45,7 +47,7 @@ section "Semantics, not accidents".
 
 | Prefix | Subject |
 |--------|---------|
-| `FEA-TRE` | the update shape of a tree |
+| `FEA-TRE` | the soil cells and the update shape of a tree |
 | `FEA-BSP` | block state providers |
 | `FEA-BND` | the bounds of a placement |
 | `FEA-SRV` | the survival test and the face test of a feature |
@@ -116,6 +118,51 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The order of the faces is
 unspecified, and a parity test must not compare it.
+
+### FEA-TRE-004: The soil cells below a trunk
+
+- **Observer:** a player and a save file. The block below a trunk changes, and the decorations of
+  the ground get other positions.
+- **Inputs:** the field `below_trunk_provider` of the tree feature. It is a block state provider. The
+  origin of the tree is the position of its lowest log.
+- **Behavior:** the trunk placer handles each soil position before it places the first log. The type
+  of the trunk placer gives the soil positions:
+
+| Trunk placer | Soil positions |
+|--------------|----------------|
+| `minecraft:straight_trunk_placer` | one below each log of the lowest row. The row is a square, and `trunk_width` is its side. The default of `trunk_width` is 1. |
+| `minecraft:fancy_trunk_placer`, `minecraft:forking_trunk_placer`, `minecraft:bending_trunk_placer`, `minecraft:cherry_trunk_placer`, `minecraft:poplar_trunk_placer` | one below the origin |
+| `minecraft:dark_oak_trunk_placer`, `minecraft:giant_trunk_placer`, `minecraft:mega_jungle_trunk_placer` | four: one below the origin, and its neighbours at x + 1, at z + 1, and at x + 1 and z + 1 |
+| `minecraft:upwards_branching_trunk_placer` | none |
+
+- When the provider gives a state for a soil position, the trunk placer sets that state there. The
+  position is then a trunk cell. When the provider gives no state, the block stays, and the position
+  is not a cell.
+- A soil cell is a trunk cell for each later step: for each tree decorator, for the update shape and
+  for the leaf pass. Thus the lowest trunk cell of a tree with a soil cell is one below its lowest
+  log.
+- The decorator `minecraft:place_on_ground` uses the lowest trunk cells of a tree with no root cell. The
+  y of these cells is the middle y of its tries. The block that it places is one above the position
+  of a try.
+- The decorators and the later trees of the same placed feature take their random numbers from one
+  sequence. Thus a soil cell that is not a trunk cell for a decorator changes each later tree of the column.
+
+| Tree feature | Floor below the lowest log | Result |
+|--------------|----------------------------|--------|
+| `minecraft:oak` | `minecraft:grass_block` | one `minecraft:dirt` below the trunk |
+| `minecraft:dark_oak` | `minecraft:grass_block` | four `minecraft:dirt` |
+| `minecraft:azalea_tree` | `minecraft:grass_block` | one `minecraft:rooted_dirt` |
+| `minecraft:mangrove` | `minecraft:grass_block` | the floor stays |
+| a tree with `minecraft:place_on_ground` of `height` 0 | `minecraft:grass_block` | its decorations are on the floor |
+| the same tree | `minecraft:podzol` | the floor stays, and no decoration is on it |
+
+The provider `minecraft:soil_beneath_tree` of the vanilla data pack gives `minecraft:dirt`. It gives no
+state for a block of the block tag `minecraft:cannot_replace_below_tree_trunk`.
+`minecraft:grass_block` is not in that tag. `minecraft:podzol` and `minecraft:dirt` are in it.
+
+Provenance: `source_suggested_black_box_confirmed` by
+`tools/vanilla-server/experiments/tree-soil/queries.commands` with FEA-E3, and by FEA-E1 for the
+soil. Kind: semantic. Confidence: high.
 
 ---
 
@@ -405,12 +452,16 @@ top is y 47. The terrain is `minecraft:grass_block` at y 40 over `minecraft:ston
 |------------|-------|-------|--------|
 | FEA-E1 | FEA-BND-001, FEA-BND-002 | Put the pack `feature-bounds` in the folder `datapacks` of the world. Start the server. Send the lines of `tools/vanilla-server/experiments/feature-bounds/queries.commands` to the console. Wait 10 seconds after the line with `forceload`. | Each test passes. In the column at `x0` = 16, `z0` = 16, `minecraft:dirt` is at y 40 and `minecraft:oak_log` is at y 41 and y 46. `minecraft:oak_leaves` is at (16, 47, 16), (19, 47, 16), (16, 47, 19) and (18, 47, 18). Air is at (19, 47, 19), (20, 47, 16), (16, 46, 19) and (16, 45, 19). Thus the tree is cut at the top, and it does not move down. The gold block and the emerald block are present. The diamond block and the lapis block are not present. The read at (16, 50, 16) is at a foliage cell of the tree. The control sand falls to (30, 41, 30), and (30, 45, 30) is air. Below the sand above the top, (20, 47, 20) and (20, 41, 20) are air. The control spring puts water at (29, 45, 18) and (29, 41, 18). Below the spring above the top, (23, 47, 23) and (23, 41, 23) are air. The log has no error. FEA-DEV-002 states the warnings for the chests. |
 | FEA-E2 | FEA-SRV-001, FEA-SRV-002 | Use a new flat world with the pack of `tools/vanilla-server/experiments/sturdy-faces/make_pack.py`. Send the lines of `tools/vanilla-server/experiments/sturdy-faces/queries.commands` to the console. Group B runs `place feature t:sturdy_up` over a base. Group C runs `place feature t:pickle` over a base. | Group B places `minecraft:gold_block` over `cobblestone` and over `snow` with `layers` 8. It fails over `oak_leaves` and over `powder_snow`. Group C places `minecraft:sea_pickle` over `snow` with `layers` 8 and over `oak_leaves`. It fails over `snow` with `layers` 7. |
+| FEA-E3 | FEA-TRE-004 | Use a new flat world with the pack of `tools/vanilla-server/experiments/tree-soil/make_pack.py`. Send the lines of `tools/vanilla-server/experiments/tree-soil/queries.commands` to the console. Group A places one tree of each type of trunk placer on a floor of `minecraft:grass_block`. It counts the soil blocks in the floor. Group B places a tree with `minecraft:place_on_ground` of `height` 0 on grass and on podzol. It counts the decorations at one above the floor. | The count is 1 for `oak`, `fancy_oak`, `acacia`, `cherry`, `orange_poplar` and `azalea_tree`. It is 4 for the straight trunk with `trunk_width` 2, for the giant trunk, for `dark_oak` and for `mega_jungle_tree`. It is 0 for `mangrove`. On grass, 80 decorations are in the square of radius 4. On podzol, no decoration is there, and the floor has no `minecraft:dirt`. |
 
 ---
 
 ## Unresolved
 
-None.
+- Which positions must be free before a huge mushroom grows? In the game, a huge red mushroom can
+  grow where other blocks are in the radius of its cap. Its stem probably needs free positions, and
+  its cap does not. No experiment tests the positions of the red mushroom one by one, or the brown
+  mushroom.
 
 ## Intentional deviations
 

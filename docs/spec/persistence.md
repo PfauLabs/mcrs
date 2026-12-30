@@ -676,6 +676,19 @@ and its placed features. It needs no column after the one that ends the search. 
 keeps its saved blocks. When the server cannot get the blocks of a column, because the generation fails
 or the saved column is unreadable, it goes to the next column.
 
+**What the seed does not fix.** In the game, the y of `spawn.pos` can differ between two first starts
+with the same seed and data pack. A tree near the border of a column can put leaves over the block column
+of the spawn. The full top face is then a face of the leaves. The trees of a column depend on the order in
+which the game decorates the columns around it (`generation-stages.md`, GEN-DEV-004). The start column, the
+column of the spawn, x and z have one value for each world of the fixture.
+
+mcrs gives one y for each seed and data pack (`generation-stages.md`, GEN-STG-009). That y can be a value that
+no start of the game gives.
+
+The fixture marks a world with more than one y in the game. Its row has the field `compare`, with the names of
+the values that a test compares. The names `x` and `z` are the first and the last number of `spawn`. The field
+`reason` states why. A test compares each field of a row with no `compare`.
+
 | Dimension | `spawn.pos` |
 | --- | --- |
 | flat, with the four layers of the default flat preset | `0 -60 0` |
@@ -687,7 +700,7 @@ or the saved column is unreadable, it goes to the next column.
 | debug | `0 80 0` |
 
 Provenance: `source_suggested_black_box_confirmed` by the list `spawns` of
-`docs/spec/fixtures/persistence/first-spawn.json` and by the experiments E11, E13 and E14. `design` for a start
+`docs/spec/fixtures/persistence/first-spawn.json` and by the experiments E11, E13, E14 and E15. `design` for a start
 list with no overworld, for a plugin type and for a column with no blocks: the game has no such start
 list and no plugin type. Reason for the plugin type: it gets the values of a generator with no
 `spawn_target`. Kind: semantic. Confidence: high.
@@ -747,15 +760,16 @@ together have 928 positions.
 
 | World preset | Seed | Climate position | Start column | `spawn.pos` |
 | --- | --- | --- | --- | --- |
-| `minecraft:normal` | -7517531312216179592 | `67 -95` | `4 -6` | `64 70 -96` |
-| `minecraft:normal` | 1 | `163 170` | `10 10` | `160 78 160` |
+| `minecraft:normal` | -7517531312216179592 | `67 -95` | `4 -6` | `64 70 -96`, y not fixed |
+| `minecraft:normal` | 1 | `163 170` | `10 10` | `160 78 160`, y not fixed |
 | `minecraft:normal` | 3 | `0 0` | `0 0` | `0 79 0` |
 | `minecraft:normal` | 6 | `-62 523` | `-4 32` | `-64 72 512` |
 | `minecraft:normal` | 42 | `-31 6` | `-2 0` | `-32 71 0` |
 | `minecraft:large_biomes` | 1 | `912 -1235` | `57 -78` | `912 64 -1248` |
 
-The fixture has more seeds. It also has worlds whose data pack replaces `spawn_target`: their search goes on
-to a later column, or their climate position has a distance that is not 0.
+A y with the text "not fixed" is the y of one start of the game (SAVE-NEW-004). The fixture has more seeds. It
+also has worlds whose data pack replaces `spawn_target`: their search goes on to a later column, or their
+climate position has a distance that is not 0.
 
 Provenance: `source_suggested_black_box_confirmed` by
 `docs/spec/fixtures/persistence/first-spawn.json` and by the experiments E11 and E12. Kind: semantic.
@@ -2897,6 +2911,7 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E12 | SAVE-NEW-005 | Repeat the start of E11 for each case of the fixture list `start_columns`, with `generate-structures` `false`. Add a pack that sets `final_density` to -1.0 and `default_fluid` to `minecraft:air` in the noise settings, and removes `aquifers`. Then call the game with no server for the climate position of 314 seeds. Do this for `minecraft:overworld` and for `minecraft:large_biomes`, each with its own climate targets and with those of the last two cases. Calculate each climate position as SAVE-NEW-005 states. | Each world is empty, so `spawn.pos` is the fallback position. It gives the start column of the fixture, with y 64. The calculated climate position is equal for each seed. |
 | E13 | SAVE-NEW-004 | Repeat the start of E11 for each row of the table of dimensions of SAVE-NEW-004, except the row of the plugin type. Then start a world with a dimension type whose `min_y` is 80. Its noise settings give only water up to y 100. In the world with the generator of the nether, read the blocks at `0 65 0` and `0 66 0`. | `spawn.pos` has the value of the table. In the world of water, the y of `spawn.pos` is 80, and the block there is `minecraft:water`. In the world of the nether, the two blocks are `minecraft:netherrack`: the scan starts at y 65, and item 4 of PLD-RSP-005 does not apply. |
 | E14 | SAVE-NEW-004 | In a world of E11, run `setworldspawn 100 100 100`. Stop the server and start it again. Read `level.dat`. Then set `initialized` to 0 in `level.dat` and start the server again. | After the second start, `spawn.pos` is `100 100 100`. After the third start, it is the position of the first start again. |
+| E15 | SAVE-NEW-004, `generation-stages.md` GEN-DEV-004 | Repeat the start of E11 for each case of the fixture list `spawns`, each time in a new folder. Use different numbers of processors from 1 to 8, with the option `-XX:ActiveProcessorCount` of Java. Start each case with a `spawn_target` four times, and each other case at least eight times. Read `spawn`, and find the tree above the grass of that block column. | The start column, `column_index`, x and z have the value of the fixture in each start. The y has more than one value in four worlds. `minecraft:normal` with the seed 1 gives 70, 74 and 78. With the seed 12345 it gives 142, 145 and 146. With the seed -7517531312216179592 it gives 66, 69 and 70. `minecraft:large_biomes` with the seed 42 gives 108, 110, 111 and 115. Each other case gives one y. With the seed 1, the y 78 comes from a birch with its lowest log at `160 70 161`. The y 74 comes from an oak with its lowest log at `158 70 161`. With the y 70, no tree is over the block column. |
 
 ## Unresolved
 
