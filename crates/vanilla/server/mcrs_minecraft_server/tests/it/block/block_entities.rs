@@ -8,8 +8,9 @@ use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_block_entity::{
-    BeeOccupant, EndGatewayData, SavedBlockEntity, TypedBlockEntity,
+    BeeOccupant, EndGatewayData, JigsawFront, SavedBlockEntity, TypedBlockEntity,
 };
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
@@ -82,9 +83,7 @@ impl<V> PaletteLookup<V> for NoPalette {
     }
 }
 
-fn try_saved_column(
-    block_entities: Vec<NbtCompound>,
-) -> Result<mcrs_minecraft_anvil::Chunk, mcrs_minecraft_anvil::ChunkError> {
+fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", VERSION.world_version);
     root.put_int("xPos", 2);
@@ -99,11 +98,7 @@ fn try_saved_column(
             .collect::<Vec<_>>(),
     );
     let bytes = Nbt::new(String::new(), root).write().unwrap();
-    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true)
-}
-
-fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
-    try_saved_column(block_entities).expect("the saved column parses")
+    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true).expect("the saved column parses")
 }
 
 fn positioned(id: &str) -> NbtCompound {
@@ -138,7 +133,10 @@ fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
 
     let mut no_coordinates = NbtCompound::new();
     no_coordinates.put_string("id", "minecraft:beehive".to_string());
-    assert!(try_saved_column(vec![no_coordinates]).is_err());
+    assert_eq!(
+        saved_column(vec![no_coordinates.clone()]).block_entities,
+        [no_coordinates]
+    );
 
     for entry in every_kind().iter().map(|(entry, _)| entry) {
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
@@ -278,6 +276,36 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         let pos = expected.position();
         assert_eq!(*packed_xz, (((pos.x & 15) << 4) | (pos.z & 15)) as i8);
         assert_eq!(i32::from(*y), pos.y);
+    }
+}
+
+#[test]
+fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
+    let mut chest = positioned("minecraft:chest");
+    chest.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+    let mut stack = NbtCompound::new();
+    stack.put_string("id", "minecraft:bread".to_owned());
+    chest.put_list("Items", vec![NbtTag::Compound(stack)]);
+    let entry = SavedBlockEntity::read(chest, |_| JigsawFront::default()).entity;
+    assert!(entry.is_opaque());
+
+    let without_data = ChunkDataBlockEntity {
+        packed_xz: 0x32,
+        y: 71,
+        kind: BlockEntityType::Chest,
+        data: Cow::Owned(NbtCompound::new()),
+    };
+    for (block, expected) in [
+        ("minecraft:chest", Some(without_data)),
+        ("minecraft:stone", None),
+    ] {
+        let sent = packet_entry(
+            &entry,
+            mcrs_minecraft_registry_fixtures::block_state(block, &[]),
+            &crate::support::standalone_corpus().0,
+            None::<&RegistryNames<'static>>,
+        );
+        assert_eq!(sent, expected, "{block}");
     }
 }
 
