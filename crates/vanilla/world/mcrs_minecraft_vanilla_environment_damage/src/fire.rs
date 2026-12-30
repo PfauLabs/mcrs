@@ -109,6 +109,9 @@ impl FireStep<'_, '_> {
                 SOUL_FIRE_DAMAGE
             } else {
                 touched.lava |= block == Some(Block::LavaCauldron.id());
+                touched.extinguisher |= block == Some(Block::WaterCauldron.id())
+                    || block == Some(Block::PowderSnowCauldron.id())
+                    || block == Some(Block::PowderSnow.id());
                 continue;
             };
             fire_damage = Some(fire_damage.map_or(damage, |most| most.max(damage)));

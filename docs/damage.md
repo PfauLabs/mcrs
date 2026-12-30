@@ -355,3 +355,6 @@ Rules:
   maps one component and the save holds three (RFD 58, open question 11). The forms of
   `Attributes` are in `mcrs_minecraft_engine_mob_attributes`, and the save plugin registers them
   before the codec of the health.
+- Fire does not yet go out in rain (ENV-FIR-007 step 2). A cauldron does not yet lose a level when
+  a burning entity touches it. A contact with fire or lava and an ignition do not yet set the frozen
+  ticks to 0 (ENV-FRZ-006).
