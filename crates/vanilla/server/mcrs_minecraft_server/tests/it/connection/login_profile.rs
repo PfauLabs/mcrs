@@ -15,13 +15,13 @@ use mcrs_minecraft_engine_bridge::{
     PendingConnections, run_pending_flush,
 };
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, PacketTarget};
-use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
+use mcrs_minecraft_engine_channel::{DimClosed, JoinPose, JoinPrepared, ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Login, LoginRefusal};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_edge::forget_departures;
+use mcrs_minecraft_engine_edge::{forget_departures, receive_dim_lifecycle};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
@@ -651,7 +651,9 @@ fn a_login_that_times_out_leaves_the_next_one_waiting_for_the_same_save() {
     app.update();
     assert_eq!(ids(&third.received(&mut app)), [LoginCompression::ID]);
 
-    forget_departures(app.world_mut(), |departing| departing.dim == dim);
+    app.add_message::<DimClosed>();
+    app.world_mut().write_message(DimClosed { dim });
+    receive_dim_lifecycle(app.world_mut());
     app.update();
     assert_eq!(
         ids(&third.received(&mut app)),

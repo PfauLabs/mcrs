@@ -973,17 +973,30 @@ struct CellInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy_app::Update;
     use bevy_ecs::message::MessageRegistry;
+    use bevy_ecs::system::Local;
+    use bevy_tasks::{IoTaskPool, TaskPoolBuilder};
     use mcrs_engine_link::Placement;
     use mcrs_engine_store::Backing;
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
     use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-    use mcrs_minecraft_engine_bus::ColumnRequest;
+    use mcrs_minecraft_engine_bus::{ColumnRequest, OutboundPlayerPacket};
     use mcrs_minecraft_engine_columns::{ColumnWant, GenerationPin};
+    use mcrs_minecraft_engine_dimension::WorldSave;
+    use mcrs_minecraft_engine_entity::{Player, Transform};
+    use mcrs_minecraft_engine_player_flow::{
+        Leaver, PlayerFlowPlugin, PlayerPersistencePlugin, despawn_leavers,
+    };
     use mcrs_minecraft_engine_section::SectionStates;
+    use mcrs_minecraft_engine_session::PlayerSession;
+    use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+    use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
+    use mcrs_minecraft_save::player_dat_path;
     use mcrs_voxel::BlockStateId;
+    use std::time::{Duration, Instant};
 
     fn one_section() -> ColumnLayout {
         ColumnLayout::new(0, 1).expect("a column extent")
@@ -1025,35 +1038,90 @@ mod tests {
         assert_eq!(asked, [SaveRequest::Dirty]);
     }
 
+    fn hold_the_disk_until(opened: flume::Receiver<()>) {
+        let hold = async move {
+            let _ = opened.recv();
+        };
+        IoTaskPool::get().spawn(hold).detach();
+    }
+
     #[test]
     fn a_save_waits_for_and_fails_with_its_own_player_writes_only() {
-        let output = |oldest, failed: &[u64]| DimOutput {
-            player_save: 4..6,
-            oldest_player_write: oldest,
-            failed_player_writes: failed.to_vec(),
-            ..DimOutput::default()
+        IoTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(1).build());
+        let (early, early_opened) = flume::bounded(1);
+        let (late, late_opened) = flume::bounded(1);
+        let dir = temp_world_dir().expect("a temporary folder");
+        let [failing, waiting] = ["1", "2"].map(|digit| GameProfile {
+            id: digit.repeat(32).parse().expect("a player id"),
+            ..test_profile()
+        });
+        std::fs::create_dir_all(player_dat_path(&dir, failing.id)).expect("a blocked file");
+
+        let mut world = SubApp::new();
+        world.add_message::<InboundPlayerSpawn>();
+        world.add_message::<OutboundPlayerPacket>();
+        world.add_plugins((PlayerFlowPlugin, PlayerPersistencePlugin));
+        world.insert_resource(WorldSave(dir.clone()));
+        world
+            .world_mut()
+            .spawn((Player, test_profile(), Transform::default()));
+        world.add_systems(Update, move |world: &mut World, mut ticks: Local<u32>| {
+            *ticks += 1;
+            let leaver = match *ticks {
+                1 => failing.clone(),
+                2 => {
+                    hold_the_disk_until(late_opened.clone());
+                    waiting.clone()
+                }
+                _ => return,
+            };
+            let player = world.spawn((leaver, Transform::default())).id();
+            let leaver = Leaver {
+                session: PlayerSession(*ticks),
+                player: Some(player),
+            };
+            despawn_leavers(world, &[leaver]);
+        });
+
+        let mut host = World::new();
+        let label = host.spawn_empty().id();
+        let mut cells = DimCells::default();
+        let store = SharedStore::new(Backing::None, Placement::Inline);
+        cells.add(label, world, Placement::Inline, dim(one_section(), store));
+        let globals = Globals::read(&host, cells.note_changes(&host));
+        let tick = |cells: &mut DimCells| {
+            cells.tick(
+                |_| None,
+                |_, unsent_from, save| globals.input(unsent_from, None, None, save, None, None),
+            );
+            cells.take_outputs();
+            cells.saved(label)
         };
-        let mut store = SharedStore::<RegionDisk>::new(Backing::None, Placement::Inline);
-        for (outputs, written) in [
-            ([output(Some(3), &[]), output(Some(5), &[3])], None),
-            ([output(Some(3), &[]), output(Some(6), &[3, 6])], Some(true)),
-            ([output(Some(3), &[]), output(Some(5), &[4])], Some(false)),
-        ] {
-            let mut save = DimSave {
-                flush: None,
-                players: PlayerFiles::Writing(0..0),
-            };
-            for output in &outputs {
-                save.note_player_writes(output);
-                save.flush = Some(store.request_flush());
+        let answer = |cells: &mut DimCells| {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            loop {
+                let saved = tick(cells);
+                if saved.is_some() || Instant::now() >= deadline {
+                    return saved;
+                }
+                std::thread::sleep(Duration::from_millis(1));
             }
-            let ended = match save.players {
-                PlayerFiles::Writing(_) => None,
-                PlayerFiles::Written => Some(true),
-                PlayerFiles::Failed => Some(false),
-            };
-            assert_eq!(ended, written);
-        }
+        };
+
+        hold_the_disk_until(early_opened);
+        tick(&mut cells);
+        cells.request_save(label);
+        assert_eq!(tick(&mut cells), None, "its own write has not ended");
+        early.send(()).expect("a held disk");
+        assert_eq!(answer(&mut cells), Some(true));
+
+        late.send(()).expect("a held disk");
+        let own = player_dat_path(&dir, test_profile().id);
+        std::fs::remove_file(&own).expect("the written file");
+        std::fs::create_dir(&own).expect("a blocked file");
+        cells.request_save(label);
+        assert_eq!(answer(&mut cells), Some(false));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn air_sections(count: u32) -> Vec<StoredSection> {
