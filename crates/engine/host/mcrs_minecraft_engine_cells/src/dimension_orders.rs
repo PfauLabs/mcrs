@@ -752,9 +752,8 @@ fn advance_first_start(host: &mut World) -> Result<(), StartError> {
             let WorldFiles { settings, level } = files.clone();
             land_first_dimensions(host, settings, level)
         }
-        Some(FirstStart::Choosing { level, spawn }) if passed(|_| true) => {
-            let (level, spawn) = (level.clone(), *spawn);
-            finish_first_start(host, level, spawn)
+        Some(&FirstStart::Choosing { spawn, .. }) if passed(|_| true) => {
+            finish_first_start(host, spawn)
         }
         _ => Ok(()),
     }
@@ -775,19 +774,20 @@ fn land_first_dimensions(
     Ok(())
 }
 
-fn finish_first_start(
-    host: &mut World,
-    mut level: Option<LevelDat>,
-    spawn: Option<BlockPos>,
-) -> Result<(), StartError> {
+fn finish_first_start(host: &mut World, spawn: Option<BlockPos>) -> Result<(), StartError> {
     let dimension = host
         .get_resource::<RunningDimensions>()
         .and_then(RunningDimensions::world_spawn)
         .map(|dimension| dimension.key.clone());
-    if let Some(dimension) = dimension {
-        let Some(pos) = spawn else {
-            return Ok(());
-        };
+    let chosen = match (dimension, spawn) {
+        (Some(_), None) => return Ok(()),
+        (dimension, spawn) => dimension.zip(spawn),
+    };
+    let mut level = match host.get_resource::<FirstStart>() {
+        Some(FirstStart::Choosing { level, .. }) => level.clone(),
+        _ => return Ok(()),
+    };
+    if let Some((dimension, pos)) = chosen {
         let spawn = RespawnData {
             dimension,
             pos: pos.to_array(),
