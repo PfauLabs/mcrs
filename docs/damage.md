@@ -63,8 +63,10 @@ step of a feature copies the value, changes the copy with `Air::breathe` and ins
   An entity spawned with a health of 0 is in the dying state, but it did not die. The pose
   `dying` follows `died` (DMG-DTH-006).
 - A `HealthRequest` holds one `HealthWrite`. The writes are these:
-  - `Reset` sets the maximum health, and clears the timers and `HitRecord`. A respawn on
-    the server sends it. It does not change `Air`: the system that sends it inserts a full `Air`.
+  - `Reset` sets the maximum health, and clears the timers and `HitRecord`. The client sends it at a
+    login, and at a respawn that keeps no entity data. It does not change `Air`: the system that
+    sends it inserts a full `Air`. A respawn on the server does not send it: an observer of
+    `LifeReset` sets the same values in place.
   - `Set` sets the health and keeps the timers.
   - `Received` sets the health, and sets the damage cooldown when the health changes. A lower
     health sets the hurt cooldown, and a higher health sets the heal cooldown.
@@ -243,15 +245,21 @@ not have it, so an app counts each tick one time. On the client, the own player 
   and runs before `PlayerDeathSet::Respawn`. Thus the client always gets this packet before `respawn`,
   and `respawn` closes the death screen.
 - `PlayerDeathSet::Respawn` follows `PlayerDropSet`. There a `RespawnRequest` applies. It triggers
-  `LifeReset`, where the engine resets the values of the old life, and then `Revived`. Thus a plugin can write the request in `DamageSet::Report` of the tick of the death: the
-  old inventory drops first, and the items that an observer of `Revived` gives stay with the player.
+  `LifeReset`, where the engine resets the values of the old life, and then `Revived`. Thus a plugin
+  can write the request in `DamageSet::Report` of the tick of the death: the old inventory drops
+  first, and the items that an observer of `Revived` gives stay with the player.
+- `LifeReset` resets the health in place and drops each `HealthRequest` of the old life. It also removes
+  `HurtBy`. A health that an observer of `Revived` writes thus stays, through `HealthWriter` and
+  through a `HealthRequest`.
+- The place of a respawn is `RespawnRequest.transform`. It applies after `Revived`, so a placement
+  that an observer of `Revived` requests does not stay.
 - A hit that a source pushes after the last apply of the tick of the death belongs to the old life.
   `LifeReset` removes it from `PendingHits` (PLD-RST-002). A hit that an observer of `Revived` pushes
   applies in the next tick. When the respawn changes the dimension, this hit does not follow the player.
 - A game mode that a system of `DamageSet::Report` changes applies before the drops, and a spectator
   drops nothing. To drop the inventory first, change the game mode in an observer of `Revived`.
 - `HealthSet::Requests` follows `PlayerDeathSet::Respawn`. There `apply_health_requests` applies the
-  reset of a respawn.
+  requests of the observers of `Revived`.
 
 Each system visits only its part of a work list, not the population. The list holds the entities
 with a timer above 0 or with `Dying`. The apply of a hit, `apply_health_requests` and the hook

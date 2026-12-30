@@ -19,7 +19,7 @@ use crate::PendingHits;
 use crate::apply_hits::ApplyOrder;
 use crate::apply_hits::{apply_command_hits, apply_hits};
 use crate::bake_damage_types::{ImmunityTable, bake_damage_types, bake_immunity};
-use crate::forget_attackers::forget_attackers;
+use crate::forget_attackers::{forget_attacker_of_old_life, forget_attackers};
 use crate::pending_hits::{CommandHits, drop_hits_of_old_life, has_command_hits, has_pending_hits};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -40,7 +40,8 @@ impl Plugin for DamagePlugin {
         app.init_resource::<DamageTypeRules>();
         app.init_resource::<ImmunityTable>();
         app.add_message::<Damaged>();
-        app.add_observer(drop_hits_of_old_life);
+        app.add_observer(drop_hits_of_old_life)
+            .add_observer(forget_attacker_of_old_life);
         order_hits(app);
         add_command_settle(app);
         app.add_systems(

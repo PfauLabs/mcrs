@@ -11,7 +11,7 @@ use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
-use mcrs_minecraft_damage::{Air, DamageSource, Hit};
+use mcrs_minecraft_damage::{Air, DamageSource, HealthState, Hit, HurtBy};
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
 use mcrs_minecraft_engine_damage::{DamageSet, HitTarget, PendingHits, damage_type_id};
@@ -19,7 +19,9 @@ use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, FallDistance, Transform,
 };
-use mcrs_minecraft_engine_health::{Died, HealthRequest, RespawnRequest, Revived};
+use mcrs_minecraft_engine_health::{
+    Died, HealthRequest, HealthSnapshot, HealthWriter, RespawnRequest, Revived,
+};
 use mcrs_minecraft_engine_mob_effect::{
     EffectAction, EffectEdit, EffectEditReview, MobEffectPlugin,
 };
@@ -548,6 +550,7 @@ fn end_old_life_and_respawn(
 ) {
     for death in deaths.read() {
         life.write(death.target, &[MobEffect::Haste], 4.0, 9.0, Air::new(40));
+        life.health.write(HealthRequest::set(death.target, 1.0));
         requests.write(RespawnRequest {
             player: death.target,
             dimension: respawns_in.0,
@@ -556,7 +559,15 @@ fn end_old_life_and_respawn(
     }
 }
 
-fn start_new_life(revived: On<Revived>, mut life: LifeWriter) {
+fn start_new_life(revived: On<Revived>, mut life: LifeWriter, mut healths: HealthWriter) {
+    let start = healths.get(revived.player).unwrap();
+    healths.set(
+        revived.player,
+        &HealthSnapshot {
+            health: HealthState::new(start.health.health - 8.0),
+            ..start
+        },
+    );
     life.write(
         revived.player,
         &[MobEffect::NightVision, MobEffect::Speed],
@@ -572,6 +583,7 @@ struct NewLife {
     health: f32,
     absorption: f32,
     air: Air,
+    hurt_by: Option<HurtBy>,
 }
 
 struct LifeCase {
@@ -584,9 +596,10 @@ struct LifeCase {
 fn a_write_reaches_only_the_life_that_it_was_made_for() {
     let struck = |effects| NewLife {
         effects,
-        health: 17.0,
+        health: 9.0,
         absorption: 0.0,
         air: Air::new(200),
+        hurt_by: None,
     };
     for case in [
         LifeCase {
@@ -603,7 +616,7 @@ fn a_write_reaches_only_the_life_that_it_was_made_for() {
             died_in: "minecraft:the_end",
             refused: None,
             expected: NewLife {
-                health: 20.0,
+                health: 12.0,
                 absorption: 2.0,
                 ..struck(vec![MobEffect::Speed, MobEffect::NightVision])
             },
@@ -628,10 +641,13 @@ fn a_write_reaches_only_the_life_that_it_was_made_for() {
         let (anchor, _) = server.join_in(dim, PLAYER, "player");
         let _ = server.ticks_all(2);
         let player = server.player_in(dim, anchor).unwrap();
-        server
-            .world_in(dim)
-            .entity_mut(player)
-            .insert(PlayerGameMode(GameMode::Survival));
+        server.world_in(dim).entity_mut(player).insert((
+            PlayerGameMode(GameMode::Survival),
+            HurtBy {
+                attacker: EntityUuid(PLAYER),
+                tick: u64::MAX,
+            },
+        ));
         server.queue(
             anchor,
             &ServerboundChatCommand {
@@ -661,6 +677,7 @@ fn a_write_reaches_only_the_life_that_it_was_made_for() {
             health: state.health,
             absorption: state.absorption,
             air: *world.get(player).unwrap(),
+            hurt_by: world.get(player).copied(),
         };
         assert_eq!(life, case.expected, "{} {:?}", case.died_in, case.refused);
     }

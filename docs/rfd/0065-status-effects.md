@@ -49,6 +49,9 @@ A new engine crate, `mcrs_minecraft_engine_mob_effect`, runs in each dimension w
   can change `action` or set `cancelled`. The observers of one event have no order, so the edit reads
   the result after all of them ran. Then it calls the kernel and writes `EffectChanged` for each
   outcome. No edit waits for a later system, so an edit has no call point in the tick.
+- An observer of the review can queue a second edit. The first edit writes its `EffectChanged` before it
+  inserts or removes the component, because that insert or removal applies the queued commands. Thus the
+  client gets the changes in the order in which the edits applied.
 - `tick_effects` runs once in each entity tick for each entity with `ActiveEffects`.
 - `ActiveEffects` exists only while an entity has at least one effect. The tick then visits
   only the entities that have effects. An add inserts the component, and the last removal
@@ -88,12 +91,6 @@ client-only state, in a separate component next to `ActiveEffects`. The fog read
 
 Each of these adds a reader of `ActiveEffects` or a source of `EffectEdit`. None changes the
 shape above.
-
-## Accepted differences
-
-- The command `effect` predicts its result from the state at the start of the tick. When two
-  effect commands run in one tick, the second command sees the state before the first edit
-  applies. The commands `attribute` and `gamemode` show the same difference.
 
 ## Rejected options
 

@@ -1,9 +1,20 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{Command, Commands, Res};
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
+use mcrs_minecraft_engine_mob_effect::{
+    EffectAction, EffectEdit, EffectEditReview, MobEffectPlugin,
+};
+use mcrs_minecraft_mob_effect::{Effect, EffectDuration, EffectFlags};
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundRemoveMobEffect, ClientboundUpdateMobEffect,
+};
 use mcrs_minecraft_text::{TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
@@ -112,5 +123,121 @@ fn effect_give_and_clear_report_what_each_edit_changed() {
         if !numbers.is_empty() {
             assert_eq!(found, numbers, "{line}");
         }
+    }
+}
+
+enum Answer {
+    Queue(EffectAction),
+    ChangeTo(EffectAction),
+}
+
+#[derive(Resource)]
+struct ReviewAnswer {
+    of: EffectAction,
+    answer: Answer,
+}
+
+fn answer_review(
+    mut review: On<EffectEditReview>,
+    answer: Option<Res<ReviewAnswer>>,
+    mut commands: Commands,
+) {
+    let Some(answer) = answer.filter(|answer| answer.of == review.action) else {
+        return;
+    };
+    match &answer.answer {
+        Answer::Queue(action) => commands.queue(EffectEdit {
+            target: review.target,
+            action: action.clone(),
+        }),
+        Answer::ChangeTo(action) => review.action = action.clone(),
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Told {
+    Update(MobEffect, i32),
+    Remove(MobEffect),
+}
+
+fn told(packet: &PacketPayload) -> Option<Told> {
+    let packet = std::slice::from_ref(packet);
+    let update = host_app::own_decoded::<ClientboundUpdateMobEffect>(packet)
+        .map(|update| Told::Update(update.effect, update.amplifier.0));
+    let remove = host_app::own_decoded::<ClientboundRemoveMobEffect>(packet)
+        .map(|remove| Told::Remove(remove.effect));
+    update.chain(remove).next()
+}
+
+struct ReviewCase {
+    name: &'static str,
+    held: Option<EffectAction>,
+    edit: EffectAction,
+    answer: Answer,
+    told: Vec<Told>,
+}
+
+#[test]
+fn the_owner_learns_the_edits_in_the_order_in_which_they_applied() {
+    let add = |kind, amplifier| {
+        EffectAction::Add(Effect::new(
+            kind,
+            amplifier,
+            EffectDuration::Infinite,
+            EffectFlags::default(),
+        ))
+    };
+    for case in [
+        ReviewCase {
+            name: "the review of a clear queues an effect",
+            held: Some(add(MobEffect::NightVision, 0)),
+            edit: EffectAction::Clear,
+            answer: Answer::Queue(add(MobEffect::NightVision, 0)),
+            told: vec![
+                Told::Remove(MobEffect::NightVision),
+                Told::Update(MobEffect::NightVision, 0),
+            ],
+        },
+        ReviewCase {
+            name: "the review of the first effect queues a stronger one",
+            held: None,
+            edit: add(MobEffect::Speed, 0),
+            answer: Answer::Queue(add(MobEffect::Speed, 3)),
+            told: vec![
+                Told::Update(MobEffect::Speed, 0),
+                Told::Update(MobEffect::Speed, 3),
+            ],
+        },
+        ReviewCase {
+            name: "the review changes the action",
+            held: None,
+            edit: add(MobEffect::Speed, 0),
+            answer: Answer::ChangeTo(add(MobEffect::Haste, 1)),
+            told: vec![Told::Update(MobEffect::Haste, 1)],
+        },
+    ] {
+        let mut server = start();
+        let (anchor, _) = server.join(OPERATOR, "op");
+        let target = server.player(anchor);
+        server.world().add_observer(answer_review);
+        if let Some(action) = case.held {
+            EffectEdit { target, action }.apply(server.world());
+        }
+        server.ticks(anchor, 2);
+
+        server.world().insert_resource(ReviewAnswer {
+            of: case.edit.clone(),
+            answer: case.answer,
+        });
+        EffectEdit {
+            target,
+            action: case.edit,
+        }
+        .apply(server.world());
+        server.world().flush();
+        let packets = server.ticks(anchor, 2);
+
+        let told: Vec<_> = packets.iter().filter_map(told).collect();
+        assert_eq!(told, case.told, "{}", case.name);
     }
 }

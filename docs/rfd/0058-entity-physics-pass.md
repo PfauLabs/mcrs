@@ -346,7 +346,7 @@ A request to an entity goes to the owner of the component. Each kind of request 
 | player request | a placement, a sprint stop | the player motion plugin |
 | `LifeReset` | the end of the old life of a player, at a respawn | each owner of a value that lasts one life, in an observer |
 | `Revived` | the start of the next life of a player, after all resets applied | plugins, in an observer |
-| health request | a reset (respawn) or a set (client packets) | the damage plugin |
+| health request | a set by a plugin or a client packet, or a reset on the client (login, respawn) | the health plugin |
 | restore | the values of a save, through the persisted codec of the owner | the owner, at the load |
 | `EffectEdit` | add or remove an effect, clear the effects | the effect plugin, when the command applies, after `EffectEditReview` |
 | `AttributeEdit` | put or remove a modifier, set a base, replace an instance, clear the modifiers, reset to the bases | the attribute plugin, at the trigger |
@@ -354,8 +354,11 @@ A request to an entity goes to the owner of the component. Each kind of request 
 
 **The two events of a respawn.** The observers of one event have no order, so a reset and a plugin
 cannot share one event. `respawn_players` triggers `LifeReset` and then `Revived`. The commands of the
-first event apply before the second event starts. An owner resets its value, and drops its queued
-requests of the old life, in `LifeReset`. The value that a plugin writes in `Revived` thus always stays.
+first event apply before the second event starts. An owner resets its value in place, and drops its
+queued requests of the old life, in `LifeReset`. Health follows the same rule: the health plugin does not
+queue the reset. Thus a value of these owners that a plugin writes in `Revived` stays. The position is
+different: the place of a respawn is `RespawnRequest.transform`. `enter_levels` applies it after
+`Revived`, so a placement that an observer of `Revived` requests does not stay.
 
 **Hits.**
 
@@ -488,7 +491,7 @@ The order of one tick follows DMG-ORD-001, DMG-DTH-003 and DMG-PLR-002:
 5. The apply of the own hits of the players.
 6. `count_player_timers` for each player: hurt time, death time.
 7. `DamageSet::Report`.
-8. The reset of a respawn, then `clamp_health`.
+8. The respawns with their two events, then the health requests, then `clamp_health`.
 
 A body that is not a player and has a death time of 20 or more does no step. The pass appends its
 removal before the kernel runs (PHY-ORD-019). A player is removed from its viewers when its death

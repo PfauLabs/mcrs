@@ -53,22 +53,11 @@ impl Command for EffectEdit {
         if review.cancelled {
             return;
         }
-        let mut changes = Vec::new();
-        edit_effects(world, target, review.action, &mut changes);
-        world.write_message_batch(
-            changes
-                .into_iter()
-                .map(|change| EffectChanged { target, change }),
-        );
+        edit_effects(world, target, review.action);
     }
 }
 
-fn edit_effects(
-    world: &mut World,
-    target: Entity,
-    action: EffectAction,
-    changes: &mut Vec<EffectChange>,
-) {
+fn edit_effects(world: &mut World, target: Entity, action: EffectAction) {
     let refuses = |kind| {
         world
             .get_resource::<CurrentRegistries>()
@@ -81,15 +70,28 @@ fn edit_effects(
     let Ok(mut entity) = world.get_entity_mut(target) else {
         return;
     };
-    if let Some(mut effects) = entity.get_mut::<ActiveEffects>() {
-        apply(&mut effects, action, changes);
-        remove_empty_effects(entity);
+    let mut changes = Vec::new();
+    let first = if let Some(mut effects) = entity.get_mut::<ActiveEffects>() {
+        apply(&mut effects, action, &mut changes);
+        None
     } else {
         let mut effects = ActiveEffects::default();
-        apply(&mut effects, action, changes);
-        if !effects.is_empty() {
+        apply(&mut effects, action, &mut changes);
+        (!effects.is_empty()).then_some(effects)
+    };
+    world.write_message_batch(
+        changes
+            .into_iter()
+            .map(|change| EffectChanged { target, change }),
+    );
+    let Ok(mut entity) = world.get_entity_mut(target) else {
+        return;
+    };
+    match first {
+        Some(effects) => {
             entity.insert(effects);
         }
+        None => remove_empty_effects(entity),
     }
 }
 

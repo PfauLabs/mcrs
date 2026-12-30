@@ -1,10 +1,12 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_damage::HurtBy;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_health::{Health, LifeReset};
 use mcrs_minecraft_engine_mob::EntityIndex;
 
 pub(crate) fn forget_attackers(
@@ -26,5 +28,15 @@ pub(crate) fn forget_attackers(
         if hurt_by.has_expired(alive, next_think) {
             commands.entity(entity).try_remove::<HurtBy>();
         }
+    }
+}
+
+pub(crate) fn forget_attacker_of_old_life(
+    reset: On<LifeReset>,
+    records: Query<(), With<HurtBy>>,
+    mut commands: Commands,
+) {
+    if records.contains(reset.player) {
+        commands.entity(reset.player).try_remove::<HurtBy>();
     }
 }
