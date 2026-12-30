@@ -127,10 +127,32 @@ impl Drop for EndReport {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Load {
+    pub(crate) packets: usize,
+    pub(crate) bytes: usize,
+}
+
+impl Load {
+    pub(crate) fn add(&mut self, bytes: usize) {
+        self.packets = self.packets.wrapping_add(1);
+        self.bytes = self.bytes.wrapping_add(bytes);
+    }
+
+    pub(crate) fn since(self, earlier: Self) -> Self {
+        Self {
+            packets: self.packets.wrapping_sub(earlier.packets),
+            bytes: self.bytes.wrapping_sub(earlier.bytes),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct LinkState {
     traffic: Traffic,
     pub(crate) ends: Ends,
+    pub(crate) read: Load,
+    pub(crate) reads_ended: bool,
     pub(crate) challenge: Option<Challenge>,
     pub(crate) answer: Option<Answer>,
     pub(crate) reader_waits: bool,
