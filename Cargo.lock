@@ -13148,6 +13148,7 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_behaviour",
+ "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
  "mcrs_minecraft_engine_block",

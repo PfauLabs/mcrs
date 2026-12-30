@@ -10,7 +10,7 @@ use crate::client_form::{
 };
 use crate::sign_text::number;
 
-pub(crate) const CAMPFIRE_SLOTS: usize = 4;
+pub const CAMPFIRE_SLOTS: usize = 4;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Fill {
