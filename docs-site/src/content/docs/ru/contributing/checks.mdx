@@ -13,7 +13,7 @@ translated_from: 28a968cce
 | `lint` | `cargo fmt --all --check` | rustfmt ничего не меняет. |
 | `lint` | `cargo machete` | Ни у одного крейта нет зависимости, которую он не использует. Зависимость, нужная раскрытию макроса или фиче, идет в `[package.metadata.cargo-machete] ignored` манифеста. |
 | `lint` | `korsai check . --all-features --baseline .korsai-baseline.json` | Нет находок вне baseline. Pull request сравнивают с baseline базовой ветки, поэтому добавить туда свои находки он не может. Метка `debt-growth` пропускает рост, и ставит ее только владелец. |
-| `lint` | `cargo run -p mcrs_minecraft_keys_generator`, затем `git diff --exit-code` | Сгенерированные ключи реестров совпадают с таблицей владельцев и сохраненными отчетами. Никогда не правьте сгенерированный файл руками. |
+| `lint` | `cargo run -p mcrs_minecraft_keys_generator`, затем `git diff HEAD --exit-code` | Сгенерированные ключи реестров совпадают с таблицей владельцев и сохраненными отчетами. Никогда не правьте сгенерированный файл руками. |
 | `lint` | `cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev -- -D warnings` | Ни одного предупреждения во всех таргетах. |
 | `lint` | `cargo clippy --workspace --lib --bins -- -D warnings -D clippy::disallowed_methods` | В коде библиотек и программ нет предупреждений и вызовов методов, которые запрещает `clippy.toml`. Тестам эти методы разрешены. |
 | `lint` | Те же флаги для библиотеки `mcrs_minecraft_server` с одной фичей `client-jar` | Урезанный сервер собирается без предупреждений. |

@@ -28,7 +28,7 @@ Each check is a plain command, and CI runs it as its own step. [Build and test](
 | `lint` | `cargo fmt --all --check` | rustfmt changes nothing. |
 | `lint` | `cargo machete` | No crate has a dependency that it does not use. A dependency that a macro expansion or a feature needs goes in `[package.metadata.cargo-machete] ignored` of the manifest. |
 | `lint` | `korsai check . --all-features --baseline .korsai-baseline.json` | No finding outside the baseline. A pull request is compared with the baseline of its base branch, so it cannot add its own findings. The label `debt-growth` lets growth through, and only the owner sets it. |
-| `lint` | `cargo run -p mcrs_minecraft_keys_generator`, then `git diff --exit-code` | The generated registry keys match the owner table and the stored reports. Never edit a generated file by hand. |
+| `lint` | `cargo run -p mcrs_minecraft_keys_generator`, then `git diff HEAD --exit-code` | The generated registry keys match the owner table and the stored reports. Never edit a generated file by hand. |
 | `lint` | `cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev -- -D warnings` | No warning in any target. |
 | `lint` | `cargo clippy --workspace --lib --bins -- -D warnings -D clippy::disallowed_methods` | No warning in the shipped code, and no call of a method that `clippy.toml` disallows. Tests can call these methods. |
 | `lint` | The same flags on the library of `mcrs_minecraft_server` with only the feature `client-jar` | The reduced server builds without a warning. |

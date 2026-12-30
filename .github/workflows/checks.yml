@@ -81,7 +81,7 @@ jobs:
         run: |
           cargo run --locked -p mcrs_minecraft_keys_generator
           git add --intent-to-add .
-          git diff --exit-code
+          git diff HEAD --exit-code
 
       - name: run clippy on all targets
         run: cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev --locked -- -D warnings
