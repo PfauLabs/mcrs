@@ -53,6 +53,14 @@ impl Number {
     }
 
     #[must_use]
+    pub fn to_i16(self) -> i16 {
+        match self {
+            Number::Whole(value) => value as i16,
+            Number::Fraction(value) => value.floor() as i16,
+        }
+    }
+
+    #[must_use]
     pub fn to_i8(self) -> i8 {
         match self {
             Number::Whole(value) => value as i8,

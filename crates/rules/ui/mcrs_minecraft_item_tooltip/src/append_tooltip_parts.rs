@@ -117,7 +117,14 @@ pub fn item_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
     if let Some(name) = view.value(CUSTOM_NAME).and_then(text_of) {
         return Some(name);
     }
-    head_name(view).or_else(|| view.value(ITEM_NAME).and_then(text_of))
+    head_name(view).or_else(|| default_name(stack, items))
+}
+
+#[must_use]
+pub fn default_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
+    StackWithTable::new(stack, items)
+        .value(ITEM_NAME)
+        .and_then(text_of)
 }
 
 fn head_name(view: StackWithTable<'_, ItemTable>) -> Option<Text> {

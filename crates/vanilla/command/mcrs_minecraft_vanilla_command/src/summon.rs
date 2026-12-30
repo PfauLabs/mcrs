@@ -28,6 +28,7 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_tooltip::default_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -287,9 +288,9 @@ impl<'a> Summoned<'a> {
                 ("Item", NbtTag::Compound(saved)) => {
                     stack = Some(ItemStack::normalize(read_saved(&saved, table).ok()?, table));
                 }
-                ("Age", NbtTag::Short(age)) => values.age = age,
-                ("PickupDelay", NbtTag::Short(delay)) => values.pickup_delay = delay,
-                ("Health", NbtTag::Short(health)) => values.health = health,
+                ("Age", tag) => set_short(&mut values.age, &tag),
+                ("PickupDelay", tag) => set_short(&mut values.pickup_delay, &tag),
+                ("Health", tag) => set_short(&mut values.health, &tag),
                 ("Owner", NbtTag::IntArray(words)) => {
                     if let Some(owner) = uuid_of(&words) {
                         self.entity.insert(Owner(owner));
@@ -300,11 +301,12 @@ impl<'a> Summoned<'a> {
                         self.entity.insert(Thrower(thrower));
                     }
                 }
-                ("Item" | "Age" | "PickupDelay" | "Health" | "Owner" | "Thrower", _) => {}
+                ("Item" | "Owner" | "Thrower", _) => {}
                 (key, tag) => self.read_key(key, tag)?,
             }
         }
         let stack = stack?;
+        self.name = self.name.take().or_else(|| default_name(&stack, table));
         self.entity
             .queue_silenced(move |entity: EntityWorldMut| spawn_stack(entity, stack))
             .drop_at(self.transform.translation)
@@ -357,6 +359,12 @@ impl<'a> Summoned<'a> {
         self.entity
             .insert((self.transform, Falling { fall, start_age }));
         Some(())
+    }
+}
+
+fn set_short(value: &mut i16, tag: &NbtTag) {
+    if let Some(number) = Number::of(tag) {
+        *value = number.to_i16();
     }
 }
 

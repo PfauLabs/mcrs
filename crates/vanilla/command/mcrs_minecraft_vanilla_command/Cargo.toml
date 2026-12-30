@@ -67,6 +67,7 @@ mcrs_minecraft_protocol_field = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["std"] }
 mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_tooltip.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_vanilla_falling_block.workspace = true

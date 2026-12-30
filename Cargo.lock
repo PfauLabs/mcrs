@@ -13209,6 +13209,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_saved",
  "mcrs_minecraft_item_table",
+ "mcrs_minecraft_item_tooltip",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_loot_condition",
  "mcrs_minecraft_mob_effect",
