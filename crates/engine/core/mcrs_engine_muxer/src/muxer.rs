@@ -265,9 +265,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             self.codec.start_entity(subject);
         }
         self.codec.write_news(self.tick, &mut self.table);
-        let is_quiet = self.grid.is_empty()
-            && self.table.is_empty()
-            && self.table.changed_entities().is_empty();
+        let is_quiet = self.grid.is_empty() && self.table.is_empty();
         if mem::replace(&mut self.was_quiet, is_quiet) && is_quiet {
             return;
         }
