@@ -28,6 +28,7 @@ use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
 use mcrs_minecraft_engine_section::{
     RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking,
 };
+use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
@@ -188,6 +189,7 @@ pub fn start_list_is_open(app: &App) -> bool {
 pub fn open_start_list(app: &mut App) {
     update_until_playing(app);
     host_app::carry_out_orders_until(app, |app| start_list_is_open(app));
+    between_ticks(app);
 }
 
 pub fn update_until_open(app: &mut App) {
