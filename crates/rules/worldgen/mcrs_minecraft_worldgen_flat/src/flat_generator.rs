@@ -15,7 +15,7 @@ use tracing::error;
 
 use crate::flat_layers::{StateLayer, block_palettes};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FlatGenerator {
     pub settings: FlatSettings,
 }

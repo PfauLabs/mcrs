@@ -11,20 +11,21 @@ use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
 use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave, WorldSource};
 use mcrs_minecraft_engine_dimensions::{
     DimensionAction, DimensionAnswer, DimensionOutcome, DimensionStorage, DimensionTemplate,
-    StartList,
+    GeneratorFailure, GeneratorType, StartList,
 };
+use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_server::{close_dimensions, open_dimensions, take_dim_outputs};
 use mcrs_minecraft_engine_world::WorldPlacement;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, rl};
 use mcrs_minecraft_save::SaveLock;
-use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
 use crate::dimension::dimension_list::scratch_world;
 use crate::host_app;
 use crate::support::{dimension_type, flat_template};
 
 const NETHER: &str = "minecraft:the_nether";
+const DEBUG: ResourceLocation<'static> = rl!("minecraft:debug");
 
 #[derive(Debug, PartialEq)]
 struct Visible {
@@ -207,24 +208,19 @@ fn keep_answers(app: &mut App) {
     );
 }
 
-fn flat_with_an_unknown_block() -> DimensionTemplate {
-    let layer: NbtCompound = [
-        ("block".to_owned(), NbtTag::String("test:absent".into())),
-        ("height".to_owned(), NbtTag::Int(1)),
-    ]
-    .into_iter()
-    .collect();
-    let settings: NbtCompound = [(
-        "layers".to_owned(),
-        NbtTag::List(vec![NbtTag::Compound(layer)]),
-    )]
-    .into_iter()
-    .collect();
+fn refuse_plans_of_the_debug_generator(app: &mut App) {
+    app.add_generator_type(GeneratorType {
+        id: DEBUG,
+        read: |generator| Ok(generator.clone()),
+        plan: |_, _, _| Err(GeneratorFailure::new(DEBUG, "it has no plan")),
+        attach: |_, _, _| {},
+    });
+}
+
+fn debug_template() -> DimensionTemplate {
     DimensionTemplate {
         dimension_type: dimension_type_keys::THE_NETHER.into(),
-        ..DimensionTemplate::from_generator(ChunkGenerator::Flat(FlatChunkGenerator {
-            settings: NbtTag::Compound(settings),
-        }))
+        ..DimensionTemplate::from_generator(ChunkGenerator::Debug)
     }
 }
 
@@ -250,14 +246,9 @@ fn the_orders_of_one_key_run_in_the_order_of_their_calls() {
         (
             "a create does not fail with the failed create before it",
             vec![],
+            vec![create(debug_template()), open_or_create(nether())],
             vec![
-                create(flat_with_an_unknown_block()),
-                open_or_create(nether()),
-            ],
-            vec![
-                refused(
-                    "the generator minecraft:flat failed: a flat layer names test:absent, which is not a block key",
-                ),
+                refused("the generator minecraft:debug failed: it has no plan"),
                 Ok(DimensionOutcome::Created),
             ],
             "minecraft:the_nether",
@@ -288,6 +279,7 @@ fn the_orders_of_one_key_run_in_the_order_of_their_calls() {
     ];
     for (name, before, orders, answers, opened) in rows {
         let (mut app, save) = server_with_a_full_deleted_folder();
+        refuse_plans_of_the_debug_generator(&mut app);
         for action in before {
             host_app::order_dimension(&mut app, "test:island", action);
         }

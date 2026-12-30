@@ -41,6 +41,7 @@ use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::{TestCorpus, TestLoaded, tag_members};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_world_preset::FlatSettings;
 use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
 use mcrs_minecraft_world_preset::dimension::{DimensionEntries, DimensionEntry, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
@@ -142,11 +143,8 @@ pub fn air_section() -> ChunkBlocks {
 }
 
 pub fn flat_without_layers() -> ChunkGenerator {
-    let settings: NbtCompound = [("layers".to_owned(), NbtTag::List(Vec::new()))]
-        .into_iter()
-        .collect();
     ChunkGenerator::Flat(FlatChunkGenerator {
-        settings: NbtTag::Compound(settings),
+        settings: FlatSettings::default(),
     })
 }
 

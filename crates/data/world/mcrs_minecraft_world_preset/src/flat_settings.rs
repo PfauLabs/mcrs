@@ -29,6 +29,18 @@ pub struct FlatSettings {
     pub structure_overrides: Option<KeySet<StructureSet>>,
 }
 
+impl Default for FlatSettings {
+    fn default() -> Self {
+        Self {
+            layers: FlatLayers::default(),
+            biome: plains(),
+            features: false,
+            lakes: false,
+            structure_overrides: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FlatLayer {
     pub block: Block,
