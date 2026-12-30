@@ -1,9 +1,11 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_damage::damage_type_id;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_entity_data_key::damage_type_keys::{IN_FIRE, LAVA};
 use mcrs_minecraft_environment_damage::FireTicks;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
@@ -19,6 +21,7 @@ use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_server::VanillaEnvironmentDamagePlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_environment_damage::Ignition;
 
 use crate::host_app::{decoded, health_view, own_decoded, pending_teleport, replicated};
 use crate::mob::mob_replication::mob_entities;
@@ -32,6 +35,13 @@ fn add_commands(app: &mut App) {
 fn burning_server(app: &mut App) {
     app.add_plugins(VanillaEnvironmentDamagePlugin);
     add_commands(app);
+}
+
+fn fireproofing_server(app: &mut App) {
+    burning_server(app);
+    app.add_dimension_plugin(|app: &mut App| {
+        app.add_observer(|mut ignition: On<Ignition>| ignition.cancelled = true);
+    });
 }
 
 fn on_fire(metadata: &Metadata) -> Option<bool> {
@@ -168,6 +178,18 @@ fn fire_burns_a_player_and_a_resting_mob_until_water_puts_it_out() {
     assert_eq!(shown, [Some(false); 2]);
     assert_eq!(bonfire.watch(60), [Seen::NOTHING, Seen::NOTHING]);
     assert_eq!(bonfire.player_fire(), FireTicks::new(-20));
+}
+
+#[test]
+fn a_cancelled_ignition_leaves_the_fire_hits_and_sets_no_one_alight() {
+    let mut bonfire = Bonfire::start(fireproofing_server);
+    bonfire.fill_both("fire");
+    let unlit = || Seen {
+        hurt: true,
+        shown_on_fire: None,
+    };
+    assert_eq!(bonfire.watch(30), [unlit(), unlit()]);
+    assert!(!bonfire.player_fire().is_burning());
 }
 
 #[test]
