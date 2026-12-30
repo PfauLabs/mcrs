@@ -1,13 +1,15 @@
 use std::borrow::Cow;
 use std::mem;
 
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::system::Commands;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut};
 use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
+    ClientboundBlockEntityData, ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_simulation::BlockWrite;
@@ -78,8 +80,9 @@ impl SectionMarks {
         audience: ColumnAudience,
         entities: &StepBlockEntities,
         changes: &mut MessageWriter<ColumnChange>,
-        spare: &mut Vec<Vec<BlockPos>>,
+        scratch: &mut Scratch,
     ) {
+        let mut knows_replaced = false;
         for section in self.order.drain(..) {
             let Some(mut marks) = self.sections.remove(&section) else {
                 continue;
@@ -94,18 +97,15 @@ impl SectionMarks {
                     payload: block_payload(section, &states, &marks),
                     audience,
                 });
-                changes.write_batch(
-                    marks
-                        .iter()
-                        .filter_map(|&pos| entities.update(pos, states.get(LocalPos::from(pos))))
-                        .map(|payload| ColumnChange {
-                            column,
-                            payload,
-                            audience,
-                        }),
-                );
+                let join = &mut scratch.join;
+                let updates = join.updates(entities, section, &states, &marks, &mut knows_replaced);
+                changes.write_batch(updates.map(|update| ColumnChange {
+                    column,
+                    payload: PacketPayload::BlockEntityData(update),
+                    audience,
+                }));
             }
-            recycle(spare, marks);
+            recycle(&mut scratch.spare, marks);
         }
     }
 }
@@ -128,21 +128,136 @@ fn recycle(spare: &mut Vec<Vec<BlockPos>>, mut marks: Vec<BlockPos>) {
     }
 }
 
+#[derive(Default)]
+struct BlockEntityJoin {
+    replaced: Vec<BlockPos>,
+    found: Vec<Option<Entity>>,
+}
+
+impl BlockEntityJoin {
+    fn updates<'a, S: SectionBlocks>(
+        &'a mut self,
+        entities: &'a StepBlockEntities,
+        section: SectionPos,
+        states: &'a S,
+        marks: &'a [BlockPos],
+        knows_replaced: &mut bool,
+    ) -> impl Iterator<Item = ClientboundBlockEntityData> + 'a {
+        match entities.view.section_entity(section) {
+            Some(section) => find(entities.block_entities, section, marks, &mut self.found),
+            None => self.found.clear(),
+        }
+        if !*knows_replaced && self.found.iter().any(Option::is_some) {
+            self.collect_replaced(entities.writes, entities.blocks);
+            *knows_replaced = true;
+        }
+        let join = &*self;
+        (marks.iter().zip(&join.found)).filter_map(move |(&pos, &found)| {
+            let block_entity = entities.block_entities.get(found?)?;
+            if join.is_replaced(pos) {
+                return None;
+            }
+            let state = states.get(LocalPos::from(pos));
+            block_entity_update(block_entity, state, entities.blocks)
+        })
+    }
+
+    fn collect_replaced(&mut self, writes: &[BlockWrite], blocks: &Blocks) {
+        self.replaced.clear();
+        self.replaced.extend(
+            writes
+                .iter()
+                .filter(|write| replaces_block(blocks, write.old, write.new))
+                .map(|write| write.pos),
+        );
+        self.replaced.sort_unstable_by_key(|&pos| by_section(pos));
+        self.replaced.dedup();
+    }
+
+    fn is_replaced(&self, pos: BlockPos) -> bool {
+        (self.replaced)
+            .binary_search_by_key(&by_section(pos), |&replaced| by_section(replaced))
+            .is_ok()
+    }
+}
+
+fn by_section(pos: BlockPos) -> ([i32; 3], usize) {
+    let section = SectionPos::from(pos);
+    (section.to_array(), LocalPos::from(pos).index())
+}
+
+fn find(
+    block_entities: &BlockEntities,
+    section: Entity,
+    sorted: &[BlockPos],
+    found: &mut Vec<Option<Entity>>,
+) {
+    found.clear();
+    found.resize(sorted.len(), None);
+    let mut missing = sorted.len();
+    for (entity, block_entity) in block_entities.in_section(section) {
+        let Some(pos) = block_entity.position() else {
+            continue;
+        };
+        let index = LocalPos::from(pos).index();
+        let Ok(slot) = sorted.binary_search_by_key(&index, |&pos| LocalPos::from(pos).index())
+        else {
+            continue;
+        };
+        if sorted.get(slot) == Some(&pos)
+            && let Some(first @ None) = found.get_mut(slot)
+        {
+            *first = Some(entity);
+            missing = missing.saturating_sub(1);
+            if missing == 0 {
+                break;
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct Scratch {
+    spare: Vec<Vec<BlockPos>>,
+    join: BlockEntityJoin,
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct BroadcastMarks {
     held: SectionMarks,
     clients: SectionMarks,
     silent: SectionMarks,
-    spare: Vec<Vec<BlockPos>>,
+    scratch: Scratch,
 }
 
 impl BroadcastMarks {
     pub(crate) fn mark_writes(&mut self, writes: &[BlockWrite]) {
         for write in writes {
             if write.flags.contains(BlockUpdateFlags::CLIENTS) {
-                self.clients.mark(write.pos, &mut self.spare);
+                self.clients.mark(write.pos, &mut self.scratch.spare);
             } else {
-                self.silent.mark(write.pos, &mut self.spare);
+                self.silent.mark(write.pos, &mut self.scratch.spare);
+            }
+        }
+    }
+
+    pub(crate) fn despawn_replaced(
+        &mut self,
+        entities: &StepBlockEntities,
+        commands: &mut Commands,
+    ) {
+        let join = &mut self.scratch.join;
+        join.collect_replaced(entities.writes, entities.blocks);
+        let same_section =
+            |&a: &BlockPos, &b: &BlockPos| SectionPos::from(a) == SectionPos::from(b);
+        for positions in join.replaced.chunk_by(same_section) {
+            let section = positions.first().map(|&pos| SectionPos::from(pos));
+            let Some(section) = section.and_then(|pos| entities.view.section_entity(pos)) else {
+                continue;
+            };
+            find(entities.block_entities, section, positions, &mut join.found);
+            for &entity in join.found.iter().flatten() {
+                commands.entity(entity).try_despawn();
             }
         }
     }
@@ -153,10 +268,10 @@ impl BroadcastMarks {
         streams: Option<&ColumnStreams>,
         changes: &mut MessageWriter<ColumnChange>,
     ) {
-        self.held.take(&mut self.clients, &mut self.spare);
+        self.held.take(&mut self.clients, &mut self.scratch.spare);
         let audience = ColumnAudience::Everyone;
-        let spare = &mut self.spare;
-        (self.held).broadcast(entities.view, streams, audience, entities, changes, spare);
+        let scratch = &mut self.scratch;
+        (self.held).broadcast(entities.view, streams, audience, entities, changes, scratch);
     }
 
     pub(crate) fn send_to_newcomers(
@@ -165,11 +280,12 @@ impl BroadcastMarks {
         streams: Option<&ColumnStreams>,
         changes: &mut MessageWriter<ColumnChange>,
     ) {
-        self.silent.copy_from(&self.clients, &mut self.spare);
-        self.held.take(&mut self.clients, &mut self.spare);
+        self.silent
+            .copy_from(&self.clients, &mut self.scratch.spare);
+        self.held.take(&mut self.clients, &mut self.scratch.spare);
         let audience = ColumnAudience::Newcomers;
-        let spare = &mut self.spare;
-        (self.silent).broadcast(entities.view, streams, audience, entities, changes, spare);
+        let scratch = &mut self.scratch;
+        (self.silent).broadcast(entities.view, streams, audience, entities, changes, scratch);
     }
 }
 
@@ -180,22 +296,7 @@ pub(crate) struct StepBlockEntities<'a> {
     pub(crate) writes: &'a [BlockWrite],
 }
 
-impl StepBlockEntities<'_> {
-    pub(crate) fn update(&self, pos: BlockPos, state: BlockStateId) -> Option<PacketPayload> {
-        let section = self.view.section_entity(SectionPos::from(pos))?;
-        let (_, block_entity) = self.block_entities.at(section, pos)?;
-        let replaced = self
-            .writes
-            .iter()
-            .any(|write| write.pos == pos && replaces_block(self.blocks, write.old, write.new));
-        if replaced {
-            return None;
-        }
-        block_entity_update(block_entity, state, self.blocks).map(PacketPayload::BlockEntityData)
-    }
-}
-
-pub(crate) fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
+fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
     blocks.block_index(old) != blocks.block_index(new)
 }
 
