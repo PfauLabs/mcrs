@@ -600,8 +600,6 @@ motion facts of an entity type. It gives the row at each step, and no component 
 - The table is not in `mcrs_minecraft_motion_state`. That crate builds without std, and the type
   data crate needs std. (Superseded: that crate uses std, because it holds `Rotation`, the
   limited form of `Look`, and the crate of `Look` needs std.)
-- The zombie and the armor stand have no row in the type data table. Their motion rows hold
-  their dimensions until the type data table has rows for them.
 - Each kind has one owner of its lifetime. `age_items` of `mcrs_minecraft_vanilla_item_entity`
   ends an item. The row of an experience orb holds its lifetime: the pass reports the expiry, and
   `despawn_expired` of `mcrs_minecraft_engine_physics` despawns the orb.

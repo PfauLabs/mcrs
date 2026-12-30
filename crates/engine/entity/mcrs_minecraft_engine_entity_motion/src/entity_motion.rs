@@ -5,17 +5,19 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::Mut;
 use glam::DVec3;
+use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_row::ClimbRule;
 use mcrs_minecraft_motion_state::{
     Age, BodyRotation, BodyState, FallDistance, FluidContact, GaitState, MoveFlags, OnGround,
     OrientationState, Rotation, Transform, Velocity,
 };
 use mcrs_voxel::BlockPos;
 
-use crate::motion_row::moves_as_living;
+use crate::motion_row::{motion_row, moves_as_living};
 use crate::push_entities::Shoved;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
@@ -331,6 +333,13 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
     if living {
         entity.insert((body, Gait { state: start.gait }));
     }
+    insert_climbing(entity, entity_type);
+}
+
+fn insert_climbing(mut entity: EntityCommands, entity_type: EntityType) {
+    if motion_row(entity_type).is_some_and(|row| row.climb == ClimbRule::Wall) {
+        entity.insert_if_new(Climbing::default());
+    }
 }
 
 pub fn insert_missing_motion(
@@ -355,6 +364,7 @@ pub fn insert_missing_motion(
             Gait::default(),
         ));
     }
+    insert_climbing(entity, entity_type);
 }
 
 type MotionAndTransform = (

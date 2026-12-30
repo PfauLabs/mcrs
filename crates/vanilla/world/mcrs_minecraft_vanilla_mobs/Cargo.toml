@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_mobs"
-description = "The vanilla mobs: one plugin for each of the pig, cow, sheep, chicken and wolf that gives it its mind and path costs, their goal lists and their first looks"
+description = "The vanilla mobs: one plugin for each of the pig, cow, sheep, chicken and wolf that gives it its mind and path costs, their goal lists, their first setup and the removal of mobs from a peaceful world"
 version.workspace = true
 edition.workspace = true
 
@@ -16,8 +16,11 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
@@ -33,11 +36,13 @@ mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_protocol_field = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_entity_attribute.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_core.workspace = true
 mcrs_minecraft_goals = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_mob_navigation.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
@@ -46,11 +51,9 @@ mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
-mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_engine_session.workspace = true
-mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect_key.workspace = true
 mcrs_minecraft_mob_fixtures.workspace = true

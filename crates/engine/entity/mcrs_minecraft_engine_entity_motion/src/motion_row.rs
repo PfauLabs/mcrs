@@ -1,5 +1,5 @@
 use mcrs_minecraft_collision_shape::InsideEffect;
-use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, LivingKind};
+use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_row::Category;
 use mcrs_minecraft_motion_row::ClimbRule;
@@ -11,7 +11,6 @@ use mcrs_minecraft_pose::Dimensions;
 pub fn motion_row(entity_type: EntityType) -> Option<MotionRow> {
     match entity_type {
         EntityType::Player => None,
-        EntityType::Zombie => Some(MotionRow::zombie()),
         _ => type_row(entity_type),
     }
 }
@@ -34,12 +33,14 @@ fn type_row(entity_type: EntityType) -> Option<MotionRow> {
             stuck_ignore: StuckIgnore::One(InsideEffect::Cobweb),
             ..walker(entity_type, dimensions)
         },
-        EntityType::ZombifiedPiglin => walker(entity_type, dimensions).sinking(),
+        EntityType::Zombie | EntityType::ZombifiedPiglin => {
+            walker(entity_type, dimensions).sinking()
+        }
         EntityType::Frog => MotionRow {
             pushed_by_current: false,
             ..walker(entity_type, dimensions)
         },
-        _ if LivingKind::of(entity_type).is_some() => walker(entity_type, dimensions),
+        _ if is_living(entity_type) => walker(entity_type, dimensions),
         _ => return None,
     };
     Some(row)

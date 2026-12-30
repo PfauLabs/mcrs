@@ -52,7 +52,7 @@ fn start() -> (PlayServer, Entity) {
     start_with(|_| {})
 }
 
-fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
+pub(super) fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
@@ -407,7 +407,7 @@ fn ord_016_a_mob_keeps_its_order_without_ai_and_moves_when_the_ai_returns() {
             flags: &[2, 3, 2],
         },
         Row {
-            nbt: "PersistenceRequired:1b,NoAI:1b",
+            nbt: "PersistenceRequired:1b,NoAI:1",
             ordered: false,
             flags: &[1, 0],
         },

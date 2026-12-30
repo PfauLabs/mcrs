@@ -1,5 +1,5 @@
 use bevy_app::{App, Plugin};
-use mcrs_minecraft_entity_kind::HeadLimits;
+use mcrs_minecraft_entity_kind::is_mob;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, OnFire};
 use mcrs_minecraft_mob_ai::Anger;
@@ -94,7 +94,7 @@ impl Plugin for EntityDataPlugin {
         let mobs: Vec<EntityType> = EntityType::ALL
             .iter()
             .copied()
-            .filter(|&kind| HeadLimits::of(kind).is_some())
+            .filter(|&kind| is_mob(kind))
             .collect();
         app.entity_data(&mobs)
             .bit::<NoAi>(index::MOB_FLAGS)
