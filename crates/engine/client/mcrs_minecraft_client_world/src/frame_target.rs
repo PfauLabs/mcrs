@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::ShownHealth;
-use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormQuery, Motion};
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormQuery};
 use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
 use crate::block_target::{EntityBox, Reach, Target, target};
@@ -22,7 +22,7 @@ pub struct FrameTargetSystems;
 pub type Targets = (
     Entity,
     &'static ClientEntity,
-    &'static Motion,
+    &'static PhysicsTransform,
     Option<&'static ShownHealth>,
     EntityFormQuery,
     &'static EntityType,
@@ -59,12 +59,12 @@ pub fn pick(
         .normalize();
     let boxes = targets
         .iter()
-        .filter_map(|(entity, _, motion, health, form, &kind)| {
+        .filter_map(|(entity, _, transform, health, form, &kind)| {
             if !is_aimable(kind) || health.is_some_and(|health| health.is_dying()) {
                 return None;
             }
             let size = EntityForm::from(form).dimensions(kind)?;
-            let aabb = Aabb::of_entity(motion.current.position, size.width, size.height);
+            let aabb = Aabb::of_entity(transform.translation, size.width, size.height);
             Some(EntityBox {
                 entity,
                 min: aabb.min,
@@ -121,7 +121,7 @@ mod tests {
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement};
+    use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
     use mcrs_minecraft_motion_state::Rotation;
     use mcrs_minecraft_protocol::uuid::Uuid;
 
@@ -148,7 +148,7 @@ mod tests {
         let host = host_living_entity(
             EntityType::Player,
             Uuid::from_u128(2),
-            Placement::new(DVec3::ZERO, 0.0, 0.0),
+            PhysicsTransform::default(),
         )
         .unwrap();
         app.world_mut().spawn(host);
@@ -180,10 +180,8 @@ mod tests {
                     uuid: Uuid::from_u128(1),
                 },
                 EntityType::Pig,
-                Motion::new(
-                    Placement::new(DVec3::new(0.0, 1.0, 2.0), 0.0, 0.0),
-                    DVec3::ZERO,
-                ),
+                PhysicsTransform::from_translation(DVec3::new(0.0, 1.0, 2.0)),
+                Motion::new(PhysicsTransform::default(), DVec3::ZERO),
             ))
             .id();
         let target = |app: &mut App| {

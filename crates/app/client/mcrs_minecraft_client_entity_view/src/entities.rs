@@ -53,7 +53,6 @@ impl Plugin for ClientEntityRenderPlugin {
                     .after(SessionSet::Clear),
             ),
         )
-        .configure_sets(PostUpdate, EntityLightSystems.after(ClientEntityMotion))
         .add_systems(
             FixedUpdate,
             (

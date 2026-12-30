@@ -7,11 +7,11 @@ use mcrs_minecraft_entity_library::pose_from_name;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Baby, ShownHealth, VariantId};
 use mcrs_minecraft_entity_view::{RecordedClip, RecordedClips};
-use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion, Placement};
+use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion};
 use mcrs_minecraft_item::definition::Items;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_numeric::Ticked;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -149,7 +149,8 @@ pub fn place_recorded_entities(
             continue;
         };
         let position = bevy::math::DVec3::from_array(row.position);
-        let placement = Placement::new(position, row.body_yaw, row.head_pitch);
+        let transform = PhysicsTransform::from_translation(position)
+            .with_rotation(Rotation::new(row.body_yaw, row.head_pitch));
         let mut living = Living::new(row.head_yaw);
         living.body_yaw = row.body_yaw;
         living.previous_body_yaw = row.body_yaw;
@@ -196,7 +197,7 @@ pub fn place_recorded_entities(
                 uuid: row.id,
             },
             kind,
-            Motion::new(placement, position),
+            (transform, Motion::new(transform, position)),
             Age::new(row.age),
             living,
             pose,

@@ -164,7 +164,7 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce as _;
     use mcrs_minecraft_engine_entity_visual::host_living_entity;
     use mcrs_minecraft_entity_library::SkinImage;
-    use mcrs_minecraft_entity_visual::Placement;
+    use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
     use super::*;
     use mcrs_minecraft_protocol::uuid::Uuid;
@@ -176,8 +176,11 @@ mod tests {
         let skin = PlayerSkin(SkinImage::from_rgba(64, 64, vec![255; 64 * 64 * 4]).unwrap());
         let model = PlayerModel::Slim;
         let mut spawn = || {
-            let player =
-                host_living_entity(EntityType::Player, Uuid::default(), Placement::default());
+            let player = host_living_entity(
+                EntityType::Player,
+                Uuid::default(),
+                PhysicsTransform::default(),
+            );
             world.spawn((player.unwrap(), model, skin.clone())).id()
         };
         let host = spawn();

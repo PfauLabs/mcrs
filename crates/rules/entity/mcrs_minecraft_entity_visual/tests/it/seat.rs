@@ -1,9 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::Baby;
-use mcrs_minecraft_entity_visual::{
-    EntityForm, KindData, KindTicks, Placement, Seat, SeatSlot, SeatVehicle,
-};
+use mcrs_minecraft_entity_visual::{EntityForm, KindData, KindTicks, Seat, SeatSlot, SeatVehicle};
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_pose::Pose;
 
 const AT: DVec3 = DVec3::new(10.5, 64.0, -3.25);
@@ -52,7 +51,7 @@ fn seat(
 ) -> DVec3 {
     Seat::of(
         seat_vehicle(vehicle),
-        &Placement::new(AT, yaw, 0.0),
+        &Transform::from_translation(AT).with_rotation(Rotation::new(yaw, 0.0)),
         game_time,
     )
     .position(seat_vehicle(passenger), slot)

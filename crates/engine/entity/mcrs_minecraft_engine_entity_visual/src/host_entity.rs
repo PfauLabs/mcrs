@@ -7,8 +7,8 @@ use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::ShownHealth;
-use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion, Placement};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion};
+use mcrs_minecraft_motion_state::{Age, Transform};
 use mcrs_minecraft_pose::Pose;
 use uuid::Uuid;
 
@@ -47,7 +47,7 @@ pub const SNAP_DISTANCE: f64 = 64.0;
 pub fn host_living_entity(
     kind: EntityType,
     uuid: Uuid,
-    placement: Placement,
+    transform: Transform,
 ) -> Option<impl Bundle> {
     let client = ClientEntity {
         network_id: HOST_NETWORK_ID,
@@ -58,11 +58,12 @@ pub fn host_living_entity(
         HostEntity,
         client,
         kind,
-        Motion::new(placement, placement.position),
+        transform,
+        Motion::new(transform, transform.translation),
         Age::new(0),
         Pose::default(),
         ShownHealth::default(),
-        Living::new(placement.look.yaw),
+        Living::new(transform.rotation.yaw()),
         Equipment::default(),
     ))
 }
@@ -80,7 +81,7 @@ mod tests {
             (EntityType::Player, (true, false)),
             (EntityType::Pig, (false, true)),
         ] {
-            let host = host_living_entity(entity_type, Uuid::nil(), Placement::default()).unwrap();
+            let host = host_living_entity(entity_type, Uuid::nil(), Transform::default()).unwrap();
             let host = world.spawn(host).id();
             world.flush();
             let host = world.entity(host);

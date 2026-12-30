@@ -332,7 +332,7 @@ fn a_passenger_ticks_after_its_vehicle_and_takes_its_seat() {
         client.receive(add_entity(2, EntityType::Pig, DVec3::ZERO, 0.0, 0.0));
         client.receive(set_passengers(1, &[2]));
         client.tick();
-        let position = client.inputs(2, |inputs| inputs.motion.current.position);
+        let position = client.inputs(2, |inputs| inputs.transform.translation);
         assert!(
             (position - case.expected).abs().max_element() < 1e-9,
             "{}: {position}",

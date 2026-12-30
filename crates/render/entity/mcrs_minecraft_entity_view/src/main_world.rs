@@ -20,7 +20,7 @@ use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
-use mcrs_minecraft_motion_state::{Age, OnGround};
+use mcrs_minecraft_motion_state::{Age, OnGround, Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_pose::Pose as DataPose;
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
 use mcrs_molang::{Value, string_hash};
@@ -163,7 +163,7 @@ struct Facing {
 }
 
 impl Facing {
-    fn of(motion: &Motion, living: Option<&Living>, dying: bool, frame: Option<f32>) -> Self {
+    fn of(rotation: Rotation, living: Option<&Living>, dying: bool, frame: Option<f32>) -> Self {
         match living {
             Some(living) => {
                 let (body_yaw, head_yaw) =
@@ -189,8 +189,8 @@ impl Facing {
                 }
             }
             None => Self {
-                body_yaw: motion.current.look.yaw,
-                head_yaw: motion.current.look.yaw,
+                body_yaw: rotation.yaw(),
+                head_yaw: rotation.yaw(),
                 ..Self::default()
             },
         }
@@ -200,7 +200,7 @@ impl Facing {
 type TickInputs = (
     Ref<'static, EntitySlot>,
     &'static EntityType,
-    &'static Motion,
+    &'static PhysicsTransform,
     &'static Age,
     Option<&'static Living>,
     (Option<&'static ShownHealth>, Option<&'static DataPose>),
@@ -213,7 +213,7 @@ type TickInputs = (
 
 type TickChanged = Or<(
     Changed<TickRun>,
-    Changed<Motion>,
+    Changed<PhysicsTransform>,
     Changed<Living>,
     Changed<Age>,
     RenderStateChanged,
@@ -235,10 +235,22 @@ fn write_entity_tick(
     clock: EntityClock,
     assets: &EntityAssets,
     arena: &mut SlotArena,
-    (slot, &kind, motion, age, living, (health, pose), (on_fire, name), light, views, posed, run): (
+    (
+        slot,
+        &kind,
+        transform,
+        age,
+        living,
+        (health, pose),
+        (on_fire, name),
+        light,
+        views,
+        posed,
+        run,
+    ): (
         Ref<EntitySlot>,
         &EntityType,
-        &Motion,
+        &PhysicsTransform,
         &Age,
         Option<&Living>,
         (Option<&ShownHealth>, Option<&DataPose>),
@@ -249,15 +261,15 @@ fn write_entity_tick(
         &TickRun,
     ),
 ) {
-    let position = motion.current.position;
+    let position = transform.translation;
     let block = position.floor();
     let fraction = ((position - block) * 65536.0)
         .as_uvec3()
         .min(glam::UVec3::splat(65535));
     let dying = health.copied().unwrap_or_default().is_dying();
     let frame = posed.then(|| run.partial_tick(clock.partial_tick));
-    let facing = Facing::of(motion, living, dying, frame);
-    let pitch = (motion.current.look.pitch / 180.0 * 32767.0)
+    let facing = Facing::of(transform.rotation, living, dying, frame);
+    let pitch = (transform.rotation.pitch() / 180.0 * 32767.0)
         .round()
         .clamp(-32767.0, 32767.0) as i16;
     let block = block.as_ivec3();
@@ -631,7 +643,12 @@ type InputRows = (
 type InputChanged = Or<(
     Added<EntitySlot>,
     Changed<TickRun>,
-    Or<(Changed<Motion>, Changed<OnGround>, RenderStateChanged)>,
+    Or<(
+        Changed<PhysicsTransform>,
+        Changed<Motion>,
+        Changed<OnGround>,
+        RenderStateChanged,
+    )>,
     Changed<Age>,
     Changed<Living>,
     Changed<Equipment>,
@@ -791,7 +808,6 @@ mod tests {
         Baby, EntityScale, FallFlying, Invisible, PlayerSprinting, ShiftKey, SpinAttacking,
         Swimming, UsingItem,
     };
-    use mcrs_minecraft_entity_visual::Placement;
     use mcrs_minecraft_item::Text;
     use mcrs_minecraft_pose::Pose;
 
@@ -822,8 +838,8 @@ mod tests {
 
         app.world_mut().resource_mut::<SlotArena>().take_upload();
         for entity in [world, figure] {
-            let mut motion = app.world_mut().get_mut::<Motion>(entity).unwrap();
-            motion.current.position.x += 1.0;
+            let mut transform = app.world_mut().get_mut::<PhysicsTransform>(entity).unwrap();
+            transform.translation.x += 1.0;
         }
         app.update();
         let upload = app.world_mut().resource_mut::<SlotArena>().take_upload();
@@ -1194,7 +1210,7 @@ mod tests {
     #[test]
     fn a_value_that_changes_alone_leaves_the_records_of_a_full_rewrite() {
         let upside_down = CustomName(Some(Text::text("Grumm")));
-        let look_down = Placement::new(glam::DVec3::ZERO, 0.0, 30.0);
+        let look_down = PhysicsTransform::default().with_rotation(Rotation::new(0.0, 30.0));
         let mut walking = Living::default();
         walking.walk.speed.current = 0.4;
         let cases: [(&str, &str, &dyn Fn(&mut EntityWorldMut)); 13] = [
@@ -1245,7 +1261,11 @@ mod tests {
                 let entity = app
                     .world_mut()
                     .spawn((living_entity(EntityType::Pig), TickRun::Stopped))
-                    .insert((Motion::new(look_down, look_down.position), walking.clone()))
+                    .insert((
+                        look_down,
+                        Motion::new(look_down, look_down.translation),
+                        walking.clone(),
+                    ))
                     .id();
                 settled_upload(&mut app);
 

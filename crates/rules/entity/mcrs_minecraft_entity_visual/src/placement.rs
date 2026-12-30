@@ -1,5 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_trig as trig;
 
@@ -11,7 +12,7 @@ pub struct Placement {
 
 impl Placement {
     #[must_use]
-    pub const fn new(position: DVec3, yaw: f32, pitch: f32) -> Self {
+    pub(crate) const fn new(position: DVec3, yaw: f32, pitch: f32) -> Self {
         Self {
             position,
             look: Look { yaw, pitch },
@@ -26,6 +27,15 @@ impl Placement {
                 yaw: trig::alerp(t, self.look.yaw, to.look.yaw),
                 pitch: numeric::lerp(t, self.look.pitch, to.look.pitch),
             },
+        }
+    }
+}
+
+impl From<Transform> for Placement {
+    fn from(transform: Transform) -> Self {
+        Self {
+            position: transform.translation,
+            look: transform.rotation.into(),
         }
     }
 }

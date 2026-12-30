@@ -9,6 +9,7 @@ use crate::entity_form::KindData;
 use crate::path::{PacketPath, PathStep};
 use crate::placement::Placement;
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 
 pub const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
 pub const ORB_STEPS: u8 = 3;
@@ -36,7 +37,7 @@ struct Segment {
 pub enum Start {
     Unchanged,
     Extended,
-    Snap(Placement),
+    Snap(Transform),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -46,7 +47,7 @@ pub struct Interpolation {
     remaining_time: f32,
     total_weight: f32,
     target: Placement,
-    settled: Placement,
+    settled: Transform,
 }
 
 impl Interpolation {
@@ -61,11 +62,11 @@ impl Interpolation {
     }
 
     #[must_use]
-    pub fn reference(&self, current: Placement) -> Placement {
+    pub fn reference(&self, current: Transform) -> Placement {
         if self.is_active() {
             self.target
         } else {
-            current
+            current.into()
         }
     }
 
@@ -77,7 +78,7 @@ impl Interpolation {
 
     pub fn start(
         &mut self,
-        current: Placement,
+        current: Transform,
         path: Option<PacketPath>,
         rotation: Option<Look>,
         length: u32,
@@ -87,8 +88,11 @@ impl Interpolation {
         let path = path.unwrap_or(PacketPath::Linear(end.position));
         if length == 0 {
             self.clear();
-            self.settled = end;
-            return Start::Snap(end);
+            self.settled = Transform {
+                translation: end.position,
+                rotation: current.rotation.store(end.look),
+            };
+            return Start::Snap(self.settled);
         }
         if self.is_active() && self.target == end {
             return Start::Unchanged;
@@ -102,7 +106,7 @@ impl Interpolation {
             self.clear();
         }
         if !self.is_active() {
-            self.point = current;
+            self.point = current.into();
         }
         let length = length as f32;
         match path {
@@ -118,7 +122,7 @@ impl Interpolation {
 
     pub(crate) fn replace_target(
         &mut self,
-        current: Placement,
+        current: Transform,
         path: Option<PacketPath>,
         rotation: Option<Look>,
         length: u32,
@@ -137,7 +141,7 @@ impl Interpolation {
 
     fn end(
         &self,
-        current: Placement,
+        current: Transform,
         path: Option<&PacketPath>,
         rotation: Option<Look>,
     ) -> Placement {
@@ -182,7 +186,7 @@ impl Interpolation {
         }
     }
 
-    pub fn step(&mut self, current: Placement, tick_speed: f32) -> Placement {
+    pub fn step(&mut self, current: Transform, tick_speed: f32) -> Transform {
         if !self.is_active() {
             self.segments.clear();
             self.total_weight = 0.0;
@@ -209,15 +213,18 @@ impl Interpolation {
         if self.segments.is_empty() {
             self.clear();
         }
-        self.settled = self.point;
-        self.point
+        self.settled = Transform {
+            translation: self.point.position,
+            rotation: current.rotation.store(self.point.look.remainder_yaw()),
+        };
+        self.settled
     }
 
-    fn follow(&mut self, current: Placement) {
-        let shift = current.position - self.settled.position;
+    fn follow(&mut self, current: Transform) {
+        let shift = current.translation - self.settled.translation;
         let moves = shift.length_squared() > MIN_FOLLOW_DISTANCE_SQUARED;
-        let yaw_change = current.look.yaw - self.settled.look.yaw;
-        let pitch_change = current.look.pitch - self.settled.look.pitch;
+        let yaw_change = current.rotation.yaw() - self.settled.rotation.yaw();
+        let pitch_change = current.rotation.pitch() - self.settled.rotation.pitch();
         let points = self
             .segments
             .iter_mut()
@@ -237,7 +244,7 @@ impl Interpolation {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct OrbTurn {
     target: Look,
-    last: Look,
+    last: Rotation,
     remaining_steps: u8,
 }
 
@@ -248,36 +255,33 @@ impl OrbTurn {
     }
 
     #[must_use]
-    pub fn reference(&self, current: Look) -> Look {
+    pub fn reference(&self, current: Rotation) -> Look {
         if self.is_active() {
             self.target
         } else {
-            current
+            current.into()
         }
     }
 
-    pub fn start(&mut self, current: Look, target: Look) {
+    pub fn start(&mut self, current: Rotation, target: Look) {
         self.target = target;
         self.remaining_steps = ORB_STEPS;
         self.last = current;
     }
 
     #[must_use]
-    pub fn step(&mut self, current: Look) -> Look {
+    pub fn step(&mut self, current: Rotation) -> Rotation {
         if !self.is_active() {
             return current;
         }
-        self.target.yaw += current.yaw - self.last.yaw;
-        self.target.pitch += current.pitch - self.last.pitch;
+        self.target.yaw += current.yaw() - self.last.yaw();
+        self.target.pitch += current.pitch() - self.last.pitch();
         let fraction = 1.0 / f64::from(self.remaining_steps);
-        let (yaw, pitch) = (f64::from(current.yaw), f64::from(current.pitch));
+        let (yaw, pitch) = (f64::from(current.yaw()), f64::from(current.pitch()));
         let yaw =
             (yaw + fraction * trig::wrap_degrees_f64(f64::from(self.target.yaw) - yaw)) as f32;
         let pitch = (pitch + fraction * (f64::from(self.target.pitch) - pitch)) as f32;
-        let next = Look {
-            yaw: yaw % 360.0,
-            pitch: (pitch % 360.0).clamp(-90.0, 90.0),
-        };
+        let next = current.store(Look { yaw, pitch }.remainder_yaw());
         self.remaining_steps = self.remaining_steps.saturating_sub(1);
         self.last = next;
         next
@@ -289,8 +293,12 @@ mod tests {
     use super::*;
     use glam::DVec3;
 
-    fn at(z: f64) -> Placement {
-        Placement::new(DVec3::new(0.0, 0.0, z), 0.0, 0.0)
+    fn at(z: f64) -> Transform {
+        Transform::from_translation(DVec3::new(0.0, 0.0, z))
+    }
+
+    fn turned(translation: DVec3, yaw: f32, pitch: f32) -> Transform {
+        Transform::from_translation(translation).with_rotation(Rotation::new(yaw, pitch))
     }
 
     fn linear(z: f64) -> Option<PacketPath> {
@@ -313,21 +321,21 @@ mod tests {
 
     fn walk(
         interpolation: &mut Interpolation,
-        mut current: Placement,
+        mut current: Transform,
         ticks: usize,
-    ) -> Vec<Placement> {
-        let mut placements = Vec::with_capacity(ticks);
+    ) -> Vec<Transform> {
+        let mut transforms = Vec::with_capacity(ticks);
         for _ in 0..ticks {
             current = interpolation.step(current, 1.0);
-            placements.push(current);
+            transforms.push(current);
         }
-        placements
+        transforms
     }
 
-    fn zs(placements: &[Placement]) -> Vec<f64> {
-        placements
+    fn zs(transforms: &[Transform]) -> Vec<f64> {
+        transforms
             .iter()
-            .map(|placement| placement.position.z)
+            .map(|transform| transform.translation.z)
             .collect()
     }
 
@@ -375,7 +383,7 @@ mod tests {
         let mut interpolation = Interpolation::default();
         interpolation.start(at(0.0), linear(3.0), None, 3);
         let current = interpolation.step(at(0.0), 1.0);
-        assert_close(&[current.position.z], &[1.0]);
+        assert_close(&[current.translation.z], &[1.0]);
         interpolation.start(current, linear(6.0), None, 3);
         assert_close(
             &zs(&walk(&mut interpolation, current, 3)),
@@ -392,11 +400,11 @@ mod tests {
             pitch: 0.0,
         });
         interpolation.start(at(0.0), stepped(&[(10.0, 1), (30.0, 1)], true), turn, 3);
-        let placements = walk(&mut interpolation, at(0.0), 3);
-        assert_close(&zs(&placements), &[10.0, 20.0, 30.0]);
-        let yaws: Vec<f64> = placements
+        let transforms = walk(&mut interpolation, at(0.0), 3);
+        assert_close(&zs(&transforms), &[10.0, 20.0, 30.0]);
+        let yaws: Vec<f64> = transforms
             .iter()
-            .map(|placement| f64::from(placement.look.yaw))
+            .map(|transform| f64::from(transform.rotation.yaw()))
             .collect();
         assert_close(&yaws, &[30.0, 60.0, 90.0]);
     }
@@ -426,10 +434,11 @@ mod tests {
         );
         let first = interpolation.step(at(0.0), 1.0);
         assert_eq!(
-            first.look.yaw, -40.0,
+            first.rotation.yaw(),
+            -40.0,
             "a quarter of the turn to 200, the short way"
         );
-        assert_eq!(first.look.pitch, 10.0);
+        assert_eq!(first.rotation.pitch(), 10.0);
     }
 
     #[test]
@@ -445,7 +454,7 @@ mod tests {
             3,
         );
         let first = interpolation.step(at(0.0), 1.0);
-        assert_eq!(first, Placement::new(DVec3::new(0.0, 0.0, 2.0), 90.0, 0.0));
+        assert_eq!(first, turned(DVec3::new(0.0, 0.0, 2.0), 90.0, 0.0));
         assert!(!interpolation.is_active());
     }
 
@@ -466,13 +475,13 @@ mod tests {
         let mut interpolation = Interpolation::default();
         interpolation.start(at(0.0), linear(3.0), None, 3);
         let current = interpolation.step(at(0.0), 1.0);
-        let lifted = Placement::new(current.position + DVec3::Y * 10.0, 0.0, 0.0);
+        let lifted = turned(current.translation + DVec3::Y * 10.0, 0.0, 0.0);
         let next = interpolation.step(lifted, 1.0);
-        assert_close(&[next.position.y, next.position.z], &[10.0, 2.0]);
-        let nudged = Placement::new(next.position + DVec3::Y * 1e-3, 0.0, 0.0);
+        assert_close(&[next.translation.y, next.translation.z], &[10.0, 2.0]);
+        let nudged = turned(next.translation + DVec3::Y * 1e-3, 0.0, 0.0);
         let last = interpolation.step(nudged, 1.0);
         assert_eq!(
-            last.position,
+            last.translation,
             DVec3::new(0.0, 10.0, 3.0),
             "a change below the threshold does not move the path"
         );
@@ -483,12 +492,12 @@ mod tests {
         let mut interpolation = Interpolation::default();
         interpolation.start(at(0.0), linear(3.0), None, 3);
         let current = interpolation.step(at(0.0), 1.0);
-        let lifted = Placement::new(current.position + DVec3::Y * 5.0, 0.0, 0.0);
+        let lifted = turned(current.translation + DVec3::Y * 5.0, 0.0, 0.0);
         interpolation.start(lifted, linear(6.0), None, 3);
-        let placements = walk(&mut interpolation, lifted, 3);
-        assert_close(&zs(&placements), &[8.0 / 3.0, 13.0 / 3.0, 6.0]);
+        let transforms = walk(&mut interpolation, lifted, 3);
+        assert_close(&zs(&transforms), &[8.0 / 3.0, 13.0 / 3.0, 6.0]);
         assert_eq!(
-            placements[0].position.y, 0.0,
+            transforms[0].translation.y, 0.0,
             "the start measures later moves from the lifted position, so the lift is not followed"
         );
     }
@@ -498,23 +507,20 @@ mod tests {
         let mut interpolation = Interpolation::default();
         interpolation.start(at(0.0), linear(3.0), None, 3);
         let current = interpolation.step(at(0.0), 1.0);
-        let lifted = Placement::new(current.position + DVec3::Y * 10.0, 0.0, 0.0);
+        let lifted = turned(current.translation + DVec3::Y * 10.0, 0.0, 0.0);
         let current = interpolation.step(lifted, 1.0);
         let turn = Some(Look {
             yaw: 90.0,
             pitch: 0.0,
         });
         interpolation.start(current, None, turn, 3);
-        let placements = walk(&mut interpolation, current, 3);
-        let heights: Vec<f64> = placements
+        let transforms = walk(&mut interpolation, current, 3);
+        let heights: Vec<f64> = transforms
             .iter()
-            .map(|placement| placement.position.y)
+            .map(|transform| transform.translation.y)
             .collect();
         assert_close(&heights, &[10.0, 10.0, 10.0]);
-        assert_eq!(
-            placements[2],
-            Placement::new(DVec3::new(0.0, 10.0, 3.0), 90.0, 0.0)
-        );
+        assert_eq!(transforms[2], turned(DVec3::new(0.0, 10.0, 3.0), 90.0, 0.0));
     }
 
     #[test]
@@ -522,11 +528,11 @@ mod tests {
         let mut interpolation = Interpolation::default();
         interpolation.start(at(0.0), linear(3.0), None, 3);
         let current = interpolation.step(at(0.0), 1.0);
-        let turned = Placement::new(current.position, 0.5, -0.25);
-        let placements = walk(&mut interpolation, turned, 2);
+        let nudged = turned(current.translation, 0.5, -0.25);
+        let transforms = walk(&mut interpolation, nudged, 2);
         assert_eq!(
-            placements[1],
-            Placement::new(DVec3::new(0.0, 0.0, 3.0), 0.5, -0.25),
+            transforms[1],
+            turned(DVec3::new(0.0, 0.0, 3.0), 0.5, -0.25),
             "a turn has no threshold"
         );
     }
@@ -537,5 +543,25 @@ mod tests {
         let start = interpolation.start(at(0.0), linear(3.0), None, 0);
         assert_eq!(start, Start::Snap(at(3.0)));
         assert!(!interpolation.is_active());
+    }
+
+    #[test]
+    fn the_current_rotation_has_the_limits_and_the_target_keeps_the_raw_look() {
+        for (yaw, pitch, current) in [
+            (0.0, 120.0, Rotation::new(0.0, 90.0)),
+            (0.0, 400.0, Rotation::new(0.0, 40.0)),
+            (400.0, 0.0, Rotation::new(40.0, 0.0)),
+        ] {
+            let look = Look { yaw, pitch };
+            let mut interpolation = Interpolation::default();
+            interpolation.start(at(0.0), linear(3.0), Some(look), 3);
+            let first = interpolation.step(at(0.0), 1.0);
+            assert_eq!(interpolation.reference(first).look, look, "{look:?}");
+            let last = walk(&mut interpolation, first, 2)[1];
+            assert_eq!(last.rotation, current, "CENTS-ROT-001: {look:?}");
+            let snap = interpolation.start(at(0.0), linear(3.0), Some(look), 0);
+            let snapped = at(3.0).with_rotation(Rotation::default().store(look));
+            assert_eq!(snap, Start::Snap(snapped), "CENTS-INTERP-001: {look:?}");
+        }
     }
 }

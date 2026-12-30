@@ -11,6 +11,7 @@ use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
 use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormQuery, Motion, TickRun};
 use mcrs_minecraft_entity_visual_frame::EntityLight;
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
 use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear};
@@ -224,7 +225,7 @@ fn sync_name_tags(
         (
             &ClientEntity,
             &EntityType,
-            &Motion,
+            (&PhysicsTransform, &Motion),
             &TickRun,
             EntityFormQuery,
             (
@@ -261,7 +262,7 @@ fn sync_name_tags(
     for (
         entity,
         &kind,
-        motion,
+        (transform, motion),
         run,
         form,
         (custom_name, name_visible, shift_key, invisible),
@@ -280,7 +281,7 @@ fn sync_name_tags(
             .and_then(|name| name.0.as_ref())
             .filter(|_| !frame);
         let text = custom_name.or(profile);
-        let position = motion.frame_position(run.partial_tick(partial_tick));
+        let position = motion.frame_position(transform, run.partial_tick(partial_tick));
         let inputs = TagInputs {
             distance_squared: eye.distance_squared(position),
             crouching: shift_key.is_some_and(|held| held.0),
@@ -587,7 +588,6 @@ mod tests {
 
     #[test]
     fn ceren_name_001_hidden_name_tags_hide_each_name_tag() {
-        use mcrs_minecraft_entity_visual::Placement;
         use mcrs_minecraft_item::Text;
         use mcrs_minecraft_protocol::uuid::Uuid;
 
@@ -613,7 +613,8 @@ mod tests {
                 uuid: Uuid::from_u128(1),
             },
             EntityType::Pig,
-            Motion::new(Placement::new(DVec3::ZERO, 0.0, 0.0), DVec3::ZERO),
+            PhysicsTransform::default(),
+            Motion::new(PhysicsTransform::default(), DVec3::ZERO),
             CustomName(Some(Text::text("Pig"))),
             NameVisible(true),
         ));

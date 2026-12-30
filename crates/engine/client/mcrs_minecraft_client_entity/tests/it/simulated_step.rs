@@ -392,9 +392,8 @@ fn only_a_player_ticks_and_interpolates_in_a_column_that_is_not_loaded() {
             on_ground: false,
         });
         client.tick();
-        let (seen_age, position) = client.inputs(1, |inputs| {
-            (inputs.age.get(), inputs.motion.current.position)
-        });
+        let (seen_age, position) =
+            client.inputs(1, |inputs| (inputs.age.get(), inputs.transform.translation));
         assert_eq!(
             (seen_age, position.x >= end.x, client.tick_run(1)),
             (age, snaps, run),

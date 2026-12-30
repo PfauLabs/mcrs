@@ -9,7 +9,7 @@ use mcrs_minecraft_entity_visual::{
     EntityForm, EntityFormQuery, EntityFormRow, Equipment, Living, Motion, PlayerPoseTicks,
     walk::WalkFrame,
 };
-use mcrs_minecraft_motion_state::{Age, OnGround};
+use mcrs_minecraft_motion_state::{Age, OnGround, Transform};
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
@@ -27,7 +27,7 @@ pub const MOVING_DISTANCE: f64 = 1e-5;
 
 pub type RenderInputsQuery = (
     &'static EntityType,
-    &'static Motion,
+    (&'static Transform, &'static Motion),
     &'static OnGround,
     &'static Age,
     Option<&'static Living>,
@@ -56,6 +56,7 @@ pub type RenderStateChanged = Or<(
 #[derive(Clone, Copy, Debug)]
 pub struct RenderInputs<'a> {
     pub kind: &'a EntityType,
+    pub transform: &'a Transform,
     pub motion: &'a Motion,
     pub on_ground: &'a OnGround,
     pub age: &'a Age,
@@ -75,7 +76,7 @@ pub struct RenderInputs<'a> {
 impl<'a>
     From<(
         &'a EntityType,
-        &'a Motion,
+        (&'a Transform, &'a Motion),
         &'a OnGround,
         &'a Age,
         Option<&'a Living>,
@@ -94,7 +95,7 @@ impl<'a>
     fn from(
         (
             kind,
-            motion,
+            (transform, motion),
             on_ground,
             age,
             living,
@@ -110,7 +111,7 @@ impl<'a>
             warden,
         ): (
             &'a EntityType,
-            &'a Motion,
+            (&'a Transform, &'a Motion),
             &'a OnGround,
             &'a Age,
             Option<&'a Living>,
@@ -128,6 +129,7 @@ impl<'a>
     ) -> Self {
         Self {
             kind,
+            transform,
             motion,
             on_ground,
             age,
@@ -219,11 +221,10 @@ struct LivingFrame {
 impl RenderInputs<'_> {
     fn living_frame(&self, partial_tick: f32, alive: bool) -> LivingFrame {
         let Some(living) = self.living else {
-            let motion = self.motion;
             let yaw = trig::wrap_degrees(trig::alerp(
                 partial_tick,
-                motion.previous.look.yaw,
-                motion.current.look.yaw,
+                self.motion.previous.rotation.yaw(),
+                self.transform.rotation.yaw(),
             ));
             return LivingFrame {
                 body_yaw: yaw,
@@ -254,12 +255,12 @@ impl RenderInputs<'_> {
     pub fn frame(&self, partial_tick: f32) -> FrameValues {
         let motion = self.motion;
         let form = self.form;
-        let position = motion.frame_position(partial_tick);
+        let position = motion.frame_position(self.transform, partial_tick);
         let alive = !self.health.is_dying();
         let pitch = numeric::lerp(
             partial_tick,
-            motion.previous.look.pitch,
-            motion.current.look.pitch,
+            motion.previous.rotation.pitch(),
+            self.transform.rotation.pitch(),
         );
         let LivingFrame {
             body_yaw,
@@ -269,7 +270,7 @@ impl RenderInputs<'_> {
             hurt_time,
         } = self.living_frame(partial_tick, alive);
         let eye_height = form.eye_height(*self.kind);
-        let movement = motion.movement();
+        let movement = motion.movement(self.transform);
         let upside_down_sign = if self.flags.upside_down { -1.0 } else { 1.0 };
         let bed = self
             .bed
@@ -324,7 +325,7 @@ impl RenderInputs<'_> {
             sleep_rotation: if form.pose == Pose::Sleeping {
                 bed.and_then(bed_y_rotation).unwrap_or_else(|| {
                     self.living
-                        .map_or(motion.current.look.yaw, |held| held.body_yaw)
+                        .map_or(self.transform.rotation.yaw(), |held| held.body_yaw)
                 })
             } else {
                 0.0

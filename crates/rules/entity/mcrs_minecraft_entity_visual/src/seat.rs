@@ -2,12 +2,12 @@ use glam::DVec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::{Pose, Scaling};
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
 use crate::entity_form::{EntityForm, KindData, buried_warden};
-use crate::placement::Placement;
 use crate::walk::Walk;
 
 use EntityType as T;
@@ -107,7 +107,7 @@ pub struct Seat {
 
 impl Seat {
     #[must_use]
-    pub fn of(vehicle: SeatVehicle<'_>, at: &Placement, game_time: i64) -> Self {
+    pub fn of(vehicle: SeatVehicle<'_>, at: &Transform, game_time: i64) -> Self {
         let ride = ride(vehicle.kind);
         let shape = shape(vehicle, ride);
         let form = vehicle.form;
@@ -149,8 +149,8 @@ impl Seat {
             _ => Rule::Points,
         };
         Self {
-            position: at.position,
-            yaw: at.look.yaw,
+            position: at.translation,
+            yaw: at.rotation.yaw(),
             shape,
             rule,
         }

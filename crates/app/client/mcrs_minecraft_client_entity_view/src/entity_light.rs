@@ -2,10 +2,9 @@ use bevy::ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityForm, EntityFormChanged, EntityFormQuery, Motion,
-};
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormChanged, EntityFormQuery};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
@@ -33,7 +32,7 @@ pub(crate) fn write_entity_light(
         (
             Entity,
             &EntityType,
-            &Motion,
+            &Transform,
             EntityFormQuery,
             Option<&mut LightSampledAt>,
             Option<&mut EntityLight>,
@@ -41,14 +40,14 @@ pub(crate) fn write_entity_light(
         (
             With<ClientEntity>,
             Without<HostLight>,
-            Or<(Changed<Motion>, EntityFormChanged, Without<EntityLight>)>,
+            Or<(Changed<Transform>, EntityFormChanged, Without<EntityLight>)>,
         ),
     >,
     mut commands: Commands,
 ) {
-    for (entity, &kind, motion, form, sampled_at, light) in &mut entities {
+    for (entity, &kind, transform, form, sampled_at, light) in &mut entities {
         let at = eye_block(
-            motion.current.position,
+            transform.translation,
             EntityForm::from(form).eye_height(kind),
         );
         match (sampled_at, light) {

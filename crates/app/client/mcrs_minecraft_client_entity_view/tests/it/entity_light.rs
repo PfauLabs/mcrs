@@ -6,8 +6,8 @@ use mcrs_minecraft_client_column::Column;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session_fixtures::air_section;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{Motion, Placement};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
 use mcrs_minecraft_protocol_clientbound::light_codec::unpack_light_data;
 use mcrs_voxel::ColumnPos;
@@ -22,9 +22,9 @@ fn spawn_pig(app: &mut App, position: DVec3) -> Entity {
 
 fn teleport(app: &mut App, entity: Entity, position: DVec3) {
     app.world_mut()
-        .get_mut::<Motion>(entity)
-        .expect("the pig has motion")
-        .snap(Placement::new(position, 0.0, 0.0));
+        .get_mut::<PhysicsTransform>(entity)
+        .expect("the pig has a transform")
+        .translation = position;
 }
 
 fn frame(app: &mut App) {

@@ -8,9 +8,9 @@ use mcrs_minecraft_entity_value::Invisible;
 use mcrs_minecraft_entity_view::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,
 };
-use mcrs_minecraft_entity_visual::{Living, Motion, Placement, TickRun};
+use mcrs_minecraft_entity_visual::{Living, Motion, TickRun};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
@@ -66,7 +66,7 @@ pub struct InventoryFigure;
 
 #[must_use]
 pub(crate) fn inventory_figure(uuid: Uuid) -> Option<impl Bundle> {
-    let host = host_living_entity(EntityType::Player, uuid, Placement::default())?;
+    let host = host_living_entity(EntityType::Player, uuid, PhysicsTransform::default())?;
     Some((
         host,
         InventoryFigure,
@@ -125,7 +125,13 @@ pub(crate) fn pose_inventory_figure(
     pointer: Res<GuiPointer>,
     player: Query<(Option<&Invisible>, Option<&LocalMotion>), With<LocalPlayer>>,
     mut figures: Query<
-        (Entity, &mut Living, &mut Motion, &Pose),
+        (
+            Entity,
+            &mut Living,
+            &mut PhysicsTransform,
+            &mut Motion,
+            &Pose,
+        ),
         (With<InventoryFigure>, Without<LocalPlayer>),
     >,
     mut view: ResMut<FigureView>,
@@ -157,7 +163,7 @@ pub(crate) fn pose_inventory_figure(
     let body_yaw = -angles.turn;
     let head_yaw = 2.0 * body_yaw;
     let pitch = -angles.tilt;
-    for (figure, mut living, mut motion, &held) in &mut figures {
+    for (figure, mut living, mut transform, mut motion, &held) in &mut figures {
         if held != pose {
             commands.entity(figure).insert(pose);
         }
@@ -167,9 +173,9 @@ pub(crate) fn pose_inventory_figure(
             living.head_yaw = head_yaw;
             living.previous_head_yaw = head_yaw;
         }
-        if motion.current.look.pitch != pitch {
-            motion.current.look.pitch = pitch;
-            motion.previous.look.pitch = pitch;
+        let turned = transform.with_rotation(Rotation::new(transform.rotation.yaw(), pitch));
+        if transform.set_if_neq(turned) {
+            motion.previous.rotation = turned.rotation;
         }
     }
 }
@@ -228,7 +234,8 @@ mod tests {
         let world = session.app.world_mut();
         let avatar = world
             .spawn((
-                host_living_entity(EntityType::Player, Uuid::nil(), Placement::default()).unwrap(),
+                host_living_entity(EntityType::Player, Uuid::nil(), PhysicsTransform::default())
+                    .unwrap(),
                 LocalPlayerAvatar,
             ))
             .insert((Age::new(100), living))

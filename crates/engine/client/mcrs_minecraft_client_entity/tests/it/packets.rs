@@ -37,7 +37,7 @@ fn pig_at(z: f64) -> Client {
 }
 
 fn z(client: &mut Client) -> f64 {
-    client.inputs(PIG, |inputs| inputs.motion.current.position.z)
+    client.inputs(PIG, |inputs| inputs.transform.translation.z)
 }
 
 #[test]

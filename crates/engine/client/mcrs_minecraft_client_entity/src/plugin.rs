@@ -1,6 +1,5 @@
-use bevy_app::{App, FixedUpdate, Plugin, PostUpdate, Update};
+use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::prelude::*;
-use bevy_ecs::query::With;
 use mcrs_minecraft_client_column_cache::{ClientSectionsPlugin, ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_client_player::{LocalPlayerTick, local_player_death_ended};
@@ -9,14 +8,13 @@ use mcrs_minecraft_client_session::{
 };
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_engine_entity::Riding;
-use mcrs_minecraft_engine_entity_motion::{Contacts, ViewerMotionPlugin, wake_near_changed_blocks};
+use mcrs_minecraft_engine_entity_motion::{ViewerMotionPlugin, wake_near_changed_blocks};
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEditPlugin};
 use mcrs_minecraft_engine_section::SectionMembershipSet;
-use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion};
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_entity_visual::ClientEntityTick;
 use mcrs_minecraft_server_ticking::WorldTicks;
 
 use crate::fuse::burn_fuses;
@@ -85,17 +83,7 @@ impl Plugin for ClientEntityPlugin {
                         .chain()
                         .in_set(WorldTicks)
                         .after(MotionPass),
-                    project_simulated_positions
-                        .before(ClientEntityTick)
-                        .in_set(ClientEntityMotion),
-                    project_simulated_positions
-                        .after(remove_spent_entities)
-                        .in_set(ClientEntityMotion),
                 ),
-            )
-            .add_systems(
-                PostUpdate,
-                project_simulated_positions.in_set(ClientEntityMotion),
             )
             .add_systems(
                 Update,
@@ -110,16 +98,5 @@ impl Plugin for ClientEntityPlugin {
                     .run_if(session_boundary),
             );
         receive::add_observers(app);
-    }
-}
-
-fn project_simulated_positions(
-    mut entities: Populated<(&Transform, &mut Motion), (Changed<Transform>, With<Contacts>)>,
-) {
-    for (transform, mut motion) in &mut entities {
-        let position = transform.translation;
-        if motion.current.position != position {
-            motion.current.position = position;
-        }
     }
 }

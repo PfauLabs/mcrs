@@ -1,8 +1,9 @@
-use glam::DVec2;
+use glam::{DVec2, DVec3};
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Baby, ShownHealth};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Rotation, Transform};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
 
@@ -23,27 +24,33 @@ pub struct LivingTick<'a> {
     pub health: ShownHealth,
 }
 
+#[must_use]
 pub fn tick_entity(
     kind: EntityType,
+    current: Transform,
     motion: &mut Motion,
     age: &mut Age,
     living: Option<LivingTick<'_>>,
     tick_speed: f32,
-) {
-    motion.previous = motion.current;
+) -> Transform {
+    motion.previous = current;
     if is_simulated(kind) {
         age.advance();
-        return;
+        return current;
     }
-    motion.current = motion.interpolation.step(motion.current, tick_speed);
+    let next = motion.interpolation.step(current, tick_speed);
     age.advance();
     if let Some(living) = living {
-        tick_living(kind, motion, living);
+        tick_living(kind, &next, motion.movement(&next), living);
     }
-    motion.previous.look.yaw = unwrap_towards(motion.previous.look.yaw, motion.current.look.yaw);
+    motion.previous.rotation = Rotation::from_look(Look {
+        yaw: unwrap_towards(current.rotation.yaw(), next.rotation.yaw()),
+        pitch: current.rotation.pitch(),
+    });
+    next
 }
 
-fn tick_living(kind: EntityType, motion: &Motion, tick: LivingTick<'_>) {
+fn tick_living(kind: EntityType, current: &Transform, movement: DVec3, tick: LivingTick<'_>) {
     if !has_kind(kind) {
         return;
     }
@@ -61,7 +68,6 @@ fn tick_living(kind: EntityType, motion: &Motion, tick: LivingTick<'_>) {
     living.previous_body_yaw = living.body_yaw;
     living.head_yaw = living.head_turn.step(living.head_yaw);
 
-    let movement = motion.movement();
     let horizontal = DVec2::new(movement.x, movement.z);
     if health.is_dying() {
         living.walk.stop();
@@ -74,7 +80,7 @@ fn tick_living(kind: EntityType, motion: &Motion, tick: LivingTick<'_>) {
 
     if let Some(limits) = HeadLimits::of(kind) {
         let turn = living.body_turn.follow(
-            motion.current.look.yaw,
+            current.rotation.yaw(),
             living.head_yaw,
             living.body_yaw,
             horizontal,
@@ -84,7 +90,7 @@ fn tick_living(kind: EntityType, motion: &Motion, tick: LivingTick<'_>) {
         living.head_yaw = turn.head_yaw;
     } else if LivingKind::of(kind).is_some() {
         living.body_yaw =
-            body_turn::follow_movement(motion.current.look.yaw, living.body_yaw, horizontal);
+            body_turn::follow_movement(current.rotation.yaw(), living.body_yaw, horizontal);
     }
 
     living.previous_head_yaw = unwrap_towards(living.previous_head_yaw, living.head_yaw);

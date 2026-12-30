@@ -11,7 +11,7 @@ use mcrs_minecraft_entity_visual::{
     ClientEntity, EntityForm, EntityFormQuery, KindTicks, Living, LivingTick, Motion,
     PlayerPoseTicks, Seat, SeatSlot, SeatVehicle, TickRun, tick_entity,
 };
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Transform};
 use mcrs_minecraft_server_ticking::ServerTicking;
 use mcrs_voxel::ColumnPos;
 
@@ -78,6 +78,7 @@ pub(crate) enum Carrier {
 #[query_data(mutable)]
 pub(crate) struct Ticked {
     kind: &'static EntityType,
+    transform: &'static mut Transform,
     motion: &'static mut Motion,
     age: &'static mut Age,
     living: Option<&'static mut Living>,
@@ -124,7 +125,7 @@ impl<A: TickingArea> Step<'_, A> {
             || is_player
             || matches!(carrier, Carrier::Seat(..))
             || self.riders.carry_a_player(id, scan);
-        let loaded = is_player || in_ticking_area(self.area, item.motion.current.position);
+        let loaded = is_player || in_ticking_area(self.area, item.transform.translation);
         let ran = ticks && loaded && !matches!(carrier, Carrier::Idle);
         item.run.set_if_neq(if ran {
             TickRun::Ticks
@@ -134,8 +135,9 @@ impl<A: TickingArea> Step<'_, A> {
         let next = if ran {
             let form = EntityForm::from(item.form);
             let mut living = item.living;
-            tick_entity(
+            let mut moved = tick_entity(
                 *item.kind,
+                *item.transform,
                 &mut item.motion,
                 &mut item.age,
                 living.as_deref_mut().map(|living| LivingTick {
@@ -161,12 +163,10 @@ impl<A: TickingArea> Step<'_, A> {
                 walk: living.as_deref().map(|living| &living.walk),
             };
             if let Carrier::Seat(seat, slot) = carrier {
-                let position = seat.position(vehicle, slot);
-                if item.motion.current.position != position {
-                    item.motion.current.position = position;
-                }
+                moved.translation = seat.position(vehicle, slot);
             }
-            Some(Seat::of(vehicle, &item.motion.current, self.game_time))
+            item.transform.set_if_neq(moved);
+            Some(Seat::of(vehicle, &moved, self.game_time))
         } else {
             None
         };

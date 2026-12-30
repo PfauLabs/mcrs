@@ -23,12 +23,12 @@ use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{EntityScale, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks, is_simulated,
+    ClientEntity, Equipment, Living, Motion, OrbTurn, PlayerPoseTicks, is_simulated,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_motion_state::{Age, BodyState, Velocity};
+use mcrs_minecraft_motion_state::{Age, BodyState, Rotation, Transform, Velocity};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundRemoveEntities, ClientboundRotateHead, ClientboundSetEquipment,
@@ -97,15 +97,14 @@ fn on_add_entity(
         packet.pos.y,
         packet.pos.z.clamp(-WORLD_LIMIT, WORLD_LIMIT),
     );
-    let placement = Placement::new(
-        position,
+    let transform = Transform::from_translation(position).with_rotation(Rotation::new(
         packet.yaw.to_degrees(),
-        packet.pitch.to_degrees().clamp(-90.0, 90.0),
-    );
+        packet.pitch.to_degrees(),
+    ));
     let mut spawned = commands.spawn((
         client,
         kind,
-        Motion::new(placement, packet.pos),
+        Motion::new(transform, packet.pos),
         Age::new(0),
         InSession(event.entity),
     ));
@@ -137,6 +136,7 @@ fn on_add_entity(
     } else {
         spawned.insert(Velocity(velocity));
     }
+    spawned.insert(transform);
     if kind == EntityType::Player {
         spawned.insert((PlayerPoseTicks::default(), VelocityApproach::default()));
     }

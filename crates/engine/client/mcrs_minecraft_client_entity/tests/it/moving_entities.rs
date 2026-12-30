@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Velocity;
+use mcrs_minecraft_motion_state::{Rotation, Velocity};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
@@ -47,8 +47,8 @@ fn receive_update(client: &mut Client, update: Update) {
 fn z_and_previous(client: &mut Client) -> (f64, f64) {
     client.inputs(ID, |inputs| {
         (
-            inputs.motion.current.position.z,
-            inputs.motion.previous.position.z,
+            inputs.transform.translation.z,
+            inputs.motion.previous.translation.z,
         )
     })
 }
@@ -314,6 +314,106 @@ fn a_relative_teleport_during_an_interpolation_starts_from_its_target() {
     }
 }
 
+struct RelativeTurn {
+    ticks_before: u32,
+    dz: f64,
+    ticks_after: u32,
+    relatives: RelativeFlags,
+    look: Look,
+    current: Rotation,
+    previous: Rotation,
+}
+
+#[test]
+fn a_teleport_turns_the_current_and_the_previous_rotation_by_the_flag_of_each_angle() {
+    let look = |yaw, pitch| Look { yaw, pitch };
+    let cases = [
+        RelativeTurn {
+            ticks_before: 1,
+            dz: 0.5,
+            ticks_after: 10,
+            relatives: RelativeFlags::PITCH,
+            look: look(0.0, -40.0),
+            current: Rotation::new(0.0, 80.0),
+            previous: Rotation::new(0.0, 80.0),
+        },
+        RelativeTurn {
+            ticks_before: 10,
+            dz: 0.5,
+            ticks_after: 10,
+            relatives: RelativeFlags::PITCH,
+            look: look(0.0, -40.0),
+            current: Rotation::new(0.0, 50.0),
+            previous: Rotation::new(0.0, 50.0),
+        },
+        RelativeTurn {
+            ticks_before: 1,
+            dz: 100.0,
+            ticks_after: 0,
+            relatives: RelativeFlags::YAW | RelativeFlags::PITCH,
+            look: look(10.0, -40.0),
+            current: Rotation::new(100.0, 80.0),
+            previous: Rotation::new(10.0, -40.0),
+        },
+        RelativeTurn {
+            ticks_before: 1,
+            dz: 100.0,
+            ticks_after: 0,
+            relatives: RelativeFlags::YAW,
+            look: look(10.0, 20.0),
+            current: Rotation::new(100.0, 20.0),
+            previous: Rotation::new(10.0, 20.0),
+        },
+        RelativeTurn {
+            ticks_before: 1,
+            dz: 100.0,
+            ticks_after: 0,
+            relatives: RelativeFlags::empty(),
+            look: look(f32::NAN, 20.0),
+            current: Rotation::new(30.0, 20.0),
+            previous: Rotation::new(30.0, 20.0),
+        },
+    ];
+    let start = DVec3::new(0.5, 64.0, 0.0);
+    for case in cases {
+        let mut client = Client::new();
+        client.receive(add_entity(ID, EntityType::Pig, start, 0.0, 0.0));
+        client.tick();
+        client.receive(ClientboundEntityPositionSync {
+            entity_id: VarInt(ID),
+            position: PositionPath::Linear(start),
+            look: look(90.0, 120.0),
+            head_yaw: 0.0,
+            on_ground: false,
+        });
+        for _ in 0..case.ticks_before {
+            client.tick();
+        }
+        client.receive(ClientboundTeleportEntity {
+            entity_id: VarInt(ID),
+            position: start + DVec3::Z * case.dz,
+            velocity: DVec3::ZERO,
+            look: case.look,
+            relatives: case.relatives,
+            on_ground: false,
+        });
+        for _ in 0..case.ticks_after {
+            client.tick();
+        }
+        let seen = client.inputs(ID, |inputs| {
+            (inputs.transform.rotation, inputs.motion.previous.rotation)
+        });
+        assert_eq!(
+            seen,
+            (case.current, case.previous),
+            "CENTS-ROT-002, CENTS-MOVE-004: {:?} by {:?} after {} ticks",
+            case.relatives,
+            case.look,
+            case.ticks_before
+        );
+    }
+}
+
 struct OrbTurn {
     start_yaw: f32,
     yaw: f32,
@@ -360,8 +460,8 @@ fn the_orb_rotation_wraps_the_yaw_and_clamps_the_pitch() {
             client.tick();
             let seen = client.inputs(ID, |inputs| {
                 (
-                    inputs.motion.current.look.yaw,
-                    inputs.motion.current.look.pitch,
+                    inputs.transform.rotation.yaw(),
+                    inputs.transform.rotation.pitch(),
                 )
             });
             assert_eq!(
