@@ -80,7 +80,7 @@ fn land(
     definitions: Res<Blocks>,
     game_rules: Res<GameRules>,
 ) {
-    let (Ok((&Landed { landing, cell }, Falling(fall), key, transform)), Some(view)) =
+    let (Ok((&Landed { landing, cell }, Falling { fall, .. }, key, transform)), Some(view)) =
         (landed.get(entity), world.get(*dimension))
     else {
         return;

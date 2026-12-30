@@ -72,18 +72,18 @@ pub(crate) fn decide_falls(
         },
         entity_drops: entity_drops(&game_rules),
     };
-    for (entity, Falling(fall), key, transform, velocity, on_ground, age, outcome) in &falls {
+    for (entity, falling, key, transform, velocity, on_ground, age, outcome) in &falls {
         if ticked(&age)
             && let Some(cell) = tick.after_move(
                 commands.reborrow(),
                 entity,
-                fall,
+                &falling.fall,
                 Fallen {
                     key: *key,
                     position: transform.translation,
                     velocity: velocity.0,
                     on_ground: on_ground.0,
-                    age: age.get(),
+                    age: falling.age(*age),
                 },
                 outcome,
             )
@@ -92,7 +92,7 @@ pub(crate) fn decide_falls(
                 &rules,
                 &definitions,
                 tick.entity_drops,
-                fall,
+                &falling.fall,
                 cell,
             )
             && landing.outcome != LandingOutcome::Wait
@@ -115,7 +115,7 @@ struct Fallen {
     position: DVec3,
     velocity: DVec3,
     on_ground: bool,
-    age: u32,
+    age: i32,
 }
 
 struct Tick<'a, S> {

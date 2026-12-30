@@ -4,6 +4,7 @@ use bevy_ecs::system::SystemParam;
 use bevy_math::IVec3;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_predicate::block_state::{BlockState, try_resolve_state};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundText};
@@ -27,13 +28,14 @@ use mcrs_minecraft_motion_state::{Rotation, Velocity};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_falling_block::FallingBlockSpawnRequest;
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::BlockPos;
 use std::collections::HashSet;
 use std::num::NonZeroI64;
 use uuid::Uuid;
@@ -242,11 +244,12 @@ fn summon_entity(
     let uuid = order
         .claim(uuid, &birth, &mut births, &context)
         .ok_or_else(|| CommandFailure::translate("commands.summon.failed.uuid", vec![]))?;
-    let custom_name = match &summon {
+    let own_name = match &summon {
         Summon::Mob { extras, .. } => extras.custom_name.clone().map(Text::text),
-        Summon::Item(_) | Summon::FallingBlock(_) => None,
+        Summon::FallingBlock(summoned) => Some(summoned.name.clone()),
+        Summon::Item(_) => None,
     };
-    let name = display_name(entity_type, Uuid::from_u128(uuid), custom_name);
+    let name = display_name(entity_type, Uuid::from_u128(uuid), own_name);
     match summon {
         Summon::Item(item) => output.effect(
             &mut spawns.items,
@@ -410,61 +413,51 @@ fn read_item_keys(compound: NbtCompound, table: &ItemTable) -> Option<SummonedIt
 
 struct SummonedFallingBlock {
     falling_block: Fall,
-    age: u32,
+    age: i32,
     uuid: Option<u128>,
+    name: Text,
 }
 
 fn read_falling_block_keys(
     compound: NbtCompound,
     blocks: &BlockDefinitions,
 ) -> Option<SummonedFallingBlock> {
-    let mut summoned = SummonedFallingBlock {
-        falling_block: Fall {
-            carried: blocks.default_state_of(Block::Sand.id()),
-            item_drop: ItemDrop::Allowed,
-            at_landing: AtLanding::Settle,
-            start: IVec3::ZERO,
-        },
-        age: 0,
-        uuid: None,
+    let mut falling_block = Fall {
+        carried: blocks.default_state_of(Block::Sand.id()),
+        item_drop: ItemDrop::Allowed,
+        at_landing: AtLanding::Settle,
+        start: IVec3::ZERO,
     };
-    let falling_block = &mut summoned.falling_block;
+    let (mut age, mut uuid) = (0, None);
     for (key, tag) in compound {
         match (key.as_str(), tag) {
             ("BlockState", tag) => {
-                if let Some(state) = block_state(&tag, blocks) {
+                let state = from_tag::<BlockState>(tag).ok();
+                if let Some(state) = state.and_then(|state| try_resolve_state(blocks, &state)) {
                     falling_block.carried = state;
                 }
             }
-            ("Time", tag) => {
-                summoned.age = Number::of(&tag)
-                    .and_then(|time| u32::try_from(time.to_i32()).ok())
-                    .unwrap_or(0);
-            }
+            ("Time", tag) => age = Number::of(&tag).map_or(0, Number::to_i32),
             ("DropItem", tag) if Number::of(&tag).is_some_and(|drop| !drop.to_bool()) => {
                 falling_block.item_drop = ItemDrop::Cancelled;
             }
             ("CancelDrop", tag) if boolean(&tag) => falling_block.at_landing = AtLanding::Break,
-            ("UUID", NbtTag::IntArray(words)) => summoned.uuid = uuid_of(&words),
+            ("UUID", NbtTag::IntArray(words)) => uuid = uuid_of(&words),
             ("DropItem" | "CancelDrop" | "UUID", _) => {}
             _ => return None,
         }
     }
-    Some(summoned)
-}
-
-fn block_state(tag: &NbtTag, blocks: &BlockDefinitions) -> Option<BlockStateId> {
-    let saved = tag.extract_compound()?;
-    let block = blocks.block(saved.get_string("Name")?)?;
-    let Some(properties) = saved.get_compound("Properties") else {
-        return Some(block.default_state_id);
-    };
-    properties
-        .child_tags
-        .iter()
-        .try_fold(block.default_state_id, |state, (property, value)| {
-            block.with_text(state, property, value.extract_string()?)
-        })
+    let block = Block::from_id(blocks.block_index(falling_block.carried)?)?.location();
+    let block_name = format!("block.{}.{}", block.namespace(), block.path());
+    Some(SummonedFallingBlock {
+        falling_block,
+        age,
+        uuid,
+        name: Text::translate(
+            "entity.minecraft.falling_block_type",
+            vec![Text::translate(block_name, vec![])],
+        ),
+    })
 }
 
 fn uuid_of(words: &[i32]) -> Option<u128> {

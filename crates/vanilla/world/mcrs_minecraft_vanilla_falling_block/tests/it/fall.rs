@@ -56,7 +56,7 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
     let [(entity, falling)] = falling.as_slice() else {
         panic!("one falling block, found {falling:?}");
     };
-    assert_eq!(falling.0.carried, sand);
+    assert_eq!(falling.fall.carried, sand);
     let look = &world.get::<Appearance>(*entity).unwrap().look;
     assert_eq!(
         *look,

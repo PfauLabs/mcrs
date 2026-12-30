@@ -8,22 +8,24 @@ use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable, EntityIndex, Mob};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::{Age, BodyRotation, Transform};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MobLooks};
-use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_registries::{CurrentRegistries, Named, Registries};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_text::{TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use serde_json::{Map, Value, json};
 
 use crate::host_app::PlayServer;
-use crate::mob::item_summon::run;
+use crate::mob::item_summon::{reply_to, run};
 use crate::mob::mob_loot::{Observing, start};
-use crate::support::dropped;
+use crate::support::{dropped, unwrapped};
 
 const KEYS_WITHOUT_STATE: [&str; 4] = ["Age:", "InLove:", "EggLayTime:", "equipment:"];
 
-const TICKS_OF_A_COMMAND: u32 = 2;
+const TICKS_OF_A_COMMAND: i32 = 2;
 
 fn fixture() -> Value {
     let path = std::fs::canonicalize("../../../..")
@@ -204,23 +206,39 @@ fn a_death_drops_what_the_loot_keys_select(server: &mut PlayServer, operator: En
     }
 }
 
-fn each_key_of_a_falling_block_sets_its_value_or_the_default(
-    server: &mut PlayServer,
-    operator: Entity,
-) {
-    let blocks = server.world().resource::<Blocks>();
-    let sand = blocks.default_state("minecraft:sand").expect("sand");
-    let anvil = blocks.block("minecraft:anvil").expect("anvil");
-    let anvil_east = anvil
-        .with_text(anvil.default_state_id, "facing", "east")
-        .expect("the anvil turns");
+struct FallingBlockRow {
+    keys: &'static str,
+    fall: Fall,
+    block: &'static str,
+    age: i32,
+}
+
+fn falling_block_rows(blocks: &Blocks) -> Vec<FallingBlockRow> {
+    let state = |block: &str, property: &str, value: &str| {
+        let block = blocks.block(block).expect("a block");
+        block
+            .with_text(block.default_state_id, property, value)
+            .expect("the block has the property")
+    };
+    let default_of = |block: &str| blocks.default_state(block).expect("a block");
     let default = Fall {
-        carried: sand,
+        carried: default_of("minecraft:sand"),
         item_drop: ItemDrop::Allowed,
         at_landing: AtLanding::Settle,
         start: IVec3::ZERO,
     };
-    let carries = |carried| Fall { carried, ..default };
+    let sand = |keys, fall, age| FallingBlockRow {
+        keys,
+        fall,
+        block: "sand",
+        age,
+    };
+    let carries = |keys, block, carried| FallingBlockRow {
+        keys,
+        fall: Fall { carried, ..default },
+        block,
+        age: 0,
+    };
     let drops_nothing = Fall {
         item_drop: ItemDrop::Cancelled,
         ..default
@@ -229,50 +247,98 @@ fn each_key_of_a_falling_block_sets_its_value_or_the_default(
         at_landing: AtLanding::Break,
         ..default
     };
-    let rows = [
-        ("", default, 0),
-        (
-            r#"BlockState:{Name:"minecraft:anvil"}"#,
-            carries(anvil.default_state_id),
-            0,
+    let log = default_of("minecraft:oak_log");
+    let log_x = state("minecraft:oak_log", "axis", "x");
+    let top_stairs = state("minecraft:oak_stairs", "half", "top");
+    vec![
+        sand("", default, 0),
+        carries(
+            r#"BlockState:"stone""#,
+            "stone",
+            default_of("minecraft:stone"),
         ),
-        (
-            r#"BlockState:{Name:"minecraft:anvil",Properties:{facing:"east"}}"#,
-            carries(anvil_east),
-            0,
+        carries(
+            r#"BlockState:{id:"oak_log",properties:{axis:"x"}}"#,
+            "oak_log",
+            log_x,
         ),
-        (r#"BlockState:"minecraft:anvil""#, default, 0),
-        (r#"BlockState:{Name:"minecraft:no_such_block"}"#, default, 0),
-        ("Time:7", default, 7),
-        ("Time:7.9d", default, 7),
-        (r#"Time:"7""#, default, 0),
-        ("DropItem:0b", drops_nothing, 0),
-        ("DropItem:1b", default, 0),
-        ("DropItem:[]", default, 0),
-        ("CancelDrop:1b", breaks, 0),
-        ("CancelDrop:256", default, 0),
-    ];
-    for ((keys, fall, age), uuid) in rows.into_iter().zip(1000..) {
+        carries(
+            r#"BlockState:{id:"oak_log",properties:{axis:"x",nope:"1"}}"#,
+            "oak_log",
+            log_x,
+        ),
+        carries(
+            r#"BlockState:{id:"oak_stairs",properties:{facing:"nope",half:"top"}}"#,
+            "oak_stairs",
+            top_stairs,
+        ),
+        carries(
+            r#"BlockState:{id:"oak_log",Properties:{axis:"x"}}"#,
+            "oak_log",
+            log,
+        ),
+        sand(r#"BlockState:{Name:"minecraft:stone"}"#, default, 0),
+        sand(r#"BlockState:"minecraft:oak_log[axis=x]""#, default, 0),
+        sand(r#"BlockState:{id:"no_such_block"}"#, default, 0),
+        sand("BlockState:1", default, 0),
+        sand("Time:7", default, 7),
+        sand("Time:7.9d", default, 7),
+        sand("Time:-100", default, -100),
+        sand(r#"Time:"7""#, default, 0),
+        sand("DropItem:0b", drops_nothing, 0),
+        sand("DropItem:1b", default, 0),
+        sand("DropItem:[]", default, 0),
+        sand("CancelDrop:1b", breaks, 0),
+        sand("CancelDrop:256", default, 0),
+    ]
+}
+
+fn each_key_of_a_falling_block_sets_its_value_or_the_default(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
+    let rows = falling_block_rows(server.world().resource::<Blocks>());
+    for (row, uuid) in rows.into_iter().zip(1000..) {
+        let keys = row.keys;
         let line = format!("summon falling_block 8 100 8 {{UUID:[I;0,0,0,{uuid}],{keys}}}");
-        assert_eq!(
-            run(server, operator, &line),
-            "commands.summon.success",
-            "{keys}"
-        );
+        let reply = reply_to(server, operator, &line);
+        let TextContent::Translate {
+            translate, with, ..
+        } = &unwrapped(&reply).content
+        else {
+            panic!("a translated reply: {reply:?}");
+        };
+        assert_eq!(translate, "commands.summon.success", "{keys}");
+        let [TranslateArg::Text(name)] = with.as_slice() else {
+            panic!("one name: {reply:?}");
+        };
+        let block = Text::<Named>::translate(format!("block.minecraft.{}", row.block), vec![]);
+        let expected = Text::translate("entity.minecraft.falling_block_type", vec![block]);
+        assert_eq!(name.content, expected.content, "{keys}");
+
         let world = server.world_in(server.dim);
         let entity = (world.resource::<EntityIndex>())
             .get(EntityUuid::from_u128(uuid))
             .unwrap_or_else(|| panic!("no falling block for {keys}"));
-        let (falling, found) = world
+        let (falling, age) = world
             .entity(entity)
             .get_components::<(&Falling, &Age)>()
             .expect("the components of a falling block");
         assert_eq!(
-            (falling.0, found.get()),
-            (fall, age + TICKS_OF_A_COMMAND),
+            (falling.fall, falling.age(*age)),
+            (row.fall, row.age + TICKS_OF_A_COMMAND),
             "{keys}"
         );
     }
+
+    let oldest = "summon falling_block 8 100 8 {UUID:[I;0,0,0,999],Time:2147483647}";
+    assert_eq!(run(server, operator, oldest), "commands.summon.success");
+    let index = server.world_in(server.dim).resource::<EntityIndex>();
+    assert_eq!(
+        index.get(EntityUuid::from_u128(999)),
+        None,
+        "the maximum age ends the fall at the greatest age"
+    );
 }
 
 #[test]

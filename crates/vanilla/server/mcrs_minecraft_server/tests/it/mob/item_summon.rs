@@ -5,6 +5,7 @@ use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -13,6 +14,7 @@ use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -36,16 +38,20 @@ pub(crate) fn start() -> PlayServer {
     PlayServer::start(app, &[(OPERATOR, 2)], 0)
 }
 
-pub(crate) fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
+pub(crate) fn reply_to(server: &mut PlayServer, operator: Entity, line: &str) -> Text<Named> {
     let replies = server.send(
         operator,
         &ServerboundChatCommand {
             command: Bounded(line),
         },
     );
-    let reply = chats(&replies)
+    chats(&replies)
         .pop()
-        .unwrap_or_else(|| panic!("{line} replies"));
+        .unwrap_or_else(|| panic!("{line} replies"))
+}
+
+pub(crate) fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
+    let reply = reply_to(server, operator, line);
     let TextContent::Translate { translate, .. } = &crate::support::unwrapped(&reply).content
     else {
         panic!("a translated reply: {reply:?}");

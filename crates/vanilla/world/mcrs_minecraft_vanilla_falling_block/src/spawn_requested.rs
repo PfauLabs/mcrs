@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_falling_block::Fall;
-use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_voxel::BlockPos;
@@ -24,7 +23,7 @@ use crate::Falling;
 pub struct FallingBlockSpawnRequest {
     pub falling_block: Fall,
     pub position: DVec3,
-    pub age: u32,
+    pub age: i32,
     pub key: EntityUuid,
 }
 
@@ -56,8 +55,10 @@ pub(crate) fn spawn_requested(
 pub(crate) fn make_falling_block(mut entity: EntityCommands, request: &FallingBlockSpawnRequest) {
     let falling_block = request.falling_block;
     entity.insert((
-        Age::new(request.age),
-        Falling(falling_block),
+        Falling {
+            fall: falling_block,
+            start_age: request.age,
+        },
         Appearance {
             look: SpawnLook::FallingBlock {
                 state: falling_block.carried,
