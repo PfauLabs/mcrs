@@ -11,10 +11,11 @@ use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion::{Contacts, insert_missing_motion};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
-use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -34,8 +35,7 @@ use mcrs_minecraft_vanilla_item_launch::Launching;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Newcomer {
-    sequence: Option<u64>,
-    index: usize,
+    id: EntityId,
     stack: Entity,
 }
 
@@ -44,6 +44,7 @@ pub(crate) fn spawn_motions(
     pending: Populated<
         (
             Entity,
+            &MotionId,
             &Transform,
             Option<&Velocity>,
             Option<&Launching>,
@@ -60,18 +61,16 @@ pub(crate) fn spawn_motions(
     mut batch: Local<Vec<Newcomer>>,
 ) {
     batch.clear();
-    for (index, (stack, _, _, launching, _)) in pending.iter().enumerate() {
-        batch.push(Newcomer {
-            sequence: launching.map(|launching| launching.sequence),
-            index,
-            stack,
-        });
-    }
+    batch.extend(
+        pending
+            .iter()
+            .map(|(stack, id, ..)| Newcomer { id: id.0, stack }),
+    );
     let names = RegistryNames::new(&registries, &table)
         .in_form(form.as_deref().copied().unwrap_or_default());
-    batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
+    batch.sort_unstable_by_key(|newcomer| newcomer.id);
     for newcomer in &batch {
-        let Ok((stack, placed, velocity, launching, given)) = pending.get(newcomer.stack) else {
+        let Ok((stack, _, placed, velocity, launching, given)) = pending.get(newcomer.stack) else {
             continue;
         };
         let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
@@ -109,10 +108,7 @@ pub(crate) fn spawn_motions(
         );
         let mut entity = commands.entity(stack);
         entity.remove::<Launching>();
-        match newcomer.sequence {
-            Some(sequence) => entity.insert((motion, SpawnOrder(sequence))),
-            None => entity.insert(motion),
-        };
+        entity.insert(motion);
         insert_missing_motion(entity.reborrow(), EntityType::Item, &transform);
         entity.insert_if_new(ItemEntity::default());
         insert_kind(entity, EntityType::Item);

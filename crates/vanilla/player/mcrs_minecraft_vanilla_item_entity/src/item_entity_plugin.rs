@@ -15,9 +15,9 @@ use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_vanilla_item_launch::LaunchSequence;
 
 use crate::PickedUp;
+use crate::assign_item_id::assign_item_id;
 use crate::block_drops::release_block_drops;
 use crate::collect_items::Claimed;
 use crate::collect_items::collect_items;
@@ -58,7 +58,6 @@ impl Plugin for ItemEntityPlugin {
             .init_resource::<Claimed>()
             .init_resource::<Merged>()
             .init_resource::<MergePairs>()
-            .init_resource::<LaunchSequence>()
             .add_message::<PickedUp>()
             .configure_sets(
                 FixedUpdate,
@@ -104,6 +103,7 @@ impl Plugin for ItemEntityPlugin {
                 publish_stacks.in_set(TickSet::Project).after(MotionPublish),
             )
             .add_observer(release_motion)
+            .add_observer(assign_item_id)
             .add_observer(forget_item_values);
     }
 }

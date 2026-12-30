@@ -452,7 +452,7 @@ The default is `Single` because it had the lower median tick in each scene with 
 
 Two schedules of a dimension always use the single-threaded executor: `CommandSettle` and `ColumnLanding`. The setting `DimensionExecutor::Multi` does not change them. In both modes, a system that has much work splits it on the compute pool.
 
-The executor applies the commands of the systems that have ended, in the order of the schedule. Two systems without an order can end on different sides of a sync point. Their commands can then apply in a different order in each run. The ambiguity check does not see this. Two systems whose commands take a number from one counter thus need an explicit order. For example, `drop_mob_loot` runs before `PlayerDropSet`, because the commands of each take numbers from `LaunchSequence`.
+The executor applies the commands of the systems that have ended, in the order of the schedule. Two systems without an order can end on different sides of a sync point. Their commands can then apply in a different order in each run. The ambiguity check does not see this. Two systems whose commands take a number from one counter thus need an explicit order. For example, `drop_mob_loot` runs before `PlayerDropSet`, because the commands of each take network ids from `EntityIdCounter`.
 
 Inside one system, a domain can run its tile tasks with dependency counters: a task starts when the tasks it reads from have ended, and each ending task decrements the counters of its dependents. The counters live for one tick, on the Bevy compute pool. The entity domain uses them to overlap the sequential groups, the movement checks and the main pass, and the block domain to drive its colour phases without global barriers. Bevy stays the scheduler between systems.
 

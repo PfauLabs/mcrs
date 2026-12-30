@@ -1,3 +1,4 @@
+mod assign_item_id;
 mod block_drops;
 mod collect_items;
 mod item_collector;

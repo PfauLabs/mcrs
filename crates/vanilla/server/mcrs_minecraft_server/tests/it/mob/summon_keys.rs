@@ -3,6 +3,7 @@ use core::num::NonZeroI64;
 use bevy_ecs::prelude::*;
 use bevy_math::IVec3;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -11,7 +12,10 @@ use mcrs_minecraft_entity_value::{CustomName, Tags};
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::{Age, BodyRotation, Transform, Velocity};
+use mcrs_minecraft_protocol::Bounded;
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MobLooks};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::{CurrentRegistries, Named, Registries};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
@@ -23,6 +27,7 @@ use serde_json::{Map, Value, json};
 use crate::host_app::PlayServer;
 use crate::mob::item_summon::{reply_to, run};
 use crate::mob::mob_loot::{Observing, start};
+use crate::packet_viewer::PacketViewer;
 use crate::support::{dropped, unwrapped};
 
 const KEYS_WITHOUT_STATE: [&str; 4] = ["Age:", "InLove:", "EggLayTime:", "equipment:"];
@@ -395,6 +400,54 @@ fn each_kind_of_entity_reads_the_common_keys(server: &mut PlayServer, operator: 
     run(server, operator, "kill @e[tag=a]");
 }
 
+fn trk_life_002_mixed_entities_of_one_tick_keep_the_command_order(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
+    let stone = r#"Item:{id:"stone"},"#;
+    let summoned: Vec<(u128, &str, &str)> = [
+        ("item", stone),
+        ("pig", ""),
+        ("falling_block", ""),
+        ("cow", ""),
+        ("item", stone),
+        ("falling_block", ""),
+        ("pig", ""),
+    ]
+    .into_iter()
+    .zip((0..7).rev())
+    .map(|((kind, keys), uuid)| (3000 + uuid, kind, keys))
+    .collect();
+    for (uuid, kind, keys) in &summoned {
+        let line = format!("summon {kind} 8 100 8 {{{keys}UUID:[I;0,0,0,{uuid}]}}");
+        server.queue(
+            operator,
+            &ServerboundChatCommand {
+                command: Bounded(&line),
+            },
+        );
+    }
+    let mut viewer = PacketViewer::new();
+    let mut seen = Vec::new();
+    let replicated = server
+        .ticks(operator, 2)
+        .into_iter()
+        .filter(|payload| matches!(payload, PacketPayload::Replication(_)));
+    viewer.receive(replicated, |packet| {
+        if let ClientboundGamePacket::ClientboundAddEntity(add) = packet {
+            seen.push((add.id.0, add.uuid.as_u128()));
+        }
+    });
+
+    assert!(
+        seen.is_sorted(),
+        "ids in the order of the bundles: {seen:?}"
+    );
+    let seen: Vec<u128> = seen.into_iter().map(|(_, uuid)| uuid).collect();
+    let summoned: Vec<u128> = summoned.into_iter().map(|(uuid, ..)| uuid).collect();
+    assert_eq!(seen, summoned, "bundles in the order of the commands");
+}
+
 #[test]
 fn trk_sum_005_each_key_sets_its_value_or_the_default() {
     let (mut server, operator) = start(Observing::Nothing);
@@ -402,6 +455,7 @@ fn trk_sum_005_each_key_sets_its_value_or_the_default() {
     each_key_of_a_falling_block_sets_its_value_or_the_default(&mut server, operator);
 
     each_kind_of_entity_reads_the_common_keys(&mut server, operator);
+    trk_life_002_mixed_entities_of_one_tick_keep_the_command_order(&mut server, operator);
 
     for ((command, expected), uuid) in value_rows().into_iter().chain(rotation_rows()).zip(2..) {
         let line = command.replacen('{', &format!("{{UUID:[I;0,0,0,{uuid}],"), 1);

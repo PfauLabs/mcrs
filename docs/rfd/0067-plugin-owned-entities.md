@@ -181,7 +181,7 @@ body, also `Pig`, and the caller does not write an `Appearance`. The request for
 and moves is superseded by the section "A spawn is a bundle".
 
 The bundle is complete before the first packet. Another plugin can observe the kind and despawn the
-entity there. The network id comes later in the tick, so no viewer sees the entity. This follows
+entity there. The spawn is published later in the tick, so no viewer sees the entity. This follows
 from the schedule and has not been run.
 
 A still body of a living kind, such as `Pig`, is a static NPC. It has `LivingKind` but no health,
@@ -286,8 +286,8 @@ codec does not see the table. The codec changes in three points:
   would start the last transition again (SED-DSP-004).
 
 `SpawnLook::Custom` loses its field `entries`, and `MobSpawn` gets a field with the entries. A
-system before `publish_motion` reads the components of each entity that got its network id in this
-tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its
+system before `publish_motion` reads the components of each entity whose spawn is published in
+this tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its
 conversion, so `ShownItem` holds the `WireStack`. `spawn_data_from(index)` names the row whose
 value is the field "data" of the spawn packet, and the item frames name the row of `Front`. Only a
 direction, a VarInt and a block state convert. Another value gives 0 and a warning at registration,

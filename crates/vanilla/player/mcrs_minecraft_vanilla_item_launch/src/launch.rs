@@ -51,7 +51,6 @@ impl Form {
 pub struct Launching {
     pub source: BirthSource,
     pub form: Form,
-    pub sequence: u64,
 }
 
 pub fn hand_launch(transform: Transform, eye_height: f32, source: u128, cause: Cause) -> Launch {

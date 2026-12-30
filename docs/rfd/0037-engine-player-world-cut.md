@@ -617,7 +617,8 @@ plugin and the systems, and has 15 entries.
   so they stay in the remainder. The launch writes `Launching` and `LaunchSequence`, so they
   move with it.
 - `ItemEntityPlugin` keeps the `init_resource` of `LaunchSequence`, so the behaviour does not
-  change.
+  change. Superseded: `LaunchSequence` is deleted. An item gets its network id when it is dropped,
+  and the network id gives the order of the births.
 - The step 9 row changed from 13 and 7 to 15 and 6, because the first text moved a system away from
   the plugin that registers it.
 

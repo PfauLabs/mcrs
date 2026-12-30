@@ -6,7 +6,6 @@ use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
-use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
@@ -26,8 +25,7 @@ use mcrs_minecraft_replication::SpawnLook;
 
 use crate::Appearance;
 use crate::PublishedTile;
-use crate::assign_ids::Assigned;
-use crate::assign_ids::assign_ids;
+use crate::assign_ids::{Assigned, Newcomers, assign_id, newcomers_waiting, release_newcomers};
 use crate::departures::Departures;
 use crate::departures::depart;
 use crate::list_movers::{list_frozen_movers, list_still_movers};
@@ -64,12 +62,15 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<Assigned>();
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
+        app.init_resource::<EntityIdCounter>();
         app.init_resource::<EntryChanges>();
         app.init_resource::<MobNews>();
         app.init_resource::<NetworkIds>();
+        app.init_resource::<Newcomers>();
         app.init_resource::<TileEvents>();
         app.add_message::<AttributeChanged>();
         app.add_message::<Damaged>();
+        app.add_observer(assign_id);
         app.add_observer(depart);
         app.add_observer(note_spawn);
         app.add_observer(note_teleport);
@@ -95,8 +96,8 @@ impl Plugin for EntityMotionReplicationPlugin {
         );
         app.add_systems(
             FixedUpdate,
-            assign_ids
-                .run_if(resource_exists::<EntityIdCounter>)
+            release_newcomers
+                .run_if(newcomers_waiting)
                 .in_set(MotionRelease),
         );
         app.add_systems(

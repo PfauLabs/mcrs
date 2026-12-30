@@ -276,21 +276,18 @@ fn a_step_that_bounces_is_always_a_mover() {
 #[test]
 fn an_entity_without_an_appearance_waits_unseen_and_spawns_with_it() {
     let mut app = app(|blocks| blocks.stone);
-    let block = spawn(
+    let block = spawn_moving(
         app.world_mut(),
         EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
-    let appearance = app
-        .world_mut()
-        .entity_mut(block)
-        .take::<Appearance>()
-        .expect("an appearance");
 
     assert!(tick(&mut app).is_empty(), "no event without an appearance");
     assert!(app.world().get::<MotionId>(block).is_none(), "no id");
 
-    app.world_mut().entity_mut(block).insert(appearance);
+    app.world_mut().entity_mut(block).insert(Appearance {
+        look: SpawnLook::Mob(MobLooks::default()),
+    });
     assert_eq!(tick(&mut app), ["spawn", "move"]);
 }
 

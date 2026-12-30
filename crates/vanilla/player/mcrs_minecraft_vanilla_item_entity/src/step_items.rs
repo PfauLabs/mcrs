@@ -10,6 +10,7 @@ use bevy_ecs::system::Single;
 use bevy_ecs::world::Ref;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
@@ -76,7 +77,7 @@ pub(crate) fn step_items(
 
 pub(crate) fn age_items(
     mut commands: Commands,
-    mut items: Populated<(Entity, &mut ItemEntity), With<MotionId>>,
+    mut items: Populated<(Entity, &mut ItemEntity), With<Contacts>>,
 ) {
     for (stack, mut item) in &mut items {
         if item.grow() == Lifetime::Ends {

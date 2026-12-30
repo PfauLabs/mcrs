@@ -196,6 +196,9 @@ fn publish_releases(
         let Ok(((key, ..), _, appearance, mut published)) = entities.get_mut(subject.entity) else {
             continue;
         };
+        if published.tile().is_some() {
+            continue;
+        }
         let Some(appearance) = appearance else {
             tracing::warn!(entity = ?subject.entity, "a moving entity has no appearance; it spawns for no viewer");
             continue;

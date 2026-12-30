@@ -100,7 +100,7 @@ pub(crate) fn publish_takes(
 }
 
 pub(crate) fn correct_spawn_counts(
-    mut spawning: Populated<(&Count, &mut Appearance), Added<MotionId>>,
+    mut spawning: Populated<(&Count, &mut Appearance), Added<Appearance>>,
 ) {
     for (&count, mut appearance) in &mut spawning {
         if let SpawnLook::Item(stack) = &mut appearance.bypass_change_detection().look
@@ -113,7 +113,7 @@ pub(crate) fn correct_spawn_counts(
 }
 
 pub(crate) fn publish_stacks(
-    items: Populated<(Entity, Ref<MotionId>, &PublishedTile), Changed<Count>>,
+    items: Populated<(Entity, &MotionId, Ref<Appearance>, &PublishedTile), Changed<Count>>,
     mut stacks: Stacks,
     mut bytes: Local<Vec<u8>>,
     table: Res<ItemTable>,
@@ -124,8 +124,8 @@ pub(crate) fn publish_stacks(
 ) {
     let names = RegistryNames::new(&registries, &table)
         .in_form(form.as_deref().copied().unwrap_or_default());
-    for (stack, id, published) in &items {
-        if id.is_added() {
+    for (stack, id, appearance, published) in &items {
+        if appearance.is_added() {
             continue;
         }
         let Some(tile) = published.tile() else {
