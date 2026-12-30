@@ -354,26 +354,28 @@ fn row_of(entry: &SavedBlockEntity) -> Option<i32> {
     Some(entry.position()?.y >> SectionPos::BITS)
 }
 
-fn drop_unplaceable(
+fn take_unplaceable(
     entries: &mut Vec<SavedBlockEntity>,
-    sections: &[Entity],
-    positions: &Query<&SectionPos>,
-) {
-    entries.retain(|entry| {
-        let has_section = row_of(entry).is_some_and(|row| {
-            sections
-                .iter()
-                .any(|&section| positions.get(section).is_ok_and(|pos| pos.y == row))
-        });
-        if !has_section {
-            tracing::warn!(
-                id = entry.saved().get_string("id"),
-                position = ?entry.position(),
-                "a stored block entity has no section to land in and is lost"
-            );
-        }
-        has_section
-    });
+    min_section_y: i32,
+    sections: &[StoredSection],
+) -> Vec<SavedBlockEntity> {
+    entries
+        .extract_if(.., |entry| {
+            let unplaceable = row_of(entry)
+                .and_then(|row| row.checked_sub(min_section_y))
+                .and_then(|index| usize::try_from(index).ok())
+                .and_then(|index| sections.get(index))
+                .is_none();
+            if unplaceable {
+                tracing::warn!(
+                    id = entry.saved().get_string("id"),
+                    position = ?entry.position(),
+                    "a stored block entity is outside its dimension and only stays in the save"
+                );
+            }
+            unplaceable
+        })
+        .collect()
 }
 
 fn spawn_raw_block_entities(
@@ -424,7 +426,7 @@ fn land_column(
         mut ticks,
         ..
     } = stored;
-    drop_unplaceable(&mut block_entities, landing.sections, positions);
+    let unplaced_block_entities = take_unplaceable(&mut block_entities, min_section_y, &sections);
     let (unknown_block_entities, mut block_entities): (Vec<_>, Vec<_>) = block_entities
         .into_iter()
         .partition(SavedBlockEntity::is_opaque);
@@ -493,6 +495,7 @@ fn land_column(
                     post_processing,
                     upgrade_data,
                     blending_data,
+                    unplaced_block_entities,
                 },
             ),
         );
@@ -631,6 +634,8 @@ pub(crate) mod tests {
     fn column_facts_live_once_on_the_column_and_survive_the_snapshot() {
         use crate::column_snapshot::ColumnSnapshots;
         use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
+        use mcrs_minecraft_block_entity::TypedBlockEntity;
+        use mcrs_voxel::BlockPos;
 
         let mut stored = three_air_sections();
         stored.inhabited_time = 77;
@@ -649,6 +654,11 @@ pub(crate) mod tests {
             ..Default::default()
         };
         let expected_structures = stored.structures.clone();
+        let outside = [-1, 16 * ROWS].map(|y| {
+            let chest = TypedBlockEntity::chest(BlockPos::new(16, y, 32), "loot".to_owned(), 0);
+            SavedBlockEntity::from_typed(chest).unwrap()
+        });
+        stored.block_entities = outside.to_vec();
 
         let LandedColumn {
             mut world, column, ..
@@ -661,6 +671,7 @@ pub(crate) mod tests {
             .unwrap()
             .expect("the column is whole");
         assert_eq!(snapshot.structures, expected_structures);
+        assert_eq!(snapshot.block_entities, outside);
         assert_eq!(snapshot.inhabited_time, 77);
         assert!(snapshot.retrogen.is_some());
         assert_eq!(snapshot.sections.len(), ROWS as usize);

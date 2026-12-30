@@ -113,6 +113,9 @@ impl ColumnSnapshots<'_, '_> {
         stored.structures = structures
             .map(|structures| structures.0.clone())
             .unwrap_or_default();
+        stored.block_entities = record
+            .map(|record| record.unplaced_block_entities.clone())
+            .unwrap_or_default();
         for lookup in column_sections.iter() {
             let SectionLookup::Loaded(section) = lookup else {
                 return None;
