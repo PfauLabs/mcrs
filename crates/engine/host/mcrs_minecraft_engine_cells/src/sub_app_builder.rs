@@ -141,7 +141,6 @@ pub(crate) struct DimensionParts {
     seed: DimensionSeed,
     builders: DimensionBuilders,
     plugins: DimensionPlugins,
-    first_writes: FirstWrites,
     executor: DimensionExecutor,
 }
 
@@ -152,7 +151,11 @@ pub(crate) struct FirstWrites {
 }
 
 impl FirstWrites {
-    async fn write(self) -> Result<(), SaveError> {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.dimension.is_none() && self.start_list.is_none()
+    }
+
+    pub(crate) async fn write(self) -> Result<(), SaveError> {
         if let Some(dimension) = self.dimension {
             dimension.write().await?;
         }
@@ -166,7 +169,6 @@ impl FirstWrites {
 pub(crate) fn collect_dimension(
     host: &mut World,
     request: &DimSpawnRequest,
-    first_writes: FirstWrites,
 ) -> Result<CollectedDimension, DimensionError> {
     let facts = DimensionFacts::read(host, request)?;
     let rules = host.get_resource::<DimensionBlockRules>().copied();
@@ -192,7 +194,6 @@ pub(crate) fn collect_dimension(
             .get_resource::<DimensionPlugins>()
             .cloned()
             .unwrap_or_default(),
-        first_writes,
         executor: host
             .get_resource::<DimensionExecutor>()
             .copied()
@@ -235,7 +236,6 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
         seed,
         builders,
         plugins,
-        first_writes,
         executor,
     } = parts;
     add_engine_parts(&mut sub_app, rules);
@@ -251,7 +251,6 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     if executor == DimensionExecutor::Single {
         run_schedules_on_one_thread(sub_app.world_mut());
     }
-    first_writes.write().await?;
     Ok(sub_app)
 }
 

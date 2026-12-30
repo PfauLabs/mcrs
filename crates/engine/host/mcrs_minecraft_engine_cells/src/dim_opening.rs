@@ -40,6 +40,7 @@ pub(crate) const OPENING_BUDGET: Duration = Duration::from_millis(2);
 pub(crate) enum Opening {
     Asked(Box<AskedOpening>),
     Building(Box<Landing>, Task<Result<SubApp, DimensionError>>),
+    Writing(Box<Landing>, Task<Result<SubApp, DimensionError>>),
     Built(Box<Landing>, Box<SyncCell<SubApp>>),
 }
 
@@ -57,6 +58,7 @@ pub(crate) struct Landing {
     facts: DimensionFacts,
     disk: Backing<RegionDisk>,
     unsent_from: Tick,
+    first_writes: FirstWrites,
 }
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -121,7 +123,14 @@ impl Opening {
                 None => OpeningProgress::Opening(Self::Building(landing, build)),
                 Some(built) => {
                     *acted = true;
-                    Self::receive(host, landing, built, acted)
+                    Self::write(host, landing, built, acted)
+                }
+            },
+            Self::Writing(landing, mut write) => match check_ready(&mut write) {
+                None => OpeningProgress::Opening(Self::Writing(landing, write)),
+                Some(written) => {
+                    *acted = true;
+                    Self::receive(host, landing, written, acted)
                 }
             },
             Self::Built(landing, sub_app) if !host.contains_resource::<FirstStart>() => {
@@ -132,6 +141,17 @@ impl Opening {
         }
     }
 
+    pub(crate) fn cancel(self) -> DimensionError {
+        let reason = match self {
+            Self::Asked(_) | Self::Building(..) | Self::Built(..) => "the server stops",
+            Self::Writing(_, write) => match wait_for(write) {
+                Ok(_) => "the server stops after it wrote the files of the dimension",
+                Err(error) => return error,
+            },
+        };
+        DimensionError::NotBuilt(reason.to_owned())
+    }
+
     fn start(host: &mut World, asked: AskedOpening, acted: &mut bool) -> OpeningProgress {
         let AskedOpening {
             request,
@@ -140,7 +160,7 @@ impl Opening {
         let unsent_from = host
             .get_resource::<DimCells>()
             .map_or_else(Tick::default, DimCells::next_tick);
-        let collected = collect_dimension(host, &request, first_writes);
+        let collected = collect_dimension(host, &request);
         let CollectedDimension { facts, disk, parts } = match collected {
             Ok(collected) => collected,
             Err(error) => return OpeningProgress::Ended(Err(error)),
@@ -149,13 +169,35 @@ impl Opening {
             facts,
             disk,
             unsent_from,
+            first_writes,
         });
         match dimension_pool(host) {
             Some(pool) => OpeningProgress::Opening(Self::Building(
                 landing,
                 pool.spawn(build_dimension(parts)),
             )),
-            None => Self::receive(host, landing, wait_for(build_dimension(parts)), acted),
+            None => Self::write(host, landing, wait_for(build_dimension(parts)), acted),
+        }
+    }
+
+    fn write(
+        host: &mut World,
+        mut landing: Box<Landing>,
+        built: Result<SubApp, DimensionError>,
+        acted: &mut bool,
+    ) -> OpeningProgress {
+        let first_writes = mem::take(&mut landing.first_writes);
+        if first_writes.is_empty() {
+            return Self::receive(host, landing, built, acted);
+        }
+        let write = IoTaskPool::get().spawn(async move {
+            let sub_app = built?;
+            first_writes.write().await?;
+            Ok(sub_app)
+        });
+        match dimension_pool(host) {
+            Some(_) => OpeningProgress::Opening(Self::Writing(landing, write)),
+            None => Self::receive(host, landing, wait_for(write), acted),
         }
     }
 
@@ -207,6 +249,7 @@ impl Landing {
             facts,
             disk,
             unsent_from,
+            ..
         } = self;
         let label = host
             .spawn((

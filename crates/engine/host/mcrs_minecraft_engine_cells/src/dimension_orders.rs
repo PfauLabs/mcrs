@@ -594,14 +594,17 @@ fn cancel_openings(host: &mut World) {
     let cancelled: Vec<_> = orders
         .list
         .extract_if(.., |order| matches!(order.step, OrderStep::Opening(..)))
-        .map(|order| order.called)
+        .filter_map(|Order { called, step }| match step {
+            OrderStep::Opening(_, opening) => Some((called, opening)),
+            _ => None,
+        })
         .collect();
-    for called in cancelled {
+    for (called, opening) in cancelled {
+        let stopped = opening.cancel();
         if let Some(mut claims) = host.get_resource_mut::<FolderClaims>() {
             claims.release_failed(&called.order.key);
         }
         if !matches!(called.caller, Caller::Start(_)) {
-            let stopped = DimensionError::NotBuilt("the server stops".to_owned());
             answer(host, called, Err(stopped));
         }
     }

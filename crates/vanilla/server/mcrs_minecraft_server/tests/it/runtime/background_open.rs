@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use bevy_app::{App, First};
 use bevy_ecs::prelude::*;
 use bevy_state::prelude::NextState;
+use bevy_tasks::IoTaskPool;
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
@@ -16,7 +17,7 @@ use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
 use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave, WorldSource};
 use mcrs_minecraft_engine_dimensions::{
     DimensionAction, DimensionAnswer, DimensionOutcome, DimensionStorage, DimensionTemplate,
-    GeneratorFailure, GeneratorType, StartList,
+    GeneratorFailure, GeneratorType, OpenAtStart, StartList,
 };
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_server::{close_dimensions, open_dimensions, take_dim_outputs};
@@ -26,7 +27,9 @@ use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 use mcrs_minecraft_region_disk::RegionDisk;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, rl};
-use mcrs_minecraft_save::SaveLock;
+use mcrs_minecraft_save::{
+    SaveLock, StartDimension, StartListChange, change_start_dimensions, read_start_dimensions,
+};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_voxel::{BlockStateId, ColumnPos};
@@ -214,6 +217,64 @@ fn a_dimension_closed_while_it_opens_leaves_nothing_and_can_open_again() {
         );
         tick(&mut app);
     }
+    drop(app);
+    std::fs::remove_dir_all(save).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_waits_for_the_first_files_of_an_opening_and_its_answer_names_them() {
+    let save = scratch_world("stopped_writes");
+    let mut app = running_server();
+    app.insert_resource(WorldSource(save.clone()));
+    app.insert_resource(WorldSave(save.clone()));
+    keep_answers(&mut app);
+    let key = |key: &str| key.parse::<ResourceKeyBuf<Dimension>>().unwrap();
+    let entry = StartListChange::Put(StartDimension::default());
+    change_start_dimensions(&save, key("test:earlier"), entry).unwrap();
+    let start_list = save.join("data/mcrs/start_dimensions.dat");
+    let earlier = std::fs::read(&start_list).unwrap();
+    std::fs::remove_file(&start_list).unwrap();
+    let pipe = std::process::Command::new("mkfifo")
+        .arg(&start_list)
+        .status()
+        .unwrap();
+    assert!(pipe.success());
+
+    let template = DimensionTemplate {
+        open_at_start: OpenAtStart::Yes,
+        ..flat_template(dimension_type_keys::THE_NETHER)
+    };
+    let create = DimensionAction::Create(Box::new(template));
+    host_app::order_dimension(&mut app, "test:island", create);
+    let recipe = save.join("dimensions/test/island/data/mcrs/dimension.dat");
+    let started = Instant::now();
+    while !recipe.exists() {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the opening wrote no recipe"
+        );
+        tick(&mut app);
+    }
+    IoTaskPool::get()
+        .spawn_local(async move { std::fs::write(start_list, earlier).unwrap() })
+        .detach();
+    app.world_mut()
+        .resource_mut::<DimCells>()
+        .request_last_save();
+    between_ticks(&mut app);
+
+    assert_eq!(
+        app.world().resource::<Answers>().0,
+        [Err("the dimension was not built: the server stops after it wrote the files of the dimension".to_owned())]
+    );
+    let listed = ["test:earlier", "test:island"];
+    assert_eq!(
+        read_start_dimensions(&save).unwrap(),
+        listed
+            .map(|listed| (key(listed), StartDimension::default()))
+            .into()
+    );
     drop(app);
     std::fs::remove_dir_all(save).unwrap();
 }
