@@ -63,9 +63,6 @@ const WATER_SLOWDOWN: f64 = 0.99_f32 as f64;
 const LAVA_SLOWDOWN: f64 = 0.95_f32 as f64;
 const RISE: f64 = 5.0e-4_f32 as f64;
 const TOP_RISE_SPEED: f64 = 0.06_f32 as f64;
-const SWIM_DRAG: f32 = 0.99;
-const SWIM_RISE: f32 = 5.0e-4;
-const TOP_SWIM_SPEED: f32 = 0.06;
 const LAVA_HOP_RISE: f32 = 0.2;
 const LAVA_HOP_SPREAD: f32 = 0.2;
 const MOVED: f64 = 2.500_000_3e-7_f32 as f64;
@@ -480,9 +477,9 @@ fn float(body: &mut BodyState) -> bool {
 }
 
 fn swim(body: &mut BodyState) {
-    body.velocity.x *= f64::from(SWIM_DRAG);
-    body.velocity.z *= f64::from(SWIM_DRAG);
-    body.velocity.y = (body.velocity.y + f64::from(SWIM_RISE)).min(f64::from(TOP_SWIM_SPEED));
+    body.velocity.x *= WATER_SLOWDOWN;
+    body.velocity.z *= WATER_SLOWDOWN;
+    body.velocity.y = (body.velocity.y + RISE).min(TOP_RISE_SPEED);
 }
 
 fn in_lava<W: CollisionWorld, B: EntityColliders>(view: View<'_, W, B>, position: DVec3) -> bool {
