@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells, DimensionExecutor};
 use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_dimensions::FirstStart;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
@@ -89,8 +90,17 @@ impl WorldServer {
         app.finish();
         app.cleanup();
         crate::support::open_start_list(&mut app);
-        crate::support::finish_first_start(&mut app);
+        finish_first_start_in_lockstep(&mut app);
         app
+    }
+}
+
+fn finish_first_start_in_lockstep(app: &mut App) {
+    let label = crate::host_app::label_of(app, OVERWORLD);
+    let deadline = Instant::now() + PATIENCE;
+    while app.world().contains_resource::<FirstStart>() {
+        assert!(Instant::now() < deadline, "the first start never ended");
+        lockstep_tick(app, label);
     }
 }
 
