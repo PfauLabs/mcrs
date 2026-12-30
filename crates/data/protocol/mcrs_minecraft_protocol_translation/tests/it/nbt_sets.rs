@@ -374,8 +374,13 @@ impl Skips {
     }
 
     fn matches_the_full_walk(&mut self, component: usize, data: &NbtCompound) {
+        let lock = if data.get("lock").is_some() {
+            "minecraft:lock"
+        } else {
+            "lock"
+        };
         let mut walked = data.clone();
-        walked.put("lock", NbtTag::Compound(NbtCompound::new()));
+        walked.put(lock, NbtTag::Compound(NbtCompound::new()));
         let data = NbtTag::Compound(data.clone());
         let walked = NbtTag::Compound(walked);
         for hop in [Direction::Down, Direction::Up] {
@@ -385,7 +390,7 @@ impl Skips {
             };
             let skipped = translate(self, component, &data);
             let full =
-                translate(self, component, &walked).map(|sent| without_the_empty_lock(&sent));
+                translate(self, component, &walked).map(|sent| without_the_empty_lock(lock, &sent));
             assert_eq!(
                 skipped,
                 full,
@@ -419,13 +424,14 @@ fn component_bytes(protocol: i32, component: usize, data: &NbtTag) -> Vec<u8> {
 
 const SLOT: i16 = 36;
 
-fn without_the_empty_lock(sent: &[u8]) -> Vec<u8> {
-    const LOCK: &[u8] = b"\x0a\x00\x04lock\x00";
+fn without_the_empty_lock(name: &str, sent: &[u8]) -> Vec<u8> {
+    let length = u16::try_from(name.len()).unwrap().to_be_bytes();
+    let lock = [&[0x0a], &length[..], name.as_bytes(), &[0]].concat();
     let at = sent
-        .windows(LOCK.len())
-        .rposition(|window| window == LOCK)
+        .windows(lock.len())
+        .rposition(|window| window == lock)
         .expect("the walk keeps the empty lock");
-    [&sent[..at], &sent[at + LOCK.len()..]].concat()
+    [&sent[..at], &sent[at + lock.len()..]].concat()
 }
 
 fn shapes(name: &str) -> Vec<NbtCompound> {
