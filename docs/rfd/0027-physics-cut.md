@@ -270,6 +270,11 @@ vocabulary of value types, as `mcrs_voxel` is (determination 5).
   example a preset of `MotionRow`, or a property of its type, for example `Category::is_living`.
   The lint passes, because the list of shown things has 7 entries and the limit is 7.
 
+**Superseded in part**: `motion_state` now also holds `Transform`, `Rotation`, `Velocity`,
+`FallDistance` and `BodyRotation`, so that a rules crate reads them without the engine. The
+optional feature `wire` adds the dependency on `core` for the conversion from `Rotation` to
+`Look`. This conversion is an exception to determination 5. The default build stays without std.
+
 **`mcrs_minecraft_player_motion_state`.** The motion state of a player and the teleport rule.
 
 - Files: `player_state`, `sprint_speed`, `teleport`.
