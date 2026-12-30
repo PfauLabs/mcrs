@@ -1,5 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{
@@ -133,7 +134,8 @@ fn rewrite(
         _ => 0,
     };
     c.session.count_pruned(pruned);
-    c.session.count_degraded(body::saved(tag));
+    c.session
+        .count_degraded(body::NBT_RULES.body(Direction::Down, tag));
     Ok(())
 }
 

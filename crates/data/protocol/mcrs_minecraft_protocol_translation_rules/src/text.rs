@@ -1,5 +1,5 @@
 use crate::chunk::BlockRule;
-use crate::chunk::{apply_block_rules, child_mut, retain_counted};
+use crate::chunk::{apply_block_rules, block_rule, child_mut, retain_counted};
 use crate::item_rules::{
     components_down, same_key, source_only_component, source_only_in, source_only_name,
     source_only_test,
@@ -68,7 +68,7 @@ const ENTITY_TYPE: &str = "minecraft:entity_type";
 const NAMESPACE: &str = "minecraft:";
 const CHAT_DECORATIONS: usize = 2;
 
-fn bare_key(key: &[u8]) -> &[u8] {
+pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
     match (key.strip_prefix(NAMESPACE.as_bytes()), key) {
         (Some(bare), _) | (None, [b':', bare @ ..]) => bare,
         (None, bare) => bare,
@@ -611,8 +611,8 @@ impl NbtRules {
         let converted = self.convert(hop, place, value)?;
         let typed = matches!(place, Some(Place::Component(kind)) if self.walks_typed_data(kind));
         let walked = match (typed, self.typed, hop) {
-            (true, TypedData::Walked, _) => self.body(hop, value),
-            (true, TypedData::WalkedBy(rules), _) => rules.body(hop, value),
+            (true, TypedData::Walked, _) => self.saved_data(hop, value),
+            (true, TypedData::WalkedBy(rules), _) => rules.saved_data(hop, value),
             (true, TypedData::UpForms, Direction::Up) => self.up_forms(value),
             _ => 0,
         };
@@ -661,7 +661,7 @@ impl NbtRules {
                 self.atlas(atlas);
                 return true;
             }
-            if self.typed_fields == TypedFields::Kept && holds_text(&KEPT_VALUES, name) {
+            if self.keeps_kept_value(name) {
                 return true;
             }
             if let Some(lost) = self.body_text(name, child) {
@@ -674,6 +674,18 @@ impl NbtRules {
             true
         });
         dropped
+    }
+
+    fn keeps_kept_value(&self, name: &str) -> bool {
+        self.typed_fields == TypedFields::Kept && holds_text(&KEPT_VALUES, name)
+    }
+
+    pub(crate) fn keeps_values_of(&self, name: &str) -> bool {
+        never_changes(name)
+            || name == COMPONENTS
+            || name == PREDICATES
+            || same_key(LOCK, name)
+            || self.keeps_kept_value(name)
     }
 
     fn body_text(&self, name: &str, child: &mut NbtTag) -> Option<u64> {
@@ -797,7 +809,7 @@ impl NbtRules {
         Some((self.sound?, older))
     }
 
-    fn preference(&self, field: &str) -> Option<&'static KeyPreference> {
+    pub(crate) fn preference(&self, field: &str) -> Option<&'static KeyPreference> {
         self.prefer
             .iter()
             .find(|row| row.field.is_none_or(|named| named == field))
@@ -807,17 +819,24 @@ impl NbtRules {
         if !key.starts_with(NAMESPACE) {
             return;
         }
+        if let Some(substitute) = self.substitute(hint, key) {
+            *key = substitute.to_string();
+        }
+    }
+
+    pub(crate) fn substitute(
+        &self,
+        hint: Option<&KeyPreference>,
+        key: &str,
+    ) -> Option<&'static str> {
         let rows = KeySubstitute::rows(self.keys, key);
         let candidates = || {
             rows.iter()
                 .filter(|row| row.registry != MAP_DECORATION_TYPE)
         };
-        let row = hint
-            .and_then(|hint| candidates().find(|row| row.registry == hint.registry))
-            .or_else(|| candidates().next());
-        if let Some(row) = row {
-            *key = row.substitute.to_string();
-        }
+        hint.and_then(|hint| candidates().find(|row| row.registry == hint.registry))
+            .or_else(|| candidates().next())
+            .map(|row| row.substitute)
     }
 
     fn cooldown(&self, value: &mut NbtTag) {
@@ -900,10 +919,7 @@ impl NbtRules {
                 .layouts
                 .and_then(|pair| Schema::of(pair.older.protocol))
                 .is_some_and(|older| source_only_sound(older, value))
-            || self
-                .blocks
-                .binary_search_by_key(&value, |rule| rule.block)
-                .is_ok()
+            || block_rule(self.blocks, bare_key(value.as_bytes())).is_some()
             || source_only_in(self.layouts, KeyTable::BlockEntityType, value)
     }
 

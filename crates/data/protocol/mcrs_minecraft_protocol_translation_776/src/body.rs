@@ -10,8 +10,9 @@ use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
-    FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place, Reach, Refused,
-    SoundIdKey, SoundRule, TypedData, ValueRule, child_mut, retain_counted, same_key,
+    BLOCK_STATE_FIELDS, FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place,
+    Reach, Refused, SoundIdKey, SoundRule, TypedData, ValueRule, child_mut, retain_counted,
+    same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
@@ -74,7 +75,7 @@ static FIELDS: [FieldRule; 3] = [
         convert: sherd_field,
     },
     FieldRule {
-        holds: |key| STATE_FIELDS.contains(&key),
+        holds: |key| BLOCK_STATE_FIELDS.contains(&key),
         convert: state_fields,
     },
     POPLAR,
@@ -112,14 +113,6 @@ static CONVERSIONS: [ValueRule; 7] = [
 ];
 
 const SHERDS: &str = "sherds";
-const STATE_FIELDS: [&str; 6] = [
-    "BlockState",
-    "block_state",
-    "carriedBlockState",
-    "inBlockState",
-    "DisplayState",
-    "blockState",
-];
 
 const AIR: &str = "minecraft:air";
 const POTIONS: &str = "potions";
@@ -391,7 +384,7 @@ fn sherd_field(hop: Direction, compound: &mut NbtCompound) -> u64 {
 
 fn state_fields(hop: Direction, compound: &mut NbtCompound) -> u64 {
     for (name, child) in &mut compound.child_tags {
-        if STATE_FIELDS.contains(&name.as_str()) {
+        if BLOCK_STATE_FIELDS.contains(&name.as_str()) {
             match hop {
                 Direction::Down => state(child),
                 Direction::Up => state_up(child),

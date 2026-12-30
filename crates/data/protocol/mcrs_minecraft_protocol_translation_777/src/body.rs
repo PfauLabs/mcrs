@@ -161,5 +161,5 @@ fn flow(key: &mut String) {
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    NBT_RULES.body(Direction::Down, tag)
+    NBT_RULES.saved_data(Direction::Down, tag)
 }

@@ -1,3 +1,4 @@
+use crate::text::bare_key;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{NameIds, NameTable, Roots, Shape, ShapeTable};
@@ -207,7 +208,7 @@ pub(crate) fn source_only_name(layouts: Option<LayoutPair>, table: NameTable, ke
 }
 
 fn holds_key(known: &[&str], key: &str) -> bool {
-    let bare = key.strip_prefix(NAMESPACE).unwrap_or(key).len();
+    let bare = bare_key(key.as_bytes()).len();
     known.iter().any(|known| {
         matches!(known.len().checked_sub(bare), Some(0 | NAMESPACE_LEN)) && same_key(known, key)
     })
@@ -215,5 +216,5 @@ fn holds_key(known: &[&str], key: &str) -> bool {
 
 #[must_use]
 pub fn same_key(known: &str, key: &str) -> bool {
-    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
+    bare_key(known.as_bytes()) == bare_key(key.as_bytes())
 }

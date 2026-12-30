@@ -44,6 +44,7 @@ pub(crate) fn down(tag: &mut NbtTag) -> u64 {
         take(&mut item, COMPONENTS)
     });
     lost = lost.saturating_add(body::compound(block));
+    NBT_RULES.map_short_keys(block);
     if let Some(lock) = lock {
         block.put(LOCK, lock);
     }
@@ -134,9 +135,10 @@ fn spawned(entity: &mut NbtCompound) -> u64 {
 }
 
 fn equip(entity: &mut NbtCompound, id: Option<&str>) -> u64 {
-    let Some(NbtTag::Compound(equipment)) = take(entity, "equipment") else {
+    let Some(NbtTag::Compound(mut equipment)) = take(entity, "equipment") else {
         return 0;
     };
+    NBT_RULES.map_short_equipment_keys(&mut equipment);
     for (list, slots) in [("HandItems", &HANDS[..]), ("ArmorItems", &ARMOR[..])] {
         if slots.iter().any(|slot| equipment.get(slot).is_some()) {
             let stacks: Vec<NbtTag> = slots

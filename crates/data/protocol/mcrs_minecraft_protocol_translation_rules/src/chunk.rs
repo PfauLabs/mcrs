@@ -1,3 +1,4 @@
+use crate::text::bare_key;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
@@ -19,7 +20,7 @@ use mcrs_minecraft_protocol_translation_core::{
 use mcrs_voxel::{LocalPos, SectionPos, SectionUpdate};
 
 const PROPERTIES: &str = "Properties";
-const NAME: &str = "Name";
+pub(crate) const NAME: &str = "Name";
 
 pub struct FixedProperty {
     pub property: &'static str,
@@ -70,6 +71,23 @@ pub fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
     if let Some(rule) = rule {
         apply_rule(compound, rule);
     }
+}
+
+pub(crate) fn apply_short_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
+    let Some(NbtTag::String(name)) = compound.get(NAME) else {
+        return;
+    };
+    if name.contains(':') && !name.starts_with(':') {
+        return;
+    }
+    if let Some(rule) = block_rule(rules, bare_key(name.as_bytes())) {
+        apply_rule(compound, rule);
+    }
+}
+
+pub(crate) fn block_rule<'a>(rules: &'a [BlockRule], bare: &[u8]) -> Option<&'a BlockRule> {
+    let at = rules.binary_search_by_key(&bare, |rule| bare_key(rule.block.as_bytes()));
+    at.ok().and_then(|at| rules.get(at))
 }
 
 fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {

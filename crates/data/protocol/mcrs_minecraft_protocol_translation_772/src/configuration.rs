@@ -1,4 +1,5 @@
 use alloc::string::{String, ToString};
+use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::wire::decode_whole;
@@ -33,7 +34,8 @@ pub(crate) fn entry(
     if entry.registry == ENCHANTMENT {
         c.session.count_degraded(enchantment::down(entry.tag));
     }
-    c.session.count_degraded(body::saved(entry.tag));
+    c.session
+        .count_degraded(body::NBT_RULES.body(Direction::Down, entry.tag));
     Ok(())
 }
 

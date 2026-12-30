@@ -28,9 +28,9 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
     {
         *sound = direct_sound(key);
     }
-    saved(body)
+    NBT_RULES.body(Direction::Down, body)
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    NBT_RULES.body(Direction::Down, tag)
+    NBT_RULES.saved_data(Direction::Down, tag)
 }

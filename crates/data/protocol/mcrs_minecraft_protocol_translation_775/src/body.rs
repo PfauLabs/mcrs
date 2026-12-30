@@ -111,7 +111,7 @@ fn difficulty(tag: &mut NbtTag) {
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    NBT_RULES.body(Direction::Down, tag)
+    NBT_RULES.saved_data(Direction::Down, tag)
 }
 
 fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {

@@ -41,7 +41,7 @@ static CONVERSIONS: [ValueRule; 2] = [
 ];
 
 pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
-    let lost = saved(body);
+    let lost = NBT_RULES.body(Direction::Down, body);
     if registry != ENCHANTMENT {
         return lost;
     }
@@ -49,7 +49,7 @@ pub(crate) fn registry(registry: &str, body: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    NBT_RULES.body(Direction::Down, tag)
+    NBT_RULES.saved_data(Direction::Down, tag)
 }
 
 fn attribute_predicate(hop: Direction, predicate: &mut NbtTag) -> Result<u64, Refused> {

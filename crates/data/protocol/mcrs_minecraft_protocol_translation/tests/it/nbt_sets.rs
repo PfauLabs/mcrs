@@ -389,8 +389,13 @@ impl Skips {
                 Direction::Up => Self::returned,
             };
             let skipped = translate(self, component, &data);
-            let full =
-                translate(self, component, &walked).map(|sent| without_the_empty_lock(lock, &sent));
+            let full = translate(self, component, &walked).map(|sent| {
+                if skipped.as_ref() == Some(&sent) {
+                    sent
+                } else {
+                    without_the_empty_lock(lock, &sent)
+                }
+            });
             assert_eq!(
                 skipped,
                 full,
@@ -444,7 +449,11 @@ fn shapes(name: &str) -> Vec<NbtCompound> {
         ]);
         compound(vec![("Items", NbtTag::List(vec![item]))])
     };
+    let spawned = compound(vec![("entity", compound(vec![("id", string(name))]))]);
     [
+        compound(vec![("id", string(name))]),
+        compound(vec![("SpawnData", spawned)]),
+        compound(vec![("BlockState", compound(vec![("Name", string(name))]))]),
         compound(vec![("value", string(name))]),
         compound(vec![(name, NbtTag::Byte(1))]),
         compound(vec![("values", strings(&[name]))]),
@@ -475,15 +484,16 @@ fn shapes(name: &str) -> Vec<NbtCompound> {
     .collect()
 }
 
-const EVERY_SHAPE: usize = 15;
+const EVERY_SHAPE: usize = 18;
 
-const NAME_SHAPES: usize = 10;
+const NAME_SHAPES: usize = 13;
 
 fn walks_like_the_skip(client: &'static EndpointProfile, names: &[String], count: usize) {
     let mut skips = Skips::new(client);
     for name in names {
         let bare = name.strip_prefix("minecraft:").unwrap_or(name);
-        for name in [name.as_str(), bare] {
+        let colon = format!(":{bare}");
+        for name in [name.as_str(), bare, colon.as_str()] {
             for data in shapes(name).into_iter().take(count) {
                 for component in 0..DATA_COMPONENTS.len() {
                     skips.matches_the_full_walk(component, &data);

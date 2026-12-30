@@ -128,7 +128,7 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> BodyChanges {
     let pruned =
         attributes(body).saturating_add(drop_source_only_tracks(NBT_RULES.layouts, registry, body));
     BodyChanges {
-        degraded: saved(body),
+        degraded: NBT_RULES.body(Direction::Down, body),
         pruned,
     }
 }
@@ -232,7 +232,7 @@ fn attributes(tag: &mut NbtTag) -> u64 {
 }
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
-    NBT_RULES.body(Direction::Down, tag)
+    NBT_RULES.saved_data(Direction::Down, tag)
 }
 
 fn source_only_attribute(name: &str) -> bool {
