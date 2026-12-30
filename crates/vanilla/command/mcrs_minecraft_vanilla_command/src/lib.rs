@@ -12,6 +12,7 @@ mod gamemode;
 mod kill;
 mod plugin;
 mod summon;
+mod summoned_looks;
 mod teleport;
 
 pub use damage::HitMob;

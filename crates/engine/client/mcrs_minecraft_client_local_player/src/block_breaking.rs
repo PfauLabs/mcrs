@@ -9,14 +9,14 @@ use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_connection::PlayWriter;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
@@ -34,7 +34,7 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target::{BlockHit, Reach, Target};
-use mcrs_minecraft_client_world::frame_target::{Pickable, Targets, pick};
+use mcrs_minecraft_client_world::frame_target::{AimTargets, Pickable, Targets};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_item_equipment::PiercingWeapon;
@@ -331,6 +331,7 @@ fn attack(
     scripted: Res<ScriptedInput>,
     player: Single<
         (
+            Entity,
             &PhysicsTransform,
             Option<&mut LocalMotion>,
             Option<&Attributes>,
@@ -339,7 +340,7 @@ fn attack(
             Option<&mut AttackCounter>,
             Option<&Slots>,
             Option<&Selected>,
-            Option<&SyncedData>,
+            Option<&UsingItem>,
         ),
         With<LocalPlayer>,
     >,
@@ -349,11 +350,21 @@ fn attack(
     blocks: Option<Res<Blocks>>,
     store: Option<ResMut<ColumnStore>>,
     predictions: Option<ResMut<BlockPredictions>>,
-    targets: Query<Targets, Pickable>,
+    targets: AimTargets,
 ) {
     let input = input.take().with(scripted.attack);
-    let (transform, motion, attributes, mode, permission, counter, slots, selected, synced) =
-        player.into_inner();
+    let (
+        entity,
+        transform,
+        motion,
+        attributes,
+        mode,
+        permission,
+        counter,
+        slots,
+        selected,
+        using_item,
+    ) = player.into_inner();
     let (Some(reach), Some(connection), Some(mode), Some(blocks), Some(store), Some(predictions)) = (
         attributes
             .map(Attributes::instances)
@@ -366,19 +377,12 @@ fn attack(
     ) else {
         return;
     };
-    let target = pick(
-        transform,
-        motion.as_deref(),
-        reach,
-        &blocks,
-        &store,
-        &targets,
-    );
+    let target = targets.pick(entity, transform, motion.as_deref(), reach, &blocks, &store);
     let attack_knockback = attributes
         .and_then(|attributes| attributes.instances().value(Attribute::AttackKnockback))
         .unwrap_or(0.0) as f32;
     let mut world = ClientWorld {
-        targets: &targets,
+        targets: &targets.entities,
         attacker: motion,
         attack_knockback,
         counter,
@@ -396,7 +400,7 @@ fn attack(
                 let piercing: Option<PiercingWeapon> = view.get();
                 piercing.is_some()
             }),
-        using_item: synced.is_some_and(SyncedData::is_using_item),
+        using_item: using_item.is_some_and(|using| using.0),
     };
     attack.tick(input, target, mode.0, &mut world);
 }

@@ -20,10 +20,10 @@ if not background and event.get("tool_name") != "Monitor":
         if float(seconds) >= 10:
             deny("Do not wait with sleep " + seconds + ". " + wait)
 
-if re.search(r"CHECKS_DEBT_GROWTH=|--(add-)?label[= ]+[\"\x27]?debt-growth", cmd):
+if re.search(r"--(add-)?label[= ]+[\"\x27]?debt-growth", cmd):
     deny("The debt-growth exception belongs to the owner. Remove the new debt instead.")
 
-baseline = r"(?:\.lint-expectations|\.korsai-baseline\.json)(?![\w.-])"
+baseline = r"\.korsai-baseline\.json(?![\w.-])"
 quoted, single, bare = r"[^\"\n]", r"[^\x27\n]", r"[^\s;|&<>\"\x27]"
 
 def outside(char):
@@ -45,7 +45,7 @@ joined = cmd.replace("\\\n", "")
 if re.search(baseline, joined):
     python = re.search(r"\bpython|\bpy -3", joined) and re.search(python_write, joined)
     if python or any(re.search(write, joined) for write in writes):
-        deny("The lint baselines belong to the owner. Remove the new debt; the xtask command lint-baseline records a lower debt.")
+        deny("The korsai baseline belongs to the owner. Remove the new debt; the owner records a lower debt with korsai check --write-baseline.")
 
 escape = "MCRS_WORKSPACE_CHECK=1"
 assignment = r"[A-Za-z_][A-Za-z0-9_]*=.*"

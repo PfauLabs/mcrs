@@ -5,24 +5,14 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::Mut;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity::BodyRotation;
-use mcrs_minecraft_engine_entity::FallDistance;
-use mcrs_minecraft_engine_entity::Rotation;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity::Velocity;
-use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::FluidContact;
-use mcrs_minecraft_motion_state::GaitState;
-use mcrs_minecraft_motion_state::MoveFlags;
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::{
+    Age, BodyRotation, BodyState, FallDistance, FluidContact, GaitState, MoveFlags, OnGround,
+    OrientationState, Rotation, Transform, Velocity,
+};
 use mcrs_voxel::BlockPos;
 
 use crate::motion_row::moves_as_living;
@@ -241,7 +231,8 @@ impl KinematicsMutItem<'_, '_> {
             body: next_body,
         } = orientation_components(next);
         let look = self.transform.rotation;
-        if [look.yaw(), look.pitch()].map(f32::to_bits) != [next.yaw, next.pitch].map(f32::to_bits)
+        if [look.yaw(), look.pitch()].map(f32::to_bits)
+            != [rotation.yaw(), rotation.pitch()].map(f32::to_bits)
         {
             self.transform.rotation = rotation;
         }
@@ -256,7 +247,7 @@ impl KinematicsMutItem<'_, '_> {
 #[derive(Component, Debug, PartialEq, Eq)]
 pub struct NoGravity(pub bool);
 
-#[derive(Component, Debug, PartialEq)]
+#[derive(Component, Debug, Default, PartialEq)]
 #[require(Shoved)]
 pub struct Gait {
     state: GaitState,
@@ -309,17 +300,6 @@ impl BodyStart {
     }
 }
 
-pub fn spawn_server_entity(
-    mut entity: EntityCommands,
-    key: EntityUuid,
-    entity_type: EntityType,
-    start: BodyStart,
-) {
-    insert_motion(entity.reborrow(), entity_type, start);
-    entity.insert((key, entity_type));
-    insert_kind(entity, entity_type);
-}
-
 pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {
     let living = moves_as_living(entity_type);
     let OrientationComponents { look, body } = orientation_components(&start.orientation);
@@ -350,6 +330,30 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
     ));
     if living {
         entity.insert((body, Gait { state: start.gait }));
+    }
+}
+
+pub fn insert_missing_motion(
+    mut entity: EntityCommands,
+    entity_type: EntityType,
+    transform: &Transform,
+) {
+    entity.insert_if_new((
+        Contacts::default(),
+        StepOutcome {
+            path: MovePath::at(transform.translation),
+            ..StepOutcome::default()
+        },
+    ));
+    if moves_as_living(entity_type) {
+        let yaw = transform.rotation.yaw();
+        entity.insert_if_new((
+            BodyRotation {
+                head_yaw: yaw,
+                body_yaw: yaw,
+            },
+            Gait::default(),
+        ));
     }
 }
 

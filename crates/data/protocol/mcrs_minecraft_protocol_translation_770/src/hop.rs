@@ -7,13 +7,13 @@ use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::{
     BlockEntityTypes, ChunkRules, HookRow, Hooks, Hop, LevelEvents, NodeChecks, award_stats_merged,
     block_entity_data, command_tree_with, container_click, creative_slot_packet, dropped, explode,
-    item_cooldown, level_event, level_particles, map_explosion_without_blocks, map_particle,
+    level_event, level_particles, map_explosion_without_blocks, map_particle,
     section_blocks_update, suggestion_name, update_tags,
 };
 
 use crate::data::KEY_SUBSTITUTES;
 
-use crate::body::{self, HOVERS};
+use crate::body;
 use crate::state::State;
 use crate::{clientbound, commands, configuration, dialog, entity, serverbound, stack};
 
@@ -32,7 +32,6 @@ pub static HOP: Hop<State> = Hop {
         source::SET_ENTITY_DATA,
         source::UPDATE_ATTRIBUTES,
     ],
-    hovers: &HOVERS,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,
@@ -98,9 +97,6 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::SOUND, clientbound::sound),
     HookRow::play(source::SOUND_ENTITY, clientbound::sound),
     HookRow::play(source::STOP_SOUND, clientbound::stop_sound),
-    HookRow::play(source::COOLDOWN, |c, f| {
-        item_cooldown(c, f, &KEY_SUBSTITUTES)
-    }),
     HookRow::play(source::AWARD_STATS, award_stats_merged),
     HookRow::play(source::COMMANDS, |c, f| {
         command_tree_with(

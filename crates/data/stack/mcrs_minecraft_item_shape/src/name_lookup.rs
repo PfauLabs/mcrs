@@ -3,14 +3,16 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::name_table::NameTable;
 
-pub trait NameLookup {
+pub trait NameIds {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16>;
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>>;
 
     fn tag_id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
         None
     }
+}
+
+pub trait IdNames {
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>>;
 
     fn tag_name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
         None
@@ -25,17 +27,19 @@ pub trait NameLookup {
     }
 }
 
-impl<L: NameLookup> NameLookup for Option<L> {
+impl<L: NameIds> NameIds for Option<L> {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.as_ref()?.id(table, name)
     }
 
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.as_ref()?.name(table, id)
-    }
-
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.as_ref()?.tag_id(table, name)
+    }
+}
+
+impl<L: IdNames> IdNames for Option<L> {
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.as_ref()?.name(table, id)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
@@ -43,7 +47,7 @@ impl<L: NameLookup> NameLookup for Option<L> {
     }
 
     fn lists_tags(&self) -> bool {
-        self.as_ref().is_some_and(NameLookup::lists_tags)
+        self.as_ref().is_some_and(IdNames::lists_tags)
     }
 
     fn tag_members(&self, table: NameTable, id: u16) -> Option<&[u16]> {
@@ -53,11 +57,13 @@ impl<L: NameLookup> NameLookup for Option<L> {
 
 pub struct NoNames;
 
-impl NameLookup for NoNames {
+impl NameIds for NoNames {
     fn id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
         None
     }
+}
 
+impl IdNames for NoNames {
     fn name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
         None
     }

@@ -13,7 +13,9 @@ use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed, shuffle, shuffled};
 use mcrs_minecraft_value_provider::pick_weighted_by;
-use mcrs_minecraft_worldgen_feature::template::{JigsawBlock, Projection, bounding_box, transform};
+use mcrs_minecraft_worldgen_feature::template::{
+    FinalState, JigsawBlock, Projection, bounding_box, transform,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use super::frozen::{ElementId, FrozenElement, FrozenPool, FrozenStructures, PoolId};
@@ -418,7 +420,7 @@ static FEATURE_JIGSAW: LazyLock<JigsawBlock> = LazyLock::new(|| {
         target: label,
         placement_priority: 0,
         selection_priority: 0,
-        final_state: None,
+        final_state: FinalState::NoState,
     }
 });
 

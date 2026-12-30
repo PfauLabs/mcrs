@@ -1,17 +1,18 @@
 use std::fs::{self, File, OpenOptions};
-use std::io::{ErrorKind, Read};
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use mcrs_zip::{Directory, Files};
+
+use crate::assets::DirectoryExt;
 use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
 use crate::{
-    Artifact, AssetObject, Directory, Files, JarError, PinnedGroup, PinnedLayer, Progress, RELEASE,
-    Release, VanillaDataError, font_files, lock, verify,
+    Artifact, AssetObject, JarError, PinnedGroup, PinnedLayer, RELEASE, Release, VanillaDataError,
+    font_files, verify,
 };
 
-const CHUNK: u64 = 1 << 20;
 const READ: usize = 64 << 10;
 pub(crate) const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
@@ -86,22 +87,6 @@ fn third_party_launcher_jars(_id: &str, _installed: &str) -> Vec<PathBuf> {
     Vec::new()
 }
 
-pub(crate) fn locate(
-    paths: &[PathBuf],
-    artifact: &Artifact,
-    progress: &Progress,
-) -> Option<Vec<u8>> {
-    paths.iter().find_map(|path| {
-        if fs::metadata(path).ok()?.len() != artifact.size {
-            return None;
-        }
-        progress.total.store(artifact.size, Ordering::Relaxed);
-        *lock(&progress.status) = format!("Checking {}", path.display());
-        let bytes = read_counting(path, progress).ok()?;
-        genuine(path, artifact, bytes)
-    })
-}
-
 fn checked(path: &Path, artifact: &Artifact) -> Option<Vec<u8>> {
     if fs::metadata(path).ok()?.len() != artifact.size {
         return None;
@@ -116,16 +101,6 @@ fn genuine(path: &Path, artifact: &Artifact, bytes: Vec<u8>) -> Option<Vec<u8>> 
     }
     tracing::info!(path = %path.display(), "using {}", artifact.url);
     Some(bytes)
-}
-
-pub(crate) fn read_counting(path: &Path, progress: &Progress) -> std::io::Result<Vec<u8>> {
-    let mut file = File::open(path)?;
-    let mut bytes = Vec::new();
-    progress.done.store(0, Ordering::Relaxed);
-    while (&mut file).take(CHUNK).read_to_end(&mut bytes)? > 0 {
-        progress.done.store(bytes.len() as u64, Ordering::Relaxed);
-    }
-    Ok(bytes)
 }
 
 pub fn resolve(pick: impl FnMut(&str) -> bool) -> Result<Files, VanillaDataError> {
@@ -218,7 +193,8 @@ fn keep_object(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn local(jar: &[u8], pick: impl FnMut(&str) -> bool) -> Result<Stepped, VanillaDataError> {
-    let directory = Directory::of(jar).map_err(VanillaDataError::MalformedJar)?;
+    let directory =
+        Directory::of(jar).map_err(|error| VanillaDataError::MalformedJar(error.into()))?;
     let fonts = font_files(&directory, &[(0, jar)]).map_err(VanillaDataError::MalformedJar)?;
     let assets = directory
         .unpack(&[(0, jar)], pick)
@@ -516,7 +492,10 @@ fn open(release: &Release, jar: &Path, part: &Path, sidecar: &Path) -> Result<Op
 
 fn read_span(file: &File, span: Range<u64>) -> Result<Vec<u8>, String> {
     let mut bytes = vec![0; (span.end - span.start) as usize];
-    read_at(file, &mut bytes, span.start).map_err(|error| error.to_string())?;
+    let mut file = file;
+    file.seek(SeekFrom::Start(span.start))
+        .and_then(|_| file.read_exact(&mut bytes))
+        .map_err(|error| error.to_string())?;
     Ok(bytes)
 }
 
@@ -749,11 +728,6 @@ fn write_at(file: &File, bytes: &[u8], at: u64) -> std::io::Result<()> {
     std::os::unix::fs::FileExt::write_all_at(file, bytes, at)
 }
 
-#[cfg(unix)]
-fn read_at(file: &File, bytes: &mut [u8], at: u64) -> std::io::Result<()> {
-    std::os::unix::fs::FileExt::read_exact_at(file, bytes, at)
-}
-
 #[cfg(windows)]
 fn write_at(file: &File, mut bytes: &[u8], mut at: u64) -> std::io::Result<()> {
     use std::os::windows::fs::FileExt;
@@ -765,34 +739,18 @@ fn write_at(file: &File, mut bytes: &[u8], mut at: u64) -> std::io::Result<()> {
     Ok(())
 }
 
-#[cfg(windows)]
-fn read_at(file: &File, mut bytes: &mut [u8], mut at: u64) -> std::io::Result<()> {
-    use std::os::windows::fs::FileExt;
-    while !bytes.is_empty() {
-        let read = file.seek_read(bytes, at)?;
-        if read == 0 {
-            return Err(std::io::ErrorKind::UnexpectedEof.into());
-        }
-        bytes = std::mem::take(&mut bytes)
-            .get_mut(read..)
-            .unwrap_or_default();
-        at += read as u64;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use std::io::Write;
     use std::net::{TcpListener, TcpStream};
-    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Instant;
 
     use crate::fonts::{FontHint, is_texture};
     use crate::schedule::{ASSETS, DIRECTORY, FONTS, HINTED_FONTS, REST, TEXTURES};
     use crate::tests::{entries, sample_jar};
-    use crate::{directory_digest, sha1_hex};
+    use crate::{data_digest, directory_digest, sha1_hex};
 
     use super::*;
 
@@ -910,6 +868,7 @@ mod tests {
 
     fn release(jar: &[u8], url: &str, hint: String) -> &'static Release<'static> {
         let (directory_sha1, directory_size) = directory_digest(jar).unwrap();
+        let (data_sha1, data_size) = data_digest(jar).unwrap();
         let jar_url = leak(format!("{url}/client.jar"));
         Box::leak(Box::new(Release {
             id: "sample",
@@ -922,6 +881,11 @@ mod tests {
                 url: jar_url,
                 sha1: leak(directory_sha1),
                 size: directory_size,
+            },
+            data: Artifact {
+                url: jar_url,
+                sha1: leak(data_sha1),
+                size: data_size,
             },
             json: Artifact {
                 url: leak(format!("{url}/sample.json")),
@@ -1008,49 +972,6 @@ mod tests {
         workers: usize,
     ) -> Download<impl FnMut(&str) -> bool> {
         Download::into_dir(release, dir.to_owned(), workers, TEST_BACKOFF, |_| true)
-    }
-
-    #[test]
-    fn a_candidate_of_the_wrong_size_is_not_read() {
-        let dir = scratch("wrong-size");
-        let jar = dir.join("client.jar");
-        fs::write(&jar, b"too short").unwrap();
-        let sha1 = sha1_hex(b"client jar");
-        let artifact = Artifact {
-            url: "",
-            sha1: &sha1,
-            size: 10,
-        };
-        let progress = Progress::default();
-
-        assert_eq!(locate(&[jar], &artifact, &progress), None);
-        assert_eq!(*lock(&progress.status), "");
-        assert_eq!(progress.total.load(Ordering::Relaxed), 0);
-    }
-
-    #[test]
-    fn a_candidate_with_the_wrong_digest_is_skipped_for_the_next() {
-        let dir = scratch("wrong-digest");
-        let patched = dir.join("patched.jar");
-        let genuine = dir.join("genuine.jar");
-        fs::write(&patched, b"client jaR").unwrap();
-        fs::write(&genuine, b"client jar").unwrap();
-        let sha1 = sha1_hex(b"client jar");
-        let artifact = Artifact {
-            url: "",
-            sha1: &sha1,
-            size: 10,
-        };
-        let progress = Progress::default();
-
-        let found = locate(
-            &[dir.join("missing.jar"), patched, genuine],
-            &artifact,
-            &progress,
-        );
-
-        assert_eq!(found.as_deref(), Some(&b"client jar"[..]));
-        assert_eq!(progress.done.load(Ordering::Relaxed), 10);
     }
 
     #[test]
@@ -1318,7 +1239,7 @@ mod tests {
 
         #[test]
         fn the_font_hint_matches_the_pinned_jar() {
-            let jar = locate(&candidates(), &RELEASE.jar, &Progress::default()).expect(
+            let jar = candidates().iter().find_map(|path| checked(path, &RELEASE.jar)).expect(
             "a pinned client jar installed by a launcher, or downloaded by one run of the client",
         );
             let generated = FontHint::of(&jar, RELEASE.jar.sha1).unwrap();
@@ -1335,7 +1256,7 @@ mod tests {
             use crate::schedule::tests::fetch;
             use crate::{is_resource, is_web_resource};
 
-            let jar = locate(&candidates(), &RELEASE.jar, &Progress::default()).expect(
+            let jar = candidates().iter().find_map(|path| checked(path, &RELEASE.jar)).expect(
                 "a pinned client jar installed by a launcher, or downloaded by one run of the client",
             );
             let whole = fetch(&jar, &RELEASE, Reach::Whole);

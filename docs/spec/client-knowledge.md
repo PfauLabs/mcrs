@@ -607,8 +607,8 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 ### CK-ENT-005: The entity box
 
 The box of an entity in the entity view is the entity box of `client-entities.md`, section 0.1,
-at each position of the view. The width, the height, the scale, the baby factor and the pose are
-values of CK-KNW-002. The reader uses each value that the client can have.
+at each position of the view. The width, the height, the scale, the baby flag, the pose and
+the state of the entity are values of CK-KNW-002. The reader uses each value that the client can have.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 

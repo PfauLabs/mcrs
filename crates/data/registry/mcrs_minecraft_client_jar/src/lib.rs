@@ -1,15 +1,17 @@
 use std::fmt::Write;
-use std::io::Read;
-use std::ops::Range;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicU64;
 #[cfg(not(target_family = "wasm"))]
 use std::sync::{MutexGuard, PoisonError};
 
+use mcrs_zip::{Directory, ZipError};
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 
+use crate::assets::data_spans;
+
 mod asset_object;
+mod assets;
 #[cfg(not(target_family = "wasm"))]
 mod data;
 mod fonts;
@@ -24,7 +26,7 @@ mod test_data_error;
 #[cfg(not(target_family = "wasm"))]
 mod vanilla_data_error;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
-mod vanilla_dir;
+mod vanilla_files;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 mod vanilla_round_trip;
 #[cfg(target_family = "wasm")]
@@ -32,7 +34,7 @@ mod web;
 
 pub use asset_object::{AssetObject, INDEX_OBJECTS, OBJECTS};
 #[cfg(not(target_family = "wasm"))]
-pub use data::{ClientJar, english, vanilla_data};
+pub use data::{ClientJar, english, vanilla_pack};
 pub use fonts::{FontHint, font_files};
 pub use jar_error::JarError;
 #[cfg(not(target_family = "wasm"))]
@@ -45,7 +47,7 @@ pub use test_data_error::TestDataError;
 #[cfg(not(target_family = "wasm"))]
 pub use vanilla_data_error::VanillaDataError;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
-pub use vanilla_dir::vanilla_dir;
+pub use vanilla_files::{installed_vanilla, vanilla_file, vanilla_files};
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use vanilla_round_trip::assert_vanilla_round_trip;
 #[cfg(target_family = "wasm")]
@@ -66,6 +68,8 @@ pub struct Release<'a> {
     pub jar: Artifact<'a>,
     #[serde(borrow)]
     pub directory: Artifact<'a>,
+    #[serde(borrow)]
+    pub data: Artifact<'a>,
     #[serde(borrow)]
     pub json: Artifact<'a>,
     #[serde(skip)]
@@ -102,266 +106,21 @@ pub fn sha1_hex(bytes: &[u8]) -> String {
         })
 }
 
-pub type Files = Vec<(String, Vec<u8>)>;
-
 pub fn directory_digest(jar: &[u8]) -> Result<(String, u64), JarError> {
     let start = Directory::of(jar)?.start() as usize;
-    let directory = jar.get(start..).ok_or(JarError::DirectoryPastEnd)?;
+    let directory = jar.get(start..).ok_or(ZipError::DirectoryPastEnd)?;
     Ok((sha1_hex(directory), directory.len() as u64))
 }
 
-const CENTRAL_HEADER: u32 = 0x0201_4b50;
-const LOCAL_HEADER: u32 = 0x0403_4b50;
-const MAX_PREALLOCATED: usize = 64 << 20;
-const END_OF_DIRECTORY: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
-
-fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
-    bytes
-        .get(at..)?
-        .first_chunk()
-        .copied()
-        .map(u16::from_le_bytes)
-}
-
-fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
-    bytes
-        .get(at..)?
-        .first_chunk()
-        .copied()
-        .map(u32::from_le_bytes)
-}
-
-fn record(bytes: &[u8]) -> Option<(Entry, usize)> {
-    let name_len = u16_at(bytes, 28)? as usize;
-    let end = 46 + name_len + u16_at(bytes, 30)? as usize + u16_at(bytes, 32)? as usize;
-    let name = std::str::from_utf8(bytes.get(46..46 + name_len)?).ok()?;
-    let entry = Entry {
-        name: name.to_owned(),
-        offset: u64::from(u32_at(bytes, 42)?),
-        method: u16_at(bytes, 10)?,
-        crc32: u32_at(bytes, 16)?,
-        compressed: u64::from(u32_at(bytes, 20)?),
-        size: u64::from(u32_at(bytes, 24)?),
-    };
-    Some((entry, end))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Entry {
-    pub(crate) name: String,
-    pub(crate) offset: u64,
-    pub(crate) method: u16,
-    pub(crate) crc32: u32,
-    pub(crate) compressed: u64,
-    pub(crate) size: u64,
-}
-
-#[derive(Clone, Debug)]
-pub struct Directory {
-    entries: Vec<Entry>,
-    offsets: Vec<u64>,
-    start: u64,
-}
-
-impl Directory {
-    pub(crate) fn new(entries: Vec<Entry>, start: u64) -> Self {
-        let mut offsets: Vec<u64> = entries.iter().map(|entry| entry.offset).collect();
-        offsets.sort_unstable();
-        Self {
-            entries,
-            offsets,
-            start,
-        }
+pub fn data_digest(jar: &[u8]) -> Result<(String, u64), JarError> {
+    let mut data = Vec::new();
+    for span in data_spans(&Directory::of(jar)?) {
+        let held = jar
+            .get(span.start as usize..span.end as usize)
+            .ok_or(ZipError::DirectoryPastEnd)?;
+        data.extend_from_slice(held);
     }
-
-    pub(crate) fn entry(&self, name: &str) -> Option<&Entry> {
-        self.entries.iter().find(|entry| entry.name == name)
-    }
-
-    pub(crate) fn assets(
-        &self,
-        mut pick: impl FnMut(&str) -> bool,
-    ) -> impl Iterator<Item = (&str, &Entry)> {
-        self.entries.iter().filter_map(move |entry| {
-            asset_name(&entry.name)
-                .filter(|name| pick(name))
-                .map(|name| (name, entry))
-        })
-    }
-
-    pub(crate) fn extent(&self, entry: &Entry) -> Range<u64> {
-        let next = self
-            .offsets
-            .partition_point(|&offset| offset <= entry.offset);
-        entry.offset..self.offsets.get(next).copied().unwrap_or(self.start)
-    }
-
-    pub fn parse(bytes: &[u8], start: u64) -> Result<Self, JarError> {
-        let mut entries = Vec::new();
-        let mut rest = bytes;
-        while rest.len() >= 46 && u32_at(rest, 0) == Some(CENTRAL_HEADER) {
-            let (entry, end) = record(rest).ok_or(JarError::UnreadableRecord)?;
-            entries.push(entry);
-            rest = rest.get(end..).ok_or(JarError::DirectoryTruncated)?;
-        }
-        if entries.is_empty() {
-            return Err(JarError::EmptyDirectory);
-        }
-        Ok(Self::new(entries, start))
-    }
-
-    pub fn of(zip: &[u8]) -> Result<Self, JarError> {
-        let end = zip
-            .windows(4)
-            .rposition(|word| word == END_OF_DIRECTORY)
-            .filter(|&end| zip.len() >= end + 22)
-            .ok_or(JarError::NoEndRecord)?;
-        let start = u64::from(u32_at(zip, end + 16).ok_or(JarError::NoEndRecord)?);
-        let bytes = zip
-            .get(start as usize..)
-            .ok_or(JarError::DirectoryPastEnd)?;
-        Self::parse(bytes, start)
-    }
-
-    pub fn spans(&self, mut pick: impl FnMut(&str) -> bool) -> Vec<Range<u64>> {
-        let mut picked = Vec::new();
-        let mut folders = Vec::new();
-        for entry in &self.entries {
-            match asset_name(&entry.name) {
-                Some(name) if pick(name) => picked.push(self.extent(entry)),
-                None if entry.name.starts_with("assets/") => folders.push(self.extent(entry)),
-                _ => {}
-            }
-        }
-        let mut extents: Vec<Range<u64>> = picked.iter().cloned().chain(folders).collect();
-        extents.sort_unstable_by_key(|extent| extent.start);
-        let mut spans = merge(extents);
-        spans.retain(|span| picked.iter().any(|extent| span.contains(&extent.start)));
-        spans
-    }
-
-    pub fn start(&self) -> u64 {
-        self.start
-    }
-
-    pub fn read(&self, zip: &[u8], pick: impl FnMut(&str) -> bool) -> Result<Files, JarError> {
-        self.inflated(zip, pick)
-            .map(|file| file.map(|(name, bytes)| (name.to_owned(), bytes)))
-            .collect()
-    }
-
-    pub fn inflated<'a>(
-        &'a self,
-        zip: &'a [u8],
-        mut pick: impl FnMut(&str) -> bool + 'a,
-    ) -> impl Iterator<Item = Result<(&'a str, Vec<u8>), JarError>> + 'a {
-        self.entries
-            .iter()
-            .filter(move |entry| !entry.name.ends_with('/') && pick(&entry.name))
-            .map(move |entry| {
-                let local = usize::try_from(entry.offset)
-                    .ok()
-                    .and_then(|offset| zip.get(offset..))
-                    .ok_or_else(|| JarError::EntryPastEnd {
-                        name: entry.name.clone(),
-                    })?;
-                Ok((entry.name.as_str(), inflate(entry, local)?))
-            })
-    }
-
-    pub fn unpack(
-        &self,
-        chunks: &[(u64, &[u8])],
-        mut pick: impl FnMut(&str) -> bool,
-    ) -> Result<Files, JarError> {
-        let mut files = Vec::new();
-        for entry in &self.entries {
-            let Some(name) = asset_name(&entry.name) else {
-                continue;
-            };
-            if !pick(name) {
-                continue;
-            }
-            let (start, chunk) = chunks
-                .iter()
-                .find(|(start, chunk)| {
-                    (*start..*start + chunk.len() as u64).contains(&entry.offset)
-                })
-                .ok_or_else(|| JarError::EntryNotHeld {
-                    name: entry.name.clone(),
-                })?;
-            let local = chunk
-                .get((entry.offset - start) as usize..)
-                .ok_or_else(|| JarError::EntryNotHeld {
-                    name: entry.name.clone(),
-                })?;
-            files.push((name.to_owned(), inflate(entry, local)?));
-        }
-        Ok(files)
-    }
-}
-
-pub(crate) fn merge(sorted: Vec<Range<u64>>) -> Vec<Range<u64>> {
-    let mut merged: Vec<Range<u64>> = Vec::with_capacity(sorted.len());
-    for range in sorted {
-        match merged.last_mut() {
-            Some(last) if last.end >= range.start => last.end = last.end.max(range.end),
-            _ => merged.push(range),
-        }
-    }
-    merged
-}
-
-pub(crate) fn asset_name(name: &str) -> Option<&str> {
-    name.strip_prefix("assets/")
-        .filter(|name| !name.is_empty() && !name.ends_with('/'))
-}
-
-fn inflate(entry: &Entry, local: &[u8]) -> Result<Vec<u8>, JarError> {
-    let (Some(LOCAL_HEADER), Some(name_len), Some(extra_len)) =
-        (u32_at(local, 0), u16_at(local, 26), u16_at(local, 28))
-    else {
-        return Err(JarError::NoLocalHeader {
-            name: entry.name.clone(),
-        });
-    };
-    let data = 30 + name_len as usize + extra_len as usize;
-    let truncated = || JarError::EntryTruncated {
-        name: entry.name.clone(),
-    };
-    let data = usize::try_from(entry.compressed)
-        .ok()
-        .and_then(|compressed| local.get(data..data.checked_add(compressed)?))
-        .ok_or_else(truncated)?;
-    let size = usize::try_from(entry.size).map_err(|_| JarError::BadChecksum {
-        name: entry.name.clone(),
-    })?;
-    let mut bytes = Vec::with_capacity(size.min(MAX_PREALLOCATED));
-    match entry.method {
-        0 => bytes.extend_from_slice(data),
-        8 => {
-            flate2::read::DeflateDecoder::new(data)
-                .read_to_end(&mut bytes)
-                .map_err(|source| JarError::Inflate {
-                    name: entry.name.clone(),
-                    source,
-                })?;
-        }
-        method => {
-            return Err(JarError::UnknownMethod {
-                name: entry.name.clone(),
-                method,
-            });
-        }
-    }
-    let mut crc = flate2::Crc::new();
-    crc.update(&bytes);
-    if crc.sum() != entry.crc32 || bytes.len() as u64 != entry.size {
-        return Err(JarError::BadChecksum {
-            name: entry.name.clone(),
-        });
-    }
-    Ok(bytes)
+    Ok((sha1_hex(&data), data.len() as u64))
 }
 
 #[cfg(test)]
@@ -372,11 +131,12 @@ pub(crate) mod tests {
     use zip::write::SimpleFileOptions;
 
     use super::*;
+    use crate::assets::DirectoryExt;
+    use mcrs_zip::Files;
 
     pub fn entries(jar: &[u8], pick: impl FnMut(&str) -> bool) -> Files {
-        Directory::of(jar)
-            .and_then(|directory| directory.unpack(&[(0, jar)], pick))
-            .unwrap()
+        let directory = Directory::of(jar).unwrap();
+        directory.unpack(&[(0, jar)], pick).unwrap()
     }
 
     pub fn sample_jar() -> Vec<u8> {
@@ -511,7 +271,7 @@ pub(crate) mod tests {
         let directory = Directory::of(&jar).unwrap();
         let lang = directory.entry("assets/minecraft/lang/en_us.json").unwrap();
         let local = lang.offset as usize;
-        let data = local + 30 + lang.name.len() + u16_at(&jar, local + 28).unwrap() as usize;
+        let data = local + 30 + lang.name.len();
         jar[data] ^= 0xff;
 
         let error = directory.read(&jar, |_| true).unwrap_err().to_string();

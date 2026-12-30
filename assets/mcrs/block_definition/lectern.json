@@ -49,7 +49,9 @@
         "destroy_chance_modifier": 20,
         "lava_flammable": "always"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:lectern"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 2.5
       },

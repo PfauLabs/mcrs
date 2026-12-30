@@ -227,8 +227,7 @@ mod tests {
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_inventory_menu::MenuLayout;
     use mcrs_minecraft_item_icon::IconSources;
-    use mcrs_minecraft_item_shape::NameLookup;
-    use mcrs_minecraft_item_shape::NameTable;
+
     use mcrs_minecraft_item_stack::Count;
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::Kind;
@@ -257,7 +256,7 @@ mod tests {
 
     static ICON: LazyLock<SlotIcon> = LazyLock::new(|| {
         let location = ResourceLocation::read("minecraft:stone").unwrap();
-        let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
+        let kind = Kind(TABLE.id(location).unwrap());
         let stack = ItemStack::new(kind, Count::new(1).unwrap());
         let view = StackWithTable::new(&stack, &*TABLE);
         let sources = IconSources {

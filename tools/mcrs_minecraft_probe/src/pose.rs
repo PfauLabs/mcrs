@@ -33,7 +33,10 @@ impl Pose {
             .flags
             .resolve_position(self.position.into(), packet.position)
             .into();
-        self.look = packet.flags.resolve_look(self.look, packet.look);
+        self.look = packet
+            .flags
+            .resolve_look(self.look, packet.look)
+            .limit_pitch();
         self.accepted = true;
         ServerboundAcceptTeleportation {
             teleport_id: packet.teleport_id,

@@ -1,11 +1,11 @@
 use crate::probe::*;
 use mcrs_minecraft_block::block_schema::PropertySet;
-use mcrs_minecraft_block_behaviour::{WriteKind, WriteRefusal};
+use mcrs_minecraft_block_behaviour::{PlacedCell, Placement, WriteKind, WriteRefusal};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_simulation::{MessageBody, Phase, PlaceWrite, StepOutput};
-use mcrs_minecraft_volume::Access;
+use mcrs_minecraft_simulation::{BlockWrite, MessageBody, Phase, PlaceWrite, StepOutput};
+use mcrs_minecraft_volume::{Access, Denied};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 fn run_set(host: Host, rules: Vec<Rule>, pos: BlockPos, state: BlockStateId, flags: u32) -> Runner {
@@ -578,6 +578,69 @@ fn sim_plc_out_a_place_reports_the_state_that_it_wrote_or_the_reason_of_its_refu
 }
 
 #[test]
+fn paired_placement_publishes_only_changed_cells_and_restores_on_refusal() {
+    let target = at(8, 8, 8);
+    let other = offset(target, Direction::Up);
+    let write = |pos| BlockWrite {
+        pos,
+        old: A,
+        new: B,
+        flags: BlockUpdateFlags::ALL,
+    };
+    let denied = Err(Denied::ReadOnly);
+    let refused = Some(WriteRefusal::NotWritable);
+    let first = write(target);
+    let last = write(other);
+
+    let one_write = vec![Ok(()), denied];
+    let restored = vec![Ok(()), denied, Ok(())];
+    for (before, access, expected, result, after) in [
+        ([B, B], vec![denied], vec![], None, [B, B]),
+        ([A, B], one_write.clone(), vec![first], None, [B, B]),
+        ([B, A], one_write, vec![last], None, [B, B]),
+        ([A, A], vec![], vec![first, last], None, [B, B]),
+        ([A, A], restored, vec![], refused, [A, A]),
+    ] {
+        let mut host = filled(&[(0, 0, 0)]);
+        let [lower, upper] = before;
+        host.put(target, lower);
+        host.put(other, upper);
+        host.write_access = access.into();
+        let mut runner = Runner::new(host, Vec::new());
+        runner.behaviour.placement = Some(Placement {
+            target,
+            state: B,
+            additional: Some(PlacedCell {
+                pos: other,
+                state: B,
+            }),
+        });
+        let out = runner.place(100, &place_write(target, B));
+        assert_eq!(out.report.first_refusal, result);
+        assert_eq!(out.report.changed_writes as usize, expected.len());
+        assert_eq!(out.writes, expected);
+        assert_eq!([target, other].map(|pos| runner.host.state(pos)), after);
+        let placed = runner
+            .behaviour
+            .log()
+            .into_iter()
+            .filter(|entry| matches!(entry, Entry::Placed { .. }))
+            .collect::<Vec<_>>();
+        let callbacks = expected
+            .iter()
+            .map(|write| Entry::Placed {
+                now: 100,
+                pos: write.pos,
+                new: B,
+                old: A,
+                moved_by_piston: false,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(placed, callbacks);
+    }
+}
+
+#[test]
 fn sim_plc_tck_a_place_that_clicks_the_block_of_an_earlier_place_targets_the_next_position() {
     let p = at(8, 8, 8);
     let above = offset(p, Direction::Up);
@@ -693,4 +756,89 @@ fn cmd_fill_008_an_adapt_reads_a_section_it_cannot_load_as_air() {
     assert_ne!(runner.host.state(p), before);
     assert_eq!(out.report.refused_sets, 0);
     assert_eq!(out.report.first_refusal, None);
+}
+
+#[test]
+fn paired_placement_skips_a_state_replaced_by_the_first_hook() {
+    let target = at(8, 8, 8);
+    let other = offset(target, Direction::Up);
+    let replace = Action::Set {
+        pos: other,
+        state: A_OTHER,
+        flags: 3,
+        limit: 512,
+    };
+    let rules = vec![Rule::on(Hook::Placed, target, vec![replace]).once()];
+    let mut host = filled(&[(0, 0, 0)]);
+    host.put(target, AIR);
+    host.put(other, C);
+    let mut runner = Runner::new(host, rules);
+    runner.behaviour.placement = Some(Placement {
+        target,
+        state: B,
+        additional: Some(PlacedCell {
+            pos: other,
+            state: A,
+        }),
+    });
+    let out = runner.place(100, &place_write(target, B));
+    assert_eq!(out.report.changed_writes, 2);
+    assert_eq!(runner.host.state(other), A_OTHER);
+    let removed = runner
+        .behaviour
+        .log()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Removed { pos, old, .. } if pos == other => Some(old),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(removed, [C]);
+    let callbacks = runner
+        .behaviour
+        .log()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Placed { pos, new, .. } => Some((pos, new)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(callbacks, [(target, B), (other, A_OTHER)]);
+}
+
+#[test]
+fn paired_placement_continues_after_its_own_removal_hook_changes_the_state() {
+    let target = at(8, 8, 8);
+    let other = offset(target, Direction::Up);
+    let replace = Action::Set {
+        pos: target,
+        state: A_OTHER,
+        flags: 3,
+        limit: 512,
+    };
+    let rules = vec![Rule::on(Hook::Removed, target, vec![replace]).once()];
+    let mut host = filled(&[(0, 0, 0)]);
+    host.put(target, C);
+    let mut runner = Runner::new(host, rules);
+    runner.behaviour.placement = Some(Placement {
+        target,
+        state: A,
+        additional: Some(PlacedCell {
+            pos: other,
+            state: B,
+        }),
+    });
+    let out = runner.place(100, &place_write(target, A));
+    assert_eq!(out.report.changed_writes, 2);
+    assert_eq!(runner.host.state(target), A_OTHER);
+    let callbacks = runner
+        .behaviour
+        .log()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Placed { pos, new, .. } => Some((pos, new)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(callbacks, [(target, A_OTHER), (target, A), (other, B)]);
 }

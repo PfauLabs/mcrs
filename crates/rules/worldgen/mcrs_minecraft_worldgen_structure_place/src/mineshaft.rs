@@ -2,7 +2,7 @@ use mcrs_minecraft_block::StateMask;
 use std::cmp::Ordering;
 
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_feature::compile::{
@@ -372,7 +372,7 @@ fn corridor<W: WorldGenVolume>(
             if hosts_spawner && c.clip.is_inside(pos) && c.is_interior(1, 0, spawner_z) {
                 placed_spider = true;
                 c.site.set(pos, b.spawner);
-                c.site.add_block_entity(GeneratedBlockEntity::mob_spawner(
+                c.site.add_block_entity(TypedBlockEntity::mob_spawner(
                     pos,
                     mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::CaveSpider
                         .as_static_str(),

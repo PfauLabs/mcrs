@@ -193,14 +193,36 @@ fn a_selected_slot_saved_as_a_byte_loads() {
 
 #[test]
 fn a_file_with_a_stack_that_does_not_load_is_unreadable() {
-    let inventory = vec![slotted(0, "stone", 5), slotted(1, "no_such_item", 1)];
-    let mut app = app();
-    let world = app.world_mut();
-    let mut file = PersistedSnapshot::new();
-    file.put(&["Inventory"], &inventory).expect("the inventory");
-    let player = world.spawn(Player).id();
+    let hovering = |id: &str| {
+        let components = format!(
+            r#"{{"minecraft:custom_name": {{text: "x", hover_event: {{action: "show_item", id: "{id}"}}}}}}"#
+        );
+        let mut stack = slotted(1, "stone", 1);
+        stack.put(
+            "components",
+            NbtTag::Compound(parse_compound(&components).expect("the components")),
+        );
+        stack
+    };
+    let cases = [
+        (slotted(1, "no_such_item", 1), true),
+        (hovering("minecraft:no_such_item"), true),
+        (hovering("minecraft:dirt"), false),
+    ];
+    for (stack, unreadable) in cases {
+        let inventory = vec![slotted(0, "stone", 5), stack.clone()];
+        let mut app = app();
+        let world = app.world_mut();
+        let mut file = PersistedSnapshot::new();
+        file.put(&["Inventory"], &inventory).expect("the inventory");
+        let player = world.spawn(Player).id();
 
-    apply_join_snapshot(world, player, &file);
+        apply_join_snapshot(world, player, &file);
 
-    assert!(world.get::<UnreadablePlayerDat>(player).is_some());
+        assert_eq!(
+            world.get::<UnreadablePlayerDat>(player).is_some(),
+            unreadable,
+            "{stack:?}"
+        );
+    }
 }

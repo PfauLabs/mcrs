@@ -394,9 +394,13 @@ fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
         let motion = inputs.motion;
         let living = inputs.living.expect("a pig is a living entity");
         assert_eq!(inputs.age.get(), row.age, "{}", context("age"));
-        assert_position(motion.current.position, row.position, &context("position"));
         assert_position(
-            motion.previous.position,
+            inputs.transform.translation,
+            row.position,
+            &context("position"),
+        );
+        assert_position(
+            motion.previous.translation,
             row.previous_position,
             &context("previous position"),
         );
@@ -412,7 +416,11 @@ fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
             "{}",
             context("path after")
         );
-        assert_angle(motion.current.pitch, row.pitch, &context("pitch"));
+        assert_angle(
+            inputs.transform.rotation.pitch(),
+            row.pitch,
+            &context("pitch"),
+        );
         assert_angle(living.body_yaw, row.body_yaw, &context("body yaw"));
         assert_angle(
             living.previous_body_yaw,

@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_network::{FrameBuffers, OutboundReceiver};
+use mcrs_minecraft_network::{FrameBuffers, InboundSender, OutboundReceiver};
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
@@ -196,11 +196,8 @@ pub fn bring_client_to(
     while outgoing.try_recv().is_ok() {}
 }
 
-pub fn make_mock_raw_connection_full() -> (
-    RawConnection<Transform>,
-    OutboundReceiver,
-    flume::Sender<mcrs_minecraft_network::ReceivedPacket>,
-) {
+pub fn make_mock_raw_connection_full() -> (RawConnection<Transform>, OutboundReceiver, InboundSender)
+{
     TEST_RT.block_on(async { RawConnection::new_for_test_full(16) })
 }
 

@@ -4,6 +4,7 @@ use bevy_math::IVec3;
 use std::sync::Arc;
 
 use crate::support::write_block;
+use crate::support::{standalone_corpus, test_item_table};
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_command_engine::CommandPlugin;
@@ -19,7 +20,6 @@ use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{add_section, loot_registries, replies, rows_hold, run_case};
+use crate::support::{add_section, replies, rows_hold, run_case, test_registries};
 
 pub(super) const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);
@@ -61,8 +61,8 @@ impl World {
     fn assemble(blocks: Option<Blocks>, chain_limit: ChainLimit, commands: bool) -> Self {
         let mut app = host_app::make_host_app();
         if let Some(blocks) = blocks {
-            let items = test_corpus().1.clone();
-            install_registries(app.world_mut(), loot_registries().clone(), blocks, items).unwrap();
+            let items = standalone_corpus().1.clone();
+            install_registries(app.world_mut(), test_registries().clone(), blocks, items).unwrap();
         }
         app.insert_resource(test_item_table());
         app.insert_resource(BlockSimulationConfig {

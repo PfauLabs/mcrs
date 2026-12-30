@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use bevy_app::{App, FixedUpdate, Last};
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
@@ -5,24 +6,22 @@ use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_damage::{DamageSet, HitRecord, PendingHits};
+use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
-use mcrs_minecraft_engine_entity::FallDistance;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_health::HitRecord;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{BodyState, FallDistance, OnGround, Transform};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
@@ -33,7 +32,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundPlayerCommand,
     ServerboundPlayerLoaded,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
@@ -192,12 +190,7 @@ impl Arena {
         let player = self.server.player_in(from, self.alice).unwrap();
         let world = self.server.world_in(from);
         let transform = *world.get::<Transform>(player).unwrap();
-        world.write_message(ChangeDimensionRequest {
-            player,
-            to: key.parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+        host_app::travel(world, player, key, transform);
         let _ = self.server.ticks_all(3);
         self.alice_player = self.server.player_in(to, self.alice).unwrap();
     }
@@ -607,7 +600,7 @@ fn the_server_accepts_or_refuses_an_attack() {
                         .world()
                         .get::<PlayerSprinting>(arena.alice_player)
                         .unwrap()
-                        .is_sprinting();
+                        .0;
                     assert!(!sprinting, "{}: the sprint ends", case.name);
                 }
             }
@@ -924,7 +917,7 @@ fn strength_and_sweep_follow_the_state_of_the_attacker() {
 }
 
 fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
-    use mcrs_minecraft_engine_player_state::PlayerFileState;
+    use mcrs_minecraft_engine_player_state::PlayerFood;
 
     let mut arena = Arena::start();
     arena
@@ -948,9 +941,9 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
     let before_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
 
     let _ = arena.attack(pig, id);
 
@@ -958,9 +951,9 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
     let after_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
     assert!(
         (before_hp - after_hp - 1.5).abs() < 1.0E-4,
         "critical hit deals 1.5x base damage: {before_hp} -> {after_hp}"
@@ -1242,7 +1235,7 @@ fn confirm_teleport_and_move(arena: &mut Arena, delta: DVec3) {
 }
 
 fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
-    use mcrs_minecraft_engine_player_state::{LastMove, PlayerFileState};
+    use mcrs_minecraft_engine_player_state::{LastMove, PlayerFood};
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientTickEnd;
 
     let mut arena = Arena::start_with(add_items);
@@ -1265,9 +1258,9 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     let before_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
 
     arena.server.queue(
         arena.alice,
@@ -1293,9 +1286,9 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     let after_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
     assert!(
         (nearby_before_hp - nearby_after_hp - 1.0).abs() < 1.0E-4,
         "sweep hit deals (1 + 0 * A) * 1.0 = 1.0 damage: {nearby_before_hp} -> {nearby_after_hp}"

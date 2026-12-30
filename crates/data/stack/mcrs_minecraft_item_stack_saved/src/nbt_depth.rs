@@ -4,8 +4,8 @@ use mcrs_minecraft_nbt::nbt_tag::deepest;
 use mcrs_minecraft_nbt_serde::depth_of;
 
 use crate::nbt_bytes::decode;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack::SavedError;
 
@@ -26,7 +26,7 @@ pub(crate) fn nbt_depth(patch: &[PatchEntry]) -> Result<u32, SavedError> {
     Ok(deepest(components.map(|level| level.saturating_add(1))))
 }
 
-pub(crate) fn check_saved_depth<L: NameLookup>(
+pub(crate) fn check_saved_depth<L: NameIds + IdNames>(
     patch: &[PatchEntry],
     names: &L,
 ) -> Result<(), SavedError> {

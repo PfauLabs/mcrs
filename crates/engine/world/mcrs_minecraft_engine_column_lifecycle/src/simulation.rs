@@ -11,8 +11,9 @@ use crate::coverage::Coverage;
 use crate::span_coverage::SpanCoverage;
 use crate::ticket::SectionEntitySet;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{ChunkSpawnSet, RandomTickIndex};
+use mcrs_minecraft_motion_state::Transform;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SimulationDistance {
@@ -270,8 +271,8 @@ impl Plugin for PlayerSimulationPlugin {
             track_simulation_tickets
                 .run_if(simulation_tickets_stale)
                 .in_set(ChunkSpawnSet)
-                .before(track_held_simulation_areas)
-                .before(SectionEntitySet),
+                .before_ignore_deferred(track_held_simulation_areas)
+                .before_ignore_deferred(SectionEntitySet),
         );
     }
 }

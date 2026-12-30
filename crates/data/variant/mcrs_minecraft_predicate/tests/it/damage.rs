@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_predicate::{
     BakedDamageSourcePredicate, DamageSource, DamageSourcePredicate, PredicateIssue,
     PredicateScratch,
@@ -51,7 +52,11 @@ fn try_bake_source(json: &str) -> Result<BakedDamageSourcePredicate, PredicateIs
     let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
     DamageSourcePredicate::resolve(named, test_registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
-        .bake(test_registries(), corpus(), &*SWORD_TABLE)
+        .bake(
+            test_registries(),
+            corpus(),
+            &RegistryNames::new(test_registries(), &SWORD_TABLE),
+        )
 }
 
 fn source_passes(json: &str, subject: Option<DamageSource<usize>>) -> bool {

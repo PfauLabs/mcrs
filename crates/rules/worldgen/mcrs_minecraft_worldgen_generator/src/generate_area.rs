@@ -84,7 +84,7 @@ pub fn generate_area(
                 Arc::unwrap_or_clone(base),
                 &deltas,
                 &terrain.predicates,
-                &decoration.world_states().has_block_entity,
+                &decoration.world_states().block_entity_of_state,
             );
             store.commit_merge(col, rung, Arc::new(merged));
         }

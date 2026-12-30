@@ -9,8 +9,6 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -195,7 +193,7 @@ fn put_sample(mut commands: Commands<'_, '_>, items: &ItemTable, sample: &Sample
     let Ok(location) = ResourceLocation::read(sample.item) else {
         return;
     };
-    let Some(id) = items.id(NameTable::Item, location) else {
+    let Some(id) = items.id(location) else {
         return;
     };
     let Some(count) = Count::new(sample.count) else {

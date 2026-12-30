@@ -1,10 +1,15 @@
+use crate::joined_game::CurrentDimension;
+use crate::registries::SessionSet;
+use crate::session::session_boundary;
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::prelude::{
-    Commands, Component, DetectChanges, IntoScheduleConfigs, Local, On, Query, Res, Resource,
-    SystemCondition, resource_exists, resource_exists_and_changed,
+    Commands, Component, DetectChanges, Entity, Insert, IntoScheduleConfigs, Local, On, Query, Res,
+    Resource, SystemCondition, With, resource_exists, resource_exists_and_changed,
 };
 use bevy::time::{Real, Time};
-use mcrs_minecraft_client_connection::{ClientNetworkSystems, PlayConnection, SentViewDistance};
+use mcrs_minecraft_client_connection::{
+    ClientNetworkSystems, ConnectionEnded, PlayConnection, SentViewDistance,
+};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::join;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -26,6 +31,15 @@ impl Plugin for PlayerViewPlugin {
         app.add_observer(on_set_chunk_cache_center)
             .add_observer(on_chunk_cache_radius)
             .add_observer(on_login)
+            .add_observer(on_dimension_change)
+            .add_message::<ConnectionEnded>()
+            .add_systems(
+                Update,
+                forget_view_center
+                    .in_set(SessionSet::Clear)
+                    .after(ClientNetworkSystems::Receive)
+                    .run_if(session_boundary),
+            )
             .add_systems(
                 Update,
                 send_view_distance
@@ -109,6 +123,18 @@ fn on_chunk_cache_radius(event: On<Received<ClientboundChunkCacheRadius>>, mut c
     commands
         .entity(event.entity)
         .insert(ChunkCacheRadius(radius.radius.0));
+}
+
+fn on_dimension_change(event: On<Insert<CurrentDimension>>, mut commands: Commands) {
+    commands
+        .entity(event.entity)
+        .try_remove::<ChunkCacheCenter>();
+}
+
+fn forget_view_center(centred: Query<Entity, With<ChunkCacheCenter>>, mut commands: Commands) {
+    for connection in &centred {
+        commands.entity(connection).try_remove::<ChunkCacheCenter>();
+    }
 }
 
 fn on_login(event: On<Received<ClientboundLogin>>, mut commands: Commands) {

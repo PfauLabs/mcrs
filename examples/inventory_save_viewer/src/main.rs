@@ -7,12 +7,17 @@ use std::path::Path;
 
 use anyhow::Context;
 use mcrs_minecraft_inventory_file::read;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::Prototype;
+use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_nbt_serde::nbt_compress::read_gzip_compound_tag;
+use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::Serialize;
 
@@ -48,11 +53,11 @@ fn main() -> anyhow::Result<()> {
     let player_file = File::open(&player_path)
         .with_context(|| format!("{}", Path::new(&player_path).display()))?;
     let player = read_gzip_compound_tag(BufReader::new(player_file))?;
-    let inventory = read(&player, &table)?;
+    let inventory = read(&player, &ItemNamesOnly(table))?;
     for (slot, stack) in inventory.items.slots.iter().enumerate() {
         if let Some(stack) = stack {
             let name = table
-                .name(NameTable::Item, stack.kind().0)
+                .name(stack.kind().0)
                 .context("the stack has an item without a name")?;
             println!("slot {slot}: {} {name}", stack.count().get());
         }
@@ -62,6 +67,23 @@ fn main() -> anyhow::Result<()> {
         println!("kept equipment key: {key}");
     }
     Ok(())
+}
+
+struct ItemNamesOnly(ItemTable);
+
+impl NameIds for ItemNamesOnly {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        match table {
+            NameTable::Item => self.0.id(name),
+            _ => None,
+        }
+    }
+}
+
+impl Prototypes for ItemNamesOnly {
+    fn prototype(&self, kind: Kind) -> Option<&Prototype> {
+        self.0.prototype(kind)
+    }
 }
 
 fn item_names(directory: &Path) -> anyhow::Result<ItemTable> {
@@ -76,7 +98,7 @@ fn item_names(directory: &Path) -> anyhow::Result<ItemTable> {
         files
             .iter()
             .map(|(name, bytes)| DefinitionFile { name, bytes }),
-        &ItemTable::leak([]),
+        &NoNames,
     )?;
     Ok(baked.table)
 }

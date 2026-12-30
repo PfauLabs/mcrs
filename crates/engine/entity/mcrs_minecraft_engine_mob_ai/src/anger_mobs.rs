@@ -12,7 +12,6 @@ use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
@@ -30,6 +29,7 @@ use mcrs_minecraft_mob_ai::TargetCandidates;
 use mcrs_minecraft_mob_ai::alert_box;
 use mcrs_minecraft_mob_ai::is_valid_target;
 use mcrs_minecraft_mob_view::UniversalAngerIntent;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::ai_candidates::AiCandidates;
 use crate::mind_commands::calm_mob;
@@ -40,7 +40,7 @@ type AngryMob = (
     &'static EntityUuid,
     &'static Anger,
     &'static AngerDuration,
-    &'static AttackTarget,
+    Option<&'static AttackTarget>,
 );
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
@@ -120,7 +120,7 @@ pub(crate) fn update_anger(
     let difficulty = difficulty.difficulty();
     let forgives = rules.is_on(GameRule::ForgiveDeadPlayers);
     for (mob, key, anger, &duration, target) in &mobs {
-        let stored = target.get();
+        let stored = target.map(|target| target.get());
         if anger.target.is_none() && anger.end_time.is_none() && stored.is_none() {
             continue;
         }
@@ -145,12 +145,12 @@ pub(crate) fn update_anger(
         let mut next = *anger;
         let update = next.update(now, senses, duration, &KeyedStream::new(key, now));
         if next != *anger {
-            commands.entity(mob).insert(next);
+            commands.entity(mob).try_insert(next);
         }
         if update == AngerUpdate::Stop {
             commands
                 .entity(mob)
-                .queue(|mob: EntityWorldMut| calm_mob(mob, TargetCause::Anger));
+                .queue_silenced(|mob: EntityWorldMut| calm_mob(mob, TargetCause::Anger));
         }
     }
 }
@@ -164,16 +164,12 @@ pub(crate) fn drop_lost_targets(
     let difficulty = difficulty.difficulty();
     for (mob, target) in &mobs {
         let stored = target.get();
-        let lost = stored.is_some_and(|key| {
-            !candidates
-                .candidate(key)
-                .is_some_and(|target| is_valid_target(difficulty, &target))
-        });
-        if lost {
+        let held = candidates.candidate(stored);
+        if held.is_none_or(|target| !is_valid_target(difficulty, &target)) {
             commands.queue(AttackTargetRequest {
                 mob,
                 target: None,
-                expected: ExpectedTarget::Stored(stored),
+                expected: ExpectedTarget::Stored(Some(stored)),
                 cause: TargetCause::Lost,
             });
         }

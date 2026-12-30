@@ -16,11 +16,22 @@ pub struct RunningDimension {
     pub key: ResourceKeyBuf<DimensionKey>,
     pub dimension_type: Id<DimensionType>,
     pub has_weather: bool,
+    pub holds_world_spawn: bool,
 }
 
 impl RunningDimensions {
     pub fn iter(&self) -> impl Iterator<Item = &RunningDimension> {
         self.0.iter()
+    }
+
+    #[must_use]
+    pub fn find(&self, key: &ResourceKeyBuf<DimensionKey>) -> Option<&RunningDimension> {
+        self.iter().find(|dimension| dimension.key == *key)
+    }
+
+    #[must_use]
+    pub fn world_spawn(&self) -> Option<&RunningDimension> {
+        self.iter().find(|dimension| dimension.holds_world_spawn)
     }
 
     pub fn insert(&mut self, dimension: RunningDimension) {

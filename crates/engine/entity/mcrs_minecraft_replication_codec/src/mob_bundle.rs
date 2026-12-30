@@ -1,5 +1,4 @@
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
@@ -8,7 +7,7 @@ use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_replication::{MobState, ReportedEntry, health_entry, pose_entry};
+use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_voxel::BlockPos;
 
 const ITEM_STACK: u8 = 8;
@@ -24,15 +23,6 @@ pub(crate) struct Listed {
 }
 
 impl Listed {
-    pub(crate) fn record(&mut self, state: &MobState, table_indices: EntryIndices) {
-        let dying = state.dying.then(|| pose_entry(Pose::Dying));
-        for entry in dying.into_iter().chain([health_entry(state.health)]) {
-            if !table_indices.contains(entry.index) {
-                self.entries.insert(entry, OnEqual::Replace);
-            }
-        }
-    }
-
     fn merge(&mut self, reported: &[ReportedEntry]) {
         for ReportedEntry {
             entry,
@@ -118,9 +108,8 @@ impl SortKey<'_, MetadataEntry<'static>> for ByIndex {
 }
 
 impl Entries {
-    pub(crate) fn living(state: &MobState, looks: &MobLooks, reported: &[ReportedEntry]) -> Self {
+    pub(crate) fn living(looks: &MobLooks, reported: &[ReportedEntry]) -> Self {
         let mut listed = Listed::default();
-        listed.record(state, EntryIndices::default());
         for entry in &looks.type_entries {
             listed.entries.insert(entry.clone(), OnEqual::Replace);
         }

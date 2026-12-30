@@ -1,6 +1,6 @@
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
-use mcrs_minecraft_engine_damage::{Health, HurtTimers};
+use mcrs_minecraft_engine_health::{Health, HurtTimers};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 

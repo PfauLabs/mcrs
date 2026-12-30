@@ -1,5 +1,5 @@
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::COMPONENT_TYPES;
@@ -104,17 +104,19 @@ fn name_of(numbering: Numbering, table: NameTable, id: u16) -> Option<ResourceLo
     ResourceLocation::new("minecraft", path).ok()
 }
 
-impl NameLookup for Names {
+impl NameIds for Names {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         id_of(Numbering::Recorded, table, name)
     }
 
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        name_of(Numbering::Recorded, table, id)
-    }
-
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         tag_id_of(table, name)
+    }
+}
+
+impl IdNames for Names {
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        name_of(Numbering::Recorded, table, id)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
@@ -122,17 +124,19 @@ impl NameLookup for Names {
     }
 }
 
-impl NameLookup for IndexedNames {
+impl NameIds for IndexedNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         id_of(Numbering::Indexed, table, name)
     }
 
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        name_of(Numbering::Indexed, table, id)
-    }
-
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         tag_id_of(table, name)
+    }
+}
+
+impl IdNames for IndexedNames {
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        name_of(Numbering::Indexed, table, id)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {

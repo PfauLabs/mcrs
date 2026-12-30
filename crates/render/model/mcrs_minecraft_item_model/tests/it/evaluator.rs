@@ -8,8 +8,6 @@ use mcrs_minecraft_item_model::item_model_asset::{
 };
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_model::item_model_eval::Evaluator;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
@@ -42,11 +40,7 @@ static GRASS: LazyLock<Colormap> = LazyLock::new(|| {
 
 fn stack(path: &str, count: u8) -> ItemStack {
     let name = format!("minecraft:{path}");
-    let kind = Kind(
-        TABLE
-            .id(NameTable::Item, ResourceLocation::read(&name).unwrap())
-            .unwrap(),
-    );
+    let kind = Kind(TABLE.id(ResourceLocation::read(&name).unwrap()).unwrap());
     ItemStack::new(kind, Count::new(count).unwrap())
 }
 

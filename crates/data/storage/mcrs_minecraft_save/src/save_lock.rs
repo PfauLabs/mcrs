@@ -70,11 +70,7 @@ impl SaveLock {
             Err(error) if error.kind() == ErrorKind::PermissionDenied => return Ok(true),
             Err(source) => return Err(SaveError::Io { path, source }),
         };
-        match try_lock(&file, LockKind::Exclusive) {
-            Ok(()) => Ok(false),
-            Err(TryLockError::WouldBlock) => Ok(true),
-            Err(TryLockError::Error(source)) => Err(SaveError::Io { path, source }),
-        }
+        is_locked(&file).map_err(|source| SaveError::Io { path, source })
     }
 
     pub fn dir(&self) -> &Path {
@@ -100,13 +96,7 @@ fn try_lock(file: &File, kind: LockKind) -> Result<(), TryLockError> {
         LockKind::Exclusive => libc::F_WRLCK,
         LockKind::Shared => libc::F_RDLCK,
     };
-    let whole_file = libc::flock {
-        l_type: lock_type as libc::c_short,
-        l_whence: libc::SEEK_SET as libc::c_short,
-        l_start: 0,
-        l_len: 0,
-        l_pid: 0,
-    };
+    let whole_file = whole_file(lock_type as libc::c_short);
     // SAFETY: the descriptor is open for the call, and `whole_file` is a valid `flock` that
     // outlives it.
     let result = unsafe { libc::fcntl(file.as_raw_fd(), libc::F_OFD_SETLK, &raw const whole_file) };
@@ -125,5 +115,42 @@ fn try_lock(file: &File, kind: LockKind) -> Result<(), TryLockError> {
     match kind {
         LockKind::Exclusive => file.try_lock(),
         LockKind::Shared => file.try_lock_shared(),
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn whole_file(lock_type: libc::c_short) -> libc::flock {
+    libc::flock {
+        l_type: lock_type,
+        l_whence: libc::SEEK_SET as libc::c_short,
+        l_start: 0,
+        l_len: 0,
+        l_pid: 0,
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn is_locked(file: &File) -> std::io::Result<bool> {
+    use std::os::fd::AsRawFd;
+    #[cfg(target_os = "linux")]
+    const QUERY: libc::c_int = libc::F_OFD_GETLK;
+    #[cfg(target_os = "macos")]
+    const QUERY: libc::c_int = libc::F_GETLK;
+    let mut conflict = whole_file(libc::F_WRLCK as libc::c_short);
+    // SAFETY: the descriptor is open for the call, and `conflict` is a valid `flock` that is
+    // borrowed mutably for the whole call.
+    let result = unsafe { libc::fcntl(file.as_raw_fd(), QUERY, &raw mut conflict) };
+    if result != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(conflict.l_type != libc::F_UNLCK as libc::c_short)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn is_locked(file: &File) -> std::io::Result<bool> {
+    match file.try_lock() {
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
+        Err(TryLockError::Error(source)) => Err(source),
     }
 }

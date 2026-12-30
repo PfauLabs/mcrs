@@ -1,9 +1,11 @@
+use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 
+use mcrs_minecraft_item_shape::Bare;
 use mcrs_minecraft_item_shape::EmptyStack;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
@@ -11,7 +13,7 @@ use mcrs_minecraft_item_shape::FloatRange;
 use mcrs_minecraft_item_shape::Held;
 use mcrs_minecraft_item_shape::InlineForm;
 use mcrs_minecraft_item_shape::IntForm;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -32,6 +34,7 @@ use crate::stack_key::COUNT;
 use crate::stack_key::ID;
 use crate::stack_key::ITEM;
 use crate::stack_key::MAX;
+use crate::stack_key::MAX_COUNT;
 use crate::stack_key::MIN;
 use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SLOT;
@@ -39,79 +42,130 @@ use crate::stack_key::TAG_MARKER;
 
 const CHANNELS: usize = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rejected {
-    Value(ComponentType),
-    Removal,
-    Unknown,
-    Check(ComponentType),
-}
-
 pub trait SavedSink {
     const REWRITES: bool = true;
 
-    fn entry(&mut self, _table: NameTable, _name: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
-    }
+    fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError>;
 
-    fn keeps(&mut self, _table: NameTable, _member: &NbtTag) -> bool {
-        true
-    }
+    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool;
 
     fn tag_set(&mut self, _table: NameTable, _set: &mut NbtTag) -> Result<(), ShapeError> {
         Ok(())
     }
 
-    fn text(&mut self, _text: &mut NbtTag) -> Result<(), ShapeError> {
-        Ok(())
+    fn text(&mut self, text: &mut NbtTag, place: TextPlace) -> Result<(), ShapeError>;
+
+    fn stack(&mut self, item: Option<&str>, components: &mut NbtCompound);
+
+    fn component_key(&mut self, name: &mut String);
+
+    fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool;
+
+    fn component_predicate(&mut self, name: &str, value: &mut NbtTag) -> bool;
+
+    fn component(&mut self, component: ComponentType, value: &mut NbtTag)
+    -> Result<(), ShapeError>;
+
+    fn losses(&self) -> u64 {
+        0
     }
 
-    fn component(
-        &mut self,
-        _component: ComponentType,
-        _value: &mut NbtTag,
-    ) -> Result<(), ShapeError> {
-        Ok(())
-    }
-
-    fn rejected(&mut self, _key: Rejected, error: ShapeError) -> Result<(), ShapeError> {
-        Err(error)
-    }
+    fn set_losses(&mut self, _losses: u64) {}
 }
 
-struct Probe;
+#[derive(Default)]
+struct Probe {
+    losses: u64,
+}
 
 impl SavedSink for Probe {
     const REWRITES: bool = false;
+
+    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn text(&mut self, _: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut alloc::string::String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn losses(&self) -> u64 {
+        self.losses
+    }
+
+    fn set_losses(&mut self, losses: u64) {
+        self.losses = losses;
+    }
 }
 
-pub fn walk_saved<L: NameLookup, S: SavedSink>(
+fn probes(read: impl FnOnce(&mut Probe) -> Result<(), ShapeError>) -> bool {
+    let mut probe = Probe::default();
+    read(&mut probe).is_ok() && probe.losses == 0
+}
+
+pub fn walk_saved<L: NameIds, S: SavedSink>(
     table: ShapeTable<'_>,
     node: NodeId,
     tag: &mut NbtTag,
     names: &L,
     sink: &mut S,
 ) -> Result<(), ShapeError> {
-    Walk { table, names }.value(node, tag, sink)
+    Walk::new(table, names).value(node, tag, sink)
 }
 
-pub fn walk_stack<L: NameLookup, S: SavedSink>(
+pub fn walk_stack<L: NameIds, S: SavedSink>(
     table: ShapeTable<'_>,
     stack: &mut NbtTag,
     names: &L,
     sink: &mut S,
 ) -> Result<(), ShapeError> {
-    Walk { table, names }.stack(stack, sink)
+    Walk::new(table, names).stack(stack, sink)
+}
+
+pub fn walk_components<L: NameIds, S: SavedSink>(
+    table: ShapeTable<'_>,
+    components: &mut NbtCompound,
+    names: &L,
+    sink: &mut S,
+) {
+    Walk::new(table, names).components(components, Removals::Allowed, sink);
 }
 
 enum Checked {
     Kept,
-    Failed { key: Rejected, error: ShapeError },
+    Failed { counted: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextPlace {
+    Strict,
+    Lenient,
 }
 
 struct Walk<'t, 'n, L> {
     table: ShapeTable<'t>,
     names: &'n L,
+    place: TextPlace,
 }
 
 impl<L> Clone for Walk<'_, '_, L> {
@@ -122,7 +176,15 @@ impl<L> Clone for Walk<'_, '_, L> {
 
 impl<L> Copy for Walk<'_, '_, L> {}
 
-impl<'t, L: NameLookup> Walk<'t, '_, L> {
+impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
+    fn new(table: ShapeTable<'t>, names: &'n L) -> Self {
+        Self {
+            table,
+            names,
+            place: TextPlace::Lenient,
+        }
+    }
+
     fn shape(self, node: NodeId) -> Result<&'t Shape, ShapeError> {
         self.table.node(node).ok_or(ShapeError::Malformed)
     }
@@ -167,13 +229,19 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                 check(string_fits(text, *max, *chars))
             }
             Shape::Name => location(string(tag)?).map(drop),
+            Shape::TagName => {
+                let tag = string(tag)?.strip_prefix(TAG_MARKER);
+                location(tag.ok_or(ShapeError::Malformed)?).map(drop)
+            }
             Shape::Entry(table) => entry(*table, tag, sink),
             Shape::Word(words) => {
                 let text = string(tag)?;
                 check(words.iter().any(|word| word.name == text))
             }
             Shape::Text => match tag {
-                NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_) => sink.text(tag),
+                NbtTag::String(_) | NbtTag::Compound(_) | NbtTag::List(_) => {
+                    sink.text(tag, self.place)
+                }
                 _ => Err(ShapeError::Malformed),
             },
             Shape::Nbt(form) => nbt(*form, tag),
@@ -222,7 +290,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
     }
 
     fn accepts(self, node: NodeId, tag: &mut NbtTag) -> bool {
-        self.value(node, tag, &mut Probe).is_ok()
+        probes(|probe| self.value(node, tag, probe))
     }
 
     fn rewrite<S: SavedSink>(
@@ -249,6 +317,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
     ) -> Result<(), ShapeError> {
         let count = match tag {
             NbtTag::List(list) => {
+                list.retain(|element| self.holds_member(item, element, sink));
                 for element in &mut *list {
                     self.value(item, element, sink)?;
                 }
@@ -273,6 +342,23 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         check(count_fits(count, min, max))
     }
 
+    fn holds_member<S: SavedSink>(self, item: NodeId, member: &NbtTag, sink: &mut S) -> bool {
+        match (self.table.node(item), member) {
+            (Some(Shape::Entry(table)), member) => sink.keeps(*table, member),
+            (Some(Shape::Record { fields, .. }), NbtTag::Compound(record)) => {
+                fields.iter().all(|field| {
+                    let Some(Shape::Entry(table)) = self.table.node(field.shape) else {
+                        return true;
+                    };
+                    record
+                        .get(field.name)
+                        .is_none_or(|key| sink.keeps(*table, key))
+                })
+            }
+            _ => true,
+        }
+    }
+
     fn array(
         self,
         item: NodeId,
@@ -280,7 +366,7 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
     ) -> Result<usize, ShapeError> {
         let mut count: usize = 0;
         for mut element in elements {
-            self.value(item, &mut element, &mut Probe)?;
+            check(probes(|probe| self.value(item, &mut element, probe)))?;
             count = count.saturating_add(1);
         }
         Ok(count)
@@ -294,23 +380,24 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         let map = compound(tag)?;
-        for (name, child) in &mut map.child_tags {
+        for at in 0..map.child_tags.len() {
+            let Some((name, child)) = map.child_tags.get_mut(at) else {
+                break;
+            };
+            let read = (name.as_ptr(), name.len());
             let mut named = NbtTag::String(core::mem::take(name));
             let walked = self.value(key, &mut named, sink);
             if let NbtTag::String(mapped) = named {
                 *name = mapped;
             }
             walked?;
+            let replaced = read != (name.as_ptr(), name.len());
             self.value(value, child, sink)?;
+            if replaced {
+                check(!repeated(&map.child_tags, at))?;
+            }
         }
-        let names = &map.child_tags;
-        let repeated = names.iter().enumerate().any(|(at, (name, _))| {
-            names
-                .iter()
-                .skip(at.saturating_add(1))
-                .any(|(other, _)| other == name)
-        });
-        check(!repeated)
+        Ok(())
     }
 
     fn keyed_map<S: SavedSink>(
@@ -323,20 +410,22 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         let map = compound(tag)?;
         check(count_fits(map.child_tags.len(), 0, max))?;
         match roots {
-            Roots::Component => self.components(map, Removals::Refused, sink),
+            Roots::Component => {
+                if S::REWRITES {
+                    sink.stack(None, map);
+                }
+                self.components(map, Removals::Refused, sink);
+            }
             Roots::Predicate | Roots::PredicateOnly => self.predicates(roots, map, sink),
         }
+        Ok(())
     }
 
-    fn predicates<S: SavedSink>(
-        self,
-        roots: Roots,
-        map: &mut NbtCompound,
-        sink: &mut S,
-    ) -> Result<(), ShapeError> {
+    fn predicates<S: SavedSink>(self, roots: Roots, map: &mut NbtCompound, sink: &mut S) {
         retain_checked(map, sink, |name, child, sink| {
+            sink.component_key(name);
             self.predicate(roots, name, child, sink)
-        })
+        });
     }
 
     fn predicate<S: SavedSink>(
@@ -345,46 +434,52 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         name: &str,
         child: &mut NbtTag,
         sink: &mut S,
-    ) -> Result<Checked, ShapeError> {
-        let name = location(name)?;
+    ) -> Checked {
+        let failed = Checked::Failed { counted: true };
+        let text = name;
+        let name = match location(name) {
+            Ok(name) => name,
+            Err(_) => return failed,
+        };
         if let Some(id) = self.names.id(NameTable::DataComponentPredicateType, name) {
-            let root = self.table.predicate_root(id).ok_or(ShapeError::Malformed)?;
-            return self.value(root, child, sink).map(|()| Checked::Kept);
+            if !sink.predicate(id, child) {
+                return failed;
+            }
+            let Some(root) = self.table.predicate_root(id) else {
+                return failed;
+            };
+            return self
+                .value(root, child, sink)
+                .map_or(failed, |()| Checked::Kept);
         }
         let component = self.names.id(NameTable::DataComponentType, name);
         match (roots, component) {
-            (Roots::Predicate, Some(_)) => Ok(Checked::Kept),
-            (Roots::PredicateOnly, Some(component)) => Ok(Checked::Failed {
-                key: Rejected::Check(ComponentType(component)),
-                error: ShapeError::Malformed,
-            }),
-            (Roots::Component | Roots::Predicate | Roots::PredicateOnly, _) => {
-                Err(ShapeError::Malformed)
-            }
+            (Roots::Predicate, Some(_)) if sink.component_predicate(text, child) => Checked::Kept,
+            (Roots::Component | Roots::Predicate | Roots::PredicateOnly, _) => failed,
         }
     }
 
-    fn components<S: SavedSink>(
-        self,
-        map: &mut NbtCompound,
-        removals: Removals,
-        sink: &mut S,
-    ) -> Result<(), ShapeError> {
+    fn components<S: SavedSink>(self, map: &mut NbtCompound, removals: Removals, sink: &mut S) {
+        let within = Self {
+            place: TextPlace::Strict,
+            ..self
+        };
         retain_checked(map, sink, |name, child, sink| {
-            self.component(name, child, removals, sink)
-        })
+            within.component(name, child, removals, sink)
+        });
     }
 
     fn component<S: SavedSink>(
         self,
-        name: &str,
+        name: &mut String,
         child: &mut NbtTag,
         removals: Removals,
         sink: &mut S,
-    ) -> Result<Checked, ShapeError> {
+    ) -> Checked {
+        sink.component_key(name);
         let (removal, name) = match (removals, name.strip_prefix(REMOVAL_MARKER)) {
             (Removals::Allowed, Some(name)) => (true, name),
-            _ => (false, name),
+            _ => (false, name.as_str()),
         };
         let resolved = location(name)
             .ok()
@@ -392,26 +487,18 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             .map(ComponentType)
             .and_then(|component| Some((component, self.table.component_root(component)?)));
         let Some((component, root)) = resolved else {
-            return Ok(Checked::Failed {
-                key: if removal {
-                    Rejected::Removal
-                } else {
-                    Rejected::Unknown
-                },
-                error: ShapeError::Malformed,
-            });
+            return Checked::Failed { counted: !removal };
         };
         if removal {
-            return Ok(Checked::Kept);
+            return Checked::Kept;
         }
-        sink.component(component, child)?;
-        Ok(match self.value(root, child, sink) {
+        let walked = sink
+            .component(component, child)
+            .and_then(|()| self.value(root, child, sink));
+        match walked {
             Ok(()) => Checked::Kept,
-            Err(error) => Checked::Failed {
-                key: Rejected::Value(component),
-                error,
-            },
-        })
+            Err(_) => Checked::Failed { counted: true },
+        }
     }
 
     fn choice<S: SavedSink>(
@@ -477,49 +564,41 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
     fn record<S: SavedSink>(
         self,
         fields: &[Field],
-        bare: Option<u8>,
+        bare: Option<Bare>,
         tag: &mut NbtTag,
         sink: &mut S,
     ) -> Result<(), ShapeError> {
-        match (tag, bare) {
-            (NbtTag::Compound(map), Some(bare)) if self.bare_text(fields, bare) => {
-                if self.fields(fields, map, &mut Probe).is_ok() {
-                    return if S::REWRITES {
-                        self.fields(fields, map, sink)
-                    } else {
-                        Ok(())
-                    };
-                }
-                let mut tag = NbtTag::Compound(core::mem::take(map));
-                let walked = self.bare(fields, bare, &mut tag, sink);
-                if let NbtTag::Compound(walked) = tag {
-                    *map = walked;
-                }
-                walked
+        let Some(bare) = bare else {
+            return self.fields(fields, compound(tag)?, sink);
+        };
+        if let NbtTag::Compound(map) = tag {
+            if !self.table.bare_is_compound(fields, bare) {
+                return self.fields(fields, map, sink);
             }
-            (NbtTag::Compound(map), _) => self.fields(fields, map, sink),
-            (tag, Some(bare)) => self.bare(fields, bare, tag, sink),
-            (_, None) => Err(ShapeError::Malformed),
+            if probes(|probe| self.fields(fields, map, probe)) {
+                return if S::REWRITES {
+                    self.fields(fields, map, sink)
+                } else {
+                    Ok(())
+                };
+            }
         }
-    }
-
-    fn bare_text(self, fields: &[Field], bare: u8) -> bool {
-        fields
-            .get(usize::from(bare))
-            .is_some_and(|field| matches!(self.peel(field.shape), Ok((_, Shape::Text))))
+        self.bare(fields, bare, tag, sink)
     }
 
     fn bare<S: SavedSink>(
         self,
         fields: &[Field],
-        bare: u8,
+        bare: Bare,
         tag: &mut NbtTag,
         sink: &mut S,
     ) -> Result<(), ShapeError> {
-        let field = fields.get(usize::from(bare)).ok_or(ShapeError::Malformed)?;
-        self.value(field.shape, tag, sink)?;
+        let at = usize::from(bare.field());
+        let node = self.table.bare_node(fields, bare);
+        let node = node.ok_or(ShapeError::Malformed)?;
+        self.value(node, tag, sink)?;
         for (index, field) in fields.iter().enumerate() {
-            if index != usize::from(bare) && self.required(field)? {
+            if index != at && self.required(field)? {
                 return Err(ShapeError::Malformed);
             }
         }
@@ -548,7 +627,12 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                         self.rewrite(field.shape, child, sink)?;
                         true
                     }
-                    Read::Lenient => false,
+                    Read::Lenient => {
+                        if S::REWRITES {
+                            map.child_tags.retain(|(name, _)| name != field.name);
+                        }
+                        false
+                    }
                 },
                 (Held::Yes | Held::No, _) => false,
             };
@@ -565,6 +649,23 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
             NbtTag::Compound(map) => map,
             _ => return Err(ShapeError::Malformed),
         };
+        if S::REWRITES {
+            let (mut id, mut components) = (None, None);
+            for (name, child) in &mut map.child_tags {
+                match (name.as_str(), child) {
+                    (ID, NbtTag::String(item)) => {
+                        id.get_or_insert(item.as_str());
+                    }
+                    (COMPONENTS, NbtTag::Compound(map)) => {
+                        components.get_or_insert(map);
+                    }
+                    _ => {}
+                }
+            }
+            if let Some((id, components)) = id.zip(components) {
+                sink.stack(Some(id), components);
+            }
+        }
         let mut named = false;
         for (name, child) in &mut map.child_tags {
             match (name.as_str(), child) {
@@ -573,9 +674,12 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
                     named = true;
                 }
                 (ID, _) => return Err(ShapeError::Malformed),
-                (COUNT, count) => number(count).map(drop)?,
+                (COUNT, count) => {
+                    let count = number(count)?.int().ok_or(ShapeError::Malformed)?;
+                    check((1..=MAX_COUNT).contains(&count))?;
+                }
                 (COMPONENTS, NbtTag::Compound(components)) => {
-                    self.components(components, Removals::Allowed, sink)?;
+                    self.components(components, Removals::Allowed, sink);
                 }
                 (COMPONENTS, _) => return Err(ShapeError::Malformed),
                 _ => {}
@@ -596,7 +700,10 @@ impl<'t, L: NameLookup> Walk<'t, '_, L> {
         check(count_fits(slots.len(), 0, max))?;
         for slot in slots {
             let map = compound(slot)?;
-            number(child(map, SLOT).ok_or(ShapeError::Malformed)?)?;
+            let slot = number(child(map, SLOT).ok_or(ShapeError::Malformed)?)?
+                .int()
+                .ok_or(ShapeError::Malformed)?;
+            check(u32::try_from(slot).is_ok_and(|slot| slot < max))?;
             self.stack(child(map, ITEM).ok_or(ShapeError::Malformed)?, sink)?;
         }
         Ok(())
@@ -612,21 +719,16 @@ enum Removals {
 fn retain_checked<S: SavedSink>(
     map: &mut NbtCompound,
     sink: &mut S,
-    mut check: impl FnMut(&str, &mut NbtTag, &mut S) -> Result<Checked, ShapeError>,
-) -> Result<(), ShapeError> {
-    let mut failed = None;
+    mut check: impl FnMut(&mut String, &mut NbtTag, &mut S) -> Checked,
+) {
     map.child_tags.retain_mut(|(name, child)| {
-        if failed.is_some() {
+        let losses = sink.losses();
+        let Checked::Failed { counted } = check(name, child, sink) else {
             return true;
-        }
-        let rejected = match check(name, child, sink) {
-            Ok(Checked::Kept) => return true,
-            Ok(Checked::Failed { key, error }) => sink.rejected(key, error),
-            Err(error) => Err(error),
         };
-        rejected.map_err(|error| failed = Some(error)).is_err()
+        sink.set_losses(losses.saturating_add(u64::from(counted || !S::REWRITES)));
+        !S::REWRITES
     });
-    failed.map_or(Ok(()), Err)
 }
 
 fn check(holds: bool) -> Result<(), ShapeError> {
@@ -689,6 +791,16 @@ fn string(tag: &NbtTag) -> Result<&str, ShapeError> {
         NbtTag::String(text) => Ok(text),
         _ => Err(ShapeError::Malformed),
     }
+}
+
+fn repeated(entries: &[(String, NbtTag)], at: usize) -> bool {
+    let Some((name, _)) = entries.get(at) else {
+        return false;
+    };
+    entries
+        .iter()
+        .enumerate()
+        .any(|(other, (held, _))| other != at && held == name)
 }
 
 fn location(text: &str) -> Result<ResourceLocation<'_>, ShapeError> {

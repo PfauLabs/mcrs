@@ -1,5 +1,8 @@
 #![cfg(test)]
 mod attributes;
+mod dimension_change;
+mod entity_data;
+mod in_water;
 mod moving_entities;
 mod packets;
 mod passengers;
@@ -10,9 +13,9 @@ use bevy_app::{App, FixedUpdate, PostUpdate, Update};
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
-use mcrs_minecraft_client_entity::{ClientEntityPlugin, NetworkEntities};
+use mcrs_minecraft_client_entity::{ClientEntityPlugin, InWaterPlugin, NetworkEntities};
 use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_client_session_fixtures::receive;
+use mcrs_minecraft_client_session_fixtures::{receive, receive_together};
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::TickRun;
@@ -33,7 +36,7 @@ pub struct Client {
 impl Client {
     fn new() -> Self {
         let mut app = App::new();
-        app.add_plugins(ClientEntityPlugin);
+        app.add_plugins((ClientEntityPlugin, InWaterPlugin));
         let connection = app.world_mut().spawn(ConnectionState::Game).id();
         Self { app, connection }
     }
@@ -49,6 +52,12 @@ impl Client {
 
     pub fn raise<P: Packet + Encode>(&mut self, packet: P) {
         receive(&mut self.app, self.connection, &packet).expect("the client reads the packet");
+    }
+
+    pub fn receive_frame<P: Packet + Encode>(&mut self, packets: &[P]) {
+        receive_together(&mut self.app, self.connection, packets)
+            .expect("the client reads each packet");
+        self.deliver();
     }
 
     pub fn join(&mut self, joined: JoinedGame) {

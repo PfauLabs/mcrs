@@ -413,7 +413,9 @@ Kind: semantic. Confidence: medium. Experiment: DLG-EXP-001.
 - **Inputs:** each input object has the field `key`, a string, and the fields of its control
   type next to `type`.
 - **Behavior:**
-  1. A key is valid when each code unit is a Unicode letter, a Unicode digit or `_`.
+  1. A key is valid when each code unit is a Unicode letter, a Unicode decimal digit or `_`. The
+     letters are the general categories Lu, Ll, Lt, Lm and Lo. The decimal digits are the general
+     category Nd.
   2. An invalid key is a load error with the text "<key> is not a valid input name".
 - **Postconditions:** the control types are, with their numeric ids in the report:
 
@@ -428,11 +430,14 @@ Kind: semantic. Confidence: medium. Experiment: DLG-EXP-001.
   are not valid.
 - **Edge cases:**
   - The empty key is valid. The variable `$()` reads it (DLG-ACT-002).
+  - A character of two code units is not valid, also when it is a letter. An example is `𝐀`
+    (U+1D400). A number that is not a decimal digit is not valid. Examples are `²`, `½` and `Ⅷ`.
   - Two inputs can have the same key (DLG-IN-006).
 
 Provenance: source_suggested_black_box_confirmed: `assets/mcrs/reports/registries.json`,
 registry `minecraft:input_control_type`, and `docs/spec/fixtures/dialog/dlg-exp-001-load.txt`.
-Kind: semantic. Confidence: medium. Experiment: DLG-EXP-001.
+The categories and the characters of two code units are `source_suggested`. Kind: semantic.
+Confidence: medium. Experiment: DLG-EXP-001, DLG-EXP-019.
 
 ### DLG-IN-002: Type `boolean`
 
@@ -779,8 +784,8 @@ high.
   3. The decode has no NBT quota.
 - **Postconditions:** the client opens the dialog (DLG-FLOW-002).
 - **Edge cases:** a field that names an entry of a synced registry of the data pack cannot
-  decode. For example, a `show_dialog` click event with a dialog id. Section 17 lists the
-  reaction of the client.
+  decode. For example, a `show_dialog` click event with a dialog id. The client then closes the
+  session (`translation-nbt.md`, TRN-CLS-001).
 
 Provenance: source_suggested. Kind: wire. Confidence: medium.
 
@@ -836,6 +841,73 @@ Experiment: DLG-EXP-004, DLG-EXP-005.
 
 Provenance: source_suggested. Kind: wire. Confidence: medium. Experiment: DLG-EXP-008. The
 fixture of that experiment does not show the `L` or the NBT of each case ("Unresolved", item 24).
+
+### DLG-WIRE-007: Inline dialog in a text of an item stack
+
+- **Observer:** the vanilla client that gets a packet with the stack. The client that sends the stack
+  in `set_creative_mode_slot`.
+- **Input:** a component of a stack holds a text, for example `minecraft:custom_name`. The text has a
+  click event `show_dialog`, and its `dialog` is a map (TXT-CLK-004).
+- **Time of the decode:** the client decodes the dialog together with the packet. A click decodes
+  nothing. Thus a player loses the session when the stack arrives, with no click.
+- **One error is enough:** the decode gives no partial result. An error in an optional field, and an
+  error at each depth, makes the packet fail. The client then closes the session.
+- **Server:** each server reader of a component in the network form must do the checks of the table.
+  A dialog that fails a check makes the text not valid. The stack then does not decode. For
+  `set_creative_mode_slot`, `inventory.md`, INV-CRE-007, states the result.
+- **Registries:** the reader uses the entries and the tags of the registries that the server synced.
+
+| Part of the dialog | Check | Rule |
+|--------------------|-------|------|
+| each number and each Boolean | each numeric tag is valid; the range check comes after the conversion | TXT-SAV-009, TXT-SAV-010 |
+| `type` | present, a String, one of the five dialog types | DLG-DATA-001 |
+| `title`, `external_title` | `title` is present; each is a valid text | DLG-DATA-003 |
+| `pause`, `after_action` | one of the three names; `pause` is not `true` with `none`. An absent `pause` is `true` | DLG-DATA-003, DLG-DATA-005 |
+| `body` | one element or a list; each element is valid | DLG-DATA-003 |
+| an element of the body | the type is `item` or `plain_message`; `contents` or `item` is present; each size is in its range | DLG-BODY-001, DLG-BODY-002 |
+| `item` of an `item` element | an item template: the item exists and is not air, the count is in `1..99`, each component has a valid value | STK-TPL-002, STK-SAV-005 |
+| `inputs` | a list. One bare input is an error | DLG-DATA-003 |
+| an input | one of the four control types; a valid `key`; `label` is present; each field is in its range | DLG-IN-001 to DLG-IN-005 |
+| a button | `label` is present; `label` and `tooltip` are valid texts; the `width` is in its range | DLG-DATA-006 |
+| the buttons of a type | `confirmation` has `yes` and `no`; `multi_action` has `actions` with one or more buttons | DLG-DATA-008, DLG-DATA-009 |
+| `columns`, `button_width` | in range | DLG-DATA-009 to DLG-DATA-011 |
+| `dialogs` of a `dialog_list` | present; each id names an entry, a tag exists, and each inline dialog passes this table | DLG-DATA-011 |
+| an action | one of the nine action types; the fields of the type are valid | DLG-ACT-001, DLG-ACT-002, DLG-ACT-004, TXT-CLK-001 to TXT-CLK-004 |
+| `dialog` of a `show_dialog` action | an id that names an entry, or an inline dialog that passes this table | TXT-CLK-004 |
+| each text | the text is valid, with each hover event and each click event in it | TXT-SAV-007, TXT-HOV-001 to TXT-HOV-003 |
+| the whole text of the component | the depth and the quota | TXT-NBT-005 |
+
+- **Accepted:** these inputs are not an error:
+  - an unknown field, at each level of the dialog;
+  - an empty list in `body`, in `inputs` and in `dialogs`;
+  - a list in `dialogs` that holds ids and inline dialogs;
+  - two inputs with one key (DLG-IN-006).
+- **Non-finite numbers:** the client accepts a `start`, an `end` and an `initial` that are not finite.
+  DLG-DEV-007 makes them an error for each reader of the server.
+- **Examples:** the table gives the result for the value of `dialog`.
+
+| `dialog` | Result |
+|----------|--------|
+| `{type:"notice",title:"a"}` | the stack decodes |
+| `{type:"notice",title:"a",x:1b}` | the stack decodes |
+| `{type:"notice"}` | a decode error |
+| `{type:"none",title:"a"}` | a decode error |
+| `{type:"notice",title:"a",after_action:"none"}` | a decode error, because `pause` is `true` |
+| `{type:"notice",title:"a",pause:"x"}` | a decode error |
+| `{type:"notice",title:"a",body:{type:"item",item:"minecraft:air"}}` | a decode error |
+| `{type:"notice",title:"a",inputs:{type:"boolean",key:"a",label:"b"}}` | a decode error |
+| `{type:"dialog_list",title:"a",dialogs:[]}` | the stack decodes |
+| `{type:"dialog_list",title:"a",dialogs:"example:unknown"}` | a decode error |
+
+- **Nesting:** a server refuses a text that has more than 16 nested text events (DLG-DEV-009).
+
+- **Other carrier:** the data of a block entity has a different result. `block-entity-sync.md`,
+  BES-NET-006, states it.
+
+Provenance: `source_suggested`. TRN-CLS-001 gives the closed session for a text of a stack and for an
+inline dialog with an unknown hover. `design` for the checks of the server. Reason: the server must
+not hold a stack that closes the session of each client that gets it. Kind: wire. Confidence: high.
+Experiment: DLG-EXP-019.
 
 ---
 
@@ -1474,8 +1546,8 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
   3. In the play phase, the server writes a registry id as its number (DLG-WIRE-003).
   4. A user of the library can send `clear_dialog` to one connection.
 - **Edge cases:** the server resolves the outer id only. A `show_dialog` action inside the
-  resolved value can name a registry entry, and the server does not replace it. Section 17 lists
-  the reaction of the client.
+  resolved value can name a registry entry, and the server does not replace it. DLG-WIRE-002
+  states the reaction of the client.
 
 Provenance: `design`. Kind: wire. Confidence: medium.
 
@@ -1564,7 +1636,9 @@ Provenance: `design`. Kind: wire. Confidence: medium.
 - **Reason:** a slider position must be in [0, 1], and a value shown or sent must be finite
   and in the range [lo, hi]. DLG-IN-003 rejects non-finite edges at load. When all edges are
   finite, all arithmetic of steps stays in range.
-- **Visible to the client:** no. The load error is a diagnostic of the server.
+- **Visible to the client:** only for a creative stack with such an inline dialog. The server then
+  closes the connection (DLG-WIRE-007). For a data pack, the load error is a diagnostic of the
+  server.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not use non-finite edges.
 
@@ -1584,6 +1658,21 @@ Provenance: `design`. Kind: wire. Confidence: medium.
 - **Bug reference:** `none`.
 - **Test:** a differential test types an address, then deletes it, and does not compare the
   colour or the tooltip after the delete.
+
+### DLG-DEV-009: A limit on nested text events
+
+- **Rule:** DLG-WIRE-007.
+- **Reference:** the client accepts more than 16 nested text events.
+- **Deviation:** a server reader refuses a text that has more than 16 nested text events. A
+  `show_item` hover event adds one level. An inline dialog of a `show_dialog` action adds one
+  level. An inline dialog in the `dialogs` of a `dialog_list` adds one level. The item of a body
+  element adds no level.
+- **Reason:** the reader checks each level on the thread of the world, and it uses recursion. The
+  limit bounds the work and the stack of one packet.
+- **Visible to the client:** only for a stack with such a text. The stack then does not decode
+  (DLG-WIRE-007). For a data pack, the load error is a diagnostic of the server.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not use more than 16 nested text events.
 
 ## 16. Experiments
 
@@ -1645,14 +1734,19 @@ scale 2 (W = 427, H = 240). "Show" means a `show_dialog` from the server.
   DLG-WAIT-001.
 - **DLG-EXP-018, warning.** Activate the warning button of a dialog. Press Back, then Escape.
   Expected: step 4 and the Escape of DLG-WARN-001.
+- **DLG-EXP-019, inline dialog in a stack.** Join as a creative player with
+  `tools/vanilla-server/experiments/bot.py`. For each row of the examples of DLG-WIRE-007, send
+  `set_creative_mode_slot` with a stack whose `minecraft:custom_name` holds that dialog. Do the same
+  for the characters of DLG-IN-001 in the `key` of an input. Then put each stack into a
+  `container_set_slot` packet to the vanilla client, and do not click. Expected: the server and the
+  client accept the rows that decode, and each closes the session for each other row.
 
 ---
 
 ## 17. Unresolved
 
-1. **A configuration dialog with a registry reference** (DLG-WIRE-002). What does the client do
-   when the decode fails: disconnect, or ignore the packet? The same question applies to a
-   `show_dialog` action that names a registry entry inside a dialog that DLG-SRV-002 resolves.
+1. **A configuration dialog with a registry reference** (DLG-WIRE-002). Closed: DLG-WIRE-002
+   states that the client closes the session.
 2. **The owner of the multi-line edit box** (DLG-CTL-005 to DLG-CTL-008). Closed:
    `client-widget.md`, section 14, states the box, in WID-MLE-001 to WID-MLE-023.
 3. **The output of the experiments.** The experiments DLG-EXP-002, DLG-EXP-003, DLG-EXP-006,

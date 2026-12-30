@@ -159,9 +159,13 @@ fn chunk_of(
     let block_entities = snapshot
         .block_entities
         .iter()
-        .filter(|entity| rows.contains(&(entity.position().y >> 4)))
-        .map(mcrs_minecraft_nbt_serde::to_nbt_compound)
-        .collect::<Result<Vec<_>, _>>()?;
+        .filter(|entity| {
+            entity
+                .position()
+                .is_some_and(|at| rows.contains(&(at.y >> 4)))
+        })
+        .map(|entity| entity.saved().clone())
+        .collect();
     Ok(Chunk {
         pos,
         status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,

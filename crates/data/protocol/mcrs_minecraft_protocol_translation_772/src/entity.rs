@@ -23,7 +23,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::profile;
-use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::Entries;
 
@@ -283,9 +282,8 @@ fn mapped_value(
         stacks,
         e,
         serializer,
-        &HOVERS,
         Walks {
-            stack: stack::down,
+            rules: &stack::RULES,
             particle,
         },
     )

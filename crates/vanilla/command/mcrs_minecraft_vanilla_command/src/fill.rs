@@ -188,7 +188,7 @@ fn run(
         let [x, y, z] = block_floor(coordinates.position(
             source.position,
             source.anchor_position(),
-            source.look(),
+            source.look,
         ));
         BlockPos::new(x, y, z)
     };

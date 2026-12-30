@@ -143,7 +143,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | `runTaskTimer` | A system in `FixedUpdate`, 20 ticks per second by default (`DEFAULT_TPS`) | <Status state="works" doc="crates/engine/host/mcrs_minecraft_engine_server/src/runner.rs" /> | Keep state in a resource or `Local<T>`. Bevy does the scheduling, and mcrs has no scheduler of its own |
 | `runTaskLater` | A tick counter or `GameTime` in a dimension; `Res<Time<Fixed>>` in the host app | <Status state="works" /> | You write it by hand, there are no helpers |
 | `runTask` to return to the main thread | Not needed. There is no main thread in the Bukkit sense | <Status issue={357} /> | See [From objects to data](/docs/en/plugins/mental-model/) |
-| `runTaskAsynchronously` | Bevy task pools exist, but there is no documented pattern for plugins | <Status state="partial" /> | There is no issue. Parallelism comes from the scheduler |
+| `runTaskAsynchronously` | Bevy task pools exist, but there is no documented pattern for plugins | <Status state="partial" /> | There is no issue. Dimensions tick at the same time, and a heavy system splits its work across threads. Inside one dimension, systems with separate data run at the same time only with `MCRS_DIMENSION_EXECUTOR=multi` |
 
 ## Players and worlds
 
@@ -153,9 +153,9 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | `player.sendMessage(Component)` | An `OutboundPlayerPacket` message, built with `system_message` of `mcrs_minecraft_engine_bus` for one player, or with `announce_to` for an audience | <Status state="partial" /> | This is low level, and there is no `player.send()` |
 | `Bukkit.getOnlinePlayers()` | `Query<&GameProfile, With<Player>>` inside a dimension | <Status state="partial" /> | Players live in dimension worlds, and there is no global collection (<Status issue={154} />) |
 | `world.getBlockAt(..).setType(..)` | `commands.apply_blocks(BlockTurn::set(..))` to write, and the `WorldView` volume API to read | <Status state="partial" /> | Works inside one dimension. The blocks change when the command applies, before the next packet. One API for world access is <Status issue={486} /> |
-| `World` and `createWorld` for mini games | Dimension worlds are fixed at start | <Status issue={546} /> | Creating and removing a world at run time is planned |
+| `World` and `createWorld` for mini games | A dimension that `Dimensions::create` makes | <Status issue={546} /> | [Generate chunks and open dimensions](/docs/en/plugins/generators-and-dimensions/) shows it |
 | Minestom `Instance` | A dimension world (a sub-app) | <Status issue={280} /> | Add plugins with `add_dimension_plugin`, not `add_plugins` |
-| `ChunkGenerator` | A replaceable chunk source | <Status issue={281} /> | Today the generator is the vanilla one |
+| `ChunkGenerator` | `ColumnGenerator`, added with `add_generator` | <Status issue={281} /> | A world preset or a `DimensionTemplate` names it |
 | Saving the world, `world.save()` | No call. The server writes changed chunks to the region files on an autosave every 6000 ticks and on a clean shutdown | <Status state="works" /> | Saving is not a method that a plugin calls |
 | Boss bar | No boss bar object. A plugin sends the typed packet `ClientboundBossEvent` itself, with the values of `mcrs_minecraft_boss_bar` | <Status issue={247} /> | The server keeps no boss bar and does not decide who sees one |
 | `World.spawn` of a `TextDisplay`, an `ItemFrame` or an `ArmorStand` | `commands.spawn((TextDisplay, still_entity(uuid, position, orientation), DisplayText(text)))` in a dimension world | <Status pr={1426} state="works" /> | Each value is one component of `mcrs_minecraft_engine_entity_data`: `insert` changes it and `despawn` removes the entity. The entity is not saved, so the plugin spawns it again after a restart. See [Spawn a hologram or another still entity](/docs/en/plugins/still-entities/) |

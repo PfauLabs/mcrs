@@ -5,16 +5,15 @@ use bevy::render::settings::WgpuLimits;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
-use mcrs_minecraft_client_entity::{ClientEntityMotion, VelocityApproach};
+use mcrs_minecraft_client_entity::{ClientEntityMotion, InWaterPlugin, VelocityApproach};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
-use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_animation::PropertyDeclarations;
 use mcrs_minecraft_entity_render::EntityRenderPlugin;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
 use mcrs_minecraft_entity_visual::ClientEntityTick;
 use mcrs_minecraft_entity_visual_frame::{EntityLightSystems, TickVelocity};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Velocity};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_set::active_resource_set::ActiveResourceSet;
 
@@ -28,6 +27,7 @@ impl Plugin for ClientEntityRenderPlugin {
         app.add_plugins((
             EntityViewPlugin,
             EntityRenderPlugin,
+            InWaterPlugin,
             crate::player_skins::PlayerSkinsPlugin,
             crate::local_player_avatar::LocalPlayerAvatarPlugin,
         ))
@@ -54,7 +54,6 @@ impl Plugin for ClientEntityRenderPlugin {
                     .after(SessionSet::Clear),
             ),
         )
-        .configure_sets(PostUpdate, EntityLightSystems.after(ClientEntityMotion))
         .add_systems(
             FixedUpdate,
             (

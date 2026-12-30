@@ -7,10 +7,23 @@ use mcrs_minecraft_client_connection::{
     JoinRequest, LeaveRequest, finish_configuration,
 };
 use mcrs_minecraft_client_fixtures::Server;
-use mcrs_minecraft_client_session::{PlayerViewPlugin, RequestedViewDistance};
+use mcrs_minecraft_client_session::{
+    ChunkCacheCenter, JoinedGamePlugin, PlayerViewPlugin, RequestedViewDistance,
+};
+use mcrs_minecraft_client_session_fixtures::{login, receive};
+use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundRespawn, ClientboundSetChunkCacheCenter,
+};
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;
@@ -137,4 +150,44 @@ fn a_leave_ends_the_session_and_a_second_join_connects_again() {
     join(&mut app, &listener, 8);
     let _second = Server::join(&listener).unwrap();
     spawned_connection(&mut app);
+}
+
+#[test]
+fn the_view_centre_lasts_as_long_as_the_session_in_its_dimension() {
+    let mut app = App::new();
+    app.add_plugins((JoinedGamePlugin, PlayerViewPlugin))
+        .insert_resource(CurrentRegistries::new(test_registries().clone()));
+    let connection = app.world_mut().spawn(ConnectionState::Game).id();
+    let centre = |app: &mut App| {
+        let packet = ClientboundSetChunkCacheCenter {
+            x: VarInt(3),
+            z: VarInt(-4),
+        };
+        receive(app, connection, &packet).unwrap();
+    };
+    let centred = |app: &App| app.world().get::<ChunkCacheCenter>(connection).is_some();
+    let joined = login(GameMode::Survival).unwrap();
+    receive(&mut app, connection, &joined).unwrap();
+    centre(&mut app);
+
+    let mut respawn = ClientboundRespawn {
+        player_spawn_info: joined.player_spawn_info,
+        data_to_keep: KeptPlayerData::new(),
+    };
+    receive(&mut app, connection, &respawn).unwrap();
+    app.update();
+    assert!(centred(&app), "a respawn in the same dimension");
+
+    respawn.player_spawn_info.dimension = THE_NETHER.into();
+    receive(&mut app, connection, &respawn).unwrap();
+    assert!(!centred(&app), "a change of dimension");
+
+    centre(&mut app);
+    app.update();
+    assert!(centred(&app));
+    *app.world_mut()
+        .get_mut::<ConnectionState>(connection)
+        .unwrap() = ConnectionState::Configuration;
+    app.update();
+    assert!(!centred(&app), "a new configuration phase");
 }

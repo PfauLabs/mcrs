@@ -254,12 +254,7 @@ fn bezier_y_within_tolerance(controls: &[f32], x: f32) -> (f32, f32) {
 
 fn vanilla_timeline(name: &str) -> Timeline<Named> {
     let path = name.trim_start_matches("minecraft:");
-    let bytes = std::fs::read(
-        mcrs_minecraft_worldgen_fixtures::vanilla_dir()
-            .join("timeline")
-            .join(format!("{path}.json")),
-    )
-    .unwrap();
+    let bytes = mcrs_minecraft_worldgen_fixtures::vanilla_file(&format!("timeline/{path}.json"));
     serde_json::from_slice(&bytes).unwrap()
 }
 

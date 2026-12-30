@@ -213,11 +213,12 @@ A `final_state` gives no block state in these cases: the empty string, an invali
 block, an unknown property and an invalid value of a property. A compound after the block state has
 no effect.
 
-Provenance: `black_box_confirmed` for the first row and the third row of the table, from an
-experiment on the vanilla server 26.4. The record of the experiment is not in this repository.
-`source_suggested` for each other row and for the bullets Processors, Rotation and mirror, and
-Water. Kind: semantic. Confidence: high, medium for the `source_suggested` parts. The experiments E1
-and E2 test these parts.
+Provenance: `black_box_confirmed` for the first row and the third row of the table, from
+experiments on the vanilla server 26.4. The row `igloo` of
+`tools/vanilla-server/experiments/block-entity-invalid/jigsaw.jsonl` records the first row. The record
+for the third row is not in this repository. `source_suggested` for each other row and for the bullets
+Processors, Rotation and mirror, and Water. Kind: semantic. Confidence: high, medium for the
+`source_suggested` parts. The experiments E1 and E2 test these parts.
 
 ---
 

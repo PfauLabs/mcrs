@@ -9,12 +9,13 @@ use mcrs_minecraft_wire::VarInt;
 use serde::de::DeserializeSeed;
 
 use crate::saved_seed::SavedSeed;
+use crate::saved_seed::check_events;
+use crate::stack_key::MAX_COUNT;
 use crate::written::Earlier;
 use crate::written::Written;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::Held;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -29,10 +30,11 @@ use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Wire;
 use mcrs_minecraft_item_shape::is_air;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 const BYTE_MAX: i32 = 255;
 
-pub fn read_wire<L: NameLookup>(
+pub fn read_wire<L: NameIds + IdNames>(
     table: &ShapeTable<'_>,
     component: ComponentType,
     input: &mut &[u8],
@@ -62,8 +64,6 @@ pub fn read_wire<L: NameLookup>(
     }
 }
 
-const STACK_COUNT_MAX: i32 = 99;
-
 pub(crate) struct ValueReader<'t, L> {
     table: ShapeTable<'t>,
     root: RootId,
@@ -78,7 +78,7 @@ impl<L> Clone for ValueReader<'_, L> {
 
 impl<L> Copy for ValueReader<'_, L> {}
 
-impl<'t, L: NameLookup> ValueReader<'t, L> {
+impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
     fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
         Self {
             table,
@@ -144,6 +144,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             | Shape::Double
             | Shape::String { .. }
             | Shape::Name
+            | Shape::TagName
             | Shape::Entry(_)
             | Shape::Word(_)
             | Shape::Text
@@ -178,7 +179,9 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             Shape::Entry(table) => self.entry(*table, input, output),
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
-            Shape::String { .. } | Shape::Name => self.string(input, output).map(drop),
+            Shape::String { .. } | Shape::Name | Shape::TagName => {
+                self.string(input, output).map(drop)
+            }
             Shape::Text => self.text(input, output),
             Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
             Shape::Nbt(_) => self.nbt(input, output),
@@ -392,6 +395,10 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                 Ok(())
             }
             (FieldDefault::Absent, _) => Err(self.bad()),
+            (FieldDefault::Unstated, _) => Err(ShapeError::NoValue {
+                root: self.root,
+                field: field.name,
+            }),
             _ => self.written().default(fields, index, record, output),
         }
     }
@@ -526,7 +533,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             return Err(self.bad());
         }
         let count = self.var_int(input, output)?;
-        if !(1..=STACK_COUNT_MAX).contains(&count) {
+        if !(1..=MAX_COUNT).contains(&count) {
             return Err(self.bad());
         }
         let values = self.var_int(input, output)?;
@@ -647,6 +654,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         let mut tag = self.splitter().split_nbt(input)?;
         let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
             .map_err(|_| self.bad())?;
+        check_events(self.table, self.root, self.names, &text)?;
         TextTape::record(&text, output).map_err(|_| self.bad())
     }
 

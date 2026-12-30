@@ -1,4 +1,5 @@
 use std::any::type_name;
+use std::collections::BTreeMap;
 
 use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, Plugin, PreStartup};
@@ -7,12 +8,16 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Difficulty, MaxViewDistance};
-use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
+use mcrs_minecraft_engine_cells::{
+    ChunkRecordCompression, DimensionExecutor, SynchronousChunkWrites,
+};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_dimension::{
     AddDimensionPlugins, Dimension, LevelEntropy, WorldSave, WorldSource, refuse_start,
 };
+use mcrs_minecraft_engine_dimensions::DimensionTemplate;
 use mcrs_minecraft_engine_host::StartDifficulty;
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, OpList, PlayerOpLevel, SpawnOverride, WorldHost,
@@ -20,8 +25,9 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
+use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{SaveError, SaveLock};
-use mcrs_minecraft_world_preset::dimension::{Dimensions, StructureGeneration};
+use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 
 use crate::server_core_plugin::ServerCorePlugin;
 use crate::world_folder::WorldFolder;
@@ -36,7 +42,7 @@ pub struct DimensionWorldsPlugin {
     pub seed: u64,
     pub level_entropy: Option<u64>,
     pub preset: String,
-    pub dimensions: Option<Dimensions>,
+    pub dimensions: Option<BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionTemplate>>,
     pub structures: StructureGeneration,
     pub ops: OpList,
     pub default_op_level: u8,
@@ -47,6 +53,7 @@ pub struct DimensionWorldsPlugin {
     pub synchronous_writes: SynchronousWrites,
     pub record_compression: RecordCompression,
     pub max_view_distance: MaxViewDistance,
+    pub dimension_executor: DimensionExecutor,
 }
 
 impl Default for DimensionWorldsPlugin {
@@ -68,6 +75,7 @@ impl Default for DimensionWorldsPlugin {
             synchronous_writes: SynchronousWrites::On,
             record_compression: RecordCompression::Lz4,
             max_view_distance: MaxViewDistance::DEFAULT,
+            dimension_executor: DimensionExecutor::default(),
         }
     }
 }
@@ -84,6 +92,7 @@ impl Plugin for DimensionWorldsPlugin {
         ));
         app.insert_resource(SynchronousChunkWrites(self.synchronous_writes));
         app.insert_resource(ChunkRecordCompression(self.record_compression));
+        app.insert_resource(self.dimension_executor);
         app.insert_resource(WorldPresetName(self.preset.clone()));
         app.insert_resource(PluginStructures(self.structures));
         if let Some(folder) = &self.world {

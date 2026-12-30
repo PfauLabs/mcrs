@@ -58,10 +58,6 @@ impl AdventureRules<'_, '_> {
             .ok()?
             .get(SectionPos::from(pos))?;
         let (_, block_entity) = self.block_entities.at(section, pos)?;
-        let mut data = mcrs_minecraft_nbt_serde::to_nbt_compound(block_entity).ok()?;
-        if data.get("components").is_none() {
-            data.put_component("components", NbtCompound::new());
-        }
-        Some(data)
+        Some(block_entity.saved_with_components())
     }
 }

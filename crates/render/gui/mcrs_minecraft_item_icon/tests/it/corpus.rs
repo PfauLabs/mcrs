@@ -10,8 +10,6 @@ use mcrs_minecraft_item_icon::{IconMeshes, IconSources, ItemIcon, resolve};
 use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -51,11 +49,7 @@ pub const GUI: ItemModelContext = ItemModelContext::new(DisplayContext::Gui);
 pub fn stack(path: &str, count: u8) -> ItemStack {
     let name = format!("minecraft:{path}");
     let location = ResourceLocation::read(&name).expect("the test names a valid id");
-    let kind = Kind(
-        TABLE
-            .id(NameTable::Item, location)
-            .expect("the test names an item"),
-    );
+    let kind = Kind(TABLE.id(location).expect("the test names an item"));
     ItemStack::new(kind, Count::new(count).expect("the test count is valid"))
 }
 

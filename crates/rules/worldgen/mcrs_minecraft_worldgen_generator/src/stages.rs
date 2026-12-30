@@ -1,3 +1,4 @@
+use crate::feature_program::placed_of;
 use crate::feature_program::{FeatureProgram, biome_climates};
 use crate::features::{FeatureTables, decoration_steps, possible_biomes};
 use crate::generator::decoration_seed;
@@ -139,7 +140,7 @@ impl FeaturePlan {
             &blocks.0,
             registries,
             seed as i64,
-            Some(&structures.frozen),
+            Some((&structures.frozen, &placed_of(structures))),
             &world,
         )
         .map_err(PlanError::FeatureProgram)?;

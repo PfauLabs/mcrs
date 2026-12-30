@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::support::test_item_table;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
@@ -9,9 +10,9 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_health::RespawnRequest;
 use mcrs_minecraft_engine_host::GamePauseHostPlugin;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
 use mcrs_minecraft_engine_item::Dropped;
@@ -30,7 +31,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand,
     ServerboundContainerClick,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{
     VanillaDeathDropsPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,

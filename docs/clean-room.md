@@ -50,13 +50,11 @@ from the original game, or from modifications of the game, by accident.
 
 ## What the repository does not contain
 
-- Names of classes, methods or fields of the game's code, in code, comments, tests, design
-  notes, commit messages and issues.
+- Names of classes, methods or fields of the game's code, in the code of the crates, comments,
+  tests, design notes, commit messages and issues. A program under `tools/` that runs with the
+  game names what it calls.
 - Text that says code is a port, a transcription or a mirror of the game's code.
 - A test, a tool or a script that reads the game's code.
-
-A tool that runs inside the game and drives the vanilla client, such as `tools/vanilla-client`,
-names the classes of the client that it calls; this is permitted for that tool only.
 
 ### Community terms
 

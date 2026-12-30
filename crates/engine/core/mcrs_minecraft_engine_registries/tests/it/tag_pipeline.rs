@@ -55,11 +55,9 @@ pub fn tags_load_resolve_and_freeze_on_the_way_to_playing(app: &App) {
 
     let resolved = tags.iter().count();
     println!("block tags resolved: {resolved}");
-    let shipped = count_json(
-        &mcrs_minecraft_client_jar::vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("tags/block"),
-    );
+    let shipped = mcrs_minecraft_client_jar::vanilla_files("tags/block", ".json")
+        .unwrap()
+        .len();
     assert!(
         resolved >= shipped,
         "the loader must pick up every shipped block tag: {resolved} < {shipped}"
@@ -102,18 +100,4 @@ pub fn entity_type_tags_are_numbered_by_the_report(app: &App) {
     .collect();
     expected.sort_unstable();
     assert_eq!(members, expected);
-}
-
-fn count_json(dir: &std::path::Path) -> usize {
-    std::fs::read_dir(dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .map(|path| {
-            if path.is_dir() {
-                count_json(&path)
-            } else {
-                usize::from(path.extension().is_some_and(|e| e == "json"))
-            }
-        })
-        .sum()
 }

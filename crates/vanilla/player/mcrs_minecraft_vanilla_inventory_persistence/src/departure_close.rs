@@ -9,14 +9,13 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_flow::DepartureRequests;
 use mcrs_minecraft_engine_player_flow::check_departure;
-use mcrs_minecraft_engine_player_flow::is_own_dimension;
+use mcrs_minecraft_engine_player_state::DepartureRequests;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
 use mcrs_minecraft_engine_slots::Selected;
@@ -25,6 +24,7 @@ use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_vanilla_inventory::apply_close_moves;
@@ -45,12 +45,6 @@ type DepartingPlayer = (
     Option<&'static GameProfile>,
 );
 
-enum Departing {
-    Leave(Entity),
-    Written(ChangeDimensionRequest),
-    Ordered(Entity),
-}
-
 #[derive(SystemParam)]
 pub(crate) struct DepartureClose<'w, 's> {
     world: &'w World,
@@ -61,52 +55,27 @@ pub(crate) struct DepartureClose<'w, 's> {
     stacks: Stacks<'w, 's>,
 }
 
-#[derive(SystemParam)]
-pub(crate) struct CarriedItems<'w, 's> {
-    players: Query<'w, 's, &'static PlayerHolders, With<Player>>,
-    holders: Query<'w, 's, &'static Slots>,
-}
-
-impl CarriedItems<'_, '_> {
-    fn is_held_by(&self, player: Entity) -> bool {
-        let Ok(holders) = self.players.get(player) else {
-            return false;
-        };
-        self.holders
-            .iter_many([holders.cursor, holders.craft_grid])
-            .flatten()
-            .any(|slots| slots.occupied().next().is_some())
-    }
-}
-
 pub(crate) fn close_at_leave(
     mut leaving: MessageReader<InboundPlayerDespawn>,
     index: Option<Res<DimPlayerIndex>>,
-    carried: CarriedItems,
     mut commands: Commands,
 ) {
     let Some(index) = index else {
         return;
     };
     for left in leaving.read() {
-        if let Some(&player) = index.0.get(&left.session)
-            && carried.is_held_by(player)
-        {
-            commands.run_system_cached_with(close_departing, Departing::Leave(player));
+        if let Some(&player) = index.0.get(&left.session) {
+            commands.run_system_cached_with(close_leaving, player);
         }
     }
 }
 
 pub(crate) fn close_at_dimension_change(
-    mut written: MessageReader<ChangeDimensionRequest>,
-    ordered: Option<Res<DepartureRequests>>,
+    departures: Res<DepartureRequests>,
     mut commands: Commands,
 ) {
-    for request in written.read() {
-        commands.run_system_cached_with(close_departing, Departing::Written(request.clone()));
-    }
-    for player in ordered.iter().flat_map(|ordered| ordered.players()) {
-        commands.run_system_cached_with(close_departing, Departing::Ordered(player));
+    for player in departures.players() {
+        commands.run_system_cached_with(close_departing, player);
     }
 }
 
@@ -114,18 +83,16 @@ pub(crate) fn departures_requested(requests: Option<Res<DepartureRequests>>) -> 
     requests.is_some_and(|requests| requests.players().next().is_some())
 }
 
-fn close_departing(In(departing): In<Departing>, carried: CarriedItems, mut close: DepartureClose) {
-    let world = close.world;
-    let player = match departing {
-        Departing::Leave(player) => return close.close(player),
-        Departing::Written(request) if is_own_dimension(world, &request.to) => return,
-        Departing::Written(request) => request.player,
-        Departing::Ordered(player) => player,
-    };
-    let departs = world
+fn close_leaving(In(player): In<Entity>, mut close: DepartureClose) {
+    close.close(player);
+}
+
+fn close_departing(In(player): In<Entity>, mut close: DepartureClose) {
+    let departs = close
+        .world
         .get_entity(player)
         .is_ok_and(|player| check_departure(player).is_ok());
-    if departs && carried.is_held_by(player) {
+    if departs {
         close.close(player);
     }
 }

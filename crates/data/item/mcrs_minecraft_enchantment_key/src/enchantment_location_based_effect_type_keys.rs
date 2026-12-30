@@ -318,3 +318,37 @@ pub static ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_777: KeyOrder<EnchantmentLocat
         Some(10), Some(11), Some(12), Some(13), Some(14), Some(15),
     ],
 );
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LOCATION_BASED_EFFECT_TYPE_778: KeyOrder<EnchantmentLocationBasedEffectType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:apply_mob_effect", "minecraft:attribute",
+        "minecraft:change_item_damage", "minecraft:damage_entity", "minecraft:explode",
+        "minecraft:ignite", "minecraft:apply_impulse", "minecraft:apply_exhaustion",
+        "minecraft:play_sound", "minecraft:replace_block", "minecraft:replace_disk",
+        "minecraft:run_function", "minecraft:set_block_properties", "minecraft:spawn_particles",
+        "minecraft:summon_entity",
+    ],
+    &[
+        Some(EnchantmentLocationBasedEffectType::AllOf),
+        Some(EnchantmentLocationBasedEffectType::ApplyMobEffect),
+        Some(EnchantmentLocationBasedEffectType::Attribute),
+        Some(EnchantmentLocationBasedEffectType::ChangeItemDamage),
+        Some(EnchantmentLocationBasedEffectType::DamageEntity),
+        Some(EnchantmentLocationBasedEffectType::Explode),
+        Some(EnchantmentLocationBasedEffectType::Ignite),
+        Some(EnchantmentLocationBasedEffectType::ApplyImpulse),
+        Some(EnchantmentLocationBasedEffectType::ApplyExhaustion),
+        Some(EnchantmentLocationBasedEffectType::PlaySound),
+        Some(EnchantmentLocationBasedEffectType::ReplaceBlock),
+        Some(EnchantmentLocationBasedEffectType::ReplaceDisk),
+        Some(EnchantmentLocationBasedEffectType::RunFunction),
+        Some(EnchantmentLocationBasedEffectType::SetBlockProperties),
+        Some(EnchantmentLocationBasedEffectType::SpawnParticles),
+        Some(EnchantmentLocationBasedEffectType::SummonEntity),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), Some(7), Some(8), Some(9),
+        Some(10), Some(11), Some(12), Some(13), Some(14), Some(15),
+    ],
+);

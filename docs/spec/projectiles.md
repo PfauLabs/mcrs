@@ -254,9 +254,9 @@ an entity that it misses by less than the margin.
 **PRJ-TST-003** (`source_suggested`, semantic, confidence: medium). A projectile can hit an
 entity when all these conditions are true:
 
-1. The entity is alive and the player can aim at it. A spectator, an item entity, an experience
-   orb and another arrow are not such entities. A projectile cannot hit an entity that is
-   removed.
+1. The entity is an aimable entity (`spectator-camera.md`, section 0.1), and it is not dying. It is
+   not an `interaction`. A spectator, an item entity, an experience orb and another arrow are not
+   such entities. A projectile cannot hit an entity that is removed.
 2. The entity is not in the owner group, or the left-owner flag is true.
 3. For an arrow: the entity is not a player when the owner is a player that cannot harm that
    player. The owner cannot harm the player when the server has `pvp` off, or when the team rules
@@ -611,13 +611,11 @@ An unknown value of `pickup` is read as 0. The save also keeps the fields `Motio
 6. **A burning arrow and a fire-immune entity.** PRJ-ENT-003 sets the fire ticks of every
    entity, also of a fire-immune one. The result for the client (a flame on the entity) is not
    known.
-7. **The pickable non-living types.** PRJ-TST-003 uses "the player can aim at it". The list of
-   non-living types that an arrow hits is not known here.
-8. **The arrow item that Infinity gives.** The enchantment can make a tipped arrow not free. The
+7. **The arrow item that Infinity gives.** The enchantment can make a tipped arrow not free. The
    rule is in the data of the enchantment, so PRJ-LCH-005 cannot decide it.
-9. **The ammo search order.** The order of PRJ-LCH-005 (the other hand, then the inventory) is
+8. **The ammo search order.** The order of PRJ-LCH-005 (the other hand, then the inventory) is
    not checked in the reference. Its confidence is low.
-10. **The draw time boundary.** The draw time is the number of server ticks between the start of the
+9. **The draw time boundary.** The draw time is the number of server ticks between the start of the
     use and the release packet. A boundary at the tick of the packet can differ by one tick.
    
 

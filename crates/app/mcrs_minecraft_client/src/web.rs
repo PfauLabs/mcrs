@@ -159,8 +159,9 @@ pub fn run() {
                 "no ?server=<https url>&cert=<sha-256 hex>: the browser draws sky only. \
                  The server logs both at startup."
             );
-            let (yaw, pitch) = knobs.look_override().unwrap_or((0.0, 0.0));
-            app.world_mut().spawn(player_at(SPAWN, yaw, pitch));
+            let rotation = knobs.look_override().unwrap_or_default();
+            app.world_mut()
+                .spawn(player_at(SPAWN, rotation.yaw(), rotation.pitch()));
         }
     }
     app.run();

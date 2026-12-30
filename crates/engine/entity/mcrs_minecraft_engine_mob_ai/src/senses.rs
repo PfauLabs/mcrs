@@ -7,12 +7,11 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_damage::HurtBy;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::HitRecord;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_health::Dying;
+use mcrs_minecraft_engine_health::HitRecord;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::attribute_value;
@@ -21,9 +20,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::CombatFacts;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::FluidContact;
-use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{Age, FluidContact, OnGround, Transform};
 use mcrs_minecraft_pathfind::MalusTable;
 
 #[derive(QueryData)]
@@ -40,7 +37,7 @@ pub(crate) struct Senses {
     held: Has<MotionHold>,
     hits: Option<&'static HitRecord>,
     hurt_by: Option<&'static HurtBy>,
-    attack_target: &'static AttackTarget,
+    attack_target: Option<&'static AttackTarget>,
     anger: Option<&'static Anger>,
     malus: Option<&'static MalusTable>,
 }
@@ -90,7 +87,7 @@ impl SensesItem<'_, '_> {
             bounds: Aabb::of_entity(sensed.position, sensed.width, sensed.height),
             follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             difficulty,
-            attack_target: self.attack_target.get(),
+            attack_target: self.attack_target.map(|target| target.get()),
             hurt_by: self.hurt_by.copied(),
             angry_at: self.anger.map_or(AngryAt::Nobody, |anger| {
                 anger.angry_at(universal_anger, game_time)

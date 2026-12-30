@@ -82,6 +82,54 @@ impl<I: TextSerde> Serialize for Text<I> {
     reason = "Text::text is the plain-text constructor; callers write it by that name"
 )]
 impl<I: TextTypes> Text<I> {
+    pub fn try_for_each_style<E>(
+        &self,
+        visit: &mut impl FnMut(&Style<I>) -> Result<(), E>,
+    ) -> Result<(), E> {
+        visit(&self.style)?;
+        match &self.style.hover_event {
+            Some(HoverEvent::ShowText { value }) => value.try_for_each_style(visit)?,
+            Some(HoverEvent::ShowEntity {
+                name: Some(name), ..
+            }) => name.try_for_each_style(visit)?,
+            Some(HoverEvent::ShowEntity { name: None, .. } | HoverEvent::ShowItem(_)) | None => {}
+        }
+        match &self.content {
+            TextContent::Translate { with, .. } => {
+                for arg in with {
+                    if let TranslateArg::Text(text) = arg {
+                        text.try_for_each_style(visit)?;
+                    }
+                }
+            }
+            TextContent::EntityNames {
+                separator: Some(text),
+                ..
+            }
+            | TextContent::Nbt {
+                separator: Some(text),
+                ..
+            }
+            | TextContent::Object {
+                fallback: Some(text),
+                ..
+            } => text.try_for_each_style(visit)?,
+            TextContent::Text { .. }
+            | TextContent::Keybind { .. }
+            | TextContent::ScoreboardValue { .. }
+            | TextContent::EntityNames {
+                separator: None, ..
+            }
+            | TextContent::Nbt {
+                separator: None, ..
+            }
+            | TextContent::Object { fallback: None, .. } => {}
+        }
+        self.extra
+            .iter()
+            .try_for_each(|text| text.try_for_each_style(visit))
+    }
+
     fn with_content(content: TextContent<I>) -> Self {
         Self(Box::new(TextNode {
             content,
@@ -326,7 +374,7 @@ where
         named.map(&Resolving(ctx))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Text<I::Named>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Text<I::Named>, ResolveError> {
         self.map(&Naming(names))
     }
 }
@@ -455,7 +503,10 @@ impl<I: TextTypes> Style<I> {
 }
 
 impl<A: TextTypes> Style<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<Style<B>, ResolveError> {
+    pub(crate) fn map<B: TextTypes, M: TextMap<A, B>>(
+        &self,
+        map: &M,
+    ) -> Result<Style<B>, ResolveError> {
         let click_event = self
             .click_event
             .as_ref()
@@ -498,7 +549,7 @@ where
         named.map(&Resolving(ctx))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Style<I::Named>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Style<I::Named>, ResolveError> {
         self.map(&Naming(names))
     }
 }
@@ -638,7 +689,7 @@ impl<I: TextSerde> TextContent<I> {
 }
 
 impl<A: TextTypes> TextContent<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(
+    pub(crate) fn map<B: TextTypes, M: TextMap<A, B>>(
         &self,
         map: &M,
     ) -> Result<TextContent<B>, ResolveError> {
@@ -832,7 +883,7 @@ impl<I: TextSerde> HoverEvent<I> {
 }
 
 impl<A: TextTypes> HoverEvent<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(
+    pub(crate) fn map<B: TextTypes, M: TextMap<A, B>>(
         &self,
         map: &M,
     ) -> Result<HoverEvent<B>, ResolveError> {

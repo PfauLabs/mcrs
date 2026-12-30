@@ -9,16 +9,15 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::Still;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PlayerSignal;
-use mcrs_minecraft_engine_player_state::{PlayerFileState, PlayerRequest, player_network_id};
+use mcrs_minecraft_engine_player_state::{PlayerFood, PlayerRequest, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
-use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{OnGround, Transform, Velocity};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
 use mcrs_minecraft_protocol_field::LpVec3;
@@ -70,7 +69,7 @@ pub(crate) fn knock_back(
         ),
         (With<Mob>, Without<Still>),
     >,
-    mut file_states: Query<&mut PlayerFileState>,
+    mut foods: Query<&mut PlayerFood>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut signals: MessageWriter<PlayerSignal>,
     mut sprint_stops: MessageWriter<PlayerRequest>,
@@ -128,10 +127,9 @@ pub(crate) fn knock_back(
             continue;
         };
         if exhaustion > 0.0
-            && let Ok(mut state) = file_states.get_mut(attacker)
+            && let Ok(mut food) = foods.get_mut(attacker)
         {
-            state.food_exhaustion_level =
-                (state.food_exhaustion_level + exhaustion).min(MAX_EXHAUSTION);
+            food.exhaustion = (food.exhaustion + exhaustion).min(MAX_EXHAUSTION);
         }
         if attack.knockback.strength > 0.0 {
             sprint_stops.write(PlayerRequest::stop_sprint(attacker, sprint_changed));

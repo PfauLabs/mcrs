@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -44,7 +44,7 @@ const DEFINITIONS: [(&str, &str); 4] = [
 
 struct ComponentNames;
 
-impl NameLookup for ComponentNames {
+impl NameIds for ComponentNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         if table != NameTable::DataComponentType {
             return None;
@@ -53,13 +53,6 @@ impl NameLookup for ComponentNames {
             .iter()
             .position(|known| *known == name)?;
         u16::try_from(index).ok()
-    }
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        if table != NameTable::DataComponentType {
-            return None;
-        }
-        DataComponentType::ENTRIES.get(usize::from(id)).copied()
     }
 }
 

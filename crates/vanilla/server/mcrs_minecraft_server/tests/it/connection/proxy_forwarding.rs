@@ -29,7 +29,6 @@ use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, RawBytes, VarInt};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -64,12 +63,7 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
     plugins.network.announce_on_lan = false;
     plugins.network.login_mode = LoginMode::Velocity(ForwardingSecret::new(SECRET).unwrap());
     let mut app = App::new();
-    app.add_plugins(
-        plugins
-            .build()
-            .disable::<WorldGenPlugin>()
-            .disable::<LightingPlugin>(),
-    );
+    app.add_plugins(plugins.build().disable::<LightingPlugin>());
     let (joined_send, joined_recv) = std::sync::mpsc::channel();
     app.add_systems(
         Update,

@@ -23,6 +23,7 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
+use mcrs_minecraft_snbt::parse_tag;
 
 use crate::capture::{Record, capture, packets, split};
 
@@ -276,7 +277,7 @@ fn the_26_2_only_components_and_attributes_leave_a_stack_going_down() {
 }
 
 #[test]
-fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
+fn each_26_2_only_value_of_a_block_predicate_and_of_a_patch_is_removed_and_counted() {
     let apple = |protocol| item(protocol, "minecraft:apple");
     let sulfur = newer_id(DataComponentType::SulfurCubeContent);
     let can_break = |protocol| match protocol {
@@ -297,6 +298,25 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
     };
     let exact = [var(i32::from(sulfur)), nested_stack_of(apple(776), &[])].concat();
     let presence = [vec![0], var(i32::from(sulfur)), vec![10, 0]].concat();
+    let attributes = |keys: &str| {
+        let value = parse_tag(&format!(
+            "{{modifiers: {{contains: [{{attribute: {keys}}}]}}}}"
+        ))
+        .unwrap();
+        let kind = id(
+            776,
+            "minecraft:data_component_predicate_type",
+            "minecraft:attribute_modifiers",
+        );
+        let mut partial = [vec![1], var(kind)].concat();
+        value.encode(&mut partial).unwrap();
+        partial
+    };
+    let named_sulfur = typed_nbt(
+        776,
+        "minecraft:chest",
+        vec![("id", NbtTag::String("minecraft:potent_sulfur".to_owned()))],
+    );
     let cases = [
         (predicate(776, &[exact], &[]), predicate(775, &[], &[]), 1),
         (
@@ -305,9 +325,27 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
             1,
         ),
         (
+            predicate(
+                776,
+                &[],
+                &[attributes(r#"["minecraft:bounciness", "minecraft:armor"]"#)],
+            ),
+            predicate(775, &[], &[attributes(r#"["minecraft:armor"]"#)]),
+            1,
+        ),
+        (
             stack_of(apple(776), &[], &[sulfur]),
             stack_of(apple(775), &[], &[]),
             0,
+        ),
+        (
+            stack_of(
+                apple(776),
+                &[(newer_id(DataComponentType::BlockEntityData), named_sulfur)],
+                &[],
+            ),
+            stack_of(apple(775), &[], &[]),
+            1,
         ),
     ];
     for (source, expected, dropped) in cases {
@@ -961,4 +999,55 @@ pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     let mut out = slot.to_vec();
     strip_lengths(&SHAPES_776, stack, &mut out).unwrap();
     out
+}
+
+fn riding_cube(protocol: i32, cube: &str, held: &str) -> Vec<u8> {
+    let mut body = NbtCompound::new();
+    body.put_string("id", held.to_owned());
+    let mut equipment = NbtCompound::new();
+    equipment.put_component("body", body);
+    let mut passenger = NbtCompound::new();
+    passenger.put_string("id", cube.to_owned());
+    passenger.put_component("equipment", equipment);
+    let mut data = NbtCompound::new();
+    data.put(
+        "Passengers",
+        NbtTag::List(vec![NbtTag::Compound(passenger)]),
+    );
+    let mut out = var(id(protocol, "minecraft:entity_type", "minecraft:pig"));
+    data.encode(&mut out).unwrap();
+    out
+}
+
+#[test]
+fn a_bee_and_entity_data_take_the_same_substitutes_on_the_wire() {
+    let apple = |protocol| item(protocol, "minecraft:apple");
+    let data = |protocol, (cube, held)| {
+        (
+            DataComponentType::EntityData,
+            riding_cube(protocol, cube, held),
+        )
+    };
+    let bees = |protocol, (cube, held)| {
+        let occupant = [riding_cube(protocol, cube, held), var(10), var(20)].concat();
+        (DataComponentType::Bees, [var(1), occupant].concat())
+    };
+    let source = ("minecraft:sulfur_cube", "minecraft:cinnabar");
+    let target = ("minecraft:slime", "minecraft:granite");
+    for (kind, value, component, expected) in [
+        (data(776, source), data(775, target)),
+        (bees(776, source), bees(775, target)),
+    ]
+    .map(|(sent, got)| (sent.0, sent.1, got.0, got.1))
+    {
+        let stack = stack_of(apple(776), &[(newer_id(kind), value)], &[]);
+        assert_eq!(
+            stack_down(&stack),
+            (
+                stack_of(apple(775), &[(older_id(component), expected)], &[]),
+                0
+            ),
+            "{component:?}"
+        );
+    }
 }

@@ -13,7 +13,7 @@ use crate::wire::read_frame;
 use crate::wire::write_frame;
 use crate::wire_frame::WireFrame;
 use crate::wire_frame::codec_error;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WireStackWithLength(WireFrame);
@@ -21,7 +21,7 @@ pub struct WireStackWithLength(WireFrame);
 impl WireStackWithLength {
     pub const EMPTY: Self = Self(WireFrame::EMPTY);
 
-    pub fn write<L: NameLookup>(
+    pub fn write<L: NameIds + IdNames>(
         stack: Option<&ItemTemplate>,
         names: &L,
     ) -> Result<Self, WireError> {
@@ -30,7 +30,7 @@ impl WireStackWithLength {
         WireFrame::written(bytes).map(Self)
     }
 
-    pub fn read<L: NameLookup>(&self, names: &L) -> Result<Option<ItemTemplate>, WireError> {
+    pub fn read<L: NameIds + IdNames>(&self, names: &L) -> Result<Option<ItemTemplate>, WireError> {
         self.0
             .read(|input| read_frame(input, names, Entries::LengthPrefixed))
     }

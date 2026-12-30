@@ -28,6 +28,13 @@ pub enum ShapeError {
         name: Option<ResourceLocationBuf>,
     },
     TooDeep,
+    TooManyNestedEvents {
+        max: u8,
+    },
+    NoValue {
+        root: RootId,
+        field: &'static str,
+    },
     Root {
         root: RootId,
         fault: ShapeFault,
@@ -135,6 +142,13 @@ impl fmt::Display for ShapeError {
                 }
             }
             Self::TooDeep => formatter.write_str("the value is deeper than 512 levels"),
+            Self::TooManyNestedEvents { max } => {
+                write!(formatter, "the value nests more than {max} events")
+            }
+            Self::NoValue { root, field } => write!(
+                formatter,
+                "the value of {root:?} leaves out {field}, whose default the table does not state"
+            ),
             Self::Root { root, fault, name } => {
                 match fault {
                     ShapeFault::BadShape => {

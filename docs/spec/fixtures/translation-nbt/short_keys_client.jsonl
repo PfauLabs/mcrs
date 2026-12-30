@@ -1,0 +1,189 @@
+{"release": "1.21.4", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "1.21.4", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "1.21.4", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "1.21.4", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.4", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.4", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.4", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.4", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.4", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "1.21.4", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "1.21.4", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "1.21.4", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "1.21.4", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "1.21.4", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "1.21.4", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "1.21.4", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "1.21.4", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider"]}
+{"release": "1.21.4", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": []}
+{"release": "1.21.4", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": []}
+{"release": "1.21.4", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "1.21.4", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["minecraft:mcrs_stack"]}
+{"release": "1.21.5", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "1.21.5", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "1.21.5", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "1.21.5", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.5", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.5", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.5", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.5", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.5", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "1.21.5", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "1.21.5", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "1.21.5", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "1.21.5", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "1.21.5", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "1.21.5", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "1.21.5", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "1.21.5", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "1.21.5", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "1.21.5", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "1.21.5", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "1.21.5", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}
+{"release": "1.21.6", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "1.21.6", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "1.21.6", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "1.21.6", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.6", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.6", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.6", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.6", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.6", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "1.21.6", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "1.21.6", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "1.21.6", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "1.21.6", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "1.21.6", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "1.21.6", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "1.21.6", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "1.21.6", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "1.21.6", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "1.21.6", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "1.21.6", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "1.21.6", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}
+{"release": "1.21.8", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "1.21.8", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "1.21.8", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "1.21.8", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.8", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.8", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.8", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.8", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.8", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "1.21.8", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "1.21.8", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "1.21.8", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "1.21.8", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "1.21.8", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "1.21.8", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "1.21.8", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "1.21.8", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "1.21.8", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "1.21.8", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "1.21.8", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "1.21.8", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}
+{"release": "1.21.10", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "1.21.10", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "1.21.10", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "1.21.10", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.10", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.10", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.10", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.10", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.10", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "1.21.10", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "1.21.10", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "1.21.10", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "1.21.10", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "1.21.10", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "1.21.10", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "1.21.10", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "1.21.10", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "1.21.10", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "1.21.10", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "1.21.10", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "1.21.10", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}
+{"release": "1.21.11", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "1.21.11", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "1.21.11", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "1.21.11", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.11", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.11", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "1.21.11", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.11", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "1.21.11", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "1.21.11", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "1.21.11", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "1.21.11", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "1.21.11", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "1.21.11", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "1.21.11", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "1.21.11", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "1.21.11", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "1.21.11", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "1.21.11", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "1.21.11", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "1.21.11", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}
+{"release": "26.1.2", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "26.1.2", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "26.1.2", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "26.1.2", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "26.1.2", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "26.1.2", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "26.1.2", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "26.1.2", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "26.1.2", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "26.1.2", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "26.1.2", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "26.1.2", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "26.1.2", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "26.1.2", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "26.1.2", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "26.1.2", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "26.1.2", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "26.1.2", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "26.1.2", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "26.1.2", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "26.1.2", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}
+{"release": "26.2", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "26.2", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "26.2", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "{Properties: {axis: \"x\"}, Name: \"minecraft:oak_log\"}"}
+{"release": "26.2", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "26.2", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "26.2", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "{Name: \"minecraft:air\"}"}
+{"release": "26.2", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "26.2", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "26.2", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "26.2", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "26.2", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "26.2", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "26.2", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "26.2", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "26.2", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "26.2", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "26.2", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "26.2", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "26.2", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "26.2", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "26.2", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}
+{"release": "26.3", "side": "server", "case": "passenger", "given": "{Passengers:[{id:\"cow\"}]}", "read": "\"minecraft:cow\""}
+{"release": "26.3", "side": "server", "case": "passenger, unknown", "given": "{Passengers:[{id:\"mcrs_none\"}]}", "read": null}
+{"release": "26.3", "side": "server", "case": "state Name", "given": "{block_state:{Name:\"oak_log\",Properties:{axis:\"x\"}}}", "read": "\"minecraft:air\""}
+{"release": "26.3", "side": "server", "case": "state Name, unknown", "given": "{block_state:{Name:\"mcrs_none\"}}", "read": "\"minecraft:air\""}
+{"release": "26.3", "side": "server", "case": "state id", "given": "{block_state:{id:\"oak_log\",properties:{axis:\"x\"}}}", "read": "{id: \"minecraft:oak_log\", properties: {axis: \"x\"}}"}
+{"release": "26.3", "side": "server", "case": "state String", "given": "{block_state:\"sand\"}", "read": "\"minecraft:sand\""}
+{"release": "26.3", "side": "server", "case": "stack", "given": "{item:{id:\"apple\",count:1}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "26.3", "side": "server", "case": "stack, no count", "given": "{item:{id:\"apple\"}}", "read": "{count: 1, id: \"minecraft:apple\"}"}
+{"release": "26.3", "side": "server", "case": "stack, unknown", "given": "{item:{id:\"mcrs_none\",count:1}}", "read": null}
+{"release": "26.3", "side": "client", "case": "full", "given": {"id": "minecraft:pig"}, "log_names": []}
+{"release": "26.3", "side": "client", "case": "short", "given": {"id": "pig"}, "log_names": []}
+{"release": "26.3", "side": "client", "case": "empty_namespace", "given": {"id": ":pig"}, "log_names": []}
+{"release": "26.3", "side": "client", "case": "full_unknown", "given": {"id": "minecraft:mcrs_full"}, "log_names": ["minecraft:mcrs_full"]}
+{"release": "26.3", "side": "client", "case": "short_unknown", "given": {"id": "mcrs_short"}, "log_names": ["minecraft:mcrs_short"]}
+{"release": "26.3", "side": "client", "case": "empty_namespace_unknown", "given": {"id": ":mcrs_empty"}, "log_names": ["minecraft:mcrs_empty"]}
+{"release": "26.3", "side": "client", "case": "rider_short", "given": {"id": "minecraft:pig", "Passengers": [{"id": "cow"}]}, "log_names": []}
+{"release": "26.3", "side": "client", "case": "rider_short_unknown", "given": {"id": "minecraft:pig", "Passengers": [{"id": "mcrs_rider"}]}, "log_names": ["mcrs_rider", "minecraft:mcrs_rider"]}
+{"release": "26.3", "side": "client", "case": "state_full_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "minecraft:mcrs_state", "id": "minecraft:mcrs_state"}}, "log_names": ["minecraft:mcrs_state"]}
+{"release": "26.3", "side": "client", "case": "state_short_unknown", "given": {"id": "minecraft:falling_block", "BlockState": {"Name": "mcrs_block", "id": "mcrs_block"}}, "log_names": ["mcrs_block", "minecraft:mcrs_block"]}
+{"release": "26.3", "side": "client", "case": "stack_full_unknown", "given": {"id": "minecraft:item", "Item": {"id": "minecraft:mcrs_item"}}, "log_names": ["minecraft:mcrs_item"]}
+{"release": "26.3", "side": "client", "case": "stack_short_unknown", "given": {"id": "minecraft:item", "Item": {"id": "mcrs_stack"}}, "log_names": ["mcrs_stack", "minecraft:mcrs_stack"]}

@@ -19,13 +19,10 @@ use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity::BodyRotation;
-use mcrs_minecraft_engine_entity::EntityTeleported;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
 use mcrs_minecraft_engine_entity_motion::orientation_state;
-use mcrs_minecraft_engine_mob::MobPlugin;
-use mcrs_minecraft_engine_section::SectionMembershipSet;
+use mcrs_minecraft_engine_health::HealthSet;
+use mcrs_minecraft_engine_player_state::EntityTeleported;
 use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::tick_runs_normally;
@@ -33,9 +30,9 @@ use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::ShapeChanges;
-use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_motion_state::{
+    BodyRotation, MoveInput, OrientationState, Steering, Transform, WantedRotation,
+};
 
 use crate::MobSet;
 use crate::PathBudget;
@@ -60,8 +57,8 @@ struct MobTick;
 
 impl Plugin for MobNavigationPlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobPlugin>() {
-            app.add_plugins(MobPlugin);
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
         }
         app.init_resource::<PathBudget>();
         app.init_resource::<WorldDifficulty>();
@@ -75,9 +72,8 @@ impl Plugin for MobNavigationPlugin {
             FixedUpdate,
             (
                 MobTick
-                    .after(SectionMembershipSet::AfterClientInput)
-                    .after(DamageSet::Count)
-                    .before(TickSet::Simulate)
+                    .in_set(TickSet::Decide)
+                    .after(HealthSet::Count)
                     .run_if(resource_exists::<Baked<Tables>>)
                     .run_if(tick_runs_normally)
                     .in_set(GameTickSystems),
@@ -127,8 +123,13 @@ fn steer_navigated_mob(add: On<Add<Navigation>>, mut commands: Commands) {
         .queue(|mut mob: EntityWorldMut| {
             let wanted = mob
                 .get::<Transform>()
-                .zip(mob.get::<BodyRotation>())
-                .map(|(transform, body)| WantedRotation::from(orientation_state(transform, body)))
+                .map(|transform| {
+                    let look = transform.rotation;
+                    WantedRotation::from(mob.get::<BodyRotation>().map_or_else(
+                        || OrientationState::facing(look.yaw(), look.pitch()),
+                        |body| orientation_state(transform, body),
+                    ))
+                })
                 .unwrap_or_default();
             mob.insert_if_new(Steering {
                 wanted,

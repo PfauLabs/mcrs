@@ -1,7 +1,7 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{DetectChangesMut, Local, Query, Res, Single, With};
+use bevy_ecs::prelude::{Local, ParallelCommands, Query, Res, Single, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_utils::Parallel;
@@ -10,14 +10,16 @@ use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PoseSystems;
-use mcrs_minecraft_engine_player_state::{ShiftKey, player_scale};
+use mcrs_minecraft_engine_player_state::player_scale;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_value::ShiftKey;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_player_tick::{PoseInputs, select_pose};
 use mcrs_minecraft_pose::Pose;
@@ -43,19 +45,21 @@ fn select_player_poses(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     tables: Res<Baked<Tables>>,
-    mut players: Query<
+    players: Query<
         (
+            Entity,
             &Transform,
             &ShiftKey,
             &PlayerFlying,
             &PlayerGameMode,
             Option<&Attributes>,
             Option<&MoveRules>,
-            &mut Pose,
+            &Pose,
         ),
         With<Player>,
     >,
     scratches: Local<Parallel<Scratch>>,
+    commands: ParallelCommands,
 ) {
     let Some(blocks) = world.get(*dimension) else {
         return;
@@ -70,22 +74,23 @@ fn select_player_poses(
         .batches_per_thread(BATCHES_PER_THREAD)
         .min_batch_size(MIN_PLAYERS_PER_BATCH);
     players
-        .par_iter_mut()
+        .par_iter()
         .batching_strategy(batching)
         .for_each_init(
             || scratches.borrow_local_mut(),
             |scratch,
              (
+                player,
                 transform,
                 &ShiftKey(shift),
                 &PlayerFlying(flight),
                 mode,
                 attributes,
                 rules,
-                mut pose,
+                &pose,
             )| {
                 let inputs = PoseInputs {
-                    current: *pose,
+                    current: pose,
                     entity: QueryEntity {
                         key: EntityUuid::default(),
                         position: transform.translation,
@@ -108,7 +113,11 @@ fn select_player_poses(
                     Some(forced) => forced,
                     None => select_pose(view, &inputs, scratch),
                 };
-                pose.set_if_neq(selected);
+                if selected != pose {
+                    commands.command_scope(|mut commands| {
+                        commands.entity(player).try_insert(selected);
+                    });
+                }
             },
         );
 }

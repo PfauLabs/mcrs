@@ -19,15 +19,15 @@ use bevy::window::{
 use bevy::winit::WinitPlugin;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
-use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_datapack::{DirectoryPacks, PackStorage};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_gui_in_world::PauseScreen;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_render::block_outline::OutlineRenderPlugin;
 use mcrs_minecraft_render::texture_side;
@@ -116,12 +116,11 @@ pub fn run() -> AppExit {
     let windowless = scene.is_some() || offscreen.is_some();
     let view_distance = knobs.view_distance();
     let assets = AssetPlugin::default().file_path;
-    let data_pack = match mcrs_minecraft_client_jar::vanilla_data(
+    let data_pack = match mcrs_minecraft_client_jar::vanilla_pack(
         &mcrs_minecraft_client_jar::ClientJar::InstalledOrDownloaded,
-        None,
         &mcrs_minecraft_client_jar::Progress::default(),
     ) {
-        Ok(dir) => dir,
+        Ok(pack) => pack,
         Err(error) => {
             eprintln!("error: the vanilla data pack: {error}");
             return AppExit::error();
@@ -384,8 +383,8 @@ pub fn run() -> AppExit {
     #[cfg(feature = "telemetry-tracy")]
     app.add_systems(Last, frame_mark);
 
-    if let Some((yaw, pitch)) = knobs.look_override() {
-        app.insert_resource(LookOverride { yaw, pitch });
+    if let Some(rotation) = knobs.look_override() {
+        app.insert_resource(LookOverride(rotation));
     }
     if let Some(position) = knobs.position_override() {
         app.insert_resource(PositionOverride(position));
@@ -408,7 +407,7 @@ fn run_headless(
     knobs: &Knobs,
     control: Option<String>,
     assets: String,
-    data_pack: PathBuf,
+    data_pack: PackStorage,
 ) -> AppExit {
     let Some(server) = server_address(knobs) else {
         eprintln!("--headless needs MCRS_SERVER=<host>:<port>");

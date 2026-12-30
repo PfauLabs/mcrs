@@ -604,7 +604,8 @@ mod tests {
     use mcrs_engine_store::{ChunkVersion, DiskStore};
     use mcrs_minecraft_anvil::{Chunk, PaletteNames, StoredSection, StoredTick};
     use mcrs_minecraft_biome_file::BiomeFile;
-    use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+    use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
+    use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_chunk::{
@@ -906,10 +907,20 @@ mod tests {
             .references
             .insert(id, BTreeSet::from([ColumnPos::new(4, 5)]));
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
-        chunk.unknown_block_entities.push(raw);
+        chunk.block_entities.push(SavedBlockEntity::Kept(raw));
         let spawner =
-            GeneratedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
-        chunk.block_entities.push(spawner);
+            TypedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
+        let spawner = SavedBlockEntity::from_typed(spawner).unwrap();
+        chunk.block_entities.push(
+            SavedBlockEntity::read_placed(
+                spawner.saved().clone(),
+                BlockEntityType::MobSpawner,
+                BlockPos::new(7, 8, 9),
+                JigsawFront::default(),
+            )
+            .entity,
+        );
+        place(&mut chunk, Block::Spawner, [7, 8, 9]);
         chunk.structures = structures;
         chunk.post_processing = vec![vec![5], Vec::new()];
         chunk.upgrade_data.sides = 3;
@@ -952,8 +963,13 @@ mod tests {
 
         let mut disk = RegionDisk::new(dir.clone(), one_section(), blocks, registries);
         let read = read_back(&mut disk, ColumnPos::new(0, 0));
-        assert_eq!(read.unknown_block_entities, written.unknown_block_entities);
-        assert_eq!(read.block_entities, written.block_entities);
+        let saved = |column: &[SavedBlockEntity]| {
+            column
+                .iter()
+                .map(|entity| entity.saved().clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(saved(&read.block_entities), saved(&written.block_entities));
         assert_eq!(read.structures, written.structures);
         assert_eq!(read.post_processing, written.post_processing);
         assert_eq!(read.upgrade_data.sides, written.upgrade_data.sides);
@@ -964,7 +980,7 @@ mod tests {
 
     #[test]
     fn a_block_entity_that_does_not_decode_is_written_again_as_it_was_saved() {
-        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+        use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 
         let mut raw = NbtCompound::new();
         raw.put_string("id", "minecraft:mob_spawner".to_owned());
@@ -972,8 +988,30 @@ mod tests {
         raw.put_int("y", 2);
         raw.put_int("z", 3);
         raw.put_int("SpawnData", 1);
+        let mut chest = NbtCompound::new();
+        chest.put_string("id", "minecraft:chest".to_owned());
+        chest.put_int("x", 2);
+        chest.put_int("y", 2);
+        chest.put_int("z", 3);
+        chest.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = NbtCompound::new();
+        stack.put_string("id", "minecraft:bread".to_owned());
+        chest.put_list("Items", vec![NbtTag::Compound(stack)]);
+        let mut nameless = NbtCompound::new();
+        nameless.put_int("id", 7);
+        nameless.put_string("x", "east".to_owned());
+        let placed = |compound, kind, at| {
+            SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default()).entity
+        };
+        let entries = [
+            placed(raw, BlockEntityType::MobSpawner, BlockPos::new(1, 2, 3)),
+            placed(chest, BlockEntityType::Chest, BlockPos::new(2, 2, 3)),
+            SavedBlockEntity::Kept(nameless),
+        ];
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
-        chunk.unknown_block_entities.push(raw.clone());
+        chunk.block_entities.extend(entries.clone());
+        place(&mut chunk, Block::Spawner, [1, 2, 3]);
+        place(&mut chunk, Block::Chest, [2, 2, 3]);
 
         for save in ["undecodable_first", "undecodable_again"] {
             let dir = temp_dir(save);
@@ -988,10 +1026,106 @@ mod tests {
             )
             .unwrap();
             chunk = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
-            assert_eq!(chunk.block_entities, []);
-            assert_eq!(chunk.unknown_block_entities, std::slice::from_ref(&raw));
+            assert_eq!(chunk.block_entities, entries);
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    #[test]
+    fn a_column_loads_each_block_entity_by_its_position_and_the_block_there() {
+        let entry = |kind: Option<BlockEntityType>, [x, y, z]: [i32; 3], table: &str| {
+            let mut compound = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
+            compound.put_int("x", x);
+            compound.put_int("y", y);
+            compound.put_int("z", z);
+            compound.put_string("LootTable", table.to_owned());
+            match kind {
+                Some(kind) => {
+                    let at = BlockPos::new(x, y, z);
+                    SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default()).entity
+                }
+                None => SavedBlockEntity::Kept(compound),
+            }
+        };
+        let chest = |at, table| entry(Some(BlockEntityType::Chest), at, table);
+        let furnace = |at| entry(Some(BlockEntityType::Furnace), at, "test:furnace");
+        let nameless = |at| entry(None, at, "test:nameless");
+
+        let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
+        for x in 1..6 {
+            place(&mut chunk, Block::Chest, [x, 2, 3]);
+        }
+        chunk.block_entities = vec![
+            chest([17, 2, 3], "test:wrapped"),
+            chest([2, 2, 3], "test:earlier"),
+            chest([2, 2, 3], "test:later"),
+            furnace([3, 2, 3]),
+            chest([3, 2, 3], "test:beside_a_kept_entry"),
+            chest([4, 2, 3], "test:beside_a_kept_entry"),
+            nameless([4, 2, 3]),
+            furnace([5, 2, 3]),
+            furnace([5, 2, 3]),
+            chest([6, 2, 3], "test:on_stone"),
+            chest([1, 40, 3], "test:outside"),
+        ];
+        let lost = |entry: SavedBlockEntity| {
+            let mut compound = entry.saved().clone();
+            compound.put_byte("keepPacked", 0);
+            SavedBlockEntity::Kept(compound)
+        };
+        let loaded = vec![
+            chest([1, 2, 3], "test:wrapped"),
+            chest([2, 2, 3], "test:later"),
+            lost(furnace([3, 2, 3])),
+            chest([3, 2, 3], "test:beside_a_kept_entry"),
+            chest([4, 2, 3], "test:beside_a_kept_entry"),
+            nameless([4, 2, 3]),
+            lost(furnace([5, 2, 3])),
+            lost(furnace([5, 2, 3])),
+            lost(chest([6, 2, 3], "test:on_stone")),
+            lost(chest([1, 40, 3], "test:outside")),
+        ];
+        let kinds = |entries: &[SavedBlockEntity]| {
+            entries
+                .iter()
+                .map(SavedBlockEntity::is_opaque)
+                .collect::<Vec<_>>()
+        };
+
+        let dir = temp_dir("block_entities_by_position");
+        let _ = std::fs::remove_dir_all(&dir);
+        write(
+            &mut disk_in(dir.clone()),
+            ColumnPos::new(0, 0),
+            VersionedChunk {
+                version: ChunkVersion::default(),
+                chunk,
+            },
+        )
+        .unwrap();
+        let read = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
+        let compounds = |entries: &[SavedBlockEntity]| {
+            entries
+                .iter()
+                .map(|entity| entity.saved().clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(compounds(&read.block_entities), compounds(&loaded));
+        assert_eq!(
+            kinds(&read.block_entities),
+            [
+                false, false, true, false, false, true, true, true, true, true
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn place(column: &mut StoredColumn, block: Block, [x, y, z]: [usize; 3]) {
+        let state = test_corpus().0.default_state_of(block.id());
+        column.sections[0]
+            .blocks
+            .make_mut()
+            .set_cell(x, y, z, state);
     }
 
     fn disk_in(dir: PathBuf) -> RegionDisk {

@@ -5,7 +5,8 @@ use mcrs_minecraft_block_key::block_tag_keys;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
+use mcrs_minecraft_entity_value::SleepingPosition;
+use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_entity_visual_frame::SleepingBed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_volume::BlockVolume;
@@ -72,11 +73,11 @@ pub(crate) fn add_sleeping_bed(
 pub(crate) fn find_sleeping_beds(
     columns: Res<ColumnStore>,
     facings: Res<BedFacings>,
-    mut players: Query<(&SyncedData, &mut SleepingBed)>,
+    mut players: Query<(Option<&SleepingPosition>, &mut SleepingBed)>,
 ) {
-    for (data, mut bed) in &mut players {
-        let facing = data
-            .sleeping_position
+    for (position, mut bed) in &mut players {
+        let facing = position
+            .and_then(|position| position.0)
             .and_then(|at| columns.block(at).ok())
             .and_then(|state| facings.of(state));
         bed.set_if_neq(SleepingBed(facing));

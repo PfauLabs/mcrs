@@ -4,7 +4,7 @@ use mcrs_minecraft_block::eyes_in_water;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, local_dimensions};
 use mcrs_minecraft_client_session::LocalPlayer;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_volume::BlockVolume;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]

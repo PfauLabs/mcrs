@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_translation_rules::{
     level_event, section_blocks_update, update_tags,
 };
 
-use crate::configuration::HOVERS;
+use crate::body;
 use crate::state::State;
 use crate::{chunk, clientbound, commands, configuration, serverbound, stack};
 
@@ -23,7 +23,7 @@ const CHUNK: ChunkRules = ChunkRules {
         read: SECTION_COUNTS_BYTES,
         kept: SECTION_COUNTS_BYTES,
     },
-    saved: Some(configuration::saved),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -35,7 +35,6 @@ pub static HOP: Hop<State> = Hop {
         source::REMOVE_ENTITIES,
         source::SET_ENTITY_DATA,
     ],
-    hovers: &HOVERS,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: Some(chunk::section_quarts),
@@ -122,7 +121,7 @@ const DOWN: &[HookRow<State>] = &[
         clientbound::respawn(c.session, f.body, &mut c.out)
     }),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
-        block_entity_data_counted(c, f, configuration::saved)
+        block_entity_data_counted(c, f, body::saved)
     }),
     HookRow::play(source::CHUNKS_BIOMES, chunk::chunks_biomes_packet),
     HookRow::play(source::SECTION_BLOCKS_UPDATE, section_blocks_update),

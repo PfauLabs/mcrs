@@ -1,5 +1,4 @@
 use crate::forceload::ForcedColumns;
-use crate::summon::SummonOrder;
 use crate::{
     attribute, damage, data, effect, environment_attribute, execute, fill, forceload, gamemode,
     kill, summon, teleport,
@@ -8,8 +7,8 @@ use bevy_app::{App, Plugin};
 use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
 use mcrs_minecraft_engine_loot::LootBakePlugin;
-use mcrs_minecraft_engine_mob::MobPlugin;
 
 pub struct VanillaCommandsPlugin;
 
@@ -17,8 +16,6 @@ impl Plugin for VanillaCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(teleport::apply)
             .add_command_effect(gamemode::apply)
-            .add_command_effect(summon::apply)
-            .add_command_effect(summon::apply_item)
             .add_command_effect(damage::apply)
             .add_command_effect(kill::apply_elsewhere)
             .add_command_effect(kill::apply)
@@ -48,13 +45,12 @@ struct CommandStatePlugin;
 
 impl Plugin for CommandStatePlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobPlugin>() {
-            app.add_plugins(MobPlugin);
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
         }
         if !app.is_plugin_added::<DamagePlugin>() {
             app.add_plugins(DamagePlugin);
         }
         app.init_resource::<ForcedColumns>();
-        app.init_resource::<SummonOrder>();
     }
 }

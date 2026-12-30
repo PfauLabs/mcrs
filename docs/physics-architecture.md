@@ -208,7 +208,8 @@ start-of-tick state.
 |-------|------------------------|------------------------|
 | `DomainInput` | commands (write-through); the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
 | `ClientInput` | client-controlled vehicles | — |
-| `Simulate` | collider groups, the motion pass (the navigation of the mobs writes `Steering` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
+| `Decide` | the death counters of the mobs, then the navigation of the mobs (`Steering`) | — |
+| `Simulate` | collider groups, the motion pass, explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
 | `WorldWrite` | first the block domain (PHY-BLK-001) in block order (`BlockSimulationSet`); then the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; proposal grants at the merge point (AIT-CPL-002); claim grants | the apply step; claim grants |
 | `Project` | none: the publisher derives the tile crossing from the position (`Assigned`, `PublishedTile`, `Departures`) | `RiderPlaced` |
 
@@ -290,7 +291,9 @@ impl EntityUuid {
 The birth inputs of two new UUIDs never repeat in one server: the dimension key separates the
 dimensions, and a command runs in the world of the dimension of its source block. A spawn with a given UUID is refused when
 an entity of the world that applies it has that UUID. Thus two entities of one world never compare
-equal (PHY-CMP-024). `EntityBirths` in `mcrs_minecraft_engine` reads the inputs of a world. A UUID from a save, a load or a
+equal (PHY-CMP-024). `EntityBirths` in `mcrs_minecraft_engine_dimension` reads the inputs of a world and
+numbers each birth. The resource `BirthSequences` holds one counter for each source, so an item and a
+falling block of one block in one tick get two UUIDs. A UUID from a save, a load or a
 summon `UUID` stays as it is. The phase offset of PHY-CMP-016 is the two lowest bits of the UUID,
 so the save does not keep it.
 
@@ -398,7 +401,7 @@ Entity rows are deleted (planned: #1067). The code still has mob rows until the 
 | per-thread queues (planned) | per thread: crowd candidates, impulses, damage, claims, expiry | the motion pass and the groups; one serial system applies them (§3.7) |
 
 `predict` takes `ResMut<PlayerRows>` and `Res<BodyGrid>`; `entity_tick` takes the rest.
-Bevy runs them in parallel.
+Bevy can run them at the same time.
 
 ### 6.3 Entities and the life cycle
 
@@ -541,14 +544,19 @@ world and the kernel tables to the pass. After `MotionSteps`, the plugin replace
 A plugin adds a kind in these steps:
 
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
-   spawn it with `spawn_server_entity`, which also inserts the `EntityUuid` and the `EntityType`. On a
-   client, give it motion with `insert_motion` and the type; the pass reads the `EntityType` of the
-   entity. Give a `BodyStart`. The row of the type decides the components: only a type that
+   spawn a bundle with the `EntityUuid`, the `EntityType` and the `Transform`. Then call
+   `insert_missing_motion` from an observer of the marker of the kind. It adds the motion components
+   that the caller did not give. On a client, give it motion with `insert_motion`, the type and a
+   `BodyStart`. The pass reads the `EntityType` of the entity. The row of the type decides the
+   components: only a type that
    `moves_as_living` gets `Gait` and `BodyRotation`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
-2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps, the
-   replication plugin gives a `MotionId` to each entity with an `Appearance`. An entity without an
-   `Appearance` moves, and no viewer sees it.
+2. Add an `Appearance` when viewers see the kind. The order of the `Appearance` and the motion
+   components is free. The replication plugin gives the entity a `MotionId` when it has both the
+   `Appearance` and `Contacts`, so the entities of one tick get their ids in the order of the
+   commands. In `MotionRelease`, before the
+   motion steps, the plugin takes the state for the spawn. An entity without an `Appearance` moves,
+   and no viewer sees it.
 3. To see an entity before it moves, insert a `MotionHold` and remove it in `MotionRelease`.
 4. Read the result after `MotionPass`. `StepOutcome` holds the start position, the collision flags
    and the outcome of the kernel, for example a landing. `Movers` lists the entities whose motion
@@ -599,7 +607,7 @@ Open points:
 | L0 | network threads, per connection, after the frame decode | MVC-CHK-023; a NaN or infinite value disconnects (engine fix E4) |
 | L1 | network threads, per connection, in stream order (MVC-LAY-003) | `MoveGuard`; the probes of a lag-compensated check (§8.5) |
 | L1 → L2 | `DimInputs` | one `ClientTick` per client tick |
-| L2 | the world, `Simulate`, parallel over players | in parallel with `entity_tick` |
+| L2 | the world, `Simulate`, parallel over players | can run at the same time as `entity_tick` |
 
 L0 and L1 leave the serial `bridge_inbound` loop (~5 ms at 50k packets per tick today).
 

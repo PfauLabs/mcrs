@@ -12,12 +12,9 @@ use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::{Frame, Records};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
-use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
-
-const UNSAFE_VALUES: [u16; 2] = [
-    DataComponentType::Consumable.id().number(),
-    DataComponentType::Equippable.id().number(),
-];
+use mcrs_minecraft_protocol_translation_rules::{
+    can_hold_unsafe_value, container_click_with, entry_count,
+};
 
 pub(crate) fn player_action(
     c: &mut Ctx<'_, State>,
@@ -59,11 +56,13 @@ fn has_unsafe_value(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, Translate
     for _ in 0..entry_count(&mut claim)? {
         let component = u32::try_from(VarInt::decode(&mut claim)?.0).ok();
         <[u8; 4]>::decode(&mut claim).map_err(|_| MALFORMED)?;
-        let native = component.and_then(|component| remaps.data_component_type.get(component));
-        if UNSAFE_VALUES
-            .iter()
-            .any(|unsafe_type| Some(u32::from(*unsafe_type)) == native)
-        {
+        let key = component.and_then(|component| remaps.from.data_component_types.key(component));
+        if key.is_some_and(|key| {
+            matches!(
+                key,
+                DataComponentType::Consumable | DataComponentType::Equippable
+            ) || can_hold_unsafe_value(key)
+        }) {
             return Ok(true);
         }
     }

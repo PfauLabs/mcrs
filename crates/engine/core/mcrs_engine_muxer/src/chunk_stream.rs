@@ -7,7 +7,7 @@ const MAX_KEPT_CHANGES: usize = 32;
 #[derive(Clone, Debug)]
 pub struct ChunkStream<P, C> {
     waiting: SortedVec<ViewerId, Itself>,
-    holders: SortedVec<ViewerId, Itself>,
+    holders: usize,
     version: Option<StreamVersion<P, C>>,
     asked: Asked,
 }
@@ -16,7 +16,7 @@ impl<P, C> Default for ChunkStream<P, C> {
     fn default() -> Self {
         Self {
             waiting: SortedVec::new(),
-            holders: SortedVec::new(),
+            holders: 0,
             version: None,
             asked: Asked::No,
         }
@@ -69,8 +69,14 @@ pub enum StreamNeed {
 }
 
 impl<P, C> ChunkStream<P, C> {
-    pub fn holders(&self) -> impl Iterator<Item = ViewerId> {
-        self.holders.iter().copied()
+    #[must_use]
+    pub fn holders(&self) -> usize {
+        self.holders
+    }
+
+    #[must_use]
+    pub fn awaits(&self, viewer: ViewerId) -> bool {
+        self.waiting.binary_search(&viewer).is_ok()
     }
 
     #[must_use]
@@ -118,7 +124,10 @@ impl<P, C> ChunkStream<P, C> {
             && let Some(packet) = &version.packet
         {
             send(packet, version);
-            self.hold(viewer);
+            if self.waiting.remove(&viewer).is_some() {
+                self.holders = self.holders.saturating_add(1);
+            }
+            let _ = self.settle();
             true
         } else {
             false
@@ -144,34 +153,29 @@ impl<P, C> ChunkStream<P, C> {
     }
 
     pub fn leave(&mut self, viewer: ViewerId) -> StreamNeed {
-        self.waiting.remove(&viewer);
-        self.holders.remove(&viewer);
-        self.settle()
-    }
-
-    pub fn leave_all(&mut self, viewers: &SortedVec<ViewerId, Itself>) -> StreamNeed {
-        if let [viewer] = **viewers {
-            return self.leave(viewer);
+        if self.waiting.remove(&viewer).is_none() {
+            self.holders = self.holders.saturating_sub(1);
         }
-        let stays = |viewer: &ViewerId| viewers.binary_search(viewer).is_err();
-        self.waiting.retain(stays);
-        self.holders.retain(stays);
         self.settle()
     }
 
-    pub fn hold(&mut self, viewer: ViewerId) {
-        self.waiting.remove(&viewer);
-        self.holders.insert(viewer, OnEqual::Keep);
-        let _ = self.settle();
+    pub fn leave_all(
+        &mut self,
+        viewers: &SortedVec<ViewerId, Itself>,
+        holders: usize,
+    ) -> StreamNeed {
+        self.waiting
+            .retain(|viewer| viewers.binary_search(viewer).is_err());
+        self.holders = self.holders.saturating_sub(holders);
+        self.settle()
     }
 
     fn settle(&mut self) -> StreamNeed {
         self.waiting.release_spare();
-        self.holders.release_spare();
         if !self.waiting.is_empty() {
             return StreamNeed::Nothing;
         }
-        if self.holders.is_empty() {
+        if self.holders == 0 {
             self.version = None;
             return StreamNeed::Drop;
         }

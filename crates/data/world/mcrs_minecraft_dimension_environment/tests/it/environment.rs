@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
@@ -11,7 +13,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource::{Registered, ResourceLocation, TagKeyBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_resource_id::TagId;
-use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
+use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
 
 use mcrs_minecraft_dimension_environment::dimension_type::{
     DimensionTypeEnvironment, DimensionTypeFile,
@@ -25,14 +27,13 @@ struct ShippedClocks(Vec<String>);
 
 impl ShippedClocks {
     fn new() -> Self {
-        let mut names: Vec<String> = std::fs::read_dir(vanilla_dir().join("world_clock"))
-            .unwrap()
-            .map(|entry| {
-                let path = entry.unwrap().path();
-                format!("minecraft:{}", path.file_stem().unwrap().to_str().unwrap())
+        let names = vanilla_files("world_clock", ".json")
+            .iter()
+            .map(|path| {
+                let stem = Path::new(path).file_stem().unwrap();
+                format!("minecraft:{}", stem.to_str().unwrap())
             })
             .collect();
-        names.sort();
         ShippedClocks(names)
     }
 }
@@ -74,7 +75,7 @@ fn read<T: Resolve>(dir: &str, name: &str) -> T
 where
     T::Named: DeserializeOwned,
 {
-    let bytes = std::fs::read(vanilla_dir().join(dir).join(name)).unwrap();
+    let bytes = vanilla_file(&format!("{dir}/{name}"));
     resolved(serde_json::from_slice(&bytes).unwrap())
 }
 
@@ -97,11 +98,9 @@ fn timeline(name: &str) -> Timeline {
 
 fn tagged_timelines(tag: &str) -> Vec<Timeline> {
     fn collect(tag: &str, out: &mut Vec<String>) {
-        let path = vanilla_dir()
-            .join("tags/timeline")
-            .join(format!("{}.json", tag.trim_start_matches("minecraft:")));
-        let file: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let path = tag.trim_start_matches("minecraft:");
+        let bytes = vanilla_file(&format!("tags/timeline/{path}.json"));
+        let file: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         for value in file["values"].as_array().unwrap() {
             let entry = value.as_str().unwrap();
             match entry.strip_prefix('#') {
@@ -274,10 +273,8 @@ fn the_sun_moves_forward_between_the_ticks_around_its_wrap() {
 
 #[test]
 fn a_dimension_type_outside_the_games_bounds_fails() {
-    let overworld: serde_json::Value = serde_json::from_slice(
-        &std::fs::read(vanilla_dir().join("dimension_type/overworld.json")).unwrap(),
-    )
-    .unwrap();
+    let overworld: serde_json::Value =
+        serde_json::from_slice(&vanilla_file("dimension_type/overworld.json")).unwrap();
     let with = |changes: serde_json::Value| {
         let mut file = overworld.clone();
         for (key, value) in changes.as_object().unwrap() {

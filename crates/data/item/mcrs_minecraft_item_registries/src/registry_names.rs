@@ -1,5 +1,5 @@
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
@@ -51,24 +51,26 @@ impl Prototypes for RegistryNames<'_> {
     }
 }
 
-impl NameLookup for RegistryNames<'_> {
+impl NameIds for RegistryNames<'_> {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         if table == NameTable::Item {
-            return self.items?.id(table, name);
+            return self.items?.id(name);
         }
         self.registries.id_of(table.registry(), name)
     }
 
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.registries.tag_id_of(table.registry(), name)
+    }
+}
+
+impl IdNames for RegistryNames<'_> {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         if table == NameTable::Item {
-            return self.items?.name(table, id);
+            return self.items?.name(id);
         }
         let names = self.registries.names_of(table.registry())?;
         Some(names.get(usize::from(id))?.as_location())
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        self.registries.tag_id_of(table.registry(), name)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {

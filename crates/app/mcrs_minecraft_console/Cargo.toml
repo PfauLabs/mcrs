@@ -32,7 +32,6 @@ mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_server.workspace = true
 mcrs_minecraft_vanilla_access.workspace = true
 mcrs_minecraft_vanilla_light.workspace = true
-mcrs_minecraft_vanilla_worldgen.workspace = true
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true

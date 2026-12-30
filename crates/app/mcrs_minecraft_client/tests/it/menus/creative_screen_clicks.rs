@@ -20,8 +20,6 @@ use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction, MenuInput};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::WireStack;
@@ -1006,12 +1004,7 @@ fn assert_scroll_and_search(world: &World, row: &Row) {
     let items = world.resource::<ItemTable>();
     let ids: Vec<String> = (0..shown.len())
         .filter_map(|index| shown.get(index))
-        .map(|stack| {
-            items
-                .name(NameTable::Item, stack.kind().0)
-                .unwrap()
-                .to_string()
-        })
+        .map(|stack| items.name(stack.kind().0).unwrap().to_string())
         .collect();
     assert!(
         ids.iter().any(|id| id == "minecraft:diamond"),

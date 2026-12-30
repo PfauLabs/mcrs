@@ -1030,6 +1030,11 @@ pub(crate) fn key_substitutes(older: &Schema) -> Result<String> {
     }
     let mut rows = String::new();
     for ((key, registry), target) in &targets {
+        if !key.starts_with("minecraft:") {
+            return Err(invalid(format!(
+                "{registry}: the substitute lookup reads only the namespace minecraft, not {key}"
+            )));
+        }
         writeln!(
             rows,
             "KeySubstitute {{ key: {key:?}, registry: {registry:?}, substitute: {target:?} }},"

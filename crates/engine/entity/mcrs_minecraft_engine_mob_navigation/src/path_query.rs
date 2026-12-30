@@ -25,10 +25,10 @@ use crate::PathBudget;
 use crate::mob_blocks::lets_update_path;
 use crate::navigate_mobs::TargetParts;
 use crate::path_targets::PathTargets;
+use crate::search_paths::Fighter;
 use crate::search_paths::SearchBuffers;
 use crate::search_paths::SearchPass;
 use crate::search_paths::Tracing;
-use crate::search_paths::fighter_health;
 use crate::search_queue::QueuedSearch;
 use crate::search_queue::SearchQueue;
 use crate::walker::Senses;
@@ -65,7 +65,7 @@ pub(crate) fn answer_path_queries(
     targets: TargetParts,
     walks: Res<SearchQueue>,
     mut queries: Query<(Entity, &PathQuery, &mut AskedAt), Without<PathAnswer>>,
-    mobs: Query<Senses, With<Navigation>>,
+    mobs: Query<(Senses, Fighter), With<Navigation>>,
     uuids: Query<&EntityUuid>,
     mut due: Local<Vec<DueQuery>>,
     mut buffers: Local<SearchBuffers>,
@@ -86,7 +86,7 @@ pub(crate) fn answer_path_queries(
     for (entity, query, mut asked) in &mut queries {
         let since = *asked.0.get_or_insert(tick);
         let senses = mobs.get(query.mob).ok();
-        let facts = senses.as_ref().and_then(|senses| senses.facts().ok());
+        let facts = senses.as_ref().and_then(|(senses, _)| senses.facts().ok());
         let search = match facts.filter(|facts| facts.alive) {
             None => Err(PathFailure::NoNavigation),
             Some(facts) => {
@@ -125,14 +125,13 @@ pub(crate) fn answer_path_queries(
                     continue;
                 };
                 granted = rest;
-                let Ok(senses) = mobs.get(search.mob) else {
+                let Ok((senses, fighter)) = mobs.get(search.mob) else {
                     continue;
                 };
                 let Ok(facts) = senses.facts() else {
                     continue;
                 };
-                let fighter = fighter_health(&senses);
-                pass.find(&blocks, &facts, fighter, &search, &mut buffers)
+                pass.find(&blocks, &facts, fighter.health(), &search, &mut buffers)
                     .then(|| buffers.path.clone())
                     .ok_or(PathFailure::NoWay)
             }

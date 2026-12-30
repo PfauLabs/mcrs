@@ -5,7 +5,8 @@ Version: see `assets/minecraft/version.json`.
 A client sends a claim for each slot that a container click changes, and a claim for the cursor.
 The server compares each claim with its own stack, and sends a stack again when they do not match.
 This document states one model of a claim for each translated session, from protocol 769 to
-protocol 777. Each translation hop states only its own list in section 3, and cites this document.
+protocol 777. Each hop document states only the unsafe values of its own hop, and cites this
+document.
 
 ## 0. Conventions
 
@@ -24,10 +25,13 @@ protocol 777. Each translation hop states only its own list in section 3, and ci
   result of each down hop of the stack of the server.
 - **Never-matching claim**: a claim with a non-air item, the count 0, no value entry and no removal
   entry. The server never has a stack with the count 0 in a slot, so this claim never matches.
-- **False match**: a claim matches the stack of the server, but the client stack is not the result
-  of the down hops of that stack. The server then sends nothing, and the client keeps a wrong
-  stack.
-- **Unsafe type**: a component type that is unsafe at a hop, by the test of TRC-CLM-003.
+- **Change of a name** and **change of a form**: the two kinds of a change that a down hop makes
+  in a persistent form (TRC-CLM-008).
+- **False match**: a claim that matches the stack of the server for a wrong client stack. The client
+  stack differs from the result of the down hops in more than a change of a name. The server then
+  sends nothing, and the client keeps the wrong stack.
+- **Unsafe value** and **unsafe type**: a component value and a component type that are unsafe at a
+  hop, by TRC-CLM-003.
 
 ### 0.2 Provenance and confidence
 
@@ -39,7 +43,7 @@ translation choice. The reference has no translation, so such a rule is never a 
 | Prefix | Subject |
 |--------|---------|
 | `TRC-CLM` | the model of a claim |
-| `TRC-HOP` | the list of each hop |
+| `TRC-HOP` | the rule of each hop |
 | `TRC-EXP` | the experiments |
 
 ### 0.4 Scope
@@ -93,7 +97,8 @@ Confidence: high.
 - **Behavior:** each up hop keeps each hash value and the count.
 - **Behavior:** an empty claim stays empty. TRC-HOP-001 gives one exception, at 769 to 770.
 - **Exceptions:** TRC-CLM-003 lists the claims that become a never-matching claim. A rename of a
-  type with the same persistent form keeps the hash and changes only the type id (section 3).
+  type with the same persistent form keeps the hash and changes only the type id. The hop document
+  names the type.
 - **Result:** for a claim that no hop changes into a never-matching claim, the server compares the
   hashes of the client version with the hashes of the native version.
 
@@ -103,10 +108,14 @@ hash or make the claim a never-matching claim. Kind: semantic. Confidence: high.
 ### TRC-CLM-003: When a claim becomes a never-matching claim
 
 - **Observer:** a player.
-- **Unsafe type:** a component type is unsafe at a hop when these two conditions are true:
-  1. a value of the lower version and a value of the upper version have the same persistent form;
-  2. the down hop of the hop changes the value of the upper version into another value.
-- **Reason:** for an unsafe type, a kept hash can give a false match.
+- **Unsafe value:** a component value of the upper version is unsafe at a hop when these two
+  conditions are true:
+  1. the lower version has a value of the same type with the same persistent form;
+  2. the down hop makes a change of a form in the value (TRC-CLM-008).
+- **Unsafe type:** a component type is unsafe at a hop when it can have an unsafe value. It is also
+  unsafe when a value of the type can hold an unsafe value inside it (TRC-CLM-009).
+- **Reason:** for an unsafe type, a kept hash can give a false match. The hash shows only the
+  form, and the form has one meaning in the server and another meaning in the client.
 - **Behavior:** the up hop makes the claim a never-matching claim in each of these cases:
   1. the claim has a value entry of a type that is unsafe at this hop;
   2. the claim has a value entry or a removal entry of a type that the upper version does not
@@ -145,8 +154,8 @@ never matches. Kind: semantic. Confidence: high.
 - **Causes:** these are examples:
   - a type with a persistent form that differs between the versions, and no value of the lower
     version has the form of a value of the upper version;
-  - a substitute item or a substitute value. The claim names the substitute, and the server
-    stack names the source-only key;
+  - a change of a name (TRC-CLM-008). For a substitute, the claim names the substitute, and the
+    server stack names the source-only key;
   - a patch entry that the client keeps and the server does not keep, because the default values
     of an item differ between the versions;
   - a type of the upper version only, in the patch of the server stack.
@@ -159,7 +168,7 @@ record of the stacks. Kind: semantic. Confidence: medium.
 
 - **Observer:** the server.
 - **Behavior:** the up hops apply in order, from the version of the client to the native version.
-  Each hop applies TRC-CLM-002 and TRC-CLM-003 with its own list of section 3.
+  Each hop applies TRC-CLM-002 and TRC-CLM-003 with the unsafe values of its own document.
 - **Behavior:** a hop never puts back a hash or an entry that a lower hop removed.
 - **Result:** a claim reaches the server with the hashes of the client version, or as a
   never-matching claim.
@@ -167,60 +176,94 @@ record of the stacks. Kind: semantic. Confidence: medium.
 Provenance: `design`. Reason: each hop is safe on its own, so the chain is safe. Kind: semantic.
 Confidence: medium.
 
----
-
-## 3. The list of each hop
-
-### TRC-HOP-001: Unsafe types and types with no upper form
+### TRC-CLM-008: Change of a name and change of a form
 
 - **Observer:** a player.
-- **Behavior:** this table lists, for each hop, the cases of TRC-CLM-003. Each hop document states
-  the down hop that makes a type unsafe.
+- **Change of a name:** a change of one of these kinds:
+  - the down hop replaces a name that the lower version does not have. It writes a substitute, the
+    lower name of the same object or the direct form of a sound;
+  - the down hop removes a value or an entry with such a name (`translation-nbt.md`, TRN-NBT-003),
+    or a value that is not valid (TRN-NBT-004).
+- **Change of a form:** each other change of the persistent form. The lower version gives the form
+  of the upper version another meaning, or it does not read that form. Examples:
+  - an absent field that means a default sound in one version and no sound in the other version;
+  - a block state with other field names.
+- **Safe change:** a change of a name never makes a value unsafe. This applies to each type at each
+  hop. Thus it applies in the same way to `minecraft:entity_data`, `minecraft:block_entity_data` and
+  `minecraft:bees`.
+- **Result of a change of a name:** the client normally holds the substitute, so its hash differs.
+  The server sends the slot again (TRC-CLM-005).
+- **Accepted result:** the claim and the server stack can have the same source-only name in NBT.
+  This occurs only when the client made that NBT itself, for example in creative mode. The server
+  then does not send the slot again, and the client keeps the source-only name in place of the
+  substitute. The client and the server hold the same value, so this is not a false match.
 
-| Hop | Rule of the hop | Never-matching claim when the claim has |
-|-----|-----------------|-----------------------------------------|
-| 769 to 770 | TR769-SB-002 | an added component or a removed component; the cursor after such a claim, in the same menu, until the menu closes |
-| 770 to 771 | TR770-SB-004 | an item or a type that the up hop cannot map |
-| 772 to 773 | TR772-SB-004 | an item or a type that the up hop cannot map |
-| 773 to 774 | TR773-SB-003 | an item or a type that the up hop cannot map |
-| 774 to 775 | TR774-SB-004 | an item or a type that the up hop cannot map |
-| 775 to 776 | TR775-SB-003 | an item or a type that the up hop cannot map |
-| 776 to 777 | TR776-SB-006 | `minecraft:map_color`; a value of `minecraft:trim`, `minecraft:instrument`, `minecraft:block_entity_data`, `minecraft:entity_data` or `minecraft:bucket_entity_data` |
-| 777 to 778 | TR777-SB-003 | a value of `minecraft:consumable` or `minecraft:equippable` |
+Provenance: `design`. Reason: an owner decision accepts a resend that does not occur because of a
+substitute. Kind: semantic. Confidence: high.
 
+### TRC-CLM-009: Unsafe value inside another value
+
+- **Observer:** a player.
+- **Behavior:** the hash of a component includes each value inside it (`item-stack.md`,
+  STK-HSH-004), and an up hop cannot see these values. Thus, when a hop has an unsafe value, each
+  type of this list is also unsafe at that hop:
+  1. **Stacks:** each type that holds item templates. These types have `yes` in the column
+     "Stacks" of `item-stack.md`, STK-TYP-004. Examples are `minecraft:container`,
+     `minecraft:bundle_contents`, `minecraft:charged_projectiles` and `minecraft:use_remainder`.
+  2. **Exact components of a test:** `minecraft:lock`, `minecraft:can_break` and
+     `minecraft:can_place_on`.
+  3. **NBT with stacks:** `minecraft:entity_data`, `minecraft:block_entity_data` and
+     `minecraft:bees`, at each hop that maps their NBT by value (`translation-nbt.md`,
+     TRN-HOP-001).
+- **Two forms:** a type of the list stays safe when condition 1 of TRC-CLM-003 is false for each
+  of its values. The hop document names each such type.
+- **Depth:** the list applies at each depth. An example is a bundle in a container.
+- **Each value entry:** each value entry of such a type gives a never-matching claim, also when
+  the value holds no unsafe value. A stack with no patch entry of the type has no such cost.
+- **Hop with no unsafe value:** no type of the list is unsafe at such a hop.
+- **NBT that never changes:** `minecraft:custom_data` and `minecraft:bucket_entity_data` are safe
+  at each hop. No hop changes them (`translation-nbt.md`, TRN-NBT-002, TRN-HOP-001).
+- **Hover:** a stack in the hover of a text never makes a type unsafe. The game uses such a stack
+  only for its tooltip. A tooltip shows no sound and no block state, so no player sees a
+  difference.
+
+Provenance: `black_box_confirmed` (`docs/spec/fixtures/item-component-shapes.json`) for the types
+of the list, `source_suggested` for the content of a tooltip, `design` for the rest. Reason: an
+owner decision accepts no false match, and a never-matching claim costs one packet. Kind:
+semantic. Confidence: medium.
+
+---
+
+## 3. The hops
+
+### TRC-HOP-001: Never-matching claims of each hop
+
+- **Observer:** a player.
+- **Behavior:** each hop applies TRC-CLM-003. This table gives the rule of each hop. The hop
+  document has the only list of its unsafe values and of its types with no upper form. TRC-CLM-009
+  adds the types that can hold such a value.
+
+| Hop | Rule of the hop | Unsafe values |
+|-----|-----------------|---------------|
+| 769 to 770 | TR769-SB-002 | the client sends no hash, so the rule of the hop makes each claim |
+| 770 to 771 | TR770-SB-004 | none |
+| 771 to 772 | TR771-SB-002 | none |
+| 772 to 773 | TR772-SB-004 | none |
+| 773 to 774 | TR773-SB-003 | none |
+| 774 to 775 | TR774-SB-004 | none |
+| 775 to 776 | TR775-SB-003 | none |
+| 776 to 777 | TR776-SB-006 | the rule lists them |
+| 777 to 778 | TR777-SB-003 | the rule lists them |
+
+- **Each hop:** an item or a type that the up hop cannot map gives a never-matching claim
+  (TRC-CLM-003, cases 2 and 3).
 - **769 to 770:** a 1.21.4 client sends full stacks and no hash, so the up hop makes each claim. A
   stack with no patch gives a claim with no entries. Such a claim matches only a stack with no patch,
   so it is no false match. An empty cursor after a never-matching claim also gives a never-matching
   claim, which is an exception to TRC-CLM-002.
-- **777 to 778:** in 26.3, an absent sound of a consumable means the default sound of eating. An
-  absent equip sound or shearing sound means the default sound. In 26.4, an absent sound means no
-  sound. The down hop writes `minecraft:intentionally_empty` for an absent sound of 26.4. Thus a
-  26.3 value with an absent sound has the persistent form of a 26.4 value that the down hop
-  changes.
-- **776 to 777:** `minecraft:map_color` has no type in 26.3. A direct trim material and a direct
-  instrument change in the down hop (TR776-SUB-009). TRC-Q-01 asks whether these two types are
-  safe. Each NBT compound is a value of `minecraft:block_entity_data`,
-  `minecraft:entity_data` and `minecraft:bucket_entity_data` in both versions, and the down hop
-  changes some compounds (TR776-CHK-002, TR776-SUB-012).
-- **Renamed type:** at 776 to 777, `minecraft:swing_animation` becomes
-  `minecraft:attack_animation`. The persistent form of the value is equal, so the hash stays.
-- **Safe types with forms that differ:** these types keep the hash. The hash can differ, with the
-  result of TRC-CLM-005:
-  - 770 to 771: a modifier with a display that is not the default, an equippable value with a
-    shearing field that is not the default, and each text with a click event that opens a dialog or
-    sends an id. No 770 value has such a field.
-  - 772 to 773: `minecraft:profile` with a skin patch, and each text with object content.
-  - 773 to 774: the animation of `minecraft:consumable`. The down hop writes the name `spear` of
-    773 for each 774 value with the name `spear`, so the equal form has the same meaning on the
-    client. `minecraft:can_place_on` and `minecraft:can_break` lose a check of any value of a
-    component (TR773-ITEM-001). 773 has no value with such a check.
-  - 774 to 775: a nested stack, or the item of a hover event, with the count 1. 26.1 never writes
-    the count 1 in the persistent form, so no 26.1 value has the 1.21.11 form with the count 1.
-  - 776 to 777: `minecraft:pot_decorations` is a list in 26.2 and an object in 26.3. The consume
-    effect `minecraft:teleport_randomly` loses only a Boolean in the down hop.
 
-Provenance: `design` for the choice, `source_suggested` for the persistent forms. Reason: each row
-applies the test of TRC-CLM-003 to the down hop of that hop. Kind: semantic. Confidence: medium.
+Provenance: `design`. Reason: one list in one place cannot differ from a second list. The hop
+document gives the provenance of each form. Kind: semantic. Confidence: medium.
 
 ---
 
@@ -254,9 +297,6 @@ None.
 
 ## 7. Unresolved
 
-- **TRC-Q-01: Trim and instrument at 776 to 777** (TRC-HOP-001). Apply the test of TRC-CLM-003 to
-  each direct trim material and each direct instrument of the down hop of TR776-SUB-009. When no
-  26.2 value has the form of a 26.3 value that the down hop changes, the two types are safe.
 - **TRC-Q-02: Other clicks** (TRC-CLM-001). Repeat TRC-EXP-001 with the click modes quick move,
   swap, throw, clone and drag, with a menu other than the player inventory, and with a second click
   on the same stack before the answer.

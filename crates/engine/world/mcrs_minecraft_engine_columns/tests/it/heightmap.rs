@@ -2,8 +2,8 @@ use bevy_app::App;
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::{ChunkBlocks, section_states};
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_columns::{
@@ -11,7 +11,6 @@ use mcrs_minecraft_engine_columns::{
     update_column_heightmaps,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_heightmap::*;
 use mcrs_minecraft_volume::{ColumnLayout, SectionBlocksMut};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};

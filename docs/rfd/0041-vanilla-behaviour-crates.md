@@ -161,7 +161,7 @@ each item from the file lists of RFD 36.
 | `forceload.rs`, `gamemode.rs`, `teleport.rs`, `data.rs`, `select.rs` | items of `engine_player` and `engine_world` | the floor |
 | `damage.rs`, `kill.rs`, `mob_hit.rs` | `PendingHits`, `DamageRequest` | the floor: `engine_damage` |
 | `attribute.rs` | `MobAttributes`, `AttributeEdit` | `engine_mob_attributes` |
-| `summon.rs` | `MobSpawnRequest`, `ItemSpawnRequest` | the floor, and `vanilla_item_entity` with 6 crates below it |
+| `summon.rs` | `MobSpawnRequest`, `ItemSpawnRequest` (superseded: `summon` spawns a bundle) | the floor, and `vanilla_item_entity` with 6 crates below it |
 | `locate.rs` | the generator and the structures | the 16 crates of the feature `locate` |
 
 The floor is the tree of `vanilla_command_set`. After RFD 36 it loses `engine_host`,
@@ -983,7 +983,9 @@ The checks of each step: `cargo nextest run -p <crate>` for each crate that the 
    and `deop`, so `op.rs` moves to `vanilla_access` in step 3.
 5. **Does the maintainer accept point 4, "the owner registers"?** It replaces the list model
    of the crate. With it, the crate does not grow with the game.
-6. **Where does `ItemSpawnRequest` live?** `summon.rs` names it, so the tree of
+6. **Where does `ItemSpawnRequest` live?** Superseded: the message is deleted. `summon.rs`
+   depends on the vanilla crates whose components it sets. The old text follows.
+   `summon.rs` names it, so the tree of
    `vanilla_command` holds `vanilla_item_entity` and 6 crates below it (RFD 29, later text). A
    profile row that refuses each crate `vanilla_*` needs the message in a crate of the engine,
    or a plugin point of `summon` for an entity type. No count of this RFD needs the answer.

@@ -10,7 +10,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect, TOOLTIP_WRAP_WIDTH};
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item::ItemHoverMap;
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::{
@@ -171,8 +170,7 @@ impl MenuItemTooltip {
         inputs.view = style.view;
         inputs.detail = style.detail;
         self.parts.clear();
-        let names = RegistryNames::new(&sources.registries, items);
-        append_tooltip_parts(stack, items, &names, &inputs, &mut self.parts);
+        append_tooltip_parts(stack, items, &inputs, &mut self.parts);
         if !self.parts.is_empty() {
             self.added.clear();
             added(stack, &mut self.added);
@@ -349,6 +347,7 @@ pub(crate) fn request_menu_item_tooltip(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_item_registries::registry_names::RegistryNames;
     use std::num::NonZeroU8;
     use std::time::Duration;
 
@@ -359,8 +358,7 @@ mod tests {
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
     use mcrs_minecraft_inventory_file::PlayerItems;
-    use mcrs_minecraft_item_shape::NameLookup;
-    use mcrs_minecraft_item_shape::NameTable;
+
     use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_item_stack_fixtures::enchanted;
     use mcrs_minecraft_item_stack_wire::read_wire;
@@ -382,7 +380,7 @@ mod tests {
 
     fn stack(items: &ItemTable, item: &str) -> ItemStack {
         let name = ResourceLocation::read(item).unwrap();
-        let kind = Kind(items.id(NameTable::Item, name).unwrap());
+        let kind = Kind(items.id(name).unwrap());
         ItemStack::new(kind, Count::new(1).unwrap())
     }
 

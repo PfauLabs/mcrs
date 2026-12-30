@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 
-use crate::block_entity;
+use crate::body;
 use crate::state::State;
 
 const END_TAG: u8 = 0;
@@ -52,7 +52,7 @@ pub(crate) fn block_entity_data(
 
 pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
     match tag {
-        NbtTag::Compound(compound) => block_entity::down(compound),
+        NbtTag::Compound(compound) => body::NBT_RULES.saved_compound(compound),
         _ => 0,
     }
 }
@@ -65,7 +65,7 @@ fn nbt(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError>
     let mut compound =
         without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
-    *degraded = degraded.saturating_add(block_entity::down(&mut compound));
+    *degraded = degraded.saturating_add(body::NBT_RULES.saved_compound(&mut compound));
     e.replace_changed(&field, &compound)
 }
 
