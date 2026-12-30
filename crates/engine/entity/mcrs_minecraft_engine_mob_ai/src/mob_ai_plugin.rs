@@ -23,7 +23,6 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_health::HealthSet;
-use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -184,9 +183,6 @@ where
         app.insert_resource(RunsMind::<A>(PhantomData));
         app.init_resource::<AiPanicCauses<A>>();
         if slot == 0 {
-            if let Err(error) = app.try_register_required_components::<Mob, AttackTarget>() {
-                tracing::error!("a mob does not require its attack target: {error}");
-            }
             app.add_observer(forget_orders);
             app.add_observer(end_orders);
             app.add_message::<TargetAlert>();

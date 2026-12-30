@@ -214,7 +214,7 @@ impl EntityView for LootView<'_, '_, '_> {
     }
 
     fn attack_target(&self, entity: Entity) -> Option<Entity> {
-        let target = self.facts.entities.get(entity).ok()?.attack_target?.get()?;
+        let target = self.facts.entities.get(entity).ok()?.attack_target?.get();
         self.facts.index.get(target)
     }
 

@@ -35,7 +35,7 @@ pub(crate) struct Senses {
     held: Has<MotionHold>,
     hits: Option<&'static HitRecord>,
     hurt_by: Option<&'static HurtBy>,
-    attack_target: &'static AttackTarget,
+    attack_target: Option<&'static AttackTarget>,
     anger: Option<&'static Anger>,
     malus: Option<&'static MalusTable>,
 }
@@ -81,7 +81,7 @@ impl SensesItem<'_, '_> {
             bounds: Aabb::of_entity(sensed.position, sensed.width, sensed.height),
             follow_range: attribute_value(self.attributes, Attribute::FollowRange),
             difficulty,
-            attack_target: self.attack_target.get(),
+            attack_target: self.attack_target.map(|target| target.get()),
             hurt_by: self.hurt_by.copied(),
             angry_at: self.anger.map_or(AngryAt::Nobody, |anger| {
                 anger.angry_at(universal_anger, game_time)

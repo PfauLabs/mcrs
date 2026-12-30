@@ -32,7 +32,7 @@ pub(crate) fn alert_mobs(
     mut alerts: MessageReader<TargetAlert>,
     candidates: AiCandidates,
     difficulty: Res<WorldDifficulty>,
-    mobs: Query<(&EntityUuid, &EntityType, &Transform, &AttackTarget), With<Contacts>>,
+    mobs: Query<(&EntityUuid, &EntityType, &Transform, Option<&AttackTarget>), With<Contacts>>,
     mut sorted: Local<Vec<(EntityUuid, TargetAlert)>>,
     mut commands: Commands,
 ) {
@@ -55,7 +55,7 @@ pub(crate) fn alert_mobs(
         let Ok((_, &kind, transform, target)) = mobs.get(mob) else {
             continue;
         };
-        if target.get() != Some(attacker) {
+        if target.is_none_or(|target| target.get() != attacker) {
             continue;
         }
         let bounds = alert_box(transform.translation, range);

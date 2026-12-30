@@ -153,7 +153,7 @@ fn search_is_due(mut ticks: Local<u32>) -> bool {
 // goals shows that the watch runs.
 fn watch_zombies(
     mut targets: MobTargets,
-    mut pets: Query<(Entity, &AttackTarget, &mut MobGoals), With<Pet>>,
+    mut pets: Query<(Entity, Option<&AttackTarget>, &mut MobGoals), With<Pet>>,
     mut alerts: MessageWriter<TargetAlert>,
 ) {
     for (mob, target, mut goals) in &mut pets {
@@ -165,7 +165,7 @@ fn watch_zombies(
         // The engine takes this target while the goal runs, and clears it when the goal stops.
         goals.want_target(WATCH_ZOMBIES, zombie);
         if let Some(attacker) = zombie
-            && target.get() == zombie
+            && target.is_some_and(|target| target.get() == attacker)
         {
             alerts.write(TargetAlert {
                 mob,

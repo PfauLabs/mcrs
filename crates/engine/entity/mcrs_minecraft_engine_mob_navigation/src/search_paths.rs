@@ -242,7 +242,7 @@ impl SearchPass<'_> {
 
 impl FighterItem<'_, '_> {
     pub(crate) fn health(&self) -> Option<FighterHealth> {
-        self.attack_target?.get()?;
+        self.attack_target?;
         Some(FighterHealth {
             health: self.health?.state().health,
             max_health: attribute_value(self.attributes, Attribute::MaxHealth),

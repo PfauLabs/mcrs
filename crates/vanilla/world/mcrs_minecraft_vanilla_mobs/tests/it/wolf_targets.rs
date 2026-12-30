@@ -140,7 +140,7 @@ impl Scene {
             .app
             .world()
             .get::<AttackTarget>(mob)
-            .and_then(|target| target.get())
+            .map(|target| target.get())
     }
 
     fn targets(&self) -> Vec<Option<EntityUuid>> {

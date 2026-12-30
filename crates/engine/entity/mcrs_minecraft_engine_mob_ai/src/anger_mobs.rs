@@ -40,7 +40,7 @@ type AngryMob = (
     &'static EntityUuid,
     &'static Anger,
     &'static AngerDuration,
-    &'static AttackTarget,
+    Option<&'static AttackTarget>,
 );
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
@@ -120,7 +120,7 @@ pub(crate) fn update_anger(
     let difficulty = difficulty.difficulty();
     let forgives = rules.is_on(GameRule::ForgiveDeadPlayers);
     for (mob, key, anger, &duration, target) in &mobs {
-        let stored = target.get();
+        let stored = target.map(|target| target.get());
         if anger.target.is_none() && anger.end_time.is_none() && stored.is_none() {
             continue;
         }
@@ -164,16 +164,12 @@ pub(crate) fn drop_lost_targets(
     let difficulty = difficulty.difficulty();
     for (mob, target) in &mobs {
         let stored = target.get();
-        let lost = stored.is_some_and(|key| {
-            !candidates
-                .candidate(key)
-                .is_some_and(|target| is_valid_target(difficulty, &target))
-        });
-        if lost {
+        let held = candidates.candidate(stored);
+        if held.is_none_or(|target| !is_valid_target(difficulty, &target)) {
             commands.queue(AttackTargetRequest {
                 mob,
                 target: None,
-                expected: ExpectedTarget::Stored(stored),
+                expected: ExpectedTarget::Stored(Some(stored)),
                 cause: TargetCause::Lost,
             });
         }

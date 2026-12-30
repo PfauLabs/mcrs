@@ -531,7 +531,7 @@ fn plg_009_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
         errands.scene.app.world_mut().entity_mut(pig).insert(Hunt);
         let target = |errands: &Errands| {
             let mob = errands.scene.app.world().entity(pig);
-            mob.get::<AttackTarget>().and_then(|target| target.get())
+            mob.get::<AttackTarget>().map(|target| target.get())
         };
         let goals = |errands: &mut Errands, edit: fn(&mut MobGoals, EntityUuid), of| {
             let world = errands.scene.app.world_mut();

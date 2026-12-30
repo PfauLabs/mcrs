@@ -82,7 +82,7 @@ impl AiCandidates<'_, '_> {
             eye_height: size.eye_height,
             state: candidate_state(None, health.is_some_and(Health::has_health)),
             visibility: visibility(pose == Some(&Pose::Crouching), effects, slots),
-            attack_target: target.and_then(|target| target.get()),
+            attack_target: target.map(|target| target.get()),
         })
     }
 }
