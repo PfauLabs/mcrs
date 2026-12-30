@@ -351,9 +351,9 @@ mod tests {
     }
 
     #[test]
-    fn a_malformed_pos_fails_the_placement_instead_of_taking_the_spawn() {
+    fn a_nan_pos_fails_the_placement_instead_of_taking_the_spawn() {
         let mut snapshot = PersistedSnapshot::default();
-        snapshot.put(&["Pos"], &"here").unwrap();
+        snapshot.put(&["Pos"], &[f64::NAN, 2.0, 3.0]).unwrap();
 
         assert!(join_placement(&snapshot, Some(&spawn()), None).is_err());
     }

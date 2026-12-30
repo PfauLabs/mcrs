@@ -37,7 +37,7 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
     CarriedFileState, ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, FireTicks,
-    Ints, ListedGameMode, PlayerAppearance, PlayerFood, PortalCooldown, SavedTransform,
+    Ints, ListedGameMode, NanPos, PlayerAppearance, PlayerFood, PortalCooldown, SavedTransform,
     SentAbilities, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
@@ -185,23 +185,20 @@ fn capture_pose(
     encode_persisted("Pos", &SavedTransform::from_value(transform)).map(Some)
 }
 
-fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let invalid = |message: String| PersistedError::Decode {
+fn invalid_pose(error: NanPos) -> PersistedError {
+    PersistedError::Decode {
         key: "Pos",
-        source: mcrs_minecraft_nbt::Error::SerdeError(message),
-    };
+        source: mcrs_minecraft_nbt::Error::SerdeError(error.to_string()),
+    }
+}
+
+fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
     let pose: SavedTransform = decode_persisted("Pos", tag.clone())?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
-    if let Some(pos) = pose.pos {
-        if pos.iter().any(|v| !v.is_finite()) {
-            return Err(invalid(format!("Pos {pos:?} is not finite")));
-        }
-        transform.translation = bevy_math::DVec3::from_array(pos);
+    if let Some(translation) = pose.translation().map_err(invalid_pose)? {
+        transform.translation = translation;
     }
     if let Some([yaw, pitch]) = pose.rotation {
-        if !yaw.is_finite() || !pitch.is_finite() {
-            return Err(invalid(format!("Rotation [{yaw}, {pitch}] is not finite")));
-        }
         transform.rotation = Rotation::new(yaw, pitch);
     }
     world
@@ -675,10 +672,10 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn pos(&self) -> Result<Option<bevy_math::DVec3>, PersistedError> {
-        Ok(self
-            .get_as::<SavedTransform>(POSE_KEYS)?
-            .and_then(|pose| pose.pos)
-            .map(bevy_math::DVec3::from_array))
+        match self.get_as::<SavedTransform>(POSE_KEYS)? {
+            Some(pose) => pose.translation().map_err(invalid_pose),
+            None => Ok(None),
+        }
     }
 
     fn rotation(&self) -> Result<Option<[f32; 2]>, PersistedError> {
@@ -1460,6 +1457,98 @@ mod tests {
         let player = app.world_mut().spawn(test_profile()).id();
         apply_join_snapshot(app.world_mut(), player, &PersistedSnapshot::unreadable());
         assert!(app.world().get::<UnreadablePlayerDat>(player).is_some());
+    }
+
+    #[test]
+    fn a_joining_player_gets_the_limited_pose_of_its_file() {
+        use bevy_math::DVec3;
+
+        fn doubles(values: &[f64]) -> NbtTag {
+            NbtTag::List(values.iter().copied().map(NbtTag::Double).collect())
+        }
+        fn floats(values: &[f32]) -> NbtTag {
+            NbtTag::List(values.iter().copied().map(NbtTag::Float).collect())
+        }
+
+        let at = |x, y, z| Some(DVec3::new(x, y, z));
+        let here = DVec3::new(5.0, 6.0, 7.0);
+        let still = [0.0, 0.0];
+        let pos_cases = [
+            (
+                doubles(&[4e7, 100.0, -4e7]),
+                Ok(at(30_000_512.0, 100.0, -30_000_512.0)),
+            ),
+            (doubles(&[0.0, 3e7, 0.0]), Ok(at(0.0, 20_000_000.0, 0.0))),
+            (
+                doubles(&[f64::INFINITY, f64::NEG_INFINITY, 1.0]),
+                Ok(at(30_000_512.0, -20_000_000.0, 1.0)),
+            ),
+            (doubles(&[1.0, 2.0, 3.0, 4.0]), Ok(at(1.0, 2.0, 3.0))),
+            (doubles(&[1.0, 2.0]), Ok(None)),
+            (NbtTag::String("here".to_owned()), Ok(None)),
+            (
+                NbtTag::List(vec![
+                    NbtTag::String("a".to_owned()),
+                    NbtTag::Int(1),
+                    NbtTag::Byte(2),
+                    NbtTag::Long(3),
+                ]),
+                Ok(at(1.0, 2.0, 3.0)),
+            ),
+            (doubles(&[f64::NAN, 100.0, 0.0]), Err(())),
+        ]
+        .map(|(pos, expected)| ("Pos", pos, expected.map(|pos| (pos, still))));
+        let rotation_cases = [
+            (floats(&[400.0, 300.0]), [400.0, 90.0]),
+            (floats(&[-400.0, -300.0]), [-400.0, -90.0]),
+            (floats(&[0.0, 200.0]), [0.0, 90.0]),
+            (floats(&[720.5, 400.0]), [720.5, 40.0]),
+            (floats(&[180.0, 90.0]), [180.0, 90.0]),
+            (floats(&[f32::NAN, 20.0]), [0.0, 20.0]),
+            (floats(&[30.0, f32::INFINITY]), [30.0, 0.0]),
+            (doubles(&[1e300, 20.0]), [0.0, 20.0]),
+            (floats(&[10.0]), still),
+        ]
+        .map(|(rotation, expected)| ("Rotation", rotation, Ok((None, expected))));
+
+        let dir = temp_world_dir().unwrap();
+        let mut app = persistence_test_app(&dir);
+        for (key, tag, expected) in pos_cases.into_iter().chain(rotation_cases) {
+            let case = format!("SAVE-PLAYER-002: {key} {tag:?}");
+            let mut dat = PlayerDat::default();
+            dat.root.child_tags.clear();
+            dat.root.put(key, tag);
+            let registry = app.world().resource::<PersistedRegistry>();
+            let path = player_dat_path(&dir, test_profile().id);
+            let snapshot = PersistedSnapshot::from_dat(&dat, registry, &path).unwrap();
+            let player = app
+                .world_mut()
+                .spawn((test_profile(), Transform::default().with_translation(here)))
+                .id();
+            apply_join_snapshot(app.world_mut(), player, &snapshot);
+
+            let unreadable = app.world().get::<UnreadablePlayerDat>(player).is_some();
+            assert_eq!(unreadable, expected.is_err(), "{case}");
+            assert_eq!(snapshot.pos().is_err(), expected.is_err(), "{case}");
+            if let Ok((pos, [yaw, pitch])) = expected {
+                assert_eq!(snapshot.pos().unwrap(), pos, "{case}");
+                let loaded = Transform {
+                    translation: pos.unwrap_or(here),
+                    rotation: Rotation::new(yaw, pitch),
+                };
+                assert_eq!(
+                    app.world().get::<Transform>(player),
+                    Some(&loaded),
+                    "{case}"
+                );
+                assert_eq!(
+                    [loaded.rotation.yaw(), loaded.rotation.pitch()],
+                    [yaw, pitch],
+                    "{case}"
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

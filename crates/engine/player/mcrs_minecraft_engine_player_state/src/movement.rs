@@ -30,11 +30,12 @@ use crate::player_request::{
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_trig::wrap_degrees;
 
 pub struct FallDistancePlugin;
 
@@ -151,7 +152,7 @@ fn handle_move_pos_rot(on: On<Received<ServerboundMovePlayerPosRot>>, mut player
             on.entity,
             PlayerMove {
                 position: Some(p.position.into()),
-                look: Some(Rotation::from_look(p.look)),
+                look: Some(packet_rotation(p.look)),
                 on_ground: OnGround(p.flags.on_ground()),
             },
         );
@@ -163,7 +164,7 @@ fn handle_move_rot(on: On<Received<ServerboundMovePlayerRot>>, mut players: Movi
         players.accept(
             on.entity,
             PlayerMove {
-                look: Some(Rotation::from_look(p.look)),
+                look: Some(packet_rotation(p.look)),
                 on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
@@ -301,6 +302,10 @@ impl MovingPlayers<'_, '_> {
     }
 }
 
+fn packet_rotation(look: Look) -> Rotation {
+    Rotation::new(wrap_degrees(look.yaw), wrap_degrees(look.pitch))
+}
+
 fn reachable(position: DVec3) -> DVec3 {
     const MAX_POS: DVec3 = DVec3::new(MAX_XZ, MAX_Y, MAX_XZ);
     position.clamp(-MAX_POS, MAX_POS)
@@ -387,7 +392,7 @@ fn handle_accept_teleportation(
         packets.write(invalid_movement(owner));
         return;
     }
-    let look = Rotation::from_look(accept.look);
+    let look = packet_rotation(accept.look);
     match state.accept(accept.teleport_id.0, position, look) {
         AcceptOutcome::Mismatch { destination } => {
             let id = state.sent(destination, *time);
@@ -623,7 +628,7 @@ mod tests {
             .collect();
         let transform = *world.get::<Transform>(player).unwrap();
         let state = world.get::<TeleportSync>(player).unwrap();
-        let look = Rotation::from_look(case.look);
+        let look = packet_rotation(case.look);
         if sent.is_empty() {
             let confirmed = transform == start.with_rotation(look)
                 && state.pending().is_none()
@@ -725,6 +730,85 @@ mod tests {
         ];
         for case in table {
             assert_eq!(run_accept(&case, at), case.result, "{}", case.rule);
+        }
+    }
+
+    #[test]
+    fn a_packet_wraps_both_angles_before_the_player_holds_them() {
+        use mcrs_minecraft_protocol::Encode;
+        use mcrs_minecraft_protocol::table::Row;
+        use mcrs_minecraft_protocol_serverbound::MoveFlags;
+
+        fn received<P: Encode + Row>(world: &mut World, player: Entity, packet: &P)
+        where
+            for<'a> <Received<P> as bevy_ecs::event::Event>::Trigger<'a>: Default,
+        {
+            let mut body = Vec::new();
+            packet.encode(&mut body).unwrap();
+            world.trigger(Received::<P>::new(player, body.into()));
+        }
+
+        let cases = [
+            ("MVC-VAN-002", [0.0, 120.0], [0.0, 90.0]),
+            ("MVC-VAN-002", [0.0, 200.0], [0.0, -90.0]),
+            ("MVC-VAN-002", [0.0, 300.0], [0.0, -60.0]),
+            ("MVC-VAN-002", [180.0, 0.0], [-180.0, 0.0]),
+            ("PHY-ROT-005", [400.0, 0.0], [40.0, 0.0]),
+            ("PHY-ROT-005", [-540.0, 0.0], [-180.0, 0.0]),
+            ("PHY-ROT-005", [-400.0, -90.0], [-40.0, -90.0]),
+        ];
+        for (rule, [yaw, pitch], expected) in cases {
+            let look = Look { yaw, pitch };
+            let at = DVec3::new(3.0, 64.0, 0.0);
+            let flags = MoveFlags::new();
+            let mut world = movement_world();
+            world.add_observer(handle_move_rot);
+            world.add_observer(handle_move_pos_rot);
+            world.add_observer(handle_accept_teleportation);
+            let start = Transform::default().with_translation(at);
+            let mut held = [Entity::PLACEHOLDER; 3];
+            let mut teleport_id = 0;
+            for (index, player) in held.iter_mut().enumerate() {
+                let mut state = TeleportSync::default();
+                if index == 2 {
+                    teleport_id = state.sent(start, GameTime(0));
+                }
+                *player = world
+                    .spawn((
+                        Owner(PlayerSession(1)),
+                        start,
+                        state,
+                        OnGround::default(),
+                        FallDistance::default(),
+                    ))
+                    .id();
+            }
+            let [rot, pos_rot, accept] = held;
+            received(&mut world, rot, &ServerboundMovePlayerRot { look, flags });
+            received(
+                &mut world,
+                pos_rot,
+                &ServerboundMovePlayerPosRot {
+                    position: at.into(),
+                    look,
+                    flags,
+                },
+            );
+            received(
+                &mut world,
+                accept,
+                &ServerboundAcceptTeleportation {
+                    teleport_id: teleport_id.into(),
+                    position: at.into(),
+                    look,
+                },
+            );
+
+            let rotations = held.map(|player| {
+                let rotation = world.get::<Transform>(player).unwrap().rotation;
+                [rotation.yaw(), rotation.pitch()]
+            });
+            assert_eq!(rotations, [expected; 3], "{rule}: {look:?}");
         }
     }
 

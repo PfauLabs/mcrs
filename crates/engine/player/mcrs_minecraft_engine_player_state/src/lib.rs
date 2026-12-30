@@ -37,7 +37,7 @@ pub use player_state::{
     CarriedFileState, FireTicks, Ints, PlayerFileState, PlayerFood, PortalCooldown, state_keys,
 };
 pub use respawn_packet::respawn_packet;
-pub use saved_transform::SavedTransform;
+pub use saved_transform::{NanPos, SavedTransform};
 pub use shift_key::ShiftKeyPlugin;
 pub use teleport::{
     AcceptOutcome, Arrival, ClientLevel, DepartureRequest, DepartureRequests, EntityTeleportChange,
