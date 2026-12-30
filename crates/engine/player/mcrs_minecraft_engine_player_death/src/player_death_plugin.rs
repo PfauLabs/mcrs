@@ -46,24 +46,25 @@ impl Plugin for PlayerDeathPlugin {
         app.add_message::<DeathMessage>();
         app.configure_sets(
             FixedUpdate,
-            PlayerDeathSet::Describe
-                .in_set(TickSet::WorldWrite)
-                .after(DamageSet::Report),
+            (
+                PlayerDeathSet::Describe
+                    .in_set(TickSet::WorldWrite)
+                    .after(DamageSet::Report),
+                PlayerDeathSet::Notify
+                    .in_set(TickSet::WorldWrite)
+                    .after_ignore_deferred(PlayerDeathSet::Describe)
+                    .before_ignore_deferred(PlayerDeathSet::Respawn),
+                PlayerDeathSet::Announce
+                    .in_set(TickSet::Project)
+                    .after_ignore_deferred(send_health)
+                    .before_ignore_deferred(signal_player_hits),
+            ),
         );
         app.add_systems(
             FixedUpdate,
             send_kill
                 .run_if(on_message::<Died>.or_else(on_message::<DeathMessage>))
-                .in_set(PlayerDeathSet::Notify)
-                .after(PlayerDeathSet::Describe)
-                .after(send_health),
-        );
-        app.configure_sets(
-            FixedUpdate,
-            (PlayerDeathSet::Notify, PlayerDeathSet::Announce)
-                .chain()
-                .in_set(TickSet::Project)
-                .before(signal_player_hits),
+                .in_set(PlayerDeathSet::Notify),
         );
         app.add_systems(
             FixedUpdate,

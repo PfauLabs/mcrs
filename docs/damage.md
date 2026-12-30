@@ -239,6 +239,9 @@ not have it, so an app counts each tick one time. On the client, the own player 
 - `PlayerDropSet` follows `DamageSet::Report`. There the open menu of a dead player closes and gives
   its items back. Then the inventory drops. A system that must run after these drops orders itself
   after `PlayerDropSet` in `TickSet::WorldWrite`, not in `DamageSet::Report`.
+- `PlayerDeathSet::Notify` sends `player_combat_kill`. It follows the close of the menu (PLD-DTH-008)
+  and runs before `PlayerDeathSet::Respawn`. Thus the client always gets this packet before `respawn`,
+  and `respawn` closes the death screen.
 - `PlayerDeathSet::Respawn` follows `PlayerDropSet`. There a `RespawnRequest` applies and triggers
   `Revived`. Thus a plugin can write the request in `DamageSet::Report` of the tick of the death: the
   old inventory drops first, and the items that an observer of `Revived` gives stay with the player.

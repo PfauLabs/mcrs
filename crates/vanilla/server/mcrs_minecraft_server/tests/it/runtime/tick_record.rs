@@ -120,6 +120,24 @@ fn open_chest_with_a_stack_on_the_cursor(server: &mut PlayServer, anchor: Entity
     world.flush();
 }
 
+#[derive(Debug, PartialEq)]
+enum LifePacket {
+    ContainerClose,
+    Kill,
+    Respawn,
+}
+
+impl LifePacket {
+    fn of(data: &PacketPayload) -> Option<Self> {
+        match data {
+            PacketPayload::ContainerClose(_) => Some(Self::ContainerClose),
+            PacketPayload::PlayerCombatKill { .. } => Some(Self::Kill),
+            PacketPayload::Respawn(_) => Some(Self::Respawn),
+            _ => None,
+        }
+    }
+}
+
 struct Players {
     anchors: [Entity; 3],
 }
@@ -298,10 +316,8 @@ struct Evidence {
     sand_start: Option<BlockStateId>,
     sand_rest: Option<BlockStateId>,
     mob_was_angry: bool,
-    bob_respawns: usize,
-    bob_kills: usize,
+    life_packets: [Vec<LifePacket>; 3],
     ann_held_before_death: Vec<StackValue>,
-    ann_closed_menus: usize,
     ann_held: Vec<StackValue>,
     cat_held_before_death: Vec<StackValue>,
     cat_held: Vec<StackValue>,
@@ -351,10 +367,8 @@ fn record(executor: DimensionExecutor) -> Record {
         .anchors
         .map(|anchor| server.session_of(anchor).expect("the player has a session"));
     let mut lines: Vec<String> = Vec::new();
-    let mut bob_respawns = 0;
-    let mut bob_kills = 0;
+    let mut life_packets: [Vec<LifePacket>; 3] = Default::default();
     let mut mob_was_angry = false;
-    let mut ann_closed_menus = 0;
     let mut held_before_death: [Vec<StackValue>; 3] = Default::default();
     for at in 0..TICKS {
         for (dies_at, (anchor, before)) in [KILL_ANN, KILL_BOB, KILL_CAT]
@@ -373,14 +387,9 @@ fn record(executor: DimensionExecutor) -> Record {
         {
             lines.push(format!("tick {at} dimension: {:?}", packet.data));
         }
-        for (name, session) in NAMES.into_iter().zip(sessions) {
+        for ((name, session), life) in NAMES.into_iter().zip(sessions).zip(&mut life_packets) {
             for data in sent_to(session, packets.clone()) {
-                match (&data, name) {
-                    (PacketPayload::Respawn(_), "bob") => bob_respawns += 1,
-                    (PacketPayload::PlayerCombatKill { .. }, "bob") => bob_kills += 1,
-                    (PacketPayload::ContainerClose(_), "ann") => ann_closed_menus += 1,
-                    _ => {}
-                }
+                life.extend(LifePacket::of(&data));
                 lines.push(format!("tick {at} {name}: {data:?}"));
             }
         }
@@ -410,10 +419,8 @@ fn record(executor: DimensionExecutor) -> Record {
         sand_start: block(&mut server, SAND_START),
         sand_rest: block(&mut server, SAND_REST),
         mob_was_angry,
-        bob_respawns,
-        bob_kills,
+        life_packets,
         ann_held_before_death,
-        ann_closed_menus,
         ann_held: held(&mut server, players.anchors[0]),
         cat_held_before_death,
         cat_held: held(&mut server, players.anchors[2]),
@@ -455,13 +462,15 @@ fn expected_evidence() -> Evidence {
         sand_start: Some(BlockStateId::AIR),
         sand_rest: Some(sand),
         mob_was_angry: true,
-        bob_respawns: 1,
-        bob_kills: 1,
+        life_packets: [
+            vec![LifePacket::ContainerClose, LifePacket::Kill],
+            vec![LifePacket::Kill, LifePacket::Respawn],
+            vec![LifePacket::Kill, LifePacket::Respawn],
+        ],
         ann_held_before_death: vec![StackValue {
             item: Item::Stone,
             count: 5,
         }],
-        ann_closed_menus: 1,
         ann_held: Vec::new(),
         cat_held_before_death: vec![StackValue {
             item: Item::IronIngot,

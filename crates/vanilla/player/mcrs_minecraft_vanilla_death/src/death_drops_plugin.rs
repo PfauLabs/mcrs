@@ -45,7 +45,9 @@ impl Plugin for DeathDropsPlugin {
             .add_systems(
                 FixedUpdate,
                 (
-                    close_menu_at_death.run_if(on_message::<Died>),
+                    close_menu_at_death
+                        .run_if(on_message::<Died>)
+                        .before(PlayerDeathSet::Notify),
                     (
                         drop_inventory.run_if(on_message::<Died>),
                         drop_held_at_respawn.run_if(on_message::<RespawnRequest>),
