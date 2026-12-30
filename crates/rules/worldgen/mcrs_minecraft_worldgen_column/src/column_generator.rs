@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_minecraft_world_preset::chunk_generator::GeneratorSettings;
+use mcrs_minecraft_world_preset::chunk_generator::{DEFAULT_SEA_LEVEL, GeneratorSettings};
 use mcrs_voxel::ColumnPos;
 
 use crate::column_draft::ColumnDraft;
@@ -16,6 +16,10 @@ pub trait ColumnGenerator: GeneratorSettings + Send + Sync + 'static {
 
     fn spawn(&self, _: &Self::Plan, _: ColumnLayout) -> GeneratorSpawn {
         GeneratorSpawn::default()
+    }
+
+    fn sea_level(&self, _: &Self::Plan) -> i32 {
+        DEFAULT_SEA_LEVEL
     }
 
     fn column(plan: &Self::Plan, at: ColumnPos, out: &mut ColumnDraft);

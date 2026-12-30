@@ -13,6 +13,8 @@ use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
 
 use crate::flat_settings::FlatSettings;
 
+pub const DEFAULT_SEA_LEVEL: i32 = 63;
+
 pub trait GeneratorSettings: Serialize + DeserializeOwned {
     const TYPE: ResourceLocation<'static>;
 

@@ -117,6 +117,8 @@ for the plugin type. Confidence: high.
   file of an absent plugin loads with no error.
 - **Open:** the server looks for the provider when the dimension opens. The provider then reads the
   other fields. It fails for a field that it refuses. DIM-GEN-006 states the result of the failure.
+- **Sea level:** a provider can give the sea level of its dimension. When it gives none, the sea
+  level is 63.
 - **Vanilla type with no provider:** a server can have no provider for a vanilla type. The load then
   succeeds, and the dimension cannot open (DIM-GEN-006).
 - **Two providers:** when two plugins add the same generator type, the server does not start. The

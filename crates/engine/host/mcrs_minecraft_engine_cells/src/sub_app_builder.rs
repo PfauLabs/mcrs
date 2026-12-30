@@ -34,7 +34,7 @@ use mcrs_minecraft_engine_columns::{
 };
 use mcrs_minecraft_engine_dimension::{
     DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter, HasSkyLight,
-    HasWeather, LevelEntropy, SearchTop, WorldSave, WorldSource,
+    HasWeather, LevelEntropy, SeaLevel, SearchTop, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_dimensions::{
     DimensionError, DimensionOrders, DimensionStorage, GeneratorType, GeneratorTypes,
@@ -253,7 +253,8 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
     } else {
         SearchTop::Heightmap
     };
-    spawn_dimension_entity(&mut sub_app, &facts, top);
+    let sea_level = SeaLevel((facts.generator.sea_level)(&facts.recipe, sub_app.world()));
+    spawn_dimension_entity(&mut sub_app, &facts, top, sea_level);
     plugins_ready(&mut sub_app, &facts.dimension).await;
     sub_app.finish();
     sub_app.cleanup();
@@ -283,11 +284,17 @@ fn add_engine_parts(sub_app: &mut SubApp, rules: Option<DimensionBlockRules>) {
     sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
 }
 
-fn spawn_dimension_entity(sub_app: &mut SubApp, facts: &DimensionFacts, top: SearchTop) {
+fn spawn_dimension_entity(
+    sub_app: &mut SubApp,
+    facts: &DimensionFacts,
+    top: SearchTop,
+    sea_level: SeaLevel,
+) {
     let mut dimension = sub_app.world_mut().spawn((
         DimensionBundle::new(facts.dimension.clone(), facts.type_config),
         DimensionTypeId(facts.recipe.dimension_type),
         top,
+        sea_level,
     ));
     if facts.has_sky {
         dimension.insert(HasSkyLight);

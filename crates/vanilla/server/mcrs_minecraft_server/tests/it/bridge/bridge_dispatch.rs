@@ -1945,6 +1945,7 @@ fn a_column_behind_a_respawn_is_framed_in_order_for_the_new_level() {
             Id::checked(1, 2).unwrap(),
             OVERWORLD.into(),
             GameMode::Survival,
+            63,
         ),
         data_to_keep: KeptPlayerData::new(),
     }));

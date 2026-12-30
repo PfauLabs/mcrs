@@ -9,6 +9,7 @@ pub fn empty_noise() -> GeneratorTypes {
         read: |generator| Ok(generator.clone()),
         plan: |_, _, _| Ok(()),
         spawn: |_, _| GeneratorSpawn::default(),
+        sea_level: |_, _| 63,
         attach: |_, _, _| {},
     });
     types

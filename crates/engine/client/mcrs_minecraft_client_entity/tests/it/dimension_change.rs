@@ -41,6 +41,7 @@ fn spawn_info(dimension: ResourceKey<'static, Dimension>) -> PlayerSpawnInfo {
         registry_id("minecraft:dimension_type", &dimension.to_string()),
         dimension.into(),
         GameMode::Survival,
+        63,
     )
 }
 

@@ -15,9 +15,10 @@ pub fn respawn_packet(
     dimension: ResourceKeyBuf<DimensionKey>,
     game_mode: GameMode,
     kept: KeptPlayerData,
+    sea_level: i32,
 ) -> PacketPayload {
     PacketPayload::Respawn(Box::new(ClientboundRespawn {
-        player_spawn_info: PlayerSpawnInfo::new(dimension_type, dimension, game_mode),
+        player_spawn_info: PlayerSpawnInfo::new(dimension_type, dimension, game_mode, sea_level),
         data_to_keep: kept,
     }))
 }

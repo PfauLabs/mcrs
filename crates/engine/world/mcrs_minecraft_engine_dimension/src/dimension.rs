@@ -20,6 +20,9 @@ pub struct HasWeather;
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DimensionTypeId(pub Id<DimensionType>);
 
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeaLevel(pub i32);
+
 #[derive(Component, Clone, Debug, Copy, PartialEq, Eq, DerefMut, Deref)]
 pub struct InDimension(pub Entity);
 

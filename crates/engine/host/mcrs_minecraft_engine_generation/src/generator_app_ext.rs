@@ -15,7 +15,7 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::GeneratorSpawn;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, DEFAULT_SEA_LEVEL};
 use mcrs_minecraft_worldgen_column::{ColumnGenerator, PlanInputs};
 use mcrs_minecraft_worldgen_key::biome_keys::THE_VOID;
 
@@ -35,6 +35,7 @@ impl GeneratorAppExt for App {
             read: read::<G>,
             plan: plan::<G>,
             spawn: spawn::<G>,
+            sea_level: sea_level::<G>,
             attach: attach::<G>,
         });
         self.add_systems(
@@ -127,6 +128,15 @@ fn spawn<G: ColumnGenerator>(recipe: &DimensionRecipe, dimension: &World) -> Gen
         .zip(dimension.get_resource::<BuiltPlan<G>>())
         .map_or_else(GeneratorSpawn::default, |(settings, built)| {
             settings.spawn(&built.plan, built.tables.layout)
+        })
+}
+
+fn sea_level<G: ColumnGenerator>(recipe: &DimensionRecipe, dimension: &World) -> i32 {
+    settings::<G>(&recipe.generator)
+        .ok()
+        .zip(dimension.get_resource::<BuiltPlan<G>>())
+        .map_or(DEFAULT_SEA_LEVEL, |(settings, built)| {
+            settings.sea_level(&built.plan)
         })
 }
 
