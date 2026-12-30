@@ -275,8 +275,7 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 | `drowned` | it swims |
 | an arrow | it is in the in-ground state (PRJ-FLT-003) |
 
-- **Edge cases:** an item entity uses IEN-MOV-007 in place of this rule. A type with no fluid test
-  (FLD-DET-004) gets no push.
+- **Edge cases:** A type with no fluid test (FLD-DET-004) gets no push.
 
 Provenance: `source_suggested_black_box_confirmed` for the push of a player by water along `x`
 (`fluid_motion_current`), `source_suggested` for all other cases. Kind: client agreement.
