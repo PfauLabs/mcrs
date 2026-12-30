@@ -178,6 +178,7 @@ fn two_requests_for_one_dimension_open_it_once() {
 
 #[test]
 fn a_dimension_closed_while_it_opens_leaves_nothing_and_can_open_again() {
+    let save = save_with_folders();
     let mut app = running_server();
     ask_open(&mut app, NETHER);
     tick(&mut app);
@@ -191,6 +192,30 @@ fn a_dimension_closed_while_it_opens_leaves_nothing_and_can_open_again() {
 
     ask_open(&mut app, NETHER);
     tick_until_open(&mut app, NETHER);
+
+    keep_answers(&mut app);
+    let create = DimensionAction::Create(Box::new(plot_template(&save)));
+    host_app::order_dimension(&mut app, "test:plot", create);
+    app.world_mut()
+        .resource_mut::<DimCells>()
+        .request_last_save();
+    tick_until_answered(&mut app);
+    assert_eq!(
+        app.world().resource::<Answers>().0,
+        [Err(
+            "the dimension was not built: the server stops".to_owned()
+        )]
+    );
+    let started = Instant::now();
+    while SaveLock::is_held(&save.join("plot")).unwrap() {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the folder of the cancelled opening stays locked"
+        );
+        tick(&mut app);
+    }
+    drop(app);
+    std::fs::remove_dir_all(save).unwrap();
 }
 
 #[derive(Resource, Default)]

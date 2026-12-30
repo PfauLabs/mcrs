@@ -147,11 +147,6 @@ impl Orders {
         self.list.extend(waiting);
     }
 
-    fn cancel_openings(&mut self) {
-        self.list
-            .retain(|order| !matches!(order.step, OrderStep::Opening(..)));
-    }
-
     fn has_start_order(&self, at: impl Fn(&OrderStep) -> bool) -> bool {
         self.list
             .iter()
@@ -586,12 +581,30 @@ pub fn open_dimensions(app: &mut App) -> Result<(), StartError> {
         advance_openings(host);
         StartFailures::check(host).and_then(|()| finish_first_start(host))
     };
-    if (saves_last || started.is_err())
-        && let Some(mut orders) = host.get_resource_mut::<Orders>()
-    {
-        orders.cancel_openings();
+    if saves_last || started.is_err() {
+        cancel_openings(host);
     }
     started
+}
+
+fn cancel_openings(host: &mut World) {
+    let Some(mut orders) = host.get_resource_mut::<Orders>() else {
+        return;
+    };
+    let cancelled: Vec<_> = orders
+        .list
+        .extract_if(.., |order| matches!(order.step, OrderStep::Opening(..)))
+        .map(|order| order.called)
+        .collect();
+    for called in cancelled {
+        if let Some(mut claims) = host.get_resource_mut::<FolderClaims>() {
+            claims.release_failed(&called.order.key);
+        }
+        if !matches!(called.caller, Caller::Start(_)) {
+            let stopped = DimensionError::NotBuilt("the server stops".to_owned());
+            answer(host, called, Err(stopped));
+        }
+    }
 }
 
 fn advance_openings(host: &mut World) {
