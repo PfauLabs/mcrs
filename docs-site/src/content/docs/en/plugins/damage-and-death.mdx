@@ -125,7 +125,7 @@ Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Dam
 
 `FireDamagePlugin` of `mcrs_minecraft_vanilla_environment_damage` burns players and mobs: it pushes the `on_fire`, `in_fire` and `lava` hits and ignites the entity.[^pr1657] `VanillaEnvironmentDamagePlugin` adds it together with `DrowningPlugin`. To leave fire out, disable that group and add `DrowningPlugin` alone with `add_dimension_plugin`.
 
-The component `FireTicks` holds the fire ticks. Each player has it, and a mob has it only while it burns. Before an ignition, the plugin triggers the entity event `Ignition` with the field `ticks`. An observer can change `ticks` or set `cancelled`; the hit of the fire or lava stays. The event fires in the dimension world, so add the observer there with a plugin that you pass to `add_dimension_plugin`.
+The component `FireTicks` holds the fire ticks. Each player has it. A mob gets it when it starts to burn, and can keep it for one tick after the fire goes out, so test `FireTicks::is_burning()`, not the presence of the component. Before an ignition, the plugin triggers the entity event `Ignition` with the field `ticks`. An observer can change `ticks` or set `cancelled`; the hit of the fire or lava stays. The event fires in the dimension world, so add the observer there with a plugin that you pass to `add_dimension_plugin`.
 
 Not done yet: rain does not put a fire out, a cauldron does not lose a level, powder snow stays when a burning entity touches it, and a burning mob drops raw meat.
 

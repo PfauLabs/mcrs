@@ -309,8 +309,9 @@ Rules:
   `AcceptedPath` keeps. The fluid contact of a path is in `FluidContact`. For a player, the handler
   of a move packet writes it. The plugin runs before `DamageSet::CollectCrowds`. For a player,
   `burn_players` runs before the air supply and `touch_players` runs after it (ENV-ORD-001).
-- The component `FireTicks` holds the fire ticks. Each player has it, and a mob has it only while it
-  burns. `OnFire` is derived from it after the burning hit. A plugin cancels or changes an ignition
+- The component `FireTicks` holds the fire ticks. Each player has it. A mob gets it when it starts
+  to burn, and can keep it for one tick after the fire goes out. Thus `FireTicks::is_burning()` is
+  the test for a burning entity, not the presence of the component. `OnFire` is derived from it after the burning hit. A plugin cancels or changes an ignition
   through the event `Ignition`.
 - A hit builds its `Defence` from the attributes at the time of the hit. The hit comes before
   the effect tick of its step (ENV-ORD-001, EFX-TCK-001), so no later change of the same tick
