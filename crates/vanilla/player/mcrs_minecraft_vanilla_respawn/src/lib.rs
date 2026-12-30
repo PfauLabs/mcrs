@@ -3,6 +3,8 @@
 extern crate alloc;
 
 mod first_spawn;
+#[cfg(test)]
+mod first_spawn_tests;
 mod pending_spawn_search;
 mod prepare_joins;
 mod request_respawns;

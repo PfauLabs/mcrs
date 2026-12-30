@@ -45,6 +45,7 @@ use mcrs_minecraft_engine_columns::{
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimensions::DimensionAnswer;
+use mcrs_minecraft_engine_dimensions::FirstStart;
 use mcrs_minecraft_engine_shared::{OpList, SavedSpawn, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 use mcrs_minecraft_profile_key::ServicesKeys;
@@ -864,10 +865,13 @@ impl<'h> Globals<'h> {
                 .copied()
                 .unwrap_or_default()
                 .now(),
-            pause: host
-                .get_resource::<GamePause>()
-                .copied()
-                .unwrap_or_default(),
+            pause: if host.contains_resource::<FirstStart>() {
+                GamePause::Paused
+            } else {
+                host.get_resource::<GamePause>()
+                    .copied()
+                    .unwrap_or_default()
+            },
             birth_clock: host
                 .get_resource::<BirthClock>()
                 .copied()

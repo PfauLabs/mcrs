@@ -66,7 +66,8 @@ impl Plugin for RespawnPlugin {
                     begin_first_spawn_search.run_if(on_message::<ChooseSpawn>),
                     search_first_spawn.run_if(any_with_component::<FirstSpawnSearch>),
                 )
-                    .chain(),
+                    .chain()
+                    .before(begin_preparations),
             )
             .add_systems(
                 Update,

@@ -12763,6 +12763,7 @@ dependencies = [
  "mcrs_minecraft_wire",
  "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_builtin",
+ "mcrs_minecraft_worldgen_column",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_flat",
@@ -13931,6 +13932,8 @@ dependencies = [
  "mcrs_minecraft_volume_paletted",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
+ "serde",
+ "serde_json",
  "tracing",
 ]
 

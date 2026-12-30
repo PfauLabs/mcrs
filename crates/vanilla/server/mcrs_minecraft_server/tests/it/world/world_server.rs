@@ -89,6 +89,7 @@ impl WorldServer {
         app.finish();
         app.cleanup();
         crate::support::open_start_list(&mut app);
+        crate::support::finish_first_start(&mut app);
         app
     }
 }

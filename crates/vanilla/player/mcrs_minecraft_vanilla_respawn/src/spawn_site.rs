@@ -7,12 +7,13 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_channel::SearchTop;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
     Dimension, DimensionLabel, DimensionTypeConfig, GameRules, RunningDimension, RunningDimensions,
 };
-use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
+use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSlot, DimensionView, WorldView};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -193,8 +194,56 @@ impl SpawnSite<'_, '_> {
         })
     }
 
-    pub(crate) fn first_spawn_in(&self, _: ColumnPos, _: i32) -> Poll<Option<BlockPos>> {
-        Poll::Ready(None)
+    pub(crate) fn first_spawn_in(
+        &self,
+        column: ColumnPos,
+        top: SearchTop,
+    ) -> Poll<Option<BlockPos>> {
+        let Ok((dimension, config, index)) = self.dimension.single() else {
+            return Poll::Ready(None);
+        };
+        let can_land = |store: &ColumnStoreLink| store.can_land(column);
+        if !self.store.as_deref().is_some_and(can_land) {
+            return Poll::Ready(None);
+        }
+        let landed = |slot: &ColumnSlot| self.columns.contains(slot.entity);
+        if !index.get(&column).is_some_and(landed) {
+            return Poll::Pending;
+        }
+        let view = self.world.get(dimension);
+        let blocks = view
+            .as_ref()
+            .and_then(|view| self.spawn_blocks(view, config));
+        Poll::Ready(blocks.and_then(|blocks| {
+            let corner = column.min_block(0);
+            let mut block_columns =
+                (0..16).flat_map(|x| (0..16).map(move |z| (corner.x + x, corner.z + z)));
+            block_columns.find_map(|(x, z)| {
+                let heights = self.heights(index, x, z)?;
+                let motion = match top {
+                    SearchTop::Heightmap => heights.motion,
+                    SearchTop::Height(height) => height,
+                };
+                blocks.above_full_top(x, z, SpawnColumnHeights { motion, ..heights })
+            })
+        }))
+    }
+
+    fn spawn_blocks<'a>(
+        &'a self,
+        view: &'a DimensionView<'a>,
+        config: &DimensionTypeConfig,
+    ) -> Option<SpawnBlocks<'a, DimensionView<'a>>> {
+        let tables: &Tables = self.tables.as_deref()?;
+        Some(SpawnBlocks {
+            world: BlockWorld {
+                blocks: view,
+                table: &tables.collision,
+            },
+            tables,
+            min_y: config.min_y,
+            max_y: config.max_y(),
+        })
     }
 
     fn respawn_dimension(&self) -> Option<&RunningDimension> {
@@ -212,17 +261,12 @@ impl SpawnSite<'_, '_> {
         let Ok((dimension, config, index)) = self.dimension.single() else {
             return centre;
         };
-        let (Some(tables), Some(view)) = (self.tables.as_deref(), self.world.get(dimension)) else {
+        let view = self.world.get(dimension);
+        let Some(blocks) = view
+            .as_ref()
+            .and_then(|view| self.spawn_blocks(view, config))
+        else {
             return centre;
-        };
-        let blocks = SpawnBlocks {
-            world: BlockWorld {
-                blocks: &view,
-                table: &tables.collision,
-            },
-            tables,
-            min_y: config.min_y,
-            max_y: config.max_y(),
         };
         let height_fix = || blocks.height_fix(spawn);
         if self.default_mode() == GameMode::Adventure {

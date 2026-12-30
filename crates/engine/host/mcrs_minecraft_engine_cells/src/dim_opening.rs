@@ -14,7 +14,7 @@ use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
 use mcrs_engine_cell::Tick;
 use mcrs_engine_store::{Backing, SharedStore};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_channel::{ChooseSpawn, DimOpened};
+use mcrs_minecraft_engine_channel::{ChooseSpawn, DimOpened, SearchTop};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
     DimensionLabel, DimensionTypeId, RunningDimension, RunningDimensions, WorldSave,
@@ -253,8 +253,8 @@ pub(crate) fn choose_first_spawn(host: &mut World, pos: BlockPos) {
     }
 }
 
-fn fallback_position(_: ColumnPos, _: i32, _: ColumnLayout) -> BlockPos {
-    BlockPos::new(0, 0, 0)
+fn fallback_position(column: ColumnPos, height: i32, layout: ColumnLayout) -> BlockPos {
+    column.middle_block(height.max(layout.min_y()))
 }
 
 pub(crate) fn wait_for<T>(work: impl Future<Output = T>) -> T {
@@ -300,7 +300,11 @@ impl Landing {
         let ask = match spawn {
             Some(GeneratorSpawn::Around { column, height }) => Some(ChooseSpawn {
                 column,
-                height,
+                top: if facts.has_ceiling {
+                    SearchTop::Height(height)
+                } else {
+                    SearchTop::Heightmap
+                },
                 fallback: fallback_position(column, height, facts.layout),
             }),
             Some(GeneratorSpawn::At(pos)) => {

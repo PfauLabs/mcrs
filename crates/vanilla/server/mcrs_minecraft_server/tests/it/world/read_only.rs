@@ -37,9 +37,9 @@ const IN_FILE: DVec3 = DVec3::new(2000.5, 90.0, 2000.5);
 const FAR: DVec3 = DVec3::new(-2000.5, 100.0, -2000.5);
 const NEAR_SPAWN: f64 = 32.0;
 
-type Folder = BTreeMap<PathBuf, (Option<Vec<u8>>, SystemTime)>;
+pub(crate) type Folder = BTreeMap<PathBuf, (Option<Vec<u8>>, SystemTime)>;
 
-fn folder(root: &Path) -> Folder {
+pub(crate) fn folder(root: &Path) -> Folder {
     let mut entries = Folder::new();
     let mut pending = vec![root.to_path_buf()];
     while let Some(path) = pending.pop() {

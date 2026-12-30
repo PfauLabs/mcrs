@@ -79,6 +79,7 @@ pub(crate) struct DimensionFacts {
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
+    pub(crate) has_ceiling: bool,
     pub(crate) generator: GeneratorType,
 }
 
@@ -108,6 +109,7 @@ impl DimensionFacts {
                 &environment,
             )
             .can_have_weather,
+            has_ceiling: dimension_type.has_ceiling,
             generator: generator_row(host, &request.recipe.generator)?,
         })
     }
