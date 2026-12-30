@@ -8,8 +8,8 @@ use crate::keep_alive::{AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
-    AppendError, FrameBuffers, FrameWriter, FramedBatch, Framing, FramingJob, OutboundBatch,
-    PhaseIds, StartFraming, Stop, TransformLoan, WirePhase, WriterQueue,
+    AppendError, FrameBuffers, FrameWriter, FramedBatch, Framing, FramingJob, Handed,
+    OutboundBatch, PhaseIds, StartFraming, Stop, TransformLoan, WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
@@ -41,7 +41,6 @@ use mcrs_minecraft_protocol::{
     PacketDecoder, PacketEncoder, PacketError, PacketSide, PacketUnpacker, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
-use std::collections::VecDeque;
 use std::future::poll_fn;
 use std::io;
 use std::io::ErrorKind;
@@ -369,9 +368,7 @@ impl<S> PacketIo<S> {
         let link_state = link.subscribe();
         let (incoming_sender, incoming_receiver) =
             inbound::channel(inbound.capacity(), inbound.payload_budget(), link.clone());
-        let (outgoing_sender, outgoing_receiver) =
-            flume::bounded::<OutboundBatch>(OUTBOUND_CHANNEL_CAPACITY);
-        let (rest_sender, rest) = oneshot::channel();
+        let (outgoing_sender, outgoing_receiver) = flume::unbounded();
         let signal = Arc::new(Notify::new());
         let from_client = inbound == Inbound::FromClient;
 
@@ -399,12 +396,6 @@ impl<S> PacketIo<S> {
             .with_frame_hook(framing.hook)
             .with_disconnect(own.map(|own| own.disconnect), profile);
 
-        let batches = Box::new(Batches {
-            queued: outgoing_receiver,
-            rest,
-            left: None,
-        });
-
         let frames = FrameReader {
             raw: self.dec.into_unread(),
             state: InboundState::new(
@@ -428,14 +419,14 @@ impl<S> PacketIo<S> {
         spawn_writer(
             writer,
             Box::new(frame_writer),
-            batches,
+            outgoing_receiver,
             writer_end,
             released,
         );
 
         let connection = RawConnection {
             outgoing: outgoing_sender,
-            rest: Some(rest_sender),
+            outgoing_capacity: OUTBOUND_CHANNEL_CAPACITY,
             release: Some(release),
             recv: incoming_receiver,
             peer,
@@ -937,24 +928,6 @@ impl InboundState {
     }
 }
 
-struct Batches {
-    queued: flume::Receiver<OutboundBatch>,
-    rest: oneshot::Receiver<VecDeque<OutboundBatch>>,
-    left: Option<VecDeque<OutboundBatch>>,
-}
-
-impl Batches {
-    fn next(&mut self) -> Result<OutboundBatch, flume::TryRecvError> {
-        if let Ok(left) = self.rest.try_recv() {
-            self.left = Some(left);
-        }
-        self.queued.try_recv().or_else(|_| match &mut self.left {
-            Some(left) => left.pop_front().ok_or(flume::TryRecvError::Disconnected),
-            None => Err(flume::TryRecvError::Empty),
-        })
-    }
-}
-
 type Released<T> = oneshot::Receiver<Box<RawConnection<T>>>;
 
 fn report_stop(end: &EndReport, stop: Option<Stop>) -> Result<(), EndReason> {
@@ -975,7 +948,7 @@ struct WriterTask<W, T: FrameTransform> {
 fn spawn_writer<W, T>(
     mut task: WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
-    batches: Box<Batches>,
+    batches: flume::Receiver<Handed>,
     end: EndReport,
     released: Released<T>,
 ) where
@@ -1006,7 +979,7 @@ fn spawn_writer<W, T>(
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
-    batches: Box<Batches>,
+    batches: flume::Receiver<Handed>,
     end: &EndReport,
     released: &mut Released<T>,
 ) {
@@ -1026,7 +999,7 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
 async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
-    batches: Box<Batches>,
+    batches: flume::Receiver<Handed>,
     end: &EndReport,
 ) {
     let written = write_batches(task, frames, batches, end).await;
@@ -1047,7 +1020,7 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
 async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     mut frames: Box<FrameWriter<T>>,
-    mut batches: Box<Batches>,
+    batches: flume::Receiver<Handed>,
     end: &EndReport,
 ) -> Result<(), EndReason> {
     let WriterTask {
@@ -1074,10 +1047,10 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
             writer.write(&mut frames, report_stop(end, stop)).await?;
             writer.flush().await?;
         }
-        let next = batches.next();
+        let next = batches.try_recv();
         idle = matches!(next, Err(flume::TryRecvError::Empty));
         match next {
-            Ok(batch) => {
+            Ok(Handed::Batch(batch)) => {
                 let framed = writer.frame(*start, frames, batch).await?;
                 frames = framed.writer;
                 let stop = framed.stop;
@@ -1090,7 +1063,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 frames.release_idle_buffers();
                 writer.flush().await?;
             }
-            Err(flume::TryRecvError::Disconnected) => return Ok(()),
+            Ok(Handed::Closed) | Err(flume::TryRecvError::Disconnected) => return Ok(()),
         }
     }
 }
@@ -1231,8 +1204,8 @@ impl Peer {
 }
 
 pub struct RawConnection<T: FrameTransform = Identity> {
-    outgoing: flume::Sender<OutboundBatch>,
-    rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
+    outgoing: flume::Sender<Handed>,
+    outgoing_capacity: usize,
     release: Option<oneshot::Sender<Box<Self>>>,
     recv: InboundReceiver,
     peer: Peer,
@@ -1296,14 +1269,14 @@ impl<T: FrameTransform> RawConnection<T> {
     fn hand_over(&mut self) -> HandOver {
         let mut sent = false;
         while let Some(batch) = self.queue.pop() {
-            match self.outgoing.try_send(batch) {
-                Ok(()) => sent = true,
-                Err(flume::TrySendError::Full(batch)) => {
-                    self.queue.push_front(batch);
-                    return HandOver { sent, room: false };
-                }
-                Err(flume::TrySendError::Disconnected(_)) => return HandOver { sent, room: false },
+            if self.outgoing.len() >= self.outgoing_capacity {
+                self.queue.push_front(batch);
+                return HandOver { sent, room: false };
             }
+            if self.outgoing.try_send(Handed::Batch(batch)).is_err() {
+                return HandOver { sent, room: false };
+            }
+            sent = true;
         }
         HandOver { sent, room: true }
     }
@@ -1312,10 +1285,10 @@ impl<T: FrameTransform> RawConnection<T> {
 impl<T: FrameTransform> Drop for RawConnection<T> {
     fn drop(&mut self) {
         self.queue.close();
-        self.hand_over();
-        if let Some(rest) = self.rest.take() {
-            let _ = rest.send(self.queue.take_rest());
+        while let Some(batch) = self.queue.pop() {
+            let _ = self.outgoing.try_send(Handed::Batch(batch));
         }
+        let _ = self.outgoing.try_send(Handed::Closed);
         self.signal.notify_one();
     }
 }
@@ -1323,14 +1296,14 @@ impl<T: FrameTransform> Drop for RawConnection<T> {
 impl<T: FrameTransform + Default> RawConnection<T> {
     #[cfg(not(target_family = "wasm"))]
     pub fn new_for_test_full(outgoing_capacity: usize) -> (Self, OutboundReceiver, InboundSender) {
-        let (outgoing_tx, outgoing_rx) = flume::bounded::<OutboundBatch>(outgoing_capacity);
+        let (outgoing_tx, outgoing_rx) = flume::unbounded();
         let addr = SocketAddr::from(([127, 0, 0, 1], 0));
         let link = watch::Sender::<LinkState>::default();
         let budget = Inbound::FromClient.payload_budget();
         let (inbound, recv) = inbound::channel(128, budget, link.clone());
         let raw = RawConnection::<T> {
             outgoing: outgoing_tx,
-            rest: None,
+            outgoing_capacity,
             release: None,
             recv,
             peer: Peer::Known(addr),

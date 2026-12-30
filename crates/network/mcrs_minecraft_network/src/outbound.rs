@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::{io, iter, mem};
+use std::{io, mem};
 
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
@@ -57,6 +57,12 @@ impl OutboundPart {
             Self::Compression(_) | Self::Cipher(_) | Self::LoginAcknowledged | Self::End(_) => 0,
         }
     }
+}
+
+#[derive(Debug)]
+pub(crate) enum Handed {
+    Batch(OutboundBatch),
+    Closed,
 }
 
 #[derive(Debug, Default)]
@@ -662,10 +668,6 @@ impl<T> WriterQueue<T> {
         self.deferred_bytes = 0;
     }
 
-    pub(crate) fn take_rest(&mut self) -> VecDeque<OutboundBatch> {
-        iter::from_fn(|| self.pop()).collect()
-    }
-
     pub(crate) fn push_front(&mut self, batch: OutboundBatch) {
         self.closed.push_front(batch);
     }
@@ -1263,14 +1265,14 @@ fn append_packet(
 
 #[cfg(not(target_family = "wasm"))]
 pub struct OutboundReceiver {
-    batches: flume::Receiver<OutboundBatch>,
+    batches: flume::Receiver<Handed>,
     frames: FrameWriter,
     _end: EndReport,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl OutboundReceiver {
-    pub(crate) fn new(batches: flume::Receiver<OutboundBatch>, end: EndReport) -> Self {
+    pub(crate) fn new(batches: flume::Receiver<Handed>, end: EndReport) -> Self {
         Self {
             batches,
             frames: FrameWriter::new(
@@ -1284,7 +1286,9 @@ impl OutboundReceiver {
 
     pub fn try_recv(&mut self) -> Result<Bytes, flume::TryRecvError> {
         loop {
-            let batch = self.batches.try_recv()?;
+            let Handed::Batch(batch) = self.batches.try_recv()? else {
+                return Err(flume::TryRecvError::Disconnected);
+            };
             self.frames.frame(batch);
             let wire: Vec<u8> = self.frames.chunks().flatten().copied().collect();
             self.frames.clear();
