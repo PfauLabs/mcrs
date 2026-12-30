@@ -28,7 +28,7 @@ pub use entity_data_plugin::EntityDataPlugin;
 pub use entry_changes::{
     EntryChange, EntryChanges, PlayerEntryChanges, entries_changed, player_entries_changed,
 };
-pub use entry_table::{EntryTable, read_entry_components};
+pub use entry_table::{EntryKinds, EntryTable, read_entries_of};
 pub use entry_value::{BitsValue, EntryData, EntryValue, EntryView};
 pub use insert_kind::insert_kind;
 pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};

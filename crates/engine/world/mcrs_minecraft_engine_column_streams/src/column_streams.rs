@@ -48,7 +48,7 @@ use mcrs_minecraft_engine_bus::{
     SubscriptionId, ViewerPosition,
 };
 use mcrs_minecraft_engine_columns::{
-    ColumnProduction, ColumnProductionSet, ColumnSnapshots, ColumnStoreLink, ColumnStreamSet,
+    ClientColumns, ColumnProduction, ColumnProductionSet, ColumnStoreLink, ColumnStreamSet,
     ColumnUnproduced, Delivery, HeldColumns, ViewedColumn,
 };
 
@@ -656,7 +656,7 @@ fn encode_ready(
 
 fn publish_ready_columns(
     mut dims: Query<(&ColumnIndex, &mut ColumnStreams, Has<HasSkyLight>)>,
-    snapshots: ColumnSnapshots,
+    snapshots: ClientColumns,
     light_gated: Option<Res<LightGated>>,
     blocks: Res<Blocks>,
     registries: Res<CurrentRegistries>,

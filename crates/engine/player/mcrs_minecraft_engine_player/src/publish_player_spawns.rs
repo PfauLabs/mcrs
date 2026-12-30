@@ -1,22 +1,21 @@
-use bevy_ecs::prelude::{Commands, Entity, Local, Query, Res, ResMut, With, Without};
-use bevy_ecs::world::FilteredEntityRef;
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::prelude::{Commands, Entity, Query, ResMut, With, Without};
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity_data::EntryTable;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
-use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn};
 
+use crate::player_entries::PlayerEntries;
 use crate::player_listing::{sight, spawn_profile};
-use crate::publish_player_data::held_by_viewers;
 use crate::publish_player_tiles::{pose, publish_visibility, visibility};
 use crate::replicated::{Replicated, Visibility};
 
@@ -30,36 +29,23 @@ pub(crate) fn publish_player_spawns(
             &Transform,
             &InDimension,
             Option<&GameProfile>,
-            Option<&Attributes>,
             Option<&Dying>,
             Option<&HiddenBy>,
-            FilteredEntityRef,
         ),
         UnreplicatedPlayer,
     >,
     dimensions: Query<(), With<DimensionTypeConfig>>,
+    mut entries: PlayerEntries,
     mut events: ResMut<TileEvents>,
-    table: Res<EntryTable>,
-    listed: ListedNames,
-    mut scratch: Local<Vec<u8>>,
-    mut bytes: Local<Vec<u8>>,
     mut commands: Commands,
 ) {
-    for (
-        player,
-        &Owner(session),
-        transform,
-        dimension,
-        profile,
-        attributes,
-        dying,
-        hidden_by,
-        entity,
-    ) in &players
-    {
+    for (player, &Owner(session), transform, dimension, profile, dying, hidden_by) in &players {
         if !dimensions.contains(dimension.0) {
             continue;
         }
+        let Some(held) = entries.held_by_viewers(player) else {
+            continue;
+        };
         let tile = TileKey::at(transform.translation);
         let id = player_entity_id(session);
         let visibility = visibility(hidden_by, dying);
@@ -73,27 +59,43 @@ pub(crate) fn publish_player_spawns(
                     uuid: profile.map_or(Uuid::nil(), |profile| profile.id),
                     pose: pose(transform),
                     spawn_profile: spawn_profile(sight.listing(), profile),
-                    held: held_by_viewers(&table, &entity, &listed, &mut scratch, &mut bytes),
+                    held,
                 })
                 .into(),
             ),
         );
-        for state in attributes.into_iter().flat_map(stored_attributes) {
-            events.push(
-                tile,
-                id,
-                EntityEvent::Data(PlayerData::Attribute(state).into()),
-            );
-        }
-        if visibility == Visibility::Hidden {
-            publish_visibility(&mut events, tile, id, visibility);
-        }
         commands.entity(player).try_insert(Replicated {
             id,
             tile,
             visibility,
             sight,
         });
+    }
+}
+
+pub(crate) fn publish_first_state(
+    spawned: On<Add<Replicated>>,
+    players: Query<(&Replicated, Option<&Attributes>), With<Player>>,
+    mut events: ResMut<TileEvents>,
+) {
+    let Ok((replicated, attributes)) = players.get(spawned.entity) else {
+        return;
+    };
+    let &Replicated {
+        id,
+        tile,
+        visibility,
+        ..
+    } = replicated;
+    for state in attributes.into_iter().flat_map(stored_attributes) {
+        events.push(
+            tile,
+            id,
+            EntityEvent::Data(PlayerData::Attribute(state).into()),
+        );
+    }
+    if visibility == Visibility::Hidden {
+        publish_visibility(&mut events, tile, id, visibility);
     }
 }
 
