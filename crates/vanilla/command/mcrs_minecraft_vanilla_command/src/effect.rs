@@ -139,7 +139,7 @@ fn give_tree(node: VanillaNode<GivePath>) {
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, edit: EffectEdit) {
-    worlds.world_mut().trigger(edit);
+    edit.apply(worlds.world_mut());
 }
 
 fn is_instant(kind: MobEffect) -> bool {

@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_health::{Health, Revived};
+use mcrs_minecraft_engine_health::{Health, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
@@ -139,7 +139,7 @@ fn handle_player_abilities(
 }
 
 fn reset_revived_abilities(
-    revived: On<Revived>,
+    reset: On<LifeReset>,
     mut players: Query<(
         &PlayerGameMode,
         &mut AbilitySpeeds,
@@ -147,7 +147,7 @@ fn reset_revived_abilities(
         &mut PlayerFlying,
     )>,
 ) {
-    let Ok((mode, mut speeds, mut sent, mut flying)) = players.get_mut(revived.player) else {
+    let Ok((mode, mut speeds, mut sent, mut flying)) = players.get_mut(reset.player) else {
         return;
     };
     speeds.set_if_neq(AbilitySpeeds::default());

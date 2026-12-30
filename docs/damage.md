@@ -242,9 +242,12 @@ not have it, so an app counts each tick one time. On the client, the own player 
 - `PlayerDeathSet::Notify` sends `player_combat_kill`. It follows the close of the menu (PLD-DTH-008)
   and runs before `PlayerDeathSet::Respawn`. Thus the client always gets this packet before `respawn`,
   and `respawn` closes the death screen.
-- `PlayerDeathSet::Respawn` follows `PlayerDropSet`. There a `RespawnRequest` applies and triggers
-  `Revived`. Thus a plugin can write the request in `DamageSet::Report` of the tick of the death: the
+- `PlayerDeathSet::Respawn` follows `PlayerDropSet`. There a `RespawnRequest` applies. It triggers
+  `LifeReset`, where the engine resets the values of the old life, and then `Revived`. Thus a plugin can write the request in `DamageSet::Report` of the tick of the death: the
   old inventory drops first, and the items that an observer of `Revived` gives stay with the player.
+- A hit that a source pushes after the last apply of the tick of the death belongs to the old life.
+  `LifeReset` removes it from `PendingHits` (PLD-RST-002). A hit that an observer of `Revived` pushes
+  applies in the next tick. When the respawn changes the dimension, this hit does not follow the player.
 - A game mode that a system of `DamageSet::Report` changes applies before the drops, and a spectator
   drops nothing. To drop the inventory first, change the game mode in an observer of `Revived`.
 - `HealthSet::Requests` follows `PlayerDeathSet::Respawn`. There `apply_health_requests` applies the

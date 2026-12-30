@@ -4,7 +4,7 @@ use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
-use mcrs_minecraft_engine_health::{Dying, Health, RespawnRequest, Revived};
+use mcrs_minecraft_engine_health::{Dying, Health, LifeReset, RespawnRequest, Revived};
 use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_state::Arrival;
@@ -42,6 +42,7 @@ pub(crate) fn respawn_players(
             );
             continue;
         };
+        commands.trigger(LifeReset { player });
         commands.trigger(Revived { player });
         if own.as_deref().map(|own| own.0) != Some(request.dimension) {
             changes.write(ChangeDimensionRequest {

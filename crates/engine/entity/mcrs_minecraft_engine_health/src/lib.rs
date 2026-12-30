@@ -18,5 +18,5 @@ pub use health_request::{HealthRequest, HealthWrite};
 pub use health_set::HealthSet;
 pub use health_writer::HealthWriter;
 pub use respawn_request::RespawnRequest;
-pub use revived::Revived;
+pub use revived::{LifeReset, Revived};
 pub use spawn_health::{InitialHealth, player_max_health, spawn_health, type_max_health};

@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_bus::{
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
-use mcrs_minecraft_engine_health::{HealthSet, Revived};
+use mcrs_minecraft_engine_health::{HealthSet, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerFlying};
 use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
@@ -221,8 +221,8 @@ fn handle_client_tick_end(
     }
 }
 
-fn end_revived_fall(revived: On<Revived>, mut players: Query<&mut FallDistance>) {
-    if let Ok(mut fall_distance) = players.get_mut(revived.player) {
+fn end_revived_fall(reset: On<LifeReset>, mut players: Query<&mut FallDistance>) {
+    if let Ok(mut fall_distance) = players.get_mut(reset.player) {
         fall_distance.set_if_neq(FallDistance::default());
     }
 }

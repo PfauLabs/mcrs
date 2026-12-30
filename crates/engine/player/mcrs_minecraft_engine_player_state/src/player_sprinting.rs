@@ -3,7 +3,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Commands, Component, On, Query, With, Without};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::{BitsValue, EntityDataAppExt};
-use mcrs_minecraft_engine_health::Revived;
+use mcrs_minecraft_engine_health::LifeReset;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -66,16 +66,16 @@ fn handle_player_command(
 }
 
 fn stop_revived_sprint(
-    revived: On<Revived>,
+    reset: On<LifeReset>,
     players: Query<&PlayerSprinting>,
     mut commands: Commands,
 ) {
     if players
-        .get(revived.player)
+        .get(reset.player)
         .is_ok_and(|sprinting| sprinting.is_sprinting())
     {
         commands
-            .entity(revived.player)
+            .entity(reset.player)
             .try_insert(PlayerSprinting(false));
     }
 }

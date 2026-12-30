@@ -9,29 +9,35 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use crate::HealthRequest;
 
 #[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LifeReset {
+    #[event_target]
+    pub player: Entity,
+}
+
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Revived {
     #[event_target]
     pub player: Entity,
 }
 
 pub(crate) fn fill_health(
-    revived: On<Revived>,
+    reset: On<LifeReset>,
     players: Query<&Attributes>,
     mut requests: MessageWriter<HealthRequest>,
 ) {
-    if let Ok(attributes) = players.get(revived.player) {
+    if let Ok(attributes) = players.get(reset.player) {
         requests.write(HealthRequest::reset(
-            revived.player,
+            reset.player,
             max_health(attributes.instances()),
         ));
     }
 }
 
-pub(crate) fn fill_air(revived: On<Revived>, players: Query<&Air>, mut commands: Commands) {
+pub(crate) fn fill_air(reset: On<LifeReset>, players: Query<&Air>, mut commands: Commands) {
     if players
-        .get(revived.player)
+        .get(reset.player)
         .is_ok_and(|air| *air != Air::default())
     {
-        commands.entity(revived.player).try_insert(Air::default());
+        commands.entity(reset.player).try_insert(Air::default());
     }
 }

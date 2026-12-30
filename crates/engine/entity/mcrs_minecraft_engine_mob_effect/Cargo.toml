@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob_effect"
-description = "The status effects of the living entities of a dimension world: the edit event, the effect tick, the effect packets to the owner and the clear of a removed player"
+description = "The status effects of the living entities of a dimension world: the edit command and its review, the effect tick, the effect packets to the owner and the clear of a removed player"
 version.workspace = true
 edition.workspace = true
 

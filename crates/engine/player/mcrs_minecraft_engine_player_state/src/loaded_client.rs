@@ -7,7 +7,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_health::{Health, HealthSet, Revived};
+use mcrs_minecraft_engine_health::{Health, HealthSet, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -60,9 +60,9 @@ fn on_player_loaded(
     }
 }
 
-fn unload_revived_client(revived: On<Revived>, mut commands: Commands) {
+fn unload_revived_client(reset: On<LifeReset>, mut commands: Commands) {
     commands
-        .entity(revived.player)
+        .entity(reset.player)
         .try_insert(UnloadedClient::default());
 }
 

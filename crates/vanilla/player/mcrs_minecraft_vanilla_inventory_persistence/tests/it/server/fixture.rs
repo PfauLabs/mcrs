@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::Menus;
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
 use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
@@ -21,6 +22,7 @@ pub use crate::fixture::*;
 pub fn app() -> App {
     let mut app = gameplay_app();
     app.add_plugins((
+        DimensionPlugin,
         InventoryServerPlugin,
         InventoryDecodePlugin,
         InventorySyncPlugin,

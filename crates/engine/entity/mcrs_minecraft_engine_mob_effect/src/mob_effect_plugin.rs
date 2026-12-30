@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet, tick_runs_normally};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 
-use crate::apply_effect_edit::apply_effect_edit;
 use crate::clear_effects::{clear_removed_player_effects, clear_revived_effects};
 use crate::effect_changed::EffectChanged;
 use crate::send_effect_packets::{send_effect_packets, send_entered_effects};
@@ -26,7 +25,6 @@ impl Plugin for MobEffectPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<EffectChanged>();
         app.add_message::<PlayerEnteredWorld>();
-        app.add_observer(apply_effect_edit);
         app.add_observer(clear_revived_effects);
         app.configure_sets(
             FixedUpdate,

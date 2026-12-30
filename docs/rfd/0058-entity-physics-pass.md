@@ -344,12 +344,18 @@ A request to an entity goes to the owner of the component. Each kind of request 
 | `CommandHits` | the hits of one command | the damage plugin, in `CommandSettle` |
 | `BodyRequest` | superseded | none |
 | player request | a placement, a sprint stop | the player motion plugin |
-| `Revived` | the start of the next life of a player | each owner of a value that lasts one life, in an observer |
+| `LifeReset` | the end of the old life of a player, at a respawn | each owner of a value that lasts one life, in an observer |
+| `Revived` | the start of the next life of a player, after all resets applied | plugins, in an observer |
 | health request | a reset (respawn) or a set (client packets) | the damage plugin |
 | restore | the values of a save, through the persisted codec of the owner | the owner, at the load |
-| `EffectEdit` | add or remove an effect, clear the effects | the effect plugin, at the trigger |
+| `EffectEdit` | add or remove an effect, clear the effects | the effect plugin, when the command applies, after `EffectEditReview` |
 | `AttributeEdit` | put or remove a modifier, set a base, replace an instance, clear the modifiers, reset to the bases | the attribute plugin, at the trigger |
 | local request | superseded | none |
+
+**The two events of a respawn.** The observers of one event have no order, so a reset and a plugin
+cannot share one event. `respawn_players` triggers `LifeReset` and then `Revived`. The commands of the
+first event apply before the second event starts. An owner resets its value, and drops its queued
+requests of the old life, in `LifeReset`. The value that a plugin writes in `Revived` thus always stays.
 
 **Hits.**
 
@@ -431,7 +437,7 @@ order. The push step puts its crowd candidates in `CrowdCandidates`.
 - After a command whose outbox had an effect, `settle` runs `CommandSettle` one time.
 - Each owner adds its call point system to `CommandSettle`: the hits, then the body and player
   requests. So each kind of request keeps one apply function. The body requests are superseded. An `AttributeEdit`
-  and an `EffectEdit` need no call point, because they apply at the trigger.
+  and an `EffectEdit` need no call point, because they apply at once.
 - The run applies only `CommandHits`, in the order of the pushes. The hits of an attack packet
   stay in `PendingHits` for the packet phase.
 - The run drains each request message, also one that another system sent after the last call

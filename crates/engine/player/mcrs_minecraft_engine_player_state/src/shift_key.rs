@@ -3,7 +3,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Commands, Component, Entity, On, Query, With, Without};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::{BitsValue, EntityDataAppExt};
-use mcrs_minecraft_engine_health::Revived;
+use mcrs_minecraft_engine_health::LifeReset;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -65,9 +65,9 @@ fn handle_interact(
     );
 }
 
-fn release_revived_shift(revived: On<Revived>, players: Query<&ShiftKey>, mut commands: Commands) {
-    if players.get(revived.player).is_ok_and(|held| held.0) {
-        commands.entity(revived.player).try_insert(ShiftKey(false));
+fn release_revived_shift(reset: On<LifeReset>, players: Query<&ShiftKey>, mut commands: Commands) {
+    if players.get(reset.player).is_ok_and(|held| held.0) {
+        commands.entity(reset.player).try_insert(ShiftKey(false));
     }
 }
 
