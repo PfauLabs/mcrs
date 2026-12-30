@@ -957,9 +957,11 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         if hop == Direction::Up && debug_stick_node(from, node) {
             let mut tag = self.saved_tag(nbt)?;
             return match rules.debug_stick(hop, &mut tag) {
-                Ok(_) => self
-                    .replace_changed(nbt.at, nbt.rest, &tag)
-                    .map(|()| Fate::Kept),
+                Ok(lost) => {
+                    self.count(lost);
+                    self.replace_changed(nbt.at, nbt.rest, &tag)
+                        .map(|()| Fate::Kept)
+                }
                 Err(Refused) => Ok(Fate::Removed),
             };
         }
