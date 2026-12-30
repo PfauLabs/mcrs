@@ -885,7 +885,7 @@ mod tests {
     use fixedbitset::FixedBitSet;
 
     use super::*;
-    use mcrs_minecraft_block_entity::{JigsawFront, TypedBlockEntity};
+    use mcrs_minecraft_block_entity::{JigsawFront, TrialSpawnerPhase, TypedBlockEntity};
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -1625,6 +1625,56 @@ mod tests {
         assert_eq!(compound.get_string("id"), Some("minecraft:brushable_block"));
         assert_eq!(compound.get_long("LootTableSeed"), Some(expected_seed));
         assert_eq!(compound.get_int("x"), Some(5));
+    }
+
+    #[test]
+    fn a_loot_table_takes_the_stacks_out_of_a_compound_and_keeps_the_other_keys() {
+        let mut bread = NbtCompound::new();
+        bread.put_string("id", "minecraft:bread".to_owned());
+        bread.put_int("count", 1);
+        let cases = [
+            (BlockEntityType::Chest, "Items", NbtTag::List(Vec::new())),
+            (BlockEntityType::Hopper, "Items", NbtTag::List(Vec::new())),
+            (
+                BlockEntityType::ShulkerBox,
+                "Items",
+                NbtTag::List(Vec::new()),
+            ),
+            (
+                BlockEntityType::DecoratedPot,
+                "item",
+                NbtTag::Compound(bread.clone()),
+            ),
+            (
+                BlockEntityType::BrushableBlock,
+                "item",
+                NbtTag::Compound(bread),
+            ),
+        ];
+        for (kind, key, stacks) in cases {
+            let mut compound = NbtCompound::new();
+            compound.put_int("unmodelled", 7);
+            compound.put_string("LootTable", "example:old".to_owned());
+            compound.put_long("LootTableSeed", 5);
+            compound.put(key, stacks);
+            let mut expected = NbtCompound::new();
+            expected.put_int("unmodelled", 7);
+            expected.put_string("LootTable", "example:table".to_owned());
+
+            put_loot_table(&mut compound, "example:table".to_owned(), 0);
+            assert!(compound.eq_unordered(&expected), "{kind:?}: {compound:?}");
+
+            put_loot_table(&mut compound, "example:table".to_owned(), 9);
+            expected.put_long("LootTableSeed", 9);
+            assert!(compound.eq_unordered(&expected), "{kind:?}: {compound:?}");
+
+            let at = BlockPos::new(0, 0, 0);
+            let read = SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default());
+            assert!(read.fault.is_none(), "{kind:?}: {:?}", read.fault);
+            let entry = read.entity.modelled().expect("a modelled block entity");
+            let sent = entry.client_data(TrialSpawnerPhase::Other, corpus());
+            assert_eq!(sent.get("item"), None, "{kind:?}");
+        }
     }
 
     #[test]

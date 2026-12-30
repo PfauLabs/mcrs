@@ -694,24 +694,6 @@ fn normal_data_keeps_no_second_form() {
     }
 }
 
-#[test]
-fn a_loot_table_takes_the_stack_out_of_the_client_form() {
-    let Some(NbtTag::Compound(input)) = parse(
-        r#"{id:"minecraft:decorated_pot",x:0,y:0,z:0,item:{id:"minecraft:apple",count:1,secret:1}}"#,
-    ) else {
-        panic!("a compound");
-    };
-    let mut entry = loaded(input, "a pot");
-    let entry = entry.modelled_mut().expect("a pot");
-    entry.set_loot("example:table".to_owned(), 0).unwrap();
-    assert_eq!(
-        entry
-            .client_data(TrialSpawnerPhase::Other, corpus())
-            .get("item"),
-        None
-    );
-}
-
 const INVALID_VALUES: &[(&str, &str)] = &[
     (
         r#"{id:"minecraft:vault",shared_data:{connected_players:[[I;1,2],[I;1,2,3,4]]}}"#,

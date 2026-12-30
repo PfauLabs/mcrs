@@ -64,7 +64,6 @@ struct Key {
 #[derive(Clone, Copy)]
 pub(crate) enum Loot {
     Never,
-    Table,
     Stacks(&'static str),
 }
 
@@ -273,8 +272,7 @@ const ROWS: &[(BlockEntityType, Row)] = &[
         row(&[
             key("hit_direction", Rule::HitDirection),
             saved("item").holding(Form::Stack),
-        ])
-        .looting(Loot::Table),
+        ]),
     ),
     (
         BlockEntityType::DecoratedPot,

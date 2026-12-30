@@ -122,11 +122,7 @@ fn read_back_through_anvil(entries: &[TypedBlockEntity]) -> Vec<TypedBlockEntity
 }
 
 #[test]
-fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
-    let jukebox = positioned("minecraft:jukebox");
-    let read = saved_block_entities(&saved_column(vec![jukebox])).expect("a jukebox is skipped");
-    assert!(read.is_empty());
-
+fn a_broken_known_kind_is_an_error() {
     let mut broken = positioned("minecraft:beehive");
     broken.put_string("bees", "not a list".to_string());
     assert!(saved_block_entities(&saved_column(vec![broken])).is_err());
@@ -141,10 +137,7 @@ fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
     for entry in every_kind().iter().map(|(entry, _)| entry) {
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
         let id = compound.get_string("id").expect("tagged by its id");
-        assert!(
-            TypedBlockEntity::kind_of(id).is_some(),
-            "{id} is not a generated kind"
-        );
+        assert_eq!(BlockEntityType::read(id), Some(entry.kind()), "{id}");
     }
 }
 

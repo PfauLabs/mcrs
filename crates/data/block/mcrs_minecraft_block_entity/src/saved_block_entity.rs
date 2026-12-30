@@ -1,5 +1,3 @@
-use std::fmt;
-
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_predicate::block_state::client_block_state;
@@ -9,8 +7,8 @@ use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 use crate::client_data::{
-    Loot, TrialSpawnerPhase, apply_load_defaults, client_form, is_loot_container, is_modelled,
-    loot_of, sent_data, with_client_values,
+    Loot, TrialSpawnerPhase, apply_load_defaults, client_form, is_modelled, loot_of, sent_data,
+    with_client_values,
 };
 use crate::{ContainerData, JigsawFront, TypedBlockEntity};
 
@@ -41,17 +39,6 @@ pub struct ColumnLoaded {
     pub loaded: Loaded,
     pub moved_from: Option<BlockPos>,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NoLootTable;
-
-impl fmt::Display for NoLootTable {
-    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        out.write_str("this block entity cannot take a loot table")
-    }
-}
-
-impl std::error::Error for NoLootTable {}
 
 impl SavedBlockEntity {
     pub fn read_placed(
@@ -107,13 +94,6 @@ impl SavedBlockEntity {
         }
     }
 
-    pub fn modelled_mut(&mut self) -> Option<&mut ModelledBlockEntity> {
-        match self {
-            Self::Modelled(entry) => Some(entry),
-            Self::Kept(_) => None,
-        }
-    }
-
     pub fn is_opaque(&self) -> bool {
         matches!(self, Self::Kept(_))
     }
@@ -132,10 +112,6 @@ impl SavedBlockEntity {
         }
     }
 
-    pub fn set_position(&mut self, pos: BlockPos) {
-        put_position(self.unsent_mut(), pos);
-    }
-
     pub fn set_loot_seed(&mut self, seed: i64) {
         if self.saved().get_string("LootTable").is_some() {
             put_loot_seed(self.unsent_mut(), seed);
@@ -147,10 +123,6 @@ impl SavedBlockEntity {
             Self::Modelled(entry) => &mut entry.saved,
             Self::Kept(saved) => saved,
         }
-    }
-
-    pub fn holds_loot(&self) -> bool {
-        self.kind().is_some_and(is_loot_container)
     }
 
     pub fn saved_with_components(&self) -> NbtCompound {
@@ -191,11 +163,6 @@ impl ModelledBlockEntity {
         form.unread
     }
 
-    fn edit(&mut self, change: impl FnOnce(&mut NbtCompound)) {
-        change(&mut self.saved);
-        self.rebuild_client();
-    }
-
     fn check_nested(&self) -> Result<(), Error> {
         let typed = TypedBlockEntity::KINDS.contains(&self.kind);
         if !typed && !matches!(loot_of(self.kind), Loot::Stacks("Items")) {
@@ -219,22 +186,6 @@ impl ModelledBlockEntity {
 
     pub fn position(&self) -> Option<BlockPos> {
         position_in(&self.saved)
-    }
-
-    pub fn set_loot(&mut self, table: String, seed: i64) -> Result<(), NoLootTable> {
-        let stacks = match loot_of(self.kind) {
-            Loot::Never => return Err(NoLootTable),
-            Loot::Table => None,
-            Loot::Stacks(key) => Some(key),
-        };
-        self.edit(|saved| {
-            saved.put_string("LootTable", table);
-            put_loot_seed(saved, seed);
-            saved
-                .child_tags
-                .retain(|(key, _)| Some(key.as_str()) != stacks);
-        });
-        Ok(())
     }
 
     #[must_use]
