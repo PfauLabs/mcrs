@@ -383,8 +383,8 @@ pub fn run() -> AppExit {
     #[cfg(feature = "telemetry-tracy")]
     app.add_systems(Last, frame_mark);
 
-    if let Some((yaw, pitch)) = knobs.look_override() {
-        app.insert_resource(LookOverride { yaw, pitch });
+    if let Some(rotation) = knobs.look_override() {
+        app.insert_resource(LookOverride(rotation));
     }
     if let Some(position) = knobs.position_override() {
         app.insert_resource(PositionOverride(position));

@@ -27,6 +27,7 @@ use mcrs_minecraft_gui_session::StartOptions;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_mesh_format::DrawKind;
+use mcrs_minecraft_motion_state::Rotation;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_network::join::AccessToken;
 #[cfg(not(target_family = "wasm"))]
@@ -451,8 +452,9 @@ impl Knobs {
             .or_else(|| reject(name, spec, expected))
     }
 
-    pub fn look_override(&self) -> Option<(f32, f32)> {
+    pub fn look_override(&self) -> Option<Rotation> {
         self.pair("LOOK", ',', "expected <yaw>,<pitch> in degrees")
+            .map(|(yaw, pitch)| Rotation::new(yaw, pitch))
     }
 
     pub fn position_override(&self) -> Option<bevy::math::DVec3> {

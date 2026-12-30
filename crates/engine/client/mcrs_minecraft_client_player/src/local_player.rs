@@ -66,10 +66,7 @@ impl LastSentMovement {
 }
 
 #[derive(Resource, Clone, Copy)]
-pub struct LookOverride {
-    pub yaw: f32,
-    pub pitch: f32,
-}
+pub struct LookOverride(pub Rotation);
 
 #[derive(Resource, Clone, Copy)]
 pub struct PositionOverride(pub DVec3);

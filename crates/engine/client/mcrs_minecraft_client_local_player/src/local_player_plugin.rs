@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
 use mcrs_minecraft_entity_visual::ClientEntityTick;
-use mcrs_minecraft_motion_state::{Rotation, Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_motion_state::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
@@ -123,7 +123,7 @@ fn on_player_position(
                 commands.remove_resource::<PositionOverride>();
             }
             if let Some(look) = look {
-                transform.rotation = Rotation::new(look.yaw, look.pitch);
+                transform.rotation = look.0;
             }
         }
         previous.set_if_neq(PreviousPosition::new(transform.translation));
@@ -249,6 +249,7 @@ mod tests {
         AttributeInstances, AttributeSnapshot, ReceivedInstance,
     };
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+    use mcrs_minecraft_motion_state::Rotation;
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {
