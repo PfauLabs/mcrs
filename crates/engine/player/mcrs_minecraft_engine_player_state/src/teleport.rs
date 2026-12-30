@@ -115,9 +115,14 @@ impl Arrival {
     }
 
     pub fn at_world_spawn(transform: Transform) -> Self {
+        Self::absolute(transform).with_spawn_search()
+    }
+
+    #[must_use]
+    pub fn with_spawn_search(self) -> Self {
         Self {
             spot: ArrivalSpot::WorldSpawn,
-            ..Self::absolute(transform)
+            ..self
         }
     }
 

@@ -52,7 +52,7 @@ pub(crate) fn respawn_players(
             departures.order(DepartureRequest {
                 player,
                 to: dimension.key.clone(),
-                arrival: arrival.sent_to_world_spawn(request.transform),
+                arrival: arrival.with_spawn_search(),
             });
         }
         commands.entity(player).try_remove::<SentHealth>();
