@@ -41,17 +41,6 @@ pub fn is_aimable(entity_type: EntityType) -> bool {
         | EntityType::Interaction
         | EntityType::FallingBlock
         | EntityType::Tnt => true,
-        _ => is_block_attached(entity_type) || attribute_bases(entity_type).is_some(),
+        _ => attribute_bases(entity_type).is_some(),
     }
-}
-
-#[must_use]
-pub const fn is_block_attached(entity_type: EntityType) -> bool {
-    matches!(
-        entity_type,
-        EntityType::ItemFrame
-            | EntityType::GlowItemFrame
-            | EntityType::Painting
-            | EntityType::LeashKnot
-    )
 }

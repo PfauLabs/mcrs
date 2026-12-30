@@ -9,6 +9,6 @@ pub mod variant;
 pub mod villager;
 
 pub use ageable::is_ageable;
-pub use aimable::{is_aimable, is_block_attached};
+pub use aimable::is_aimable;
 pub use attribute_base_table::attribute_bases;
 pub use sprint_modifier::SPRINT_MODIFIER;

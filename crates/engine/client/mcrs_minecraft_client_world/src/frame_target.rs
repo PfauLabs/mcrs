@@ -6,7 +6,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity::{is_aimable, is_block_attached};
+use mcrs_minecraft_entity::is_aimable;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::entity_type_tag_keys;
 use mcrs_minecraft_entity_visual::{
@@ -91,8 +91,7 @@ impl AimTargets<'_, '_> {
                     .zip(redirectable)
                     .is_some_and(|(tags, tag)| tags.contains(tag, kind.into()));
                 let form = EntityForm::from(form);
-                if is_block_attached(kind)
-                    || form.kind_data == Some(KindData::Marker(true))
+                if form.kind_data == Some(KindData::Marker(true))
                     || !(is_aimable(kind) || is_redirectable)
                 {
                     return None;
