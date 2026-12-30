@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use bevy_ecs::resource::Resource;
 use bevy_tasks::IoTaskPool;
@@ -33,8 +33,8 @@ impl Default for StartListWriter {
 impl StartListWriter {
     pub(crate) fn update(
         &mut self,
-        world: PathBuf,
-        key: ResourceKeyBuf<Dimension>,
+        world: &Path,
+        key: &ResourceKeyBuf<Dimension>,
         change: StartListChange,
     ) -> StartListUpdate {
         if let Some(waiting) = self.waiting.take() {
@@ -44,8 +44,8 @@ impl StartListWriter {
         StartListUpdate {
             writer: self.asked.clone(),
             asked: AskedChange {
-                world,
-                key,
+                world: world.to_owned(),
+                key: key.clone(),
                 change,
                 answer,
             },

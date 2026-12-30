@@ -1,13 +1,18 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use bevy_app::{App, First};
 use bevy_ecs::prelude::*;
 use bevy_state::prelude::NextState;
+use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
+use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
 use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave, WorldSource};
 use mcrs_minecraft_engine_dimensions::{
     DimensionAction, DimensionAnswer, DimensionOutcome, DimensionStorage, DimensionTemplate,
@@ -15,10 +20,16 @@ use mcrs_minecraft_engine_dimensions::{
 };
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_server::{close_dimensions, open_dimensions, take_dim_outputs};
+use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_world::WorldPlacement;
+use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+use mcrs_minecraft_region_disk::RegionDisk;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, rl};
 use mcrs_minecraft_save::SaveLock;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_voxel::{BlockStateId, ColumnPos};
 
 use crate::dimension::dimension_list::scratch_world;
 use crate::host_app;
@@ -385,12 +396,6 @@ fn the_calls_for_named_folders_share_their_locks_and_the_earlier_call_wins() {
             [None, Some(FIRST)],
             &[SECOND],
         ),
-        (
-            "an earlier writer that waits for a close",
-            [(FIRST, writes, "plot"), (SECOND, writes, "plot")],
-            [Some(FIRST), None],
-            &[FIRST],
-        ),
     ];
     for (name, calls, closes, open) in rows {
         let save = save_with_folders();
@@ -398,9 +403,6 @@ fn the_calls_for_named_folders_share_their_locks_and_the_earlier_call_wins() {
         keep_answers(&mut app);
         for ((key, storage, folder), closed) in calls.into_iter().zip(closes) {
             if let Some(closed) = closed {
-                if closed == key {
-                    ask_open(&mut app, key);
-                }
                 tick_until_answered(&mut app);
                 host_app::order_dimension(&mut app, closed, DimensionAction::Close);
             }
@@ -431,6 +433,101 @@ fn the_calls_for_named_folders_share_their_locks_and_the_earlier_call_wins() {
         drop(app);
         std::fs::remove_dir_all(save).unwrap();
     }
+}
+
+fn plot_template(save: &Path) -> DimensionTemplate {
+    DimensionTemplate {
+        storage: DimensionStorage::Folder(save.join("plot")),
+        ..flat_template(dimension_type_keys::THE_NETHER)
+    }
+}
+
+#[test]
+fn a_call_that_waits_behind_its_own_key_leaves_the_folders_to_later_calls() {
+    const BLOCKED: &str = "test:blocked";
+    let save = save_with_folders();
+    let mut app = running_server();
+    keep_answers(&mut app);
+    ask_open(&mut app, BLOCKED);
+    tick_until_answered(&mut app);
+    let label = host_app::label_of(&app, BLOCKED);
+    let visitor = app
+        .world_mut()
+        .spawn(SessionPlacement::new(Place::InDim(label)))
+        .id();
+
+    host_app::order_dimension(&mut app, BLOCKED, DimensionAction::Evict);
+    host_app::order_dimension(&mut app, BLOCKED, DimensionAction::Open);
+    let create = DimensionAction::Create(Box::new(plot_template(&save)));
+    host_app::order_dimension(&mut app, "test:plot", create);
+    tick_until_open(&mut app, "test:plot");
+    assert!(
+        !host_app::orders_are_answered(&mut app),
+        "the visitor holds the calls of its dimension"
+    );
+
+    app.world_mut().despawn(visitor);
+    tick_until_answered(&mut app);
+    drop(app);
+    std::fs::remove_dir_all(save).unwrap();
+}
+
+#[test]
+fn an_opening_waits_for_the_columns_that_the_earlier_close_of_its_folder_writes() {
+    const FIRST: &str = "test:first";
+    const SECOND: &str = "test:second";
+    let save = save_with_folders();
+    let layout = ColumnLayout::new(0, 1).unwrap();
+    let mut app = running_server();
+    keep_answers(&mut app);
+    let create = || DimensionAction::Create(Box::new(plot_template(&save)));
+    host_app::order_dimension(&mut app, FIRST, create());
+    tick_until_answered(&mut app);
+
+    let label = host_app::label_of(&app, FIRST);
+    let mut written = StoredColumn::new(ChunkStatus::Full, 0, ColumnHeightmapSet::new(layout));
+    written.inhabited_time = 7;
+    written.sections = vec![StoredSection::new(
+        ChunkBlocks::new(VoxelPalette::homogeneous(BlockStateId::AIR)),
+        VoxelPalette::homogeneous(0),
+        None,
+        None,
+    )];
+    let columns = || (0..32).flat_map(|x| (0..32).map(move |z| ColumnPos::new(x, z)));
+    let mut cells = app.world_mut().resource_mut::<DimCells>();
+    for column in columns() {
+        cells.put_generated(
+            label,
+            GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Generated(Box::new(written.clone())),
+            },
+        );
+    }
+    host_app::order_dimension(&mut app, FIRST, DimensionAction::Close);
+    host_app::order_dimension(&mut app, SECOND, create());
+    tick_until_open(&mut app, SECOND);
+
+    assert!(
+        app.world().resource::<DimCells>().save_complete(),
+        "the opening passed the flush of the close"
+    );
+    let mut disk = RegionDisk::new(
+        save.join("plot/region"),
+        layout,
+        app.world().resource::<Blocks>().clone(),
+        (**app.world().resource::<CurrentRegistries>()).clone(),
+    );
+    for column in columns() {
+        let read = disk.read_column(column).unwrap().chunk();
+        assert_eq!(
+            read.map(|read| read.chunk.inhabited_time),
+            Some(7),
+            "{column:?}"
+        );
+    }
+    drop(app);
+    std::fs::remove_dir_all(save).unwrap();
 }
 
 #[test]

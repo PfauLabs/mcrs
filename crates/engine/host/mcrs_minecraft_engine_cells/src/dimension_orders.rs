@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 use std::mem;
-use std::path::Path;
 use std::time::Instant;
 
 use crate::start_list::StartListWriter;
@@ -11,7 +10,6 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::system::{Commands, IntoSystem, Query, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
-use bevy_platform::cell::SyncCell;
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{IoTaskPool, Task};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -39,10 +37,10 @@ use crate::dim_opening::{
     dimension_pool, write_first_files,
 };
 use crate::dimension_door::{ClosedDoor, DimensionDoors};
-use crate::folder_claims::{Claimed, FolderClaims, TakenLock};
+use crate::folder_claims::{Claimed, FolderAccess, FolderClaims, TakenLock};
 use crate::resolve_dimension::{
-    AskedDimension, DimensionSources, OpeningAsk, ResolvedDimension, WorldAccess, WorldFolder,
-    WorldValues, check_storage, dimension_folder,
+    AskedDimension, DimensionSources, OpeningAsk, ResolvedDimension, WorldFolder, WorldValues,
+    check_storage, dimension_folder,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -60,21 +58,6 @@ enum Caller {
 struct CalledOrder {
     caller: Caller,
     order: DimensionOrder,
-}
-
-impl CalledOrder {
-    fn can_name_folder(&self) -> bool {
-        match &self.order.action {
-            DimensionAction::Open => true,
-            DimensionAction::Create(template) | DimensionAction::OpenOrCreate(template) => {
-                matches!(
-                    template.storage,
-                    DimensionStorage::Folder(_) | DimensionStorage::ReadOnly(_)
-                )
-            }
-            _ => false,
-        }
-    }
 }
 
 struct Order {
@@ -100,13 +83,21 @@ enum OrderStep {
         Box<ResolvedDimension>,
         Task<Result<Vec<TakenLock>, SaveError>>,
     ),
+    AwaitingFlush(Box<ResolvedDimension>),
     Opening(DimensionOutcome, Opening),
     Saving(Entity),
     Evicting(Entity),
     Closing(Entity),
-    CheckingDeletion(Task<Result<DimensionDeletion, DeletionError>>),
-    Unlisting(DimensionDeletion, Task<Result<(), SaveError>>),
-    ClosingDeleted(DimensionDeletion),
+    CheckingDeletion(
+        Option<Entity>,
+        Task<Result<DimensionDeletion, DeletionError>>,
+    ),
+    Unlisting(
+        Option<Entity>,
+        DimensionDeletion,
+        Task<Result<(), SaveError>>,
+    ),
+    ClosingDeleted(Entity, DimensionDeletion),
     Answered(Result<DimensionOutcome, DimensionError>),
 }
 
@@ -289,23 +280,6 @@ pub(crate) struct HostOrders<'w, 's> {
     start_list: ResMut<'w, StartListWriter>,
 }
 
-impl HostOrders<'_, '_> {
-    fn change_start_list(
-        &mut self,
-        world: &Path,
-        key: &ResourceKeyBuf<Dimension>,
-        change: StartListChange,
-    ) -> OrderStep {
-        let update = self
-            .start_list
-            .update(world.to_owned(), key.clone(), change);
-        OrderStep::Reading(IoTaskPool::get().spawn(async move {
-            update.write().await?;
-            Ok(DimensionOutcome::Done)
-        }))
-    }
-}
-
 pub(crate) fn start_orders(
     dimensions: DimensionHost,
     mut orders: ResMut<Orders>,
@@ -318,11 +292,18 @@ pub(crate) fn start_orders(
         order,
     }));
     orders.can_start = false;
-    let mut earlier = BTreeSet::new();
+    let closing = dimensions.closing.0.iter();
+    let closing: Vec<_> = closing
+        .filter_map(|&label| host.cells.key(label))
+        .chain(host.cells.closing_keys())
+        .cloned()
+        .collect();
+    let mut blocked: BTreeSet<_> = closing.iter().collect();
     for Order { called, step } in &mut orders.list {
+        let called = &*called;
         let key = &called.order.key;
         if matches!(step, OrderStep::Waiting)
-            && !earlier.contains(key)
+            && !blocked.contains(key)
             && dimensions.can_start(called, &deleted)
         {
             *step = dimensions
@@ -330,7 +311,7 @@ pub(crate) fn start_orders(
                 .unwrap_or_else(|error| OrderStep::Answered(Err(error)));
         }
         if !matches!(step, OrderStep::Answered(_)) {
-            earlier.insert(key.clone());
+            blocked.insert(key);
         }
     }
     for (called, result) in take_answered(&mut orders.list) {
@@ -342,7 +323,7 @@ pub(crate) fn start_orders(
 pub(crate) fn advance_orders(
     mut orders: ResMut<Orders>,
     mut opening: OpeningOrders,
-    closing: ClosingOrders,
+    doors: DimensionDoors,
     mut cells: ResMut<DimCells>,
     mut commands: Commands,
 ) {
@@ -352,6 +333,8 @@ pub(crate) fn advance_orders(
         can_start,
         logged_differences,
     } = &mut *orders;
+    *can_start |= !ended.is_empty();
+    let occupied = doors.occupied();
     let mut folders = FolderTurn::Free;
     for Order { called, step } in list.iter_mut() {
         let key = &called.order.key;
@@ -373,18 +356,19 @@ pub(crate) fn advance_orders(
                 None => OrderStep::Locking(resolved, task),
                 Some(Ok(taken)) => {
                     opening.claims.hold(taken);
-                    opening.open(key, *resolved)
+                    opening.open(key, resolved)
                 }
                 Some(Err(error)) => {
                     opening.claims.release_failed(key);
                     OrderStep::Answered(Err(error.into()))
                 }
             },
+            OrderStep::AwaitingFlush(resolved) => opening.open(key, resolved),
             OrderStep::Saving(label) => match cells.saved(label) {
                 None => OrderStep::Saving(label),
                 Some(written) => OrderStep::written(written),
             },
-            OrderStep::Evicting(label) if closing.doors.is_empty(label) => {
+            OrderStep::Evicting(label) if !occupied.contains(&label) => {
                 OrderStep::Answered(Ok(DimensionOutcome::Done))
             }
             step @ OrderStep::Evicting(_) => step,
@@ -392,35 +376,48 @@ pub(crate) fn advance_orders(
                 None => OrderStep::Closing(label),
                 Some(end) => OrderStep::written(end.written),
             },
-            OrderStep::CheckingDeletion(mut task) => match check_ready(&mut task) {
-                None => OrderStep::CheckingDeletion(task),
+            OrderStep::CheckingDeletion(open, mut task) => match check_ready(&mut task) {
+                None => OrderStep::CheckingDeletion(open, task),
                 Some(Err(error)) => OrderStep::Answered(Err(error.into())),
                 Some(Ok(deletion)) => {
-                    closing.unlist(key, deletion, &mut opening.start_list, commands.reborrow())
-                }
-            },
-            OrderStep::Unlisting(deletion, mut task) => match check_ready(&mut task) {
-                None => OrderStep::Unlisting(deletion, task),
-                Some(Ok(())) => {
-                    if let Some(open) = closing.open.find(key) {
-                        commands.entity(open.label).try_remove::<DimSubAppHandle>();
+                    if let Some(damage) = deletion.damage() {
+                        warn!(dimension = %key, error = %damage, "a damaged dimension is deleted");
                     }
-                    OrderStep::ClosingDeleted(deletion)
-                }
-                Some(Err(error)) => {
-                    closing.open_door(key, commands.reborrow());
-                    OrderStep::Answered(Err(error.into()))
+                    if let Err(error) = open.map_or(Ok(()), |label| doors.check_close(label)) {
+                        OrderStep::Answered(Err(error))
+                    } else {
+                        if let Some(label) = open {
+                            doors.close(label, commands.reborrow());
+                        }
+                        let remove = StartListChange::Remove;
+                        let update = opening.start_list.update(deletion.world(), key, remove);
+                        let task = IoTaskPool::get().spawn(update.write());
+                        OrderStep::Unlisting(open, deletion, task)
+                    }
                 }
             },
-            step @ OrderStep::ClosingDeleted(_) if cells.holds_writes_of(key) => step,
-            OrderStep::ClosingDeleted(deletion) => run_deletion(deletion),
+            OrderStep::Unlisting(open, deletion, mut task) => {
+                match (check_ready(&mut task), open) {
+                    (None, _) => OrderStep::Unlisting(open, deletion, task),
+                    (Some(Ok(())), None) => run_deletion(deletion),
+                    (Some(Ok(())), Some(label)) => {
+                        commands.entity(label).try_remove::<DimSubAppHandle>();
+                        OrderStep::ClosingDeleted(label, deletion)
+                    }
+                    (Some(Err(error)), _) => {
+                        if let Some(label) = open
+                            && doors.state(label) == Some(ClosedDoor::Closing)
+                        {
+                            commands.entity(label).try_remove::<ClosedDoor>();
+                        }
+                        OrderStep::Answered(Err(error.into()))
+                    }
+                }
+            }
+            step @ OrderStep::ClosingDeleted(label, _) if cells.holds_writes(label) => step,
+            OrderStep::ClosingDeleted(_, deletion) => run_deletion(deletion),
         };
-        if called.can_name_folder()
-            && matches!(
-                step,
-                OrderStep::Waiting | OrderStep::Resolving(_) | OrderStep::Claiming(_)
-            )
-        {
+        if matches!(step, OrderStep::Resolving(_) | OrderStep::Claiming(_)) {
             folders = FolderTurn::EarlierCall;
         }
     }
@@ -444,46 +441,6 @@ fn run_deletion(deletion: DimensionDeletion) -> OrderStep {
 }
 
 #[derive(SystemParam)]
-pub(crate) struct ClosingOrders<'w, 's> {
-    open: Res<'w, RunningDimensions>,
-    doors: DimensionDoors<'w, 's>,
-}
-
-impl ClosingOrders<'_, '_> {
-    fn unlist(
-        &self,
-        key: &ResourceKeyBuf<Dimension>,
-        deletion: DimensionDeletion,
-        start_list: &mut StartListWriter,
-        mut commands: Commands,
-    ) -> OrderStep {
-        if let Some(damage) = deletion.damage() {
-            warn!(dimension = %key, error = %damage, "a damaged dimension is deleted");
-        }
-        if let Some(open) = self.open.find(key) {
-            if let Err(error) = self.doors.check_close(open.label) {
-                return OrderStep::Answered(Err(error));
-            }
-            self.doors.close(open.label, commands.reborrow());
-        }
-        let update = start_list.update(
-            deletion.world().to_owned(),
-            key.clone(),
-            StartListChange::Remove,
-        );
-        OrderStep::Unlisting(deletion, IoTaskPool::get().spawn(update.write()))
-    }
-
-    fn open_door(&self, key: &ResourceKeyBuf<Dimension>, mut commands: Commands) {
-        if let Some(open) = self.open.find(key)
-            && self.doors.state(open.label) == Some(ClosedDoor::Closing)
-        {
-            commands.entity(open.label).try_remove::<ClosedDoor>();
-        }
-    }
-}
-
-#[derive(SystemParam)]
 pub(crate) struct OpeningOrders<'w> {
     claims: ResMut<'w, FolderClaims>,
     save: Option<Res<'w, WorldSave>>,
@@ -498,13 +455,13 @@ impl OpeningOrders<'_> {
         turn: FolderTurn,
     ) -> OrderStep {
         let Some(folder) = &resolved.folder else {
-            return self.open(key, *resolved);
+            return self.open(key, resolved);
         };
         if turn == FolderTurn::EarlierCall {
             return OrderStep::Claiming(resolved);
         }
         match self.claims.claim(key, folder) {
-            Ok(Claimed::Locked) => self.open(key, *resolved),
+            Ok(Claimed::Locked) => self.open(key, resolved),
             Ok(Claimed::ToLock(folders)) => OrderStep::Locking(
                 resolved,
                 IoTaskPool::get().spawn(async move { folders.lock() }),
@@ -514,7 +471,16 @@ impl OpeningOrders<'_> {
         }
     }
 
-    fn open(&mut self, key: &ResourceKeyBuf<Dimension>, resolved: ResolvedDimension) -> OrderStep {
+    fn open(
+        &mut self,
+        key: &ResourceKeyBuf<Dimension>,
+        resolved: Box<ResolvedDimension>,
+    ) -> OrderStep {
+        if let Some(folder) = &resolved.folder
+            && self.claims.waits_for_close(folder)
+        {
+            return OrderStep::AwaitingFlush(resolved);
+        }
         let ResolvedDimension {
             recipe,
             storage,
@@ -523,12 +489,12 @@ impl OpeningOrders<'_> {
             start_change,
             outcome,
             ..
-        } = resolved;
+        } = *resolved;
         let start_list = self
             .save
             .as_ref()
             .zip(start_change)
-            .map(|(save, change)| self.start_list.update(save.0.clone(), key.clone(), change));
+            .map(|(save, change)| self.start_list.update(&save.0, key, change));
         let request = DimSpawnRequest {
             dimension: key.clone(),
             recipe,
@@ -612,30 +578,32 @@ pub(crate) fn empty_deleted_folder(
 
 pub fn open_dimensions(app: &mut App) -> Result<(), StartError> {
     let host = app.world_mut();
-    let Some(mut orders) = host.get_resource_mut::<Orders>() else {
-        return Ok(());
-    };
-    let mut list = mem::take(&mut orders.list);
     let saves_last = host
         .get_resource::<DimCells>()
         .is_some_and(DimCells::saves_last);
-    if !saves_last {
-        advance_openings(host, &mut list);
-    }
-    host.get_resource_or_init::<Orders>().list = list;
-    let started = StartFailures::check(host).and_then(|()| finish_first_start(host));
-    if saves_last || started.is_err() {
-        host.remove_resource::<FirstStart>();
-        host.get_resource_or_init::<Orders>().cancel_openings();
+    let started = if saves_last {
+        Ok(())
+    } else {
+        advance_openings(host);
+        StartFailures::check(host).and_then(|()| finish_first_start(host))
+    };
+    if (saves_last || started.is_err())
+        && let Some(mut orders) = host.get_resource_mut::<Orders>()
+    {
+        orders.cancel_openings();
     }
     started
 }
 
-fn advance_openings(host: &mut World, list: &mut Vec<Order>) {
+fn advance_openings(host: &mut World) {
+    let Some(mut orders) = host.get_resource_mut::<Orders>() else {
+        return;
+    };
+    let mut list = mem::take(&mut orders.list);
     let began = Instant::now();
     let bounded = dimension_pool(host).is_some();
     let mut acted = false;
-    for Order { called, step } in list.iter_mut() {
+    for Order { called, step } in &mut list {
         if acted && bounded && began.elapsed() >= OPENING_BUDGET {
             break;
         }
@@ -651,7 +619,11 @@ fn advance_openings(host: &mut World, list: &mut Vec<Order>) {
             OpeningProgress::Ended(landed) => end_opening(host, &called.order.key, outcome, landed),
         };
     }
-    answer_openings(host, list);
+    for (called, result) in take_answered(&mut list) {
+        host.get_resource_or_init::<Orders>().retry();
+        answer(host, called, result);
+    }
+    host.get_resource_or_init::<Orders>().list = list;
 }
 
 fn end_opening(
@@ -669,43 +641,22 @@ fn end_opening(
     OrderStep::Answered(landed.map(|_| outcome))
 }
 
-fn answer_openings(host: &mut World, list: &mut Vec<Order>) {
-    for (called, result) in take_answered(list) {
-        host.get_resource_or_init::<Orders>().retry();
-        answer(host, called, result);
-    }
-}
-
 fn finish_first_start(host: &mut World) -> Result<(), StartError> {
-    if !host.contains_resource::<FirstStart>()
-        || !start_orders_passed(
-            host.get_resource::<DeletedFolder>(),
-            host.get_resource::<Orders>(),
-            |step| !matches!(step, OrderStep::Opening(_, Opening::Built(..))),
-        )
-    {
+    let Some(FirstStart(files)) = host.get_resource::<FirstStart>() else {
+        return Ok(());
+    };
+    if !start_orders_passed(
+        host.get_resource::<DeletedFolder>(),
+        host.get_resource::<Orders>(),
+        |step| !matches!(step, OrderStep::Opening(_, Opening::Built(..))),
+    ) {
         return Ok(());
     }
-    let mut list = mem::take(&mut host.get_resource_or_init::<Orders>().list);
-    for Order { called, step } in &mut list {
-        *step = match mem::replace(step, OrderStep::Waiting) {
-            OrderStep::Opening(outcome, Opening::Built(landing, sub_app)) => {
-                let landed = landing.land(host, SyncCell::to_inner(*sub_app));
-                end_opening(host, &called.order.key, outcome, Ok(landed))
-            }
-            step => step,
-        };
-    }
-    answer_openings(host, &mut list);
-    host.get_resource_or_init::<Orders>().list = list;
-    StartFailures::check(host)?;
-    match host.remove_resource::<FirstStart>() {
-        Some(FirstStart(files)) => {
-            host.get_resource_or_init::<Orders>().retry();
-            write_first_files(host, files)
-        }
-        None => Ok(()),
-    }
+    write_first_files(host, files.clone())?;
+    host.remove_resource::<FirstStart>();
+    host.get_resource_or_init::<Orders>().retry();
+    advance_openings(host);
+    Ok(())
 }
 
 fn start_orders_passed(
@@ -731,16 +682,11 @@ fn no_start_order_is_left(
 
 impl DimensionHost<'_, '_> {
     fn can_start(&self, called: &CalledOrder, deleted: &DeletedFolder) -> bool {
-        let order = &called.order;
-        let closes = self
-            .running
-            .find(&order.key)
-            .is_some_and(|open| self.closing.0.contains(&open.label));
-        let fills_deleted_folder = matches!(order.action, DimensionAction::Delete)
+        let fills_deleted_folder = matches!(called.order.action, DimensionAction::Delete)
             && matches!(deleted, DeletedFolder::Waiting | DeletedFolder::Emptying(_));
         let before_first_start =
             self.first_start.is_some() && !matches!(called.caller, Caller::Start(_));
-        !closes && !fills_deleted_folder && !before_first_start
+        !fills_deleted_folder && !before_first_start
     }
 
     fn carry_out(
@@ -867,7 +813,12 @@ impl DimensionHost<'_, '_> {
         Ok(match &self.save {
             None => OrderStep::Answered(Ok(DimensionOutcome::Done)),
             Some(save) => {
-                orders.change_start_list(&save.0, key, StartListChange::Autosave(autosave))
+                let change = StartListChange::Autosave(autosave);
+                let update = orders.start_list.update(&save.0, key, change);
+                OrderStep::Reading(IoTaskPool::get().spawn(async move {
+                    update.write().await?;
+                    Ok(DimensionOutcome::Done)
+                }))
             }
         })
     }
@@ -881,7 +832,7 @@ impl DimensionHost<'_, '_> {
     ) -> Result<OrderStep, DimensionError> {
         let settings = open.and_then(|label| self.settings.get(label).ok());
         if open_at_start == OpenAtStart::Yes
-            && settings.is_some_and(|(storage, _)| !WorldAccess::Write.writes(storage))
+            && settings.is_some_and(|(storage, _)| !FolderAccess::Write.writes(storage))
         {
             return Err(DimensionError::NoFileToOpenAtStart);
         }
@@ -894,9 +845,7 @@ impl DimensionHost<'_, '_> {
             }
             (OpenAtStart::Yes, None) => StartListChange::PutIfAbsent,
         };
-        let update = orders
-            .start_list
-            .update(save.0.clone(), key.clone(), change);
+        let update = orders.start_list.update(&save.0, key, change);
         Ok(OrderStep::Reading(IoTaskPool::get().spawn(async move {
             sources.check_open_at_start(open_at_start)?;
             update.write().await?;
@@ -934,14 +883,15 @@ impl DimensionHost<'_, '_> {
             .collect();
         let registries = (**registries).clone();
         Ok(OrderStep::CheckingDeletion(
+            open,
             IoTaskPool::get().spawn(async move {
                 DimensionDeletion::check(world, folder, &dimension, &listed, &registries)
             }),
         ))
     }
 
-    fn access(&self) -> WorldAccess {
-        WorldAccess::of(self.save.as_deref())
+    fn access(&self) -> FolderAccess {
+        FolderAccess::of(self.save.as_deref())
     }
 
     fn world_values(&self) -> WorldValues {
@@ -981,7 +931,7 @@ impl DimensionHost<'_, '_> {
     fn asked(&self, template: &DimensionTemplate) -> Result<AskedDimension, DimensionError> {
         let recipe = self.recipe_of(template)?;
         if template.open_at_start == OpenAtStart::Yes {
-            if !WorldAccess::Write.writes(&template.storage) {
+            if !FolderAccess::Write.writes(&template.storage) {
                 return Err(DimensionError::NoFileToOpenAtStart);
             }
             if self.save.is_none() {

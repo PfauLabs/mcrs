@@ -1,5 +1,4 @@
 use std::mem;
-use std::path::PathBuf;
 use std::pin::pin;
 use std::time::Duration;
 
@@ -32,15 +31,15 @@ use tracing::error;
 use crate::dim::DimSubAppHandle;
 use crate::dim_cells::{Dim, DimCells};
 use crate::sub_app_builder::{
-    CollectedDimension, DimSpawnError, DimSpawnRequest, DimensionFacts, FirstWrites,
-    build_dimension, collect_dimension, world_placement,
+    CollectedDimension, DimSpawnRequest, DimensionFacts, FirstWrites, build_dimension,
+    collect_dimension, world_placement,
 };
 
 pub(crate) const OPENING_BUDGET: Duration = Duration::from_millis(2);
 
 pub(crate) enum Opening {
     Asked(Box<AskedOpening>),
-    Building(Box<Landing>, Task<Result<SubApp, DimSpawnError>>),
+    Building(Box<Landing>, Task<Result<SubApp, DimensionError>>),
     Built(Box<Landing>, Box<SyncCell<SubApp>>),
 }
 
@@ -56,7 +55,6 @@ pub(crate) struct AskedOpening {
 
 pub(crate) struct Landing {
     facts: DimensionFacts,
-    columns: Option<PathBuf>,
     disk: Backing<RegionDisk>,
     unsent_from: Tick,
 }
@@ -117,20 +115,24 @@ impl Opening {
         match self {
             Self::Asked(asked) => {
                 *acted = true;
-                Self::start(host, *asked)
+                Self::start(host, *asked, acted)
             }
             Self::Building(landing, mut build) => match check_ready(&mut build) {
                 None => OpeningProgress::Opening(Self::Building(landing, build)),
                 Some(built) => {
                     *acted = true;
-                    Self::receive(host, landing, built)
+                    Self::receive(host, landing, built, acted)
                 }
             },
+            Self::Built(landing, sub_app) if !host.contains_resource::<FirstStart>() => {
+                *acted = true;
+                OpeningProgress::Ended(Ok(landing.land(host, SyncCell::to_inner(*sub_app))))
+            }
             Self::Built(..) => OpeningProgress::Opening(self),
         }
     }
 
-    fn start(host: &mut World, asked: AskedOpening) -> OpeningProgress {
+    fn start(host: &mut World, asked: AskedOpening, acted: &mut bool) -> OpeningProgress {
         let AskedOpening {
             request,
             first_writes,
@@ -139,18 +141,12 @@ impl Opening {
             .get_resource::<DimCells>()
             .map_or_else(Tick::default, DimCells::next_tick);
         let collected = collect_dimension(host, &request, first_writes);
-        let CollectedDimension {
-            facts,
-            columns,
-            disk,
-            parts,
-        } = match collected {
+        let CollectedDimension { facts, disk, parts } = match collected {
             Ok(collected) => collected,
-            Err(error) => return OpeningProgress::Ended(Err(error.into())),
+            Err(error) => return OpeningProgress::Ended(Err(error)),
         };
         let landing = Box::new(Landing {
             facts,
-            columns,
             disk,
             unsent_from,
         });
@@ -159,21 +155,21 @@ impl Opening {
                 landing,
                 pool.spawn(build_dimension(parts)),
             )),
-            None => Self::receive(host, landing, wait_for(build_dimension(parts))),
+            None => Self::receive(host, landing, wait_for(build_dimension(parts)), acted),
         }
     }
 
     fn receive(
         host: &mut World,
         landing: Box<Landing>,
-        built: Result<SubApp, DimSpawnError>,
+        built: Result<SubApp, DimensionError>,
+        acted: &mut bool,
     ) -> OpeningProgress {
         match built {
-            Ok(sub_app) if host.contains_resource::<FirstStart>() => {
-                OpeningProgress::Opening(Self::Built(landing, Box::new(SyncCell::new(sub_app))))
+            Ok(sub_app) => {
+                Self::Built(landing, Box::new(SyncCell::new(sub_app))).advance(host, acted)
             }
-            Ok(sub_app) => OpeningProgress::Ended(Ok(landing.land(host, sub_app))),
-            Err(error) => OpeningProgress::Ended(Err(error.into())),
+            Err(error) => OpeningProgress::Ended(Err(error)),
         }
     }
 }
@@ -209,7 +205,6 @@ impl Landing {
     pub(crate) fn land(self, host: &mut World, mut sub_app: SubApp) -> Entity {
         let Self {
             facts,
-            columns,
             disk,
             unsent_from,
         } = self;
@@ -236,8 +231,7 @@ impl Landing {
             let hosts = StageHosts::of(host);
             let dim = Dim::new(
                 facts.dimension,
-                columns,
-                SharedStore::held(disk, hosts.stores),
+                SharedStore::new(disk, hosts.stores),
                 unsent_from,
                 facts.layout,
             );

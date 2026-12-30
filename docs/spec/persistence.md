@@ -1795,12 +1795,10 @@ dimension with the same dimension key again. A close has these steps:
 3. The host sends a flush request to the data layer of the dimension. The host does not wait for
    the answer, and the other dimensions continue their ticks.
 
-A dimension that opens gets a new data layer. The new data layer waits until the flush of each
+A dimension that opens gets a new data layer. The dimension opens only after the flush of each
 earlier closed data layer of its folder is complete. The folder is the directory of its region
-files. A close of another folder does not delay it. Thus a dimension that opens again on the same
-folder answers no read request before that flush is complete. Each read then gets the changes of
-the save-all of step 1. The wait holds only the requests to the new data layer. No tick waits for
-it.
+files. A close of another folder does not delay it. Thus each read of the new dimension gets the
+changes of the save-all of step 1. No tick waits for the flush.
 
 The shutdown also waits for the flush of each closed dimension (SAVE-SHUTDOWN-001, step 3). A
 closed data layer gets no other request. Thus a column whose record write fails gets no new attempt

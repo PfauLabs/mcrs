@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::future;
 
 use mcrs_engine_link::{Link, StageHost};
 
@@ -11,7 +10,6 @@ use crate::store_stage::{StageOutput, StoreStage};
 pub struct SharedStore<D: DiskStore> {
     link: Link<StoreStage<D>>,
     ready: VecDeque<StoreOutput<D::Key, D::Chunk>>,
-    held: Option<Vec<StoreInput<D::Key, D::Chunk>>>,
     requested: FlushTicket,
     ended: FlushTicket,
     written: FlushTicket,
@@ -31,23 +29,9 @@ impl<D: DiskStore> SharedStore<D> {
         Self {
             link: Link::new(StoreStage::new(backing), host),
             ready: VecDeque::new(),
-            held: None,
             requested: FlushTicket::default(),
             ended: FlushTicket::default(),
             written: FlushTicket::default(),
-        }
-    }
-
-    pub fn held<'a>(backing: Backing<D>, host: impl Into<StageHost<'a>>) -> Self {
-        Self {
-            held: Some(Vec::new()),
-            ..Self::new(backing, host)
-        }
-    }
-
-    pub fn release(&mut self) {
-        for input in self.held.take().into_iter().flatten() {
-            self.link.send(input);
         }
     }
 
@@ -55,10 +39,7 @@ impl<D: DiskStore> SharedStore<D> {
         if matches!(input, StoreInput::Flush) {
             self.requested = self.requested.next();
         }
-        match &mut self.held {
-            Some(held) => held.push(input),
-            None => self.link.send(input),
-        }
+        self.link.send(input);
     }
 
     pub fn answers(&mut self) -> impl Iterator<Item = StoreOutput<D::Key, D::Chunk>> + '_ {
@@ -92,9 +73,6 @@ impl<D: DiskStore> SharedStore<D> {
     pub async fn flushed(&mut self, flush: FlushTicket) -> bool {
         self.collect();
         if self.ended < flush {
-            if self.held.is_some() {
-                future::pending::<()>().await;
-            }
             self.link.answered().await;
             self.collect();
         }
@@ -108,10 +86,8 @@ mod tests {
     use crate::disk_store::{BatchRecord, DecodeEnd, DiskRead, EncodeEnd, Encoding, Reading};
     use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
     use bevy_tasks::block_on;
-    use bevy_tasks::futures::check_ready;
     use mcrs_engine_link::Placement;
     use std::convert::Infallible;
-    use std::pin::pin;
 
     struct Broken {
         failures: usize,
@@ -224,7 +200,7 @@ mod tests {
     fn each_flush_has_its_own_end_and_a_later_good_one_covers_a_failed_one() {
         for placement in [Placement::Inline, Placement::Thread] {
             let mut store: SharedStore<Broken> =
-                SharedStore::held(Backing::ReadWrite(Broken { failures: 1 }), placement);
+                SharedStore::new(Backing::ReadWrite(Broken { failures: 1 }), placement);
             store.send(StoreInput::Put {
                 key: 1,
                 chunk: VersionedChunk {
@@ -233,12 +209,6 @@ mod tests {
                 },
             });
             let failed = store.request_flush();
-            assert_eq!(
-                check_ready(&mut pin!(store.flushed(failed))),
-                None,
-                "{placement:?}: a flush ended before its input reached the disk"
-            );
-            store.release();
             assert!(!block_on(store.flushed(failed)), "{placement:?}");
 
             let good = store.request_flush();

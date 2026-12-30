@@ -7,6 +7,7 @@ use bevy_ecs::resource::Resource;
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{IoTaskPool, Task};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_dimensions::{DimensionError, DimensionStorage};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{SaveError, SaveLock};
@@ -21,6 +22,21 @@ pub(crate) enum FolderAccess {
 }
 
 impl FolderAccess {
+    pub(crate) fn of(save: Option<&WorldSave>) -> Self {
+        match save {
+            Some(_) => Self::Write,
+            None => Self::Read,
+        }
+    }
+
+    pub(crate) fn writes(self, storage: &DimensionStorage) -> bool {
+        match storage {
+            DimensionStorage::World => self == Self::Write,
+            DimensionStorage::Folder(_) => true,
+            DimensionStorage::ReadOnly(_) | DimensionStorage::Memory => false,
+        }
+    }
+
     fn lock(self, folder: &Path) -> Result<Option<SaveLock>, SaveError> {
         match self {
             Self::Write => SaveLock::take(folder).map(Some),
@@ -249,6 +265,12 @@ impl FolderClaims {
             access: folder.access,
             directories,
         }))
+    }
+
+    pub(crate) fn waits_for_close(&self, folder: &NamedFolder) -> bool {
+        self.claims.iter().any(|claim| {
+            matches!(claim.state, ClaimState::Closing(_)) && claim.folder.folder == folder.folder
+        })
     }
 
     pub(crate) fn hold(&mut self, taken: Vec<TakenLock>) {

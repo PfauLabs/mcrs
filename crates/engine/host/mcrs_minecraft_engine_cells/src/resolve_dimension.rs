@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use bevy_tasks::IoTaskPool;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_dimensions::{
     DimensionError, DimensionOutcome, DimensionStorage, GeneratorTypes, ListedRecipe, OpenAtStart,
     RecipeField, RecipeSource,
@@ -21,29 +20,6 @@ use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
 use crate::folder_claims::{AbsentFolder, FolderAccess, NamedFolder, resolved_path};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum WorldAccess {
-    Write,
-    Read,
-}
-
-impl WorldAccess {
-    pub(crate) fn of(save: Option<&WorldSave>) -> Self {
-        match save {
-            Some(_) => Self::Write,
-            None => Self::Read,
-        }
-    }
-
-    pub(crate) fn writes(self, storage: &DimensionStorage) -> bool {
-        match storage {
-            DimensionStorage::World => self == Self::Write,
-            DimensionStorage::Folder(_) => true,
-            DimensionStorage::ReadOnly(_) | DimensionStorage::Memory => false,
-        }
-    }
-}
 
 #[derive(Debug)]
 pub(crate) struct NewDimensionFile {
@@ -63,7 +39,7 @@ impl NewDimensionFile {
 #[derive(Clone, Debug)]
 pub(crate) struct WorldFolder {
     pub(crate) path: PathBuf,
-    pub(crate) access: WorldAccess,
+    pub(crate) access: FolderAccess,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -341,7 +317,7 @@ impl DimensionSources {
     fn writes_world(&self) -> bool {
         self.world
             .as_ref()
-            .is_some_and(|world| world.access == WorldAccess::Write)
+            .is_some_and(|world| world.access == FolderAccess::Write)
     }
 
     fn named_folder(

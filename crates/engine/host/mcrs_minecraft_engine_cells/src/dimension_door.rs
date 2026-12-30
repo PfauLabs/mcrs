@@ -1,5 +1,5 @@
 use bevy_ecs::component::Component;
-use bevy_ecs::entity::Entity;
+use bevy_ecs::entity::{Entity, EntityHashSet};
 use bevy_ecs::system::{Commands, Query, Res, SystemParam};
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -100,10 +100,11 @@ impl DimensionDoors<'_, '_> {
         }
     }
 
-    pub(crate) fn is_empty(&self, label: Entity) -> bool {
-        self.placements
-            .iter()
-            .all(|placement| placement.place().dim() != Some(label))
+    pub(crate) fn occupied(&self) -> EntityHashSet {
+        let places = self.placements.iter();
+        places
+            .filter_map(|placement| placement.place().dim())
+            .collect()
     }
 
     pub(crate) fn check_evict(&self, label: Entity) -> Result<(), DimensionError> {
@@ -118,10 +119,9 @@ impl DimensionDoors<'_, '_> {
         if self.spawn.label() == Some(label) {
             return Err(DimensionError::HoldsWorldSpawn);
         }
-        if self.is_empty(label) {
-            Ok(())
-        } else {
-            Err(DimensionError::PlayersInside)
+        if self.occupied().contains(&label) {
+            return Err(DimensionError::PlayersInside);
         }
+        Ok(())
     }
 }

@@ -12,7 +12,7 @@ use crate::dim_cells::{ClosingDimensions, DimCells, DimTicked};
 use crate::dim_opening::dimension_pool;
 use crate::dim_tick::DimOutput;
 use crate::dimension_door::route;
-use crate::dimension_orders::{Orders, call_orders};
+use crate::dimension_orders::call_orders;
 use crate::dimension_stats::DimensionStats;
 use crate::folder_claims::FolderClaims;
 use crate::roster::{CellPlayers, PlayerRoster};
@@ -129,11 +129,6 @@ pub fn close_dimensions(app: &mut App) -> Vec<Entity> {
         return Vec::new();
     };
     let closing = mem::take(&mut queue.0);
-    if !closing.is_empty()
-        && let Some(mut orders) = app.world_mut().get_resource_mut::<Orders>()
-    {
-        orders.retry();
-    }
     for &entity in &closing {
         let world = app.world_mut();
         let removed = world
