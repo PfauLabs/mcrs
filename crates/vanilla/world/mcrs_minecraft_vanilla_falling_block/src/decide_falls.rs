@@ -30,7 +30,7 @@ use mcrs_minecraft_falling_block::Silence;
 use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_motion_state::{Age, OnGround, Transform, Velocity};
+use mcrs_minecraft_motion_state::{Age, OnGround, Transform};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -46,7 +46,6 @@ pub(crate) fn decide_falls(
         &Falling,
         &EntityUuid,
         &Transform,
-        &Velocity,
         &OnGround,
         Ref<Age>,
         &StepOutcome,
@@ -72,7 +71,7 @@ pub(crate) fn decide_falls(
         },
         entity_drops: entity_drops(&game_rules),
     };
-    for (entity, falling, key, transform, velocity, on_ground, age, outcome) in &falls {
+    for (entity, falling, key, transform, on_ground, age, outcome) in &falls {
         if ticked(&age)
             && let Some(cell) = tick.after_move(
                 commands.reborrow(),
@@ -81,7 +80,6 @@ pub(crate) fn decide_falls(
                 Fallen {
                     key: *key,
                     position: transform.translation,
-                    velocity: velocity.0,
                     on_ground: on_ground.0,
                     age: falling.age(*age),
                 },
@@ -113,7 +111,6 @@ pub(crate) fn entity_drops(game_rules: &GameRules) -> EntityDrops {
 struct Fallen {
     key: EntityUuid,
     position: DVec3,
-    velocity: DVec3,
     on_ground: bool,
     age: i32,
 }
@@ -141,7 +138,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
             self.state_at,
             outcome.start,
             motion.position,
-            motion.velocity,
+            outcome.kernel.velocity_before_drag,
         );
         let ground = if motion.on_ground {
             Ground::OnGround

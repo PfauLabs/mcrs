@@ -26,6 +26,7 @@ pub struct StateCollision {
     pub motion: BlockMotion,
     pub path: PathType,
     pub fluid_amount: u8,
+    pub bottom_face_sturdy: bool,
 }
 
 const _: () = assert!(size_of::<StateCollision>() == 44);
@@ -39,6 +40,7 @@ impl StateCollision {
         motion: BlockMotion::DEFAULT,
         path: PathType::Open,
         fluid_amount: 0,
+        bottom_face_sturdy: false,
     };
 
     #[must_use]
@@ -88,6 +90,7 @@ impl StateCollision {
             ],
             path: self.path,
             fluid_amount: self.fluid_amount,
+            bottom_face_sturdy: self.bottom_face_sturdy,
         }
     }
 }
@@ -101,6 +104,7 @@ pub(crate) struct StateKey {
     motion: [u32; 4],
     path: PathType,
     fluid_amount: u8,
+    bottom_face_sturdy: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

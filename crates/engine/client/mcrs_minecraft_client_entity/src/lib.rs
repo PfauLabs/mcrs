@@ -2,6 +2,7 @@ mod add_entity_data;
 mod fuse;
 mod in_water;
 mod item_entity_stack;
+mod lava_current;
 mod network_entities;
 mod orb_interpolation;
 mod passengers;

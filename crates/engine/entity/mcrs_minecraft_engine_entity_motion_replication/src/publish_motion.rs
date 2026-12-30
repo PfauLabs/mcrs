@@ -305,6 +305,7 @@ fn viewed(
         horizontal_collision: state.flags.horizontal_collision,
         vertical_collision: state.flags.vertical_collision,
         bounced: outcome.bounced,
+        needs_sync: outcome.needs_sync,
         yaw: look.yaw(),
         pitch: look.pitch(),
         ..MobState::default()

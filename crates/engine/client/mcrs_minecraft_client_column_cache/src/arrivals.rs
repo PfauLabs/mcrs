@@ -24,7 +24,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, unpack_light_data};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
-use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_store::KeptSquare;
@@ -161,17 +160,6 @@ fn biome_count_of(registries: Option<&CurrentRegistries>) -> Option<usize> {
         .map(mcrs_minecraft_registries::Registry::len)
 }
 
-fn dimension_type_of<'a>(
-    registries: &'a Registries,
-    current: &CurrentDimension,
-) -> Option<&'a DimensionTypeFile> {
-    let dimension_types = registries.registry::<DimensionTypeFile>()?;
-    dimension_types.get(Id::checked(
-        current.dimension_type.number(),
-        dimension_types.len(),
-    )?)
-}
-
 fn extent_of(dimension_type: &DimensionTypeFile) -> Option<ColumnLayout> {
     ColumnLayout::new(
         dimension_type.min_y >> SectionPos::BITS,
@@ -180,7 +168,7 @@ fn extent_of(dimension_type: &DimensionTypeFile) -> Option<ColumnLayout> {
 }
 
 fn dimension_of(registries: &Registries, current: &CurrentDimension) -> Option<Dimension> {
-    let dimension_type = dimension_type_of(registries, current)?;
+    let dimension_type = current.dimension_type_in(registries)?;
     Some(Dimension {
         name: current.key.to_string(),
         extent: extent_of(dimension_type)?,
@@ -193,7 +181,7 @@ fn current_extent(
     current: &Query<&CurrentDimension>,
 ) -> Option<ColumnLayout> {
     let current = current.single().ok()?;
-    extent_of(dimension_type_of(registries?, current)?)
+    extent_of(current.dimension_type_in(registries?)?)
 }
 
 pub(crate) fn on_enter_dimension(
@@ -443,6 +431,7 @@ pub(crate) fn on_batch_finished(
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+    use mcrs_minecraft_resource_id::Id;
 
     use super::*;
     use crate::column_fixtures::{EXTENT, air_column_section, drained, observed};

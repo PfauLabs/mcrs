@@ -32,6 +32,7 @@ use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_collision_world::block_at;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -130,6 +131,7 @@ pub(crate) struct StepBuffers {
 #[derive(SystemParam)]
 pub(crate) struct DriftParts<'w, 's> {
     lava_current: Res<'w, LavaCurrent>,
+    time: Option<Res<'w, GameTime>>,
     movers: ResMut<'w, MoverQueues>,
     expired: ResMut<'w, Expired>,
     buffers: Local<'s, Parallel<StepBuffers>>,
@@ -258,6 +260,7 @@ impl DriftParts<'_, '_> {
     ) -> (DriftInput<'a, W>, &'a Parallel<StepBuffers>) {
         let Self {
             lava_current,
+            time,
             movers,
             expired,
             buffers,
@@ -268,6 +271,7 @@ impl DriftParts<'_, '_> {
             tables,
             side,
             lava_current: **lava_current,
+            game_time: time.as_ref().map_or(0, |time| time.0),
             movers: &movers.0,
             expired: &expired.queues,
             commands,
@@ -286,6 +290,7 @@ struct DriftInput<'a, W> {
     tables: &'a Tables,
     side: Side,
     lava_current: LavaCurrent,
+    game_time: i64,
     movers: &'a PassQueue<Vec<Entity>>,
     expired: &'a PassQueue<Vec<Expiry>>,
     commands: &'a ParallelCommands<'a, 'a>,
@@ -548,6 +553,8 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         last_path: &mut path,
         rest: rest.bypass_change_detection().step(),
         no_gravity,
+        lava_current: pass.lava_current,
+        game_time: pass.game_time,
         living: None,
     };
     let kernel = tick_entity(view, pass.side, moving, written, actions, scratch);
@@ -565,7 +572,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         pass.expired.push(expiry);
     }
     if same_bits(&start, &body) {
-        if external {
+        if external || kernel.needs_sync {
             pass.moved(entity);
         }
         return;
@@ -575,6 +582,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         || body.position != start.position
         || body.flags != start.flags
         || kernel.bounced
+        || kernel.needs_sync
         || written && body.velocity != start.velocity;
     if moved {
         pass.moved(entity);
@@ -628,6 +636,8 @@ fn simulate<W: CollisionWorld>(
         last_path: lent.path,
         rest: lent.rest,
         no_gravity: at.no_gravity,
+        lava_current: pass.lava_current,
+        game_time: pass.game_time,
         living: Some(LivingMoving {
             steering: at.steering,
             gait: lent.gait,
@@ -637,7 +647,6 @@ fn simulate<W: CollisionWorld>(
             travel: at.travel,
             walks_on_powder_snow: false,
             liveness: at.liveness,
-            lava_current: pass.lava_current,
         }),
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);

@@ -14,6 +14,7 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::floor_block;
+use mcrs_minecraft_motion_state::FluidContact;
 
 #[must_use]
 pub fn in_open_air<W: CollisionWorld, B: EntityColliders>(
@@ -78,6 +79,7 @@ pub(crate) fn air_step(moving: &mut Moving<'_>) {
     body.flags.on_ground = false;
     body.support = None;
     body.support_missed = false;
+    body.fluid = FluidContact::default();
     *moving.last_path = MovePath {
         start,
         end: body.position,

@@ -100,6 +100,8 @@ impl Subject {
             last_path: &mut self.path,
             rest: &mut self.rest,
             no_gravity: self.no_gravity,
+            lava_current: LavaCurrent::Normal,
+            game_time: 0,
             living: self.gait.as_mut().map(|gait| LivingMoving {
                 steering: None,
                 gait,
@@ -109,7 +111,6 @@ impl Subject {
                 travel: TravelState::default(),
                 walks_on_powder_snow: false,
                 liveness,
-                lava_current: LavaCurrent::Normal,
             }),
         }
     }
@@ -323,6 +324,7 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
                 context: None,
                 flags,
                 fluid_amount: 0,
+                bottom_face_sturdy: false,
                 inside,
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,

@@ -21,6 +21,8 @@ pub struct Moving<'a> {
     pub last_path: &'a mut MovePath,
     pub rest: &'a mut RestState,
     pub no_gravity: bool,
+    pub lava_current: LavaCurrent,
+    pub game_time: i64,
     pub living: Option<LivingMoving<'a>>,
 }
 
@@ -33,7 +35,6 @@ pub struct LivingMoving<'a> {
     pub travel: TravelState,
     pub walks_on_powder_snow: bool,
     pub liveness: Liveness,
-    pub lava_current: LavaCurrent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

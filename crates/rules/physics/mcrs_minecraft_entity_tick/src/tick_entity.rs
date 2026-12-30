@@ -2,6 +2,8 @@ use glam::DVec2;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
 
@@ -18,6 +20,7 @@ use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
 use crate::fluid::enter_fluids;
+use crate::fluid::eyes_in_water;
 use crate::move_entity::entity_offset_block;
 use crate::move_entity::friction_below;
 use crate::move_entity::move_entity;
@@ -26,11 +29,13 @@ use crate::rest::same_bits;
 use crate::travel;
 use crate::travel::FluidTravel;
 use crate::travel::TravelInput;
+use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::intersects;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CLIP;
 use mcrs_minecraft_collision_shape::COLLISION;
 use mcrs_minecraft_collision_world::CollisionWorld;
@@ -53,6 +58,14 @@ const SMALL_SPEED: f64 = 0.003;
 const JUMP_DELAY: u8 = 10;
 const AIR_SPEED: f32 = 0.02;
 const ITEM_STOP: f64 = 1.0e-6;
+const ITEM_SYNC_CHANGE: f64 = 0.01;
+const BUOYANT_DEPTH: f64 = 0.1_f32 as f64;
+const WATER_SLOWDOWN: f64 = 0.99_f32 as f64;
+const LAVA_SLOWDOWN: f64 = 0.95_f32 as f64;
+const RISE: f64 = 5.0e-4_f32 as f64;
+const TOP_RISE_SPEED: f64 = 0.06_f32 as f64;
+const LAVA_HOP_RISE: f32 = 0.2;
+const LAVA_HOP_SPREAD: f32 = 0.2;
 const MOVED: f64 = 2.500_000_3e-7_f32 as f64;
 const STABLE_TURN: f32 = 15.0;
 const STABLE_TICKS: u8 = 10;
@@ -81,9 +94,10 @@ pub fn tick_entity<W: CollisionWorld, B: EntityColliders>(
         Category::Walker | Category::Omnidirectional => {
             tick_living(view, side, &mut moving, actions, scratch)
         }
-        Category::Item | Category::FallingBlock | Category::PrimedTnt | Category::ExperienceOrb => {
-            tick_other(view, side, &mut moving, actions, scratch)
-        }
+        Category::Item => tick_item(view, side, &mut moving, actions, scratch),
+        Category::ExperienceOrb => tick_orb(view, side, &mut moving, actions, scratch),
+        Category::PrimedTnt => tick_primed_tnt(view, side, &mut moving, actions, scratch),
+        Category::FallingBlock => tick_falling_block(view, side, &mut moving, actions, scratch),
     };
     if cycle {
         let body = &*moving.body;
@@ -127,7 +141,7 @@ fn tick_living<W: CollisionWorld, B: EntityColliders>(
     let body = &mut *moving.body;
     let attributes = living.attributes;
     let dimensions = row.dimensions.scaled(attributes.scale as f32);
-    enter_fluids(view, row, dimensions, living.lava_current, body);
+    enter_fluids(view, row, dimensions, moving.lava_current, body);
     for component in [
         &mut body.velocity.x,
         &mut body.velocity.y,
@@ -307,53 +321,36 @@ pub fn jump<W: CollisionWorld, B: EntityColliders>(
     }
 }
 
-fn tick_other<W: CollisionWorld, B: EntityColliders>(
+fn tick_item<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     side: Side,
     moving: &mut Moving<'_>,
     actions: &mut Vec<BlockAction>,
     scratch: &mut Scratch,
 ) -> TickOutcome {
-    let row = moving.kind;
-    if side.has_authority() && open_air::in_open_air(view, moving, &mut scratch.entities) {
-        open_air::air_step(moving);
-        return TickOutcome::default();
+    let start_velocity = moving.body.velocity;
+    if step_in_open_air(view, side, moving, &mut scratch.entities) {
+        return TickOutcome {
+            needs_sync: item_needs_sync(start_velocity, moving.body),
+            ..TickOutcome::default()
+        };
     }
-    let gravity = if moving.no_gravity { 0.0 } else { row.gravity };
-    let mut mover = Mover {
-        block_bounce_factor: row.block_bounce_factor,
-        gravity,
-        powder_snow_solid: row.powder_snow_solid,
-        ..Mover::new(moving.key, row.dimensions, side)
-    };
-    let mut outcome = TickOutcome::default();
+    let row = moving.kind;
+    let mut mover = other_mover(side, moving);
     let moves = item_moves(moving.age, moving.phase);
+    enter_fluids(view, row, row.dimensions, moving.lava_current, moving.body);
     let body = &mut *moving.body;
-    let start = body.position;
-    let category = row.category;
-    let resting_item = category == Category::Item
-        && body.flags.on_ground
+    let resting = body.flags.on_ground
         && body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z <= CLIP
         && !moves;
-    let falls = match category {
-        Category::ExperienceOrb => {
-            let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
-            !intersects(
-                view,
-                &mover.query_entity(body),
-                bounds,
-                &mut scratch.entities,
-            )
-        }
-        _ => true,
-    };
-    if falls {
-        body.velocity.y -= gravity;
+    let velocity_before_move = body.velocity;
+    if !float(body) {
+        body.velocity.y -= mover.gravity;
     }
-    let fall_velocity = body.velocity.y;
+    let mut outcome = TickOutcome::default();
     let mut dy = 0.0;
-    if !resting_item {
-        if category == Category::Item && side.applies_corrections() {
+    if !resting {
+        if side.applies_corrections() {
             let bounds =
                 Aabb::of_entity(body.position, mover.width, mover.height).deflate(COLLISION);
             if intersects(
@@ -366,17 +363,179 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
                 outcome.stuck_in_block = true;
             }
         }
-        let velocity = body.velocity;
-        let moved = move_entity(view, &mover, body, MoverKind::Own, velocity, scratch);
-        dy = applied_dy(&moved.resolved, start, body.position);
-        outcome.bounced = moved.bounce.is_some();
-        *moving.last_path = MovePath {
-            start,
-            end: body.position,
-        };
+        let moved = move_step(view, &mover, moving, scratch);
+        dy = moved.dy;
+        outcome.bounced = moved.bounced;
     }
+    apply_effects(view, &mover, moving, dy, actions);
+    if !resting {
+        drag_item(view, side, moving.body);
+    }
+    enter_fluids(view, row, row.dimensions, moving.lava_current, moving.body);
+    outcome.needs_sync = item_needs_sync(velocity_before_move, moving.body);
+    outcome
+}
+
+fn tick_orb<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    side: Side,
+    moving: &mut Moving<'_>,
+    actions: &mut Vec<BlockAction>,
+    scratch: &mut Scratch,
+) -> TickOutcome {
+    if step_in_open_air(view, side, moving, &mut scratch.entities) {
+        return TickOutcome::default();
+    }
+    let row = moving.kind;
+    let mover = other_mover(side, moving);
+    enter_fluids(view, row, row.dimensions, moving.lava_current, moving.body);
+    let body = &mut *moving.body;
+    if body.fluid.in_water() && eyes_in_water(view, body.position, row.dimensions) {
+        swim(body);
+    } else {
+        let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
+        if !intersects(
+            view,
+            &mover.query_entity(body),
+            bounds,
+            &mut scratch.entities,
+        ) {
+            body.velocity.y -= mover.gravity;
+        }
+    }
+    let hops = in_lava(view, body.position);
+    if hops {
+        body.velocity = lava_hop(mover.key, moving.game_time);
+    }
+    let fall_velocity = body.velocity.y;
+    let moved = move_step(view, &mover, moving, scratch);
+    apply_effects(view, &mover, moving, moved.dy, actions);
+    let body = &mut *moving.body;
+    body.velocity *= ground_drag(view, body);
+    if body.flags.below_collision && fall_velocity < -mover.gravity {
+        body.velocity.y = -0.4 * fall_velocity;
+    }
+    TickOutcome {
+        bounced: moved.bounced,
+        needs_sync: hops,
+        ..TickOutcome::default()
+    }
+}
+
+fn tick_primed_tnt<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    side: Side,
+    moving: &mut Moving<'_>,
+    actions: &mut Vec<BlockAction>,
+    scratch: &mut Scratch,
+) -> TickOutcome {
+    if step_in_open_air(view, side, moving, &mut scratch.entities) {
+        return TickOutcome::default();
+    }
+    let row = moving.kind;
+    let mover = other_mover(side, moving);
+    moving.body.velocity.y -= mover.gravity;
+    let moved = move_step(view, &mover, moving, scratch);
+    apply_effects(view, &mover, moving, moved.dy, actions);
+    let body = &mut *moving.body;
+    body.velocity *= f64::from(DRAG);
+    if body.flags.on_ground {
+        body.velocity *= GROUND_BOUNCE;
+    }
+    enter_fluids(view, row, row.dimensions, moving.lava_current, body);
+    TickOutcome {
+        bounced: moved.bounced,
+        ..TickOutcome::default()
+    }
+}
+
+fn tick_falling_block<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    side: Side,
+    moving: &mut Moving<'_>,
+    actions: &mut Vec<BlockAction>,
+    scratch: &mut Scratch,
+) -> TickOutcome {
+    if step_in_open_air(view, side, moving, &mut scratch.entities) {
+        return TickOutcome::default();
+    }
+    let mover = other_mover(side, moving);
+    moving.body.velocity.y -= mover.gravity;
+    let moved = move_step(view, &mover, moving, scratch);
+    apply_effects(view, &mover, moving, moved.dy, actions);
+    let body = &mut *moving.body;
+    let velocity_before_drag = body.velocity;
+    let landed = body.flags.on_ground && side.applies_corrections();
+    if landed {
+        body.velocity *= GROUND_BOUNCE;
+    }
+    body.velocity *= f64::from(DRAG);
+    TickOutcome {
+        landed,
+        bounced: moved.bounced,
+        velocity_before_drag,
+        ..TickOutcome::default()
+    }
+}
+
+fn step_in_open_air<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    side: Side,
+    moving: &mut Moving<'_>,
+    scratch_entities: &mut Vec<EntityCollider>,
+) -> bool {
+    let open = side.has_authority() && open_air::in_open_air(view, moving, scratch_entities);
+    if open {
+        open_air::air_step(moving);
+    }
+    open
+}
+
+fn other_mover(side: Side, moving: &Moving<'_>) -> Mover {
+    let row = moving.kind;
+    Mover {
+        block_bounce_factor: row.block_bounce_factor,
+        gravity: if moving.no_gravity { 0.0 } else { row.gravity },
+        powder_snow_solid: row.powder_snow_solid,
+        ..Mover::new(moving.key, row.dimensions, side)
+    }
+}
+
+struct MoveStep {
+    dy: f64,
+    bounced: bool,
+}
+
+fn move_step<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    mover: &Mover,
+    moving: &mut Moving<'_>,
+    scratch: &mut Scratch,
+) -> MoveStep {
+    let body = &mut *moving.body;
+    let start = body.position;
+    let velocity = body.velocity;
+    let moved = move_entity(view, mover, body, MoverKind::Own, velocity, scratch);
+    *moving.last_path = MovePath {
+        start,
+        end: body.position,
+    };
+    MoveStep {
+        dy: applied_dy(&moved.resolved, start, body.position),
+        bounced: moved.bounce.is_some(),
+    }
+}
+
+fn apply_effects<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    mover: &Mover,
+    moving: &mut Moving<'_>,
+    dy: f64,
+    actions: &mut Vec<BlockAction>,
+) {
+    let row = moving.kind;
     let context = EffectContext {
-        mover: &mover,
+        mover,
         stuck_ignore: row.stuck_ignore,
         powder_snow_needs_inside: row.powder_snow_needs_inside,
         path: *moving.last_path,
@@ -385,63 +544,83 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         updates_fall: true,
         weaving: false,
     };
-    block_effects::apply(view, &context, body, None, actions);
-    if resting_item {
-        return outcome;
+    block_effects::apply(view, &context, moving.body, None, actions);
+}
+
+fn float(body: &mut BodyState) -> bool {
+    let slowdown = if body.fluid.water_height > BUOYANT_DEPTH {
+        WATER_SLOWDOWN
+    } else if body.fluid.lava_height > BUOYANT_DEPTH {
+        LAVA_SLOWDOWN
+    } else {
+        return false;
+    };
+    body.velocity.x *= slowdown;
+    body.velocity.z *= slowdown;
+    if body.velocity.y < TOP_RISE_SPEED {
+        body.velocity.y += RISE;
     }
-    if category == Category::FallingBlock && body.flags.on_ground && side.applies_corrections() {
-        body.velocity *= GROUND_BOUNCE;
-        outcome.landed = true;
+    true
+}
+
+fn swim(body: &mut BodyState) {
+    body.velocity.x *= WATER_SLOWDOWN;
+    body.velocity.z *= WATER_SLOWDOWN;
+    body.velocity.y = (body.velocity.y + RISE).min(TOP_RISE_SPEED);
+}
+
+fn in_lava<W: CollisionWorld, B: EntityColliders>(view: View<'_, W, B>, position: DVec3) -> bool {
+    let flags = view
+        .tables
+        .collision
+        .state(state_at(view.world, block_at(position)))
+        .flags;
+    flags.contains(BlockFlags::FLUID) && !flags.contains(BlockFlags::WATER)
+}
+
+fn lava_hop(key: EntityUuid, game_time: i64) -> DVec3 {
+    let (_, low) = key.0.as_u64_pair();
+    let mut random = LegacyRandom::new(low ^ game_time.cast_unsigned());
+    let mut spread = || (random.next_f32() - random.next_f32()) * LAVA_HOP_SPREAD;
+    let x = spread();
+    let z = spread();
+    DVec3::new(f64::from(x), f64::from(LAVA_HOP_RISE), f64::from(z))
+}
+
+fn drag_item<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    side: Side,
+    body: &mut BodyState,
+) {
+    let ground = ground_drag(view, body);
+    body.velocity *= DVec3::new(ground, f64::from(DRAG), ground);
+    if body.flags.on_ground && body.velocity.y < 0.0 {
+        body.velocity.y *= -0.5;
     }
-    drag_and_ground_rule(view, category, body, fall_velocity, gravity);
-    if category == Category::Item
-        && body.flags.on_ground
-        && matches!(side, Side::Server { .. } | Side::Viewer)
-    {
+    if body.flags.on_ground && matches!(side, Side::Server { .. } | Side::Viewer) {
         for component in [&mut body.velocity.x, &mut body.velocity.z] {
             if component.abs() <= ITEM_STOP {
                 *component = 0.0;
             }
         }
     }
-    outcome
 }
 
-fn drag_and_ground_rule<W: CollisionWorld, B: EntityColliders>(
+fn ground_drag<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
-    category: Category,
-    body: &mut BodyState,
-    fall_velocity: f64,
-    gravity: f64,
-) {
-    let drag = f64::from(DRAG);
-    let ground = if body.flags.on_ground {
+    body: &BodyState,
+) -> f64 {
+    if body.flags.on_ground {
         f64::from(DRAG * friction_below(view.world, &view.tables.collision, body))
     } else {
-        drag
-    };
-    match category {
-        Category::Item => {
-            body.velocity *= DVec3::new(ground, drag, ground);
-            if body.flags.on_ground && body.velocity.y < 0.0 {
-                body.velocity.y *= -0.5;
-            }
-        }
-        Category::ExperienceOrb => {
-            body.velocity *= ground;
-            if body.flags.below_collision && fall_velocity < -gravity {
-                body.velocity.y = -0.4 * fall_velocity;
-            }
-        }
-        Category::PrimedTnt => {
-            body.velocity *= drag;
-            if body.flags.on_ground {
-                body.velocity *= GROUND_BOUNCE;
-            }
-        }
-        Category::FallingBlock => body.velocity *= drag,
-        Category::Walker | Category::Omnidirectional => {}
+        f64::from(DRAG)
     }
+}
+
+fn item_needs_sync(velocity_before_move: DVec3, body: &BodyState) -> bool {
+    (body.velocity - velocity_before_move).length_squared() > ITEM_SYNC_CHANGE
+        || body.fluid.in_water()
+        || body.fluid.in_lava()
 }
 
 fn item_moves(age: u32, phase: u8) -> bool {
@@ -452,11 +631,13 @@ pub fn applied_dy(resolved: &DVec3, start: DVec3, end: DVec3) -> f64 {
     if start == end { 0.0 } else { resolved.y }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TickOutcome {
     pub landed: bool,
     pub stuck_in_block: bool,
     pub bounced: bool,
+    pub needs_sync: bool,
+    pub velocity_before_drag: DVec3,
 }
 
 pub fn turn_body(

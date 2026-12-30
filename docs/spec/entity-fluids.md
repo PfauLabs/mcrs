@@ -145,7 +145,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Expe
   - An entity that touches no fluid cell is in no fluid, and its eyes are in no fluid (FLD-EYE-001).
     No current pushes it (FLD-CUR-002). It keeps no result of the tick before.
   - An entity that enters water makes a splash, except in its first tick. It enters water when
-    it is in water now, and it was not in water with its box or its eyes in the tick before.
+    it is in water now, and it was not in water with its box or its eyes in the tick before. An
+    experience orb, a primed TNT and a falling block make no splash.
 
 Provenance: `source_suggested`. Kind: client agreement, and deviation for a chunk that is not complete
 (FLD-DEV-001). Confidence: medium.
@@ -274,8 +275,7 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 | `drowned` | it swims |
 | an arrow | it is in the in-ground state (PRJ-FLT-003) |
 
-- **Edge cases:** an item entity uses IEN-MOV-007 in place of this rule. A type with no fluid test
-  (FLD-DET-004) gets no push.
+- **Edge cases:** A type with no fluid test (FLD-DET-004) gets no push.
 
 Provenance: `source_suggested_black_box_confirmed` for the push of a player by water along `x`
 (`fluid_motion_current`), `source_suggested` for all other cases. Kind: client agreement.

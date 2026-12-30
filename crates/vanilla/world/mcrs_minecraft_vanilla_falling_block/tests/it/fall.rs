@@ -200,6 +200,20 @@ fn fbk_the_water_of_a_concrete_powder() {
             landed: BlockPos::new(0, 20, 0),
             placed: "white_concrete",
         },
+        Case {
+            name: "FBK-TCK-003 a block stops a fast segment before the source behind it",
+            start: BlockPos::new(0, 30, 0),
+            velocity: Some(DVec3::new(0.0, -12.0, 0.0)),
+            set: vec![
+                (
+                    BlockPos::new(0, 22, 0),
+                    state_with("stone_slab", &[("type", "top")]),
+                ),
+                (BlockPos::new(0, 20, 0), state("water")),
+            ],
+            landed: BlockPos::new(0, 23, 0),
+            placed: "white_concrete_powder",
+        },
     ];
     for case in cases {
         let mut app = app(Settings::default());

@@ -1,6 +1,7 @@
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_collision_world::block_at;
+use mcrs_minecraft_block::plain_fluid_height;
+use mcrs_minecraft_collision_world::{block_at, cells_on_segment, segment_hits};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::after_move::{AfterMove, Ground, Settings, WorldHeight};
@@ -14,7 +15,6 @@ use crate::target_cell::TargetCell;
 use crate::water_contact::{WaterContact, WaterSweep};
 
 const OUTSIDE_AGE: i32 = 100;
-const SAMPLES_PER_BLOCK: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Fall {
@@ -161,32 +161,32 @@ impl Fall {
         if WaterSweep::of(velocity) == WaterSweep::Cell {
             return in_cell;
         }
-        let samples = (start.distance(end) * SAMPLES_PER_BLOCK).ceil().max(1.0) as u32;
-        let mut last = None;
-        for sample in 0..=samples {
-            let pos = block_at(start.lerp(end, f64::from(sample) / f64::from(samples)));
-            if last == Some(pos) {
-                continue;
-            }
-            last = Some(pos);
+        let delta = end - start;
+        let stop = cells_on_segment(start, end).find(|&pos| {
             let Some(state) = state_at(pos) else {
-                continue;
+                return false;
             };
-            if definitions
-                .state(state)
+            let relative = start - pos.as_ivec3().as_dvec3();
+            let data = definitions.state(state);
+            definitions.shape(data.collision_shape).iter().any(|solid| {
+                segment_hits(relative, delta, solid.min.as_dvec3(), solid.max.as_dvec3())
+            }) || data
                 .fluid
-                .is_some_and(|fluid| fluid.source)
-            {
-                return if table.holds_water(state) {
-                    TargetCell {
-                        pos,
-                        water: WaterContact::Wet,
-                    }
-                } else {
-                    in_cell
-                };
+                .filter(|fluid| fluid.source)
+                .is_some_and(|fluid| {
+                    let above = state_at(pos + IVec3::Y).unwrap_or(BlockStateId::AIR);
+                    let top = plain_fluid_height(definitions, fluid, above);
+                    segment_hits(relative, delta, DVec3::ZERO, DVec3::new(1.0, top, 1.0))
+                })
+        });
+        match stop {
+            Some(pos) if state_at(pos).is_some_and(|state| table.holds_water(state)) => {
+                TargetCell {
+                    pos,
+                    water: WaterContact::Wet,
+                }
             }
+            _ => in_cell,
         }
-        in_cell
     }
 }

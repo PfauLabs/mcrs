@@ -12,6 +12,7 @@ use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
+use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_row::Category;
@@ -86,6 +87,8 @@ fn tick_in(
         last_path: &mut MovePath::default(),
         rest: &mut RestState::default(),
         no_gravity: false,
+        lava_current,
+        game_time: 0,
         living: Some(LivingMoving {
             steering: Some(&steering),
             gait: &mut GaitState::default(),
@@ -95,7 +98,6 @@ fn tick_in(
             travel: TravelState::default(),
             walks_on_powder_snow: false,
             liveness: Liveness::Alive,
-            lava_current,
         }),
     };
     tick_entity(
@@ -311,4 +313,241 @@ fn fld_det_002_a_chunk_that_is_not_loaded_removes_the_contact() {
     assert_eq!(height(&world), f64::from(8.0_f32 / 9.0));
     world.unload_chunk(1, 0);
     assert_eq!(height(&world), 0.0);
+}
+
+#[test]
+fn ien_mov_001_005_007_a_fluid_floats_slows_and_carries_an_item() {
+    let still = |fluid| world(&[([-4, 0, -4], [4, 0, 4], fluid)]);
+    let slope = |source, near, far| {
+        world(&[
+            ([-1, 0, -1], [1, 0, 1], near),
+            ([-1, 0, 0], [-1, 0, 0], source),
+            ([1, 0, 0], [1, 0, 0], far),
+            ([-1, -1, -1], [1, -1, 1], "stone"),
+        ])
+    };
+    let water = slope("water", "water[level=1]", "water[level=2]");
+    let lava = slope("lava", "lava[level=1]", "lava[level=2]");
+    let normal = LavaCurrent::Normal;
+    let cases = [
+        (
+            "dry",
+            still("air"),
+            normal,
+            0.0,
+            [0.1, 0.0],
+            [0.098, -0.0392],
+            false,
+        ),
+        (
+            "dry, stopped by a floor",
+            world(&[([-4, -1, -4], [4, -1, 4], "stone")]),
+            normal,
+            0.0,
+            [0.0, -0.5],
+            [0.0, 0.0],
+            true,
+        ),
+        (
+            "deep water",
+            still("water"),
+            normal,
+            0.0,
+            [0.1, 0.0],
+            [0.09702, 0.00049],
+            true,
+        ),
+        (
+            "shallow water",
+            still("water[level=7]"),
+            normal,
+            0.05,
+            [0.1, 0.0],
+            [0.098, -0.0392],
+            true,
+        ),
+        (
+            "lava",
+            still("lava"),
+            normal,
+            0.0,
+            [0.1, 0.0],
+            [0.0931, 0.00049],
+            true,
+        ),
+        (
+            "flowing water",
+            water,
+            normal,
+            0.0,
+            [0.0, 0.0],
+            [0.027_582_8, 0.00049],
+            true,
+        ),
+        (
+            "flowing lava",
+            lava.clone(),
+            normal,
+            0.0,
+            [0.0, 0.0],
+            [0.006_522_833, 0.00049],
+            true,
+        ),
+        (
+            "fast lava",
+            lava,
+            LavaCurrent::Fast,
+            0.0,
+            [0.0, 0.0],
+            [0.013_517, 0.00049],
+            true,
+        ),
+    ];
+    for (case, world, lava_current, height, [vx, vy], [x, y], needs_sync) in cases {
+        let start = body(MIDDLE + DVec3::Y * height, DVec3::new(vx, vy, 0.0));
+        let (end, outcome) = tick_item(&world, start, lava_current);
+        assert_near(end.velocity, DVec3::new(x, y, 0.0), case);
+        assert_eq!(outcome.needs_sync, needs_sync, "{case}");
+    }
+}
+
+#[test]
+fn xp_orb_001_002_003_an_orb_swims_with_its_eyes_in_water_and_hops_in_lava() {
+    let pool = |block| world(&[([-2, 0, -2], [2, 0, 2], block)]);
+    let covered = world(&[
+        ([-2, 0, -2], [2, 0, 2], "water"),
+        ([-2, 1, -2], [2, 1, 2], "stone"),
+    ]);
+    let source = EntityUuid::from_u128(0x0123_4567_89ab_cdef);
+    let cases = [
+        (
+            "dry",
+            world(&[]),
+            0,
+            0.0,
+            [0.1, 0.0],
+            [0.098, -0.0294, 0.0],
+            false,
+        ),
+        (
+            "deep water",
+            pool("water"),
+            0,
+            0.0,
+            [0.1, 0.0],
+            [0.09702, 0.00049, 0.0],
+            false,
+        ),
+        (
+            "deep water, top speed",
+            pool("water"),
+            0,
+            0.0,
+            [0.0, 0.1],
+            [0.0, 0.0588, 0.0],
+            false,
+        ),
+        (
+            "eyes above the water",
+            pool("water"),
+            0,
+            0.49,
+            [0.0, 0.0],
+            [0.0, -0.0294, 0.0],
+            false,
+        ),
+        (
+            "eyes above the level, below a ceiling",
+            covered,
+            0,
+            0.49,
+            [0.0, 0.0],
+            [0.0, 0.00049, 0.0],
+            false,
+        ),
+        (
+            "lava",
+            pool("lava"),
+            7,
+            0.0,
+            [0.0, 0.0],
+            [0.050_778_197, 0.196_000_007, 0.007_041_528],
+            true,
+        ),
+        (
+            "lava, one tick later",
+            pool("lava"),
+            8,
+            0.0,
+            [0.0, 0.0],
+            [0.118_517_551, 0.196_000_007, 0.037_960_708],
+            true,
+        ),
+    ];
+    let size = EntitySize::of(EntityType::ExperienceOrb);
+    let row = MotionRow::experience_orb(
+        Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height),
+    );
+    for (case, world, game_time, height, [vx, vy], expected, needs_sync) in cases {
+        let subject = Other {
+            row,
+            key: source,
+            game_time,
+            lava_current: LavaCurrent::Normal,
+        };
+        let start = body(MIDDLE + DVec3::Y * height, DVec3::new(vx, vy, 0.0));
+        let (end, outcome) = tick_other(&world, subject, start);
+        assert_near(end.velocity, DVec3::from_array(expected), case);
+        assert_eq!(outcome.needs_sync, needs_sync, "{case}");
+    }
+}
+
+struct Other {
+    row: MotionRow,
+    key: EntityUuid,
+    game_time: i64,
+    lava_current: LavaCurrent,
+}
+
+fn tick_item(
+    world: &TestWorld,
+    body: BodyState,
+    lava_current: LavaCurrent,
+) -> (BodyState, TickOutcome) {
+    let size = EntitySize::of(EntityType::Item);
+    let subject = Other {
+        row: MotionRow::item(Dimensions::scalable(size.width, size.height)),
+        key: EntityUuid::from_u128(0),
+        game_time: 0,
+        lava_current,
+    };
+    tick_other(world, subject, body)
+}
+
+fn tick_other(world: &TestWorld, subject: Other, mut body: BodyState) -> (BodyState, TickOutcome) {
+    let tables = Tables::new(common::table().clone());
+    let mut world = world.clone();
+    world.build_masks(&tables.collision);
+    let moving = Moving {
+        key: subject.key,
+        kind: &subject.row,
+        body: &mut body,
+        age: 1,
+        phase: 0,
+        last_path: &mut MovePath::default(),
+        rest: &mut RestState::default(),
+        no_gravity: false,
+        lava_current: subject.lava_current,
+        game_time: subject.game_time,
+        living: None,
+    };
+    let outcome = tick_entity(
+        View::new(&world, &NoEntities, &tables),
+        Side::Server { authority: true },
+        moving,
+        true,
+        &mut Vec::new(),
+        &mut Scratch::new(),
+    );
+    (body, outcome)
 }

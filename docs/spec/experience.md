@@ -245,7 +245,10 @@ same steps in each tick, so that the client does not jump when a position update
 parameters are the row "experience orb" of PHY-ORD-005: gravity 0.03, horizontal and vertical drag
 0.98F, ground friction as `f32(0.98F × f)`, and no step height. The steps are:
 
-1. Do the base tick. It adds 1 to the tick count of the orb.
+1. Do the base tick. It adds 1 to the tick count of the orb. It does the one fluid update of the
+   tick, before the move (FLD-DET-002, FLD-EYE-001 and FLD-CUR-002 of `entity-fluids.md`). Thus
+   the current of water or lava changes `v` before steps 3 to 8. The orb makes no splash, and a
+   fluid does not give it the needs-sync mark.
 2. Find whether the box of the orb overlaps a solid block at its position. Call this "stuck".
 3. If the eye of the orb is in water, do the water step (XP-ORB-002). Otherwise, if the orb is not
    stuck, subtract the gravity 0.03 from `v.y`.
@@ -270,11 +273,16 @@ bounce of step 10, not the bounce of the item row.
 `v.x` and `v.z` by 0.99F. It sets `v.y` to the lesser of `v.y + 5.0E-4F` and 0.06F. The orb in water
 has no gravity.
 
-**XP-ORB-003** (`source_suggested`, client agreement, confidence: medium). The lava step sets the
-velocity to `(a, 0.2F, b)`. `a` and `b` are each the difference of two uniform random values from 0
-to 1, times 0.2F. The step sets the needs-sync mark. The client cannot know the random values, so
-the server correction in the same tick decides the visible motion. The source of the random values
-is unspecified.
+**XP-ORB-003** (`source_suggested`, client agreement, confidence: medium). The lava step runs when
+the cell of the position of the orb holds lava, with each amount. It sets the velocity to
+`(a, 0.2F, b)` and sets the needs-sync mark. The vanilla client computes the same `a` and `b`, as
+follows:
+
+1. Let the seed be `u XOR t`, in 64 bits. `u` is the low 64 bits of the UUID of the orb. `t` is the
+   game time of the tick.
+2. Set the seed of the generator of BMR-PICK-003 (`block-model-resolution.md`).
+3. Take four values `r1` to `r4` in sequence. Each is the f32 value `next(24) × 2^-24`.
+4. `a` is `(r1 − r2) × 0.2F`, and `b` is `(r3 − r4) × 0.2F`, in f32.
 
 **XP-ORB-004** (`source_suggested`, semantic, confidence: high). An orb that has the age 6000 is
 removed at the end of its tick. Thus an orb lives 6000 ticks of its own ticks, 5 minutes at 20

@@ -14,6 +14,7 @@ use mcrs_minecraft_collision_shape::ContextShape;
 use mcrs_minecraft_collision_shape::FLUID_WALLS;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::StateSpec;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource::TagKey;
 use mcrs_voxel::BlockStateId;
@@ -144,6 +145,7 @@ pub fn collision_table(definitions: &BlockDefinitions, tags: &Tags<Block>) -> Co
             motion,
             path: path_types.of(definitions, id, &boxes),
             fluid_amount: state.fluid.map_or(0, |fluid| fluid.level),
+            bottom_face_sturdy: definitions.full_faces(id).contains(Direction::Down),
         });
     }
     builder.build()

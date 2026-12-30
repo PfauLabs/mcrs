@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_core.workspace = true
+mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_world_time.workspace = true

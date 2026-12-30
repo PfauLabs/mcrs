@@ -116,6 +116,19 @@ pushed (EXP-KNB-001).
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 
+### EXP-TNT-004: Primed TNT in a fluid
+
+A primed TNT does one fluid update in a tick (FLD-DET-002, `entity-fluids.md`). The update is after
+the move, the drag and the ground rule of the tick, at the new position.
+
+The update applies the current of water and of lava (FLD-CUR-002). Thus the push changes the
+velocity that the move of the next tick uses. The first move of a primed TNT has no push.
+
+A fluid changes neither the gravity nor the drag of a primed TNT. A primed TNT makes no splash. A
+fluid does not give it the needs-sync mark of TRK-UPD-001.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
+
 ## 2. Exposure and damage
 
 ### EXP-DMG-001: Entities in reach
