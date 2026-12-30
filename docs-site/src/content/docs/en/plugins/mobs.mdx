@@ -10,7 +10,7 @@ tracking: [228, 231]
 sources:
   - crates/rules/mob/mcrs_minecraft_goals/src/goal_spec.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob/src/targets.rs
-  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/teleport.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/teleport.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/path_query.rs
   - examples/pets/src/scout_plugin.rs
   - examples/pets/src/pets_plugin.rs
@@ -199,29 +199,33 @@ A stop, a repeat of the order that the mob holds and a new search of an accepted
 
 ## Teleport an entity
 
-To move an entity that is not a player, queue the command `EntityTeleportRequest` of `mcrs_minecraft_engine_entity_motion`. Do not write `Transform` alone: the command also sets the velocity, the ground flag and the head of the entity, stops the navigation and tells the viewers.
+To move an entity, queue the command `EntityTeleportRequest` of `mcrs_minecraft_engine_player_state`. The same command moves a player, see [Teleport a player](/docs/en/plugins/players/#teleport-a-player). Do not write `Transform` alone: the command also sets the velocity, the ground flag and the head of the entity, stops the navigation and tells the viewers.
 
 ```rust
-commands.queue(EntityTeleportRequest {
-    entity: mob,
-    position: DVec3::new(8.5, 70.0, 8.5),
+let place = Transform {
+    translation: DVec3::new(8.5, 70.0, 8.5),
     rotation: Rotation::new(90.0, 0.0),
-    body_yaw: TeleportBodyYaw::FollowRotation,
+};
+commands.queue(EntityTeleportRequest {
     velocity: TeleportVelocity::Set(DVec3::ZERO),
+    body_yaw: TeleportBodyYaw::FollowRotation,
+    ..EntityTeleportRequest::to(mob, place)
 });
 ```
 
-`TeleportVelocity::Keep` keeps the velocity. The command returns `Err(TeleportRefusal::Player)` for a player, `Err(TeleportRefusal::NoMotion)` for an entity without motion and `Err(TeleportRefusal::NoEntity)` for an entity that does not exist. A position outside the world returns `Err(TeleportRefusal::OutOfWorld)`. A rotation or a velocity that is not finite returns `Err(TeleportRefusal::NotFinite)`. A queued command logs a refusal as a warning.
+`EntityTeleportRequest::to` alone keeps the velocity and the yaw of the body. The command returns the new `Place`: the dimension and the `Transform`. It returns `Err(TeleportRefusal::NoMotion)` for an entity without motion and `Err(TeleportRefusal::NoEntity)` for an entity that does not exist. A position outside the world returns `Err(TeleportRefusal::OutOfWorld)`. A rotation or a velocity that is not finite returns `Err(TeleportRefusal::NotFinite)`. A mob cannot change dimension: another dimension returns `Err(TeleportRefusal::OtherDimension)`. A queued command logs a refusal as a warning.
 
 An observer of `EntityTeleportChange` changes two fields: `to` and `cancelled`. A write to `entity` or `from` has no effect. The command checks the destination after the observers, so a destination outside the world or a rotation that is not finite moves nothing.
 
 ```rust
 app.add_observer(|mut change: On<EntityTeleportChange>| {
-    change.event_mut().to.translation.y = 100.0;
+    change.event_mut().to.transform.translation.y = 100.0;
 });
 ```
 
 To cancel the teleport, set `change.event_mut().cancelled = true`. The command then returns `Err(TeleportRefusal::Cancelled)`, which a queued command logs at debug level only.
+
+After each completed teleport the server triggers `EntityTeleported`. It holds the entity and `from`, the place that the entity left, and the components of the entity already have their new values.
 
 ## Change the attack target of a mob
 

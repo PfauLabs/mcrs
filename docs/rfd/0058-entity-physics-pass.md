@@ -116,9 +116,9 @@ request message. This table gives the present writers.
 
 | Component | Crate | Writers on the server | Writers on the client |
 |---|---|---|---|
-| `Transform` | `mcrs_minecraft_motion_state` | the pass; for a player, the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player; for another entity, `EntityTeleportRequest` | the receive systems, the passengers, the orb move, the local step |
-| `Velocity` | same | the pass; the knockback of a mob; `EntityTeleportRequest`. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
-| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player; `EntityTeleportRequest` | the receive systems; the pass, for a simulated entity |
+| `Transform` | `mcrs_minecraft_motion_state` | the pass; `EntityTeleportRequest`; for a player, also the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player | the receive systems, the passengers, the orb move, the local step |
+| `Velocity` | same | the pass; the knockback of a mob; `EntityTeleportRequest`, for a mob. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
+| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player; `EntityTeleportRequest`; `apply_player_requests`, for the arrival of a teleport | the receive systems; the pass, for a simulated entity |
 | `FallDistance` | `mcrs_minecraft_motion_state` | the pass; the accepted moves, the respawn and the restore of a player | the pass |
 | `Contacts` | `mcrs_minecraft_engine_entity_motion` | the pass | the pass |
 | `BodyRotation` | `mcrs_minecraft_motion_state` | the pass, with the body turn; `EntityTeleportRequest` | the pass |
@@ -141,6 +141,27 @@ request message. This table gives the present writers.
 - The motion replication appends a written body to `Movers`, because only it reads the list. One
   system does this for a `Still` body. A second system does this in a frozen game.
 - A writer of `Velocity` does not write the velocity of a `Still` body.
+
+### One teleport request
+
+A teleport of a player and of a mob is one command, `EntityTeleportRequest` of
+`mcrs_minecraft_engine_player_state`. This supersedes `PlayerTeleportChange` and the teleport
+request that refused a player.
+
+- The request triggers `EntityTeleportChange` before the move. An observer cancels the move or
+  changes its destination.
+- Each completed move triggers `EntityTeleported` one time. It carries the place that the entity
+  left. A move that is refused, cancelled or lost has no such event.
+- For a mob and for a player that stays, `EntityTeleported` occurs inside the request. The
+  components have their new values, and the position packet is in the queue.
+- For a player that changes dimension, `EntityTeleported` occurs only in the new dimension. It
+  occurs after the placement and the position packet. The old place crosses in the arrival.
+- A join, a respawn, a repeat of a position packet and a movement correction trigger neither event.
+- A mob does not change dimension (CMD-TP-023).
+- The request sets the on-ground flag of a player (CMD-TP-024). For a player that changes
+  dimension, the new dimension sets it.
+- One function places a player, for the request and for `apply_player_requests`.
+- A later portal uses this request. `ChangeDimensionRequest` serves the respawn only.
 
 ## Design
 
@@ -218,7 +239,7 @@ temporal fact. A command is truth with one source.
 | the timer work list | same | the apply of the hits, `apply_health_requests` and the insert hook of `HurtTimers` add; the count systems remove | materialized |
 | the immunity table by entity type | same | one system, when the registries change | materialized derived |
 | `Attributes` (holds `AttributeInstances`) | `mcrs_minecraft_engine_mob_attributes` | `apply_attribute_edit` | truth |
-| `TeleportSync`, `PlayerSprinting` | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; `teleport` | truth |
+| `TeleportSync`, `PlayerSprinting` | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; for `TeleportSync`, `EntityTeleportRequest` | truth |
 | `EntityUuid`, `EntityType` | the key crates | only the spawner | truth, fixed at the spawn |
 | `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then `navigate_mobs` or `search_paths` for a mob with a `Navigation`, or a system in `MobSet::Order` or `MobSet::Override` for a mob without one | command |
 | `Navigation` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order` and `MobSet::Override`; the result: `navigate_mobs` and `search_paths` | truth; the order is a command |
@@ -438,9 +459,10 @@ order. The push step puts its crowd candidates in `CrowdCandidates`.
 - A command handler reads the world and puts its effects in the outbox of the command. An effect
   pushes a hit or sends a request. It writes no owned component.
 - After a command whose outbox had an effect, `settle` runs `CommandSettle` one time.
-- Each owner adds its call point system to `CommandSettle`: the hits, then the body and player
-  requests. So each kind of request keeps one apply function. The body requests are superseded. An `AttributeEdit`
-  and an `EffectEdit` need no call point, because they apply at once.
+- Each owner adds its call point system to `CommandSettle`: the hits, then their reports. So each
+  kind of request keeps one apply function. An `AttributeEdit`, an `EffectEdit` and an
+  `EntityTeleportRequest` need no call point, because they apply at once. **Superseded**: the body
+  requests and the player requests had a call point.
 - The run applies only `CommandHits`, in the order of the pushes. The hits of an attack packet
   stay in `PendingHits` for the packet phase.
 - The run drains each request message, also one that another system sent after the last call
@@ -737,7 +759,7 @@ A host changes the motion through the data of the game, not through a parallel m
 | the mind and the path costs of a mob type | a `KindMindPlugin` for the kind marker. For a kind without one, `set_default_mind` from an own observer. For a vanilla mob, disable its plugin or use `set_mind` |
 | a position | a teleport request or an insert of `Transform`. The body request is superseded |
 | a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a rotation | a write of the component |
-| a teleport of an entity that is not a player | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it or changes its destination `to` |
+| a teleport of a player or a mob | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it or changes its destination `to`; an observer of `EntityTeleported` acts after it. The request for a mob alone is superseded |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |
 
@@ -959,3 +981,7 @@ while the grid exists.
 2026-12-28: the section links are the one spatial index of entities. This supersedes the body grid,
 the rebuild and the part of RFD 84 about the grid. The sections "The push neighbours" and "The
 merge of dropped items" give the design.
+
+2026-12-30: one request moves a player and a mob. This supersedes the request for a mob alone, the
+separate event of a player and the call point of the player requests. Section "One teleport
+request" gives the design.

@@ -166,9 +166,10 @@ What each crate is:
   **Superseded in part**: `Transform`, `Rotation`, `Velocity`, `FallDistance` and `BodyRotation`
   live in `motion_state`, so that a rules crate reads them without the engine.
   The dependency list above is superseded too. `engine_entity` now depends on `bevy_ecs` and
-  `entity_kind`. It holds `Player`, `Riding`, `Passengers` and the message `EntityTeleported`.
+  `entity_kind`. It holds `Player`, `Riding` and `Passengers`. The event `EntityTeleported`
+  lives in `engine_player_state`, with `EntityTeleportRequest` and `EntityTeleportChange`.
   The message `ChangeDimensionRequest` and `DimensionChangeCause` live in `engine_player_flow`,
-  the crate that drains the request.
+  the crate that drains the request. Only the respawn writes it.
 - **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
 - **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
   components, the list of dimensions, the seed, the game rules, the entity ids and births, and
@@ -308,7 +309,8 @@ name.
 
 - **`engine_player_state`.** The facts of a player that a crate reads without the flow: the
   loaded client, the client facts, the input flags, the game mode, the teleport state, the body
-  and the player file state, each with the plugin that keeps it.
+  and the player file state, each with the plugin that keeps it. It also holds the teleport request
+  of a player and a mob, and the departure requests.
 - **`engine_player_swing`.** The swing of a player: the request, the cooldown and the plugin.
   Determination 24 of RFD 14 allows this small crate. It holds one abstraction of 223 lines
   without its tests, and five crates share it: `vanilla_swing`, `vanilla_inventory`, `vanilla_block_place`, the

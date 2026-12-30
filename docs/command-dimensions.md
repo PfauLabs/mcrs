@@ -104,9 +104,14 @@ see the change. Then:
   departure of the tick. That world applies the order at its sync point, after the arrivals of
   the tick.
 
-The world of the player triggers `PlayerTeleportChange` when it applies a teleport. An observer
-can cancel the teleport or change its destination. A player of another world gets that event
-after the run, so the later effects and lines of the tick see the requested place.
+`Worlds::teleport` and the order of another world run the command `EntityTeleportRequest` in the
+world of the player. The command triggers `EntityTeleportChange` before the move. An observer can
+cancel the teleport or change its destination. A player of another world gets that event after the
+run, so the later effects and lines of the tick see the requested place.
+
+`EntityTeleported` follows each accepted move. A teleport in this dimension triggers it after the
+writes and the position packet. A teleport to another dimension triggers it in the new world, after
+the placement of the player. A departure that finds no dimension has no such event.
 
 `Worlds::edit_clock` changes the copy of the clocks in this world at once, so the rest of the
 tick reads the new time. The world sends the change in its output. The coordinator applies it to
@@ -129,10 +134,11 @@ dimension, the arrival and the carried state of the player (`CarriedPlayer`). Th
 is a plain struct of the components that go with the player. A component that is not in it stays
 in the old world and is despawned with the old entity.
 
-A portal writes `ChangeDimensionRequest`, and a command writes a departure request. At the end
-of tick T, the old world takes the carried state of each player that a request names. Then it
-despawns the player and puts the departure in its output, after its packets. A game mode that
-changed in tick T reaches the viewers before the despawn.
+`EntityTeleportRequest` with another dimension writes a departure request. A command, a plugin
+and a later portal use it. A respawn writes `ChangeDimensionRequest`. At the end of tick T, the
+old world takes the carried state of each player that a request names. Then it despawns the
+player and puts the departure in its output, after its packets. A game mode that changed in
+tick T reaches the viewers before the despawn.
 
 The host reads the departures when it takes the outputs, in the dimension order. For each
 departure, the steps are:
@@ -199,7 +205,7 @@ entity only inside its world, because two worlds can give the same id.
 | `PlayerRoster` | materialized derived state: the players that each world reported | the coordinator; replaced by each report |
 | `ForeignPlayers` | copy of the rows of `PlayerRoster` for the other worlds | each dimension world; replaced by each input |
 | `RunningDimensions` | truth: the dimensions that run | the coordinator; each world holds a copy |
-| `DepartureRequests` | temporal fact: the players that the commands of a tick send away | each dimension world; emptied after the tick |
+| `DepartureRequests` | temporal fact: the players that the teleports of a tick send away | each dimension world; emptied after the tick |
 | `Whitelist` | truth: the whitelist and its two settings | the host; each dimension world holds a copy |
 | `DimMail` | temporal fact: the orders, clock changes, whitelist changes and handoffs of a tick | each dimension world; emptied into the output of the tick |
 | `CommandOutbox` | temporal fact: the order of the effects and the messages of one call | each dimension world; emptied after each call |
