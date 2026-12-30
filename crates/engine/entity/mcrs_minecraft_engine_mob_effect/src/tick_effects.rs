@@ -18,7 +18,7 @@ pub(crate) fn tick_effects<F: QueryFilter>(
         effects.tick(&mut changes);
         publish(entity, &mut changes, &mut changed);
         if effects.is_empty() {
-            commands.entity(entity).remove::<ActiveEffects>();
+            commands.entity(entity).try_remove::<ActiveEffects>();
         }
     }
 }

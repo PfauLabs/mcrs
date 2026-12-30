@@ -144,6 +144,6 @@ pub(crate) fn merge_pairs(
             item.absorb(absorbed);
         }
         merged.0.extend([target, source]);
-        commands.entity(source).despawn();
+        commands.entity(source).try_despawn();
     }
 }

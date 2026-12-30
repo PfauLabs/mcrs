@@ -12,7 +12,7 @@ pub(crate) fn clear_removed_player_effects(
 ) {
     for (player, dying) in &players {
         if dying.state().corpse_removed() {
-            commands.entity(player).remove::<ActiveEffects>();
+            commands.entity(player).try_remove::<ActiveEffects>();
         }
     }
 }

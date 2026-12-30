@@ -69,12 +69,12 @@ pub(crate) fn apply_effect_edits(
             .get(entity)
             .is_ok_and(|(_, effects)| effects.is_some_and(ActiveEffects::is_empty))
         {
-            commands.entity(entity).remove::<ActiveEffects>();
+            commands.entity(entity).try_remove::<ActiveEffects>();
         }
     }
     for (entity, effects) in fresh.drain() {
         if !effects.is_empty() {
-            commands.entity(entity).insert(effects);
+            commands.entity(entity).try_insert(effects);
         }
     }
 }

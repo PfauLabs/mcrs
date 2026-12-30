@@ -145,12 +145,12 @@ pub(crate) fn update_anger(
         let mut next = *anger;
         let update = next.update(now, senses, duration, &KeyedStream::new(key, now));
         if next != *anger {
-            commands.entity(mob).insert(next);
+            commands.entity(mob).try_insert(next);
         }
         if update == AngerUpdate::Stop {
             commands
                 .entity(mob)
-                .queue(|mob: EntityWorldMut| calm_mob(mob, TargetCause::Anger));
+                .queue_silenced(|mob: EntityWorldMut| calm_mob(mob, TargetCause::Anger));
         }
     }
 }

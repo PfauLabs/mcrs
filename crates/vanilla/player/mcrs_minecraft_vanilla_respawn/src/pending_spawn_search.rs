@@ -75,6 +75,6 @@ pub(crate) fn finish_spawn_searches(
         if let ArrivedSpawn::At(spawn) = arrived {
             placements.write(PlayerRequest::place(player, Arrival::absolute(spawn)));
         }
-        commands.entity(player).remove::<PendingSpawnSearch>();
+        commands.entity(player).try_remove::<PendingSpawnSearch>();
     }
 }

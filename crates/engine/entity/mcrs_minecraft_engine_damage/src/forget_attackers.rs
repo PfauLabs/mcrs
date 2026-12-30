@@ -24,7 +24,7 @@ pub(crate) fn forget_attackers(
             .and_then(|attacker| attackers.get(attacker).ok())
             .is_some_and(|health| health.is_none_or(Health::has_health));
         if hurt_by.has_expired(alive, next_think) {
-            commands.entity(entity).remove::<HurtBy>();
+            commands.entity(entity).try_remove::<HurtBy>();
         }
     }
 }
