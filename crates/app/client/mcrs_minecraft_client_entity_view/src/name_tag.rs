@@ -8,7 +8,7 @@ use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, ShiftKey};
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
-use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormQuery, Motion, TickRun};
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityFormQuery, Motion, TickRun, entity_size};
 use mcrs_minecraft_entity_visual_frame::EntityLight;
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
@@ -312,7 +312,7 @@ fn sync_name_tags(
         );
         let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
         let placed = pieces(draw, &tag, &matrix, glyphs, light, BACKGROUND_OPACITY);
-        let at = anchor(position, EntityForm::from(form).box_height(kind));
+        let at = anchor(position, f64::from(entity_size(kind, form.into()).height));
         let block = at.floor();
         let around = (at - block).as_vec3();
         let cell = block.as_ivec3().to_array();

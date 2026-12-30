@@ -3,9 +3,10 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_entity_kind::has_kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::ShownHealth;
-use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormQuery};
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityFormQuery, entity_size};
 use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
 use crate::block_target::{EntityBox, Reach, Target, target};
@@ -29,16 +30,17 @@ pub type Targets = (
 );
 
 const fn is_aimable(kind: EntityType) -> bool {
-    !matches!(
-        kind,
-        EntityType::Item
-            | EntityType::ExperienceOrb
-            | EntityType::TextDisplay
-            | EntityType::BlockDisplay
-            | EntityType::ItemDisplay
-            | EntityType::ItemFrame
-            | EntityType::GlowItemFrame
-    )
+    has_kind(kind)
+        && !matches!(
+            kind,
+            EntityType::Item
+                | EntityType::ExperienceOrb
+                | EntityType::TextDisplay
+                | EntityType::BlockDisplay
+                | EntityType::ItemDisplay
+                | EntityType::ItemFrame
+                | EntityType::GlowItemFrame
+        )
 }
 
 pub type Pickable = (Without<LocalPlayer>, Without<HostEntity>);
@@ -63,7 +65,7 @@ pub fn pick(
             if !is_aimable(kind) || health.is_some_and(|health| health.is_dying()) {
                 return None;
             }
-            let size = EntityForm::from(form).dimensions(kind)?;
+            let size = entity_size(kind, form.into());
             let aabb = Aabb::of_entity(transform.translation, size.width, size.height);
             Some(EntityBox {
                 entity,

@@ -1,7 +1,7 @@
 #[cfg(feature = "bevy")]
 use bevy_ecs::query::{Changed, Or};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity_kind::{BabyScale, EntitySize, has_kind};
+use mcrs_minecraft_entity_kind::{BabyScale, EntitySize};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Baby, EntityScale};
 use mcrs_minecraft_pose::{Dimensions, Pose};
@@ -105,57 +105,43 @@ impl From<EntityFormRow<'_>> for EntityForm {
 
 impl EntityForm {
     #[must_use]
-    pub fn dimensions(self, kind: EntityType) -> Option<Dimensions> {
-        match self.kind_data {
-            Some(KindData::Marker(true)) => return Some(Dimensions::fixed(0.0, 0.0)),
-            Some(KindData::Interaction { width, height, .. }) => {
-                return Some(Dimensions::fixed(width, height));
-            }
-            _ => {}
-        }
-        let dimensions = if kind == EntityType::Player {
-            self.pose.player_dimensions()
-        } else if has_kind(kind) {
-            let size = EntitySize::of(kind);
-            if let Some(buried) = buried_warden(kind, self.pose) {
-                return Some(buried);
-            }
-            let scale = if self.baby.0 {
-                BabyScale::of(kind).0
-            } else {
-                1.0
-            };
-            Dimensions::scalable(size.width * scale, size.height * scale)
-                .with_eye_height(size.eye_height * scale)
-        } else {
-            return None;
-        };
-        Some(dimensions.scaled(self.scale.0 as f32))
-    }
-
-    #[must_use]
     pub fn eye_height(self, kind: EntityType) -> f64 {
-        if let Some(height) = self.interaction_point_height() {
-            return f64::from(INTERACTION_EYE_FACTOR * height);
-        }
-        self.dimensions(kind)
-            .map_or(0.0, |dimensions| f64::from(dimensions.eye_height))
+        f64::from(self.eye(kind))
     }
 
-    #[must_use]
-    pub fn box_height(self, kind: EntityType) -> f64 {
-        self.dimensions(kind)
-            .map_or(0.0, |dimensions| f64::from(dimensions.height))
-    }
-
-    fn interaction_point_height(self) -> Option<f32> {
+    pub(crate) fn eye(self, kind: EntityType) -> f32 {
+        let scale = self.scale.0 as f32;
         match self.kind_data {
+            Some(KindData::Marker(true)) => return 0.0,
             Some(KindData::Interaction {
                 height,
                 size_received,
                 ..
-            }) => Some(if size_received { height } else { 0.0 }),
-            _ => None,
+            }) => {
+                return if size_received {
+                    INTERACTION_EYE_FACTOR * height
+                } else {
+                    0.0
+                };
+            }
+            _ => {}
+        }
+        if kind == EntityType::Player {
+            return self.pose.player_dimensions().scaled(scale).eye_height;
+        }
+        if let Some(buried) = buried_warden(kind, self.pose) {
+            return buried.eye_height;
+        }
+        let eye_height = EntitySize::of(kind).eye_height;
+        let grown = if self.baby.0 {
+            eye_height * BabyScale::of(kind).0
+        } else {
+            eye_height
+        };
+        if self.pose == Pose::Sleeping {
+            grown
+        } else {
+            grown * scale
         }
     }
 }

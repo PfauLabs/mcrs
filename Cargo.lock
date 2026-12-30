@@ -5907,6 +5907,7 @@ dependencies = [
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_value",
  "mcrs_minecraft_entity_visual",

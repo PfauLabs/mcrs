@@ -390,6 +390,18 @@ impl Shape {
     }
 }
 
+#[must_use]
+pub fn entity_size(kind: EntityType, form: EntityForm) -> EntitySize {
+    let vehicle = SeatVehicle {
+        kind,
+        form,
+        ticks: KindTicks::default(),
+        walk: None,
+    };
+    let shape = shape(vehicle, ride(kind));
+    EntitySize::new(shape.width, shape.height, form.eye(kind))
+}
+
 fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
     let form = vehicle.form;
     let scale = Factor::both(form.scale.0 as f32);

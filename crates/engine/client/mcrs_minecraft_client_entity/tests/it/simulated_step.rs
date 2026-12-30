@@ -86,7 +86,7 @@ pub(crate) fn set_type_entry(client: &mut Client, id: i32, value: MetaDataValue<
     set_entry(client, id, TYPE_ENTRY, value);
 }
 
-fn set_entry(client: &mut Client, id: i32, index: u8, value: MetaDataValue<'static>) {
+pub(crate) fn set_entry(client: &mut Client, id: i32, index: u8, value: MetaDataValue<'static>) {
     client.receive(ClientboundSetEntityData {
         entity_id: VarInt(id),
         metadata: Metadata(vec![MetadataEntry { index, value }]),

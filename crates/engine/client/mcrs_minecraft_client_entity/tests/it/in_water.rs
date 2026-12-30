@@ -12,11 +12,12 @@ use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::passengers::set_passengers;
-use crate::simulated_step::{client_over_a_floor, set_type_entry, stack};
+use crate::simulated_step::{client_over_a_floor, set_entry, set_type_entry, stack};
 use crate::{Client, add_entity};
 
 const SWIMMER: i32 = 1;
 const BOAT: i32 = 2;
+const SLIME_SIZE: u8 = 18;
 const CELL: BlockPos = BlockPos::new(8, 4, 8);
 const CENTRE: DVec3 = DVec3::new(8.5, 4.0, 8.5);
 
@@ -133,6 +134,46 @@ fn an_entity_is_in_the_water_that_its_box_touches() {
         if let Some(pose) = pose {
             let entity = client.entity(SWIMMER).expect("the entity was added");
             client.app.world_mut().entity_mut(entity).insert(pose);
+        }
+        client.tick();
+        assert_eq!(in_water(&mut client), expected, "{name}");
+    }
+}
+
+#[test]
+fn the_box_in_the_water_has_the_size_of_the_type_and_of_the_entity_data() {
+    for (name, kind, size, x, expected) in [
+        ("an arrow in water", EntityType::Arrow, None, 9.2, true),
+        ("an arrow beside water", EntityType::Arrow, None, 9.3, false),
+        ("a boat in water", EntityType::OakBoat, None, 9.6, true),
+        ("a boat beside water", EntityType::OakBoat, None, 9.7, false),
+        (
+            "a slime before its size",
+            EntityType::Slime,
+            None,
+            9.9,
+            false,
+        ),
+        (
+            "a slime of the size 4",
+            EntityType::Slime,
+            Some(4),
+            9.9,
+            true,
+        ),
+        (
+            "a slime of the size 1",
+            EntityType::Slime,
+            Some(1),
+            9.9,
+            false,
+        ),
+    ] {
+        let mut client = over(&[(CELL, fluid("minecraft:water", "0"))]);
+        client.receive(add_entity(SWIMMER, kind, CENTRE.with_x(x), 0.0, 0.0));
+        if let Some(size) = size {
+            let size = MetaDataValue::VarInt(VarInt(size));
+            set_entry(&mut client, SWIMMER, SLIME_SIZE, size);
         }
         client.tick();
         assert_eq!(in_water(&mut client), expected, "{name}");
