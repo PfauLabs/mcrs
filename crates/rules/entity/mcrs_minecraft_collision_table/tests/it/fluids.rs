@@ -340,6 +340,15 @@ fn ien_mov_001_005_007_a_fluid_floats_slows_and_carries_an_item() {
             false,
         ),
         (
+            "dry, stopped by a floor",
+            world(&[([-4, -1, -4], [4, -1, 4], "stone")]),
+            normal,
+            0.0,
+            [0.0, -0.5],
+            [0.0, 0.0],
+            true,
+        ),
+        (
             "deep water",
             still("water"),
             normal,

@@ -56,6 +56,7 @@ const SMALL_SPEED: f64 = 0.003;
 const JUMP_DELAY: u8 = 10;
 const AIR_SPEED: f32 = 0.02;
 const ITEM_STOP: f64 = 1.0e-6;
+const ITEM_SYNC_CHANGE: f64 = 0.01;
 const BUOYANT_DEPTH: f64 = 0.1_f32 as f64;
 const WATER_SLOWDOWN: f64 = 0.99_f32 as f64;
 const LAVA_SLOWDOWN: f64 = 0.95_f32 as f64;
@@ -350,6 +351,7 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         && body.flags.on_ground
         && body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z <= CLIP
         && !moves;
+    let velocity_before_move = body.velocity;
     let falls = match category {
         Category::Item => !float(body),
         Category::ExperienceOrb if eyes_in_water => {
@@ -425,7 +427,10 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         enter_fluids(view, row, row.dimensions, moving.lava_current, body);
     }
     if category == Category::Item {
-        outcome.needs_sync = body.fluid.in_water() || body.fluid.in_lava();
+        outcome.needs_sync = (body.velocity - velocity_before_move).length_squared()
+            > ITEM_SYNC_CHANGE
+            || body.fluid.in_water()
+            || body.fluid.in_lava();
     }
     outcome
 }
