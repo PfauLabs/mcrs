@@ -15,6 +15,8 @@ use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_kind::has_kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Transform;
 
@@ -23,6 +25,7 @@ pub(crate) fn complete_mob(
     mobs: Query<(
         Option<&EntityType>,
         &Transform,
+        Has<EntityUuid>,
         Has<MotionId>,
         Has<Attributes>,
     )>,
@@ -31,13 +34,16 @@ pub(crate) fn complete_mob(
     mut commands: Commands,
 ) {
     let mob = add.event().entity;
-    let Ok((entity_type, transform, has_id, has_attributes)) = mobs.get(mob) else {
+    let Ok((entity_type, transform, has_uuid, has_id, has_attributes)) = mobs.get(mob) else {
         return;
     };
     let Some(&entity_type) = entity_type else {
         tracing::warn!(entity = ?mob, "a mob has no entity type; it does not move and no client sees it");
         return;
     };
+    if !has_uuid || !has_kind(entity_type) {
+        tracing::warn!(entity = ?mob, ?entity_type, has_uuid, "a mob has no UUID or no kind; no client sees it");
+    }
     let mut spawned = commands.entity(mob);
     if !has_attributes && let Some(bases) = attribute_bases(entity_type) {
         spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
