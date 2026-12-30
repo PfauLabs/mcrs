@@ -88,6 +88,7 @@ fn tick_in(
         rest: &mut RestState::default(),
         no_gravity: false,
         lava_current,
+        game_time: 0,
         living: Some(LivingMoving {
             steering: Some(&steering),
             gait: &mut GaitState::default(),
@@ -401,26 +402,134 @@ fn ien_mov_001_005_007_a_fluid_floats_slows_and_carries_an_item() {
     }
 }
 
+#[test]
+fn xp_orb_001_002_003_an_orb_swims_with_its_eyes_in_water_and_hops_in_lava() {
+    let pool = |block| world(&[([-2, 0, -2], [2, 0, 2], block)]);
+    let covered = world(&[
+        ([-2, 0, -2], [2, 0, 2], "water"),
+        ([-2, 1, -2], [2, 1, 2], "stone"),
+    ]);
+    let source = EntityUuid::from_u128(0x0123_4567_89ab_cdef);
+    let cases = [
+        (
+            "dry",
+            world(&[]),
+            0,
+            0.0,
+            [0.1, 0.0],
+            [0.098, -0.0294, 0.0],
+            false,
+        ),
+        (
+            "deep water",
+            pool("water"),
+            0,
+            0.0,
+            [0.1, 0.0],
+            [0.09702, 0.00049, 0.0],
+            false,
+        ),
+        (
+            "deep water, top speed",
+            pool("water"),
+            0,
+            0.0,
+            [0.0, 0.1],
+            [0.0, 0.0588, 0.0],
+            false,
+        ),
+        (
+            "eyes above the water",
+            pool("water"),
+            0,
+            0.49,
+            [0.0, 0.0],
+            [0.0, -0.0294, 0.0],
+            false,
+        ),
+        (
+            "eyes above the level, below a ceiling",
+            covered,
+            0,
+            0.49,
+            [0.0, 0.0],
+            [0.0, 0.00049, 0.0],
+            false,
+        ),
+        (
+            "lava",
+            pool("lava"),
+            7,
+            0.0,
+            [0.0, 0.0],
+            [0.050_778_197, 0.196_000_007, 0.007_041_528],
+            true,
+        ),
+        (
+            "lava, one tick later",
+            pool("lava"),
+            8,
+            0.0,
+            [0.0, 0.0],
+            [0.118_517_551, 0.196_000_007, 0.037_960_708],
+            true,
+        ),
+    ];
+    let size = EntitySize::of(EntityType::ExperienceOrb);
+    let row = MotionRow::experience_orb(
+        Dimensions::scalable(size.width, size.height).with_eye_height(size.eye_height),
+    );
+    for (case, world, game_time, height, [vx, vy], expected, needs_sync) in cases {
+        let subject = Other {
+            row,
+            key: source,
+            game_time,
+            lava_current: LavaCurrent::Normal,
+        };
+        let start = body(MIDDLE + DVec3::Y * height, DVec3::new(vx, vy, 0.0));
+        let (end, outcome) = tick_other(&world, subject, start);
+        assert_near(end.velocity, DVec3::from_array(expected), case);
+        assert_eq!(outcome.needs_sync, needs_sync, "{case}");
+    }
+}
+
+struct Other {
+    row: MotionRow,
+    key: EntityUuid,
+    game_time: i64,
+    lava_current: LavaCurrent,
+}
+
 fn tick_item(
     world: &TestWorld,
-    mut body: BodyState,
+    body: BodyState,
     lava_current: LavaCurrent,
 ) -> (BodyState, TickOutcome) {
+    let size = EntitySize::of(EntityType::Item);
+    let subject = Other {
+        row: MotionRow::item(Dimensions::scalable(size.width, size.height)),
+        key: EntityUuid::from_u128(0),
+        game_time: 0,
+        lava_current,
+    };
+    tick_other(world, subject, body)
+}
+
+fn tick_other(world: &TestWorld, subject: Other, mut body: BodyState) -> (BodyState, TickOutcome) {
     let tables = Tables::new(common::table().clone());
     let mut world = world.clone();
     world.build_masks(&tables.collision);
-    let size = EntitySize::of(EntityType::Item);
-    let row = MotionRow::item(Dimensions::scalable(size.width, size.height));
     let moving = Moving {
-        key: EntityUuid::from_u128(0),
-        kind: &row,
+        key: subject.key,
+        kind: &subject.row,
         body: &mut body,
         age: 1,
         phase: 0,
         last_path: &mut MovePath::default(),
         rest: &mut RestState::default(),
         no_gravity: false,
-        lava_current,
+        lava_current: subject.lava_current,
+        game_time: subject.game_time,
         living: None,
     };
     let outcome = tick_entity(

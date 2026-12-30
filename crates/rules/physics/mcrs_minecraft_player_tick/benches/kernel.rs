@@ -223,6 +223,7 @@ fn bench_entities(c: &mut Criterion) {
                     rest: &mut rest,
                     no_gravity: false,
                     lava_current: LavaCurrent::Normal,
+                    game_time: 0,
                     living: Some(LivingMoving {
                         steering: None,
                         gait: &mut gait,
@@ -265,6 +266,7 @@ fn bench_entities(c: &mut Criterion) {
                     rest: &mut rest,
                     no_gravity: false,
                     lava_current: LavaCurrent::Normal,
+                    game_time: 0,
                     living: None,
                 }),
                 false,

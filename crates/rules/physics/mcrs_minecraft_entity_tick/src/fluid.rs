@@ -24,6 +24,7 @@ use mcrs_voxel::BlockPos;
 use mcrs_voxel::SectionPos;
 
 const INSET: f64 = 0.001;
+const SOURCE_AMOUNT: u8 = 8;
 const LOADED_MARGIN: f64 = 1.0;
 const SHALLOW: f64 = 0.4;
 const EDGE_DROP: f32 = 0.888_888_9;
@@ -54,6 +55,7 @@ impl Immersion {
 struct Immersions {
     water: Immersion,
     lava: Immersion,
+    eyes_in_water: bool,
 }
 
 impl Immersions {
@@ -88,6 +90,9 @@ fn immersions<W: CollisionWorld, B: EntityColliders>(
     }
     let mut water = Immersion::default();
     let mut lava = Immersion::default();
+    let mut eyes_in_water = false;
+    let eye = position.y + f64::from(dimensions.eye_height);
+    let (column_x, column_z) = (floor_block(position.x), floor_block(position.z));
     for x in low[0]..=high[0] {
         for y in low[1]..=high[1] {
             for z in low[2]..=high[2] {
@@ -99,6 +104,10 @@ fn immersions<W: CollisionWorld, B: EntityColliders>(
                 let surface = f64::from(y) + surface_height(view, &cell, at);
                 if surface < bounds.min.y {
                     continue;
+                }
+                if x == column_x && z == column_z && cell.flags.contains(BlockFlags::WATER) {
+                    let top = eye_surface(view, &cell, at, surface);
+                    eyes_in_water |= eye >= f64::from(y) && eye <= top;
                 }
                 let fluid = if cell.flags.contains(BlockFlags::WATER) {
                     &mut water
@@ -116,7 +125,26 @@ fn immersions<W: CollisionWorld, B: EntityColliders>(
         }
     }
     let touched = water.height > 0.0 || lava.height > 0.0;
-    (touched && surroundings_loaded(view.world, &bounds)).then_some(Immersions { water, lava })
+    (touched && surroundings_loaded(view.world, &bounds)).then_some(Immersions {
+        water,
+        lava,
+        eyes_in_water,
+    })
+}
+
+fn eye_surface<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    cell: &StateCollision,
+    at: BlockPos,
+    surface: f64,
+) -> f64 {
+    let source =
+        cell.fluid_amount == SOURCE_AMOUNT && !cell.flags.contains(BlockFlags::FALLING_FLUID);
+    if source && state(view, at + IVec3::Y).sturdy_below {
+        f64::from(at.y + 1)
+    } else {
+        surface
+    }
 }
 
 pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
@@ -125,10 +153,10 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     dimensions: Dimensions,
     lava_current: LavaCurrent,
     body: &mut BodyState,
-) {
+) -> bool {
     body.fluid = FluidContact::default();
     let Some(found) = immersions(view, body.position, dimensions) else {
-        return;
+        return false;
     };
     body.fluid = found.contact();
     if row.pushed_by_current {
@@ -139,6 +167,7 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
         let push = found.water.push(WATER_CURRENT) + found.lava.push(lava_current);
         body.velocity += least_push(push, body.velocity);
     }
+    found.eyes_in_water
 }
 
 fn fluid_box(position: DVec3, dimensions: Dimensions) -> Aabb {

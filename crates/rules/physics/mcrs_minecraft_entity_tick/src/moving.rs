@@ -22,6 +22,7 @@ pub struct Moving<'a> {
     pub rest: &'a mut RestState,
     pub no_gravity: bool,
     pub lava_current: LavaCurrent,
+    pub game_time: i64,
     pub living: Option<LivingMoving<'a>>,
 }
 

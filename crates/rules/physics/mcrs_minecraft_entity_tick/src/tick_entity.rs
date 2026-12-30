@@ -2,6 +2,8 @@ use glam::DVec2;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
 
@@ -31,6 +33,7 @@ use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::intersects;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CLIP;
 use mcrs_minecraft_collision_shape::COLLISION;
 use mcrs_minecraft_collision_world::CollisionWorld;
@@ -58,6 +61,11 @@ const WATER_SLOWDOWN: f64 = 0.99_f32 as f64;
 const LAVA_SLOWDOWN: f64 = 0.95_f32 as f64;
 const RISE: f64 = 5.0e-4_f32 as f64;
 const TOP_RISE_SPEED: f64 = 0.06_f32 as f64;
+const SWIM_DRAG: f32 = 0.99;
+const SWIM_RISE: f32 = 5.0e-4;
+const TOP_SWIM_SPEED: f32 = 0.06;
+const LAVA_HOP_RISE: f32 = 0.2;
+const LAVA_HOP_SPREAD: f32 = 0.2;
 const MOVED: f64 = 2.500_000_3e-7_f32 as f64;
 const STABLE_TURN: f32 = 15.0;
 const STABLE_TICKS: u8 = 10;
@@ -336,14 +344,18 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
     let body = &mut *moving.body;
     let start = body.position;
     let category = row.category;
-    if category == Category::Item {
-        enter_fluids(view, row, row.dimensions, moving.lava_current, body);
-    }
+    let eyes_in_water = matches!(category, Category::Item | Category::ExperienceOrb)
+        && enter_fluids(view, row, row.dimensions, moving.lava_current, body);
     let resting_item = category == Category::Item
         && body.flags.on_ground
         && body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z <= CLIP
         && !moves;
     let falls = match category {
+        Category::Item => !float(body),
+        Category::ExperienceOrb if eyes_in_water => {
+            swim(body);
+            false
+        }
         Category::ExperienceOrb => {
             let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
             !intersects(
@@ -355,8 +367,12 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         }
         _ => true,
     };
-    if falls && !(category == Category::Item && float(body)) {
+    if falls {
         body.velocity.y -= gravity;
+    }
+    if category == Category::ExperienceOrb && in_lava(view, body.position) {
+        body.velocity = lava_hop(moving.key, moving.game_time);
+        outcome.needs_sync = true;
     }
     let fall_velocity = body.velocity.y;
     let mut dy = 0.0;
@@ -426,6 +442,30 @@ fn float(body: &mut BodyState) -> bool {
         body.velocity.y += RISE;
     }
     true
+}
+
+fn swim(body: &mut BodyState) {
+    body.velocity.x *= f64::from(SWIM_DRAG);
+    body.velocity.z *= f64::from(SWIM_DRAG);
+    body.velocity.y = (body.velocity.y + f64::from(SWIM_RISE)).min(f64::from(TOP_SWIM_SPEED));
+}
+
+fn in_lava<W: CollisionWorld, B: EntityColliders>(view: View<'_, W, B>, position: DVec3) -> bool {
+    let flags = view
+        .tables
+        .collision
+        .state(state_at(view.world, block_at(position)))
+        .flags;
+    flags.contains(BlockFlags::FLUID) && !flags.contains(BlockFlags::WATER)
+}
+
+fn lava_hop(key: EntityUuid, game_time: i64) -> DVec3 {
+    let (_, low) = key.0.as_u64_pair();
+    let mut random = LegacyRandom::new(low ^ game_time.cast_unsigned());
+    let mut spread = || (random.next_f32() - random.next_f32()) * LAVA_HOP_SPREAD;
+    let x = spread();
+    let z = spread();
+    DVec3::new(f64::from(x), f64::from(LAVA_HOP_RISE), f64::from(z))
 }
 
 fn settle<W: CollisionWorld, B: EntityColliders>(

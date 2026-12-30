@@ -106,6 +106,7 @@ fn replay(
                 rest: &mut entity.rest,
                 no_gravity: entity.no_gravity,
                 lava_current: LavaCurrent::Normal,
+                game_time: 0,
                 living: living.then_some(LivingMoving {
                     steering: None,
                     gait: &mut entity.gait,

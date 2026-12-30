@@ -19,6 +19,7 @@ pub struct StateSpec<'a> {
     pub motion: BlockMotion,
     pub path: PathType,
     pub fluid_amount: u8,
+    pub sturdy_below: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +106,7 @@ impl CollisionTableBuilder {
             motion: spec.motion,
             path: spec.path,
             fluid_amount: spec.fluid_amount,
+            sturdy_below: spec.sturdy_below,
         });
         BlockStateId::checked(number, self.states.len())
     }
