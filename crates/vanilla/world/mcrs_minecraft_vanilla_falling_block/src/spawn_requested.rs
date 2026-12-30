@@ -1,6 +1,7 @@
 use bevy_ecs::message::Message;
 use bevy_ecs::message::Messages;
 use bevy_ecs::system::Commands;
+use bevy_ecs::system::EntityCommands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
@@ -48,26 +49,30 @@ pub(crate) fn spawn_requested(
             );
             continue;
         }
-        let falling_block = request.falling_block;
-        let fall = commands.spawn((
-            Age::new(request.age),
-            Falling(falling_block),
-            Appearance {
-                look: SpawnLook::FallingBlock {
-                    state: falling_block.carried,
-                    start: BlockPos::from(falling_block.start),
-                },
-            },
-        ));
-        let body = BodyState {
-            position: request.position,
-            ..BodyState::default()
-        };
-        spawn_server_entity(
-            fall,
-            request.key,
-            EntityType::FallingBlock,
-            BodyStart::new(body),
-        );
+        make_falling_block(commands.spawn_empty(), &request);
     }
+}
+
+pub(crate) fn make_falling_block(mut entity: EntityCommands, request: &FallingBlockSpawnRequest) {
+    let falling_block = request.falling_block;
+    entity.insert((
+        Age::new(request.age),
+        Falling(falling_block),
+        Appearance {
+            look: SpawnLook::FallingBlock {
+                state: falling_block.carried,
+                start: BlockPos::from(falling_block.start),
+            },
+        },
+    ));
+    let body = BodyState {
+        position: request.position,
+        ..BodyState::default()
+    };
+    spawn_server_entity(
+        entity,
+        request.key,
+        EntityType::FallingBlock,
+        BodyStart::new(body),
+    );
 }

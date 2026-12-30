@@ -219,9 +219,14 @@ pub fn drop_block(world: &mut World, pos: BlockPos, state: BlockStateId) {
     world.write_message(FallRequest { pos, state });
 }
 
-pub fn start_fall(world: &mut World, cell: BlockPos, state: BlockStateId, position: DVec3) {
+pub fn start_fall(
+    world: &mut World,
+    cell: BlockPos,
+    state: BlockStateId,
+    position: DVec3,
+) -> Entity {
     set_block(world, cell, state);
-    world.spawn(PendingFall {
+    let pending = PendingFall {
         start: Start {
             leftover: BlockStateId::AIR,
             position,
@@ -233,7 +238,8 @@ pub fn start_fall(world: &mut World, cell: BlockPos, state: BlockStateId, positi
             },
         },
         expected: state,
-    });
+    };
+    world.spawn(pending).id()
 }
 
 pub fn falling_blocks(world: &mut World) -> Vec<(Entity, Falling)> {

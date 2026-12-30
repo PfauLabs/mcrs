@@ -125,9 +125,6 @@ impl Plugin for FallingBlockDimensionPlugin {
                         .in_set(FallStartSet)
                         .after(FallingBlockSet::StartReview)
                         .run_if(any_with_component::<PendingFall>),
-                    spawn_requested
-                        .in_set(FallStartSet)
-                        .run_if(on_message::<FallingBlockSpawnRequest>),
                 )
                     .chain()
                     .in_set(TickSet::WorldWrite)

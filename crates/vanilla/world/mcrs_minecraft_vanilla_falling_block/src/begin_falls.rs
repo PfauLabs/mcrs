@@ -1,5 +1,4 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::In;
@@ -15,6 +14,7 @@ use mcrs_voxel::BlockPos;
 
 use crate::FallingBlockSpawnRequest;
 use crate::PendingFall;
+use crate::spawn_requested::make_falling_block;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Beginning {
@@ -45,7 +45,6 @@ fn begin(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     mut births: EntityBirths,
-    mut spawns: MessageWriter<FallingBlockSpawnRequest>,
 ) {
     let Ok(&PendingFall { start, expected }) = pending.get(entity) else {
         return;
@@ -57,13 +56,24 @@ fn begin(
         commands.entity(entity).despawn();
         return;
     }
+    if !start.position.is_finite() {
+        tracing::warn!(
+            ?pos,
+            "the start position is not finite; the block does not fall"
+        );
+        commands.entity(entity).despawn();
+        return;
+    }
     commands.apply_blocks(BlockTurn::set(pos, start.leftover));
-    let key = births.born(&BirthSource::Block(pos));
-    commands.entity(entity).despawn();
-    spawns.write(FallingBlockSpawnRequest {
-        falling_block,
-        position: start.position,
-        age: 0,
-        key,
-    });
+    let mut fall = commands.entity(entity);
+    fall.remove::<PendingFall>();
+    make_falling_block(
+        fall,
+        &FallingBlockSpawnRequest {
+            falling_block,
+            position: start.position,
+            age: 0,
+            key: births.born(&BirthSource::Block(pos)),
+        },
+    );
 }
