@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity"
-description = "The player marker, the riding relation and the index of the entities by UUID, which the server and the client both hold"
+description = "The player marker and the riding relation, which the server and the client both hold, and the index of the server entities by UUID"
 version.workspace = true
 edition.workspace = true
 
