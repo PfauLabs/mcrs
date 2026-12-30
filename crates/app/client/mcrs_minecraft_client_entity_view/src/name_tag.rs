@@ -2,7 +2,9 @@ use crate::sign_text_layout::{SignQuad, span_quads};
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
-use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
+use mcrs_minecraft_client_session::{HudVisibility, LocalPlayer, hud_hidden};
+use mcrs_minecraft_client_world::block_target::Target;
+use mcrs_minecraft_client_world::frame_target::{FrameTarget, FrameTargetSystems};
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -183,6 +185,7 @@ impl Plugin for NameTagPlugin {
                 .run_if(resource_exists::<TextAssets>)
                 .run_if(resource_exists::<ClientLanguage>)
                 .after(EntitySlotSystems)
+                .after(FrameTargetSystems)
                 .after(TransformSystems::Propagate),
         );
     }
@@ -222,8 +225,10 @@ fn sync_name_tags(
     clock: Option<Res<EntityClock>>,
     skins: Option<Res<ProfileSkins>>,
     hud: Option<Res<HudVisibility>>,
+    aimed: Query<&FrameTarget, With<LocalPlayer>>,
     entities: Query<
         (
+            Entity,
             &ClientEntity,
             &EntityType,
             (DrawnAtQuery, &Motion),
@@ -260,7 +265,12 @@ fn sync_name_tags(
     } = &mut *scratch;
     through.clear();
     world.clear();
+    let target = match aimed.single() {
+        Ok(&FrameTarget(Some(Target::Entity(hit)))) => Some(hit.entity),
+        _ => None,
+    };
     for (
+        id,
         entity,
         &kind,
         (drawn_at, motion),
@@ -290,7 +300,7 @@ fn sync_name_tags(
             player,
             named: text.is_some(),
             name_visible: name_visible.is_some_and(|visible| visible.0),
-            targeted: false,
+            targeted: target == Some(id),
             camera_entity,
             hidden: invisible.is_some_and(|invisible| invisible.0)
                 || views.is_some_and(|views| views.0 & EntityViews::WORLD.0 == 0),
