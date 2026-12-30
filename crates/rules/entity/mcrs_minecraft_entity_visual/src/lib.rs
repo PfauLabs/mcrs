@@ -1,6 +1,5 @@
 mod body_turn;
 mod client_entity;
-mod drawn_at;
 mod entity_form;
 mod equipment;
 mod head_turn;
@@ -17,9 +16,6 @@ pub mod walk;
 
 pub use body_turn::*;
 pub use client_entity::*;
-pub use drawn_at::{DrawnAt, DrawnAtRow};
-#[cfg(feature = "bevy")]
-pub use drawn_at::{DrawnAtChanged, DrawnAtQuery};
 #[cfg(feature = "bevy")]
 pub use entity_form::EntityFormChanged;
 pub use entity_form::{EntityForm, EntityFormQuery, EntityFormRow, KindData};
