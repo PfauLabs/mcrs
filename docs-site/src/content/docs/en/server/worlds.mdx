@@ -28,6 +28,7 @@ sources:
   - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/prepare_joins.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/first_spawn.rs
   - tests/it/shutdown.rs
   - assets/minecraft/version.json
   - crates/engine/host/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
@@ -135,6 +136,8 @@ World generation matches vanilla in parity tests on the reference seeds. [Parity
 The server binary applies `MCRS_DIFFICULTY` each time it starts, also to a saved world and also when the variable is not set. A change made with `/difficulty` therefore lasts until the next start: to keep `hard`, set `MCRS_DIFFICULTY=hard`. The start keeps the difficulty lock of the save, and a hardcore world stays on `hard`. The integrated server of the client does not read the variable and keeps the saved difficulty.
 
 ## Where a player joins
+
+The server chooses the world spawn once, at the first start of the world, before anyone can join. It takes the first block with a full top face in the 11 by 11 columns around a start column, which it tests from the middle outward. A world with no such block gets a spawn in the middle of the start column. The server writes the choice into `level.dat`, so later starts keep it.
 
 A player without a saved position is placed by the spawn rules. When the join needs a surface search in a generated world, it waits for heightmaps from every column in the search square before choosing the position.[^1106]
 

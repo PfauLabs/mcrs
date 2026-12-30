@@ -1,0 +1,49 @@
+# Console commands of the experiment on the soil cells of a tree, docs/spec/worldgen-feature.md
+# (FEA-E3). Put the pack of make_pack.py in the folder datapacks of a new flat world. Send each line
+# that does not start with "#" to the server console, one line each 0.3 seconds. Wait 5 seconds after
+# the forceload line. The count of a fill with "replace" is the number of blocks that it found.
+gamerule random_tick_speed 0
+forceload add -16 -16 304 16
+# Group A: a tree at y 101 on a floor of grass at y 100. The fill counts the soil at y 100.
+fill -10 100 -10 10 100 10 minecraft:grass_block
+place feature minecraft:oak 0 101 0
+fill -10 100 -10 10 100 10 minecraft:glass replace minecraft:dirt
+fill 14 100 -10 34 100 10 minecraft:grass_block
+place feature t:wide 24 101 0
+fill 14 100 -10 34 100 10 minecraft:glass replace minecraft:dirt
+fill 38 100 -10 58 100 10 minecraft:grass_block
+place feature minecraft:fancy_oak 48 101 0
+fill 38 100 -10 58 100 10 minecraft:glass replace minecraft:dirt
+fill 62 100 -10 82 100 10 minecraft:grass_block
+place feature minecraft:acacia 72 101 0
+fill 62 100 -10 82 100 10 minecraft:glass replace minecraft:dirt
+fill 86 100 -10 106 100 10 minecraft:grass_block
+place feature minecraft:cherry 96 101 0
+fill 86 100 -10 106 100 10 minecraft:glass replace minecraft:dirt
+fill 110 100 -10 130 100 10 minecraft:grass_block
+place feature minecraft:orange_poplar 120 101 0
+fill 110 100 -10 130 100 10 minecraft:glass replace minecraft:dirt
+fill 134 100 -10 154 100 10 minecraft:grass_block
+place feature minecraft:azalea_tree 144 101 0
+fill 134 100 -10 154 100 10 minecraft:glass replace minecraft:rooted_dirt
+fill 158 100 -10 178 100 10 minecraft:grass_block
+place feature minecraft:dark_oak 168 101 0
+fill 158 100 -10 178 100 10 minecraft:glass replace minecraft:dirt
+fill 182 100 -10 202 100 10 minecraft:grass_block
+place feature minecraft:mega_jungle_tree 192 101 0
+fill 182 100 -10 202 100 10 minecraft:glass replace minecraft:dirt
+fill 206 100 -10 226 100 10 minecraft:grass_block
+place feature minecraft:mangrove 216 101 0
+fill 206 100 -10 226 100 10 minecraft:glass replace minecraft:dirt
+fill 278 100 -10 298 100 10 minecraft:grass_block
+place feature t:giant 288 101 0
+fill 278 100 -10 298 100 10 minecraft:glass replace minecraft:dirt
+# Group B: the ground decorator. The first count is the gold blocks at y 101 on grass. The second count
+# is the gold blocks at y 101 on podzol, and the third count is the soil at y 100.
+fill 230 100 -10 250 100 10 minecraft:grass_block
+place feature t:ground 240 101 0
+fill 230 101 -10 250 101 10 minecraft:glass replace minecraft:gold_block
+fill 254 100 -10 274 100 10 minecraft:podzol
+place feature t:ground 264 101 0
+fill 254 101 -10 274 101 10 minecraft:glass replace minecraft:gold_block
+fill 254 100 -10 274 100 10 minecraft:glass replace minecraft:dirt

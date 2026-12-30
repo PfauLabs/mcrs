@@ -221,7 +221,7 @@ The group exposes these members separately:
 
 | Member | What disabling it removes | Replacement |
 |---|---|---|
-| `VanillaRespawnPlugin` | the wait for the spawn columns before a join, and the client's respawn command becoming a world-spawn request | write `RespawnRequest` in the player's dimension |
+| `VanillaRespawnPlugin` | the search for the world spawn of a new world, the wait for the spawn columns before a join, and the client's respawn command becoming a world-spawn request | write `RespawnRequest` in the player's dimension |
 | `VanillaDeathDropsPlugin` | vanilla inventory, cursor and crafting-grid drops on death | read `Died` and choose your own drop policy |
 | `VanillaMobLootPlugin` | the roll of the loot table of a dead mob and its drops | observe `MobDeathDrops` to change the drops, or read `Died` for your own policy; see [Change what a dead mob drops](/docs/en/plugins/damage-and-death/#change-what-a-dead-mob-drops) |
 | `VanillaDeathMessagesPlugin` | vanilla death text and its chat broadcast | write `DeathMessage` in `PlayerDeathSet::Describe`; broadcast your text separately if needed |

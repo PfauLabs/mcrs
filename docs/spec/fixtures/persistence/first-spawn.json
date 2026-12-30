@@ -1,0 +1,37 @@
+{
+  "start_columns": [
+    {"world_preset": "minecraft:normal", "seed": -7517531312216179592, "position": [67, -95], "start_column": [4, -6]},
+    {"world_preset": "minecraft:normal", "seed": 1, "position": [163, 170], "start_column": [10, 10]},
+    {"world_preset": "minecraft:normal", "seed": 2, "position": [-31, 6], "start_column": [-2, 0]},
+    {"world_preset": "minecraft:normal", "seed": 3, "position": [0, 0], "start_column": [0, 0]},
+    {"world_preset": "minecraft:normal", "seed": 6, "position": [-62, 523], "start_column": [-4, 32]},
+    {"world_preset": "minecraft:normal", "seed": 7, "position": [221, 540], "start_column": [13, 33]},
+    {"world_preset": "minecraft:normal", "seed": 42, "position": [-31, 6], "start_column": [-2, 0]},
+    {"world_preset": "minecraft:normal", "seed": 12345, "position": [103, -28], "start_column": [6, -2]},
+    {"world_preset": "minecraft:large_biomes", "seed": 1, "position": [912, -1235], "start_column": [57, -78]},
+    {"world_preset": "minecraft:large_biomes", "seed": 42, "position": [23, -33], "start_column": [1, -3]},
+    {"world_preset": "minecraft:normal", "seed": 3, "spawn_target": [{"minecraft:overworld/continents": [0.3, 0.31], "minecraft:overworld/erosion": [0.3, 0.31], "minecraft:overworld/ridges": [0.3, 0.31], "minecraft:overworld/temperature": [0.3, 0.31], "minecraft:overworld/vegetation": [0.3, 0.31]}, {"minecraft:overworld/continents": -0.2, "minecraft:overworld/erosion": -0.2, "minecraft:overworld/ridges": -0.2, "minecraft:overworld/temperature": -0.2, "minecraft:overworld/vegetation": -0.2}], "position": [-1071, 2080], "start_column": [-67, 130]},
+    {"world_preset": "minecraft:normal", "seed": 42, "spawn_target": [{"minecraft:overworld/continents": [0.3, 0.31], "minecraft:overworld/erosion": [0.3, 0.31], "minecraft:overworld/ridges": [0.3, 0.31], "minecraft:overworld/temperature": [0.3, 0.31], "minecraft:overworld/vegetation": [0.3, 0.31]}, {"minecraft:overworld/continents": -0.2, "minecraft:overworld/erosion": -0.2, "minecraft:overworld/ridges": -0.2, "minecraft:overworld/temperature": -0.2, "minecraft:overworld/vegetation": -0.2}], "position": [813, 161], "start_column": [50, 10]}
+  ],
+  "spawns": [
+    {"world_preset": "minecraft:normal", "seed": -7517531312216179592, "start_column": [4, -6], "column_index": 0, "spawn": [64, 70, -96], "compare": ["start_column", "column_index", "x", "z"], "reason": "the game gives more than one y for this seed, because leaves decide the y and the order of the columns decides the trees"},
+    {"world_preset": "minecraft:normal", "seed": 1, "start_column": [10, 10], "column_index": 0, "spawn": [160, 78, 160], "compare": ["start_column", "column_index", "x", "z"], "reason": "the game gives more than one y for this seed, because leaves decide the y and the order of the columns decides the trees"},
+    {"world_preset": "minecraft:normal", "seed": 2, "start_column": [-2, 0], "column_index": 0, "spawn": [-32, 66, 0]},
+    {"world_preset": "minecraft:normal", "seed": 3, "start_column": [0, 0], "column_index": 0, "spawn": [0, 79, 0]},
+    {"world_preset": "minecraft:normal", "seed": 4, "start_column": [-8, 1], "column_index": 0, "spawn": [-128, 71, 16]},
+    {"world_preset": "minecraft:normal", "seed": 6, "start_column": [-4, 32], "column_index": 0, "spawn": [-64, 72, 512]},
+    {"world_preset": "minecraft:normal", "seed": 7, "start_column": [13, 33], "column_index": 0, "spawn": [208, 64, 528]},
+    {"world_preset": "minecraft:normal", "seed": 42, "start_column": [-2, 0], "column_index": 0, "spawn": [-32, 71, 0]},
+    {"world_preset": "minecraft:normal", "seed": 12345, "start_column": [6, -2], "column_index": 0, "spawn": [96, 145, -32], "compare": ["start_column", "column_index", "x", "z"], "reason": "the game gives more than one y for this seed, because leaves decide the y and the order of the columns decides the trees"},
+    {"world_preset": "minecraft:large_biomes", "seed": 1, "start_column": [57, -78], "column_index": 0, "spawn": [912, 64, -1248]},
+    {"world_preset": "minecraft:large_biomes", "seed": 42, "start_column": [1, -3], "column_index": 0, "spawn": [16, 108, -48], "compare": ["start_column", "column_index", "x", "z"], "reason": "the game gives more than one y for this seed, because leaves decide the y and the order of the columns decides the trees"},
+    {"world_preset": "minecraft:normal", "seed": -7517531312216179592, "spawn_target": [], "start_column": [0, 0], "column_index": 1, "spawn": [16, 63, 0]},
+    {"world_preset": "minecraft:normal", "seed": 1, "spawn_target": [{"minecraft:overworld/continents": [-0.2, -0.18]}], "start_column": [11, 65], "column_index": 0, "spawn": [191, 63, 1040]},
+    {"world_preset": "minecraft:normal", "seed": 2, "spawn_target": [{"minecraft:overworld/continents": [-0.2, -0.18]}], "start_column": [-67, -106], "column_index": 30, "spawn": [-1024, 63, -1633]},
+    {"world_preset": "minecraft:normal", "seed": 3, "spawn_target": [{"minecraft:overworld/continents": [-0.2, -0.18]}], "start_column": [40, -1], "column_index": 3, "spawn": [640, 63, 14]},
+    {"world_preset": "minecraft:normal", "seed": 4, "spawn_target": [{"minecraft:overworld/continents": [-0.2, -0.18]}], "start_column": [-57, 58], "column_index": 4, "spawn": [-927, 63, 959]},
+    {"world_preset": "minecraft:normal", "seed": 5, "spawn_target": [{"minecraft:overworld/continents": [-0.2, -0.18]}], "start_column": [-34, 14], "column_index": 20, "spawn": [-576, 64, 192]},
+    {"world_preset": "minecraft:normal", "seed": 42, "spawn_target": [{"minecraft:overworld/continents": [-0.2, -0.18]}], "start_column": [7, 7], "column_index": 6, "spawn": [97, 71, 96]},
+    {"world_preset": "minecraft:normal", "seed": 42, "spawn_target": [{"minecraft:overworld/continents": [-1.0, -0.6]}], "start_column": [44, 0], "column_index": null, "spawn": [712, 64, 8]}
+  ]
+}

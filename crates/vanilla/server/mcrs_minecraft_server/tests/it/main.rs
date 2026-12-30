@@ -107,6 +107,7 @@ mod runtime {
 }
 mod world {
     mod column_store;
+    mod first_spawn;
     mod light_engine_e2e;
     pub(crate) mod persistence;
     mod player_file;

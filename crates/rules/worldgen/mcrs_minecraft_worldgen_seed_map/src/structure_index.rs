@@ -128,7 +128,7 @@ type RingSets = Vec<(SetId, Vec<ColumnPos>)>;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "{set}: dimension_origin places at the spawn chunk when the noise settings name a spawn_target, and there is no spawn finder yet"
+    "{set}: dimension_origin places at the spawn chunk when the noise settings name a spawn_target, and it does not use the climate position of the spawn yet"
 )]
 pub struct OriginNeedsSpawn {
     pub set: ResourceLocationBuf,
@@ -138,7 +138,7 @@ pub fn origin_needs_spawn(
     tables: &DimensionStructureTables,
     router: &NoiseRouter,
 ) -> Result<(), OriginNeedsSpawn> {
-    if !router.has_spawn_target {
+    if !router.has_spawn_target() {
         return Ok(());
     }
     let origin = tables

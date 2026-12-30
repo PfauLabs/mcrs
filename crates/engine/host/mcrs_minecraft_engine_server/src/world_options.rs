@@ -192,7 +192,7 @@ fn dimension_list(
     let level = opened.as_ref().map(|opened| opened.level.clone());
     let first_start = match opened.map(OpenedWorld::into_files) {
         None => Some(FirstStart::default()),
-        Some((StartOfWorld::First, files)) => Some(FirstStart(files)),
+        Some((StartOfWorld::First, files)) => Some(FirstStart::Opening(files)),
         Some((StartOfWorld::Later, files)) => {
             if let Some(save) = save {
                 files.write(save, registries)?;
@@ -437,7 +437,9 @@ mod tests {
     }
 
     fn created(dir: &Path) {
-        let FirstStart(files) = open(dir).unwrap().first_start.unwrap();
+        let Some(FirstStart::Opening(files)) = open(dir).unwrap().first_start else {
+            panic!("the first start does not open its dimensions");
+        };
         files
             .write(&WorldSave(dir.to_owned()), test_registries())
             .unwrap();
