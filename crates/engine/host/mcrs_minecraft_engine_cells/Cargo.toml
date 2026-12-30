@@ -18,7 +18,6 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_platform.workspace = true
 bevy_state.workspace = true
-bevy_math.workspace = true
 bevy_tasks.workspace = true
 flume.workspace = true
 mcrs_engine_cell.workspace = true
