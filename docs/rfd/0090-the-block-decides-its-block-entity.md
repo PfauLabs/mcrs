@@ -1,7 +1,7 @@
 # RFD 90: The block decides its block entity
 
 - Authors: andreypfau
-- State: published
+- State: committed
 - Labels: data, engine, worldgen
 
 This RFD states what decides the type of a block entity. Read it before you load, place or remove a
