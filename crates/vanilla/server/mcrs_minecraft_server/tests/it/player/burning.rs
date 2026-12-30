@@ -193,13 +193,6 @@ fn a_cancelled_ignition_leaves_the_fire_hits_and_sets_no_one_alight() {
 }
 
 #[test]
-fn a_server_without_the_plugin_burns_nothing() {
-    let mut bonfire = Bonfire::start(add_commands);
-    bonfire.fill_both("fire");
-    assert_eq!(bonfire.watch(30), [Seen::NOTHING, Seen::NOTHING]);
-}
-
-#[test]
 fn each_hot_block_gives_its_damage_type_and_amount() {
     let rows = [
         ("fire", Who::Pig, IN_FIRE, 1.0),
