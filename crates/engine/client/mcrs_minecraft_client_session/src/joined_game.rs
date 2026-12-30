@@ -1,13 +1,14 @@
 use crate::session::LevelChunksLoad;
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
+use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundRespawn};
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
-use mcrs_minecraft_registries::{CurrentRegistries, Namer};
+use mcrs_minecraft_registries::{CurrentRegistries, Namer, Registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 
@@ -22,6 +23,20 @@ pub struct CurrentDimension {
     pub key: ResourceKeyBuf<Dimension>,
     pub dimension_type: Id<DimensionType>,
     pub is_flat: bool,
+}
+
+impl CurrentDimension {
+    #[must_use]
+    pub fn dimension_type_in<'a>(
+        &self,
+        registries: &'a Registries,
+    ) -> Option<&'a DimensionTypeFile> {
+        let dimension_types = registries.registry::<DimensionTypeFile>()?;
+        dimension_types.get(Id::checked(
+            self.dimension_type.number(),
+            dimension_types.len(),
+        )?)
+    }
 }
 
 #[derive(Component, Clone, Debug)]
