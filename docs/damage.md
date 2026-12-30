@@ -256,8 +256,13 @@ not have it, so an app counts each tick one time. On the client, the own player 
 - A hit that a source pushes after the last apply of the tick of the death belongs to the old life.
   `LifeReset` removes it from `PendingHits` (PLD-RST-002). A hit that an observer of `Revived` pushes
   applies in the next tick. When the respawn changes the dimension, this hit does not follow the player.
-- A game mode that a system of `DamageSet::Report` changes applies before the drops, and a spectator
-  drops nothing. To drop the inventory first, change the game mode in an observer of `Revived`.
+- A game mode that a system of `DamageSet::Report` changes applies before the drops. A
+  spectator keeps the inventory (PLD-DRP-006). To drop the inventory first, change the game mode in an
+  observer of `Revived`.
+- The stacks on the cursor and in the crafting grid are not part of the inventory. They drop in each
+  game mode, also with `keep_inventory`. When a menu other than the inventory menu is open, it closes
+  at the death and the cursor stack drops then (PLD-DTH-008). All other stacks of the cursor and the
+  grid drop when the corpse is removed, at the respawn, or when the dead player leaves (PLD-DRP-005).
 - `HealthSet::Requests` follows `PlayerDeathSet::Respawn`. There `apply_health_requests` applies the
   requests of the observers of `Revived`.
 
