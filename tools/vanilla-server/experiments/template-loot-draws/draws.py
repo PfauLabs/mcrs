@@ -8,7 +8,9 @@ structure`, the script finds the state of the 48-bit generator from one seed, an
 first draw has the value 0. The last rows come from a new world that generates the structures. There
 the generator starts at the seed of the structure in the chunk, as docs/structures.md states it (M5). A
 template of LEVELS or MARKERS is one column of blocks, and `level` is the height in the column. A marker
-has its text in `marker`.
+has its text in `marker`, and `entities` are the entities that it made. The rows of `vanilla mansions` come
+from one more world, which generates mansions with the templates of the game. Such a row is one chunk:
+the draws of the seeds, the number of loot containers and the entities of the markers.
 """
 import gzip
 import importlib.util
@@ -200,16 +202,18 @@ RULES = [
 ]
 
 
-def below(good, wrong, other):
+def below(good, wrong, *others):
     pairs = [(container(block), good) for block in (*TYPES, "furnace")]
     pairs += [(("suspicious_sand", {}), good), (("copper_chest", None), good), (("stone", None), good)]
     pairs += [(container("chest", **fields), good) for fields in (STACKS, LOOT, BROKEN)]
-    pairs += [(LAST, wrong), (LAST, "secret"), (LAST, other), (container("chest"), good + "x"), (container("chest"), good)]
+    pairs += [(LAST, wrong), (LAST, "secret")]
+    pairs += [pair for other in others for pair in ((LAST, other), (container("chest"), good))]
+    pairs += [(container("chest"), good + "x"), (container("chest"), good)]
     return [block for pair, text in pairs for block in (pair, marker(text))]
 
 
 def at_marker(good, wrong, others):
-    texts = [good, good, wrong, *others, "secret", good + "x", good]
+    texts = [good, good, wrong, *(text for other in others for text in (other, good)), "secret", good + "x", good]
     return [LAST] + [block for text in texts for block in (marker(text), LAST)]
 
 
@@ -217,8 +221,8 @@ HOLDERS = [LAST, container("chest"), marker("chest"), LAST, container("chest"), 
 MARKERS = {
     "shipwreck": ("shipwreck/*", below("map_chest", "Map_Chest", "treasure_chest")),
     "igloo": ("igloo/top", below("chest", "Chest", "Elytra")),
-    "end_city": ("end_city/base_floor", below("Chest", "chest", "Sentry")),
-    "woodland_mansion": ("woodland_mansion/entrance", at_marker("Chest", "chest", ["Mage", "Group of Allays"])),
+    "end_city": ("end_city/base_floor", below("Chest", "chest", "Sentry", "Elytra")),
+    "woodland_mansion": ("woodland_mansion/entrance", at_marker("Chest", "chest", ["Mage", "Warrior", "Group of Allays"])),
     "ocean_ruin": ("underwater_ruin/*", at_marker("chest", "Chest", ["drowned"])),
     "ruined_portal": ("ruined_portal/*", HOLDERS),
     "nether_fossil": ("nether_fossils/*", HOLDERS),
@@ -254,7 +258,7 @@ def processors():
     ]}
 
 
-def write_pack(world, jar):
+def write_pack(world, jar, only=None):
     pack = world / "datapacks/draws"
     major = signs.VERSION["pack_version"]["data_major"]
     jigsaw.write_json(pack / "pack.mcmeta", {"pack": {"description": "", "min_format": major, "max_format": major}})
@@ -292,9 +296,11 @@ def write_pack(world, jar):
         extra = {"setups": [setup]} if name == "portal" else {}
         jigsaw.write_json(ours / f"worldgen/structure/{name}.json", {"type": f"minecraft:{GENERATED[name]}", **overworld, **extra})
     jigsaw.write_json(ours / "worldgen/structure_set/all.json", {
-        "structures": [{"structure": f"mcrs:{name}", "weight": 1} for name in GENERATED],
-        "placement": {"type": "minecraft:random_spread", "salt": 1, "spacing": 6, "separation": 5},
+        "structures": [{"structure": f"mcrs:{name}", "weight": 1} for name in GENERATED if only in (None, name)],
+        "placement": {"type": "minecraft:random_spread", "salt": 1, "spacing": 12 if only else 6, "separation": 11 if only else 5},
     })
+    if only:
+        return
     files = pack_files(jar)
     for case, (pattern, blocks) in MARKERS.items():
         folder = pattern.split("/")[0]
@@ -381,12 +387,40 @@ def of_structure(entries, structure, case, x, z, run):
     return with_draw([{**head, **line} for rows in found for line in rows])
 
 
-def of_generated(entries):
+def mobs(work):
+    held = []
+    for path in (work / "world").rglob("entities/r.0.0.mca"):
+        data = path.read_bytes()
+        for (location,) in struct.iter_unpack(">I", data[:4096] if "nether" not in str(path) and "the_end" not in str(path) else b""):
+            if location:
+                chunk = entities.plain(10, entities.parse(data, (location >> 8) * 4096 + 8, 10)[0])
+                held += [([int(at // 1) for at in entity["Pos"]], entity["id"]) for entity in chunk["Entities"]]
+    return held
+
+
+def of_mansions(entries, made):
+    chunks = {}
+    for entry in entries:
+        chunks.setdefault((entry["x"] >> 4, entry["z"] >> 4), []).append(entry)
+    for (x, z), held in sorted(chunks.items()):
+        seeds = [entry["LootTableSeed"] for entry in held if "LootTableSeed" in entry]
+        here = sorted(name for at, name in made if (at[0] >> 4, at[2] >> 4) == (x, z))
+        if seeds and here:
+            found = {}
+            for seed in seeds:
+                found = found or draws_in_chunk([seed], x * 16, z * 16)
+            yield {"generated": "vanilla mansions", "chunk": [x, z], "draws": sorted(found.get(seed, -1) for seed in seeds), "containers": sum(entry["id"][10:] in TYPES for entry in held), "entities": here}
+
+
+def of_generated(entries, made):
     out = []
     for case in dict.fromkeys(GENERATED.values()):
         for rows in islice(columns(entries, case), COLUMNS):
             seeds = [line["LootTableSeed"] for line in rows if "LootTableSeed" in line and line["type"] != "minecraft:brushable_block"]
-            x, _, z = rows[0]["at"]
+            x, y, z = rows[0]["at"]
+            for line in rows:
+                if "marker" in line and case not in ("igloo", "levels", "ruined_portal"):
+                    line["entities"] = sorted(name for at, name in made if at[0] == x and at[2] == z and at[1] == y + line["level"])
             out += with_draw([{"generated": case, **line} for line in rows], draws_in_chunk(seeds, x, z))
     return out
 
@@ -396,13 +430,13 @@ def snapshot(server, work):
     return entities.saved_entities(work)
 
 
-def new_world(jar, generate):
+def new_world(jar, generate, only=None):
     work = Path(tempfile.mkdtemp(prefix="template-loot-draws-"))
     (work / "eula.txt").write_text("eula=true\n")
     settings = {**FLAT, "structure_overrides": ["mcrs:all"] if generate else []}
     properties = signs.PROPERTIES.replace("generate-structures=false", f"generate-structures={str(generate).lower()}")
     (work / "server.properties").write_text(properties + f"level-seed={WORLD_SEED}\ngenerator-settings={json.dumps(settings)}\n")
-    write_pack(work / "world", jar)
+    write_pack(work / "world", jar, only)
     return work
 
 
@@ -491,13 +525,14 @@ def placed(jar):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def generated(jar):
-    work = new_world(jar, True)
+def generated(jar, only=None):
+    work = new_world(jar, True, only)
     server = signs.start(jar, work)
     try:
         server.ask("tick freeze", "frozen")
         load_area(server)
-        return of_generated(snapshot(server, work))
+        entries = snapshot(server, work)
+        return list(of_mansions(entries, mobs(work))) if only else of_generated(entries, mobs(work))
     finally:
         server.stop()
         shutil.rmtree(work, ignore_errors=True)
@@ -505,7 +540,7 @@ def generated(jar):
 
 def main():
     jar = signs.harness.server_jar(signs.PORT)
-    out = placed(jar) + generated(jar)
+    out = placed(jar) + generated(jar) + generated(jar, "mansion")
     Path(sys.argv[1]).write_text("".join(json.dumps(line) + "\n" for line in out))
 
 

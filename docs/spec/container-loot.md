@@ -78,7 +78,8 @@ version above. Each rule states its kind, as `docs/spec/README.md` defines it.
   container of 9 test templates, and of the structures of CTL-GEN-005 with test templates. A row has
   the number of 32-bit draws that the generator took before the seed. `draws.py` beside it is the
   procedure. The game placed the templates with `place template`, a structure block, `place
-  structure` and the generation of a new world.
+  structure` and the generation of a new world. The last rows are chunks of woodland mansions that a
+  new world generated from the vanilla templates.
 - `assets/mcrs/reports/registries.json`: the entries of `minecraft:block_entity_type`,
   `minecraft:entity_type` and `minecraft:trigger_type`.
 - The loot fixture `crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla/loot.bin` of the loot
@@ -549,13 +550,12 @@ chunk. The owner of the data finds the value in the log and in the save, and the
 SAVE-DEV-022 records the reference. Evidence: `record.jsonl` and, for a jigsaw block and a structure
 block, `jigsaw.jsonl` in `tools/vanilla-server/experiments/block-entity-invalid/`.
 
-**CTL-GEN-005** (`source_suggested_black_box_confirmed`, `draws.jsonl` of section 0.3,
-`source_suggested` for the markers `Warrior` and `Elytra`, semantic, confidence high). The observers
-are a player and a data pack, through the stacks of the containers. In world generation, a structure
-of a fixed type (CTL-GEN-004) places its template. Then it reads the data markers in its bounding
-box, in the order of group 3 of CTL-GEN-002. The text of a marker is its field `metadata`. A marker
-for a container has one of these forms. The comparison of the text is exact and does not ignore
-case.
+**CTL-GEN-005** (`source_suggested_black_box_confirmed`, `draws.jsonl` of section 0.3, semantic,
+confidence high). The observers are a player and a data pack, through the stacks of the containers.
+In world generation, a structure of a fixed type (CTL-GEN-004) places its template. Then it reads
+the data markers in its bounding box, in the order of group 3 of CTL-GEN-002. The text of a marker
+is its field `metadata`. A marker for a container has one of these forms. The comparison of the text
+is exact and does not ignore case.
 
 | Structure type | Text of the marker | Position of the container | Types that get the table | Table |
 |----------------|--------------------|---------------------------|--------------------------|-------|
@@ -578,10 +578,16 @@ case.
   - the block below it has no block entity, or a block entity of a type that does not get the table.
     Example: a `minecraft:barrel` below the marker of an igloo gets no table and takes no draw;
   - the position of a marker of a woodland mansion already holds the block `minecraft:chest`.
-- **Entities:** in world generation, a marker that makes an entity takes no draw from the generator
-  of the placement. The entity uses a different generator. Examples are `drowned` of an ocean ruin,
-  `Mage`, `Warrior` and `Group of Allays` of a woodland mansion, and `Sentry` and `Elytra` of an end
-  city. Thus such a marker does not change the seed of a later container.
+- **Entities:** in world generation, each of these markers makes entities and takes no draw from the
+  generator of the placement: `drowned` of an ocean ruin, `Mage`, `Warrior` and `Group of Allays` of
+  a woodland mansion, and `Sentry` and `Elytra` of an end city. The number of the allays and the
+  setup of each entity come from a different generator. Thus such a marker does not change the seed
+  of a later container.
+- **`place structure`:** here the generator of the placement is the dimension random (CTL-GEN-002),
+  and the setup of a mob takes its draws from the same generator. Thus `drowned`, `Mage`, `Warrior`
+  and `Group of Allays` change the seeds of the later containers. `Sentry` and `Elytra` do not
+  change them. The number of the draws of a mob is unspecified. A seed that comes after such a
+  marker with `place structure` is no evidence for world generation.
 - **Other structures:** a data marker in a template of a pool element, of a `minecraft:ruined_portal`
   or of a `minecraft:nether_fossil` has no effect and takes no draw.
 
