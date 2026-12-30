@@ -23,8 +23,7 @@ use mcrs_minecraft_client_world::SendChat;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target;
 use mcrs_minecraft_client_world::block_target::Reach;
-use mcrs_minecraft_client_world::frame_target;
-use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
+use mcrs_minecraft_client_world::frame_target::AimTargets;
 use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_engine_health::Health;
@@ -54,6 +53,7 @@ pub(crate) const MAX_ENTITIES: usize = 32;
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct OwnPlayer {
+    entity: Entity,
     transform: &'static mut Transform,
     motion: Option<&'static LocalMotion>,
     attributes: Option<&'static Attributes>,
@@ -68,7 +68,7 @@ pub(crate) struct OwnPlayer {
 pub(crate) struct ControlledClient<'w, 's> {
     joined: Query<'w, 's, (), With<JoinedGame>>,
     player: Query<'w, 's, OwnPlayer, With<LocalPlayer>>,
-    entities: Query<'w, 's, Targets, Pickable>,
+    targets: AimTargets<'w, 's>,
     columns: Option<Res<'w, ColumnStore>>,
     blocks: Option<Res<'w, Blocks>>,
     meshed: Option<Res<'w, Meshed>>,
@@ -182,24 +182,26 @@ impl ControlledClient<'_, '_> {
             self.blocks.as_deref(),
             self.columns.as_deref(),
         ) {
-            (Some(reach), Some(blocks), Some(columns)) => frame_target::pick(
+            (Some(reach), Some(blocks), Some(columns)) => self.targets.pick(
+                player.entity,
                 player.transform,
                 player.motion,
                 reach,
                 blocks,
                 columns,
-                &self.entities,
             ),
             _ => None,
         };
         Ok(match pick {
             None => reply::Target::None,
-            Some(block_target::Target::Entity(hit)) => self.entities.get(hit.entity).map_or(
-                reply::Target::None,
-                |(_, client, transform, _, _, &kind)| {
-                    reply::Target::Entity(entity_state(client, kind, transform, position))
-                },
-            ),
+            Some(block_target::Target::Entity(hit)) => {
+                self.targets.entities.get(hit.entity).map_or(
+                    reply::Target::None,
+                    |(_, client, transform, _, _, &kind)| {
+                        reply::Target::Entity(entity_state(client, kind, transform, position))
+                    },
+                )
+            }
             Some(block_target::Target::Block(hit)) => reply::Target::Block {
                 block: self.block(hit.pos)?,
                 face: hit.face.name().to_owned(),
@@ -215,6 +217,7 @@ impl ControlledClient<'_, '_> {
             .transform
             .translation;
         let mut entities: Vec<reply::EntityState> = self
+            .targets
             .entities
             .iter()
             .map(|(_, client, transform, _, _, &kind)| {
@@ -265,6 +268,7 @@ impl ControlledClient<'_, '_> {
 
     pub(crate) fn look_at_entity(&mut self, network_id: i32) -> Result<(), Missing> {
         let center = self
+            .targets
             .entities
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)

@@ -34,7 +34,7 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target::{BlockHit, Reach, Target};
-use mcrs_minecraft_client_world::frame_target::{Pickable, Targets, pick};
+use mcrs_minecraft_client_world::frame_target::{AimTargets, Pickable, Targets};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_item_equipment::PiercingWeapon;
@@ -331,6 +331,7 @@ fn attack(
     scripted: Res<ScriptedInput>,
     player: Single<
         (
+            Entity,
             &PhysicsTransform,
             Option<&mut LocalMotion>,
             Option<&Attributes>,
@@ -349,11 +350,21 @@ fn attack(
     blocks: Option<Res<Blocks>>,
     store: Option<ResMut<ColumnStore>>,
     predictions: Option<ResMut<BlockPredictions>>,
-    targets: Query<Targets, Pickable>,
+    targets: AimTargets,
 ) {
     let input = input.take().with(scripted.attack);
-    let (transform, motion, attributes, mode, permission, counter, slots, selected, using_item) =
-        player.into_inner();
+    let (
+        entity,
+        transform,
+        motion,
+        attributes,
+        mode,
+        permission,
+        counter,
+        slots,
+        selected,
+        using_item,
+    ) = player.into_inner();
     let (Some(reach), Some(connection), Some(mode), Some(blocks), Some(store), Some(predictions)) = (
         attributes
             .map(Attributes::instances)
@@ -366,19 +377,12 @@ fn attack(
     ) else {
         return;
     };
-    let target = pick(
-        transform,
-        motion.as_deref(),
-        reach,
-        &blocks,
-        &store,
-        &targets,
-    );
+    let target = targets.pick(entity, transform, motion.as_deref(), reach, &blocks, &store);
     let attack_knockback = attributes
         .and_then(|attributes| attributes.instances().value(Attribute::AttackKnockback))
         .unwrap_or(0.0) as f32;
     let mut world = ClientWorld {
-        targets: &targets,
+        targets: &targets.entities,
         attacker: motion,
         attack_knockback,
         counter,
