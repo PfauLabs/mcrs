@@ -244,6 +244,18 @@ fn shaped_value_decode_cases() -> Vec<(String, bool)> {
             r#"{"type": "minecraft:set_custom_data", "tag": 7}"#.to_owned(),
             false,
         ),
+        (
+            r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
+             "pages": [{"text": "a", "bold": true}]}"#
+                .to_owned(),
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
+             "pages": [{"text": "a", "bold": 1}]}"#
+                .to_owned(),
+            false,
+        ),
     ]
 }
 

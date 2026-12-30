@@ -5,6 +5,7 @@ use core::ops::Range;
 
 use mcrs_minecraft_data_value::DataKind;
 use mcrs_minecraft_data_value::DataValue;
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_data_value::ReadError;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
@@ -646,25 +647,26 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         node: NodeId,
         fields: &'t [Field],
         bare: Bare,
-        tag: &NbtTag,
+        value: DataValueRef<'_>,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let start = out.len();
-        if let NbtTag::Compound(_) = tag {
+        if value.kind() == DataKind::Map {
+            let deserializer = value.into_deserializer();
             let visitor = NodeVisitor {
                 reader: self,
                 node,
-                numbers: NumberSource::Tag,
+                numbers: NumberSource::of(deserializer.is_human_readable()),
                 out: &mut *out,
             };
-            if TagDeserializer(tag).deserialize_any(visitor).is_ok() {
+            if deserializer.deserialize_any(visitor).is_ok() {
                 return Ok(());
             }
             out.truncate(start);
         }
         let (scratch, text) = self.bare(fields, bare, out)?;
         self.seed(text, out)
-            .deserialize(TagDeserializer(tag))
+            .deserialize(value.into_deserializer())
             .map_err(|_| self.bad())?;
         self.seal(scratch.saturating_add(2), out)?;
         self.finish_record(fields, scratch, out)
@@ -1772,9 +1774,9 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 fields,
                 bare: Some(bare),
             } if reader.table.bare_is_compound(fields, *bare) => {
-                let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+                let value = DataValue::deserialize(deserializer)?;
                 reader
-                    .filterable_text(node, fields, *bare, &tag, out)
+                    .filterable_text(node, fields, *bare, value.as_ref(), out)
                     .map_err(fail)
             }
             _ => {

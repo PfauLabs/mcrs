@@ -10595,7 +10595,6 @@ dependencies = [
  "mcrs_minecraft_loot_table",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_predicate",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",

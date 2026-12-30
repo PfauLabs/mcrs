@@ -6,7 +6,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
-    MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
+    MOB_EFFECTS_PREDICATE_ROOT, SHAPES, WRITTEN_BOOK_PAGE_ROOT,
 };
 use mcrs_minecraft_item_shape::{NameIds, RootId, TextTape};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -63,6 +63,7 @@ shaped_files! {
     EntityComponentsFile = ENTITY_COMPONENTS_ROOT;
     EntityPredicatesFile = ENTITY_PREDICATES_ROOT;
     MobEffectsFile = MOB_EFFECTS_PREDICATE_ROOT;
+    WrittenPageFile = WRITTEN_BOOK_PAGE_ROOT;
 }
 
 fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value::Error> {

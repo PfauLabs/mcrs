@@ -3,7 +3,6 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::shapes::{BOOK_TITLE_ROOT, WRITABLE_BOOK_PAGE_ROOT};
 use mcrs_minecraft_item_shape::{NoNames, RootId};
 use mcrs_minecraft_item_shape_codec::read_shaped;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::{Deserialize, Deserializer};
 
 #[derive(Debug, Clone)]
@@ -11,9 +10,6 @@ pub struct BookTitleFile(pub Vec<u8>);
 
 #[derive(Debug, Clone)]
 pub struct WritablePageFile(pub Vec<u8>);
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct WrittenPageFile(pub NbtTag);
 
 #[derive(Debug, Clone)]
 pub struct ExplosionFile(pub Vec<u8>);
