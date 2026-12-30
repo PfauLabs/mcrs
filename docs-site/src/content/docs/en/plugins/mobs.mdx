@@ -121,9 +121,9 @@ The removal acts at the next full evaluation: a goal that runs stops, and it doe
 
 ## Use the idle goals in your mind
 
-The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
+The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind. Each goal holds its own values: `Stroll` has a speed and a walk preference, `LookAtPlayer` has a range, and `LookAround` has none.
 
-<Example file="examples/pets/src/unafraid_mind.rs" from="const SETTINGS" title="The goals of the mind" />
+<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE_GOALS" title="The goals of the mind" />
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="The mind passes each call to IdleGoals" />
 

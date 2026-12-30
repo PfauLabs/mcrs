@@ -25,7 +25,6 @@ use mcrs_minecraft_resource::TagKey;
 use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
-use mcrs_minecraft_vanilla_mob_goals::IdleSettings;
 use mcrs_minecraft_vanilla_mob_goals::PANIC as PANIC_GOAL;
 use mcrs_minecraft_vanilla_mob_goals::WalkValue;
 use mcrs_minecraft_vanilla_mob_goals::float_goal;
@@ -45,23 +44,26 @@ pub(crate) fn land_animal_path_costs() -> MalusTable {
 pub(crate) const AFLOAT_PATH_FLAGS: PathFlags =
     PathFlags::PASS_DOORS.union(PathFlags::WATER_SURFACE);
 
+const IDLE_GOALS: [IdleGoal; 3] = [
+    IdleGoal::Stroll {
+        speed: 1.0,
+        walk: WalkValue::PreferGrass,
+    },
+    IdleGoal::LookAtPlayer { range: 6.0 },
+    IdleGoal::LookAround,
+];
+
 const FARM_ANIMAL_GOALS: [KeyedGoal; 5] = [
     float_goal(0),
     KeyedGoal::new(PANIC_GOAL, GoalList::Action, 1, ControlFlags::MOVE),
-    IdleGoal::Stroll.keyed(6),
-    IdleGoal::LookAtPlayer.keyed(7),
-    IdleGoal::LookAround.keyed(8),
+    IDLE_GOALS[0].keyed(6),
+    IDLE_GOALS[1].keyed(7),
+    IDLE_GOALS[2].keyed(8),
 ];
 
 const FLOAT: usize = 0;
 const PANIC: usize = 1;
 const IDLE: usize = 2;
-
-const SETTINGS: IdleSettings = IdleSettings {
-    look_range: 6.0,
-    stroll_speed: 1.0,
-    walk: WalkValue::Grass,
-};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FarmAnimalGoals {
@@ -149,7 +151,8 @@ struct FarmAnimalTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
 }
 
 fn idle_goal(goal: usize) -> Option<IdleGoal> {
-    goal.checked_sub(IDLE).and_then(IdleGoal::at)
+    goal.checked_sub(IDLE)
+        .and_then(|at| IDLE_GOALS.get(at).copied())
 }
 
 impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_, '_, '_, W, P> {
@@ -164,7 +167,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
                 .flatten();
             return self.destination.is_some();
         }
-        idle_goal(goal).is_some_and(|idle| self.idle.can_start(idle, turn, SETTINGS))
+        idle_goal(goal).is_some_and(|idle| self.idle.can_start(idle, turn))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
@@ -175,7 +178,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
         if goal == PANIC {
             return turn.view.path == Progress::Running;
         }
-        idle_goal(goal).is_some_and(|idle| self.idle.can_continue(idle, turn, SETTINGS))
+        idle_goal(goal).is_some_and(|idle| self.idle.can_continue(idle, turn))
     }
 
     fn start(&mut self, goal: usize) {
@@ -185,7 +188,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
                 walk_to(self.intents, destination, self.panic_speed);
             }
         } else if let Some(idle) = idle_goal(goal) {
-            self.idle.start(idle, turn, self.intents, SETTINGS);
+            self.idle.start(idle, turn, self.intents);
         }
     }
 

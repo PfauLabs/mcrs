@@ -23,17 +23,17 @@ impl SearchRange {
 
 const TRIES: u32 = 10;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WalkValue {
-    Grass,
-    Even,
+    PreferGrass,
+    NoPreference,
 }
 
 impl WalkValue {
     fn of(self, cell: GroundCell) -> f32 {
         match self {
-            Self::Grass => cell.walk_value,
-            Self::Even => 0.0,
+            Self::PreferGrass => cell.walk_value,
+            Self::NoPreference => 0.0,
         }
     }
 }

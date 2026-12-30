@@ -75,9 +75,9 @@ import Status from '~/components/Status.astro';
 
 ## Использовать цели безделья в своем разуме
 
-Ванильные животные гуляют, смотрят на игрока и осматриваются. Разум из плагина может взять те же цели через `IdleGoals`, без ванильных мобов. `IdleGoal::keyed(priority)` создает запись одной цели для списка целей разума, а `IDLE_RULES` задает правила такого разума.
+Ванильные животные гуляют, смотрят на игрока и осматриваются. Разум из плагина может взять те же цели через `IdleGoals`, без ванильных мобов. `IdleGoal::keyed(priority)` создает запись одной цели для списка целей разума, а `IDLE_RULES` задает правила такого разума. Значения каждой цели лежат в ней самой: у `Stroll` есть скорость и предпочтение при прогулке, у `LookAtPlayer` - дальность, у `LookAround` значений нет.
 
-<Example file="examples/pets/src/unafraid_mind.rs" from="const SETTINGS" title="Цели разума" />
+<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE_GOALS" title="Цели разума" />
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="Разум передает каждый вызов в IdleGoals" />
 

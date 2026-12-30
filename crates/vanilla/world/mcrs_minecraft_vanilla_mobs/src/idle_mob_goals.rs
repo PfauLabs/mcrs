@@ -15,49 +15,48 @@ use mcrs_minecraft_vanilla_mob_goals::FLOAT;
 use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
-use mcrs_minecraft_vanilla_mob_goals::IdleSettings;
 use mcrs_minecraft_vanilla_mob_goals::WalkValue;
 use mcrs_minecraft_vanilla_mob_goals::float_goal;
 use mcrs_minecraft_vanilla_mob_goals::float_tick;
 use mcrs_minecraft_vanilla_mob_goals::should_float;
 
-const HUNTER_GOALS: [KeyedGoal; 4] = [
-    float_goal(1),
-    IdleGoal::Stroll.keyed(5),
-    IdleGoal::LookAtPlayer.keyed(6),
-    IdleGoal::LookAround.keyed(6),
+const MONSTER_IDLE_GOALS: [IdleGoal; 3] = [
+    IdleGoal::Stroll {
+        speed: 0.8,
+        walk: WalkValue::NoPreference,
+    },
+    IdleGoal::LookAtPlayer { range: 8.0 },
+    IdleGoal::LookAround,
 ];
 
-const HUNTER_SETTINGS: IdleSettings = IdleSettings {
-    look_range: 8.0,
-    stroll_speed: 0.8,
-    walk: WalkValue::Even,
-};
+const MONSTER_GOALS: [KeyedGoal; 4] = [
+    float_goal(1),
+    MONSTER_IDLE_GOALS[0].keyed(5),
+    MONSTER_IDLE_GOALS[1].keyed(6),
+    MONSTER_IDLE_GOALS[2].keyed(6),
+];
+
+const IRON_GOLEM_IDLE_GOALS: [IdleGoal; 2] =
+    [IdleGoal::LookAtPlayer { range: 6.0 }, IdleGoal::LookAround];
 
 const IRON_GOLEM_GOALS: [KeyedGoal; 2] = [
-    IdleGoal::LookAtPlayer.keyed(7),
-    IdleGoal::LookAround.keyed(8),
+    IRON_GOLEM_IDLE_GOALS[0].keyed(7),
+    IRON_GOLEM_IDLE_GOALS[1].keyed(8),
 ];
-
-const IRON_GOLEM_SETTINGS: IdleSettings = IdleSettings {
-    look_range: 6.0,
-    stroll_speed: 1.0,
-    walk: WalkValue::Even,
-};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct IdleMobGoals {
     goals: &'static [KeyedGoal],
-    settings: IdleSettings,
+    idle_goals: &'static [IdleGoal],
     idle: IdleGoals,
 }
 
 impl IdleMobGoals {
     #[must_use]
-    pub(crate) fn hunter() -> Self {
+    pub(crate) fn monster() -> Self {
         Self {
-            goals: &HUNTER_GOALS,
-            settings: HUNTER_SETTINGS,
+            goals: &MONSTER_GOALS,
+            idle_goals: &MONSTER_IDLE_GOALS,
             idle: IdleGoals::default(),
         }
     }
@@ -66,7 +65,7 @@ impl IdleMobGoals {
     pub(crate) fn iron_golem() -> Self {
         Self {
             goals: &IRON_GOLEM_GOALS,
-            settings: IRON_GOLEM_SETTINGS,
+            idle_goals: &IRON_GOLEM_IDLE_GOALS,
             idle: IdleGoals::default(),
         }
     }
@@ -132,10 +131,12 @@ impl<W: ?Sized, P: ?Sized> IdleMobTurn<'_, '_, '_, W, P> {
     }
 
     fn idle_goal(&self, goal: usize) -> Option<IdleGoal> {
-        self.mind
+        let first = self
+            .mind
             .goals
-            .get(goal)
-            .and_then(|keyed| IdleGoal::named(keyed.key))
+            .len()
+            .checked_sub(self.mind.idle_goals.len())?;
+        self.mind.idle_goals.get(goal.checked_sub(first)?).copied()
     }
 }
 
@@ -143,15 +144,14 @@ impl<'a, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> IdleMobTurn<'_, '_, 'a, 
     fn holds(
         &mut self,
         goal: usize,
-        idle_condition: impl FnOnce(&mut IdleGoals, IdleGoal, &Turn<'a, W, P>, IdleSettings) -> bool,
+        idle_condition: impl FnOnce(&mut IdleGoals, IdleGoal, &Turn<'a, W, P>) -> bool,
     ) -> bool {
         let turn = self.turn;
         if self.floats(goal) {
             return should_float(turn.view);
         }
-        let settings = self.mind.settings;
         self.idle_goal(goal)
-            .is_some_and(|idle| idle_condition(&mut self.mind.idle, idle, turn, settings))
+            .is_some_and(|idle| idle_condition(&mut self.mind.idle, idle, turn))
     }
 }
 
@@ -166,10 +166,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for IdleMobTurn<'_, '_
 
     fn start(&mut self, goal: usize) {
         if let Some(idle) = self.idle_goal(goal) {
-            let settings = self.mind.settings;
-            self.mind
-                .idle
-                .start(idle, self.turn, self.intents, settings);
+            self.mind.idle.start(idle, self.turn, self.intents);
         }
     }
 

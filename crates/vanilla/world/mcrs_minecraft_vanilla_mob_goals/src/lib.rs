@@ -26,7 +26,6 @@ pub use goal_names::STROLL;
 pub use idle_goals::IDLE_RULES;
 pub use idle_goals::IdleGoal;
 pub use idle_goals::IdleGoals;
-pub use idle_goals::IdleSettings;
 pub use panic::panic_destination;
 pub use panic::panic_record_fresh;
 pub use parts::ANGRY_PLAYER_WAIT;

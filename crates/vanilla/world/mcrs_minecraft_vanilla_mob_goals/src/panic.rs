@@ -45,7 +45,7 @@ pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>
         turn.world,
         view.position,
         PANIC_SEARCH_RANGE,
-        WalkValue::Grass,
+        WalkValue::PreferGrass,
         &mut turn.random(PANIC_SEARCH),
     )
 }

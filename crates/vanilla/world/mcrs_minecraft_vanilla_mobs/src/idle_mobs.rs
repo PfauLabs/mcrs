@@ -12,7 +12,7 @@ pub struct SpiderPlugin;
 impl Plugin for SpiderPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(
-            KindMindPlugin::<kind::Spider, _>::new(IdleMobGoals::hunter, MalusTable::default)
+            KindMindPlugin::<kind::Spider, _>::new(IdleMobGoals::monster, MalusTable::default)
                 .with_path_flags(AFLOAT_PATH_FLAGS),
         );
     }
@@ -23,7 +23,7 @@ pub struct CaveSpiderPlugin;
 impl Plugin for CaveSpiderPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(
-            KindMindPlugin::<kind::CaveSpider, _>::new(IdleMobGoals::hunter, MalusTable::default)
+            KindMindPlugin::<kind::CaveSpider, _>::new(IdleMobGoals::monster, MalusTable::default)
                 .with_path_flags(AFLOAT_PATH_FLAGS),
         );
     }
@@ -34,7 +34,7 @@ pub struct CreeperPlugin;
 impl Plugin for CreeperPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(
-            KindMindPlugin::<kind::Creeper, _>::new(IdleMobGoals::hunter, MalusTable::default)
+            KindMindPlugin::<kind::Creeper, _>::new(IdleMobGoals::monster, MalusTable::default)
                 .with_path_flags(AFLOAT_PATH_FLAGS),
         );
     }

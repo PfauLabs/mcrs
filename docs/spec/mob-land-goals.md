@@ -23,7 +23,6 @@ Each goal table of this document lists the goals that mcrs runs.
 
 - The terms of `mob-goals.md`, section 0.1, apply.
 - **Monster kind**: an entity of one of the types `spider`, `cave_spider` or `creeper`.
-- **Light value**: the number `L` of a block position (LGOAL-LIGHT-001).
 
 ### 0.2 Provenance, kind, confidence and fidelity
 
@@ -34,11 +33,11 @@ The labels of `mob-goals.md`, sections 0.2 and 0.3, apply.
 | Prefix | Subject |
 |--------|---------|
 | `LGOAL-ALL` | rules for each type of this document |
-| `LGOAL-LIGHT` | the light value, and its use |
 | `LGOAL-PATH` | path flags |
 | `LGOAL-SPD` | spider and cave spider |
 | `LGOAL-CRP` | creeper |
 | `LGOAL-GOLEM` | iron golem |
+| `LGOAL-DEV` | deviations |
 
 ## 1. Rules for each type
 
@@ -61,24 +60,9 @@ this document use these short forms:
 | look around | the goal of GOAL-LKR-001 |
 | stroll, `m` | the stroll goal (GOAL-STR-001, GOAL-STR-002) with the speed modifier `m` |
 
-## 2. The light value
+## 2. Path flags
 
-**LGOAL-LIGHT-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The light
-value `L` of a block position is `lerp(a, c, 1)`, in f32, with `a`, `c` and `l` as GOAL-POS-004
-defines them.
-
-**LGOAL-LIGHT-002** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The walk
-value of a candidate `p` for a monster kind is `0.5 - L(p)`. Thus a random position search of a
-monster kind (GOAL-POS-002, GOAL-POS-003) selects the darkest of its candidates.
-
-**LGOAL-LIGHT-004** (`design`, semantic, confidence: medium, fidelity: exact when `l` is 0 at each
-position that a rule reads and the ambient light is 0, else envelope). A server without light on the
-server side takes `L = 0` for each rule of this document that reads `L`. Thus all candidates of a
-monster kind have the same walk value, and the first successful try wins.
-
-## 3. Path flags
-
-**LGOAL-PATH-002** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The
+**LGOAL-PATH-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The
 navigation of the types of this document has these flags (PATH-NOD-010):
 
 | Type | `can_float` | `can_open_doors` |
@@ -88,7 +72,7 @@ navigation of the types of this document has these flags (PATH-NOD-010):
 
 The other flags have their defaults. Each type uses the default malus of each path type.
 
-## 4. Spider and cave spider
+## 3. Spider and cave spider
 
 **LGOAL-SPD-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The spider and
 the cave spider have this goal list:
@@ -102,7 +86,7 @@ the cave spider have this goal list:
 
 The two types have no panic goal. Thus a hit does not make them flee.
 
-## 5. Creeper
+## 4. Creeper
 
 **LGOAL-CRP-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The goal list
 of the creeper is this:
@@ -116,7 +100,7 @@ of the creeper is this:
 
 The creeper has no panic goal.
 
-## 6. Iron golem
+## 5. Iron golem
 
 The iron golem has no float goal and no panic goal. Thus it does not swim up in water, and a hit does
 not make it flee.
@@ -128,3 +112,19 @@ list of the iron golem is this:
 |----------|------|-------|------------|
 | 7 | look at a player | look | range 6 |
 | 8 | look around | move, look | |
+
+## 6. Deviations
+
+### LGOAL-DEV-001: The candidates of a monster kind are equal
+
+- **Rule:** GOAL-POS-002 and GOAL-POS-003, for a monster kind.
+- **Reference:** the walk value of a candidate `p` is `0.5 - L(p)`, with `L(p) = lerp(a, c, 1)` in
+  f32 and `a`, `c` and `l` as GOAL-POS-004 defines them. Thus a search selects the darkest of its
+  candidates.
+- **This server:** all candidates of a monster kind have the same walk value. The first successful
+  try wins.
+- **Reason:** the server has no light on the server side.
+- **Visible to the client:** yes, where the light differs between the candidates. There a monster
+  does not prefer the darker place.
+- **Bug reference:** none.
+- **Test:** a differential test accepts each candidate of a search of a monster kind.
