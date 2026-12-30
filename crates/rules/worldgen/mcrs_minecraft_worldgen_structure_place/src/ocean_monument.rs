@@ -1,13 +1,14 @@
 use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::orient::Oriented;
 use mcrs_minecraft_worldgen_structure::piece::{
     MonumentRoom, MonumentRoomKind, OceanMonumentPiece,
 };
-use mcrs_minecraft_worldgen_template_place::{block_mask, elder_guardian, state};
+use mcrs_minecraft_worldgen_template_place::{block_mask, elder_guardian, own_random, state};
 
 use crate::canvas::{PieceCanvas, replaceable_by_structures};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -169,7 +170,8 @@ impl<W: WorldGenVolume> Room<'_, '_, W> {
     fn spawn_elder(&mut self, x: i32, y: i32, z: i32) {
         let pos = self.c.world_pos(x, y, z);
         if self.c.clip.is_inside(pos) {
-            let mut own = self.c.site.rng.side_stream(*pos);
+            let own = own_random(self.c.site.rng, "elder_guardian", *pos);
+            let mut own = WorldgenRandom::over(own);
             self.c.spawns.push(elder_guardian(pos, &mut own));
         }
     }

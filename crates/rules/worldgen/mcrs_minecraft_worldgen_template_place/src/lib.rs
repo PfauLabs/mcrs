@@ -5,7 +5,7 @@ mod template;
 
 pub use entity::{
     Equipment, GeneratedEntity, GeneratedKind, ItemStack, allays, cat, chest_minecart, drowned,
-    elder_guardian, elytra_frame, evoker, shulker, vindicator, witch,
+    elder_guardian, elytra_frame, evoker, own_random, shulker, vindicator, witch,
 };
 pub use positional::{PieceTarget, PosedTemplate, place_positional};
 pub use reorient::reorient;

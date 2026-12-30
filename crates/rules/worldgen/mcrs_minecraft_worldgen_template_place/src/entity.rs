@@ -206,12 +206,8 @@ impl GeneratedEntity {
     }
 }
 
-fn own_random(rng: &WorldgenRandom, id: &str, pos: DVec3) -> XoroshiroRandom {
-    rng.source().clone().fork_hash(id).fork_at(IVec3::new(
-        pos.x.floor() as i32,
-        pos.y.floor() as i32,
-        pos.z.floor() as i32,
-    ))
+pub fn own_random(rng: &WorldgenRandom, name: &str, at: IVec3) -> XoroshiroRandom {
+    rng.source().clone().fork_hash(name).fork_at(at)
 }
 
 fn uuid(own: &mut XoroshiroRandom) -> [i32; 4] {
@@ -231,7 +227,7 @@ fn placed(
     kind: GeneratedKind,
     rng: &WorldgenRandom,
 ) -> GeneratedEntity {
-    let mut own = own_random(rng, kind.kind().as_static_str(), pos);
+    let mut own = own_random(rng, kind.kind().as_static_str(), pos.floor().as_ivec3());
     GeneratedEntity {
         pos: pos.to_array(),
         rotation,
@@ -325,7 +321,7 @@ pub fn allays(at: BlockPos, rng: &mut WorldgenRandom) -> Vec<GeneratedEntity> {
 pub fn shulker(at: BlockPos, rng: &WorldgenRandom) -> GeneratedEntity {
     let pos = bottom_centre(at);
     let kind = GeneratedKind::Shulker { left_handed: false };
-    let mut own = own_random(rng, kind.kind().as_static_str(), pos);
+    let mut own = own_random(rng, kind.kind().as_static_str(), pos.floor().as_ivec3());
     let uuid = uuid(&mut own);
     let yaw = own.next_f32() * std::f32::consts::TAU;
     GeneratedEntity {

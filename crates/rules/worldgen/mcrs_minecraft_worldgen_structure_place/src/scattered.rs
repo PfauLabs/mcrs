@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
 use mcrs_minecraft_worldgen_structure::piece::DesertPyramidPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
-use mcrs_minecraft_worldgen_template_place::{cat, state, witch};
+use mcrs_minecraft_worldgen_template_place::{cat, own_random, state, witch};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::canvas::{AirPolicy, ChestStates, PieceCanvas, replaceable_by_structures};
@@ -500,7 +500,8 @@ pub fn paint_desert_pyramid<W: WorldGenVolume>(
     }
 
     let IVec3 { x, y, z } = CELLAR_CENTRE;
-    let mut own = c.site.rng.side_stream(*c.world_pos(x, y, z));
+    let centre = *c.world_pos(x, y, z);
+    let mut own = WorldgenRandom::over(own_random(c.site.rng, "desert_pyramid", centre));
     add_cellar_stairs(b, c, &mut own);
     add_cellar_room(b, c, &mut own);
 }
@@ -750,7 +751,7 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
     if !c.clip.is_inside(at) {
         return;
     }
-    let mut own = c.site.rng.side_stream(*at);
+    let mut own = WorldgenRandom::over(own_random(c.site.rng, "swamp_hut", *at));
     c.spawns.push(witch(at, &mut own));
     let ctx = SpawnContext {
         structure: Some(structure),

@@ -4,6 +4,7 @@ use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::{LiquidSettings, OceanTemperature};
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
@@ -17,7 +18,7 @@ use mcrs_minecraft_worldgen_structure::piece::OceanRuinPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
 use mcrs_minecraft_worldgen_template_place::{
     ChainKind, CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, compile_chain, drowned,
-    place_positional, state,
+    own_random, place_positional, state,
 };
 use mcrs_voxel::BlockPos;
 
@@ -166,7 +167,7 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
                     moon_brightness: 1.0,
                 };
                 let frequent = config.frequent_drowned.contains(usize::from(biome));
-                let mut own = site.rng.side_stream(*pos);
+                let mut own = WorldgenRandom::over(own_random(site.rng, "drowned", *pos));
                 spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, &mut own));
                 let world = site.states;
                 let fill = if pos.y > site.volume.extent().sea_level {

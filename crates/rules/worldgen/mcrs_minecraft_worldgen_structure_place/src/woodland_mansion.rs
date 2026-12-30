@@ -3,6 +3,7 @@ use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
@@ -11,7 +12,7 @@ use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::piece::WoodlandMansionPiece;
 use mcrs_minecraft_worldgen_template_place::{
     CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, allays, evoker, ignore_blocks,
-    place_positional, state, vindicator,
+    own_random, place_positional, state, vindicator,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -133,7 +134,7 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
             ));
             continue;
         }
-        let mut own = site.rng.side_stream(*pos);
+        let mut own = WorldgenRandom::over(own_random(site.rng, marker, *pos));
         let mobs = match marker {
             "Mage" => vec![evoker(pos, &mut own)],
             "Warrior" => vec![vindicator(pos, &mut own)],

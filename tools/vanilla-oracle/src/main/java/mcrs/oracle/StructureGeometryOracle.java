@@ -319,7 +319,9 @@ public final class StructureGeometryOracle {
                 .setDecorationSeed(WORLD_SEED, chunk.getMinBlockX(), chunk.getMinBlockZ());
             long streamSeed = decorationSeed + c.index() + 10000L * step;
             RandomSource random = new WorldgenRandom(new XoroshiroRandomSource(streamSeed));
-            level.random(new XoroshiroRandomSource(WORLD_SEED, ChunkPos.pack(chunk.x(), chunk.z())));
+            level.random(new WorldgenRandom(
+                new XoroshiroRandomSource(WORLD_SEED, ChunkPos.pack(chunk.x(), chunk.z()))
+            ));
             int writeMark = level.writes().size();
             int blockEntityMark = level.blockEntities().size();
             int entityMark = level.entities().size();
