@@ -50,7 +50,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     Tables::new(collision_table(&test_corpus().0, &tags))
 });
 
-fn client_over_a_floor() -> Client {
+pub(crate) fn client_over_a_floor() -> Client {
     let mut store = ColumnStore::default();
     store.enter(ColumnLayout::new(-4, 8).expect("a column extent"));
     store.insert(
@@ -78,11 +78,11 @@ fn client_over_a_floor() -> Client {
     client
 }
 
-fn stack(count: u8) -> WireStack {
+pub(crate) fn stack(count: u8) -> WireStack {
     WireStack::decode(&mut &[count, 1, 0, 0][..]).expect("the stack decodes")
 }
 
-fn set_type_entry(client: &mut Client, id: i32, value: MetaDataValue<'static>) {
+pub(crate) fn set_type_entry(client: &mut Client, id: i32, value: MetaDataValue<'static>) {
     set_entry(client, id, TYPE_ENTRY, value);
 }
 

@@ -2,6 +2,7 @@
 mod attributes;
 mod dimension_change;
 mod entity_data;
+mod in_water;
 mod moving_entities;
 mod packets;
 mod passengers;

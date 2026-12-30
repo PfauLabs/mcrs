@@ -27,6 +27,6 @@ pub use motion::*;
 pub use path::*;
 pub use placement::*;
 pub use player_pose_ticks::*;
-pub use seat::{KindTicks, Seat, SeatSlot, SeatVehicle};
+pub use seat::{KindTicks, Seat, SeatSlot, SeatVehicle, is_boat};
 pub use tick::{ClientEntityTick, LivingTick, tick_entity};
 pub use tick_run::TickRun;

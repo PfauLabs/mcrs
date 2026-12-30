@@ -1,5 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::prelude::*;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::{ClientSectionsPlugin, ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_client_player::{LocalPlayerTick, local_player_death_ended};
@@ -18,6 +19,7 @@ use mcrs_minecraft_entity_visual::ClientEntityTick;
 use mcrs_minecraft_server_ticking::WorldTicks;
 
 use crate::fuse::burn_fuses;
+use crate::in_water::probe_in_water;
 use crate::network_entities::{NetworkEntities, clear_network_entities};
 use crate::orb_interpolation::step_orb_turns;
 use crate::passengers::{seat_local_player, stop_local_passenger, stop_passengers};
@@ -79,6 +81,10 @@ impl Plugin for ClientEntityPlugin {
                         .run_if(any_with_component::<Riding>)
                         .run_if(not(local_player_death_ended)),
                     step_orb_turns.after(ClientEntityTick).before(MotionPass),
+                    probe_in_water
+                        .run_if(resource_exists::<ColumnStore>.and_then(resource_exists::<Blocks>))
+                        .after(tick_velocities)
+                        .after(MotionPass),
                     (burn_fuses, remove_spent_entities)
                         .chain()
                         .in_set(WorldTicks)

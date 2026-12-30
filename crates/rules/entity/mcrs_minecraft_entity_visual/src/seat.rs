@@ -592,6 +592,11 @@ fn ride(kind: EntityType) -> Ride {
         .unwrap_or(DEFAULT_RIDE)
 }
 
+#[must_use]
+pub fn is_boat(kind: EntityType) -> bool {
+    matches!(ride(kind).own, Own::Boat { .. } | Own::Raft { .. })
+}
+
 #[derive(Clone, Copy)]
 enum Edit {
     Passengers(&'static [DVec3]),

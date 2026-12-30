@@ -28,7 +28,7 @@ use crate::{Client, add_entity};
 
 const OWN: i32 = 7;
 
-fn set_passengers(vehicle: i32, passengers: &[i32]) -> ClientboundSetPassengers {
+pub(crate) fn set_passengers(vehicle: i32, passengers: &[i32]) -> ClientboundSetPassengers {
     ClientboundSetPassengers {
         vehicle: VarInt(vehicle),
         passengers: passengers.iter().copied().map(VarInt).collect(),

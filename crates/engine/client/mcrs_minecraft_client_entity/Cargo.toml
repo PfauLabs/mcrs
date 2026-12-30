@@ -23,6 +23,8 @@ mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_client_column.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
@@ -51,6 +53,7 @@ mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_server_ticking = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
@@ -62,7 +65,6 @@ mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_client_session_fixtures.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_collision_query.workspace = true
-mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_client_local_player.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

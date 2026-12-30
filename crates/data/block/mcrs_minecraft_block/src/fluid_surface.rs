@@ -43,6 +43,25 @@ pub fn entity_in_water(
         .is_some_and(|cell| surroundings_loaded(min, max, cell.y, &read))
 }
 
+pub fn boat_passenger_in_water(
+    defs: &BlockDefinitions,
+    (min, max): (DVec3, DVec3),
+    (boat_min, boat_max): (DVec3, DVec3),
+    read: impl Fn(BlockPos) -> Option<BlockStateId>,
+) -> bool {
+    let boat_under_water = entity_in_water(
+        defs,
+        boat_min.with_y(boat_max.y),
+        boat_max.with_y(boat_max.y + 2.0 * FLUID_BOX_INSET),
+        &read,
+    );
+    if boat_under_water {
+        return entity_in_water(defs, min, max, read);
+    }
+    let bottom = min.y.max(boat_max.y - FLUID_BOX_INSET);
+    bottom + 2.0 * FLUID_BOX_INSET < max.y && entity_in_water(defs, min.with_y(bottom), max, read)
+}
+
 pub fn eyes_in_water(
     defs: &BlockDefinitions,
     eye: DVec3,
