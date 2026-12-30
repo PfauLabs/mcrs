@@ -73,10 +73,6 @@ impl<'a> MobBlocks<'a> {
         )
     }
 
-    pub(crate) fn lets_update_path(&self, state: &BodyState) -> bool {
-        state.flags.on_ground || self.holds(BlockPos::from(state.position), BlockFlags::FLUID)
-    }
-
     pub(crate) fn floor_level(&self, at: BlockPos) -> Option<f64> {
         let below = self.state(at.below());
         if below.flags.contains(BlockFlags::AIR) {
@@ -84,6 +80,10 @@ impl<'a> MobBlocks<'a> {
         }
         Some(f64::from(at.y) - 1.0 + self.table.top_without_context(below.class))
     }
+}
+
+pub(crate) fn lets_update_path(state: &BodyState) -> bool {
+    state.flags.on_ground || state.fluid.in_water() || state.fluid.in_lava()
 }
 
 impl CollisionWorld for Unmasked<'_> {

@@ -20,13 +20,17 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_pathfind::PathFlags;
 use mcrs_minecraft_resource::TagKey;
 use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
 use mcrs_minecraft_vanilla_mob_goals::PANIC as PANIC_GOAL;
+use mcrs_minecraft_vanilla_mob_goals::float_goal;
+use mcrs_minecraft_vanilla_mob_goals::float_tick;
 use mcrs_minecraft_vanilla_mob_goals::panic_destination;
 use mcrs_minecraft_vanilla_mob_goals::panic_record_fresh;
+use mcrs_minecraft_vanilla_mob_goals::should_float;
 use mcrs_minecraft_vanilla_mob_goals::walk_to;
 
 pub(crate) const LAND_ANIMAL: [(PathType, f32); 2] =
@@ -36,15 +40,20 @@ pub(crate) fn land_animal_path_costs() -> MalusTable {
     MalusTable::new(LAND_ANIMAL)
 }
 
-const FARM_ANIMAL_GOALS: [KeyedGoal; 4] = [
+pub(crate) const AFLOAT_PATH_FLAGS: PathFlags =
+    PathFlags::PASS_DOORS.union(PathFlags::WATER_SURFACE);
+
+const FARM_ANIMAL_GOALS: [KeyedGoal; 5] = [
+    float_goal(0),
     KeyedGoal::new(PANIC_GOAL, GoalList::Action, 1, ControlFlags::MOVE),
     IdleGoal::Stroll.keyed(6),
     IdleGoal::LookAtPlayer.keyed(7),
     IdleGoal::LookAround.keyed(8),
 ];
 
-const PANIC: usize = 0;
-const IDLE: usize = 1;
+const FLOAT: usize = 0;
+const PANIC: usize = 1;
+const IDLE: usize = 2;
 
 const LOOK_RANGE: f64 = 6.0;
 
@@ -92,19 +101,36 @@ impl MobAi for FarmAnimalGoals {
         W: GoalWorld + TargetCandidates + ?Sized,
         P: PlayerRows + ?Sized,
     {
-        let mut mind = FarmAnimalTurn {
-            panic_speed: self.panic_speed,
-            turn,
-            idle: &mut self.idle,
-            intents,
-            destination: None,
-        };
-        goals.evaluate(&mut mind, turn.view.disabled);
+        goals.evaluate(&mut self.turn(turn, intents), turn.view.disabled);
         intents.panic = Some(if goals.is_running(PANIC_GOAL) {
             Panic::Panicking
         } else {
             Panic::Calm
         });
+    }
+
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        goals.tick_between_evaluations(&mut self.turn(turn, intents));
+    }
+}
+
+impl FarmAnimalGoals {
+    fn turn<'s, 't, 'a, W: ?Sized, P: ?Sized>(
+        &'s mut self,
+        turn: &'t Turn<'a, W, P>,
+        intents: &'s mut Intents,
+    ) -> FarmAnimalTurn<'s, 't, 'a, W, P> {
+        FarmAnimalTurn {
+            panic_speed: self.panic_speed,
+            turn,
+            idle: &mut self.idle,
+            intents,
+            destination: None,
+        }
     }
 }
 
@@ -123,6 +149,9 @@ fn idle_goal(goal: usize) -> Option<IdleGoal> {
 impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_, '_, '_, W, P> {
     fn can_start(&mut self, goal: usize) -> bool {
         let turn = self.turn;
+        if goal == FLOAT {
+            return should_float(turn.view);
+        }
         if goal == PANIC {
             self.destination = panic_record_fresh(turn.view, turn.tick)
                 .then(|| panic_destination(turn))
@@ -134,6 +163,9 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
 
     fn can_continue(&mut self, goal: usize) -> bool {
         let turn = self.turn;
+        if goal == FLOAT {
+            return should_float(turn.view);
+        }
         if goal == PANIC {
             return turn.view.path == Progress::Running;
         }
@@ -158,7 +190,9 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
     }
 
     fn tick(&mut self, goal: usize) {
-        if let Some(idle) = idle_goal(goal) {
+        if goal == FLOAT {
+            float_tick(self.turn, self.intents);
+        } else if let Some(idle) = idle_goal(goal) {
             self.idle.tick(idle, self.turn, self.intents);
         }
     }

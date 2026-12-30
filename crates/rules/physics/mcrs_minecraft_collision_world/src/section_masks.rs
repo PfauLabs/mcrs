@@ -10,6 +10,7 @@ pub struct SectionMasks {
     pub air_only: bool,
     pub large: bool,
     pub inside: bool,
+    pub fluid: bool,
 }
 
 impl SectionMasks {
@@ -18,6 +19,7 @@ impl SectionMasks {
         air_only: true,
         large: false,
         inside: false,
+        fluid: false,
     };
 
     #[must_use]
@@ -52,6 +54,7 @@ impl SectionMasks {
             .flags
             .intersects(BlockFlags::LARGE | BlockFlags::MOVING_PISTON);
         self.inside |= data.acts_inside();
+        self.fluid |= data.flags.contains(BlockFlags::FLUID);
     }
 
     #[must_use]

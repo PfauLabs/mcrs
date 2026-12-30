@@ -2,6 +2,7 @@ use bevy_app::PluginGroup;
 use bevy_app::PluginGroupBuilder;
 use mcrs_minecraft_vanilla_mobs::ChickenPlugin;
 use mcrs_minecraft_vanilla_mobs::CowPlugin;
+use mcrs_minecraft_vanilla_mobs::PeacefulDespawnPlugin;
 use mcrs_minecraft_vanilla_mobs::PigPlugin;
 use mcrs_minecraft_vanilla_mobs::SheepPlugin;
 use mcrs_minecraft_vanilla_mobs::WolfPlugin;
@@ -16,6 +17,7 @@ impl PluginGroup for VanillaMobsPlugins {
             .add(SheepPlugin)
             .add(ChickenPlugin)
             .add(WolfPlugin)
+            .add(PeacefulDespawnPlugin)
     }
 }
 
@@ -27,5 +29,6 @@ impl VanillaMobsPlugins {
             .disable::<SheepPlugin>()
             .disable::<ChickenPlugin>()
             .disable::<WolfPlugin>()
+            .disable::<PeacefulDespawnPlugin>()
     }
 }

@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity_kind::CORPSE_REMOVAL_TICKS;
+use mcrs_minecraft_damage::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_trig as trig;
 
 use crate::body_turn::BodyTurn;

@@ -1,15 +1,17 @@
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::{With, Without};
+use bevy_ecs::query::{Has, With, Without};
 use bevy_ecs::system::{Commands, In, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
+use bevy_tasks::{AsyncComputeTaskPool, TaskPool};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_cells::{ClosedDoor, DimSubAppHandle, WorldSpawnDimension};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, PrepareJoin, ToDim};
-use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login, LoginRefusal};
+use mcrs_minecraft_engine_connection::{ServerSideConnection, TickWake, WakingTask};
 use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::{
@@ -24,11 +26,12 @@ use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_save::{player_dat_path, read_player_dat};
+use mcrs_minecraft_save::{PlayerDat, SaveError, player_dat_path, read_player_dat};
 use mcrs_minecraft_text::Text;
 use std::mem;
+use std::task::Poll;
 
-use crate::session_state::ConfigurationStep;
+use crate::session_state::{ConfigurationStep, SessionsById};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 
 #[derive(SystemParam)]
@@ -40,33 +43,41 @@ pub(crate) struct JoinSources<'w> {
 }
 
 impl JoinSources<'_> {
-    fn load_player(
+    fn saved_player(
         &self,
         profile: &GameProfile,
-    ) -> (Option<ResourceKeyBuf<Dimension>>, PersistedSnapshot) {
+        file: Result<Option<PlayerDat>, SaveError>,
+    ) -> SavedPlayer {
         let Some(save) = self.save.as_ref() else {
-            return (None, PersistedSnapshot::default());
+            return SavedPlayer::default();
         };
-        match read_player_dat(&save.0, profile.id) {
-            Ok(None) => (None, PersistedSnapshot::default()),
+        match file {
+            Ok(None) => SavedPlayer::default(),
             Ok(Some(dat)) => {
                 let path = player_dat_path(&save.0, profile.id);
-                let snapshot = PersistedSnapshot::from_dat(&dat, &self.registry, &path)
+                let dimension = dat.dimension();
+                let snapshot = PersistedSnapshot::from_dat(dat, &self.registry, &path)
                     .unwrap_or_else(|err| {
                         tracing::error!("player data not loaded, never saving it: {err}");
                         PersistedSnapshot::unreadable()
                     });
-                (dat.dimension(), snapshot)
+                SavedPlayer {
+                    dimension,
+                    snapshot,
+                }
             }
             Err(err) => {
                 tracing::error!(uuid = %profile.id, "player data unreadable, joining empty and never saved: {err}");
-                (None, PersistedSnapshot::unreadable())
+                SavedPlayer::unreadable()
             }
         }
     }
 
-    fn read(&self, profile: &GameProfile) -> JoiningPlayer {
-        let (saved_dimension, mut snapshot) = self.load_player(profile);
+    fn joining_player(&self, profile: &GameProfile, saved: SavedPlayer) -> JoiningPlayer {
+        let SavedPlayer {
+            dimension,
+            mut snapshot,
+        } = saved;
         let spawn = self.saved_spawn.as_deref();
         let spawn_override = self.spawn_override.as_deref().map(|spawn| spawn.0);
         let pose = join_placement(&snapshot, spawn, spawn_override).unwrap_or_else(|err| {
@@ -79,7 +90,7 @@ impl JoinSources<'_> {
         });
         JoiningPlayer {
             request: JoinRequest {
-                destination: match saved_dimension {
+                destination: match dimension {
                     _ if spawn_override.is_some() => Destination::FirstDimension,
                     Some(key) => Destination::Saved(key),
                     None => Destination::WorldSpawn,
@@ -87,15 +98,37 @@ impl JoinSources<'_> {
                 pose,
                 spawn_rotation: spawn.map(SavedSpawn::rotation).unwrap_or_default(),
             },
-            snapshot,
+            snapshot: EntrySnapshot(snapshot),
         }
     }
 }
 
-struct JoiningPlayer {
-    request: JoinRequest,
+#[derive(Default)]
+struct SavedPlayer {
+    dimension: Option<ResourceKeyBuf<Dimension>>,
     snapshot: PersistedSnapshot,
 }
+
+impl SavedPlayer {
+    fn unreadable() -> Self {
+        Self {
+            dimension: None,
+            snapshot: PersistedSnapshot::unreadable(),
+        }
+    }
+}
+
+#[derive(Bundle)]
+struct JoiningPlayer {
+    request: JoinRequest,
+    snapshot: EntrySnapshot,
+}
+
+#[derive(Component)]
+pub(crate) struct PlayerFileRead(WakingTask<Result<Option<PlayerDat>, SaveError>>);
+
+#[derive(Component)]
+pub(crate) struct OutdatedPlayerFile;
 
 #[derive(Component, Debug)]
 pub(crate) struct JoinRequest {
@@ -163,19 +196,62 @@ fn join_placement(
     })
 }
 
-pub(crate) fn request_joins(
-    connections: Query<(&HostAnchorRef, &ConfigurationStep)>,
-    profiles: Query<&GameProfile, (With<Session>, Without<JoinRequest>)>,
+pub(crate) fn finish_reads(
+    mut reads: Query<(Entity, &GameProfile, &mut PlayerFileRead)>,
     sources: JoinSources,
     mut commands: Commands,
 ) {
-    for (&HostAnchorRef(anchor), step) in &connections {
-        if *step == ConfigurationStep::Preparing
-            && let Ok(profile) = profiles.get(anchor)
-        {
-            commands
-                .entity(anchor)
-                .try_insert(sources.read(profile).request);
+    for (anchor, profile, mut read) in &mut reads {
+        let saved = match read.0.poll() {
+            Poll::Pending => continue,
+            Poll::Ready(Some(file)) => sources.saved_player(profile, file),
+            Poll::Ready(None) => {
+                tracing::error!(uuid = %profile.id, "the read of the player data panicked, joining empty and never saved");
+                SavedPlayer::unreadable()
+            }
+        };
+        commands
+            .entity(anchor)
+            .try_remove::<PlayerFileRead>()
+            .try_insert_if_new(sources.joining_player(profile, saved));
+    }
+}
+
+pub(crate) fn start_reads(
+    connections: Query<(&HostAnchorRef, &ConfigurationStep)>,
+    unread: Query<
+        (Entity, &GameProfile),
+        (With<Session>, Without<JoinRequest>, Without<PlayerFileRead>),
+    >,
+    entering: Query<
+        (Entity, &GameProfile),
+        (
+            With<PreparedJoin>,
+            Without<EntrySnapshot>,
+            Without<PlayerFileRead>,
+        ),
+    >,
+    sources: JoinSources,
+    wake: Res<TickWake>,
+    mut commands: Commands,
+) {
+    let preparing = connections
+        .iter()
+        .filter(|(_, step)| **step == ConfigurationStep::Preparing)
+        .filter_map(|(&HostAnchorRef(anchor), _)| unread.get(anchor).ok());
+    for (anchor, profile) in preparing.chain(&entering) {
+        let mut anchor = commands.entity(anchor);
+        let Some(save) = sources.save.as_ref() else {
+            anchor.try_insert_if_new(sources.joining_player(profile, SavedPlayer::default()));
+            continue;
+        };
+        AsyncComputeTaskPool::get_or_init(TaskPool::default);
+        let (world, player) = (save.0.clone(), profile.id);
+        let read = WakingTask::spawn(wake.pre_game_waker(), move || {
+            read_player_dat(&world, player)
+        });
+        if let Ok(read) = read {
+            anchor.try_insert(PlayerFileRead(read));
         }
     }
 }
@@ -264,22 +340,15 @@ pub(crate) fn enter_world(
             &HostAnchorRef,
             &mut ConnectionState,
             &mut ServerSideConnection,
-            Option<(
-                &ClientViewDistance,
-                &PlayerAppearance,
-                &ClientChatMode,
-                &ClientLocale,
-            )>,
         ),
         With<ConfigurationStep>,
     >,
-    sessions: Query<(&SessionPlacement, &PreparedJoin)>,
-    sources: JoinSources,
+    joins: Query<(&SessionPlacement, &PreparedJoin, Has<OutdatedPlayerFile>)>,
+    sessions: SessionsById,
     listed: ListedNames,
     mut commands: Commands,
 ) {
-    let Ok((profile, &HostAnchorRef(anchor), mut state, mut con, info)) =
-        connections.get_mut(connection)
+    let Ok((profile, &HostAnchorRef(anchor), mut state, mut con)) = connections.get_mut(connection)
     else {
         return;
     };
@@ -288,24 +357,25 @@ pub(crate) fn enter_world(
         .try_remove::<ConfigurationStep>();
     let prepared = match refusal {
         Some(refusal) => Err(refusal),
-        None => sessions
+        None => joins
             .get(anchor)
             .ok()
-            .filter(|(placement, prepared)| prepared.is_for(placement.place()))
+            .filter(|(placement, prepared, _)| prepared.is_for(placement.place()))
+            .map(|(.., outdated)| outdated)
             .ok_or_else(invalid_player_data),
     };
     match prepared {
-        Ok(_) => {
-            let mut entry = EntrySnapshot(sources.read(profile).snapshot);
-            if let Some((&view_distance, &appearance, &chat_mode, locale)) = info {
-                entry.0.insert_client_info(&ClientInfo {
-                    view_distance,
-                    appearance,
-                    chat_mode,
-                    locale: locale.clone(),
-                });
+        Ok(outdated) => {
+            if outdated {
+                commands
+                    .entity(anchor)
+                    .try_remove::<(EntrySnapshot, PlayerFileRead)>();
             }
-            commands.entity(anchor).try_insert(entry);
+            for other in sessions.of(profile.id) {
+                if other.anchor != anchor {
+                    commands.entity(other.anchor).try_insert(OutdatedPlayerFile);
+                }
+            }
             state.set_if_neq(ConnectionState::Game);
         }
         Err(LoginRefusal { cause, reason }) => {
@@ -325,7 +395,16 @@ pub(crate) fn send_entries(
         &mut EntrySnapshot,
         &mut SessionPlacement,
     )>,
-    connections: Query<&ServerSideConnection>,
+    connections: Query<(
+        &ServerSideConnection,
+        &ConnectionState,
+        Option<(
+            &ClientViewDistance,
+            &PlayerAppearance,
+            &ClientChatMode,
+            &ClientLocale,
+        )>,
+    )>,
     mut dim_inputs: ResMut<DimInputs>,
     running: Res<RunningDimensions>,
     mut commands: Commands,
@@ -335,12 +414,23 @@ pub(crate) fn send_entries(
     {
         let connection = connection.entity();
         let dim = prepared.dim;
-        if !prepared.is_for(placement.place()) {
+        let Ok((con, state, info)) = connections.get(connection) else {
+            continue;
+        };
+        if *state != ConnectionState::Game || !prepared.is_for(placement.place()) {
             continue;
         }
         commands
             .entity(anchor)
             .try_remove::<(JoinRequest, PreparedJoin, EntrySnapshot)>();
+        if let Some((&view_distance, &appearance, &chat_mode, locale)) = info {
+            entry.0.insert_client_info(&ClientInfo {
+                view_distance,
+                appearance,
+                chat_mode,
+                locale: locale.clone(),
+            });
+        }
         entry.write_pose(prepared);
         let spawn = InboundPlayerSpawn {
             session,
@@ -353,12 +443,10 @@ pub(crate) fn send_entries(
             commands.trigger(Join { entity: connection });
         } else {
             tracing::error!(?dim, ?session, "a prepared dimension takes no input");
-            if let Ok(con) = connections.get(connection) {
-                con.end(
-                    commands.entity(connection),
-                    DisconnectCause::DimensionClosed,
-                );
-            }
+            con.end(
+                commands.entity(connection),
+                DisconnectCause::DimensionClosed,
+            );
         }
     }
 }

@@ -1403,6 +1403,7 @@ fn normal_plans(
                 dimension: &key,
                 type_config: config,
                 has_sky_light: false,
+                has_fast_lava: false,
             };
             plan(&recipe, &build, app.world_mut()).unwrap();
             let worldgen = app

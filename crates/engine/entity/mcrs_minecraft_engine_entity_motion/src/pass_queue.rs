@@ -1,4 +1,16 @@
+use bevy_ecs::system::ReadOnlySystemParam;
+use bevy_ecs::system::SystemParamItem;
 use bevy_utils::Parallel;
+use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_collision_world::CollisionWorld;
+
+pub trait BlockSource: ReadOnlySystemParam {
+    fn lend(source: &SystemParamItem<'_, '_, Self>, pass: impl BlockPass);
+}
+
+pub trait BlockPass {
+    fn run<W: CollisionWorld + Sync>(self, blocks: &W, tables: &Tables);
+}
 
 pub(crate) trait QueueList: Default + Send {
     fn len(&self) -> usize;

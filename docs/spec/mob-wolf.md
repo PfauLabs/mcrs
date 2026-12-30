@@ -127,8 +127,8 @@ The follow owner goal changes the malus of `WATER` while it runs (CGOAL-OWNER-00
 a candidate is GOAL-POS-004: 10 above `grass_block`, else the light value.
 
 **WOLF-TYPE-004** (`source_suggested`, semantic, confidence: high, fidelity: exact). The head turn
-speed is 10, and the head yaw limit is 75. The pitch limit is 20 while the sitting pose is set, else
-40. The breeding food is the item tag `wolf_food`. The tag holds `#meat`, `cod`,
+speed is 10, and the head yaw limit is 75. The pitch limit of a wolf that does not sit is 40.
+`mob-goals.md`, section 9, U7, records the wolf that sits. The breeding food is the item tag `wolf_food`. The tag holds `#meat`, `cod`,
 `cooked_cod`, `salmon`, `cooked_salmon`, `tropical_fish`, `pufferfish` and `rabbit_stew`. A wolf has
 no tempt goal. The interesting items of the beg goal are `bone` and each item of `wolf_food`.
 

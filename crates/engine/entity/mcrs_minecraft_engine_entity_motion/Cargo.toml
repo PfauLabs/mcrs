@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_motion_row.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 bevy_app.workspace = true
@@ -28,6 +29,7 @@ mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
@@ -38,7 +40,7 @@ mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_entity_kind.workspace = true
+mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose.workspace = true

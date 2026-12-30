@@ -2,6 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 
 use crate::Side;
+use crate::travel::FluidTravel;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_pose::Dimensions;
@@ -31,6 +32,7 @@ pub struct Mover {
     pub powder_snow_solid: bool,
     pub walks_on_powder_snow: bool,
     pub intent: Option<DVec3>,
+    pub fluid: Option<FluidTravel>,
 }
 
 impl Mover {
@@ -53,6 +55,7 @@ impl Mover {
             powder_snow_solid: false,
             walks_on_powder_snow: false,
             intent: None,
+            fluid: None,
         }
     }
 

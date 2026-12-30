@@ -22,11 +22,12 @@ use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_tick::in_open_air;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_motion_row::MotionRow;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
@@ -38,6 +39,7 @@ use mcrs_minecraft_physics_fixtures::experience_orb_row;
 use mcrs_minecraft_physics_fixtures::falling_block_row;
 use mcrs_minecraft_physics_fixtures::item_row;
 use mcrs_minecraft_physics_fixtures::primed_tnt_row;
+use mcrs_minecraft_physics_fixtures::zombie_row;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -107,6 +109,7 @@ impl Subject {
                 travel: TravelState::default(),
                 walks_on_powder_snow: false,
                 liveness,
+                lava_current: LavaCurrent::Normal,
             }),
         }
     }
@@ -319,6 +322,7 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
                 boxes: &[],
                 context: None,
                 flags,
+                fluid_amount: 0,
                 inside,
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,
@@ -392,7 +396,7 @@ fn grv_002_slow_falling_reads_the_vertical_velocity_after_the_move() {
         .world
         .set(BlockPos::new(0, 3, 0), fixture.blocks.stone);
     let mut zombie = entity(DVec3::new(0.5, 1.0, 0.5), DVec3::new(0.0, 0.3, 0.0), true);
-    let row = MotionRow::zombie();
+    let row = zombie_row();
     let mut moving = zombie.moving(&row, MotionAttributes::default(), Liveness::Alive);
     if let Some(living) = moving.living.as_mut() {
         living.effects.slow_falling = true;
@@ -470,7 +474,7 @@ fn scene(fixture: &mut TestFixture, rng: &mut TestRng) -> (MotionRow, Subject) {
     fixture.world = world;
     let rows = [
         armor_stand_row(),
-        MotionRow::zombie(),
+        zombie_row(),
         item_row(),
         primed_tnt_row(),
         falling_block_row(),

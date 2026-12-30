@@ -1,5 +1,6 @@
 use mcrs_minecraft_goals::GoalKey;
 
+pub const FLOAT: GoalKey = GoalKey::new("minecraft:float");
 pub const PANIC: GoalKey = GoalKey::new("minecraft:panic");
 pub const STROLL: GoalKey = GoalKey::new("minecraft:stroll");
 pub const LOOK_AT_PLAYER: GoalKey = GoalKey::new("minecraft:look_at_player");

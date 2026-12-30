@@ -1,6 +1,6 @@
 use glam::{DVec2, DVec3};
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_entity_kind::{HeadLimits, LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::{HeadLimits, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Baby, ShownHealth};
 use mcrs_minecraft_motion_state::{Age, Rotation, Transform};
@@ -51,7 +51,7 @@ pub fn tick_entity(
 }
 
 fn tick_living(kind: EntityType, current: &Transform, movement: DVec3, tick: LivingTick<'_>) {
-    if !has_kind(kind) {
+    if !is_living(kind) {
         return;
     }
     let LivingTick {
@@ -88,7 +88,7 @@ fn tick_living(kind: EntityType, current: &Transform, movement: DVec3, tick: Liv
         );
         living.body_yaw = turn.body_yaw;
         living.head_yaw = turn.head_yaw;
-    } else if LivingKind::of(kind).is_some() {
+    } else {
         living.body_yaw =
             body_turn::follow_movement(current.rotation.yaw(), living.body_yaw, horizontal);
     }

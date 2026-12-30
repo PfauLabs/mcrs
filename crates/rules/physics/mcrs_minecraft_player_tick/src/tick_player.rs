@@ -35,9 +35,10 @@ use mcrs_minecraft_entity_tick::block_effects::EffectContext;
 use mcrs_minecraft_entity_tick::jump;
 use mcrs_minecraft_entity_tick::travel;
 use mcrs_minecraft_entity_tick::travel::TravelInput;
+use mcrs_minecraft_motion_row::ClimbRule;
+use mcrs_minecraft_motion_row::StuckIgnore;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_player_motion_state::Lever;
 use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_player_motion_state::PlayerState;
@@ -119,6 +120,8 @@ pub fn tick_player<W: CollisionWorld, B: EntityColliders>(
         jump: keys.jump,
         omnidirectional: false,
         climbs_powder_snow: false,
+        climb_rule: ClimbRule::Block,
+        wall_contact: false,
         player: true,
     };
     let kept_y = body.velocity.y;

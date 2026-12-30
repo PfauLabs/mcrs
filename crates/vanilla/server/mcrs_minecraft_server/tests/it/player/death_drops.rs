@@ -311,7 +311,7 @@ fn start(case: &Case) -> (PlayServer, Entity, Entity) {
         .set(GameRule::KeepInventory, i32::from(case.keep_inventory));
     let registry = server.app.world().resource::<PersistedRegistry>();
     let snapshot =
-        PersistedSnapshot::from_dat(&file(case), registry, Path::new("player.dat")).unwrap();
+        PersistedSnapshot::from_dat(file(case), registry, Path::new("player.dat")).unwrap();
     let arrival = Arrival {
         uuid: Uuid::new_v4(),
         name: "dying",
