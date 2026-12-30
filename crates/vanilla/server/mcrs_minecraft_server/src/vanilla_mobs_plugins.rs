@@ -7,6 +7,7 @@ use mcrs_minecraft_vanilla_mobs::CreeperPlugin;
 use mcrs_minecraft_vanilla_mobs::IronGolemPlugin;
 use mcrs_minecraft_vanilla_mobs::PeacefulDespawnPlugin;
 use mcrs_minecraft_vanilla_mobs::PigPlugin;
+use mcrs_minecraft_vanilla_mobs::PolarBearPlugin;
 use mcrs_minecraft_vanilla_mobs::SheepPlugin;
 use mcrs_minecraft_vanilla_mobs::SpiderPlugin;
 use mcrs_minecraft_vanilla_mobs::WolfPlugin;
@@ -24,6 +25,7 @@ impl PluginGroup for VanillaMobsPlugins {
             .add(SpiderPlugin)
             .add(CaveSpiderPlugin)
             .add(CreeperPlugin)
+            .add(PolarBearPlugin)
             .add(IronGolemPlugin)
             .add(PeacefulDespawnPlugin)
     }
@@ -40,6 +42,7 @@ impl VanillaMobsPlugins {
             .disable::<SpiderPlugin>()
             .disable::<CaveSpiderPlugin>()
             .disable::<CreeperPlugin>()
+            .disable::<PolarBearPlugin>()
             .disable::<IronGolemPlugin>()
             .disable::<PeacefulDespawnPlugin>()
     }

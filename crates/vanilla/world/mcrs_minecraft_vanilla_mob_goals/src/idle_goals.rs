@@ -14,6 +14,7 @@ use crate::goal_names;
 use crate::look_around::LookAroundGoal;
 use crate::look_at_player::LookAtPlayerGoal;
 use crate::random_position::WalkValue;
+use crate::stroll::plain_stroll_start_destination;
 use crate::stroll::stroll_can_continue;
 use crate::stroll::stroll_start_destination;
 use crate::stroll::walk_to;
@@ -25,6 +26,7 @@ pub const IDLE_RULES: AiRules = AiRules {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum IdleGoal {
     Stroll { speed: f32, walk: WalkValue },
+    PlainStroll { speed: f32, walk: WalkValue },
     LookAtPlayer { range: f64 },
     LookAround,
 }
@@ -33,7 +35,9 @@ impl IdleGoal {
     #[must_use]
     pub const fn keyed(self, priority: u8) -> KeyedGoal {
         let (key, flags) = match self {
-            Self::Stroll { .. } => (goal_names::STROLL, ControlFlags::MOVE),
+            Self::Stroll { .. } | Self::PlainStroll { .. } => {
+                (goal_names::STROLL, ControlFlags::MOVE)
+            }
             Self::LookAtPlayer { .. } => (goal_names::LOOK_AT_PLAYER, ControlFlags::LOOK),
             Self::LookAround => (
                 goal_names::LOOK_AROUND,
@@ -62,6 +66,10 @@ impl IdleGoals {
                 self.destination = stroll_start_destination(turn, walk).map(BlockPos::from);
                 self.destination.is_some()
             }
+            IdleGoal::PlainStroll { walk, .. } => {
+                self.destination = plain_stroll_start_destination(turn, walk).map(BlockPos::from);
+                self.destination.is_some()
+            }
             IdleGoal::LookAtPlayer { range } => self.look_at_player.can_start(turn, range),
             IdleGoal::LookAround => LookAroundGoal::can_start(turn),
         }
@@ -73,7 +81,7 @@ impl IdleGoals {
         P: PlayerRows + ?Sized,
     {
         match goal {
-            IdleGoal::Stroll { .. } => {
+            IdleGoal::Stroll { .. } | IdleGoal::PlainStroll { .. } => {
                 stroll_can_continue(turn, turn.view.path == Progress::Running)
             }
             IdleGoal::LookAtPlayer { range } => self.look_at_player.can_continue(turn, range),
@@ -87,7 +95,7 @@ impl IdleGoals {
         P: PlayerRows + ?Sized,
     {
         match goal {
-            IdleGoal::Stroll { speed, .. } => {
+            IdleGoal::Stroll { speed, .. } | IdleGoal::PlainStroll { speed, .. } => {
                 if let Some(destination) = self.destination.take() {
                     walk_to(intents, destination, speed);
                 }
@@ -99,7 +107,9 @@ impl IdleGoals {
 
     pub fn stop(&mut self, goal: IdleGoal, intents: &mut Intents) {
         match goal {
-            IdleGoal::Stroll { .. } => intents.path = Some(PathIntent::Stop),
+            IdleGoal::Stroll { .. } | IdleGoal::PlainStroll { .. } => {
+                intents.path = Some(PathIntent::Stop);
+            }
             IdleGoal::LookAtPlayer { .. } => self.look_at_player.stop(),
             IdleGoal::LookAround => self.look_around.stop(intents),
         }

@@ -4,7 +4,7 @@ Version: see `assets/minecraft/version.json`.
 
 | Field | Value |
 |-------|-------|
-| Entity types | `spider`, `cave_spider`, `creeper`, `iron_golem` |
+| Entity types | `spider`, `cave_spider`, `creeper`, `polar_bear`, `iron_golem` |
 | Data | the data pack of the server jar |
 
 This document states which goals these mobs have, and what an observer sees of each goal. An
@@ -23,6 +23,7 @@ Each goal table of this document lists the goals that mcrs runs.
 
 - The terms of `mob-goals.md`, section 0.1, apply.
 - **Monster kind**: an entity of one of the types `spider`, `cave_spider` or `creeper`.
+- **Plain stroll**: the stroll goal of LGOAL-BEAR-003.
 
 ### 0.2 Provenance, kind, confidence and fidelity
 
@@ -33,9 +34,10 @@ The labels of `mob-goals.md`, sections 0.2 and 0.3, apply.
 | Prefix | Subject |
 |--------|---------|
 | `LGOAL-ALL` | rules for each type of this document |
-| `LGOAL-PATH` | path flags |
+| `LGOAL-PATH` | path flags and path costs |
 | `LGOAL-SPD` | spider and cave spider |
 | `LGOAL-CRP` | creeper |
+| `LGOAL-BEAR` | polar bear |
 | `LGOAL-GOLEM` | iron golem |
 | `LGOAL-DEV` | deviations |
 
@@ -60,17 +62,28 @@ this document use these short forms:
 | look around | the goal of GOAL-LKR-001 |
 | stroll, `m` | the stroll goal (GOAL-STR-001, GOAL-STR-002) with the speed modifier `m` |
 
-## 2. Path flags
+## 2. Path flags and path costs
 
 **LGOAL-PATH-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The
 navigation of the types of this document has these flags (PATH-NOD-010):
 
 | Type | `can_float` | `can_open_doors` |
 |------|-------------|------------------|
-| `spider`, `cave_spider`, `creeper` | true | false |
+| `spider`, `cave_spider`, `creeper`, `polar_bear` | true | false |
 | `iron_golem` | false | false |
 
-The other flags have their defaults. Each type uses the default malus of each path type.
+The other flags have their defaults.
+
+**LGOAL-PATH-002** (`source_suggested`, semantic, confidence: medium, fidelity: exact). These are the
+rows of the malus table (PATH-MAL-001, PATH-MAL-002) of the types of this document:
+
+| Entity type | Path type | Malus |
+|-------------|-----------|-------|
+| `polar_bear` | `FIRE_IN_NEIGHBOR` | 16 |
+| `polar_bear` | `FIRE` | -1 |
+
+Each other combination uses the default malus of the path type. Thus the `WATER` malus of each type
+is 8.
 
 ## 3. Spider and cave spider
 
@@ -100,7 +113,40 @@ of the creeper is this:
 
 The creeper has no panic goal.
 
-## 5. Iron golem
+## 5. Polar bear
+
+**LGOAL-BEAR-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The goal list
+of the polar bear is this:
+
+| Priority | Goal | Flags | Parameters |
+|----------|------|-------|------------|
+| 0 | float | jump | |
+| 1 | panic (GOAL-PNC-002, LGOAL-BEAR-002) | move | `m = 2.0` |
+| 5 | plain stroll (LGOAL-BEAR-003) | move | `m = 1.0` |
+| 6 | look at a player | look | range 6 |
+| 7 | look around | move, look | |
+
+**LGOAL-BEAR-002** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The damage
+type test of the panic goal of an adult polar bear uses the tag `panic_environmental_causes`. Each
+other part of GOAL-PNC-002 and GOAL-PNC-003 applies. Thus a hit of a player does not make an adult
+flee. Fire, lava or a cactus makes it flee.
+
+**LGOAL-BEAR-003** (`source_suggested`, semantic, confidence: medium, fidelity: distribution). The
+plain stroll is GOAL-STR-001 with one difference in the destination. The destination is always the
+result of the default search `D(10, 7)` (GOAL-POS-002). The goal does not make the water test of
+GOAL-STR-002, and does not use the land search.
+
+A player sees these results:
+
+- A try in a solid block fails, because `D` does not move a candidate up. Thus on a slope the bear
+  gets fewer destinations uphill than an animal with the stroll of GOAL-STR-002.
+- A polar bear in water uses the range of 10 blocks, not the range of 15.
+- The destination is never in water, because its `WATER` malus is 8. A path to the destination can
+  cross water.
+
+The walk value of a polar bear is that of an animal (GOAL-POS-004, GOAL-POS-006).
+
+## 6. Iron golem
 
 The iron golem has no float goal and no panic goal. Thus it does not swim up in water, and a hit does
 not make it flee.
@@ -113,7 +159,7 @@ list of the iron golem is this:
 | 7 | look at a player | look | range 6 |
 | 8 | look around | move, look | |
 
-## 6. Deviations
+## 7. Deviations
 
 ### LGOAL-DEV-001: The candidates of a monster kind are equal
 
