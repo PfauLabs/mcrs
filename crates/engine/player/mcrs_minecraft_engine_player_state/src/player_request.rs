@@ -1,19 +1,19 @@
-use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut, Ref, Tick};
+use bevy_ecs::change_detection::{DetectChanges, Ref, Tick};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter, Messages};
 use bevy_ecs::query::With;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
 use bevy_ecs::world::Mut;
-use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_entity_value::PlayerSprinting;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 
 use crate::level_info::{LevelState, level_info_packets};
-use crate::teleport::{Arrival, LevelLoad, TeleportSync};
+use crate::teleport::{Arrival, EntityTeleported, LevelLoad, TeleportSync, place_player};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlayerMotionSet {
@@ -61,7 +61,11 @@ type Targets<'w, 's> = Query<
     's,
     (
         &'static Owner,
-        Option<(Mut<'static, Transform>, Mut<'static, TeleportSync>)>,
+        Option<(
+            Mut<'static, Transform>,
+            Mut<'static, TeleportSync>,
+            Mut<'static, OnGround>,
+        )>,
         Option<Ref<'static, PlayerSprinting>>,
     ),
     With<Player>,
@@ -88,16 +92,16 @@ pub(crate) fn apply_player_requests(
                 PlayerWrite::StopSprint { .. } => None,
             });
         if let Some(arrival) = placement
-            && let Some((mut transform, mut sync)) = placed
+            && let Some((transform, sync, on_ground)) = placed
         {
-            transform.set_if_neq(arrival.transform);
-            let teleport_id = sync.sent(arrival.transform, *game_time);
-            packets.write(to(
-                session,
-                PacketPayload::PlayerPosition(arrival.position_packet(teleport_id)),
+            packets.write_batch(place_player(
+                arrival, session, *game_time, transform, sync, on_ground,
             ));
-            if let Some(look_at) = arrival.look_at.clone() {
-                packets.write(to(session, PacketPayload::PlayerLookAt(look_at)));
+            if let Some(from) = arrival.from.clone() {
+                commands.trigger(EntityTeleported {
+                    entity: target,
+                    from,
+                });
             }
         }
         let mut level_load = LevelLoad::Kept;

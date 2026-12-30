@@ -30,7 +30,8 @@ use mcrs_minecraft_engine_dimension::{
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
-use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
+use mcrs_minecraft_engine_player_flow::OrderedPlayer;
+use mcrs_minecraft_engine_player_state::DepartureRequests;
 use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn};
 use mcrs_minecraft_engine_tick::TickSet;

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity"
-description = "The player marker and the riding relation, which the server and the client both hold, and the event of a teleported entity"
+description = "The player marker and the riding relation, which the server and the client both hold"
 version.workspace = true
 edition.workspace = true
 

@@ -9,15 +9,15 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_dimension::own_dimension_key;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_flow::ChangeDimensionRequest;
-use mcrs_minecraft_engine_player_flow::DepartureRequests;
 use mcrs_minecraft_engine_player_flow::check_departure;
-use mcrs_minecraft_engine_player_flow::is_own_dimension;
+use mcrs_minecraft_engine_player_state::DepartureRequests;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
 use mcrs_minecraft_engine_slots::Selected;
@@ -120,7 +120,7 @@ fn close_departing(In(departing): In<Departing>, carried: CarriedItems, mut clos
     let world = close.world;
     let player = match departing {
         Departing::Leave(player) => return close.close(player),
-        Departing::Written(request) if is_own_dimension(world, &request.to) => return,
+        Departing::Written(request) if own_dimension_key(world) == Some(&request.to) => return,
         Departing::Written(request) => request.player,
         Departing::Ordered(player) => player,
     };

@@ -8,12 +8,13 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_entity::EntityTeleported;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::MobSwing;
 use mcrs_minecraft_engine_mob::MobSwung;
+use mcrs_minecraft_engine_player_state::EntityTeleported;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_kind::{ClientMotion, UpdateInterval};
@@ -66,8 +67,14 @@ impl MobNews {
     }
 }
 
-pub(crate) fn note_teleport(teleported: On<EntityTeleported>, mut news: ResMut<MobNews>) {
-    news.teleported.push(teleported.entity);
+pub(crate) fn note_teleport(
+    teleported: On<EntityTeleported>,
+    players: Query<(), With<Player>>,
+    mut news: ResMut<MobNews>,
+) {
+    if !players.contains(teleported.entity) {
+        news.teleported.push(teleported.entity);
+    }
 }
 
 pub(crate) fn teleports_waiting(news: Res<MobNews>) -> bool {

@@ -65,6 +65,7 @@ mod dimension {
     mod dimension_list;
     mod dimension_plugins;
     mod dimension_type;
+    mod entity_teleport;
 }
 mod mob {
     mod dead_targets;

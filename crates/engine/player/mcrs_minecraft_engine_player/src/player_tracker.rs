@@ -36,7 +36,7 @@ impl Plugin for PlayerTrackerPlugin {
             FixedPreUpdate,
             crate::drain_player_despawn::drain_inbound_player_despawn
                 .run_if(on_message::<mcrs_minecraft_engine_shared::InboundPlayerDespawn>)
-                .after(mcrs_minecraft_engine_shared::DimInboxDrain::After),
+                .after(mcrs_minecraft_engine_player_flow::PlayerOrderSet),
         );
         app.add_systems(
             FixedPostUpdate,

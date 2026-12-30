@@ -3,7 +3,7 @@ use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::{EntityRef, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_dimension::{Dimension, InDimension, own_dimension_key};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -11,13 +11,14 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::client_view_distance::view_distance;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
-use crate::dimension_change::{DimensionChangeError, is_own_dimension};
+use crate::dimension_change::DimensionChangeError;
 use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
-use crate::player_order::{DepartureRequest, DepartureRequests};
-use mcrs_minecraft_engine_player_state::{Arrival, TeleportSync};
+use mcrs_minecraft_engine_player_state::{
+    Arrival, DepartureRequest, DepartureRequests, TeleportSync,
+};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
@@ -52,7 +53,7 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
     let written: Vec<DepartureRequest> = requests
         .into_iter()
         .filter_map(|request| {
-            if is_own_dimension(world, &request.to) {
+            if own_dimension_key(world) == Some(&request.to) {
                 tracing::error!(to = %request.to, "a dimension change names its own dimension");
                 return None;
             }

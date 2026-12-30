@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{HealthSet, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerFlying};
-use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
+use mcrs_minecraft_engine_tick::{TickSet, messages_pending};
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
@@ -127,15 +127,6 @@ impl Plugin for MovementPlugin {
                     .chain_ignore_deferred()
                     .in_set(PlayerMotionSet::Requests),
             ),
-        );
-        app.add_systems(
-            CommandSettle,
-            (
-                apply_player_requests.run_if(messages_pending::<PlayerRequest>),
-                send_level_packets.run_if(on_message::<LevelLoadStarts>),
-            )
-                .chain()
-                .in_set(SettleSet::Player),
         );
         app.add_systems(FixedPostUpdate, teleport.in_set(PlayerMotionSet::Teleport));
     }

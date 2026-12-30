@@ -14,7 +14,7 @@ mod revived_file_state;
 
 pub use consume_inbound_player_spawn::InboundPlayerSpawnSet;
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
-pub use dimension_change::{DimensionChangeError, is_own_dimension};
+pub use dimension_change::DimensionChangeError;
 pub use enter_level_packets::{EnterLevel, EnterLevelSet};
 pub use persistence::{
     Leaver, PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,
@@ -24,7 +24,4 @@ pub use player_dimension_change::{
     ChangeDimensionRequest, DimensionChangeCause, check_departure, depart_players,
 };
 pub use player_flow_plugin::{InboundPlayerDespawnSet, PlayerFlowPlugin};
-pub use player_order::{
-    DepartureRequests, OrderedPlayer, PlayerOrder, PlayerTeleportChange, SwingOrder, TeleportOrder,
-    TeleportOrdered, set_game_mode, teleport,
-};
+pub use player_order::{OrderedPlayer, PlayerOrder, PlayerOrderSet, SwingOrder, set_game_mode};

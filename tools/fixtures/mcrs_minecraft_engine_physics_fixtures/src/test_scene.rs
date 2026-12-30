@@ -19,6 +19,7 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
 use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
@@ -196,6 +197,7 @@ impl TestScene {
             .world_mut()
             .spawn((
                 Dimension,
+                OVERWORLD.to_buf(),
                 DimensionTypeConfig::new(MIN_Y, HEIGHT),
                 SectionIndex::new(),
                 ColumnIndex::default(),

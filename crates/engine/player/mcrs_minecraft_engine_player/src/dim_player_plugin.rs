@@ -23,7 +23,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_player_flow::{
-    InboundPlayerDespawnSet, InboundPlayerSpawnSet, PlayerFlowPlugin,
+    InboundPlayerDespawnSet, InboundPlayerSpawnSet, PlayerFlowPlugin, PlayerOrderSet,
 };
 use mcrs_minecraft_engine_player_state::{
     AppearanceEntriesPlugin, ClientInfoPlugin, GameModePlugin, GameModeSendSet, LoadedClientPlugin,
@@ -114,7 +114,7 @@ impl Plugin for DimPlayerPlugin {
                 .run_if(on_message::<InboundPlayerPacket>)
                 .in_set(InboundDispatch)
                 .after(DimInboxDrain::After)
-                .after_ignore_deferred(PlayerMotionSet::OrderRequests),
+                .after(PlayerOrderSet),
         );
         app.add_systems(
             Update,

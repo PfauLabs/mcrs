@@ -40,6 +40,8 @@ pub use respawn_packet::respawn_packet;
 pub use saved_transform::SavedTransform;
 pub use shift_key::ShiftKeyPlugin;
 pub use teleport::{
-    AcceptOutcome, Arrival, ClientLevel, LevelLoad, MAX_XZ, MAX_XZ_BLOCKS, MAX_Y, TeleportSync,
-    landing, position_packet, teleport_to, within_world_bounds,
+    AcceptOutcome, Arrival, ClientLevel, DepartureRequest, DepartureRequests, EntityTeleportChange,
+    EntityTeleportRequest, EntityTeleported, LevelLoad, MAX_XZ, MAX_XZ_BLOCKS, MAX_Y, Place,
+    TeleportBodyYaw, TeleportRefusal, TeleportSync, TeleportVelocity, landing, position_packet,
+    teleport_to, within_world_bounds,
 };

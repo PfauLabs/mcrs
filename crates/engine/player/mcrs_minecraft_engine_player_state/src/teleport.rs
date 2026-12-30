@@ -1,7 +1,21 @@
+use alloc::string::ToString;
+use alloc::vec::Vec;
+use bevy_ecs::change_detection::{DetectChangesMut, Mut};
 use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::error::BevyError;
+use bevy_ecs::event::EntityEvent;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::Command;
+use bevy_ecs::world::World;
 use bevy_math::DVec3;
+use core::fmt;
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_motion_state::{Rotation, Transform};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimension::{RunningDimensions, own_dimension_key};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_motion_state::{BodyRotation, OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::{DimensionChange, Teleport, teleported};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -9,8 +23,10 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerLookAt, ClientboundPlayerPosition,
 };
 
+use mcrs_minecraft_resource::ResourceKeyBuf;
+
 use crate::saved_transform;
-use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
 
 pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
 pub const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
@@ -29,7 +45,281 @@ pub const OFFSET_THRESHOLD: f64 = 0.001;
 pub const RESEND_INTERVAL: i64 = 20;
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub dimension: ResourceKeyBuf<Dimension>,
+    pub transform: Transform,
+}
+
+#[derive(EntityEvent, Clone, Debug, PartialEq)]
+pub struct EntityTeleportChange {
+    pub entity: Entity,
+    pub from: Place,
+    pub to: Place,
+    pub cancelled: bool,
+}
+
+#[derive(EntityEvent, Clone, Debug, PartialEq)]
+pub struct EntityTeleported {
+    pub entity: Entity,
+    pub from: Place,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntityTeleportRequest {
+    pub entity: Entity,
+    pub dimension: Option<ResourceKeyBuf<Dimension>>,
+    pub arrival: Arrival,
+    pub velocity: TeleportVelocity,
+    pub body_yaw: TeleportBodyYaw,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TeleportVelocity {
+    Keep,
+    Set(DVec3),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TeleportBodyYaw {
+    Keep,
+    FollowRotation,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TeleportRefusal {
+    NoEntity,
+    NoMotion,
+    NoDimension,
+    OtherDimension,
+    OutOfWorld,
+    NotFinite,
+    Cancelled,
+}
+
+impl fmt::Display for TeleportRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NoEntity => "a teleport names no entity",
+            Self::NoMotion => "a teleport names an entity that lacks the state of a move",
+            Self::NoDimension => "a teleport names a dimension that does not run",
+            Self::OtherDimension => "only a player moves to another dimension",
+            Self::OutOfWorld => "a teleport states a position outside the world",
+            Self::NotFinite => "a teleport states a number that is not finite",
+            Self::Cancelled => "an observer cancelled the teleport",
+        })
+    }
+}
+
+impl From<TeleportRefusal> for BevyError {
+    fn from(refusal: TeleportRefusal) -> Self {
+        let message = refusal.to_string();
+        if refusal == TeleportRefusal::Cancelled {
+            BevyError::debug(message)
+        } else {
+            BevyError::warning(message)
+        }
+    }
+}
+
+impl EntityTeleportRequest {
+    #[must_use]
+    pub fn to(entity: Entity, transform: Transform) -> Self {
+        Self {
+            entity,
+            dimension: None,
+            arrival: Arrival::absolute(transform),
+            velocity: TeleportVelocity::Keep,
+            body_yaw: TeleportBodyYaw::Keep,
+        }
+    }
+}
+
+impl Command for EntityTeleportRequest {
+    type Out = Result<Place, TeleportRefusal>;
+
+    fn apply(self, world: &mut World) -> Result<Place, TeleportRefusal> {
+        let Self {
+            entity,
+            dimension,
+            arrival,
+            velocity,
+            body_yaw,
+        } = self;
+        let (mover, held) = mover(world, entity)?;
+        if mover == Mover::Mob
+            && matches!(velocity, TeleportVelocity::Set(velocity) if !velocity.is_finite())
+        {
+            return Err(TeleportRefusal::NotFinite);
+        }
+        let from = Place {
+            dimension: own_dimension_key(world)
+                .ok_or(TeleportRefusal::NoDimension)?
+                .clone(),
+            transform: held,
+        };
+        let asked = Place {
+            dimension: dimension.unwrap_or_else(|| from.dimension.clone()),
+            transform: arrival.transform,
+        };
+        let mut change = EntityTeleportChange {
+            entity,
+            from: from.clone(),
+            to: asked.clone(),
+            cancelled: false,
+        };
+        world.trigger_ref(&mut change);
+        if change.cancelled {
+            return Err(TeleportRefusal::Cancelled);
+        }
+        let destination = change.to;
+        let Transform {
+            translation,
+            rotation,
+        } = destination.transform;
+        if !within_world_bounds(translation) {
+            return Err(TeleportRefusal::OutOfWorld);
+        }
+        if !(rotation.yaw().is_finite() && rotation.pitch().is_finite()) {
+            return Err(TeleportRefusal::NotFinite);
+        }
+        let (mover, _) = self::mover(world, entity)?;
+        let stays = destination.dimension == from.dimension;
+        match mover {
+            Mover::Mob if !stays => return Err(TeleportRefusal::OtherDimension),
+            Mover::Mob => place_mob(world, entity, destination.transform, velocity, body_yaw),
+            Mover::Player(session) => {
+                let mut arrival = if destination.dimension != asked.dimension {
+                    arrival.redirected(destination.transform, DimensionChange::Changes)
+                } else if destination.transform != asked.transform {
+                    arrival.redirected(destination.transform, DimensionChange::Stays)
+                } else {
+                    arrival
+                };
+                arrival.from = Some(from.clone());
+                if !stays {
+                    depart(world, entity, &destination.dimension, arrival)?;
+                    return Ok(destination);
+                }
+                if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
+                    requests.cancel(entity);
+                }
+                let now = world.get_resource().copied().unwrap_or_default();
+                let mut player = world.entity_mut(entity);
+                let Ok((transform, sync, on_ground)) =
+                    player
+                        .get_components_mut::<(&mut Transform, &mut TeleportSync, &mut OnGround)>()
+                else {
+                    return Err(TeleportRefusal::NoMotion);
+                };
+                let packets = place_player(&arrival, session, now, transform, sync, on_ground);
+                world.write_message_batch(packets);
+            }
+        }
+        world.trigger(EntityTeleported { entity, from });
+        Ok(destination)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mover {
+    Player(PlayerSession),
+    Mob,
+}
+
+fn mover(world: &World, entity: Entity) -> Result<(Mover, Transform), TeleportRefusal> {
+    let moved = world
+        .get_entity(entity)
+        .map_err(|_| TeleportRefusal::NoEntity)?;
+    let held = moved.get().copied().ok_or(TeleportRefusal::NoMotion)?;
+    if !moved.contains::<Player>() {
+        return moved
+            .contains::<Velocity>()
+            .then_some((Mover::Mob, held))
+            .ok_or(TeleportRefusal::NoMotion);
+    }
+    moved
+        .get::<Owner>()
+        .filter(|_| moved.contains::<TeleportSync>() && moved.contains::<OnGround>())
+        .map(|&Owner(session)| (Mover::Player(session), held))
+        .ok_or(TeleportRefusal::NoMotion)
+}
+
+fn depart(
+    world: &mut World,
+    player: Entity,
+    to: &ResourceKeyBuf<Dimension>,
+    arrival: Arrival,
+) -> Result<(), TeleportRefusal> {
+    if !world
+        .get_resource::<RunningDimensions>()
+        .is_some_and(|running| running.iter().any(|open| open.key == *to))
+    {
+        return Err(TeleportRefusal::NoDimension);
+    }
+    world
+        .get_resource_or_init::<DepartureRequests>()
+        .set(DepartureRequest {
+            player,
+            to: to.clone(),
+            arrival,
+        });
+    Ok(())
+}
+
+fn place_mob(
+    world: &mut World,
+    mob: Entity,
+    to: Transform,
+    velocity: TeleportVelocity,
+    body_yaw: TeleportBodyYaw,
+) {
+    let mut moved = world.entity_mut(mob);
+    if let TeleportVelocity::Set(velocity) = velocity
+        && let Some(mut held) = moved.get_mut::<Velocity>()
+    {
+        held.set_if_neq(Velocity(velocity));
+    }
+    if let Some(mut held) = moved.get_mut::<OnGround>() {
+        held.set_if_neq(OnGround(true));
+    }
+    if let Some(mut held) = moved.get_mut::<BodyRotation>() {
+        let body_yaw = match body_yaw {
+            TeleportBodyYaw::Keep => held.body_yaw,
+            TeleportBodyYaw::FollowRotation => to.rotation.yaw(),
+        };
+        held.set_if_neq(BodyRotation {
+            head_yaw: to.rotation.yaw(),
+            body_yaw,
+        });
+    }
+    if moved.get::<Transform>() != Some(&to) {
+        moved.insert(to);
+    }
+}
+
+pub(crate) fn place_player(
+    arrival: &Arrival,
+    session: PlayerSession,
+    now: GameTime,
+    mut transform: Mut<'_, Transform>,
+    mut sync: Mut<'_, TeleportSync>,
+    mut on_ground: Mut<'_, OnGround>,
+) -> impl Iterator<Item = OutboundPlayerPacket> + use<> {
+    transform.set_if_neq(arrival.transform);
+    if arrival.from.is_some() {
+        on_ground.set_if_neq(OnGround(true));
+    }
+    let teleport_id = sync.sent(arrival.transform, now);
+    let position = PacketPayload::PlayerPosition(arrival.position_packet(teleport_id));
+    let look_at = arrival.look_at.clone().map(PacketPayload::PlayerLookAt);
+    core::iter::once(position)
+        .chain(look_at)
+        .map(move |payload| to(session, payload))
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Arrival {
+    pub from: Option<Place>,
     pub transform: Transform,
     pub position: DVec3,
     pub look: Look,
@@ -49,6 +339,7 @@ pub enum LevelLoad {
 impl Arrival {
     pub fn absolute(transform: Transform) -> Self {
         Self {
+            from: None,
             transform,
             position: transform.translation,
             look: transform.rotation.into(),
@@ -62,7 +353,7 @@ impl Arrival {
     }
 
     #[must_use]
-    pub fn redirected(self, to: Transform, dimension: DimensionChange) -> Self {
+    fn redirected(self, to: Transform, dimension: DimensionChange) -> Self {
         let turned = to.rotation != self.transform.rotation;
         let look_at = self
             .look_at
@@ -83,6 +374,41 @@ impl Arrival {
             look: self.look,
             flags: self.flags,
         }
+    }
+}
+
+#[derive(Resource, Default)]
+pub struct DepartureRequests(Vec<DepartureRequest>);
+
+pub struct DepartureRequest {
+    pub player: Entity,
+    pub to: ResourceKeyBuf<Dimension>,
+    pub arrival: Arrival,
+}
+
+impl DepartureRequests {
+    pub fn destination(&self, player: Entity) -> Option<&ResourceKeyBuf<Dimension>> {
+        self.0
+            .iter()
+            .find(|request| request.player == player)
+            .map(|request| &request.to)
+    }
+
+    pub fn players(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.0.iter().map(|request| request.player)
+    }
+
+    fn set(&mut self, request: DepartureRequest) {
+        self.cancel(request.player);
+        self.0.push(request);
+    }
+
+    fn cancel(&mut self, player: Entity) {
+        self.0.retain(|request| request.player != player);
+    }
+
+    pub fn take(&mut self) -> Vec<DepartureRequest> {
+        core::mem::take(&mut self.0)
     }
 }
 

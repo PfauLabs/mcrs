@@ -31,7 +31,7 @@ use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Health;
-use mcrs_minecraft_engine_player_flow::DepartureRequests;
+use mcrs_minecraft_engine_player_state::DepartureRequests;
 use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::GameProfile;

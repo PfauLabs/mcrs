@@ -6,7 +6,7 @@ use crate::enter_level_packets::{EnterLevel, EnterLevelSet, enter_levels};
 use crate::op_level::{refresh_op_levels, send_op_level};
 use crate::persistence;
 use crate::player_dimension_change::receive_transfers;
-use crate::player_order::{OrderedPlayer, obey_orders};
+use crate::player_order::{OrderedPlayer, PlayerOrderSet, obey_orders};
 use crate::revived_file_state::reset_file_state;
 use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{
@@ -17,6 +17,7 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_player_state::PlayerMotionSet;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     AnnounceOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn, OpList,
@@ -85,12 +86,15 @@ impl Plugin for PlayerFlowPlugin {
                 .chain()
                 .in_set(DimInboxDrain::After),
         );
+        app.configure_sets(
+            FixedPreUpdate,
+            PlayerOrderSet.after(PlayerMotionSet::OrderRequests),
+        );
         app.add_systems(
             FixedPreUpdate,
             obey_orders
                 .run_if(on_message::<OrderedPlayer>)
-                .in_set(DimInboxDrain::After)
-                .after(enter_levels),
+                .in_set(PlayerOrderSet),
         );
         app.add_systems(
             FixedUpdate,

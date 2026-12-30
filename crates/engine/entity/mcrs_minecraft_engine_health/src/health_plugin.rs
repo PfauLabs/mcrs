@@ -121,7 +121,7 @@ impl Plugin for HealthPlugin {
                 .after(MotionPass),
         );
         app.configure_sets(FixedUpdate, HealthSet::Clamp.in_set(TickSet::Project));
-        app.configure_sets(CommandSettle, HealthSet::Clamp.after(SettleSet::Player));
+        app.configure_sets(CommandSettle, HealthSet::Clamp.after(SettleSet::Report));
         app.add_systems(
             FixedUpdate,
             (

@@ -42,13 +42,14 @@ mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 criterion.workspace = true
 mcrs_minecraft_damage.workspace = true

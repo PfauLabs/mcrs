@@ -44,4 +44,3 @@ mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_player.workspace = true
-mcrs_minecraft_engine_player_flow.workspace = true

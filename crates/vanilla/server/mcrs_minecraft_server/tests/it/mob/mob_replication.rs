@@ -11,9 +11,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity_motion::{
-    EntityTeleportRequest, Kinematics, TeleportBodyYaw, TeleportVelocity, entity_dimensions,
-};
+use mcrs_minecraft_engine_entity_motion::{Kinematics, entity_dimensions};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_query::NearbyEntities;
 use mcrs_minecraft_engine_health::{Died, RespawnRequest};
@@ -21,7 +19,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_death::{DeathMessage, PlayerDeathSet};
-use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{EntityTeleportRequest, player_network_id};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
@@ -31,7 +29,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_motion_state::{BodyState, OnGround, Rotation, Transform, Velocity};
+use mcrs_minecraft_motion_state::{BodyState, OnGround, Transform, Velocity};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::Bounded;
@@ -754,14 +752,9 @@ fn a_search_finds_each_entity_through_the_section_that_holds_it() {
                 server.freeze();
             }
             Move::Teleport(position) => {
-                let request = EntityTeleportRequest {
-                    entity,
-                    position,
-                    rotation: Rotation::default(),
-                    body_yaw: TeleportBodyYaw::Keep,
-                    velocity: TeleportVelocity::Keep,
-                };
-                assert_eq!(request.apply(server.world()), Ok(()), "{case}");
+                let to = Transform::default().with_translation(position);
+                let outcome = EntityTeleportRequest::to(entity, to).apply(server.world());
+                assert_eq!(outcome.map(|place| place.transform), Ok(to), "{case}");
             }
             Move::Stay => {}
         }

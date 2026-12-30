@@ -12,7 +12,6 @@ mod pass_queue;
 mod push_entities;
 mod rest_wake;
 mod still;
-mod teleport;
 
 pub use crowd_candidates::CrowdCandidate;
 pub use crowd_candidates::CrowdCandidates;
@@ -44,8 +43,3 @@ pub use push_entities::Crowding;
 pub use rest_wake::wake_near_changed_blocks;
 pub use still::Still;
 pub use still::still_entity;
-pub use teleport::EntityTeleportChange;
-pub use teleport::EntityTeleportRequest;
-pub use teleport::TeleportBodyYaw;
-pub use teleport::TeleportRefusal;
-pub use teleport::TeleportVelocity;
