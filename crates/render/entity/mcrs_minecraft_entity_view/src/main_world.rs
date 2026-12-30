@@ -9,6 +9,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{CustomName, OnFire, ShownHealth};
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks, TickRun,
+    walk::WalkFrame,
 };
 use mcrs_minecraft_entity_visual_frame::{
     ArmSwing, EntityLight, FrameValues, RenderInputs, RenderInputsQuery, RenderStateChanged,
@@ -162,19 +163,31 @@ struct Facing {
 }
 
 impl Facing {
-    fn of(motion: &Motion, living: Option<&Living>, dying: bool) -> Self {
+    fn of(motion: &Motion, living: Option<&Living>, dying: bool, frame: Option<f32>) -> Self {
         match living {
-            Some(living) if !dying => Self {
-                body_yaw: living.body_yaw,
-                head_yaw: living.head_yaw,
-                walk_position: living.walk.position * living.walk.scale,
-                walk_speed: living.walk.speed.current,
-            },
-            Some(living) => Self {
-                body_yaw: living.body_yaw,
-                head_yaw: living.head_yaw,
-                ..Self::default()
-            },
+            Some(living) => {
+                let (body_yaw, head_yaw) =
+                    frame.map_or((living.body_yaw, living.head_yaw), |partial_tick| {
+                        (
+                            living.body_yaw_at(partial_tick),
+                            living.head_yaw_at(partial_tick),
+                        )
+                    });
+                let walk = match frame {
+                    _ if dying => WalkFrame::default(),
+                    Some(partial_tick) => living.walk.frame(partial_tick),
+                    None => WalkFrame {
+                        position: living.walk.position * living.walk.scale,
+                        speed: living.walk.speed.current,
+                    },
+                };
+                Self {
+                    body_yaw,
+                    head_yaw,
+                    walk_position: walk.position,
+                    walk_speed: walk.speed,
+                }
+            }
             None => Self {
                 body_yaw: motion.current.yaw,
                 head_yaw: motion.current.yaw,
@@ -242,7 +255,8 @@ fn write_entity_tick(
         .as_uvec3()
         .min(glam::UVec3::splat(65535));
     let dying = health.copied().unwrap_or_default().is_dying();
-    let facing = Facing::of(motion, living, dying);
+    let frame = posed.then(|| run.partial_tick(clock.partial_tick));
+    let facing = Facing::of(motion, living, dying, frame);
     let pitch = (motion.current.pitch / 180.0 * 32767.0)
         .round()
         .clamp(-32767.0, 32767.0) as i16;
@@ -256,17 +270,14 @@ fn write_entity_tick(
         walk_position: facing.walk_position.to_bits(),
         walk_speed: facing.walk_speed.to_bits(),
     };
-    let fresh = slot.is_added();
-    arena.write_tick(
-        slot.slot,
-        age.get(),
-        record,
-        if fresh || posed {
-            Freshness::Fresh
-        } else {
-            Freshness::Carried
-        },
-    );
+    let freshness = if slot.is_added() {
+        Freshness::Fresh
+    } else if posed {
+        Freshness::Posed
+    } else {
+        Freshness::Carried
+    };
+    arena.write_tick(slot.slot, age.get(), record, freshness);
 
     let Some(mut state) = arena.state(slot.slot).copied() else {
         return;
@@ -299,17 +310,21 @@ fn write_entity_tick(
     );
 
     let age_now = age.get() as i32;
-    state.clock_offset = clock.tick as i32 - age_now;
     state.hurt_start = match living {
         Some(living) if living.hurt_time > 0 => {
             (age_now - (HURT_TICKS as i32 - living.hurt_time as i32)) as f32
         }
-        _ if fresh => NEVER_HURT,
-        _ => state.hurt_start,
+        _ => NEVER_HURT,
     };
     match run {
-        TickRun::Ticks => state.flags &= !STATE_STOPPED,
-        TickRun::Stopped => state.flags |= STATE_STOPPED,
+        TickRun::Ticks => {
+            state.flags &= !STATE_STOPPED;
+            state.clock_offset = clock.tick as i32 - age_now;
+        }
+        TickRun::Stopped => {
+            state.flags |= STATE_STOPPED;
+            state.clock_offset = -age_now;
+        }
     }
     if death_time > 0 {
         state.flags |= STATE_DYING;
@@ -331,7 +346,7 @@ pub(crate) fn write_ticks(
     clock: Res<EntityClock>,
     assets: Res<EntityAssets>,
     mut arena: ResMut<SlotArena>,
-    entities: Query<TickInputs, TickChanged>,
+    entities: Query<TickInputs, Or<(TickChanged, With<FramePosed>)>>,
 ) {
     for entity in &entities {
         write_entity_tick(*clock, &assets, &mut arena, entity);
@@ -823,6 +838,26 @@ mod tests {
             Some(true),
             "a frame-posed tick record is fresh"
         );
+        app.update();
+        let upload = app.world_mut().resource_mut::<SlotArena>().take_upload();
+        assert!(
+            upload.ticks.is_empty(),
+            "an equal record is not written again"
+        );
+    }
+
+    #[test]
+    fn the_hurt_start_ends_with_the_hurt_time() {
+        let mut app = test_app(EntityPack::corpus().unwrap().clone());
+        let pig = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
+        app.world_mut().entity_mut(pig).insert(Age::new(40));
+        for (hurt_time, expected) in [(HURT_TICKS, 40.0), (4, 34.0), (0, NEVER_HURT)] {
+            app.world_mut().get_mut::<Living>(pig).unwrap().hurt_time = hurt_time;
+            app.update();
+            let slot = app.world().get::<EntitySlot>(pig).unwrap().slot;
+            let state = app.world().resource::<SlotArena>().state(slot).unwrap();
+            assert_eq!(state.hurt_start, expected, "hurt time {hurt_time}");
+        }
     }
 
     fn white_texture() -> TextureImage {
@@ -1085,6 +1120,56 @@ mod tests {
             ),
             spinner_pack(expression),
         ]
+    }
+
+    #[test]
+    fn a_frame_posed_entity_turns_and_walks_by_the_partial_tick_of_its_run() {
+        let mut living = Living {
+            previous_body_yaw: 10.0,
+            body_yaw: 50.0,
+            previous_head_yaw: 20.0,
+            head_yaw: 100.0,
+            ..Living::default()
+        };
+        living.walk.advance(1.0, 1.0);
+        living.walk.advance(1.0, 1.0);
+        let walk = living.walk;
+        for run in [TickRun::Ticks, TickRun::Stopped] {
+            let mut app = test_app(EntityPack::corpus().unwrap().clone());
+            app.world_mut()
+                .spawn((living_entity(EntityType::Pig), run, FramePosed))
+                .insert(living.clone());
+            let mut drawn = None;
+            for _ in 0..4 {
+                app.update();
+                let world = app.world_mut();
+                let partial_tick = run.partial_tick(world.resource::<EntityClock>().partial_tick);
+                let frame = walk.frame(partial_tick);
+                let upload = world.resource_mut::<SlotArena>().take_upload();
+                drawn = upload
+                    .ticks
+                    .last()
+                    .map(|entry| {
+                        (
+                            entry.record.body_yaw,
+                            entry.record.head_yaw,
+                            entry.record.walk_position,
+                            entry.record.walk_speed,
+                        )
+                    })
+                    .or(drawn);
+                assert_eq!(
+                    drawn,
+                    Some((
+                        TickRecord::turn_from_degrees(10.0 + 40.0 * partial_tick),
+                        TickRecord::turn_from_degrees(20.0 + 80.0 * partial_tick),
+                        frame.position.to_bits(),
+                        frame.speed.to_bits(),
+                    )),
+                    "{run:?} {partial_tick}"
+                );
+            }
+        }
     }
 
     fn records(app: &App, entity: Entity) -> (CullRecord, StateRecord) {

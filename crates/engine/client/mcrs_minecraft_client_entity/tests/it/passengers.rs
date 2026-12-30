@@ -2,14 +2,14 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::relationship::RelationshipTarget;
 use glam::DVec3;
-use mcrs_minecraft_client_player::{ClientPlayerPlugin, LocalMotion};
+use mcrs_minecraft_client_player::{ClientPlayerPlugin, LocalMotion, LocalPlayerAvatar};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_client_session_fixtures::{login, spawn_info};
 use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
 use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::ClientEntity;
+use mcrs_minecraft_entity_visual::{ClientEntity, Living};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_pose::Pose;
@@ -398,5 +398,22 @@ fn a_respawn_keeps_the_entities_of_its_dimension_and_ends_the_rides_with_the_pla
             ),
             "a respawn in {dimension}"
         );
+    }
+}
+
+#[test]
+fn a_vehicle_carries_the_local_player_until_its_death_ends() {
+    for (death_time, carried) in [(19, true), (20, false)] {
+        let (mut client, player) = local_player_client(1);
+        client.app.world_mut().spawn((
+            LocalPlayerAvatar,
+            Living {
+                death_time,
+                ..Living::default()
+            },
+        ));
+        client.tick();
+        let place = landing(&client, player).0;
+        assert_eq!(place != DVec3::ZERO, carried, "death time {death_time}");
     }
 }

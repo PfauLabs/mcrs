@@ -3,7 +3,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::query::With;
 use mcrs_minecraft_client_column_cache::{ClientSectionsPlugin, ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
-use mcrs_minecraft_client_player::LocalPlayerTick;
+use mcrs_minecraft_client_player::{LocalPlayerTick, local_player_death_ended};
 use mcrs_minecraft_client_session::{
     EntityDataPlugin, JoinedGamePlugin, SessionSet, session_boundary,
 };
@@ -78,7 +78,8 @@ impl Plugin for ClientEntityPlugin {
                     seat_local_player
                         .after(LocalPlayerTick)
                         .after(ClientEntityTick)
-                        .run_if(any_with_component::<Riding>),
+                        .run_if(any_with_component::<Riding>)
+                        .run_if(not(local_player_death_ended)),
                     step_orb_turns.after(ClientEntityTick).before(MotionPass),
                     (burn_fuses, remove_spent_entities)
                         .chain()

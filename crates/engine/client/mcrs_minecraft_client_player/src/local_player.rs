@@ -1,6 +1,7 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_engine_entity::Rotation;
+use mcrs_minecraft_entity_visual::Living;
 
 use crate::movement_input::MovementInput;
 
@@ -8,6 +9,11 @@ pub const TICKS_PER_SECOND: f64 = 20.0;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LocalPlayerAvatar;
+
+#[must_use]
+pub fn local_player_death_ended(avatar: Query<&Living, With<LocalPlayerAvatar>>) -> bool {
+    avatar.single().is_ok_and(Living::death_ended)
+}
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Sprint {

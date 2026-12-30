@@ -15,6 +15,7 @@ use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_server_ticking::ServerTicking;
 use mcrs_voxel::ColumnPos;
 
+use crate::host_entity::{HostOf, HostTick};
 use crate::ticking_area::TickingArea;
 
 #[must_use]
@@ -31,7 +32,8 @@ pub(crate) fn tick_entities<A: TickingArea>(
     ticking: Res<ServerTicking>,
     game_time: Option<Res<GameTime>>,
     riders: Riders,
-    roots: Query<Entity, (With<ClientEntity>, Without<Riding>)>,
+    roots: Query<Entity, (With<ClientEntity>, Without<Riding>, Without<HostTick>)>,
+    hosts: Query<(Entity, &HostTick)>,
     mut entities: Populated<Ticked>,
     mut pending: Local<Vec<(Entity, Carrier)>>,
     mut scan: Local<Vec<Entity>>,
@@ -44,6 +46,23 @@ pub(crate) fn tick_entities<A: TickingArea>(
     };
     for root in &roots {
         pending.push((root, Carrier::None));
+        step.drain(entities.reborrow(), &mut pending, &mut scan);
+    }
+    for (host, tick) in &hosts {
+        let stopped = match *tick {
+            HostTick::Alone => false,
+            HostTick::After(vehicle) => entities
+                .get(vehicle)
+                .is_ok_and(|vehicle| *vehicle.run == TickRun::Stopped),
+            HostTick::Stopped => true,
+            HostTick::Held => continue,
+        };
+        let carrier = if stopped {
+            Carrier::Idle
+        } else {
+            Carrier::None
+        };
+        pending.push((host, carrier));
         step.drain(entities.reborrow(), &mut pending, &mut scan);
     }
 }
@@ -101,19 +120,17 @@ impl<A: TickingArea> Step<'_, A> {
             return;
         };
         let is_player = *item.kind == EntityType::Player;
-        let ticks = self.ticking.runs() || is_player || self.riders.carry_a_player(id, scan);
-        item.run.set_if_neq(if ticks {
+        let ticks = self.ticking.runs()
+            || is_player
+            || matches!(carrier, Carrier::Seat(..))
+            || self.riders.carry_a_player(id, scan);
+        let loaded = is_player || in_ticking_area(self.area, item.motion.current.position);
+        let ran = ticks && loaded && !matches!(carrier, Carrier::Idle);
+        item.run.set_if_neq(if ran {
             TickRun::Ticks
         } else {
             TickRun::Stopped
         });
-        let loaded = in_ticking_area(self.area, item.motion.current.position);
-        let ran = ticks
-            && match carrier {
-                Carrier::None => loaded,
-                Carrier::Seat(..) => is_player || loaded,
-                Carrier::Idle => false,
-            };
         let next = if ran {
             let form = EntityForm::from(item.form);
             let mut living = item.living;
@@ -169,12 +186,14 @@ impl<A: TickingArea> Step<'_, A> {
 
 #[derive(SystemParam)]
 pub(crate) struct Riders<'w, 's> {
+    hosts: Query<'w, 's, &'static HostOf>,
     passengers: Query<'w, 's, &'static Passengers>,
     kinds: Query<'w, 's, (Option<&'static EntityType>, Has<Player>)>,
 }
 
 impl Riders<'_, '_> {
     fn passengers_of(&self, vehicle: Entity) -> impl Iterator<Item = Entity> + '_ {
+        let vehicle = self.hosts.get(vehicle).map_or(vehicle, |host| host.0);
         self.passengers
             .get(vehicle)
             .into_iter()

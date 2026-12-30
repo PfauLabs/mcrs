@@ -20,7 +20,7 @@ pub use health_packets::FoodLevel;
 pub use local_motion::{LocalMotion, local_dimensions, teleport_local_player, write_motion_inputs};
 pub use local_player::{
     LastSentInput, LastSentMovement, LocalPlayerAvatar, LocalPlayerTick, LookOverride, MovePacket,
-    PositionOverride, Sprint, TICKS_PER_SECOND,
+    PositionOverride, Sprint, TICKS_PER_SECOND, local_player_death_ended,
 };
 pub use movement_input::MovementInput;
 pub use player_at::player_at;

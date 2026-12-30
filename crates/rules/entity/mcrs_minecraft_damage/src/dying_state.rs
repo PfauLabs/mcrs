@@ -1,4 +1,4 @@
-const CORPSE_REMOVAL_TICKS: u8 = 20;
+use mcrs_minecraft_entity_kind::CORPSE_REMOVAL_TICKS;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DyingState {
