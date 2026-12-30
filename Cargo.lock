@@ -14796,7 +14796,6 @@ dependencies = [
  "mcrs_voxel",
  "serde",
  "serde_json",
- "tracing",
 ]
 
 [[package]]
