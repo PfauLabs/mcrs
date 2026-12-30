@@ -500,7 +500,7 @@ None.
   placed feature can have another position, type or shape. Thus the difference is not only at the
   border of the column.
 - The order of the columns is not a function of the seed in the game. Two starts of the game with
-  one seed can give different trees (`persistence.md`, E13).
+  one seed can give different trees (`persistence.md`, E15).
 - **Reason:** the content of a column must depend only on the seed, the data pack and the
   position. `persistence.md`, SAVE-COLUMN-005, and GEN-STG-010 depend on this for a column
   with no full column within 1.
