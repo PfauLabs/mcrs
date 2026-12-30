@@ -159,7 +159,9 @@ dimension, and then by the order of the calls. Thus the result does not depend o
 calling dimension closes before the answer, the answer is dropped.
 
 A call starts only when no earlier call for its key is left. Calls for different keys run at the same
-time. When two calls ask for one folder, the earlier call gets it.
+time. When two calls ask for one folder, the call that started first gets it. A call that waits behind
+its own key has not started, so it does not hold a folder back from a later call. When a dimension on
+the folder still closes, the opening waits for the end of its flush. The other calls continue.
 
 `evict` closes the door first: a player who travels or joins to the dimension goes to the world spawn. Then
 the dimension moves its own players with `ChangeDimensionRequest`. The door stays closed until the
@@ -385,10 +387,13 @@ The start list and each call go through the same steps:
 6. **Answer.** The answer goes to the world of the call.
 
 For a new world, the server writes `world_gen_settings.dat` and then `level.dat`, after each dimension of
-the start list has built. No other file of the world state is written before these two. Today two other
-writers can write earlier: the writer of the world state and the reserve of birth ticks. The client makes
-the two files of its world before its local server starts. When the first start then fails, these files
-stay, and the next start tries again.
+the start list has built. No other file of the world state is written before these two. Before this RFD,
+the writer of the world state and the reserve of birth ticks could write earlier.
+
+A stop during the first start cancels the openings when a dimension of the start list is not built. It
+leaves only `session.lock`, and the next start makes the world. The client makes the two files of its
+world before its local server starts. When the first start then fails, these files stay, and the next
+start tries again.
 
 These parts go away: `DimensionList`, `DimensionGenerators`, the maps of plans, `DimSpawnQueue` and
 `DimDespawnQueue`, and the public claim. A dimension that nobody generates is no longer a silent

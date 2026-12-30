@@ -86,6 +86,8 @@ The engine reads the settings of a flat generator when the preset or the save lo
 
 Choose the preset with the field `preset` of `DimensionWorldsPlugin`. The server writes the generator into a new world, so the next start reads the same settings. The vanilla game cannot open a save that names the type of a plugin.
 
+If the server stops during the first start of a world, before all its dimensions are built, the folder holds only `session.lock`. The next start creates the world.
+
 If you remove the plugin later, its dimension stays closed, its files stay as they are, and the log says why. The server does not start when that dimension holds the world spawn, or when the world is at its first start.
 
 ## Ask for a dimension while the server runs
@@ -112,7 +114,7 @@ Each call returns a request entity. Add your components to it and an observer fo
 
 A refusal comes back in the `DimensionAnswer`. `open` and `open_or_create` succeed on an open dimension. For an open dimension, `open_or_create` compares only the storage with the template.
 
-The engine keeps one list of calls for all dimensions. A call starts only when no earlier call for the same key is left, so a `delete` and then a `create` of one key run in that order. Calls for different keys run at the same time. When two calls ask for one folder, the earlier call gets it.
+The engine keeps one list of calls for all dimensions. A call starts only when no earlier call for the same key is left, so a `delete` and then a `create` of one key run in that order. Calls for different keys run at the same time. When two calls ask for one folder, the call that started first gets it. A call that still waits behind its own key has not started, so it holds no folder back. If a dimension on that folder is still closing, the opening waits until its files are written.
 
 `set_autosave` changes the periodic save of an open dimension. `set_open_at_start` also works on a closed dimension with a recipe file. It refuses a dimension of a data pack, of the list in `DimensionWorldsPlugin` or of the world settings. It does not turn the opening on for a dimension with no recipe file or with `ReadOnly` or `Memory` storage, and it refuses a read-only world.
 

@@ -586,7 +586,7 @@ These details follow:
   [RFD 84](0084-memory-of-idle-players.md) decides this. **Superseded**: `DimCellsPlugin` took the
   inert rules in `cleanup` when no plugin selected rules.
 - When a plugin selected rules, the host refuses to open a dimension without the baked tables
-  (`DimSpawnError::NoBlockRules`).
+  (`DimensionError::NotBuilt`).
 - The tables do not change after `finish`.
 
 A reload of the data pack while the server runs must close the dimensions, bake again explicitly
