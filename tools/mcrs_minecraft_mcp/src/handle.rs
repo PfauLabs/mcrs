@@ -183,10 +183,14 @@ impl Handle {
         if !self.alive() {
             return Ok("had exited".to_owned());
         }
-        let asked = match File::create_new(self.dir().join(STOP_REQUESTED)) {
+        let marker = self.dir().join(STOP_REQUESTED);
+        let asked = match File::create_new(&marker) {
             Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
             _ => self.process.ask_to_stop(),
         };
+        if asked.is_err() {
+            let _ = std::fs::remove_file(&marker);
+        }
         if asked.is_ok() && wait_until_dead(self, STOP_GRACE) {
             return Ok("stopped".to_owned());
         }
