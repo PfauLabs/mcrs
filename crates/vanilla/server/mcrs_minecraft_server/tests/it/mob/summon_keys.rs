@@ -347,7 +347,8 @@ fn each_key_of_a_falling_block_sets_its_value_or_the_default(
 fn each_kind_of_entity_reads_the_common_keys(server: &mut PlayServer, operator: Entity) {
     let after_two_ticks = 0.98_f64.powi(TICKS_OF_A_COMMAND);
     for ((kind, keys, speed), uuid) in [
-        ("pig", "NoAI:1b", 0.0),
+        ("pig", "NoAI:1b,Motion:[1d,2d]", 0.0),
+        ("pig", "NoAI:1b,Motion:[10d,0d,-11d]", 10.0),
         ("falling_block", "Motion:[1d,0d,-11d]", after_two_ticks),
         ("falling_block", "Motion:[1d,2d]", 0.0),
         (
@@ -436,7 +437,6 @@ fn trk_sum_005_each_key_sets_its_value_or_the_default() {
         "summon zombified_piglin 8 -60 8 {AgeLocked:1b}",
         "summon pig 8 -60 8 {Glowing:1b}",
         "summon falling_block 8 100 8 {Glowing:1b}",
-        "summon pig 8 -60 8 {Motion:[0d,1d,0d]}",
     ] {
         assert_eq!(
             run(&mut server, operator, line),

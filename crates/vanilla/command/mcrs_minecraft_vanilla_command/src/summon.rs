@@ -263,7 +263,6 @@ impl<'a> Summoned<'a> {
                     loot.seed = Number::of(&seed).and_then(|seed| NonZeroI64::new(seed.to_i64()));
                 }
                 ("PersistenceRequired" | "DeathLootTable", _) => {}
-                ("Motion", _) => return None,
                 (key, tag) => looks
                     .read(key, &tag, entity_type, registries)
                     .or_else(|| self.read_key(key, tag))?,
