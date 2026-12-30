@@ -8,19 +8,23 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::BodyState;
 
 pub fn spawn_moving(world: &mut World, entity_type: EntityType, position: DVec3) -> Entity {
-    let body = BodyState {
-        position,
-        ..BodyState::default()
-    };
     let entity = world.spawn_empty().id();
     spawn_server_entity(
         world.commands().entity(entity),
         EntityUuid::from_u128(7),
         entity_type,
-        BodyStart::new(body),
+        mob_start(position),
     );
     world.flush();
     entity
+}
+
+#[must_use]
+pub fn mob_start(position: DVec3) -> BodyStart {
+    BodyStart::new(BodyState {
+        position,
+        ..BodyState::default()
+    })
 }
 
 #[must_use]

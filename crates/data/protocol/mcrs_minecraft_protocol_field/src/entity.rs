@@ -56,6 +56,7 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for MetadataEntry<'a> {
 pub const METADATA_END: u8 = 0xFF;
 
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct MobLooks {
     pub type_entries: Vec<MetadataEntry<'static>>,
 }

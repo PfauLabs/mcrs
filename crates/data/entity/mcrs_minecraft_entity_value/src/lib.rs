@@ -1,5 +1,7 @@
 #![no_std]
 
+extern crate alloc;
+
 mod baby;
 mod custom_name;
 mod entity_flags;
@@ -11,6 +13,7 @@ mod player_sprinting;
 mod shift_key;
 mod shown_health;
 mod sleeping_position;
+mod tags;
 mod variant_id;
 
 pub use baby::Baby;
@@ -24,4 +27,5 @@ pub use player_sprinting::PlayerSprinting;
 pub use shift_key::ShiftKey;
 pub use shown_health::ShownHealth;
 pub use sleeping_position::SleepingPosition;
+pub use tags::Tags;
 pub use variant_id::VariantId;

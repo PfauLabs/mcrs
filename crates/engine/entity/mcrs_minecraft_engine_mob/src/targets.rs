@@ -5,17 +5,13 @@ use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AttackTarget(Option<EntityUuid>);
 
 impl AttackTarget {
     #[must_use]
     pub const fn get(self) -> Option<EntityUuid> {
         self.0
-    }
-
-    pub(crate) const fn new(target: Option<EntityUuid>) -> Self {
-        Self(target)
     }
 }
 
@@ -84,7 +80,7 @@ impl Command for AttackTargetRequest {
             && change.to != from
             && let Ok(mut mob) = world.get_entity_mut(mob)
         {
-            mob.insert(AttackTarget::new(change.to));
+            mob.insert(AttackTarget(change.to));
         }
     }
 }

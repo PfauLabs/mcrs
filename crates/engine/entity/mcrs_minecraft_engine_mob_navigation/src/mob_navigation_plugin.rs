@@ -30,7 +30,9 @@ use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::ShapeChanges;
-use mcrs_minecraft_motion_state::{BodyRotation, MoveInput, Steering, Transform, WantedRotation};
+use mcrs_minecraft_motion_state::{
+    BodyRotation, MoveInput, OrientationState, Steering, Transform, WantedRotation,
+};
 
 use crate::MobSet;
 use crate::PathBudget;
@@ -121,8 +123,13 @@ fn steer_navigated_mob(add: On<Add<Navigation>>, mut commands: Commands) {
         .queue(|mut mob: EntityWorldMut| {
             let wanted = mob
                 .get::<Transform>()
-                .zip(mob.get::<BodyRotation>())
-                .map(|(transform, body)| WantedRotation::from(orientation_state(transform, body)))
+                .map(|transform| {
+                    let look = transform.rotation;
+                    WantedRotation::from(mob.get::<BodyRotation>().map_or_else(
+                        || OrientationState::facing(look.yaw(), look.pitch()),
+                        |body| orientation_state(transform, body),
+                    ))
+                })
                 .unwrap_or_default();
             mob.insert_if_new(Steering {
                 wanted,

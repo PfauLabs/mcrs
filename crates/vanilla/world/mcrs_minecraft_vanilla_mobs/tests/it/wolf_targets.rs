@@ -180,9 +180,7 @@ impl Scene {
 }
 
 fn spawn_mob(scene: &mut TestScene, key: u128, kind: EntityType, at: DVec3) -> Entity {
-    scene
-        .request_mob(key, kind, at)
-        .expect("the server spawns a mob of this type")
+    scene.spawn_mob(key, kind, at)
 }
 
 #[test]

@@ -39,10 +39,9 @@ use mcrs_minecraft_motion_state::{
 };
 use mcrs_minecraft_random::WorldSeed;
 
-use crate::moving_entity::{moving_state, rest_of};
+use crate::moving_entity::{mob_start, moving_state, rest_of};
 use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
     WorldViewMut, reconcile_columns,
@@ -62,7 +61,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -73,9 +71,7 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
-use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
@@ -264,10 +260,6 @@ impl TestScene {
     ) -> Entity {
         let world = self.app.world_mut();
         let living = moves_as_living(entity_type);
-        let mob = Mob {
-            looks: MobLooks::default(),
-            tags: Vec::new(),
-        };
         let mut commands = world.commands();
         let mut spawned = commands.spawn_empty();
         let kind = if living {
@@ -280,7 +272,7 @@ impl TestScene {
         }
         spawned.insert(MotionId(id));
         spawn_server_entity(spawned.reborrow(), key, entity_type, start);
-        spawned.insert(mob);
+        spawned.insert(Mob);
         let entity = spawned.id();
         world.flush();
         if living {
@@ -291,15 +283,23 @@ impl TestScene {
     }
 
     #[must_use]
-    pub fn request_mob(&mut self, uuid: u128, kind: EntityType, at: DVec3) -> Option<Entity> {
-        self.app
-            .world_mut()
-            .write_message(MobSpawnRequest::new(kind, at, uuid));
+    pub fn spawn_mob(&mut self, uuid: u128, kind: EntityType, at: DVec3) -> Entity {
+        let world = self.app.world_mut();
+        let mob = world
+            .commands()
+            .spawn((
+                Mob,
+                kind,
+                EntityUuid::from_u128(uuid),
+                Transform {
+                    translation: at,
+                    ..Transform::IDENTITY
+                },
+            ))
+            .id();
+        world.flush();
         self.step();
-        self.app
-            .world()
-            .resource::<EntityIndex>()
-            .get(EntityUuid::from_u128(uuid))
+        mob
     }
 
     #[must_use]

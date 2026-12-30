@@ -33,9 +33,9 @@ use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_mob_navigation::PathBudget;
-use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::moving_state;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -60,7 +60,6 @@ use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::{Age, BodyState, OrientationState, Transform};
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_goals::PANIC;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
@@ -203,7 +202,7 @@ impl Run {
                 EntityType::Pig,
                 mob_start(position),
             );
-            world.commands().entity(entity).insert(pig_mob());
+            world.commands().entity(entity).insert(Mob);
             spawn_pig_attributes(world.commands().entity(entity));
             spawn_health(
                 world.commands().entity(entity),
@@ -401,7 +400,7 @@ fn one_pig(scene: &mut TestScene, held: bool) -> Entity {
         EntityType::Pig,
         start,
     );
-    world.commands().entity(pig).insert(pig_mob());
+    world.commands().entity(pig).insert(Mob);
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
@@ -706,12 +705,5 @@ fn a_hit_pig_panics_and_moves_at_its_next_evaluation_and_calms_down_when_the_rec
 fn spawn_pig_attributes(entity: EntityCommands) {
     if let Some(bases) = attribute_bases(EntityType::Pig) {
         spawn_attributes(entity, AttributeInstances::new(bases));
-    }
-}
-
-fn pig_mob() -> Mob {
-    Mob {
-        looks: MobLooks::default(),
-        tags: Vec::new(),
     }
 }

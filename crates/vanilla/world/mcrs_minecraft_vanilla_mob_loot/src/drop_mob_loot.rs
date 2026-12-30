@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Died;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_loot::{LootHost, LootRoll, LootStream};
-use mcrs_minecraft_engine_mob::{DeathLootTable, Mob};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -24,6 +24,7 @@ use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_vanilla_item_launch::{Form, Launch, ReleaseDrops};
 
+use crate::death_loot_table::DeathLootTable;
 use crate::death_loot_table::death_loot_table;
 use crate::mob_death_drops::MobDeathDrops;
 
@@ -32,7 +33,7 @@ pub(crate) fn drop_mob_loot(
     rules: Res<GameRules>,
     registries: Res<CurrentRegistries>,
     index: Res<EntityIndex>,
-    mobs: Query<(&EntityUuid, &EntityType, &DeathLootTable), With<Mob>>,
+    mobs: Query<(&EntityUuid, &EntityType, Option<&DeathLootTable>), With<Mob>>,
     mut host: LootHost,
     players: Query<(), With<Player>>,
     mut rolled: Local<Vec<Option<ItemStack>>>,
@@ -48,10 +49,11 @@ pub(crate) fn drop_mob_loot(
         let Ok((&uuid, &entity_type, chosen)) = mobs.get(death.target) else {
             continue;
         };
+        let chosen = chosen.copied().unwrap_or_default();
         rolled.clear();
         if let Some(table) = tables
             .as_ref()
-            .and_then(|tables| death_loot_table(tables, entity_type, *chosen, &mut name))
+            .and_then(|tables| death_loot_table(tables, entity_type, chosen, &mut name))
             && let Some(mut context) = LootContext::try_new(ContextKeySet::Entity)
         {
             let cause = death.source.cause;

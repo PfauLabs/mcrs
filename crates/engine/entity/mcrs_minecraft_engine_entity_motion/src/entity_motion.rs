@@ -235,7 +235,7 @@ impl KinematicsMutItem<'_, '_> {
 #[derive(Component, Debug, PartialEq, Eq)]
 pub struct NoGravity(pub bool);
 
-#[derive(Component, Debug, PartialEq)]
+#[derive(Component, Debug, Default, PartialEq)]
 #[require(Shoved)]
 pub struct Gait {
     state: GaitState,
@@ -327,6 +327,30 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
     ));
     if living {
         entity.insert((body, Gait { state: start.gait }));
+    }
+}
+
+pub fn insert_missing_motion(
+    mut entity: EntityCommands,
+    entity_type: EntityType,
+    transform: &Transform,
+) {
+    entity.insert_if_new((
+        Contacts::default(),
+        StepOutcome {
+            path: MovePath::at(transform.translation),
+            ..StepOutcome::default()
+        },
+    ));
+    if moves_as_living(entity_type) {
+        let yaw = transform.rotation.yaw();
+        entity.insert_if_new((
+            BodyRotation {
+                head_yaw: yaw,
+                body_yaw: yaw,
+            },
+            Gait::default(),
+        ));
     }
 }
 

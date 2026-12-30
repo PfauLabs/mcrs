@@ -4,16 +4,16 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::{any_with_component, on_message, run_once};
+use bevy_ecs::schedule::common_conditions::{any_with_component, run_once};
 use bevy_ecs::system::{Commands, Local, Query, Res};
 use glam::DVec3;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_mob::{AttackTarget, MobExtras, MobSpawnRequest, MobSpawned, SpawnSetup};
+use mcrs_minecraft_engine_mob::{AttackTarget, Mob};
 use mcrs_minecraft_engine_mob_ai::{
     MindCommandsExt, MobAiPlugin, MobGoalAppExt, MobTargets, TargetAlert,
 };
@@ -21,7 +21,9 @@ use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::CustomName;
 use mcrs_minecraft_goals::{GoalKey, GoalList, GoalSpec, MobGoals};
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{ControlFlags, OrderId, PathOrder, PathTarget, Progress};
 use mcrs_minecraft_motion_state::Transform;
@@ -73,15 +75,10 @@ impl Plugin for DimensionPetsPlugin {
         )
         // No type gets this mind by itself. `set_mind` gives it to one mob.
         .add_plugins(MobAiPlugin::<UnafraidMind>::default())
-        .add_message::<MobSpawned>()
         .insert_resource(Origin(self.origin))
         .add_systems(
             FixedUpdate,
-            (
-                spawn_pigs.run_if(run_once),
-                give_roles.run_if(on_message::<MobSpawned>),
-            )
-                .in_set(TickSet::Simulate),
+            spawn_pigs.run_if(run_once).in_set(TickSet::DomainInput),
         )
         // The set of the systems that give orders to mobs.
         .add_systems(
@@ -102,75 +99,30 @@ struct Pet {
 #[derive(Resource)]
 struct Origin(DVec3);
 
-#[derive(Resource)]
-struct Roles {
-    pet: EntityUuid,
-    stays: EntityUuid,
-    unafraid: EntityUuid,
-}
-
-fn spawn_pigs(
-    mut commands: Commands,
-    origin: Res<Origin>,
-    mut births: EntityBirths,
-    mut requests: MessageWriter<MobSpawnRequest>,
-) {
+fn spawn_pigs(mut commands: Commands, origin: Res<Origin>, mut births: EntityBirths) {
     let mut hasher = DefaultHasher::new();
     "mcrs_minecraft_pets".hash(&mut hasher);
     let source = BirthSource::Plugin(hasher.finish());
-    let mut spawn = |name: &str, x: f64| {
-        let uuid = births.born(&source);
-        requests.write(MobSpawnRequest {
-            // No random looks, so that the pigs differ only by their goals.
-            setup: SpawnSetup::None,
-            extras: MobExtras {
-                custom_name: Some(name.to_owned()),
-                ..MobExtras::default()
+    let mut pig = |name: &str, x: f64| {
+        (
+            Mob,
+            EntityType::Pig,
+            births.born(&source),
+            Transform {
+                translation: origin.0 + DVec3::new(x, 0.0, 4.0),
+                ..Transform::IDENTITY
             },
-            ..MobSpawnRequest::new(
-                EntityType::Pig,
-                origin.0 + DVec3::new(x, 0.0, 4.0),
-                uuid.as_u128(),
-            )
-        });
-        uuid
+            CustomName(Some(Text::text(name.to_owned()))),
+        )
     };
-    let pet = spawn("Pet", 0.0);
-    let stays = spawn("Stays", -3.0);
-    spawn("Ordinary", 3.0);
-    let unafraid = spawn("Unafraid", 6.0);
-    commands.insert_resource(Roles {
-        pet,
-        stays,
-        unafraid,
-    });
-}
-
-// The request has no `Entity` yet, so the roles go on the mob when it exists.
-fn give_roles(
-    mut commands: Commands,
-    mut spawned: MessageReader<MobSpawned>,
-    roles: Option<Res<Roles>>,
-    uuids: Query<&EntityUuid>,
-) {
-    let Some(roles) = roles else {
-        return;
-    };
-    for &MobSpawned { entity } in spawned.read() {
-        let Ok(&uuid) = uuids.get(entity) else {
-            continue;
-        };
-        let mut mob = commands.entity(entity);
-        if uuid == roles.pet {
-            mob.insert(Pet::default());
-        } else if uuid == roles.stays {
-            // The other goals of the pig stay, for example the look at a player.
-            mob.remove_goal(STROLL);
-        } else if uuid == roles.unafraid {
-            mob.set_mind(UnafraidMind::default());
-        }
-        bevy_log::info!("a pig is spawned: {entity}");
-    }
+    // The pigs differ only by what follows the spawn.
+    commands.spawn((pig("Pet", 0.0), Pet::default()));
+    // The other goals of the pig stay, for example the look at a player.
+    commands.spawn(pig("Stays", -3.0)).remove_goal(STROLL);
+    commands.spawn(pig("Ordinary", 3.0));
+    commands
+        .spawn(pig("Unafraid", 6.0))
+        .set_mind(UnafraidMind::default());
 }
 
 fn follow_player(

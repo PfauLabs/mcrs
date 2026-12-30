@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Died;
 use mcrs_minecraft_engine_host::GamePauseHostPlugin;
 use mcrs_minecraft_engine_item::{HolderCommandsExt, ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable, Mob};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_slots::{InSlot, Slots};
 use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -36,6 +36,7 @@ use mcrs_minecraft_server::{
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_mob_loot::MobDeathDrops;
+use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, DeathTable};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;

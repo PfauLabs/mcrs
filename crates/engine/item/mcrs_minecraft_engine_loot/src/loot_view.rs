@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionIndex, S
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::PlayerSprinting;
+use mcrs_minecraft_entity_value::{PlayerSprinting, Tags};
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
@@ -52,7 +52,8 @@ pub(crate) struct Facts {
     passengers: Option<&'static Passengers>,
     kinematics: Option<Kinematics>,
     age: Option<&'static Age>,
-    mob: Option<&'static Mob>,
+    mob: Has<Mob>,
+    tags: Option<&'static Tags>,
     attack_target: Option<&'static AttackTarget>,
     carried: Option<&'static CarriedFileState>,
     player: Has<Player>,
@@ -229,10 +230,10 @@ impl EntityView for LootView<'_, '_, '_> {
 
     fn has_scoreboard_tag(&self, entity: Entity, tag: &str) -> Option<bool> {
         let facts = self.facts.entities.get(entity).ok()?;
-        let tags = match (facts.mob, facts.carried) {
-            (Some(mob), _) => mob.tags.as_slice(),
+        let tags = match (facts.tags, facts.carried) {
+            (Some(tags), _) => tags.0.as_slice(),
             (None, Some(carried)) if facts.player => carried.tags.as_slice(),
-            (None, None) if facts.player => &[],
+            (None, _) if facts.player || facts.mob => &[],
             (None, _) => return None,
         };
         Some(tags.iter().any(|held| held == tag))

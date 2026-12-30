@@ -2,7 +2,7 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::Text;
@@ -113,11 +113,16 @@ fn a_taken_uuid_makes_no_entity() {
     world.write_message(request(OPERATOR.as_u128(), 1));
     world.write_message(request(2, 2));
     world.write_message(request(2, 3));
-    world.write_message(MobSpawnRequest::new(
+    world.commands().spawn((
+        Mob,
         EntityType::Pig,
-        DVec3::new(4.5, 64.0, 4.5),
-        3,
+        EntityUuid::from_u128(3),
+        Transform {
+            translation: DVec3::new(4.5, 64.0, 4.5),
+            ..Transform::IDENTITY
+        },
     ));
+    world.flush();
     world.write_message(request(3, 4));
     server.ticks(operator, 2);
 

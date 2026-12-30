@@ -1,38 +1,31 @@
-use bevy_app::FixedUpdate;
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
-use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::EntityIndex;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_health::type_max_health;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
-use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::StillAi;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::mob_start;
 use mcrs_minecraft_engine_tick::PaceEdit;
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_motion_state::{MoveInput, Steering, Transform, Velocity, WantedRotation};
+use mcrs_minecraft_motion_state::{MoveInput, OnGround, Steering, Transform, WantedRotation};
 use mcrs_minecraft_resource_id::Id;
 
 const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");
@@ -224,62 +217,40 @@ fn a_wanted_rotation_that_only_turns_the_head_publishes_a_move() {
     assert!(moved(&scene), "the turn of the head reaches the viewers");
 }
 
-#[derive(Resource, Default)]
-struct Published {
-    spawned: Vec<Entity>,
-}
-
-fn publish(mut spawned: MessageReader<MobSpawned>, mut published: ResMut<Published>) {
-    published
-        .spawned
-        .extend(spawned.read().map(|spawned| spawned.entity));
-}
-
 #[test]
-fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
+fn mobs_of_one_tick_take_ids_in_command_order_and_a_death_despawns_one() {
     let mut scene = TestScene::new(1, 0, 0, 1);
-    scene.app.init_resource::<Published>();
-    scene
-        .app
-        .add_systems(FixedUpdate, publish.in_set(MobPublish));
-    let request = |uuid: u128, x: f64| {
-        MobSpawnRequest::new(EntityType::Pig, DVec3::new(x, f64::from(FLOOR), 5.5), uuid)
-    };
-    for (uuid, x) in [(9, 5.5), (3, 9.5), (9, 12.5)] {
-        scene.app.world_mut().write_message(request(uuid, x));
-    }
-    scene.step();
-
-    let index = scene.app.world().resource::<EntityIndex>();
-    let [first, second] = [3, 9].map(|uuid| {
-        index
-            .get(EntityUuid::from_u128(uuid))
-            .expect("the mob is indexed by its UUID")
+    let [first, second] = [(9, 5.5), (3, 9.5)].map(|(uuid, x)| {
+        let world = scene.app.world_mut();
+        let mob = world
+            .commands()
+            .spawn(pig_bundle(uuid, DVec3::new(x, f64::from(FLOOR), 5.5)))
+            .id();
+        world.flush();
+        mob
     });
     let world = scene.app.world();
     let ids = [first, second].map(|entity| world.get::<MotionId>(entity).map(|id| id.0));
     assert_eq!(
         ids,
         [Some(EntityId(2)), Some(EntityId(4))],
-        "ids in UUID order"
+        "ids in command order, before a system runs"
     );
-    let uuids =
-        [first, second].map(|entity| world.get::<EntityUuid>(entity).map(EntityUuid::as_u128));
-    assert_eq!(uuids, [Some(3), Some(9)]);
-    assert_eq!(world.resource::<Published>().spawned, [first, second]);
+    let index = world.resource::<EntityIndex>();
     assert_eq!(
-        scene.states().len(),
-        2,
-        "the second request for UUID 9 is refused"
+        [9, 3].map(|uuid| index.get(EntityUuid::from_u128(uuid))),
+        [Some(first), Some(second)]
     );
+    scene.step();
+    assert_eq!(scene.states().len(), 2);
 
     scene
-        .hit(first, Hit::new(100.0, DamageSource::of(DAMAGE)))
+        .hit(second, Hit::new(100.0, DamageSource::of(DAMAGE)))
         .expect("the mob has a key and a body");
     scene.step();
     let outcome = (scene.app.world().resource::<Messages<Damaged>>())
         .iter_current_update_messages()
-        .find(|damaged| damaged.target == first)
+        .find(|damaged| damaged.target == second)
         .map(|damaged| damaged.report.outcome);
     assert!(
         outcome.is_some_and(|outcome| outcome != HitOutcome::Rejected),
@@ -290,7 +261,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     }
     let world = scene.app.world();
     assert!(
-        world.get_entity(first).is_err(),
+        world.get_entity(second).is_err(),
         "the dead mob is despawned"
     );
     assert_eq!(
@@ -301,7 +272,7 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         "its UUID is free"
     );
 
-    scene.app.world_mut().despawn(second);
+    scene.app.world_mut().despawn(first);
     assert_eq!(
         scene
             .app
@@ -313,56 +284,16 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     );
 }
 
-#[test]
-fn a_later_request_with_the_uuid_of_a_mob_makes_no_second_mob() {
-    let mut scene = TestScene::new(1, 0, 0, 1);
-    let request = |uuid: u128, x: f64| {
-        MobSpawnRequest::new(EntityType::Pig, DVec3::new(x, f64::from(FLOOR), 5.5), uuid)
-    };
-    for (uuid, x) in [(5, 5.5), (6, 7.5)] {
-        scene.app.world_mut().write_message(request(uuid, x));
-    }
-    scene.step();
-    for (uuid, x) in [(5, 9.5), (7, 12.5)] {
-        scene.app.world_mut().write_message(request(uuid, x));
-    }
-    scene.step();
-
-    let world = scene.app.world_mut();
-    let mut mobs = world.query_filtered::<(&EntityUuid, &Transform), With<Mob>>();
-    let mut spawned: Vec<(u128, f64)> = mobs
-        .iter(world)
-        .map(|(key, transform)| (key.as_u128(), transform.translation.x))
-        .collect();
-    spawned.sort_by_key(|(uuid, _)| *uuid);
-    assert_eq!(spawned, [(5, 5.5), (6, 7.5), (7, 12.5)]);
-}
-
-#[test]
-fn a_refused_spawn_request_makes_no_mob_and_takes_no_id() {
-    let mut scene = TestScene::new(1, 0, 0, 1);
-    let at = DVec3::new(5.5, f64::from(FLOOR), 5.5);
-    let requests = [
-        MobSpawnRequest::new(EntityType::Zombie, at, 4),
-        MobSpawnRequest::new(EntityType::Pig, at.with_x(f64::NAN), 6),
-        MobSpawnRequest {
-            velocity: Velocity(DVec3::Y * f64::INFINITY),
-            ..MobSpawnRequest::new(EntityType::Pig, at, 7)
+fn pig_bundle(uuid: u128, at: DVec3) -> impl Bundle {
+    (
+        Mob,
+        EntityType::Pig,
+        EntityUuid::from_u128(uuid),
+        Transform {
+            translation: at,
+            ..Transform::IDENTITY
         },
-        MobSpawnRequest::new(EntityType::Pig, at, 5),
-    ];
-    for request in requests {
-        scene.app.world_mut().write_message(request);
-    }
-    scene.step();
-
-    let world = scene.app.world_mut();
-    let mut mobs = world.query_filtered::<(&EntityUuid, &EntityType, &MotionId), With<Mob>>();
-    let spawned: Vec<(u128, EntityType, EntityId)> = mobs
-        .iter(world)
-        .map(|(key, &entity_type, id)| (key.as_u128(), entity_type, id.0))
-        .collect();
-    assert_eq!(spawned, [(5, EntityType::Pig, EntityId(2))]);
+    )
 }
 
 #[test]
@@ -393,27 +324,21 @@ fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
     let starts: Vec<DVec3> = (0..rows.len())
         .map(|index| DVec3::new(4.5 + 3.0 * index as f64, f64::from(FLOOR), 5.5))
         .collect();
-    for ((uuid, row), start) in (1..).zip(&rows).zip(&starts) {
-        scene.app.world_mut().write_message(MobSpawnRequest {
-            extras: MobExtras {
-                no_ai: true,
-                on_ground: row.on_ground,
-                ..MobExtras::default()
-            },
-            ..MobSpawnRequest::new(EntityType::Pig, *start + DVec3::Y * row.height, uuid)
-        });
-    }
+    let entities: Vec<Entity> = (1..)
+        .zip(&rows)
+        .zip(&starts)
+        .map(|((uuid, row), start)| {
+            let at = *start + DVec3::Y * row.height;
+            let world = scene.app.world_mut();
+            let pig = (NoAi(true), OnGround(row.on_ground), pig_bundle(uuid, at));
+            let pig = world.commands().spawn(pig).id();
+            world.flush();
+            pig
+        })
+        .collect();
     for _ in 0..21 {
         scene.step();
     }
-    let index = scene.app.world().resource::<EntityIndex>();
-    let entities: Vec<Entity> = (1..=rows.len() as u128)
-        .map(|uuid| {
-            index
-                .get(EntityUuid::from_u128(uuid))
-                .expect("the mob is indexed by its UUID")
-        })
-        .collect();
     for ((row, start), entity) in rows.iter().zip(&starts).zip(entities) {
         let state = scene.state(entity).expect("the pig stays");
         assert_eq!(

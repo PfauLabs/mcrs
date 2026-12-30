@@ -5,7 +5,6 @@ use bevy_math::IVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_entity_data::NoAi;
-use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable, Mob};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
@@ -17,6 +16,7 @@ use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_falling_block::Falling;
+use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, DeathTable};
 use serde_json::{Map, Value, json};
 
 use crate::host_app::PlayServer;
@@ -141,11 +141,12 @@ fn values_of(world: &World, uuid: u128) -> Map<String, Value> {
         .get(EntityUuid::from_u128(uuid))
         .expect("the mob is in the world");
     let mob = world.entity(entity);
-    let (kind, looks, placed, body) = mob
-        .get_components::<(&EntityType, &Mob, &Transform, &BodyRotation)>()
+    let (kind, placed, body) = mob
+        .get_components::<(&EntityType, &Transform, &BodyRotation)>()
         .expect("the components of a mob");
     let registries = world.resource::<CurrentRegistries>();
-    let mut values = look_values(*kind, &looks.looks, registries);
+    let looks = mob.get::<MobLooks>().cloned().unwrap_or_default();
+    let mut values = look_values(*kind, &looks, registries);
     let still = mob.get::<NoAi>().is_some_and(|no_ai| no_ai.0);
     values.insert("NoAI".into(), still.then_some(1).into());
     let rotation = placed.rotation;
@@ -154,7 +155,7 @@ fn values_of(world: &World, uuid: u128) -> Map<String, Value> {
         "head and body".into(),
         json!([body.head_yaw, body.body_yaw]),
     );
-    let loot = mob.get::<DeathLootTable>().expect("the loot keys of a mob");
+    let loot = mob.get::<DeathLootTable>().copied().unwrap_or_default();
     let table = match loot.table {
         DeathTable::OfKind => Value::Null,
         DeathTable::Table(id) => name(registries, id),

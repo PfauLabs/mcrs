@@ -11,15 +11,12 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::MobSwung;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -35,10 +32,9 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarLong;
-use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
@@ -114,22 +110,32 @@ fn scene() -> TestScene {
     scene
 }
 
+fn spawn(scene: &mut TestScene, kind: EntityType, position: DVec3) -> Entity {
+    let world = scene.app.world_mut();
+    let mob = world
+        .commands()
+        .spawn((
+            Mob,
+            kind,
+            EntityUuid::from_u128(PIG),
+            Transform {
+                translation: position,
+                ..Transform::IDENTITY
+            },
+        ))
+        .id();
+    world.flush();
+    mob
+}
+
 fn summon(scene: &mut TestScene, position: DVec3) -> Entity {
-    scene
-        .app
-        .world_mut()
-        .write_message(MobSpawnRequest::new(EntityType::Pig, position, PIG));
+    let pig = spawn(scene, EntityType::Pig, position);
     let seen = tick(scene);
     assert!(
         matches!(seen.first(), Some(Seen::Spawn { .. })),
         "the summon spawns in its tick: {seen:?}"
     );
-    scene
-        .app
-        .world()
-        .resource::<EntityIndex>()
-        .get(EntityUuid::from_u128(PIG))
-        .expect("the pig is indexed")
+    pig
 }
 
 fn tick(scene: &mut TestScene) -> Vec<Seen> {
@@ -193,27 +199,12 @@ fn outcome(scene: &TestScene, pig: Entity) -> Option<HitOutcome> {
         .last()
 }
 
-fn swing(scene: &mut TestScene, pig: Entity, hand: Hand, animation: SwingAnimationKind) {
-    scene.app.world_mut().write_message(MobSwung {
-        entity: pig,
-        hand,
-        animation,
-        duration: 6,
-    });
-}
-
 #[test]
 fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_state_of_that_tick() {
     let mut scene = scene();
     let start = DVec3::new(4.5, f64::from(FLOOR) + 6.0, 4.5);
-    scene
-        .app
-        .world_mut()
-        .write_message(MobSpawnRequest::new(EntityType::Pig, start, PIG));
+    let pig = spawn(&mut scene, EntityType::Pig, start);
     let first = tick(&mut scene);
-    let pig = (scene.app.world().resource::<EntityIndex>())
-        .get(EntityUuid::from_u128(PIG))
-        .expect("the pig is indexed");
     let state = scene.state(pig).expect("the pig has a state");
     assert!(
         state.velocity.y < 0.0,
@@ -364,34 +355,6 @@ fn a_killed_mob_is_hurt_dies_and_is_removed_after_its_death_time() {
     );
 }
 
-#[test]
-fn an_accepted_mob_swing_publishes_one_swing_signal_and_no_move() {
-    let mut scene = scene();
-    let pig = summon(&mut scene, DVec3::new(4.5, f64::from(FLOOR), 4.5));
-    ticks(&mut scene, 5);
-
-    swing(&mut scene, pig, Hand::Off, SwingAnimationKind::Stab);
-    assert_eq!(
-        tick(&mut scene),
-        [Seen::Signal {
-            id: FIRST_ID,
-            signal: MobSignal::Swing {
-                hand: Hand::Off,
-                animation: SwingAnimationKind::Stab,
-                duration: 6,
-            },
-        }],
-        "a stationary mob swing publishes only the signal without an extraneous move"
-    );
-    assert_eq!(
-        tick(&mut scene),
-        [],
-        "a stationary mob swing is cleared after publishing and does not repeat"
-    );
-    swing(&mut scene, pig, Hand::Main, SwingAnimationKind::Whack);
-    assert_eq!(tick(&mut scene), [], "the cooldown refuses the next swing");
-}
-
 fn summon_pig(scene: &mut TestScene) -> Entity {
     summon(scene, DVec3::new(4.5, f64::from(FLOOR), 4.5))
 }
@@ -480,19 +443,13 @@ fn a_bound_entry_of_a_mob_is_in_its_spawn_and_each_change_is_published_once() {
             })
             .collect()
     };
-    scene.app.world_mut().write_message(MobSpawnRequest::new(
-        EntityType::Wolf,
-        DVec3::new(4.5, f64::from(FLOOR), 4.5),
-        PIG,
-    ));
+    let at = DVec3::new(4.5, f64::from(FLOOR), 4.5);
+    let wolf = spawn(&mut scene, EntityType::Wolf, at);
 
     assert_eq!(
         entries(&mut scene),
         [vec![held(health_entry(8.0)), anger(400)]]
     );
-    let wolf = (scene.app.world().resource::<EntityIndex>())
-        .get(EntityUuid::from_u128(PIG))
-        .expect("the wolf is indexed");
     scene
         .app
         .world_mut()

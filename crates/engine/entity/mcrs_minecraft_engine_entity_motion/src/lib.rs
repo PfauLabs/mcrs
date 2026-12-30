@@ -23,6 +23,7 @@ pub use entity_motion::Kinematics;
 pub use entity_motion::KinematicsItem;
 pub use entity_motion::NoGravity;
 pub use entity_motion::Rest;
+pub use entity_motion::insert_missing_motion;
 pub use entity_motion::insert_motion;
 pub use entity_motion::orientation_state;
 pub use entity_motion::remove_transform_and_motion;

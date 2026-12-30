@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity_value"
-description = "The values of an entity that the server sends and the client holds: the name and its visibility, the shared, living and tame flags, the sleeping position, the shown health, the freeze time, the age group, the scale and the variant"
+description = "The values of an entity that the server sends and the client holds: the name and its visibility, the scoreboard tags, the shared, living and tame flags, the sleeping position, the shown health, the freeze time, the age group, the scale and the variant"
 version.workspace = true
 edition.workspace = true
 

@@ -3,11 +3,10 @@ use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_channel::SourceMob;
-use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::CustomName;
+use mcrs_minecraft_entity_value::{CustomName, Tags};
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_pose::Dimensions;
@@ -29,7 +28,8 @@ pub struct EntitySnapshot<'a> {
     pub size: Dimensions,
     pub still: bool,
     pub custom_name: Option<&'a CustomName>,
-    pub mob: Option<&'a Mob>,
+    pub mob: bool,
+    pub tags: Option<&'a Tags>,
 }
 
 impl<'a> EntitySnapshot<'a> {
@@ -65,7 +65,7 @@ impl<'a> EntitySnapshot<'a> {
     }
 
     pub fn tags(&self) -> &'a [String] {
-        self.mob.map_or(&[], |mob| mob.tags.as_slice())
+        self.tags.map_or(&[], |tags| tags.0.as_slice())
     }
 
     pub fn display_name(&self) -> Text {

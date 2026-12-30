@@ -1,11 +1,12 @@
 use bevy_app::App;
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::EntityCommands;
 use bevy_ecs::system::SystemParam;
-use bevy_math::IVec3;
+use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::{BlockState, try_resolve_state};
-use mcrs_minecraft_command::CommandLevel;
+use mcrs_minecraft_command::{CommandLevel, Source};
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundText};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
@@ -13,28 +14,35 @@ use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_mob::{DeathTable, MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_entity_data::NoAi;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
+use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
+use mcrs_minecraft_entity_value::{CustomName, Tags};
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
+use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::registry_keys::LootTable;
-use mcrs_minecraft_motion_state::{Rotation, Velocity};
+use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_nbt_serde::from_tag;
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
+use mcrs_minecraft_registries::{Named, Registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_falling_block::FallingBlockSpawnRequest;
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
+use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, DeathTable};
+use mcrs_minecraft_vanilla_mobs::insert_first_looks;
 use mcrs_voxel::BlockPos;
 use std::collections::HashSet;
 use std::num::NonZeroI64;
@@ -125,7 +133,6 @@ pub(crate) fn add(app: &mut App) {
 
 #[derive(SystemParam)]
 struct Spawns<'w> {
-    mobs: ResMut<'w, EffectQueue<MobSpawnRequest>>,
     items: ResMut<'w, EffectQueue<ItemSpawnRequest>>,
     table: Option<Res<'w, ItemTable>>,
     falling_blocks: ResMut<'w, EffectQueue<FallingBlockSpawnRequest>>,
@@ -141,20 +148,18 @@ impl Spawns<'_> {
 }
 
 enum Summon {
-    Mob {
-        setup: SpawnSetup,
-        rotation: Rotation,
-        extras: MobExtras,
-    },
     Item(SummonedItem),
     FallingBlock(SummonedFallingBlock),
+}
+
+const fn is_mob(entity_type: EntityType) -> bool {
+    has_kind(entity_type) && HeadLimits::of(entity_type).is_some()
 }
 
 fn read_summon(
     entity_type: EntityType,
     nbt: Option<NbtCompound>,
     spawns: &Spawns,
-    registries: Option<&Registries>,
 ) -> Option<(Summon, Option<u128>)> {
     if entity_type == EntityType::Item {
         let item = read_item_keys(nbt?, spawns.table.as_deref()?)?;
@@ -167,34 +172,7 @@ fn read_summon(
         let uuid = summoned.uuid;
         return Some((Summon::FallingBlock(summoned), uuid));
     }
-    if !MobSpawnRequest::accepts(entity_type) {
-        return None;
-    }
-    Some(match nbt {
-        None => (
-            Summon::Mob {
-                setup: SpawnSetup::First,
-                rotation: Rotation::default(),
-                extras: MobExtras::default(),
-            },
-            None,
-        ),
-        Some(compound) => {
-            let Summoned {
-                rotation,
-                extras,
-                uuid,
-            } = read_keys(compound, entity_type, registries)?;
-            (
-                Summon::Mob {
-                    setup: SpawnSetup::None,
-                    rotation,
-                    extras,
-                },
-                uuid,
-            )
-        }
-    })
+    None
 }
 
 fn summon_entity(
@@ -202,6 +180,7 @@ fn summon_entity(
     context: VanillaContext,
     mut births: EntityBirths,
     mut output: CommandOutput,
+    mut commands: Commands,
     mut spawns: Spawns,
     mut order: ResMut<SummonOrder>,
 ) -> CommandResult {
@@ -218,78 +197,86 @@ fn summon_entity(
         ));
     }
     let source = context.source(&call.invocation.source)?;
-    let position = match pos {
-        Some(coordinates) => {
-            coordinates.position(source.position, source.anchor_position(), source.look)
-        }
-        None => source.position,
-    };
-    if !within_world_bounds(position) {
-        return Err(CommandFailure::translate(
-            "commands.summon.invalidPosition",
-            vec![],
-        ));
-    }
+    let position = spawn_position(pos, &source)?;
     let failed = || CommandFailure::translate("commands.summon.failed", vec![]);
     let nbt = nbt
         .map(|text| text.read())
         .transpose()
         .map_err(|_| failed())?;
     let registries = context.lookup().registry_lookup().registries;
-    let (summon, uuid) = read_summon(entity_type, nbt, &spawns, registries).ok_or_else(failed)?;
     let birth = BirthSource::Command {
         spawn: BlockPos::from(position),
         source: BlockPos::from(source.position),
     };
-    let uuid = order
-        .claim(uuid, &birth, &mut births, &context)
-        .ok_or_else(|| CommandFailure::translate("commands.summon.failed.uuid", vec![]))?;
-    let own_name = match &summon {
-        Summon::Mob { extras, .. } => extras.custom_name.clone().map(Text::text),
-        Summon::FallingBlock(summoned) => Some(summoned.name.clone()),
-        Summon::Item(_) => None,
+    let taken = || CommandFailure::translate("commands.summon.failed.uuid", vec![]);
+    let (uuid, own_name) = if is_mob(entity_type) {
+        let first_setup = nbt.is_none();
+        let mut spawned = Spawned::new(commands.spawn_empty(), position);
+        if spawned
+            .read_mob(nbt.unwrap_or_default(), entity_type, registries)
+            .is_none()
+        {
+            spawned.entity.despawn();
+            return Err(failed());
+        }
+        let Some(uuid) = order.claim(spawned.uuid, &birth, &mut births, &context) else {
+            spawned.entity.despawn();
+            return Err(taken());
+        };
+        let key = EntityUuid::from_u128(uuid);
+        if first_setup {
+            insert_first_looks(
+                spawned.entity.reborrow(),
+                entity_type,
+                &key,
+                births.tick(),
+                registries,
+            );
+        }
+        spawned
+            .entity
+            .insert((entity_type, key, spawned.transform, Mob));
+        (uuid, spawned.name)
+    } else {
+        let (summon, uuid) = read_summon(entity_type, nbt, &spawns).ok_or_else(failed)?;
+        let uuid = order
+            .claim(uuid, &birth, &mut births, &context)
+            .ok_or_else(taken)?;
+        match summon {
+            Summon::Item(item) => {
+                output.effect(
+                    &mut spawns.items,
+                    ItemSpawnRequest {
+                        stack: item.stack,
+                        position,
+                        key: EntityUuid::from_u128(uuid),
+                        values: item.values,
+                        owner: item.owner,
+                        thrower: item.thrower,
+                    },
+                );
+                (uuid, None)
+            }
+            Summon::FallingBlock(SummonedFallingBlock {
+                falling_block,
+                age,
+                name,
+                ..
+            }) => {
+                output.effect(
+                    &mut spawns.falling_blocks,
+                    FallingBlockSpawnRequest {
+                        falling_block,
+                        position,
+                        age,
+                        key: EntityUuid::from_u128(uuid),
+                    },
+                );
+                (uuid, Some(name))
+            }
+        }
     };
     let name = display_name(entity_type, Uuid::from_u128(uuid), own_name);
-    match summon {
-        Summon::Item(item) => output.effect(
-            &mut spawns.items,
-            ItemSpawnRequest {
-                stack: item.stack,
-                position,
-                key: EntityUuid::from_u128(uuid),
-                values: item.values,
-                owner: item.owner,
-                thrower: item.thrower,
-            },
-        ),
-        Summon::FallingBlock(SummonedFallingBlock {
-            falling_block, age, ..
-        }) => output.effect(
-            &mut spawns.falling_blocks,
-            FallingBlockSpawnRequest {
-                falling_block,
-                position,
-                age,
-                key: EntityUuid::from_u128(uuid),
-            },
-        ),
-        Summon::Mob {
-            setup,
-            rotation,
-            extras,
-        } => output.effect(
-            &mut spawns.mobs,
-            MobSpawnRequest {
-                entity_type,
-                position,
-                rotation,
-                velocity: Velocity::default(),
-                uuid,
-                setup,
-                extras,
-            },
-        ),
-    }
     output.success(
         call.invocation,
         Text::translate("commands.summon.success", vec![name]),
@@ -298,55 +285,111 @@ fn summon_entity(
     Ok(1)
 }
 
-#[derive(Default)]
-struct Summoned {
-    rotation: Rotation,
-    extras: MobExtras,
-    uuid: Option<u128>,
+fn spawn_position<L>(
+    pos: Option<Coordinates>,
+    source: &Source<'_, L>,
+) -> Result<DVec3, CommandFailure> {
+    let position = pos.map_or(source.position, |pos| {
+        pos.position(source.position, source.anchor_position(), source.look)
+    });
+    if within_world_bounds(position) {
+        Ok(position)
+    } else {
+        Err(CommandFailure::translate(
+            "commands.summon.invalidPosition",
+            vec![],
+        ))
+    }
 }
 
-fn read_keys(
-    compound: NbtCompound,
-    entity_type: EntityType,
-    registries: Option<&Registries>,
-) -> Option<Summoned> {
-    let mut summoned = Summoned::default();
-    let mut looks = LookKeys::default();
-    let extras = &mut summoned.extras;
-    for (key, tag) in compound {
-        match (key.as_str(), tag) {
-            ("UUID", NbtTag::IntArray(words)) => summoned.uuid = uuid_of(&words),
-            ("NoAI", tag) => extras.no_ai = boolean(&tag),
-            ("OnGround", tag) => extras.on_ground = boolean(&tag),
-            ("Rotation", tag) => summoned.rotation = rotation(&tag),
-            ("CustomName", NbtTag::String(name)) => extras.custom_name = Some(name),
+struct Spawned<'a> {
+    entity: EntityCommands<'a>,
+    transform: Transform,
+    uuid: Option<u128>,
+    name: Option<Text>,
+}
+
+impl<'a> Spawned<'a> {
+    fn new(entity: EntityCommands<'a>, position: DVec3) -> Self {
+        Self {
+            entity,
+            transform: Transform {
+                translation: position,
+                ..Transform::IDENTITY
+            },
+            uuid: None,
+            name: None,
+        }
+    }
+
+    fn read_key(&mut self, key: &str, tag: NbtTag) -> Option<()> {
+        match (key, tag) {
+            ("UUID", NbtTag::IntArray(words)) => self.uuid = uuid_of(&words),
+            ("Rotation", tag) => self.transform.rotation = rotation(&tag),
+            ("OnGround", tag) => {
+                self.entity.insert(OnGround(boolean(&tag)));
+            }
+            ("CustomName", tag) => {
+                if let Ok(name) = from_tag::<mcrs_minecraft_item::Text<Named>>(tag) {
+                    self.name = name.map(&ItemHoverMap).ok();
+                    self.entity.insert(CustomName(Some(name)));
+                }
+            }
             ("Tags", NbtTag::List(tags)) => {
-                extras.tags = tags
+                let tags = tags
                     .into_iter()
                     .filter_map(|tag| match tag {
                         NbtTag::String(tag) => Some(tag),
                         _ => None,
                     })
                     .collect();
+                self.entity.insert(Tags(tags));
             }
-            ("DeathLootTable", NbtTag::String(table)) => {
-                if let Some(table) = ResourceLocation::parse(&table) {
-                    let tables = registries?.entries::<LootTable>()?;
-                    extras.death_loot.table = tables
-                        .by_name(table)
-                        .map_or(DeathTable::Nothing, DeathTable::Table);
-                }
-            }
-            ("DeathLootTableSeed", seed) => {
-                extras.death_loot.seed =
-                    Number::of(&seed).and_then(|seed| NonZeroI64::new(seed.to_i64()));
-            }
-            ("CustomName" | "Tags" | "UUID" | "PersistenceRequired" | "DeathLootTable", _) => {}
-            (key, tag) => looks.read(key, &tag, entity_type, registries)?,
+            ("UUID" | "Tags", _) => {}
+            _ => return None,
         }
+        Some(())
     }
-    extras.looks = looks.into();
-    Some(summoned)
+
+    fn read_mob(
+        &mut self,
+        compound: NbtCompound,
+        entity_type: EntityType,
+        registries: Option<&Registries>,
+    ) -> Option<()> {
+        let mut looks = LookKeys::default();
+        let mut loot = DeathLootTable::default();
+        for (key, tag) in compound {
+            match (key.as_str(), tag) {
+                ("NoAI", tag) => {
+                    self.entity.insert(NoAi(boolean(&tag)));
+                }
+                ("DeathLootTable", NbtTag::String(table)) => {
+                    if let Some(table) = ResourceLocation::parse(&table) {
+                        let tables = registries?.entries::<LootTable>()?;
+                        loot.table = tables
+                            .by_name(table)
+                            .map_or(DeathTable::Nothing, DeathTable::Table);
+                    }
+                }
+                ("DeathLootTableSeed", seed) => {
+                    loot.seed = Number::of(&seed).and_then(|seed| NonZeroI64::new(seed.to_i64()));
+                }
+                ("PersistenceRequired" | "DeathLootTable", _) => {}
+                (key, tag) => looks
+                    .read(key, &tag, entity_type, registries)
+                    .or_else(|| self.read_key(key, tag))?,
+            }
+        }
+        let looks = MobLooks::from(looks);
+        if looks != MobLooks::default() {
+            self.entity.insert(looks);
+        }
+        if loot != DeathLootTable::default() {
+            self.entity.insert(loot);
+        }
+        Some(())
+    }
 }
 
 fn rotation(tag: &NbtTag) -> Rotation {
@@ -358,10 +401,6 @@ fn rotation(tag: &NbtTag) -> Rotation {
         (Some(yaw), Some(pitch)) => Rotation::default().store(Look { yaw, pitch }.remainder_yaw()),
         _ => Rotation::default(),
     }
-}
-
-pub(crate) fn apply(worlds: &mut Worlds, request: MobSpawnRequest) {
-    worlds.world_mut().write_message(request);
 }
 
 pub(crate) fn apply_item(worlds: &mut Worlds, request: ItemSpawnRequest) {
