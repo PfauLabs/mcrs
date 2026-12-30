@@ -112,7 +112,7 @@ The panic of a pig has the priority 1 and its stroll has 6. The pet goal above h
 | `SKELETON_TARGET` | Wolf: hunts skeletons |
 | `RESET_UNIVERSAL_ANGER` | Wolf: renews the universal anger after a hit of a player |
 
-<Example file="examples/pets/src/pets_plugin.rs" from="fn give_roles(" title="The roles of the pigs" />
+<Example file="examples/pets/src/pets_plugin.rs" from="fn spawn_pigs(" title="The pigs and their roles" />
 
 The removal acts at the next full evaluation: a goal that runs stops, and it does not start again. It also holds after a change of the mind. A save does not keep it. A goal of a plugin goes away with its component, not with `remove_goal`.
 
@@ -281,7 +281,7 @@ Three commands of `MindCommandsExt` choose for one mob:
 
 An explicit choice wins over the default mind, whichever comes first, and the last explicit choice holds. A change of the mind ends the goals of the old mind and takes away its order. An order from another source stays, and so do the goals of plugins and the removed goals.
 
-A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as one from `spawn_server_entity`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob without AI does not think or walk, whatever you give it, and its order stays `Running` until the AI returns.
+A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as a mob that you spawn with `Mob` and its `EntityType`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob without AI does not think or walk, whatever you give it, and its order stays `Running` until the AI returns.
 
 The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
 
@@ -304,7 +304,7 @@ The search is for mobs that walk. Mobs that swim or fly and doors that a mob ope
 
 ## Drops of a mob
 
-`MobLootPlugin` of the vanilla server rolls a loot table when a mob dies. By default the table is `<namespace>:entities/<kind>`. To choose another table for one mob, insert the component `DeathLootTable` of `mcrs_minecraft_engine_mob` on the mob. Each mob has this component. Its field `table` is `DeathTable::OfKind` for the table of the kind, `DeathTable::Table(id)` for a table of your choice, or `DeathTable::Nothing` for no drops. Its field `seed` makes the roll repeat: `Some(seed)`, a `NonZeroI64`, gives the same stacks each time while the table and the facts that it reads, such as the weapon of the attacker, stay the same. `None` gives a new roll. `/summon` sets the same component from `DeathLootTable` and `DeathLootTableSeed`. The command fails when the table does not exist or the seed is not a number.
+`MobLootPlugin` of the vanilla server rolls a loot table when a mob dies. By default the table is `<namespace>:entities/<kind>`. To choose another table for one mob, insert the component `DeathLootTable` of `mcrs_minecraft_vanilla_mob_loot` on the mob. A mob without this component uses the default. Its field `table` is `DeathTable::OfKind` for the table of the kind, `DeathTable::Table(id)` for a table of your choice, or `DeathTable::Nothing` for no drops. Its field `seed` makes the roll repeat: `Some(seed)`, a `NonZeroI64`, gives the same stacks each time while the table and the facts that it reads, such as the weapon of the attacker, stay the same. `None` gives a new roll. `/summon` sets the same component from `DeathLootTable` and `DeathLootTableSeed`. The command fails when the table does not exist or the seed is not a number.
 
 Before the stacks of a death reach the world, the server triggers the event `MobDeathDrops` of `mcrs_minecraft_vanilla_mob_loot` on the mob. Its field `stacks` is the same list as in the [drops event of a block](/docs/en/plugins/blocks/#react-to-a-broken-block), with the same rules. For no drops, call `retain(|_| false)` on it.
 

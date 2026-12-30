@@ -213,6 +213,10 @@ request that refused a player.
 - A system whose population always has `Attributes` reads it as a required term of its query. It
   uses no default for an entity without `Attributes`. Open question 13 lists the readers that are
   not checked.
+- Superseded: a spawn does not compare a start with the motion row. An observer of the kind of the
+  entity adds the motion components that the type needs and that the caller did not give. See
+  [RFD 67](0067-plugin-owned-entities.md), "A spawn is a bundle". The old text of this item and of
+  the next one follows.
 - The start of a body has two types. `LivingStart` holds the orientation and the gait, and
   `LifelessStart` does not. `spawn_motion` and `spawn_server_entity` compare the start with the motion
   row of the entity type. On a mismatch they insert nothing and return a `BodyStartError`.
@@ -289,7 +293,8 @@ These values are derived at each read, and no component holds them:
 - The step test `ticked` over `Ref<Age>`.
 
 These are temporal facts, which are messages: `Damaged`, `Died`, `AttributeChanged`,
-`EntityDamaged` on the client, `MobSpawned`, `MobSwung`, and `StepFact` with its feature.
+`EntityDamaged` on the client, and `StepFact` with its feature. An observer of `Add<Mob>` sees a new
+mob, so no message reports it.
 
 These are requests: the hit lists `PendingHits` and `CommandHits`, the player request and the
 health request. `BodyRequest` and the local request are superseded. `AttributeEdit` is an event: its

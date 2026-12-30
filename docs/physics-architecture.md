@@ -544,9 +544,11 @@ world and the kernel tables to the pass. After `MotionSteps`, the plugin replace
 A plugin adds a kind in these steps:
 
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
-   spawn it with `spawn_server_entity`, which also inserts the `EntityUuid` and the `EntityType`. On a
-   client, give it motion with `insert_motion` and the type; the pass reads the `EntityType` of the
-   entity. Give a `BodyStart`. The row of the type decides the components: only a type that
+   spawn a bundle with the `EntityUuid`, the `EntityType` and the `Transform`. Then call
+   `insert_missing_motion` from an observer of the marker of the kind. It adds the motion components
+   that the caller did not give. On a client, give it motion with `insert_motion`, the type and a
+   `BodyStart`. The pass reads the `EntityType` of the entity. The row of the type decides the
+   components: only a type that
    `moves_as_living` gets `Gait` and `BodyRotation`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps, the
