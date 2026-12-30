@@ -448,71 +448,8 @@ fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
     } else {
         Factor::ONE
     };
-    match (vehicle.kind, form.kind_data) {
-        (EntityType::Player | EntityType::Mannequin, _) => {
-            let dimensions = form.pose.player_dimensions();
-            let factors = match dimensions.scaling {
-                Scaling::Fixed => [Factor::ONE; 3],
-                Scaling::Scalable => [Factor::ONE, Factor::ONE, scale],
-            };
-            let vehicle = match form.pose {
-                Pose::FallFlying
-                | Pose::Swimming
-                | Pose::SpinAttack
-                | Pose::Sleeping
-                | Pose::Dying => 0.0,
-                _ => HUMANOID_VEHICLE,
-            };
-            return Shape::new(
-                EntitySize::new(dimensions.width, dimensions.height, dimensions.eye_height),
-                Points::One(up(f(dimensions.height))),
-                vehicle,
-                factors,
-            );
-        }
-        (EntityType::ArmorStand, Some(KindData::Marker(true))) => {
-            return Shape::fixed(NO_SIZE, 0.0);
-        }
-        (EntityType::Warden, _) if matches!(form.pose, Pose::Digging | Pose::Emerging) => {
-            let size = EntitySize::new(
-                type_size.width,
-                BURIED_WARDEN_HEIGHT,
-                BURIED_WARDEN_EYE_HEIGHT,
-            );
-            return Shape::fixed(size, size.height);
-        }
-        (EntityType::Camel | EntityType::CamelHusk, _) => {
-            let size = match (form.baby.0, form.pose == Pose::Sitting) {
-                (false, false) => type_size,
-                (false, true) => EntitySize::new(
-                    type_size.width,
-                    CAMEL_HEIGHT - CAMEL_SITTING_DROP,
-                    CAMEL_SITTING_EYE_HEIGHT,
-                ),
-                (true, false) => CAMEL_BABY,
-                (true, true) => CAMEL_BABY_SITTING,
-            };
-            return Shape::new(
-                size,
-                Points::One(DVec3::ZERO),
-                0.0,
-                [Factor::ONE, Factor::ONE, scale],
-            );
-        }
-        (EntityType::Sniffer, Some(KindData::Digging(true))) => {
-            let size = EntitySize::new(
-                type_size.width,
-                SNIFFER_DIGGING_HEIGHT,
-                SNIFFER_DIGGING_EYE_HEIGHT,
-            );
-            return Shape::new(
-                size,
-                Points::One(up(f(size.height))),
-                0.0,
-                [age, Factor::ONE, scale],
-            );
-        }
-        _ => {}
+    if let Some(replaced) = replaced_shape(vehicle, type_size, age, scale) {
+        return replaced;
     }
     let state = state_factor(vehicle);
     let mut shape = match ride.baby {
@@ -528,6 +465,79 @@ fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
         shape.size.eye_height = eye_height * state.height * scale.height;
     }
     shape
+}
+
+fn replaced_shape(
+    vehicle: SeatVehicle<'_>,
+    type_size: EntitySize,
+    age: Factor,
+    scale: Factor,
+) -> Option<Shape> {
+    let form = vehicle.form;
+    Some(match (vehicle.kind, form.kind_data) {
+        (EntityType::Player | EntityType::Mannequin, _) => {
+            let dimensions = form.pose.player_dimensions();
+            let factors = match dimensions.scaling {
+                Scaling::Fixed => [Factor::ONE; 3],
+                Scaling::Scalable => [Factor::ONE, Factor::ONE, scale],
+            };
+            let vehicle = match form.pose {
+                Pose::FallFlying
+                | Pose::Swimming
+                | Pose::SpinAttack
+                | Pose::Sleeping
+                | Pose::Dying => 0.0,
+                _ => HUMANOID_VEHICLE,
+            };
+            Shape::new(
+                EntitySize::new(dimensions.width, dimensions.height, dimensions.eye_height),
+                Points::One(up(f(dimensions.height))),
+                vehicle,
+                factors,
+            )
+        }
+        (EntityType::ArmorStand, Some(KindData::Marker(true))) => Shape::fixed(NO_SIZE, 0.0),
+        (EntityType::Warden, _) if matches!(form.pose, Pose::Digging | Pose::Emerging) => {
+            let size = EntitySize::new(
+                type_size.width,
+                BURIED_WARDEN_HEIGHT,
+                BURIED_WARDEN_EYE_HEIGHT,
+            );
+            Shape::fixed(size, size.height)
+        }
+        (EntityType::Camel | EntityType::CamelHusk, _) => {
+            let size = match (form.baby.0, form.pose == Pose::Sitting) {
+                (false, false) => type_size,
+                (false, true) => EntitySize::new(
+                    type_size.width,
+                    CAMEL_HEIGHT - CAMEL_SITTING_DROP,
+                    CAMEL_SITTING_EYE_HEIGHT,
+                ),
+                (true, false) => CAMEL_BABY,
+                (true, true) => CAMEL_BABY_SITTING,
+            };
+            Shape::new(
+                size,
+                Points::One(DVec3::ZERO),
+                0.0,
+                [Factor::ONE, Factor::ONE, scale],
+            )
+        }
+        (EntityType::Sniffer, Some(KindData::Digging(true))) => {
+            let size = EntitySize::new(
+                type_size.width,
+                SNIFFER_DIGGING_HEIGHT,
+                SNIFFER_DIGGING_EYE_HEIGHT,
+            );
+            Shape::new(
+                size,
+                Points::One(up(f(size.height))),
+                0.0,
+                [age, Factor::ONE, scale],
+            )
+        }
+        _ => return None,
+    })
 }
 
 fn adult_shape(size: EntitySize, ride: Ride, factors: [Factor; 3]) -> Shape {
@@ -1033,7 +1043,7 @@ const EDITS: &[(&[EntityType], Edit)] = &[
     (&[T::CaveSpider], Edit::Spider(0.218_75)),
 ];
 
-const RIDES: [Ride; EntityType::ALL.len()] = {
+static RIDES: [Ride; EntityType::ALL.len()] = {
     let mut table = [DEFAULT_RIDE; EntityType::ALL.len()];
     let mut edits = EDITS;
     while let Some(((kinds, edit), rest)) = edits.split_first() {
