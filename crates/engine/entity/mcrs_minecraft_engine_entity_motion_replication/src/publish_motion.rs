@@ -241,6 +241,9 @@ fn publish_mob_spawns(
         let Ok(((key, kinematics), _, _, mut published)) = entities.get_mut(entity) else {
             continue;
         };
+        if published.tile().is_some() {
+            continue;
+        }
         let state = kinematics.state();
         let tile = TileKey::at(state.position);
         published.set_if_neq(PublishedTile(Some(tile)));
