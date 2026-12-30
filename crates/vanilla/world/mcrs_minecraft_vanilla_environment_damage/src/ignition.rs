@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::system::Command;
@@ -66,7 +67,9 @@ impl Command for FireTouch {
         let Ok(mut burning) = world.get_entity_mut(entity) else {
             return;
         };
-        if fire.is_burning() || burning.contains::<FireTicks>() {
+        if let Some(mut ticks) = burning.get_mut::<FireTicks>() {
+            ticks.set_if_neq(fire);
+        } else if fire.is_burning() {
             burning.insert(fire);
         }
     }
