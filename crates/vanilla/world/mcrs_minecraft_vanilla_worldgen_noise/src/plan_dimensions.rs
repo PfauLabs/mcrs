@@ -147,7 +147,7 @@ pub(crate) fn spawn(_: &DimensionRecipe, dimension: &World) -> GeneratorSpawn {
     dimension
         .get_resource::<NoisePlan>()
         .map(|plan| &plan.worldgen.terrain.terrain.router)
-        .filter(|router| router.has_spawn_target)
+        .filter(|router| router.has_spawn_target())
         .map_or_else(GeneratorSpawn::default, |router| {
             GeneratorSpawn::around(ColumnPos::from(climate_position(router)))
         })

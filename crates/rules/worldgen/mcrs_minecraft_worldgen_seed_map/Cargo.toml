@@ -41,3 +41,9 @@ mcrs_minecraft_core.workspace = true
 
 [features]
 bevy = ["dep:bevy_ecs"]
+
+[dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_worldgen_fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

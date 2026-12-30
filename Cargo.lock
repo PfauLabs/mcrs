@@ -14734,6 +14734,7 @@ dependencies = [
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_numeric",
@@ -14750,10 +14751,13 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "rayon",
+ "serde",
+ "serde_json",
  "thiserror 2.0.18",
 ]
 

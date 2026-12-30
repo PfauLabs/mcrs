@@ -138,7 +138,7 @@ pub fn origin_needs_spawn(
     tables: &DimensionStructureTables,
     router: &NoiseRouter,
 ) -> Result<(), OriginNeedsSpawn> {
-    if !router.has_spawn_target {
+    if !router.has_spawn_target() {
         return Ok(());
     }
     let origin = tables

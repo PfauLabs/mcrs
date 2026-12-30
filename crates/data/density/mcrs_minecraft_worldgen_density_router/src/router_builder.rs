@@ -3,6 +3,7 @@ use crate::beta::BetaTerrainNoises;
 use crate::compile::{CompileError, Compiler};
 use crate::router::{NoiseRouter, RouterBlocks};
 use crate::router_key::RouterBuild;
+use crate::spawn_targets::{KeyRange, SpawnTargetRoots};
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
 use mcrs_minecraft_random::RandomSource;
@@ -10,7 +11,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
 use mcrs_minecraft_worldgen_density_function::{
-    Aquifers, DensityFunctionHolder, NoiseGeneratorSettings,
+    Aquifers, DensityFunctionHolder, NoiseGeneratorSettings, SpawnTargetPoint,
 };
 use std::collections::BTreeMap;
 
@@ -76,8 +77,16 @@ impl<'a> RouterBuilder<'a> {
             .as_ref()
             .map(|aquifers| self.compile_aquifer(aquifers))
             .transpose()?;
+        let spawn_targets = self.compile_spawn_targets(&settings.spawn_target)?;
         let program = self.compiler.into_program(self.roots)?;
-        let router = NoiseRouter::new(program, settings, self.seed, self.build, blocks);
+        let router = NoiseRouter::new(
+            program,
+            settings,
+            self.seed,
+            self.build,
+            blocks,
+            spawn_targets,
+        );
         let beta = settings
             .legacy_random_source
             .then(|| BetaTerrainNoises::new(self.seed));
@@ -86,6 +95,31 @@ impl<'a> RouterBuilder<'a> {
             aquifer,
             beta,
         })
+    }
+
+    fn compile_spawn_targets(
+        &mut self,
+        points: &[SpawnTargetPoint],
+    ) -> Result<SpawnTargetRoots, CompileError> {
+        let mut roots = SpawnTargetRoots::default();
+        let mut rows = BTreeMap::new();
+        for point in points {
+            let mut target = Vec::with_capacity(point.len());
+            for (id, range) in point {
+                let row = if let Some(&row) = rows.get(id) {
+                    row
+                } else {
+                    let holder = DensityFunctionHolder::Reference(id.clone());
+                    let row = roots.keys.len();
+                    roots.keys.push(self.add_root(&holder)?);
+                    rows.insert(id, row);
+                    row
+                };
+                target.push(KeyRange::new(row, range));
+            }
+            roots.targets.push(target.into());
+        }
+        Ok(roots)
     }
 
     fn compile_aquifer(&mut self, aquifers: &Aquifers) -> Result<AquiferConfig, CompileError> {
