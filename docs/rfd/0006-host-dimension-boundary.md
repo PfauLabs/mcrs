@@ -244,6 +244,10 @@ pub struct DimOutput<X: SharedSet> {
 }
 ```
 
+A dimension holds the packets of a tick in the resource `InboundPackets`, one `Vec`. One system
+drains it and raises `Received<R>` for each packet. A plugin observes `Received<R>` to get a
+packet.
+
 `ToDim` stays a closed enum of the engine. It carries the things that only the engine routes:
 a spawn, a despawn, a transfer, an order, a command and a ticket request. Data of a consumer
 goes through `X` and never through `ToDim`.

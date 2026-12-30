@@ -22,8 +22,8 @@ pub use dim_inbox_drain::DimInboxDrain;
 pub use game_profile::{GameProfile, OnlineMode, player_display_name};
 pub use hidden_by::{Hidden, HiddenBy, HiddenEntity, RowReasons, RowSight, Sees, Unlisted};
 pub use inbound::{
-    InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerLeft,
-    OutboundPlayerReleased,
+    InboundPackets, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
+    OutboundPlayerLeft, OutboundPlayerReleased,
 };
 pub use ops::{DefaultOpLevel, EditOps, OPS_FILE, OpList, OpListEntry, OpListError, WorldHost};
 pub use persisted_registry::{

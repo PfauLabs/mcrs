@@ -43,7 +43,7 @@ use mcrs_minecraft_engine_player_flow::PlayerSaveQueue;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_player_state::{Arrival, DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_shared::{
-    EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
+    EditOps, InboundPackets, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
     OutboundPlayerLeft, OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickState, TickTiming};
@@ -420,7 +420,7 @@ pub(crate) fn drain_dim_inbox(
     mut prepared: ResMut<Messages<JoinPrepared>>,
     mut spawns: ResMut<Messages<InboundPlayerSpawn>>,
     mut despawns: ResMut<Messages<InboundPlayerDespawn>>,
-    mut serverbound: ResMut<Messages<InboundPlayerPacket>>,
+    mut serverbound: ResMut<InboundPackets>,
     mut transfers: ResMut<Messages<PlayerTransfer>>,
     mut orders: ResMut<Messages<OrderedPlayer>>,
     mut handoffs: ResMut<Messages<CommandHandoff>>,
@@ -457,7 +457,7 @@ pub(crate) fn drain_dim_inbox(
             }
         }
     }
-    serverbound.write_batch(mem::take(&mut inbox.serverbound));
+    queue(&mut serverbound.0, mem::take(&mut inbox.serverbound));
 }
 
 pub(crate) fn inbox_holds_messages(inbox: Res<DimInbox>) -> bool {
