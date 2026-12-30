@@ -80,6 +80,10 @@ version above. Each rule states its kind, as `docs/spec/README.md` defines it.
   procedure. The game placed the templates with `place template`, a structure block, `place
   structure` and the generation of a new world. The last rows are chunks of woodland mansions that a
   new world generated from the vanilla templates.
+- `tools/vanilla-server/experiments/template-loot-draws/predicates.jsonl`: the seed that
+  `append_loot` gives to each `minecraft:suspicious_sand` of 12 processor lists with random
+  predicates, with the number of 32-bit draws before the seed. The game placed them with `place
+  structure` and with the generation of a new world. `predicates.py` beside it is the procedure.
 - `assets/mcrs/reports/registries.json`: the entries of `minecraft:block_entity_type`,
   `minecraft:entity_type` and `minecraft:trigger_type`.
 - The loot fixture `crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla/loot.bin` of the loot
@@ -595,17 +599,17 @@ Each draw changes the later draws of the same generator, and thus the seeds of t
 In the vanilla templates, each marker of the first three rows is above a `minecraft:chest` (section
 0.3). Only a data pack thus shows the difference between their types.
 
-**CTL-GEN-006** (`source_suggested_black_box_confirmed`, `draws.jsonl` of section 0.3, `design` for
-the bullets Kept entry and Other block, semantic, confidence high). The observers are a player and a
-data pack, through the contents of the block. The modifier `append_loot` of a processor and a marker
+**CTL-GEN-006** (`source_suggested_black_box_confirmed`, `draws.jsonl` of section 0.3,
+`black_box_confirmed` for the generator of a rule processor, `predicates.jsonl` of section 0.3,
+`design` for the bullets Kept entry and Other block, semantic, confidence high). The observers are a
+player and a data pack, through the contents of the block. The modifier `append_loot` of a processor and a marker
 of CTL-GEN-005 each give a table to a placed block. `append_loot` applies to a loot container and to
 a `minecraft:brushable_block`. The block gets the table before the server decodes its compound.
 
 - **Table:** the table replaces the field `LootTable` of the compound.
 - **Seed:** a new seed replaces the field `LootTableSeed`. For a loot container, it is the 64-bit
-  draw of CTL-GEN-002 or of CTL-GEN-005. For a `minecraft:brushable_block`, it is the first 64-bit
-  draw of a new 48-bit generator. That generator is set to the position seed of the block in the
-  world (`block-model-resolution.md`, BMR-PICK-001).
+  draw of CTL-GEN-002 or of CTL-GEN-005. For a `minecraft:brushable_block`, it is the next 64-bit
+  draw of the generator of the rule processor, after the draws of the predicates.
 - **Stacks:** the field `Items` or `item` of the compound is removed. The stacks are not in the
   world and not in the save.
 - **No compound:** the block gets a compound with only the table and the seed.
@@ -617,6 +621,39 @@ a `minecraft:brushable_block`. The block gets the table before the server decode
 
 Reason: the data pack asks for the table in place of the contents. The template still has the
 stacks, so the save loses no data.
+
+**Generator of a rule processor.** For each block, each processor `minecraft:rule` makes one new
+48-bit generator (BMR-PICK-003). Its seed is the position seed of the block in the world
+(`block-model-resolution.md`, BMR-PICK-001). A `minecraft:rule` that is the delegate of a
+`minecraft:capped` does the same. The predicates of all rules of that processor and the modifier use
+this one generator, in this order:
+
+1. The processor tests the rules in the order of the list.
+2. In a rule, it tests `input_predicate`, then `location_predicate`, then `position_predicate`. When
+   one of them fails, the rule fails, and the later predicates of that rule take no draw.
+3. The first rule that passes gives the block. Its `append_loot` then takes the 64-bit draw. The
+   processor tests no later rule.
+
+These predicates take one 32-bit draw for each test. The draw stays taken when the rule fails.
+
+- `minecraft:random_block_match` and `minecraft:random_blockstate_match` take it only when the block
+  matches. For a different block, they take no draw.
+- `minecraft:axis_aligned_linear_pos` takes it for each test.
+
+`minecraft:block_match` and `minecraft:always_true` take no draw. The draws of one processor do not
+change the generator of the next processor.
+
+Examples, for a block that gets `minecraft:suspicious_sand` with `append_loot`:
+
+| Rules of the processor | 32-bit draws before the seed |
+|------------------------|------------------------------|
+| the matching rule has `block_match` | 0 |
+| the matching rule has `random_block_match` | 1 |
+| a rule with `random_block_match` for the block fails, then `block_match` passes | 1 |
+| a rule with `random_block_match` for a different block fails, then `block_match` passes | 0 |
+| two rules with `random_block_match` for the block fail, then a third one passes | 3 |
+| a rule with a random `input_predicate` that passes and a random `location_predicate` that fails, then `block_match` passes | 2 |
+| a `random_block_match` fails in an earlier processor, then `block_match` passes in this one | 0 |
 
 ## 5. Intentional deviations, unresolved items
 
