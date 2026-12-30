@@ -2,9 +2,10 @@ use crate::MobAiState;
 use crate::ai_candidates::AiCandidates;
 use crate::ai_memory::AiMemory;
 use crate::ai_memory::AiStep;
-use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::ai_players::Players;
+use crate::ai_tags::AiFloatableFluid;
+use crate::ai_tags::AiPanicCauses;
 use crate::alert_mobs::TargetAlert;
 use crate::anger_mobs::UniversalAngerSpread;
 use crate::block_goal_world::BlockGoalWorld;
@@ -37,6 +38,7 @@ use mcrs_minecraft_engine_mob_navigation::MobBlocks;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_goals::TargetChange;
 use mcrs_minecraft_mob_ai::AiScratch;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
@@ -62,6 +64,7 @@ pub(crate) struct Thinker<A: Send + Sync + 'static> {
 pub(crate) struct Targeting<'w, 's> {
     candidates: AiCandidates<'w, 's>,
     difficulty: Res<'w, WorldDifficulty>,
+    floatable: Res<'w, AiFloatableFluid>,
     buffers: Local<'s, Parallel<(TargetOutbox, AiScratch)>>,
     requests: Local<'s, Vec<OrderedRequest>>,
     commands: Commands<'w, 's>,
@@ -72,6 +75,7 @@ pub(crate) struct Targeting<'w, 's> {
 struct ThinkPass<'a, A: 'static> {
     candidates: &'a AiCandidates<'a, 'a>,
     difficulty: Difficulty,
+    floatable: AiFloatableFluid,
     universal_anger: bool,
     tick: u64,
     seed: WorldSeed,
@@ -116,6 +120,7 @@ pub(crate) fn think_mobs<A>(
     let Targeting {
         candidates,
         difficulty,
+        floatable,
         buffers,
         requests,
         commands,
@@ -125,6 +130,7 @@ pub(crate) fn think_mobs<A>(
     let pass = ThinkPass {
         candidates,
         difficulty: difficulty.difficulty(),
+        floatable: **floatable,
         universal_anger: rules.is_on(GameRule::UniversalAnger),
         tick: now,
         seed: *seed,
@@ -168,7 +174,7 @@ where
             control,
             mut mob_ai,
         } = thinker;
-        let Some(sensed) = senses.sensed() else {
+        let Some(sensed) = senses.sensed(self.floatable) else {
             return;
         };
         let step = if self.blocks.takes_step(sensed.position, sensed.held) {
@@ -190,7 +196,8 @@ where
         let AiStep::Run { tick_count } = step else {
             return;
         };
-        if !is_full_evaluation(tick_count, sensed.key.phase_offset()) {
+        let full = is_full_evaluation(tick_count, sensed.key.phase_offset());
+        if !full && !goals.has_work_between_evaluations() {
             return;
         }
         let world = BlockGoalWorld {
@@ -211,9 +218,15 @@ where
         let goals = goals.into_inner();
         let navigation = navigation.into_inner();
         let key = sensed.key;
-        goals.begin_evaluation(turn.combat.attack_target);
-        mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
-        let change = goals.finish_evaluation(navigation, view.disabled, &mut intents);
+        let change = if full {
+            goals.begin_evaluation(turn.combat.attack_target);
+            mob_ai.0.evaluate(&turn, goals, &mut intents, scratch);
+            goals.finish_evaluation(navigation, view.disabled, &mut intents)
+        } else {
+            mob_ai.0.tick(&turn, goals, &mut intents);
+            goals.apply_intents(navigation, &mut intents);
+            TargetChange::default()
+        };
         if let Some(target) = change.release {
             outbox.push(key, plugin_release(entity, target));
         }
@@ -221,8 +234,14 @@ where
         if let Some(target) = change.take {
             outbox.push(key, plugin_take(entity, target));
         }
-        if let Some(look) = &intents.look {
-            control.into_inner().look(look);
+        if intents.look.is_some() || intents.jump {
+            let control = control.into_inner();
+            if let Some(look) = &intents.look {
+                control.look(look);
+            }
+            if intents.jump {
+                control.jump();
+            }
         }
         if let Some(panic) = intents.panic {
             memory.set_panic(panic);

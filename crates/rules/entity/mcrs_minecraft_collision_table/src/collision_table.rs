@@ -11,6 +11,8 @@ use mcrs_minecraft_collision_shape::BlockMotion;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::CollisionTableBuilder;
 use mcrs_minecraft_collision_shape::ContextShape;
+use mcrs_minecraft_collision_shape::FLUID_WALLS;
+use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource::TagKey;
@@ -20,7 +22,7 @@ use crate::inside_shape::inside_shape;
 use crate::named_block::NamedBlock;
 use crate::path_types::PathTypes;
 
-const TAG_FLAGS: [(TagKey<'static, Block>, BlockFlags); 14] = [
+const TAG_FLAGS: [(TagKey<'static, Block>, BlockFlags); 15] = [
     (block_tag_keys::AIR, BlockFlags::AIR),
     (block_tag_keys::CAULDRONS, BlockFlags::CAULDRON),
     (block_tag_keys::DOORS, BlockFlags::DOOR),
@@ -44,7 +46,13 @@ const TAG_FLAGS: [(TagKey<'static, Block>, BlockFlags); 14] = [
     (block_tag_keys::PRESSURE_PLATES, BlockFlags::INSIDE_ACTION),
     (block_tag_keys::BUTTONS, BlockFlags::INSIDE_ACTION),
     (block_tag_keys::FIRE, BlockFlags::INSIDE_ACTION),
+    (
+        block_tag_keys::BLOCKS_FLUID_FLOW,
+        BlockFlags::BLOCKS_FLUID_FLOW,
+    ),
 ];
+
+const SOURCE_AMOUNT: u8 = 8;
 
 const BED_BOUNCE: f32 = 0.75;
 
@@ -88,12 +96,7 @@ pub fn collision_table(definitions: &BlockDefinitions, tags: &Tags<Block>) -> Co
         if flags.contains(BlockFlags::FALL_DAMAGE_RESETTING) {
             flags |= BlockFlags::INSIDE_ACTION;
         }
-        if let Some(fluid) = state.fluid {
-            flags |= BlockFlags::FLUID | BlockFlags::COARSE_NEAR;
-            if fluid.fluid == Fluid::Water.id() {
-                flags |= BlockFlags::WATER;
-            }
-        }
+        flags |= fluid_flags(definitions, id, path);
         if state.flags.contains(BlockStateFlags::IS_SOLID_RENDER) {
             flags |= BlockFlags::SOLID_RENDER;
         }
@@ -136,13 +139,36 @@ pub fn collision_table(definitions: &BlockDefinitions, tags: &Tags<Block>) -> Co
             boxes: &boxes,
             context: context_shape(path, value_of),
             flags,
-            inside: named.inside,
+            inside: inside_effect(named.inside, path, value_of("drag")),
             inside_shape: inside_shape(path, value_of, &cauldron, &mut inside_boxes),
             motion,
             path: path_types.of(definitions, id, &boxes),
+            fluid_amount: state.fluid.map_or(0, |fluid| fluid.level),
         });
     }
     builder.build()
+}
+
+fn fluid_flags(definitions: &BlockDefinitions, id: BlockStateId, path: &str) -> BlockFlags {
+    let mut flags = BlockFlags::empty();
+    if let Some(fluid) = definitions.state(id).fluid {
+        flags |= BlockFlags::FLUID | BlockFlags::COARSE_NEAR;
+        if fluid.fluid == Fluid::Water.id() {
+            flags |= BlockFlags::WATER;
+        }
+        if !fluid.source && fluid.level == SOURCE_AMOUNT {
+            flags |= BlockFlags::FALLING_FLUID;
+        }
+    }
+    if !matches!(path, "ice" | "frosted_ice" | "brittle_ice") {
+        let full = definitions.full_faces(id);
+        for (side, wall) in FLUID_WALLS {
+            if full.contains(side) {
+                flags |= wall;
+            }
+        }
+    }
+    flags
 }
 
 fn boxes_of(definitions: &BlockDefinitions, id: BlockStateId) -> impl Iterator<Item = Aabb> {
@@ -150,6 +176,14 @@ fn boxes_of(definitions: &BlockDefinitions, id: BlockStateId) -> impl Iterator<I
         .shape(definitions.state(id).collision_shape)
         .iter()
         .map(|bounds| Aabb::new(bounds.min.as_dvec3(), bounds.max.as_dvec3()))
+}
+
+fn inside_effect(named: InsideEffect, path: &str, drag: Option<&PropertyValue>) -> InsideEffect {
+    match (path, drag) {
+        ("bubble_column", Some(PropertyValue::Bool(true))) => InsideEffect::BubblesDown,
+        ("bubble_column", _) => InsideEffect::BubblesUp,
+        _ => named,
+    }
 }
 
 fn context_shape<'a>(

@@ -693,8 +693,8 @@ the leg phase by one tick.
 ### CENTS-BODY-001: Body yaw of a mob
 
 - **Inputs:** a mob; its yaw, head yaw and body yaw after step 7 of CENTS-TICK-001; the movement
-  `(dx, dz)` of step 2 of CENTS-TICK-001; the head limit `L`. `L` is 75 degrees. A mob
-  document can give another `L`.
+  `(dx, dz)` of step 2 of CENTS-TICK-001; the head limit `L`. `L` is the
+  head yaw limit of the type (`mob-goals.md`, GOAL-CTL-011).
 - **Behavior:** "`a` stays within `m` of `t`" means: when `wrap(t − a)` is in `[−m, m]`, `a`
   does not change; otherwise `a` becomes the angle at the distance `m` from `t`, on the side of
   `a`. A turn tick is a tick in which item 1 or item 2 applies. The turn head yaw is the head
@@ -959,12 +959,15 @@ baby of each listed type except the ageable mobs, and CENTS-E13 shows the seat o
      has the box of the marker flag (CENTS-RIDE-009, "Special boxes").
   4. The other bits do not change the box.
   5. An armor stand is not a mob. Its entry 15 is not the mob flags of CENTS-DATA-002.
-- **Postconditions:** a small armor stand has the box `0.25f × 0.9875f` and the passenger point
-  `(0, 0.9875f, 0)`. Its vehicle point is `(0, 0, 0)`.
+- **Postconditions:** a small armor stand has the box `0.25f × 0.9875f`, the eye height `0.9875f` and
+  the passenger point `(0, 0.9875f, 0)`. Its vehicle point is `(0, 0, 0)`. The eye height is not the
+  product of the adult eye height and 0.5. SED-ARM-004 of `still-entity-data.md` states the scale of
+  the model.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire for items 1 and 5; semantic for
 items 2 to 4. Confidence: high. CENTS-E14 shows the value 1 for `Small:1b` and the value 16 for
 `Marker:1b`. CENTS-E13 shows the seats of a small, a marker, and a small marker armor stand.
+CENTS-E19 shows the box and the eye height of a small armor stand.
 
 ### CENTS-DATA-006: Size of an interaction
 
@@ -1808,8 +1811,8 @@ for the factors of the state.
   3. Each other type scales its adult box, its adult eye height and all its adult points by `g`. A
      `sulfur_cube` is an exception: the baby flag does not change its box and its eye height. Only
      its size (CENTS-RIDE-009, item 5) and `s` change them.
-  4. The age scale `g` is 0.5f, except: `turtle` 0.3f, `dolphin` 0.65f, `camel` and
-     `camel_husk` 0.6f, `goat` 0.55f, `happy_ghast` 0.2375f, `armadillo` 0.6f.
+  4. The age scale `g` is 0.5f, except: `turtle` 0.3f, `dolphin` 0.65f, `camel` 0.6f,
+     `goat` 0.55f, `happy_ghast` 0.2375f, `armadillo` 0.6f.
   5. In items 2 and 3, the width of the baby box is `f32(w · k)` and the height is `f32(h · k)`.
      `w` and `h` are the width and the height of the type (`entity_types.json`). `k` is the
      factor of the row or `g`. The factors of the state and the factor `s` of CENTS-RIDE-009,
@@ -1817,7 +1820,8 @@ for the factors of the state.
      row gives `type · k`. `e` is the eye height of the type (`entity_types.json`).
 - **Notation:** in the column "Box", `a × b` gives the width `a` and the height `b`. The text
   `type · k` is the box `f32(w · k) × f32(h · k)` of item 5, with `w` and `h` of the type of
-  the row.
+  the row. In the column "Eye height of the baby", `type · k` is `f32(e · k)`, with `e` of the
+  type of the row.
 
 Baby boxes:
 
@@ -1868,14 +1872,16 @@ The camels have their boxes and their eye heights in CENTS-RIDE-012.
 
 Thus the vehicle point of a baby `happy_ghast` is `(0, −0.5f · 0.2375f, 0)`, about
 `(0, −0.11875, 0)`. A baby horse has the width `f32(1.3964844f · 0.7f)`, and a baby `bee` has
-the width `f32(0.55f · 0.5f)`. The rule of the camels is in CENTS-RIDE-011, item 7.
+the width `f32(0.55f · 0.5f)`. The eye height of a baby sheep is more than the height of its box.
 
 - **Postconditions:** a baby with the scale `s` has the points of this rule, multiplied by `s`
   (CENTS-RIDE-009, item 5).
 
-Provenance: `source_suggested_black_box_confirmed` for the points of the babies of `pig`, `horse`,
-`donkey`, `zombie` and `camel` (CENTS-E12); `source_suggested` for the other rows, for each box
-and for item 5. Kind: semantic. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` for the box and the eye height of each row of the
+two tables, and for item 3 with `bee` and `sniffer` (CENTS-E19;
+`tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`). It is also
+`source_suggested_black_box_confirmed` for the points of the babies of `pig`, `horse`, `donkey`,
+`zombie` and `camel` (CENTS-E12). It is `source_suggested` for the points of the other rows. Kind: semantic. Confidence: high.
 
 ### CENTS-RIDE-011: Vehicles with their own seat rule
 
@@ -1971,8 +1977,8 @@ and for item 5. Kind: semantic. Confidence: high.
 Provenance: `source_suggested_black_box_confirmed` for the boat, the chest boat, the raft, the
 minecart with a `villager`, the camel that stands, sits, carries two passengers or is a baby, the
 slime and the spider (CENTS-E12); `source_suggested` for the transitions of a camel, the stand
-value of a horse and the term of the strider. Kind: semantic. Confidence: high for the confirmed
-rows; medium for the others.
+value of a horse and the term of the strider. Kind: semantic. Confidence: high
+for the confirmed rows; medium for the others.
 
 ### CENTS-RIDE-012: Entity box and eye height
 
@@ -2435,3 +2441,23 @@ Step 1 uses the vanilla server only. The other steps use a vanilla client with t
 3. Summon a shulker with `Peek:100b` and the tag `NoAI`. Aim above its closed shell.
    Expected: the shulker is the target.
 4. Make a polar bear stand. Aim above its closed height. Expected: the polar bear is the target.
+
+### CENTS-E19: Sizes, first spawn setup, climb and water drag of mobs, on a server
+
+This experiment uses the vanilla server and a bot, not the vanilla client. Its input is
+`tools/vanilla-server/experiments/mob-sizes-and-moves/`. The README of that directory gives the
+commands. The record is `record/mob_sizes_and_moves.json` of that directory.
+
+Steps:
+
+1. Summon each baby of CENTS-RIDE-010, a baby `bee`, a baby `sniffer` and a small armor stand at
+   `(0, 0, 0)`, with no AI and no gravity.
+2. Put a marker at the eyes of the entity, and read the position of the marker.
+3. Test with a box selector that the entity is 1E-6 inside its box edge and not 1E-6 outside, on `y`
+   and on `x`.
+4. Do the parts "First spawn setup", "Climb" and "Water" of the README.
+
+Result of steps 1 to 3: each box and each eye height is the value of CENTS-RIDE-010. In step 4, the
+part "First spawn setup" confirms TRK-SUM-011 of `entity-tracking.md`. The part "Climb" records the
+velocity of a mob at a wall and in a climbable block. The part "Water" records the velocity of a mob
+in still water.

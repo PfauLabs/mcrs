@@ -4,9 +4,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Has;
 use bevy_ecs::query::QueryData;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block::entity_in_water;
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
@@ -14,7 +11,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::attribute_value;
-use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -25,7 +21,6 @@ use mcrs_minecraft_motion_state::{BodyRotation, BodyState, OrientationState, Ste
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_pathfind::PathFlags;
 use mcrs_minecraft_pose::Dimensions;
-use mcrs_minecraft_volume::BlockVolume;
 
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -79,22 +74,12 @@ pub(crate) struct WalkerFacts<'a> {
 }
 
 impl SensesItem<'_, '_> {
-    pub(crate) fn facts(
-        &self,
-        definitions: Option<&BlockDefinitions>,
-        blocks: &DimensionView<'_>,
-    ) -> Result<WalkerFacts<'_>, MissingPart> {
+    pub(crate) fn facts(&self) -> Result<WalkerFacts<'_>, MissingPart> {
         let kinematics = part(self.kinematics.as_ref())?;
         let size = part(entity_dimensions(*part(self.kind)?, self.attributes))?;
         let state = kinematics.state();
         let path_flags = self.path_flags.copied().unwrap_or_default();
-        let floats = path_flags.contains(PathFlags::WATER_SURFACE)
-            && definitions.is_some_and(|definitions| {
-                let bounds = Aabb::of_entity(state.position, size.width, size.height);
-                entity_in_water(definitions, bounds.min, bounds.max, |at| {
-                    blocks.block(at).ok()
-                })
-            });
+        let floats = path_flags.contains(PathFlags::WATER_SURFACE) && state.fluid.in_water();
         Ok(WalkerFacts {
             key: *part(self.key)?,
             size,

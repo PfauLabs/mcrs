@@ -6,7 +6,8 @@ use mcrs_minecraft_engine_mob_attributes::{Attributes, attribute_value};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{
-    BodyState, FallDistance, MoveFlags, OnGround, Transform as PhysicsTransform, Velocity,
+    BodyState, FallDistance, FluidContact, MoveFlags, OnGround, Transform as PhysicsTransform,
+    Velocity,
 };
 use mcrs_minecraft_player_motion_state::{PlayerState, Teleport, teleported};
 use mcrs_minecraft_pose::{Dimensions, Pose};
@@ -62,6 +63,7 @@ impl LocalMotion {
                     support_missed,
                     fall_distance: _,
                     stuck,
+                    fluid: _,
                 },
             pose,
             jump_delay,
@@ -113,6 +115,7 @@ impl LocalMotion {
         velocity: Velocity,
         on_ground: OnGround,
         fall_distance: FallDistance,
+        fluid: FluidContact,
         sprint: Sprint,
     ) -> PlayerState {
         PlayerState {
@@ -130,6 +133,7 @@ impl LocalMotion {
                 support_missed: self.support_missed,
                 fall_distance: fall_distance.0,
                 stuck: self.stuck,
+                fluid,
             },
             pose: self.pose,
             jump_delay: self.jump_delay,
@@ -235,6 +239,7 @@ pub(crate) fn on_local_player_spawned(
             Velocity::default(),
             OnGround::default(),
             FallDistance::default(),
+            FluidContact::default(),
             LastSentInput::default(),
         ));
         if !event.spawn.kept().entity_data() {

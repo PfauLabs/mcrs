@@ -109,7 +109,7 @@ fn lore_lines<'a>(view: &'a StackWithTable<'_, ItemTable>) -> impl Iterator<Item
 }
 
 #[must_use]
-pub fn item_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
+fn item_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
     let view = StackWithTable::new(stack, items);
     if let Some(name) = view.value(CUSTOM_NAME).and_then(text_of) {
         return Some(name);

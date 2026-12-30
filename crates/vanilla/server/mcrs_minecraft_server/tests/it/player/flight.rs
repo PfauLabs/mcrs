@@ -71,7 +71,7 @@ fn a_creative_player_that_leaves_in_flight_joins_in_flight() {
             .expect("the leave writes the player file");
 
         let registry = server.app.world().resource::<PersistedRegistry>();
-        let file = PersistedSnapshot::from_dat(&dat, registry, Path::new("player.dat")).unwrap();
+        let file = PersistedSnapshot::from_dat(dat, registry, Path::new("player.dat")).unwrap();
         let arrival = Arrival {
             uuid: PLAYER,
             name: "player",

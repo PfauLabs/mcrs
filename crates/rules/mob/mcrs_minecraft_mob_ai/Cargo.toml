@@ -28,3 +28,6 @@ glam = { workspace = true, features = ["nostd-libm"] }
 
 [features]
 bevy = ["dep:bevy_ecs"]
+
+[dev-dependencies]
+mcrs_minecraft_motion_state.workspace = true

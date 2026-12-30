@@ -6,4 +6,6 @@ pub enum InsideEffect {
     SweetBerryBush,
     PowderSnow,
     Honey,
+    BubblesUp,
+    BubblesDown,
 }

@@ -6,6 +6,7 @@ use mcrs_voxel::BlockPos;
 pub struct Intents {
     pub path: Option<PathIntent>,
     pub look: Option<LookIntent>,
+    pub jump: bool,
     pub panic: Option<Panic>,
     pub target: Option<TargetIntent>,
     pub alert: Option<AlertIntent>,

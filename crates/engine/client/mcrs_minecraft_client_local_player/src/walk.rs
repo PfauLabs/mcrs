@@ -14,8 +14,8 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_value::{FallFlying, SleepingPosition, SpinAttacking};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{
-    FallDistance, MotionAttributes, OnGround, OrientationState, Transform as PhysicsTransform,
-    Velocity,
+    FallDistance, FluidContact, MotionAttributes, OnGround, OrientationState,
+    Transform as PhysicsTransform, Velocity,
 };
 use mcrs_minecraft_player_motion_state::{
     MoveRules, PlayerState, SneakingSpeed, SprintSpeed, WalkingSpeed,
@@ -51,6 +51,7 @@ pub(crate) fn walk(
             &mut Velocity,
             &mut OnGround,
             &mut FallDistance,
+            &mut FluidContact,
             &mut Sprint,
             Option<(&Attributes, &Abilities, &AbilitySpeeds)>,
             Option<&PlayerGameMode>,
@@ -70,6 +71,7 @@ pub(crate) fn walk(
         mut velocity,
         mut on_ground,
         mut fall_distance,
+        mut fluid,
         mut sprint,
         inputs,
         game_mode,
@@ -99,6 +101,7 @@ pub(crate) fn walk(
         *velocity,
         *on_ground,
         *fall_distance,
+        *fluid,
         *sprint,
     );
     if let Some((attributes, abilities, speeds)) = inputs {
@@ -133,6 +136,7 @@ pub(crate) fn walk(
     velocity.set_if_neq(Velocity(next.body.velocity));
     on_ground.set_if_neq(OnGround(next.body.flags.on_ground));
     fall_distance.set_if_neq(FallDistance(next.body.fall_distance));
+    fluid.set_if_neq(next.body.fluid);
     sprint.set_if_neq(Sprint {
         active: next.sprint0,
     });
@@ -290,6 +294,7 @@ mod tests {
             Velocity::default(),
             OnGround::default(),
             FallDistance::default(),
+            FluidContact::default(),
             *session.component::<Sprint>()?,
         );
         set_motion_inputs(

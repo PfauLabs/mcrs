@@ -62,6 +62,7 @@ impl Special {
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,
                 path,
+                fluid_amount: 0,
             })?;
             Some((path, id))
         })
