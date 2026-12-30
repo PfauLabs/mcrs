@@ -1,4 +1,5 @@
 use core::ops::ControlFlow;
+use glam::BVec3;
 use glam::DVec3;
 use glam::IVec3;
 use mcrs_voxel::BlockPos;
@@ -37,6 +38,7 @@ use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_pose::Dimensions;
 
 const WHOLE_PART: f64 = 0.999_990_000_000_252_6;
+const SEGMENT_STEPS: u32 = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EffectContext<'a> {
@@ -190,27 +192,72 @@ fn sweep_cells<W: CollisionWorld, B: EntityColliders>(
         from,
         delta: to.min - from.min,
     };
-    let [x0, y0, z0] = from.min.min(to.min).to_array().map(floor_block);
-    let [x1, y1, z1] = from.max.max(to.max).to_array().map(floor_block);
-    if !any_section(view.world, [x0, y0, z0], [x1, y1, z1], section) {
+    let limit = walk_limit(&from, sweep.delta);
+    let truncated = limit < 1.0;
+    let reached = if truncated {
+        from.translate(sweep.delta * limit)
+    } else {
+        to
+    };
+    let [low, high] = cell_span(from.min.min(reached.min), from.max.max(reached.max));
+    let [end_low, end_high] = cell_span(to.min, to.max);
+    if !any_section(view.world, low, high, &section)
+        && !(truncated && any_section(view.world, end_low, end_high, &section))
+    {
         return ControlFlow::Continue(());
     }
-    for z in z0..=z1 {
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let at = BlockPos::new(x, y, z);
-                let block = view.tables.collision.state(state_at(view.world, at));
-                if !wanted(&block) {
-                    continue;
-                }
-                let cell = Aabb::new(at.as_dvec3(), at.as_dvec3() + DVec3::ONE);
-                if let Some(part) = sweep_part(&sweep.from, sweep.delta, &cell) {
-                    visit(&sweep, block, at, part)?;
-                }
-            }
+    let walked = move |at: &[i32; 3]| {
+        let at = IVec3::from_array(*at);
+        at.cmpge(IVec3::from_array(low)).all() && at.cmple(IVec3::from_array(high)).all()
+    };
+    let rest = truncated
+        .then(|| cells_in(end_low, end_high).filter(move |at| !walked(at)))
+        .into_iter()
+        .flatten();
+    for [x, y, z] in cells_in(low, high).chain(rest) {
+        let at = BlockPos::new(x, y, z);
+        let block = view.tables.collision.state(state_at(view.world, at));
+        if !wanted(&block) {
+            continue;
+        }
+        let cell = Aabb::new(at.as_dvec3(), at.as_dvec3() + DVec3::ONE);
+        if let Some(part) = sweep_part(&sweep.from, sweep.delta, &cell)
+            && (part.start < limit || to.intersects(&cell))
+        {
+            visit(&sweep, block, at, part)?;
         }
     }
     ControlFlow::Continue(())
+}
+
+fn walk_limit(from: &Aabb, delta: DVec3) -> f64 {
+    let forward = delta.cmpgt(DVec3::ZERO);
+    let corner = DVec3::select(forward, from.max, from.min);
+    let ahead = DVec3::select(
+        forward,
+        corner.floor() + DVec3::ONE - corner,
+        corner - corner.floor(),
+    );
+    let step = delta.abs().recip();
+    let mut next = DVec3::select(delta.cmpeq(DVec3::ZERO), DVec3::INFINITY, ahead * step);
+    let mut limit = 0.0;
+    for _ in 0..SEGMENT_STEPS {
+        let axis = next.min_position();
+        limit = next.min_element();
+        let crossed = BVec3::new(axis == 0, axis == 1, axis == 2);
+        next += DVec3::select(crossed, step, DVec3::ZERO);
+    }
+    limit
+}
+
+fn cell_span(low: DVec3, high: DVec3) -> [[i32; 3]; 2] {
+    [low, high].map(|corner| corner.to_array().map(floor_block))
+}
+
+fn cells_in(low: [i32; 3], high: [i32; 3]) -> impl Iterator<Item = [i32; 3]> {
+    (low[2]..=high[2]).flat_map(move |z| {
+        (low[1]..=high[1]).flat_map(move |y| (low[0]..=high[0]).map(move |x| [x, y, z]))
+    })
 }
 
 fn fluid_touches<W: CollisionWorld, B: EntityColliders>(

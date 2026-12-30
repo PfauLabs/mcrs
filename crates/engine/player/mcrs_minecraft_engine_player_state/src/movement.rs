@@ -47,8 +47,6 @@ use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_trig::wrap_degrees;
 
-const LONGEST_SWEPT_SQUARED: f64 = 300.0;
-
 pub struct FallDistancePlugin;
 
 impl Plugin for FallDistancePlugin {
@@ -85,8 +83,6 @@ impl LastMove {
     }
 }
 
-const LONGEST_PATH: f64 = 10.0;
-
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct AcceptedPath {
     ends: Option<[DVec3; 2]>,
@@ -98,8 +94,7 @@ impl AcceptedPath {
             Some([start, end]) if end == from => start,
             _ => from,
         };
-        let sweeps = (to - start).length_squared() <= LONGEST_PATH * LONGEST_PATH;
-        self.ends = Some([if sweeps { start } else { to }, to]);
+        self.ends = Some([start, to]);
     }
 
     #[must_use]
@@ -384,7 +379,6 @@ impl MovingPlayers<'_, '_> {
             && let Some(tables) = self.tables.as_deref()
             && let Some(blocks) = self.world.get(dimension.0)
             && delta != DVec3::ZERO
-            && delta.length_squared() <= LONGEST_SWEPT_SQUARED
         {
             let world = BlockWorld {
                 blocks: &blocks,

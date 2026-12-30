@@ -166,23 +166,17 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 
 ### FLD-DET-005: The walk
 
-- **Inputs:** the moves of the entity in this tick; the position at the tick start; the current
-  position; the box of the entity.
+- **Inputs:** the position at the start of the segment; the current position; the box of the entity.
 - **Behavior:** the walk serves each contact block and each fluid.
-  1. Each move that changed the position is one segment. Its axis order is that of PHY-COL-002
-     (`entity-physics.md`).
-  2. A straight segment goes to the current position when the squared gap exceeds `1.0E-10`. With
-     no move, this segment starts at the position of the tick start.
-  3. Above 100 moves, the two oldest moves become one straight segment.
-  4. The cells of the start box have the count 0. Each new cell that the leading corner enters adds
-     1. The cells that the box then covers have that count. An end cell that the walk did not visit
-     has the last count plus 1.
-  5. A segment visits the counts 0 to 15. With an axis order, the axes share these 16 counts. Each
-     axis uses its highest visited count plus 1.
-  6. When the segment uses all 16 counts, the walk also visits the end box.
-  7. The counts run in order. ENV-FIR-010 (`environment-damage.md`) orders the cells of one count.
+  1. The segment is straight. A mob has its move of this tick. For a player, a fluid uses one
+     accepted move, and a contact block uses the accepted moves of this tick (FLD-DEV-002).
+  2. The cells of the start box have the count 0. Each cell boundary that the leading corner of the
+     box crosses adds 1 to the count.
+  3. The walk visits each cell that the box covers at the counts 0 to 15.
+  4. The walk also visits each cell of the end box.
 
-Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
+Provenance: `source_suggested`. Kind: client agreement, and deviation for the order (FLD-DEV-002).
+Confidence: medium.
 
 ### FLD-DET-004: Moment of the fluid test
 
@@ -576,3 +570,16 @@ These rules have no result yet:
 - **Bug reference:** none.
 - **Test:** a differential test compares the contact with a fluid only when the chunks near the
   entity are complete.
+
+### FLD-DEV-002: The walk uses one straight segment
+
+- **Rule:** FLD-DET-005.
+- **Reference:** each move is one segment with the axis order of PHY-COL-002. The effects run in
+  the order of the counts.
+- **mcrs:** one straight segment with no axis order. For the contact blocks of a player, the
+  accepted moves of one tick are one segment. The effects do not run in the order of the counts.
+- **Reason:** the engine does not keep each move and its axis order.
+- **Visible to the client:** yes, for a move that turns a corner. mcrs can find a contact that the
+  game does not find, and the reverse.
+- **Bug reference:** none.
+- **Test:** a differential test compares only entities with one move on one axis in the tick.
