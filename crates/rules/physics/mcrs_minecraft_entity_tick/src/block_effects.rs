@@ -81,7 +81,6 @@ pub fn apply<W: CollisionWorld, B: EntityColliders>(
     }
 }
 
-#[must_use]
 pub fn touch_blocks<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     key: EntityUuid,
