@@ -114,9 +114,8 @@ pub(crate) fn encode_stored_column(
         .block_entities
         .iter()
         .filter_map(|entry| {
-            let state = stored
-                .block_state(column, entry.position()?)
-                .unwrap_or(BlockStateId::AIR);
+            let pos = entry.position()?;
+            let state = stored.block_state(ColumnPos::from(pos), pos)?;
             packet_entry(entry, state, blocks, names)
         })
         .collect();
