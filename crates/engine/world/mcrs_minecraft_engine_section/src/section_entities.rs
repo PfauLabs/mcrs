@@ -40,7 +40,7 @@ impl SectionSearch<'_, '_> {
         };
         let span =
             |low: i32, high: i32| u64::try_from(i64::from(high) - i64::from(low) + 1).unwrap_or(0);
-        if span(low.x, high.x).saturating_mul(span(low.z, high.z)) <= index.len() as u64 {
+        if span(low.x, high.x).saturating_mul(span(low.z, high.z)) <= index.len().max(64) as u64 {
             for x in low.x..=high.x {
                 for z in low.z..=high.z {
                     if let Some(slot) = index.get(&ColumnPos::new(x, z)) {

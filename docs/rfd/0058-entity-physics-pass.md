@@ -721,9 +721,9 @@ components of this moment.
   above or below the world is in the edge section of its column.
 - Only a section that its column lists, that is a loaded section, holds entities.
 - The search visits the sections that the box touches after it grows by `LargestEntity`: half of
-  its width to each side and its height downward.
-- `LargestEntity` is the largest width and height, with the scale, of the entities of the dimension
-  world, players included. It only grows. One huge entity makes each search of the world wider, but never wrong.
+  its width to each side, its height downward and its depth upward.
+- `LargestEntity` is the largest width, height and depth, with the scale, of the entities of the
+  dimension world, players included. The depth is the part of a box below its position. It only grows. One huge entity makes each search of the world wider, but never wrong.
 - The search finds only the entities that a section holds. It does not find an entity in a column
   that is not loaded.
 - `mobs_near` and `of_types_near` give each entity of the sections that the grown box touches. The

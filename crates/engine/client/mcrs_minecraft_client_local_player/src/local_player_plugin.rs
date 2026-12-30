@@ -219,17 +219,17 @@ fn give_sprint_modifier(
     mut commands: Commands,
 ) {
     for (player, sprint) in &players {
-        let edit = if sprint.active {
-            InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
-        } else {
-            InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
-        };
-        commands.trigger(AttributeEdit::instance(
-            player,
-            Attribute::MovementSpeed,
-            edit,
-        ));
+        commands.trigger(sprint_modifier(player, *sprint));
     }
+}
+
+pub(crate) fn sprint_modifier(player: Entity, sprint: Sprint) -> AttributeEdit {
+    let edit = if sprint.active {
+        InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
+    } else {
+        InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
+    };
+    AttributeEdit::instance(player, Attribute::MovementSpeed, edit)
 }
 
 #[cfg(test)]

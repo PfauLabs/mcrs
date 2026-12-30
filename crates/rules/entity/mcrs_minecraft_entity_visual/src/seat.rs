@@ -57,6 +57,14 @@ pub struct KindTicks {
 }
 
 impl KindTicks {
+    pub const LARGEST: Self = Self {
+        stand: 0.0,
+        previous_stand: 0.0,
+        stand_ticks: POLAR_BEAR_STAND_TICKS,
+        previous_stand_ticks: POLAR_BEAR_STAND_TICKS,
+        peek: 1.0,
+    };
+
     pub fn advance(&mut self, kind_data: &KindData) {
         match *kind_data {
             KindData::HorseFlags(flags) => {

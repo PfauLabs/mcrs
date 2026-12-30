@@ -77,7 +77,7 @@ impl AimTargets<'_, '_> {
         } = self;
         let margin = DVec3::splat(DEFLECT_PICK_RADIUS);
         let end = eye + direction * reach.ray_length();
-        let (low, high) = largest.reaching(eye.min(end) - margin, eye.max(end) + margin);
+        let (low, high) = largest.positions_touching(eye.min(end) - margin, eye.max(end) + margin);
         let root = riding.root_ancestor(player);
         let tags = registries
             .as_ref()

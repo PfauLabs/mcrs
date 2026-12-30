@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_voxel::BlockPos;
 
-use crate::local_player::LastSentInput;
+use crate::local_player::{LastSentInput, Sprint};
 use mcrs_minecraft_client_session::{
     AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned, initial_entity_data,
 };
@@ -28,7 +28,6 @@ pub struct LocalMotion {
     pub shift0: bool,
     pub jump0: bool,
     pub forward0: f32,
-    pub sprint0: bool,
     pub flight0: bool,
     pub crouching: bool,
     pub swimming: bool,
@@ -71,7 +70,7 @@ impl LocalMotion {
             shift0,
             jump0,
             forward0,
-            sprint0,
+            sprint0: _,
             flight0,
             crouching,
             swimming,
@@ -93,7 +92,6 @@ impl LocalMotion {
             shift0,
             jump0,
             forward0,
-            sprint0,
             flight0,
             crouching,
             swimming,
@@ -115,6 +113,7 @@ impl LocalMotion {
         velocity: Velocity,
         on_ground: OnGround,
         fall_distance: FallDistance,
+        sprint: Sprint,
     ) -> PlayerState {
         PlayerState {
             body: BodyState {
@@ -139,7 +138,7 @@ impl LocalMotion {
             shift0: self.shift0,
             jump0: self.jump0,
             forward0: self.forward0,
-            sprint0: self.sprint0,
+            sprint0: sprint.active,
             flight0: self.flight0,
             crouching: self.crouching,
             swimming: self.swimming,

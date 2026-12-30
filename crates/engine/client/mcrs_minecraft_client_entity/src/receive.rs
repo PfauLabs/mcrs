@@ -26,7 +26,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{EntityScale, ShownHealth};
 use mcrs_minecraft_entity_visual::{
     ClientEntity, EntityFormQuery, Equipment, KindData, KindTicks, Living, Motion, OrbTurn,
-    PlayerPoseTicks, entity_size, is_simulated,
+    PlayerPoseTicks, entity_box, is_simulated,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -69,8 +69,13 @@ fn grow_to_form(
     mut largest: ResMut<LargestEntity>,
 ) {
     if let Ok((&kind, form)) = entities.get(insert.entity) {
-        let size = entity_size(kind, form.into(), &KindTicks::default());
-        largest.grow(size.width, size.height);
+        let bounds = entity_box(kind, form.into(), &KindTicks::LARGEST, DVec3::ZERO);
+        let reach = (-bounds.min).max(bounds.max);
+        largest.grow(
+            2.0 * reach.x.max(reach.z) as f32,
+            bounds.max.y as f32,
+            -bounds.min.y as f32,
+        );
     }
 }
 
@@ -388,10 +393,16 @@ fn on_damage_event(
         living.hurt();
         living.walk.hurt();
     }
-    let (Some(entity), Some(damage_type)) = (
+    let (Some(entity), Some(types), Ok(wire)) = (
         entity,
-        damage_type_of(registries.as_deref(), packet.damage_type.0),
+        registries
+            .as_ref()
+            .and_then(|registries| registries.entries::<DamageType>()),
+        u16::try_from(packet.damage_type.0),
     ) else {
+        return;
+    };
+    let Some(damage_type) = Id::checked(wire, types.len()) else {
         return;
     };
     let uuid_of = |shifted_id: i32| {
@@ -409,11 +420,6 @@ fn on_damage_event(
         },
         source_position: packet.source_position,
     });
-}
-
-fn damage_type_of(registries: Option<&CurrentRegistries>, wire: i32) -> Option<Id<DamageType>> {
-    let types = registries?.entries::<DamageType>()?;
-    Id::checked(u16::try_from(wire).ok()?, types.len())
 }
 
 fn on_hurt_animation(

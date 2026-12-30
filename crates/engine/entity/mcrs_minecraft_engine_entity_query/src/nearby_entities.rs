@@ -64,8 +64,11 @@ struct Reach {
 
 impl Reach {
     fn grown(area: Aabb, width: f32, height: f32) -> Self {
-        let (low, high) = LargestEntity { width, height }.reaching(area.min, area.max);
-        Self { low, high }
+        let half = f64::from(width) / 2.0;
+        Self {
+            low: area.min - DVec3::new(half, f64::from(height), half),
+            high: area.max + DVec3::new(half, 0.0, half),
+        }
     }
 
     fn holds(&self, position: DVec3) -> bool {
@@ -116,9 +119,8 @@ impl NearbyEntities<'_, '_> {
     }
 
     fn candidates(&self, area: Aabb, each: impl FnMut(Entity)) {
-        let reach = Reach::grown(area, self.largest.width, self.largest.height);
-        self.search
-            .entities_of_sections_in(reach.low, reach.high, each);
+        let (low, high) = self.largest.positions_touching(area.min, area.max);
+        self.search.entities_of_sections_in(low, high, each);
     }
 }
 

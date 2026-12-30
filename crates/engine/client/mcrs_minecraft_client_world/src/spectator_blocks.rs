@@ -149,7 +149,7 @@ fn sitting_cat_in_box_above(
 ) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    let (low, high) = largest.reaching(lid_box.min, lid_box.max);
+    let (low, high) = largest.positions_touching(lid_box.min, lid_box.max);
     let mut found = false;
     search.entities_of_sections_in(low, high, |entity| {
         found |= cats
