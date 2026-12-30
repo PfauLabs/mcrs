@@ -1353,6 +1353,8 @@ an entity that its own player controls.
 - **No difference:** the baby of a farm animal. A `summon` makes a spawn group of one animal
   (ANIM-SPAWN-002). Thus the first spawn setup never makes a summoned `pig`, `cow`, `sheep` or
   `chicken` a baby, in the reference and in mcrs.
+- **Test:** a differential test summons each mob of the table with an empty `<nbt>`. Thus the
+  reference applies no first spawn setup.
 
 | Types | Setup of the reference that `summon` does not apply |
 |-------|------------------------------------------------------|
@@ -1455,6 +1457,8 @@ deviation. Confidence: high.
 - **Visible to the client:** yes. When the product of the viewers and the players that are not hidden
   is more than 128 × 128, a new player can appear up to 10 ticks late. A client with a view distance
   of less than 8 sees subjects in columns that it does not have (U2).
+- **Test:** a differential test keeps each subject well inside the range of its type and the view
+  distance of the viewer. It does not compare a pairing near these limits.
 
 ### TRK-DEV-005: Only the mob types and the item
 
@@ -1495,6 +1499,8 @@ deviation. Confidence: high.
   from the server, for example a ghost block after a refused block break. Then the subject stays at
   the wrong place on that client until its state changes on the server or the pairing starts
   again. This case is the same for each type of TRK-TYPE-005, so no type keeps the reference rule.
+- **Test:** a differential test does not compare the packets of a subject at rest. It compares the
+  state of the subject on the client.
 
 ### TRK-DEV-007: The order of `update_attributes` for a player subject
 
@@ -1508,6 +1514,8 @@ deviation. Confidence: high.
   to the next update of the player.
 - **Visible to the client:** no. The two packets change independent state of the client, so the
   result on the client is the same.
+- **Test:** a differential test does not compare the order of `update_attributes` and `rotate_head`
+  of a player subject.
 
 ### TRK-DEV-008: Network ids of one dimension
 
