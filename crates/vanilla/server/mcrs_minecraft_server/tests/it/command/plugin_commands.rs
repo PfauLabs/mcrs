@@ -22,7 +22,6 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_motion_state::{OnGround, Transform};
@@ -958,15 +957,7 @@ fn a_player_who_changes_dimension_ends_what_waits() {
 
     let player = server.player(op);
     let transform = *server.world().get::<Transform>(player).unwrap();
-    server
-        .world()
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: NETHER.parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(server.world(), player, NETHER, transform);
     let packets = server.ticks(op, 6);
     let failed = red(translated("command.failed", &[]));
     assert_eq!(suggested(&packets), [Vec::<String>::new()]);

@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{Dying, Health, LifeReset, RespawnRequest, Revived};
 use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
-use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
+use mcrs_minecraft_engine_player_flow::RespawnDepartureRequest;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 
@@ -19,7 +19,7 @@ pub(crate) fn respawn_players(
     own: Option<Res<DimensionLabel>>,
     running: Option<Res<RunningDimensions>>,
     mut entries: MessageWriter<EnterLevel>,
-    mut changes: MessageWriter<ChangeDimensionRequest>,
+    mut changes: MessageWriter<RespawnDepartureRequest>,
     mut respawned: MessageWriter<PlayerRespawned>,
     mut commands: Commands,
 ) {
@@ -46,11 +46,10 @@ pub(crate) fn respawn_players(
         commands.trigger(LifeReset { player });
         commands.trigger(Revived { player });
         if own.as_deref().map(|own| own.0) != Some(request.dimension) {
-            changes.write(ChangeDimensionRequest {
+            changes.write(RespawnDepartureRequest {
                 player,
                 to: dimension.key.clone(),
                 transform: request.transform,
-                cause: DimensionChangeCause::Respawn,
             });
             continue;
         }

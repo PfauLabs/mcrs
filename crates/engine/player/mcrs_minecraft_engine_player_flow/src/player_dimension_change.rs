@@ -24,18 +24,10 @@ use mcrs_minecraft_engine_shared::{
 };
 
 #[derive(Message, Clone, Debug)]
-pub struct ChangeDimensionRequest {
+pub struct RespawnDepartureRequest {
     pub player: Entity,
     pub to: ResourceKeyBuf<DimensionKey>,
     pub transform: Transform,
-    pub cause: DimensionChangeCause,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum DimensionChangeCause {
-    #[default]
-    Travel,
-    Respawn,
 }
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
@@ -43,8 +35,8 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
         .get_resource_mut::<DepartureRequests>()
         .map(|mut requests| requests.take())
         .unwrap_or_default();
-    let requests: Vec<ChangeDimensionRequest> = world
-        .get_resource_mut::<Messages<ChangeDimensionRequest>>()
+    let requests: Vec<RespawnDepartureRequest> = world
+        .get_resource_mut::<Messages<RespawnDepartureRequest>>()
         .map(|mut written| written.drain().collect())
         .unwrap_or_default();
     if requests.is_empty() && ordered.is_empty() {
@@ -54,13 +46,11 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
         .into_iter()
         .filter_map(|request| {
             if own_dimension_key(world) == Some(&request.to) {
-                tracing::error!(to = %request.to, "a dimension change names its own dimension");
+                tracing::error!(to = %request.to, "a respawn in another dimension names its own dimension");
                 return None;
             }
             let mut arrival = Arrival::absolute(request.transform);
-            if request.cause == DimensionChangeCause::Respawn {
-                arrival.kept = KeptPlayerData::new();
-            }
+            arrival.kept = KeptPlayerData::new();
             Some(DepartureRequest {
                 player: request.player,
                 to: request.to,

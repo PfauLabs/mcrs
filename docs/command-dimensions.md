@@ -135,7 +135,7 @@ is a plain struct of the components that go with the player. A component that is
 in the old world and is despawned with the old entity.
 
 `EntityTeleportRequest` with another dimension writes a departure request. A command, a plugin
-and a later portal use it. A respawn writes `ChangeDimensionRequest`. At the end of tick T, the
+and a later portal use it. A respawn writes `RespawnDepartureRequest`. At the end of tick T, the
 old world takes the carried state of each player that a request names. Then it despawns the
 player and puts the departure in its output, after its packets. A game mode that changed in
 tick T reaches the viewers before the despawn.

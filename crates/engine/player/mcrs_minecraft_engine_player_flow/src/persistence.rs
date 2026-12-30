@@ -1369,22 +1369,31 @@ mod tests {
 
     #[test]
     fn a_departing_player_hands_the_running_write_of_its_file_to_the_destination() {
-        use crate::{ChangeDimensionRequest, DimensionChangeCause};
+        use bevy_ecs::system::Command;
+        use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
+        use mcrs_minecraft_engine_dimension::{Dimension, RunningDimension, RunningDimensions};
+        use mcrs_minecraft_engine_player_state::EntityTeleportRequest;
 
         let dir = temp_world_dir().unwrap();
         let mut app = persistence_test_app(&dir);
-        app.add_message::<ChangeDimensionRequest>();
         let world = app.world_mut();
-        let player = spawn_carriable_player(world);
-        world.write_message(ChangeDimensionRequest {
-            player,
-            to: ResourceKeyBuf::from_location(
-                mcrs_minecraft_resource::ResourceLocationBuf::new("minecraft", "the_nether")
-                    .unwrap(),
-            ),
-            transform: Transform::default(),
-            cause: DimensionChangeCause::Travel,
+        world.spawn((Dimension, OVERWORLD.to_buf()));
+        let mut running = RunningDimensions::default();
+        running.insert(RunningDimension {
+            label: Entity::PLACEHOLDER,
+            key: THE_NETHER.to_buf(),
+            dimension_type: mcrs_minecraft_resource_id::Id::checked(0, 1).unwrap(),
+            has_weather: false,
         });
+        world.insert_resource(running);
+        let player = spawn_carriable_player(world);
+        world.entity_mut(player).insert(OnGround(true));
+        EntityTeleportRequest {
+            dimension: Some(THE_NETHER.to_buf()),
+            ..EntityTeleportRequest::to(player, Transform::default())
+        }
+        .apply(world)
+        .unwrap();
         let write = hold_a_running_write(world);
 
         let mut departures = Vec::new();

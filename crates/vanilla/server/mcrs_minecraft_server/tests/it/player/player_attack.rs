@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_health::HitRecord;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -191,12 +190,7 @@ impl Arena {
         let player = self.server.player_in(from, self.alice).unwrap();
         let world = self.server.world_in(from);
         let transform = *world.get::<Transform>(player).unwrap();
-        world.write_message(ChangeDimensionRequest {
-            player,
-            to: key.parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+        host_app::travel(world, player, key, transform);
         let _ = self.server.ticks_all(3);
         self.alice_player = self.server.player_in(to, self.alice).unwrap();
     }

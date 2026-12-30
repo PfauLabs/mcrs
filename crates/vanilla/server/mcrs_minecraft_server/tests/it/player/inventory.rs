@@ -17,7 +17,6 @@ use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest, WorldSave};
 use mcrs_minecraft_engine_inventory_menu::{HolderMenus, MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, OutboundPlayerLeft, OutboundPlayerReleased, PersistedRegistry,
@@ -562,14 +561,7 @@ fn inv_cls_003_a_dimension_change_throws_the_cursor_that_finds_no_room() {
     let world = server.world();
     assert_eq!(cursor(world, player), [at(0, Item::Dirt, 64)]);
     let transform = *world.get::<Transform>(player).unwrap();
-    world
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: THE_END.0.parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(world, player, THE_END.0, transform);
     server.ticks_all(3);
 
     let arrived = server
@@ -641,14 +633,7 @@ fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
             AtClose::Inside => server.dim,
             AtClose::Arriving => {
                 let transform = *world.get::<Transform>(player).unwrap();
-                world
-                    .resource_mut::<Messages<ChangeDimensionRequest>>()
-                    .write(ChangeDimensionRequest {
-                        player,
-                        to: THE_END.0.parse().unwrap(),
-                        transform,
-                        cause: DimensionChangeCause::Travel,
-                    });
+                host_app::travel(world, player, THE_END.0, transform);
                 label_of(&server.app, THE_END.0)
             }
         };

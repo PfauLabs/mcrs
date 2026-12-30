@@ -168,8 +168,9 @@ What each crate is:
   The dependency list above is superseded too. `engine_entity` now depends on `bevy_ecs` and
   `entity_kind`. It holds `Player`, `Riding` and `Passengers`. The event `EntityTeleported`
   lives in `engine_player_state`, with `EntityTeleportRequest` and `EntityTeleportChange`.
-  The message `ChangeDimensionRequest` and `DimensionChangeCause` live in `engine_player_flow`,
-  the crate that drains the request. Only the respawn writes it.
+  The message for a move to another dimension is superseded: a travel uses
+  `EntityTeleportRequest`. The message `RespawnDepartureRequest` serves only the departure of a
+  respawn. It lives in `engine_player_flow`, the crate that drains it, and it has no cause.
 - **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
 - **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
   components, the list of dimensions, the seed, the game rules, the entity ids and births, and

@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{GameProfile, HiddenEntity, Unlisted, player_display_name};
 use mcrs_minecraft_engine_tab_list::{TabFooter, TabHeader, TabName, TabOrder, TabPing, TabPrefix};
@@ -243,14 +242,7 @@ impl Lobby {
         let player = self.server.player(anchor);
         let world = self.server.world();
         let transform = *world.get::<Transform>(player).unwrap();
-        world
-            .resource_mut::<Messages<ChangeDimensionRequest>>()
-            .write(ChangeDimensionRequest {
-                player,
-                to: "minecraft:the_end".parse().unwrap(),
-                transform,
-                cause: DimensionChangeCause::Travel,
-            });
+        host_app::travel(world, player, "minecraft:the_end", transform);
     }
 
     pub(super) fn disconnect(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {

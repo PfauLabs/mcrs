@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_health::{
 use mcrs_minecraft_engine_mob_effect::{
     EffectAction, EffectEdit, EffectEditReview, MobEffectPlugin,
 };
-use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_player_state::{
     FireTicks, PlayerFileState, PlayerFood, PortalCooldown, UnloadedClient, player_network_id,
 };
@@ -1360,15 +1359,7 @@ fn dimension_change() -> Vec<PacketPayload> {
     let session = server.session_of(anchor).unwrap();
     let player = server.player(anchor);
     let transform = *server.world().get::<Transform>(player).unwrap();
-    server
-        .world()
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: "minecraft:the_end".parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(server.world(), player, "minecraft:the_end", transform);
     sent_to(session, server.ticks_all(2))
 }
 

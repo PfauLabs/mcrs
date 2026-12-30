@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_flow::ChangeDimensionRequest;
+use mcrs_minecraft_engine_player_flow::RespawnDepartureRequest;
 use mcrs_minecraft_engine_player_flow::check_departure;
 use mcrs_minecraft_engine_player_state::DepartureRequests;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
@@ -49,7 +49,7 @@ type DepartingPlayer = (
 
 enum Departing {
     Leave(Entity),
-    Written(ChangeDimensionRequest),
+    Written(RespawnDepartureRequest),
     Ordered(Entity),
 }
 
@@ -100,7 +100,7 @@ pub(crate) fn close_at_leave(
 }
 
 pub(crate) fn close_at_dimension_change(
-    mut written: MessageReader<ChangeDimensionRequest>,
+    mut written: MessageReader<RespawnDepartureRequest>,
     ordered: Option<Res<DepartureRequests>>,
     mut commands: Commands,
 ) {

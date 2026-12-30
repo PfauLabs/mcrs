@@ -21,6 +21,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::schedule::Schedule;
+use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::app::{AppExtStates, StatesPlugin};
@@ -49,7 +50,7 @@ use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
 use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_player_state::TeleportSync;
+use mcrs_minecraft_engine_player_state::{EntityTeleportRequest, TeleportSync};
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -62,7 +63,7 @@ use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_motion_state::Rotation;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -811,6 +812,14 @@ pub fn health_view(world: &World, entity: Entity) -> Option<HealthView> {
 
 pub fn set_health(world: &mut World, entity: Entity, health: f32) {
     world.write_message(HealthRequest::set(entity, health));
+}
+
+pub fn travel(world: &mut World, player: Entity, dimension: &str, transform: Transform) {
+    let request = EntityTeleportRequest {
+        dimension: Some(dimension.parse().unwrap()),
+        ..EntityTeleportRequest::to(player, transform)
+    };
+    request.apply(world).expect("the teleport is accepted");
 }
 
 pub fn pending_teleport(world: &World, player: Entity) -> Option<(i32, DVec3)> {

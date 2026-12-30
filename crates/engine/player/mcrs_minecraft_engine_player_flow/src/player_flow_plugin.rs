@@ -1,4 +1,4 @@
-use crate::ChangeDimensionRequest;
+use crate::RespawnDepartureRequest;
 use crate::client_view_distance::{ViewDistanceInputChanged, derive_view_distances};
 use crate::consume_inbound_player_spawn::{InboundPlayerSpawnSet, consume_inbound_player_spawn};
 use crate::departure::PlayerTransfer;
@@ -39,7 +39,7 @@ impl Plugin for PlayerFlowPlugin {
         app.init_resource::<DefaultGameMode>();
         app.init_resource::<persistence::PlayerSaveQueue>();
         app.init_resource::<DimPlayerIndex>();
-        app.add_message::<ChangeDimensionRequest>();
+        app.add_message::<RespawnDepartureRequest>();
         app.add_message::<PlayerTransfer>();
         app.add_message::<EnterLevel>();
         app.add_message::<PlayerEnteredWorld>();

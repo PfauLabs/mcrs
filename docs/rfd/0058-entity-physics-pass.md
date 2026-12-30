@@ -161,7 +161,8 @@ request that refused a player.
 - The request sets the on-ground flag of a player (CMD-TP-024). For a player that changes
   dimension, the new dimension sets it.
 - One function places a player, for the request and for `apply_player_requests`.
-- A later portal uses this request. `ChangeDimensionRequest` serves the respawn only.
+- A later portal uses this request. This supersedes `ChangeDimensionRequest` and its cause.
+  `RespawnDepartureRequest` serves only a respawn in another dimension. It triggers neither event.
 
 ## Design
 
