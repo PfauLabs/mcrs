@@ -2,6 +2,8 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 
+use crate::visible_reach;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlayerRow {
     pub player: EntityId,
@@ -21,11 +23,6 @@ impl PlayerRow {
             self.position.y + f64::from(self.eye_height),
             self.position.z,
         )
-    }
-
-    #[must_use]
-    pub fn is_qualified(&self) -> bool {
-        self.state.is_qualified()
     }
 }
 
@@ -55,11 +52,22 @@ impl CandidateState {
 }
 
 pub trait PlayerRows {
-    fn players(&self) -> impl Iterator<Item = PlayerRow>;
+    fn player(&self, id: EntityId) -> Option<PlayerRow>;
+
+    fn visible_near(&self, position: DVec3, range: f64) -> impl Iterator<Item = PlayerRow>;
 }
 
 impl PlayerRows for [PlayerRow] {
-    fn players(&self) -> impl Iterator<Item = PlayerRow> {
-        self.iter().copied()
+    fn player(&self, id: EntityId) -> Option<PlayerRow> {
+        self.iter().find(|row| row.player == id).copied()
+    }
+
+    fn visible_near(&self, position: DVec3, range: f64) -> impl Iterator<Item = PlayerRow> {
+        self.iter()
+            .filter(move |row| {
+                let reach = visible_reach(range, row.visibility);
+                row.state.is_qualified() && row.position.distance_squared(position) <= reach * reach
+            })
+            .copied()
     }
 }

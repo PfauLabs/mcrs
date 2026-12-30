@@ -163,6 +163,15 @@ What each crate is:
   dependencies are `bevy_ecs`, `bevy_derive`, `bevy_math`, `core`, `dimension_key`, `resource`.
   Determination 24 of RFD 14 allows this small crate: 26 production crates hold it without
   the remainder.
+  **Superseded in part**: `Transform`, `Rotation`, `Velocity`, `FallDistance` and `BodyRotation`
+  live in `motion_state`, so that a rules crate reads them without the engine.
+  The dependency list above is superseded too. `engine_entity` now depends on `bevy_ecs` and
+  `entity_kind`. It holds `Player`, `Riding` and `Passengers`. The event `EntityTeleported`
+  lives in `engine_player_state`, with `EntityTeleportRequest` and `EntityTeleportChange`.
+  The message for a move to another dimension is superseded: a travel uses
+  `EntityTeleportRequest`. The message `RespawnDepartureRequest` is superseded too: the
+  departure of a respawn is an order in `DepartureRequests` of `engine_player_state`. The message
+  `EnterLevel` lives in the same crate, because a teleport takes over an entry that waits.
 - **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
 - **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
   components, the list of dimensions, the seed, the game rules, the entity ids and births, and
@@ -170,7 +179,7 @@ What each crate is:
 - **`engine_session`.** The session of a player, its chunk view and the area of interest.
 - **`engine_section`.** The storage of sections and columns, and the world views.
 - **`engine_block_update`.** The block set request, the voxel update and the block drops. It
-  has a dependency of its own: `item_stack`, for the message `ItemDropped`.
+  has a dependency of its own: `item_stack`, for the message `BlockDropsRolled`.
 - **`engine_column_lifecycle`.** The loading, the tickets, the simulation area, the light gate
   and the trace of a column.
 - **`engine_world`.** The assembly: the dimension plugin, bundle and builders, and the server
@@ -302,7 +311,8 @@ name.
 
 - **`engine_player_state`.** The facts of a player that a crate reads without the flow: the
   loaded client, the client facts, the input flags, the game mode, the teleport state, the body
-  and the player file state, each with the plugin that keeps it.
+  and the player file state, each with the plugin that keeps it. It also holds the teleport request
+  of a player and a mob, and the departure requests.
 - **`engine_player_swing`.** The swing of a player: the request, the cooldown and the plugin.
   Determination 24 of RFD 14 allows this small crate. It holds one abstraction of 223 lines
   without its tests, and five crates share it: `vanilla_swing`, `vanilla_inventory`, `vanilla_block_place`, the
@@ -518,7 +528,8 @@ below replaces it. Step 6 stopped before a change, for four causes.
   ECS lints.
 - The state crate held `regrids`, `tile_edits`, `expired`, `crowd_candidates` and
   `stirred_tiles`. The pass writes the queues of these files. Thus the edits of the body grid
-  and each queue of a worker thread became public items of a layer 5 crate.
+  and each queue of a worker thread became public items of a layer 5 crate. (Superseded by
+  RFD 58: `stirred_tiles` is gone.)
 - The pass writes the field of `GridSlot` and the field `stepped_at` of `StepOutcome`. The table
   of the public items did not list them.
 
@@ -537,8 +548,7 @@ is `#![no_std]` with `alloc`. Its dependencies are `bevy_ecs`, `glam`, `collisio
   `MotionEffects`. A set is a name that crates order against. It lives in the lowest crate that
   its users share. The pass plugin still configures the order of the sets.
 - `Movers` is the sorted list of the entities that moved in the tick. It has the reader
-  `entities` and the writer `replace`, as `StirredTiles` has. `replace` keeps the order
-  invariant. The queues of the worker threads are a crate-private resource of the pass. The
+  `entities` and the writer `replace`. `replace` keeps the order invariant. The queues of the worker threads are a crate-private resource of the pass. The
   system drains each queue in place, so a queue keeps its capacity.
 - `GridSlot` loses its remove hook, because the hook writes `Regrids`. The pass plugin adds an
   observer of the removal of `GridSlot` with the same effect. The observer lives in
@@ -550,7 +560,8 @@ is `#![no_std]` with `alloc`. Its dependencies are `bevy_ecs`, `glam`, `collisio
 `collect_movers`, `collect_step_effects`, `living_flags`, `regrids`, `tile_edits`, `expired`,
 `crowd_candidates` and `stirred_tiles`. It has 12 entries. `collect_movers.rs` is new. It holds
 the queues of the movers, the system that calls `Movers::replace`, and its run condition. Each
-item that was crate-private stays crate-private.
+item that was crate-private stays crate-private. (Superseded by RFD 58: `stirred_tiles` is gone,
+and `rest_wake` wakes the resting entities.)
 
 One pass of determination 9 of RFD 14 over the pass crate, with the count of determination 17,
 gives four files. The step places each of them, because the rule applies to each crate.
@@ -598,12 +609,16 @@ plugin and the systems, and has 15 entries.
 
 - The system `spawn_requested` stays in the remainder, because its plugin registers it. It moves
   from `item_spawn_request.rs` into the new file `spawn_requested.rs`, with `FixedKey`. The
-  order `launch_block_drops`, `spawn_requested`, `spawn_motions` does not change.
+  order `release_block_drops`, `spawn_requested`, `spawn_motions` does not change. Superseded: no
+  spawn has a request. The two files and the request of a mob are deleted, the entity index is in
+  `mcrs_minecraft_engine_entity`, and a caller spawns an entity with a bundle. See
+  [RFD 67](0067-plugin-owned-entities.md), "A spawn is a bundle".
 - Each item goes to the crate of its readers. Only the remainder reads `Owner` and `FixedKey`,
   so they stay in the remainder. The launch writes `Launching` and `LaunchSequence`, so they
   move with it.
 - `ItemEntityPlugin` keeps the `init_resource` of `LaunchSequence`, so the behaviour does not
-  change.
+  change. Superseded: `LaunchSequence` is deleted. An item gets its network id when it is dropped,
+  and the network id gives the order of the births.
 - The step 9 row changed from 13 and 7 to 15 and 6, because the first text moved a system away from
   the plugin that registers it.
 
@@ -880,7 +895,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 
 | Crate | Items | Upper crate |
 |---|---|---|
-| `engine_player_state` | `ListedGameMode` and `GameModePlugin` of `game_mode.rs`; `AcceptOutcome`, `landing`, `position_packet` and `teleport_to` of `teleport.rs`; `SavedTransform` with its two fields; `Ints` and `player_state_keys` of `player_state.rs`; the new items `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet` | `engine_player` in step 8; the swing, the flow and the remainder after step 10 |
+| `engine_player_state` | `ListedGameMode` and `GameModePlugin` of `game_mode.rs`; `AcceptOutcome`, `landing` and `teleport_to` of `teleport.rs`; `SavedTransform` with its two fields; `Ints` and `player_state_keys` of `player_state.rs`; the new items `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet` | `engine_player` in step 8; the swing, the flow and the remainder after step 10 |
 | `engine_player_swing` | `PendingPlayerSwings` with its methods `is_empty` and `drain` | `engine_player` |
 | `engine_player_flow` | `CrossedAt` and its field; `AnnounceJoin`; `queue_player_save` of `persistence.rs`; `SwingOrder` with `SwingOrder::new`, because a user orders a swing through the public message `PlayerOrder::Swing`; the new items `PlayerFlowPlugin` and the moved `InboundPlayerDespawnSet` | `engine_player` |
 | `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ColumnSnapshots` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |

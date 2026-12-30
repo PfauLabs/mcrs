@@ -24,7 +24,8 @@ architecture.
   four filtered messages, a dye colour and a glowing flag. The data is in the fields
   `front_text` and `back_text` of the block entity.
   A side text with no colour has the dye colour `black`. A side text with no glowing flag is not
-  glowing.
+  glowing. `block-entity-sync.md`, BES-KEY-005, states the load of a side text with an invalid
+  field.
 - **Message**: one text component of a side text.
 - **Line**: the text that the client draws for one message (SIGN-LINE-001).
 - **Text unit**: the unit of the text plane. It is one pixel of the font at the scale of the

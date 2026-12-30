@@ -1,5 +1,5 @@
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::names::tag_id_of;
@@ -63,7 +63,7 @@ impl DenseNames {
     }
 }
 
-impl NameLookup for DenseNames {
+impl NameIds for DenseNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         if name.namespace() != "minecraft" {
             return None;
@@ -74,13 +74,15 @@ impl NameLookup for DenseNames {
         u16::try_from(index).ok()
     }
 
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        tag_id_of(table, name)
+    }
+}
+
+impl IdNames for DenseNames {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         let path = Self::paths(table).get(usize::from(id))?;
         ResourceLocation::new("minecraft", path).ok()
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        tag_id_of(table, name)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {

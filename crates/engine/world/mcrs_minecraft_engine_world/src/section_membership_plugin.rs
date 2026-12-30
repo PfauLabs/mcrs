@@ -9,7 +9,6 @@ use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::{MotionId, MotionPass, Movers};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes, attribute_value};
 use mcrs_minecraft_engine_section::{
@@ -19,9 +18,10 @@ use mcrs_minecraft_engine_section::{
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-pub(crate) struct SectionMembershipPlugin;
+pub struct SectionMembershipPlugin;
 
 impl Plugin for SectionMembershipPlugin {
     fn build(&self, app: &mut App) {
@@ -31,12 +31,10 @@ impl Plugin for SectionMembershipPlugin {
         app.configure_sets(
             FixedUpdate,
             (
-                SectionMembershipSet::AfterClientInput
-                    .after(TickSet::ClientInput)
-                    .before(TickSet::Simulate),
+                SectionMembershipSet::AfterPlayerMoves.in_set(TickSet::ClientInput),
                 SectionMembershipSet::AfterPass
                     .in_set(TickSet::Simulate)
-                    .after(MotionPass),
+                    .after_ignore_deferred(MotionPass),
             ),
         );
         app.add_observer(follow_insert);
@@ -48,12 +46,13 @@ impl Plugin for SectionMembershipPlugin {
             (
                 follow_transforms
                     .run_if(any_with_component::<Transform>)
-                    .in_set(SectionMembershipSet::AfterClientInput),
+                    .in_set(SectionMembershipSet::AfterPlayerMoves),
                 follow_transforms
                     .run_if(any_with_component::<Transform>)
                     .in_set(SectionMembershipSet::AfterPass),
                 follow_sections
                     .run_if(on_message::<SectionStageChanged>)
+                    .in_set(SectionMembershipSet::AfterStages)
                     .in_set(TickSet::Project)
                     .after(ColumnLifecycleSet)
                     .before(ChunkSpawnSet),
@@ -214,7 +213,10 @@ mod tests {
         };
         let entity = app
             .world_mut()
-            .spawn((sized, Transform::from_xyz(1.0, 1.0, 1.0)))
+            .spawn((
+                sized,
+                Transform::from_translation(DVec3::new(1.0, 1.0, 1.0)),
+            ))
             .id();
         let before = held(&app);
         app.world_mut().entity_mut(entity).remove::<Transform>();

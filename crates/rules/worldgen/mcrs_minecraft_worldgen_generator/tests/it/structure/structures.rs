@@ -23,14 +23,12 @@ use mcrs_minecraft_worldgen_feature::template::Projection;
 
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 
-use mcrs_minecraft_worldgen_feature::template::{ResolvedState, TemplateBlock};
+use mcrs_minecraft_worldgen_feature::template::TemplateBlock;
 
 use mcrs_minecraft_structure_piece::piece::OceanTemperature;
 use mcrs_minecraft_worldgen_structure::MineshaftType;
 
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
-
-use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
@@ -335,7 +333,7 @@ fn try_freeze(
     structures: &[(&str, &str)],
     pools: &[(&str, &str)],
 ) -> Checked<Result<FrozenStructures, String>> {
-    try_freeze_with(sets, structures, pools, |_| None, &|_| None)
+    try_freeze_with(sets, structures, pools, |_| None)
 }
 
 fn try_freeze_with(
@@ -343,7 +341,6 @@ fn try_freeze_with(
     structures: &[(&str, &str)],
     pools: &[(&str, &str)],
     template: impl Fn(&ResourceLocationBuf) -> Option<Template>,
-    resolve: &dyn Fn(&PaletteState) -> Option<ResolvedState>,
 ) -> Checked<Result<FrozenStructures, String>> {
     let sets = parse::<StructureSet>(sets)?;
     let structures = parse::<Structure>(structures)?;
@@ -361,7 +358,7 @@ fn try_freeze_with(
         pools: &pools,
         placed: &placed,
         templates: &templates,
-        resolve: &resolve,
+        blocks: corpus(),
         registries: test_registries(),
         variants: &VariantInputs::default(),
     })
@@ -563,13 +560,12 @@ fn a_jigsaw_names_a_loaded_pool_or_an_alias_of_its_structure() -> Checked {
         "processors": "minecraft:empty", "projection": "rigid"}}]}"#;
     let pools = [("minecraft:empty", EMPTY_POOL), ("minecraft:p", pool)];
     let template = |_: &ResourceLocationBuf| Some(template_with_a_jigsaw_to("minecraft:gone"));
-    let resolve = |state: &PaletteState| resolve_palette_state(corpus(), state);
     let start = jigsaw("").replace(
         r#""start_pool": "minecraft:empty""#,
         r#""start_pool": "minecraft:p""#,
     );
     assert_eq!(
-        try_freeze_with(&[], &[("minecraft:s", &start)], &pools, template, &resolve)?
+        try_freeze_with(&[], &[("minecraft:s", &start)], &pools, template)?
             .err()
             .expect("the check fires"),
         "minecraft:s: the jigsaw at [0, 0, 0] in minecraft:t names the template pool minecraft:gone, which is neither loaded nor aliased"
@@ -578,15 +574,6 @@ fn a_jigsaw_names_a_loaded_pool_or_an_alias_of_its_structure() -> Checked {
         r#", "pool_aliases": [{"type": "minecraft:direct", "alias": "minecraft:gone", "target": "minecraft:empty"}]"#,
     )
     .replace(r#""start_pool": "minecraft:empty""#, r#""start_pool": "minecraft:p""#);
-    assert!(
-        try_freeze_with(
-            &[],
-            &[("minecraft:s", &aliased)],
-            &pools,
-            template,
-            &resolve
-        )?
-        .is_ok()
-    );
+    assert!(try_freeze_with(&[], &[("minecraft:s", &aliased)], &pools, template)?.is_ok());
     Ok(())
 }

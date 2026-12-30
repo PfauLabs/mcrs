@@ -17,6 +17,29 @@ use mcrs_minecraft_client_column::{
 };
 use mcrs_minecraft_volume::{BlockVolume, ColumnLayout, Unavailable};
 
+const MIN_KEPT_VIEW_DISTANCE: i32 = 2;
+const KEPT_MARGIN: u32 = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct KeptSquare {
+    center: ColumnPos,
+    radius: u32,
+}
+
+impl KeptSquare {
+    pub(crate) fn new(center: ColumnPos, view_distance: i32) -> Self {
+        let radius = view_distance
+            .max(MIN_KEPT_VIEW_DISTANCE)
+            .unsigned_abs()
+            .saturating_add(KEPT_MARGIN);
+        Self { center, radius }
+    }
+
+    fn contains(self, pos: ColumnPos) -> bool {
+        pos.x.abs_diff(self.center.x) <= self.radius && pos.z.abs_diff(self.center.z) <= self.radius
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LightCheck {
     pub(crate) pos: BlockPos,
@@ -38,11 +61,13 @@ pub struct ColumnStore {
     light_checks: Vec<LightCheck>,
     unlit_light: UnlitColumnLight,
     unlit_arrivals: HashSet<ColumnPos>,
+    kept: Option<KeptSquare>,
 }
 
 impl ColumnStore {
     pub fn enter(&mut self, dimension: impl Into<Dimension>) -> DimensionSwitch {
         let dimension = dimension.into();
+        self.kept = None;
         if self.dimension.as_ref() == Some(&dimension) {
             return DimensionSwitch::Kept;
         }
@@ -60,6 +85,7 @@ impl ColumnStore {
             self.changes.push(ColumnChange::Departed(pos, column));
         }
         self.dimension = None;
+        self.kept = None;
         self.light_checks.clear();
         self.unlit_arrivals.clear();
     }
@@ -71,7 +97,7 @@ impl ColumnStore {
     }
 
     pub(crate) fn holds_nothing(&self) -> bool {
-        self.columns.is_empty() && self.dimension.is_none()
+        self.columns.is_empty() && self.dimension.is_none() && self.kept.is_none()
     }
 
     pub fn set_unlit_light(&mut self, mode: UnlitColumnLight) {
@@ -122,6 +148,20 @@ impl ColumnStore {
         if let Some(old) = self.columns.remove(&pos) {
             self.changes.push(ColumnChange::Departed(pos, old));
         }
+    }
+
+    pub(crate) fn keeps(&self, pos: ColumnPos) -> bool {
+        self.kept.is_none_or(|square| square.contains(pos))
+    }
+
+    pub(crate) fn keep_within(&mut self, square: KeptSquare) {
+        self.kept = Some(square);
+        self.unlit_arrivals.retain(|&pos| square.contains(pos));
+        self.changes.extend(
+            self.columns
+                .extract_if(|&pos, _| !square.contains(pos))
+                .map(|(pos, column)| ColumnChange::Departed(pos, column)),
+        );
     }
 
     pub fn set_block(&mut self, at: BlockPos, state: BlockStateId) -> Option<BlockStateId> {
@@ -303,6 +343,7 @@ mod tests {
     use mcrs_minecraft_block_entity::SignUpdate;
     use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_chunk::{VoxelId, direct_bits, encode_container};
+    use mcrs_minecraft_item::DyeColor;
     use mcrs_minecraft_protocol::{Decode, VarInt};
     use mcrs_minecraft_protocol_clientbound::chunk::{
         ChunkData, ChunkDataBlockEntity, ChunkSection, ColumnBiomesData, LightData,
@@ -755,7 +796,7 @@ mod tests {
         let signs: Vec<_> = column.signs().collect();
         assert_eq!(signs.len(), 1);
         assert_eq!(signs[0].pos, at);
-        assert_eq!(signs[0].texts.front_text.color, "red");
+        assert_eq!(signs[0].texts.front_text.color, DyeColor::Red);
         store.insert(ColumnPos::from(at), column);
         assert!(store.has_sign(at));
 
@@ -765,7 +806,7 @@ mod tests {
         assert!(!store.set_sign(BlockPos::new(17, 200, -2), texts));
         let column = store.get(ColumnPos::from(at)).unwrap();
         let sign = column.signs().next().unwrap();
-        assert_eq!(sign.texts.front_text.color, "blue");
+        assert_eq!(sign.texts.front_text.color, DyeColor::Blue);
 
         assert!(store.remove_sign(at));
         assert!(!store.remove_sign(at));

@@ -9,6 +9,7 @@ use mcrs_minecraft_client_local_world::{
     CreateWorld, DeleteWorld, LocalWorldOrigin, OpenLocalWorld, PlayWorld, ReadWorldList,
     WorldList, WorldStoreError, WorldStoreFailed, WorldTypes,
 };
+use mcrs_minecraft_datapack::PackStorage;
 use mcrs_minecraft_lang::{EN_US, Language};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -77,9 +78,9 @@ fn server() -> LocalServerPlugin {
             .join("assets")
             .display()
             .to_string(),
-        data_pack: mcrs_minecraft_client_jar::vanilla_dir()
+        data_pack: mcrs_minecraft_client_jar::installed_vanilla()
             .expect("the vanilla data pack is installed")
-            .to_owned(),
+            .clone(),
         ops_file: None,
         username: "Player".to_owned(),
         open_to_lan: false,
@@ -297,12 +298,10 @@ fn drain<M: Message>(app: &mut App) -> Vec<M> {
 fn a_job_queued_behind_the_data_pack_load_waits_for_it_and_no_second_load_runs() {
     let saves = std::env::temp_dir().join(format!("mcrs-world-queue-{}", std::process::id()));
     std::fs::remove_dir_all(&saves).ok();
-    let pack = std::env::temp_dir().join(format!("mcrs-world-queue-pack-{}", std::process::id()));
-    std::fs::remove_dir_all(&pack).ok();
-    link_folder(
-        mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed"),
-        &pack,
-    );
+    let assets =
+        std::env::temp_dir().join(format!("mcrs-world-queue-assets-{}", std::process::id()));
+    std::fs::remove_dir_all(&assets).ok();
+    link_folder(Path::new(&server().asset_path), &assets);
     let store = |server: LocalServerPlugin| {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
@@ -324,7 +323,7 @@ fn a_job_queued_behind_the_data_pack_load_waits_for_it_and_no_second_load_runs()
     drop(first);
 
     let mut app = store(LocalServerPlugin {
-        data_pack: pack.clone(),
+        asset_path: assets.display().to_string(),
         ..server()
     });
     let listed = read_list(&mut app);
@@ -349,7 +348,7 @@ fn a_job_queued_behind_the_data_pack_load_waits_for_it_and_no_second_load_runs()
     update_until(&mut app, |app| {
         matches!(app.world().resource::<WorldTypes>(), WorldTypes::Ready(_))
     });
-    std::fs::remove_dir_all(&pack).unwrap();
+    std::fs::remove_dir_all(&assets).unwrap();
     update_until(&mut app, |app| {
         !app.world()
             .resource::<Messages<OpenLocalWorld>>()
@@ -387,7 +386,7 @@ fn a_load_queued_after_a_failed_one_shows_the_world_types_loading() {
         .add_plugins(WorldListPlugin {
             saves: saves.clone(),
             server: LocalServerPlugin {
-                data_pack: saves.join("no data pack"),
+                data_pack: PackStorage::Directory(saves.join("no data pack")),
                 ..server()
             },
         });

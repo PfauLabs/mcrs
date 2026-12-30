@@ -8,7 +8,6 @@ use crate::saved::Saved;
 use crate::text_writer::listed_tape;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -22,8 +21,9 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::WireRead;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
-pub fn write_wire<L: NameLookup>(
+pub fn write_wire<L: NameIds + IdNames>(
     table: &ShapeTable<'_>,
     component: ComponentType,
     value: &[u8],
@@ -65,7 +65,7 @@ impl<L> Clone for WireWriter<'_, L> {
 
 impl<L> Copy for WireWriter<'_, L> {}
 
-impl<'t, L: NameLookup> WireWriter<'t, L> {
+impl<'t, L: NameIds + IdNames> WireWriter<'t, L> {
     pub(crate) fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
         Self {
             table,
@@ -123,6 +123,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             | Shape::Double
             | Shape::String { .. }
             | Shape::Name
+            | Shape::TagName
             | Shape::Entry(_)
             | Shape::Word(_)
             | Shape::Text
@@ -150,7 +151,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             }
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
-            Shape::String { .. } | Shape::Name => self.string(input, output),
+            Shape::String { .. } | Shape::Name | Shape::TagName => self.string(input, output),
             Shape::Text => self.text(input, output),
             Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
             Shape::Nbt(_) => self.nbt(input, output),

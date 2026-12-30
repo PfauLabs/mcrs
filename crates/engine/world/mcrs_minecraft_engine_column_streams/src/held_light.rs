@@ -1,5 +1,5 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::Query;
+use bevy_ecs::prelude::{Component, Query};
 use mcrs_minecraft_chunk::{BlockLight, LightLayer, LightStorage, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle::SectionRelit;
 use mcrs_voxel::SectionPos;
@@ -63,7 +63,7 @@ impl HeldLight {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Component, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RelitSections {
     pub(crate) block: Vec<Entity>,
     pub(crate) sky: Vec<Entity>,
@@ -77,6 +77,11 @@ impl RelitSections {
         if relit.sky && !self.sky.contains(&relit.section) {
             self.sky.push(relit.section);
         }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.block.clear();
+        self.sky.clear();
     }
 
     pub(crate) fn take_unheld<'a>(

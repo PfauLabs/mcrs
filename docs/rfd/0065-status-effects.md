@@ -42,22 +42,33 @@ effect, because no packet carries one.
 
 A new engine crate, `mcrs_minecraft_engine_mob_effect`, runs in each dimension world:
 
-- The message `EffectEdit { target, action }` is the public plugin point. The action adds one
-  effect, removes one kind or clears all effects. A command, an item or a user plugin writes it.
-- `apply_effect_edits` reads the edits in the order of the writes, calls the kernel, and writes
-  `EffectChanged` for each outcome.
+- The command `EffectEdit { target, action }` is the public plugin point. The action adds one
+  effect, removes one kind or clears all effects. A server command, an item or a user plugin queues it
+  with `Commands::queue`.
+- When the edit applies, it first triggers the entity event `EffectEditReview` one time. An observer
+  can change `action` or set `cancelled`. The observers of one event have no order, so the edit reads
+  the result after all of them ran. Then it calls the kernel and writes `EffectChanged` for each
+  outcome. No edit waits for a later system, so an edit has no call point in the tick.
+- An observer of the review can queue a second edit. The first edit writes its `EffectChanged` before it
+  inserts or removes the component, because that insert or removal applies the queued commands. Thus the
+  client gets the changes in the order in which the edits applied.
 - `tick_effects` runs once in each entity tick for each entity with `ActiveEffects`.
 - `ActiveEffects` exists only while an entity has at least one effect. The tick then visits
   only the entities that have effects. An add inserts the component, and the last removal
   removes it.
 - `send_effect_packets` reads `EffectChanged` and sends EFX-NET-002 to EFX-NET-004 to the
-  owner of the entity.
+  owner of the entity. It sends an added or an updated effect only when the entity still has that
+  effect, so the client never shows an effect that a respawn removed in the same tick.
+- An `EffectEdit` that applies before a respawn belongs to the old life, and `LifeReset` removes its
+  effect. To give an effect at a respawn, queue the `EffectEdit` in an observer of `Revived`. This
+  event comes after `LifeReset`, so the effect stays, also when the respawn changes the dimension.
+  RFD 58 states the two events.
 - The persistence registry keeps `ActiveEffects` under the key `active_effects`. The same
   registration carries the effects through a dimension change. A system sends EFX-NET-007 on
   join, on respawn and on a dimension change.
 - `PlayerFileState` loses the field `active_effects`. The swing reads `ActiveEffects`.
 
-The command `effect` lives in `mcrs_minecraft_vanilla_command`. It writes `EffectEdit` through
+The command `effect` lives in `mcrs_minecraft_vanilla_command`. It queues `EffectEdit` through
 `EffectQueue`, as the command `gamemode` writes `SetGameMode`.
 
 ### The client
@@ -78,18 +89,17 @@ client-only state, in a separate component next to `ActiveEffects`. The fog read
 - Potions, beacons, milk and other sources of effects.
 - The client rendering of effects: HUD icons, particles and the screen overlays.
 
-Each of these adds a reader of `ActiveEffects` or a writer of `EffectEdit`. None changes the
+Each of these adds a reader of `ActiveEffects` or a source of `EffectEdit`. None changes the
 shape above.
-
-## Accepted differences
-
-- The command `effect` predicts its result from the state at the start of the tick. When two
-  effect commands run in one tick, the second command sees the state before the first edit
-  applies. The commands `attribute` and `gamemode` show the same difference. The edit goes
-  through a public message, so a plugin can replace or cancel it before it applies.
 
 ## Rejected options
 
+- **`EffectEdit` as a message that a system applies later.** The first version did this. An edit for
+  the old life could wait until after the respawn and reach the new life. An edit for the new life could
+  wait in a world that the player had left. A second apply pass after the respawn does not remove the
+  first defect, because a queue does not know which life an edit belongs to.
+- **`EffectEdit` as an event that an observer applies.** Observers have no order, so a plugin could not
+  cancel an edit.
 - **Keep the effects in `PlayerFileState`.** It mixes the save file with live state, and only
   players have it. A mob gets effects too.
 - **One component per effect kind.** Each add and each expiry moves the entity to another

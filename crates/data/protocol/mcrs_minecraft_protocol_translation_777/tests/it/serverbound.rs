@@ -79,7 +79,11 @@ fn claims_map_by_key_and_unsafe_values_never_match() {
     ]
     .concat();
     let cases = [
-        (claim(apple, 2, &[(consumable.0, 5)], &[]), never_match, 1),
+        (
+            claim(apple, 2, &[(consumable.0, 5)], &[]),
+            never_match.clone(),
+            1,
+        ),
         (
             claim(apple, 2, &[], &[consumable.0]),
             claim(native_apple, 2, &[], &[consumable.1]),
@@ -91,7 +95,35 @@ fn claims_map_by_key_and_unsafe_values_never_match() {
             0,
         ),
     ];
-    for (carried, expected_carried, resynced) in cases {
+    let unsafe_values = [
+        "equippable",
+        "use_remainder",
+        "charged_projectiles",
+        "bundle_contents",
+        "pot_decorations",
+        "container",
+        "sulfur_cube_content",
+        "lock",
+        "can_break",
+        "can_place_on",
+        "entity_data",
+        "block_entity_data",
+        "bees",
+    ]
+    .map(|key| {
+        let value = [(component(777, key), 4)];
+        (claim(apple, 2, &value, &[]), never_match.clone(), 1)
+    });
+    let safe_values = ["bucket_entity_data", "custom_data"].map(|key| {
+        (
+            claim(apple, 2, &[(component(777, key), 4)], &[]),
+            claim(native_apple, 2, &[(component(778, key), 4)], &[]),
+            0,
+        )
+    });
+    for (carried, expected_carried, resynced) in
+        cases.into_iter().chain(unsafe_values).chain(safe_values)
+    {
         let body = [click_head(), var_int(1), vec![0x00, 0x05, ABSENT], carried].concat();
         let expected = [
             click_head(),

@@ -2,7 +2,7 @@ use fixedbitset::FixedBitSet;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_location_predicate::LocationView;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
 use mcrs_minecraft_resource_id::Id;
@@ -92,7 +92,7 @@ impl<'de> Deserialize<'de> for DamageTagPredicate<Named> {
 }
 
 impl DamageSourcePredicate {
-    pub fn bake<L: NameLookup>(
+    pub fn bake<L: NameIds>(
         &self,
         registries: &Registries,
         definitions: &BlockDefinitions,

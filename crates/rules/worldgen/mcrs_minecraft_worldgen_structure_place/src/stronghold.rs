@@ -1,4 +1,4 @@
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_structure_piece::piece::SmallDoor;
@@ -709,7 +709,7 @@ fn portal_room<W: WorldGenVolume, R: Random>(b: &StrongholdBlocks, c: &mut Piece
     let pos = c.world_pos(5, 3, 6);
     if c.clip.is_inside(pos) {
         c.site.set(pos, b.spawner);
-        c.site.add_block_entity(GeneratedBlockEntity::mob_spawner(
+        c.site.add_block_entity(TypedBlockEntity::mob_spawner(
             pos,
             mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Silverfish
                 .as_static_str(),

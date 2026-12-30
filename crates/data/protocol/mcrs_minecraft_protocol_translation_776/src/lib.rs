@@ -2,7 +2,6 @@
 
 extern crate alloc;
 
-mod block_entity;
 mod body;
 mod chunk;
 mod clientbound;

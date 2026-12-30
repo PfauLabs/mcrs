@@ -5,13 +5,14 @@ use bevy_ecs::prelude::{Changed, Or, Query, With};
 use bevy_ecs::query::QueryItem;
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_player_state::ClientInfo;
+use mcrs_minecraft_engine_player_state::ClientViewDistance;
 use mcrs_minecraft_engine_session::PlayerViewDistance;
 
-pub(crate) type ViewDistanceInputChanged = Or<(Changed<ClientInfo>, Changed<MaxViewDistance>)>;
+pub(crate) type ViewDistanceInputChanged =
+    Or<(Changed<ClientViewDistance>, Changed<MaxViewDistance>)>;
 
 type ViewingPlayer = (
-    &'static ClientInfo,
+    &'static ClientViewDistance,
     &'static InDimension,
     Option<&'static MaxViewDistance>,
     &'static mut PlayerViewDistance,
@@ -23,9 +24,9 @@ pub(crate) fn derive_view_distances(
     dimensions: Query<Option<&MaxViewDistance>, With<Dimension>>,
     mut players: Query<ViewingPlayer>,
 ) {
-    let derive = |(info, dimension, own, mut view): QueryItem<'_, '_, ViewingPlayer>| {
+    let derive = |(requested, dimension, own, mut view): QueryItem<'_, '_, ViewingPlayer>| {
         let limit = dimensions.get(dimension.0).ok().flatten();
-        view.set_if_neq(view_distance(Some(info), own, limit));
+        view.set_if_neq(view_distance(Some(requested), own, limit));
     };
     for entity in changed.iter().chain(unlimited.read()) {
         if dimensions.contains(entity) {
@@ -40,11 +41,11 @@ pub(crate) fn derive_view_distances(
 }
 
 pub(crate) fn view_distance(
-    info: Option<&ClientInfo>,
+    requested: Option<&ClientViewDistance>,
     player: Option<&MaxViewDistance>,
     dimension: Option<&MaxViewDistance>,
 ) -> PlayerViewDistance {
-    let requested = info.map_or(MaxViewDistance::MIN.columns(), |info| info.view_distance);
+    let requested = requested.map_or(MaxViewDistance::MIN.columns(), |requested| requested.0);
     let limit = player.or(dimension).copied().unwrap_or_default();
     PlayerViewDistance::new(requested, limit)
 }
@@ -52,8 +53,6 @@ pub(crate) fn view_distance(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_core::MainArm;
-    use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts};
 
     #[test]
     fn menu_dev_008_the_limit_of_the_player_replaces_the_limit_of_the_dimension() {
@@ -69,15 +68,14 @@ mod tests {
             (1, None, limit(2), 2),
         ];
         for (requested, player, dimension, expected) in cases {
-            let info = ClientInfo {
-                locale: String::new(),
-                view_distance: requested,
-                chat_mode: ChatMode::default(),
-                displayed_skin_parts: DisplayedSkinParts::new(),
-                main_arm: MainArm::default(),
-            };
+            let requested_distance = ClientViewDistance(requested);
             assert_eq!(
-                view_distance(Some(&info), player.as_ref(), dimension.as_ref()).distance(),
+                view_distance(
+                    Some(&requested_distance),
+                    player.as_ref(),
+                    dimension.as_ref()
+                )
+                .distance(),
                 expected,
                 "request {requested}, player {player:?}, dimension {dimension:?}"
             );

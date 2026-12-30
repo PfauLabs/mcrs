@@ -11,7 +11,7 @@ use mcrs_minecraft_text::{RawText, Text};
 
 use crate::tab_nodes::{ListId, Views};
 use crate::tab_texts::{Frame, HeldLook, TabTexts, encoded};
-use mcrs_minecraft_item_shape::{NameLookup, NoNames};
+use mcrs_minecraft_item_shape::{IdNames, NameIds, NoNames};
 
 #[derive(Debug)]
 pub struct NewTabPlayer {
@@ -64,7 +64,7 @@ impl TabPlayer {
     pub(crate) fn new(
         joiner: NewTabPlayer,
         texts: &mut TabTexts,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) -> Option<Self> {
         let NewTabPlayer {
             uuid,
@@ -107,7 +107,7 @@ impl TabPlayer {
         &self,
         child: Option<&HeldLook>,
         texts: &mut TabTexts,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) -> PlayerRow {
         let ping = child.and_then(HeldLook::ping).or_else(|| self.look.ping());
         let skin = child.and_then(HeldLook::skin).or_else(|| self.look.skin());

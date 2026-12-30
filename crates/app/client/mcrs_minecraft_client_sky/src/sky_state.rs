@@ -261,13 +261,7 @@ mod tests {
     const NOON: i64 = 6000;
 
     fn timeline(name: &str) -> Timeline {
-        let bytes = std::fs::read(
-            mcrs_minecraft_client_jar::vanilla_dir()
-                .expect("the vanilla data pack is installed")
-                .join("timeline")
-                .join(name),
-        )
-        .unwrap();
+        let bytes = mcrs_minecraft_client_jar::vanilla_file(&format!("timeline/{name}")).unwrap();
         test_resolved(serde_json::from_slice::<Timeline<Named>>(&bytes).unwrap())
     }
 
@@ -278,11 +272,11 @@ mod tests {
 
     fn tagged_timelines(tag: &str) -> Vec<Timeline> {
         fn collect(tag: &str, out: &mut Vec<String>) {
-            let path = mcrs_minecraft_client_jar::vanilla_dir()
-                .expect("the vanilla data pack is installed")
-                .join("tags/timeline")
-                .join(format!("{}.json", tag.trim_start_matches("minecraft:")));
-            let file: TimelineTag = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+            let path = tag.trim_start_matches("minecraft:");
+            let bytes =
+                mcrs_minecraft_client_jar::vanilla_file(&format!("tags/timeline/{path}.json"))
+                    .unwrap();
+            let file: TimelineTag = serde_json::from_slice(&bytes).unwrap();
             for entry in &file.values {
                 match entry.strip_prefix('#') {
                     Some(nested) => collect(nested, out),

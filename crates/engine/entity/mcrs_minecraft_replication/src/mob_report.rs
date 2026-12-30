@@ -46,6 +46,4 @@ pub struct MobState {
     pub horizontal_collision: bool,
     pub vertical_collision: bool,
     pub bounced: bool,
-    pub health: f32,
-    pub dying: bool,
 }

@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_chat::{Chat, TitleTextChanged, Titles};
+use mcrs_minecraft_client_chat::{ChatOptions, TitleTextChanged, Titles};
 use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_gui_primitives::draw_scaled_text;
@@ -52,8 +52,8 @@ struct TitleLook {
     backdrop: Option<f32>,
 }
 
-fn backdrop_opacity(chat: Option<&Chat>) -> Option<f32> {
-    let options = &chat?.options;
+fn backdrop_opacity(options: Option<&ChatOptions>) -> Option<f32> {
+    let options = options?;
     match options.text_background {
         TextBackground::Chat => None,
         TextBackground::Everywhere => Some(options.text_background_opacity),
@@ -64,10 +64,9 @@ fn partial_tick(fixed: Option<&Time<Fixed>>) -> f32 {
     fixed.map_or(1.0, Time::<Fixed>::overstep_fraction)
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn title_drawing_moves(
     titles: Option<Res<Titles>>,
-    chat: Option<Res<Chat>>,
+    options: Option<Res<ChatOptions>>,
     fixed: Option<Res<Time<Fixed>>>,
     mut drawn: Local<Option<TitleLook>>,
 ) -> bool {
@@ -76,13 +75,13 @@ fn title_drawing_moves(
         .and_then(|titles| titles.0.shown(partial_tick(fixed.as_deref())))
         .map(|shown| TitleLook {
             opacity: shown.opacity,
-            backdrop: backdrop_opacity(chat.as_deref()),
+            backdrop: backdrop_opacity(options.as_deref()),
         });
     core::mem::replace(&mut *drawn, next) != next
 }
 
 fn draw_titles(
-    (titles, chat): (Option<Res<Titles>>, Option<Res<Chat>>),
+    (titles, options): (Option<Res<Titles>>, Option<Res<ChatOptions>>),
     fixed: Option<Res<Time<Fixed>>>,
     (hud, hides_hud): (Option<Res<HudVisibility>>, Query<(), With<HidesHud>>),
     (font, language, size): (Option<Res<Font>>, Option<Res<ClientLanguage>>, Res<GuiSize>),
@@ -100,7 +99,7 @@ fn draw_titles(
     };
     let look = TitleLook {
         opacity: shown.opacity,
-        backdrop: backdrop_opacity(chat.as_deref()),
+        backdrop: backdrop_opacity(options.as_deref()),
     };
     let lines = [
         (TitleLine::Title, Some(shown.title)),

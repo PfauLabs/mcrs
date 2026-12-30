@@ -215,13 +215,6 @@ fn prepare(
     );
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the system writes a cached bind group only after it finds the entry missing or stale, so each write is a change"
-    )
-)]
 fn prepare_bind_groups(
     pass: Option<ResMut<NameTagPass>>,
     tags: Option<Res<NameTags>>,

@@ -42,7 +42,12 @@ fn item(id: &str) -> NbtTag {
 fn components(keys: &[&str]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for key in keys {
-        compound.put(key, NbtTag::Compound(NbtCompound::new()));
+        let value = if *key == "minecraft:rarity" {
+            NbtTag::from("rare")
+        } else {
+            NbtTag::Compound(NbtCompound::new())
+        };
+        compound.put(key, value);
     }
     NbtTag::Compound(compound)
 }
@@ -62,6 +67,28 @@ fn boat(id: &str, keys: &[&str]) -> NbtTag {
     hovered(
         "show_item",
         &[("id", NbtTag::from(id)), ("components", components(keys))],
+    )
+}
+
+fn teleporting(flag: Option<i8>) -> NbtTag {
+    let mut effect = NbtCompound::new();
+    effect.put_string("type", "minecraft:teleport_randomly".to_string());
+    if let Some(flag) = flag {
+        effect.put("directional_particles", NbtTag::Byte(flag));
+    }
+    let mut consumable = NbtCompound::new();
+    consumable.put(
+        "on_consume_effects",
+        NbtTag::List(vec![NbtTag::Compound(effect)]),
+    );
+    let mut components = NbtCompound::new();
+    components.put("minecraft:consumable", NbtTag::Compound(consumable));
+    hovered(
+        "show_item",
+        &[
+            ("id", NbtTag::from("minecraft:apple")),
+            ("components", NbtTag::Compound(components)),
+        ],
     )
 }
 
@@ -88,6 +115,24 @@ fn dialog(id: &str) -> NbtTag {
     NbtTag::Compound(dialog)
 }
 
+fn with_body(body: Vec<NbtTag>) -> NbtTag {
+    let mut tag = dialog("minecraft:stone");
+    if let NbtTag::Compound(dialog) = &mut tag {
+        dialog.put("body", NbtTag::List(body));
+    }
+    tag
+}
+
+fn uncountable_item() -> NbtTag {
+    let mut stack = NbtCompound::new();
+    stack.put_string("id", "minecraft:stone".to_string());
+    stack.put_string("count", "many".to_string());
+    let mut element = NbtCompound::new();
+    element.put_string("type", "minecraft:item".to_string());
+    element.put("item", NbtTag::Compound(stack));
+    NbtTag::Compound(element)
+}
+
 fn clicked(id: &str) -> NbtTag {
     let mut click = NbtCompound::new();
     click.put_string("action", "show_dialog".to_string());
@@ -105,7 +150,14 @@ fn play(source: i32, target: i32) -> (Phase, i32, i32) {
 
 type HoverRow = ((Phase, i32, i32), Vec<u8>, Vec<u8>, u64);
 
-fn dialog_rows() -> [HoverRow; 6] {
+fn effect_rows(system: (Phase, i32, i32)) -> [HoverRow; 2] {
+    [(Some(1), 0), (Some(0), 1)].map(|(flag, dropped)| {
+        let sent = chat(&teleporting(flag));
+        (system, sent, chat(&teleporting(None)), dropped)
+    })
+}
+
+fn dialog_rows() -> [HoverRow; 7] {
     let system = play(
         clientbound_v777::play_clientbound::SYSTEM_CHAT,
         clientbound_v776::play_clientbound::SYSTEM_CHAT,
@@ -161,6 +213,12 @@ fn dialog_rows() -> [HoverRow; 6] {
             nbt(&dialog("minecraft:red_cushion")),
             nbt(&dialog("minecraft:red_carpet")),
             0,
+        ),
+        (
+            configured,
+            nbt(&with_body(vec![uncountable_item()])),
+            nbt(&with_body(Vec::new())),
+            1,
         ),
         (
             disconnect,
@@ -230,6 +288,12 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
         ),
         (
             system,
+            chat(&entity("cushion", NbtTag::from("c"))),
+            chat(&entity("minecraft:interaction", NbtTag::from("c"))),
+            0,
+        ),
+        (
+            system,
             chat(&boat(
                 "minecraft:poplar_boat",
                 &[
@@ -269,8 +333,11 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             1,
         ),
     ];
-    for ((phase, source, target), body, expected, dropped) in table.into_iter().chain(dialog_rows())
-    {
+    let rows = table
+        .into_iter()
+        .chain(effect_rows(system))
+        .chain(dialog_rows());
+    for ((phase, source, target), body, expected, dropped) in rows {
         let (records, counted) = run_in(phase, source, &body);
         assert_eq!(records, vec![(target, expected)], "{source}");
         assert_eq!(counted.degraded, dropped, "{source}");
@@ -662,6 +729,15 @@ fn held_boat(id: &str, components: &[(&str, NbtTag)]) -> NbtTag {
     NbtTag::Compound(stack)
 }
 
+fn put_texts(block: &mut NbtCompound, text: &str) {
+    let text = NbtTag::from(text);
+    block.put("CustomName", text.clone());
+    let mut side = NbtCompound::new();
+    side.put("messages", NbtTag::List(vec![text.clone()]));
+    side.put("filtered_messages", NbtTag::List(vec![text]));
+    block.put("front_text", NbtTag::Compound(side));
+}
+
 #[test]
 fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
     let rare = || NbtTag::from("rare");
@@ -684,6 +760,7 @@ fn a_stack_in_block_entity_or_entity_nbt_loses_its_26_3_component_keys() {
     let chest = |stack: &NbtTag| {
         let mut compound = NbtCompound::new();
         compound.put("Items", NbtTag::List(vec![stack.clone()]));
+        put_texts(&mut compound, "minecraft:poplar_boat");
         compound
     };
     let stand = |stack: &NbtTag| {

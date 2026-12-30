@@ -10,12 +10,11 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::Occupants;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::Marker;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::entity_bounds;
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::LargestEntity;
@@ -27,6 +26,7 @@ use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_motion_state::Transform;
 
 type LivePlayer<'a> = (
     Entity,

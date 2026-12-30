@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use bevy::math::{DVec3, Mat3, Mat4, Vec3};
 use bevy::prelude::Resource;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_registries::Registries;
 
 use crate::case_links::{CaseLinks, PendingCase, PendingCondition};
@@ -94,7 +94,7 @@ pub struct ItemModels {
 
 impl ItemModels {
     #[must_use]
-    pub fn link(&self, names: &impl NameLookup, registries: &Registries) -> CaseLinks {
+    pub fn link(&self, names: &impl NameIds, registries: &Registries) -> CaseLinks {
         CaseLinks::read(&self.pending, &self.conditions, names, registries)
     }
 

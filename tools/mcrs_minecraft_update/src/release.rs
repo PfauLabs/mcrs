@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use mcrs_minecraft_client_jar::{
-    Artifact, AssetObject, FontHint, Release, directory_digest, sha1_hex, verify,
+    Artifact, AssetObject, FontHint, Release, data_digest, directory_digest, sha1_hex, verify,
 };
 use mcrs_minecraft_core::Version;
 use serde::{Deserialize, Serialize};
@@ -213,6 +213,7 @@ pub fn descriptor(
     package: &[u8],
 ) -> Result<String, UpdateError> {
     let (directory_sha1, directory_size) = directory_digest(jar)?;
+    let (data_sha1, data_size) = data_digest(jar)?;
     pretty(&Release {
         id: &listing.id,
         jar: Artifact {
@@ -224,6 +225,11 @@ pub fn descriptor(
             url: &download.url,
             sha1: &directory_sha1,
             size: directory_size,
+        },
+        data: Artifact {
+            url: &download.url,
+            sha1: &data_sha1,
+            size: data_size,
         },
         json: Artifact {
             url: &listing.url,

@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
 use bevy_math::{DVec3, IVec3, Vec3};
@@ -8,18 +9,20 @@ use mcrs_minecraft_engine_block::BlockRules;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::BlocksPlacement;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::Hand;
@@ -27,7 +30,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundUseItemOn,
 };
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
@@ -35,7 +37,6 @@ use mcrs_minecraft_text::TextContent;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::host_app::{self, PlayServer};
-use crate::mob::mob_replication::mob_entities;
 use crate::support::{
     Captured, Out, WATCHER, add_placing_plugins, add_section, capture, chats, hears,
     placing_app_with, rows_hold, run_case, stone_items, ticks, write_block,
@@ -205,6 +206,53 @@ fn at_the_top(config: &DimensionTypeConfig) -> BlockPos {
 }
 
 #[test]
+fn plc_prt_001_a_door_across_sections_uses_one_item_only_when_both_parts_fit() {
+    use super::block_break::part_state;
+    use super::block_support::block_at;
+    for blocked in [true, false] {
+        let (mut server, placer, ground) = placer_in(placing_app_with(test_item_table()), |_| {
+            BlockPos::new(10, 62, 8)
+        });
+        let lower = ground + IVec3::Y;
+        let upper = lower + IVec3::Y;
+        let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
+        add_section(&mut server, dimension, upper);
+        let stone = stone(&mut server);
+        if blocked {
+            write_block(server.world(), upper, stone, BlockUpdateFlags::ALL);
+            ticks(&mut server, 2);
+        }
+        server.set_game_mode(placer.player, GameMode::Survival);
+        let world = server.world();
+        let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
+        world
+            .entity_mut(stack)
+            .insert((Kind(Item::OakDoor.id().number()), Count::new(2).unwrap()));
+        send(&mut server, &placer, &use_on(ground, Direction::Up, 1));
+        let door = |server: &mut PlayServer, half| {
+            part_state(
+                server,
+                "minecraft:oak_door",
+                &[("half", half), ("facing", "south")],
+            )
+        };
+        let expected = if blocked {
+            [BlockStateId::AIR, stone]
+        } else {
+            [door(&mut server, "lower"), door(&mut server, "upper")]
+        };
+        assert_eq!(
+            [lower, upper].map(|pos| block_at(&mut server, dimension, pos)),
+            expected
+        );
+        assert_eq!(
+            server.world().get::<Count>(stack).copied(),
+            Count::new(if blocked { 2 } else { 1 })
+        );
+    }
+}
+
+#[test]
 fn a_write_reaches_the_holders_only_when_its_flags_name_the_clients() {
     let cases = [
         (BlockUpdateFlags::CLIENTS, ColumnAudience::Everyone),
@@ -310,22 +358,23 @@ fn plc_ent_002_the_placer_blocks_a_block_in_its_own_box() {
 fn plc_ent_001_a_mob_blocks_a_block_only_while_it_has_the_marker() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
-    server.world().write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: (ground + IVec3::Y).as_dvec3() + DVec3::new(0.5, 0.0, 0.5),
-        uuid: 2,
-        setup: SpawnSetup::None,
-        extras: MobExtras {
-            no_ai: true,
-            on_ground: true,
-            ..MobExtras::default()
-        },
-    });
+    let world = server.world();
+    let pig = world
+        .commands()
+        .spawn((
+            Mob,
+            EntityType::Pig,
+            EntityUuid::from_u128(2),
+            Transform {
+                translation: (ground + IVec3::Y).as_dvec3() + DVec3::new(0.5, 0.0, 0.5),
+                ..Transform::IDENTITY
+            },
+            NoAi(true),
+            OnGround(true),
+        ))
+        .id();
+    world.flush();
     ticks(&mut server, 2);
-    let pig = mob_entities(&mut server)
-        .pop()
-        .expect("the request makes a pig")
-        .entity;
 
     let refused = send(&mut server, &placer, &use_on(ground, Direction::Up, 13));
     assert_refused_with_a_refresh(&refused, stone, 13);

@@ -90,7 +90,6 @@ pub fn request_menu_tooltip(menu: &mut Menu, now_ms: u64, font: &Font, tooltip: 
     });
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(6))]
 pub(crate) fn draw(
     top: Option<ShownLayer>,
     mut covered: Query<(&mut GuiLayer, &mut Tooltip), (With<MenuLayer>, Without<TopScreen>)>,

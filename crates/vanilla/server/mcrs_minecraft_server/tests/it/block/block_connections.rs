@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::Blocks;
@@ -15,7 +16,7 @@ use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries_with};
+use mcrs_minecraft_registry_fixtures::test_registries_with;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
@@ -23,7 +24,7 @@ use super::block_place::{Placer, on_the_ground, placer_in, use_on};
 use super::block_support::{KEEP_SHAPE, P, World, block_at};
 use crate::host_app::PlayServer;
 use crate::support::{
-    failed, loot_registries, placing_app_with, rows_hold, run_case, standalone_corpus, ticks,
+    failed, placing_app_with, rows_hold, run_case, standalone_corpus, test_registries, ticks,
     write_block,
 };
 
@@ -163,7 +164,7 @@ fn nether_fences_are_wooden(additions: &mut RegistryAdditions) {
 fn con_data_002_a_block_tag_of_a_pack_present_at_start_changes_the_fence_connections() {
     for (registries, connects) in [
         (test_registries_with(nether_fences_are_wooden), true),
-        (loot_registries().clone(), false),
+        (test_registries().clone(), false),
     ] {
         let mut app = placing_app_with(test_item_table());
         let (blocks, items) = standalone_corpus();

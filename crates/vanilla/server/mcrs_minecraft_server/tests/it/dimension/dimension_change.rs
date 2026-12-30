@@ -7,9 +7,6 @@ use mcrs_minecraft_core::{Difficulty, DifficultyEdit, Look};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to};
 use mcrs_minecraft_engine_channel::{edit_ops, edit_server};
 use mcrs_minecraft_engine_edge::{Answers, MuxerPlacement, deliver_answers};
-use mcrs_minecraft_engine_entity::{
-    ChangeDimensionRequest, DimensionChangeCause, Rotation, Transform,
-};
 use mcrs_minecraft_engine_host::{OpListHostPlugin, ServerStateHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -18,6 +15,7 @@ use mcrs_minecraft_engine_shared::{EditOps, GameProfile, PlayerFlying, PlayerOpL
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClock};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -35,7 +33,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -60,21 +57,14 @@ fn position_of(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> boo
         .unwrap_or_else(|| panic!("{packets:?}"))
 }
 
-fn the_end() -> ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension> {
-    "minecraft:the_end".parse().unwrap()
-}
-
 fn request_the_end(server: &mut PlayServer, overworld: Entity, anchor: Entity) {
     let (player, transform) = player_in(server, overworld, anchor).unwrap();
-    server
-        .world_in(overworld)
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: the_end(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(
+        server.world_in(overworld),
+        player,
+        "minecraft:the_end",
+        transform,
+    );
 }
 
 fn count(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> bool) -> usize {
@@ -369,15 +359,7 @@ fn a_join_and_a_dimension_change_send_their_packets_as_the_client_needs_them() {
         translation: DVec3::new(100.5, 49.0, 0.5),
         rotation: Rotation::new(90.0, 0.0),
     };
-    server
-        .world()
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: the_end(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(server.world(), player, "minecraft:the_end", transform);
 
     let mut changed = server.ticks(anchor, 1);
     assert!(player_in(&mut server, overworld, anchor).is_none());
@@ -461,14 +443,7 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
             session,
             PacketPayload::SetChunkCacheRadius(ClientboundChunkCacheRadius { radius: VarInt(31) }),
         ));
-    world
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: the_end(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(world, player, "minecraft:the_end", transform);
 
     server.app.update();
     take_dim_outputs(server.app.world_mut());

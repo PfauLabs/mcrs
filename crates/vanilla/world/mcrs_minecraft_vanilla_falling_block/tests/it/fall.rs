@@ -1,5 +1,8 @@
 use std::num::NonZeroU32;
 
+use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use glam::IVec3;
@@ -8,6 +11,7 @@ use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_falling_block::Settings;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_replication::SpawnLook;
+use mcrs_minecraft_vanilla_falling_block::FallingBlockDrops;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -31,6 +35,8 @@ const FLOOR: BlockPos = BlockPos::new(0, 0, 0);
 #[test]
 fn a_requested_fall_spawns_ticks_and_lands_as_the_rules_say() {
     fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block();
+    the_start_of_a_fall_becomes_the_falling_block();
+    a_start_at_no_finite_position_leaves_the_block();
     fbk_lnd_the_landings_on_the_floor();
     fbk_the_water_of_a_concrete_powder();
     fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it();
@@ -50,7 +56,7 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
     let [(entity, falling)] = falling.as_slice() else {
         panic!("one falling block, found {falling:?}");
     };
-    assert_eq!(falling.0.carried, sand);
+    assert_eq!(falling.fall.carried, sand);
     let look = &world.get::<Appearance>(*entity).unwrap().look;
     assert_eq!(
         *look,
@@ -59,6 +65,33 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
             start: START,
         }
     );
+}
+
+fn the_start_of_a_fall_becomes_the_falling_block() {
+    let mut app = app(Settings::default());
+    let started = start_fall(
+        app.world_mut(),
+        START,
+        state("sand"),
+        DVec3::new(0.5, 5.0, 0.5),
+    );
+    run(&mut app, 1);
+    let world = app.world_mut();
+    assert_eq!(block(world, START), state("air"));
+    let falling: Vec<_> = falling_blocks(world)
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .collect();
+    assert_eq!(falling, [started]);
+}
+
+fn a_start_at_no_finite_position_leaves_the_block() {
+    let mut app = app(Settings::default());
+    start_fall(app.world_mut(), START, state("sand"), DVec3::NAN);
+    run(&mut app, 1);
+    let world = app.world_mut();
+    assert_eq!(block(world, START), state("sand"));
+    assert_eq!(falling_blocks(world), []);
 }
 
 fn fbk_lnd_the_landings_on_the_floor() {
@@ -194,14 +227,28 @@ fn fbk_the_water_of_a_concrete_powder() {
     }
 }
 
+#[derive(Resource, Default)]
+struct Dropped(Vec<BlockStateId>);
+
+fn record_drops(drops: On<FallingBlockDrops>, mut dropped: ResMut<Dropped>) {
+    dropped.0.push(drops.state);
+}
+
 fn fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it() {
     let high = BlockPos::new(0, 40, 0);
     for (max_age, placed, items) in [(10, "air", vec![item_of("sand")]), (0, "sand", vec![])] {
         let mut app = app(Settings::new(NonZeroU32::new(max_age)));
+        app.init_resource::<Dropped>().add_observer(record_drops);
         drop_block(app.world_mut(), high, state("sand"));
         run(&mut app, 120);
         let world = app.world_mut();
         assert_eq!(block(world, FLOOR), state(placed), "max age {max_age}");
+        let announced: Vec<_> = items.iter().map(|_| state("sand")).collect();
+        assert_eq!(
+            world.resource::<Dropped>().0,
+            announced,
+            "max age {max_age}"
+        );
         assert_eq!(item_kinds(world), items, "max age {max_age}");
         assert!(falling_blocks(world).is_empty(), "max age {max_age}");
     }

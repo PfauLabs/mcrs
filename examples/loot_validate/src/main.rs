@@ -6,6 +6,7 @@ use std::process::ExitCode;
 use anyhow::Context;
 use mcrs_minecraft_block::definition::{self, BlockDefinitions, CORPUS_DIRECTORY};
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_client_jar::{ClientJar, Progress, vanilla_pack};
 use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource};
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_game_registries::registries::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
@@ -16,7 +17,7 @@ use mcrs_minecraft_registries::{Diagnostic, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 
 const USAGE: &str = "usage: mcrs_minecraft_loot_validate \
-                     <data pack directory> <vanilla directory> <assets directory>";
+                     <data pack directory> <assets directory>";
 
 const NOT_RUN: u8 = 2;
 
@@ -60,9 +61,9 @@ impl Findings {
 fn run() -> anyhow::Result<Findings> {
     let mut args = env::args_os().skip(1);
     let pack = PathBuf::from(args.next().context(USAGE)?);
-    let vanilla = PathBuf::from(args.next().context(USAGE)?);
     let assets = PathBuf::from(args.next().context(USAGE)?);
     anyhow::ensure!(args.next().is_none(), USAGE);
+    let vanilla = vanilla_pack(&ClientJar::InstalledOrDownloaded, &Progress::default())?;
     let packs = DirectoryPacks::new(assets.clone(), vanilla).with_pack(&pack)?;
     let name = packs
         .standard_packs()

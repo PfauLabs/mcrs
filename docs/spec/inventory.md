@@ -521,6 +521,23 @@ Reason: a refusal has the path of each other change (INV-SYN-004), and the clien
 stack that the server does not hold. A denial of the request of INV-CRE-004 has the same result
 (ITX-JAV-022). See deviation D3.
 
+**INV-CRE-007** (`source_suggested`, semantic; `design` for the order; confidence high). A
+`set_creative_mode_slot` packet whose stack does not decode closes the connection. `compression.md`,
+FRAME-009, states the disconnect packet. The server changes no slot. It sends no packet for the slot,
+and INV-CRE-006 does not apply.
+
+The stack does not decode in the cases of STK-NET-003, STK-NET-009 and STK-NET-010, and when a
+text of a component is not valid (`text-component.md`, TXT-NBT-007). An example is a text with an
+inline dialog that is not valid (`dialog.md`, DLG-WIRE-007).
+
+The decode comes before the checks of INV-CRE-003. Thus the result is the same for a player with no
+infinite materials. Reason: a refusal needs the stack of the packet for the client view
+(INV-CRE-006), and the budget of `nbt-quota.md`, NBQ-UNIT-001, also applies at the decode. See
+deviation D12.
+
+Experiment: `translation-nbt.md`, TRN-EXP-003, shows the close for a creative player. To confirm
+the reference of D12, send the same stack as a player in survival mode.
+
 ## 6. The state id and the client view
 
 **INV-SYN-001** (`source_suggested`, wire). Each menu has a state id. It starts at 0 when the menu
@@ -918,6 +935,18 @@ selected slot that the file holds. The server sends them as INV-SEL-003 and INV-
 - **Bug reference**: none.
 - **Test**: a differential test compares the last stack of each entry after these actions, not the
   packets.
+
+**D12.**
+
+- **Rule**: INV-CRE-007.
+- **Reference**: when the player has no infinite materials, the server ignores the packet and does
+  not decode its stack. A stack that does not decode thus does not close the connection.
+- **Reason**: INV-CRE-006 needs the stack of the packet, also for a player who left creative mode
+  while the packet travels.
+- **Visible to the client**: only for a client that sends a stack that does not decode. The vanilla
+  client sends no such stack in survival mode.
+- **Bug reference**: none.
+- **Test**: a differential test sends a stack that does not decode only as a player in creative mode.
 
 ## 11. Unresolved
 

@@ -15,7 +15,7 @@ use mcrs_minecraft_client_options::VIEW_DISTANCE_DEFAULT;
 use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_client_world_time::{LocalWorldPause, world_ticks_run};
 use mcrs_minecraft_core::MaxViewDistance;
-use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_datapack::{DirectoryPacks, PackStorage};
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnTraceSender, ColumnTracing, column_trace_channel,
 };
@@ -43,7 +43,7 @@ use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 #[derive(Clone)]
 pub struct LocalServerPlugin {
     pub asset_path: String,
-    pub data_pack: PathBuf,
+    pub data_pack: PackStorage,
     pub ops_file: Option<PathBuf>,
     pub username: String,
     pub open_to_lan: bool,
@@ -140,21 +140,6 @@ fn ready_to_open(waiting: Res<WaitingOpen>, running: Option<Res<LocalServerThrea
     waiting.0.is_some() && running.is_none()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the server build allocates only on the frame that opens a local world"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(32))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the server closure runs on the spawned server thread, which reads the wall clock, and not in the system"
-    )
-)]
 fn open_local_world(
     (settings, running, tracing): (
         Res<Settings>,
@@ -227,7 +212,7 @@ fn server_plugins(settings: &LocalServerPlugin) -> MinecraftServerPlugins {
         core: ServerCorePlugin {
             owns_task_pools: false,
             asset_path: Some(settings.asset_path.clone()),
-            data_pack: DataPack::Directory(settings.data_pack.clone()),
+            data_pack: DataPack::Pack(settings.data_pack.clone()),
             ..defaults.core
         },
         ..defaults
@@ -339,14 +324,6 @@ fn build_server(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the username moves into the join request, which is written once when the local server starts"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn join_local_server(
     mut server: ResMut<LocalServerThread>,
     local: ResMut<LocalServer>,
@@ -376,13 +353,6 @@ fn stop_local_server(mut server: ResMut<LocalServerThread>, local: ResMut<LocalS
         .set_if_neq(LocalServerPhase::Stopping);
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "joins the server thread only after is_finished reports it done"
-    )
-)]
 fn finish_local_server(
     mut server: ResMut<LocalServerThread>,
     mut stopped: MessageWriter<LocalServerStopped>,
@@ -408,13 +378,6 @@ fn finish_local_server(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "waits for the server thread to save the world before the app exits"
-    )
-)]
 fn finish_before_exit(mut server: ResMut<LocalServerThread>, _main_thread: NonSendMarker) {
     info!("waiting for the local server to save the world");
     match server.thread.finish() {

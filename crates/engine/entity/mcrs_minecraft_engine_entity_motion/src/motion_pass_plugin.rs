@@ -17,7 +17,6 @@ use crate::BlockSource;
 use crate::CrowdCandidates;
 use crate::Crowding;
 use crate::Expired;
-use crate::StirredTiles;
 use crate::block_contacts::collect_block_contacts;
 use crate::block_contacts::contacts_pending;
 use crate::motion_collection::MoverQueues;
@@ -38,7 +37,6 @@ pub struct MotionPassPlugin;
 
 impl Plugin for MotionPassPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<StirredTiles>();
         app.init_resource::<LavaCurrent>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();

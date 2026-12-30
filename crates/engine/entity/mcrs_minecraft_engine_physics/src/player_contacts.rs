@@ -9,7 +9,6 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::BlockContacts;
 use mcrs_minecraft_engine_entity_motion::BlockPass;
 use mcrs_minecraft_engine_entity_motion::BlockSource;
@@ -22,6 +21,7 @@ use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::block_effects::touch_blocks;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::entity_motion_plugin::ServerBlocks;
 

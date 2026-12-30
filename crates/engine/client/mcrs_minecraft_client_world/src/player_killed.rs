@@ -50,7 +50,7 @@ pub(crate) fn on_player_combat_kill(
 #[cfg(all(test, not(target_family = "wasm")))]
 mod tests {
     use bevy::math::DVec3;
-    use mcrs_minecraft_engine_damage::{Dying, Health, InitialHealth, spawn_health};
+    use mcrs_minecraft_engine_health::{Dying, Health, InitialHealth, spawn_health};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_protocol::{Decode, Packet, VarInt};

@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: prediscussion
 - Labels: engine
+- Superseded in part by: RFD 89 (the item `DimensionList`)
 
 This page proposes one boundary between the host and the worlds that tick the dimensions. It
 covers four things that cross that boundary: server-wide data, an edit to that data, an entity
@@ -66,6 +67,7 @@ boundary.
 - `SubAppWorld<I, O>` and `Cells<W>` in `mcrs_engine_cell` are generic already.
 - `DimCells` is a resource without a type parameter. Its field `worlds` holds the cells.
 - `DimensionList` holds `Arc<[ResourceKeyBuf<Dimension>]>` and a parallel vector of types.
+  **Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `DimensionList` goes away.
   `RunningDimensions` holds the same set in a second form. The module `dimension_order` ranks
   a key for the dimension order.
 - The ticket types are `SimulationTicket` and `HeldSimulationArea` in
@@ -133,6 +135,9 @@ it. The vocabulary crate depends on the data crates of layer 3, on `mcrs_engine_
 `AddDimensionPlugins` of that crate. `BirthClock` and `TickPace` stay in
 `mcrs_minecraft_engine_world`, because its `server_loop` and `entity_births` read them. RFD 7,
 determination 5, records this map.
+
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `DimensionList` goes away, so the vocabulary crate does not
+read it.
 
 RFD 7 gives the vocabulary crate the bus messages and their plugins. The types of this page in
 that crate hold no system. The systems that use a parcel or a
@@ -395,6 +400,8 @@ Issue #1162 replaces `GameRules` with `GameRuleValues`. It runs after step 2 and
 
 Each row below names an old type and the step that deletes it.
 
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `DimensionList` goes away with RFD 89, not with step 1.
+
 | Old type or path | Replaced by | Deleted in |
 |---|---|---|
 | `DimensionList`, `RunningDimensions`, the module `dimension_order` | `Dimensions` | step 1 |
@@ -579,7 +586,7 @@ These details follow:
   [RFD 84](0084-memory-of-idle-players.md) decides this. **Superseded**: `DimCellsPlugin` took the
   inert rules in `cleanup` when no plugin selected rules.
 - When a plugin selected rules, the host refuses to open a dimension without the baked tables
-  (`DimSpawnError::NoBlockRules`).
+  (`DimensionError::NotBuilt`).
 - The tables do not change after `finish`.
 
 A reload of the data pack while the server runs must close the dimensions, bake again explicitly

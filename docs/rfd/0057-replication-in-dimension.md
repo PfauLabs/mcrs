@@ -141,7 +141,7 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 | `HiddenBy` | a player | materialized derived state of the three components above | the hooks of these components | exists today; the engine reads it, because it cannot name the type `R`; the host gets each change of the listing through `DimOutput` |
 | placement epoch | a player | authoritative copy of a host fact, set once per arrival | the arrival of the player through `DimInput` | the epoch of the placement of the session in this world |
 | `HeldColumns` | a player | authoritative: what the client holds | the system that sends columns | a set of column positions |
-| view distance | a player | derived state of `ClientInfo` and `MaxViewDistance` | the system that computes it from both | `PlayerViewDistance`, which exists |
+| view distance | a player | derived state of `ClientViewDistance` and `MaxViewDistance` | the system that computes it from both | `PlayerViewDistance`, which exists |
 
 The game keeps one last-sent state for each subject, not one for each pair. A new viewer gets
 the spawn bundle from the position base, and the update of the same tick moves it from there, as

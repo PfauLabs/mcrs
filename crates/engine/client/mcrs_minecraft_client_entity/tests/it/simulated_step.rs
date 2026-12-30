@@ -11,6 +11,7 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::TickRun;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_protocol::{Decode, VarInt};
@@ -49,7 +50,7 @@ static TABLES: LazyLock<Tables> = LazyLock::new(|| {
     Tables::new(collision_table(&test_corpus().0, &tags))
 });
 
-fn client_over_a_floor() -> Client {
+pub(crate) fn client_over_a_floor() -> Client {
     let mut store = ColumnStore::default();
     store.enter(ColumnLayout::new(-4, 8).expect("a column extent"));
     store.insert(
@@ -57,6 +58,10 @@ fn client_over_a_floor() -> Client {
         Column::unlit(-4, vec![air_section(0); 8]),
     );
     store.set_block(FLOOR, state("minecraft:stone"));
+    let arrived = store
+        .get(ColumnPos::new(0, 0))
+        .expect("the column is in the store")
+        .clone();
     let blocks = test_corpus().0.clone();
     let registries = CurrentRegistries::new(test_registries().clone());
     let tables = ClientPhysicsTables::new(TABLES.clone());
@@ -67,17 +72,21 @@ fn client_over_a_floor() -> Client {
     client.app.insert_resource(test_item_table());
     client.app.insert_resource(tables);
     client
+        .app
+        .world_mut()
+        .write_message(ColumnChange::Arrived(ColumnPos::new(0, 0), arrived));
+    client
 }
 
-fn stack(count: u8) -> WireStack {
+pub(crate) fn stack(count: u8) -> WireStack {
     WireStack::decode(&mut &[count, 1, 0, 0][..]).expect("the stack decodes")
 }
 
-fn set_type_entry(client: &mut Client, id: i32, value: MetaDataValue<'static>) {
+pub(crate) fn set_type_entry(client: &mut Client, id: i32, value: MetaDataValue<'static>) {
     set_entry(client, id, TYPE_ENTRY, value);
 }
 
-fn set_entry(client: &mut Client, id: i32, index: u8, value: MetaDataValue<'static>) {
+pub(crate) fn set_entry(client: &mut Client, id: i32, index: u8, value: MetaDataValue<'static>) {
     client.receive(ClientboundSetEntityData {
         entity_id: VarInt(id),
         metadata: Metadata(vec![MetadataEntry { index, value }]),
@@ -363,6 +372,34 @@ fn an_item_in_a_column_that_is_not_loaded_does_not_tick() {
         client.app.world().get::<Age>(entity).map(|age| age.get()),
         Some(0)
     );
+}
+
+#[test]
+fn only_a_player_ticks_and_interpolates_in_a_column_that_is_not_loaded() {
+    let start = DVec3::new(24.5, SPAWN_Y, 8.5);
+    let end = start + 3.0 * DVec3::X;
+    for (kind, age, snaps, run) in [
+        (EntityType::Player, 1, false, TickRun::Ticks),
+        (EntityType::Pig, 0, true, TickRun::Stopped),
+    ] {
+        let mut client = client_over_a_floor();
+        client.receive(add_entity(1, kind, start, 0.0, 0.0));
+        client.receive(ClientboundEntityPositionSync {
+            entity_id: VarInt(1),
+            position: PositionPath::Linear(end),
+            look: Look::default(),
+            head_yaw: 0.0,
+            on_ground: false,
+        });
+        client.tick();
+        let (seen_age, position) =
+            client.inputs(1, |inputs| (inputs.age.get(), inputs.transform.translation));
+        assert_eq!(
+            (seen_age, position.x >= end.x, client.tick_run(1)),
+            (age, snaps, run),
+            "{kind:?}"
+        );
+    }
 }
 
 fn an_item_moves_into_a_column_that_is_not_loaded_as_into_air() {

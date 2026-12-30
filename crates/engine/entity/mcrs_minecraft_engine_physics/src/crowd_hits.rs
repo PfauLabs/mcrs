@@ -7,11 +7,11 @@ use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::Crowd;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_motion_state::Transform;
 
 pub(crate) fn has_crowds(crowds: Res<CrowdCandidates>) -> bool {
     !crowds.entries().is_empty()

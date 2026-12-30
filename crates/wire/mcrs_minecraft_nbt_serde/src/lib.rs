@@ -21,7 +21,7 @@ pub use nbt_array::{
 };
 pub use number_tag::{NumberTag, whole};
 pub use serializer::to_bytes;
-pub use tag_deserializer::{ArrayAccess, from_tag};
+pub use tag_deserializer::{ArrayAccess, from_compound, from_tag};
 pub use tag_serializer::{to_nbt_compound, to_nbt_tag};
 pub use wire::{WireDeserializer, encode_wire, read_wire};
 pub use wire_bytes::encode_wire_bytes;

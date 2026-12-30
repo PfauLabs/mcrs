@@ -1,27 +1,25 @@
-#![no_std]
-
-extern crate alloc;
-
 mod age;
 mod body;
-mod category;
-mod climb_rule;
+mod body_rotation;
+mod fall_distance;
 mod fluid_contact;
 mod gait_state;
 mod living;
 mod motion_attributes;
-mod motion_row;
 mod orientation;
-mod stuck_ignore;
+mod rotation;
+mod transform;
+mod velocity;
 
 pub use age::Age;
 pub use body::{BodyState, MoveFlags, OnGround};
-pub use category::Category;
-pub use climb_rule::ClimbRule;
+pub use body_rotation::BodyRotation;
+pub use fall_distance::FallDistance;
 pub use fluid_contact::{FluidContact, LavaCurrent, fluid_jump_threshold};
 pub use gait_state::GaitState;
 pub use living::{MotionEffects, MoveInput, Steering, TravelState, WantedRotation};
 pub use motion_attributes::MotionAttributes;
-pub use motion_row::MotionRow;
 pub use orientation::OrientationState;
-pub use stuck_ignore::StuckIgnore;
+pub use rotation::Rotation;
+pub use transform::Transform;
+pub use velocity::Velocity;

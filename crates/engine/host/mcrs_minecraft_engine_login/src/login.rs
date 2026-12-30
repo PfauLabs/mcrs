@@ -39,7 +39,7 @@ use crate::singleplayer_profile::{claims_host, hello_profile};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
 
-use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
+use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_session::{PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, WorldHost};
 
@@ -256,28 +256,18 @@ fn slow_login_reason() -> Text {
     Text::translate("multiplayer.disconnect.slow_login", Vec::new())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "builds the disconnect text only for a login that timed out"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub(crate) fn end_slow_logins(
     mut logins: Query<(
         Entity,
         &mut ServerSideConnection,
         &ConnectionState,
         &LoginStarted,
-        Option<&LoginState>,
         Option<&GameProfile>,
     )>,
-    departing: Query<(Entity, &Departing)>,
     clock: Res<BirthClock>,
     mut commands: Commands,
 ) {
-    for (connection, mut con, &state, started, login, profile) in &mut logins {
+    for (connection, mut con, &state, started, profile) in &mut logins {
         if state != ConnectionState::Login || !started.timed_out(*clock) {
             continue;
         }
@@ -288,19 +278,6 @@ pub(crate) fn end_slow_logins(
             &slow_login_reason(),
             &NoNames,
         );
-        let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
-            continue;
-        };
-        for (record, departing) in &departing {
-            if departing.profile.id == profile.id {
-                tracing::warn!(
-                    dim = ?departing.dim,
-                    session = ?departing.session,
-                    "a dimension never confirmed saving a departed player; no longer waiting for it"
-                );
-                commands.entity(record).try_despawn();
-            }
-        }
     }
 }
 

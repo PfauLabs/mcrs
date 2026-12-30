@@ -21,7 +21,6 @@ use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::FloatRange;
 use mcrs_minecraft_item_shape::Held;
 use mcrs_minecraft_item_shape::InlineForm;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -36,6 +35,7 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Write;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 use crate::stack_key::COMPONENTS;
 use crate::stack_key::COUNT;
@@ -54,7 +54,7 @@ pub struct Saved<'a, L> {
     value: Value<'a, L>,
 }
 
-impl<'a, L: NameLookup> Saved<'a, L> {
+impl<'a, L> Saved<'a, L> {
     #[must_use]
     pub fn new(
         table: ShapeTable<'a>,
@@ -103,7 +103,7 @@ impl<'a, L: NameLookup> Saved<'a, L> {
     }
 }
 
-impl<L: NameLookup> Serialize for Saved<'_, L> {
+impl<L: NameIds + IdNames> Serialize for Saved<'_, L> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.value.serialize(serializer)
     }
@@ -123,7 +123,7 @@ impl<L> Clone for Walk<'_, L> {
 
 impl<L> Copy for Walk<'_, L> {}
 
-impl<'a, L: NameLookup> Walk<'a, L> {
+impl<'a, L: IdNames> Walk<'a, L> {
     fn splitter(self) -> ValueSplit<'a> {
         ValueSplit::new(self.table, self.root)
     }
@@ -183,6 +183,10 @@ impl<'a, L: NameLookup> Walk<'a, L> {
         core::str::from_utf8(bytes).map_err(|_| self.bad())
     }
 
+    fn location(self, input: &mut &'a [u8]) -> Result<ResourceLocation<'a>, ShapeError> {
+        ResourceLocation::read(self.string(input)?).map_err(|_| self.bad())
+    }
+
     fn name(self, table: NameTable, id: i32) -> Result<ResourceLocation<'a>, ShapeError> {
         u16::try_from(id)
             .ok()
@@ -231,7 +235,7 @@ impl<'a, L: NameLookup> Walk<'a, L> {
             return Ok(false);
         }
         let default = match field.default {
-            FieldDefault::Absent => return Ok(false),
+            FieldDefault::Absent | FieldDefault::Unstated => return Ok(false),
             FieldDefault::Constant(bytes) => bytes,
             FieldDefault::Field(other) => {
                 let range = self
@@ -344,7 +348,7 @@ struct Value<'a, L> {
     at: At<'a>,
 }
 
-impl<L: NameLookup> Serialize for Value<'_, L> {
+impl<L: NameIds + IdNames> Serialize for Value<'_, L> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self.at {
             At::Node { node, bytes } => self.node(node, bytes, serializer),
@@ -372,7 +376,7 @@ impl<L: NameLookup> Serialize for Value<'_, L> {
     }
 }
 
-impl<'a, L: NameLookup> Value<'a, L> {
+impl<'a, L: NameIds + IdNames> Value<'a, L> {
     fn at(&self, at: At<'a>) -> Self {
         Self {
             walk: self.walk,
@@ -427,11 +431,10 @@ impl<'a, L: NameLookup> Value<'a, L> {
             Shape::String { .. } => {
                 serializer.serialize_str(walk.string(input).map_err(S::Error::custom)?)
             }
-            Shape::Name => {
-                let text = walk.string(input).map_err(S::Error::custom)?;
-                let name =
-                    ResourceLocation::read(text).map_err(|_| S::Error::custom(walk.bad()))?;
-                serializer.collect_str(&name)
+            Shape::Name => serializer.collect_str(&walk.location(input).map_err(S::Error::custom)?),
+            Shape::TagName => {
+                let name = walk.location(input).map_err(S::Error::custom)?;
+                serializer.collect_str(&format_args!("{TAG_MARKER}{name}"))
             }
             Shape::Entry(table) => {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;

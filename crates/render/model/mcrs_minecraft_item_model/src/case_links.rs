@@ -3,7 +3,7 @@ use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_predicate::BakedComponentPredicate;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -29,7 +29,7 @@ pub struct CaseLinks {
 }
 
 impl CaseLinks {
-    pub(crate) fn read<L: NameLookup>(
+    pub(crate) fn read<L: NameIds>(
         pending: &[PendingCase],
         conditions: &[PendingCondition],
         names: &L,
@@ -69,7 +69,7 @@ struct WorldNames<'a, L> {
     registries: &'a Registries,
 }
 
-impl<L: NameLookup> NameLookup for WorldNames<'_, L> {
+impl<L: NameIds> NameIds for WorldNames<'_, L> {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.names.id(table, name).or_else(|| {
             let entries = self.registries.names_of(table.registry())?.len();
@@ -77,18 +77,10 @@ impl<L: NameLookup> NameLookup for WorldNames<'_, L> {
         })
     }
 
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.names.name(table, id)
-    }
-
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.names.tag_id(table, name).or_else(|| {
             let tags = self.registries.tags_of(table.registry())?.count();
             u16::try_from(tags).ok()
         })
-    }
-
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.names.tag_name(table, id)
     }
 }

@@ -1,7 +1,7 @@
 use bevy::app::FixedUpdate;
 use bevy::math::DVec3;
 use mcrs_minecraft_damage::HealthState;
-use mcrs_minecraft_engine_damage::{Dying, Health, HurtTimers};
+use mcrs_minecraft_engine_health::{Dying, Health, HurtTimers};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_game_mode::GameMode;

@@ -436,6 +436,8 @@ in a file that the generator did not write. It skips test code. It accepts an im
 that defines the type with `static_registry!`; one such file exists. The triggers `commit`,
 `push` and `lint` run it. The check is not a test,
 because `AGENTS.md` allows no test that reads source text.
+**Superseded** on 2026-12-29: `xtask` is removed, with this check and the crate map. The review
+rejects a registry identity written by hand.
 
 **Caller impact.** The change is one of import paths.
 

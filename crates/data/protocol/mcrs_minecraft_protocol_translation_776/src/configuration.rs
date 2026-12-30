@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError}
 use mcrs_minecraft_protocol_translation_rules::{AddedTag, Ctx, Handled, RegistryEntry};
 use mcrs_minecraft_protocol_translation_rules::{decode_tags, insert_packet, map_tags};
 
-use crate::body::{self, HOVERS};
+use crate::body::{self, NBT_RULES};
 use crate::state::State;
 use mcrs_minecraft_protocol_layout::registry_ids::v776 as older;
 use mcrs_minecraft_protocol_layout::registry_ids::v777 as newer;
@@ -144,7 +144,7 @@ pub(crate) fn update_tags(
 }
 
 fn items_with_default(component: DataComponentType) -> Result<Vec<VarInt>, TranslateError> {
-    let older = HOVERS.layouts.map(|pair| pair.older);
+    let older = NBT_RULES.layouts.map(|pair| pair.older);
     let (Some(order), Some(defaults)) = (
         older.and_then(|layouts| layouts.items),
         older.and_then(|layouts| layouts.component_defaults),

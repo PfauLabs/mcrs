@@ -31,10 +31,10 @@ use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_motion_row::StuckIgnore;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::GaitState;
-use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_pose::Dimensions;
 
 const WHOLE_PART: f64 = 0.999_990_000_000_252_6;

@@ -16,11 +16,27 @@ pub const BABY: u8 = 16;
 pub const AGE_LOCKED: u8 = 17;
 pub const PLAYER_ABSORPTION: u8 = 17;
 pub const TAME_FLAGS: u8 = 18;
+pub const PIGLIN_BABY: u8 = 17;
+pub const PIG_VARIANT: u8 = 19;
+pub const SHEEP_WOOL: u8 = 18;
+pub const FROG_VARIANT: u8 = 18;
+pub const PHANTOM_SIZE: u8 = 16;
+pub const CUBE_SIZE: u8 = 18;
+pub const HORSE_FLAGS: u8 = 18;
+pub const CAMEL_LAST_POSE_TICK: u8 = 20;
+pub const SHULKER_ATTACH_FACE: u8 = 16;
+pub const SHULKER_PEEK: u8 = 17;
+pub const POLAR_BEAR_STANDING: u8 = 18;
+pub const PUFFERFISH_STATE: u8 = 17;
+pub const SALMON_SIZE: u8 = 17;
+pub const SNIFFER_STATE: u8 = 18;
 pub const WOLF_ANGER_END: u8 = 22;
 
 pub const MOB_FLAG_NO_AI: i8 = 1 << 0;
 pub const MOB_FLAG_LEFT_HANDED: i8 = 1 << 1;
 pub const CLIMB_FLAG: u8 = 1 << 0;
+
+pub const SHEEP_WOOL_SHEARED: i8 = 1 << 4;
 
 pub const DISPLAY_INTERPOLATION_START: u8 = 8;
 pub const DISPLAY_INTERPOLATION_DURATION: u8 = 9;
@@ -68,8 +84,15 @@ pub const ARMOR_STAND_FLAG_MARKER: u8 = 1 << 4;
 pub const SHARED_FLAG_ON_FIRE: u8 = 1 << 0;
 pub const SHARED_FLAG_SHIFT: u8 = 1 << 1;
 pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
+pub const SHARED_FLAG_SWIMMING: u8 = 1 << 4;
 pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;
 pub const SHARED_FLAG_GLOWING: u8 = 1 << 6;
+pub const SHARED_FLAG_FALL_FLYING: u8 = 1 << 7;
+
+pub const LIVING_FLAG_USING_ITEM: u8 = 1 << 0;
+pub const LIVING_FLAG_SPIN_ATTACK: u8 = 1 << 2;
+
+pub const TAME_FLAG_SITTING: u8 = 1 << 0;
 
 pub const ITEM_DISPLAY_CONTEXT_773: u8 = 24;
 pub const COPPER_GOLEM_WEATHERING_773: u8 = 16;

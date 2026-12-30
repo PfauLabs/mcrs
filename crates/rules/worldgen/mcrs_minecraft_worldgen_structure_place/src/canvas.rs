@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::{ContainerData, TypedBlockEntity};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::HeightmapName;
@@ -200,13 +200,6 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one probabilistic box fill"
-        )
-    )]
     pub fn generate_maybe_box(
         &mut self,
         probability: f32,
@@ -322,11 +315,8 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         let state = reorient(&chest.facing, &chest.states, &mut self.site, pos);
         self.site.set(pos, state);
         let seed = self.site.rng.next_java_long();
-        self.site.add_block_entity(GeneratedBlockEntity::chest(
-            pos,
-            loot_table.to_string(),
-            seed,
-        ));
+        self.site
+            .add_block_entity(TypedBlockEntity::chest(pos, loot_table.to_string(), seed));
         true
     }
 
@@ -346,7 +336,7 @@ impl<W: WorldGenVolume, R: Random> PieceCanvas<'_, W, R> {
         self.place(dispenser, x, y, z);
         let seed = self.site.rng.next_java_long();
         self.site
-            .add_block_entity(GeneratedBlockEntity::Dispenser(ContainerData::looted(
+            .add_block_entity(TypedBlockEntity::Dispenser(ContainerData::looted(
                 pos,
                 loot_table.to_string(),
                 seed,

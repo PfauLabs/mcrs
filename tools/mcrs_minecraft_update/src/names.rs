@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
-use mcrs_minecraft_client_jar::Directory;
 use mcrs_minecraft_reports::{Datapack, Names};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_zip::Directory;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 

@@ -355,7 +355,7 @@ fn hidden_tooltips() -> Vec<Down> {
                     ("damage", var(4)),
                 ],
                 vec![("damage", var(4))],
-                1,
+                2,
             )
         },
         down(

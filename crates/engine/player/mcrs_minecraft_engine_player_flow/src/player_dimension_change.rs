@@ -4,20 +4,19 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::world::{EntityRef, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::client_view_distance::view_distance;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
-use crate::dimension_change::{DimensionChangeError, is_own_dimension};
-use crate::enter_level_packets::EnterLevel;
+use crate::dimension_change::DimensionChangeError;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
-use crate::player_order::{DepartureRequest, DepartureRequests};
-use mcrs_minecraft_engine_player_state::{Arrival, TeleportSync};
+use mcrs_minecraft_engine_player_state::{
+    Arrival, DepartureRequest, DepartureRequests, EnterLevel, TeleportSync,
+};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
@@ -27,36 +26,11 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
         .get_resource_mut::<DepartureRequests>()
         .map(|mut requests| requests.take())
         .unwrap_or_default();
-    let requests: Vec<ChangeDimensionRequest> = world
-        .get_resource_mut::<Messages<ChangeDimensionRequest>>()
-        .map(|mut written| written.drain().collect())
-        .unwrap_or_default();
-    if requests.is_empty() && ordered.is_empty() {
-        return;
-    }
-    let written: Vec<DepartureRequest> = requests
-        .into_iter()
-        .filter_map(|request| {
-            if is_own_dimension(world, &request.to) {
-                tracing::error!(to = %request.to, "a dimension change names its own dimension");
-                return None;
-            }
-            let mut arrival = Arrival::absolute(request.transform);
-            if request.cause == DimensionChangeCause::Respawn {
-                arrival.kept = KeptPlayerData::new();
-            }
-            Some(DepartureRequest {
-                player: request.player,
-                to: request.to,
-                arrival,
-            })
-        })
-        .collect();
     for DepartureRequest {
         player,
         to,
         arrival,
-    } in written.into_iter().chain(ordered)
+    } in ordered
     {
         match depart(world, player, to, arrival) {
             Ok(departure) => departures.push(departure),
@@ -100,13 +74,6 @@ fn depart(
     })
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "places an arriving player with all its carried components, which needs the whole world"
-    )
-)]
 pub(crate) fn receive_transfers(world: &mut World) {
     let Some(mut messages) = world.get_resource_mut::<Messages<PlayerTransfer>>() else {
         return;
@@ -152,7 +119,7 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         write,
         ..
     } = departure;
-    let arrived = place(world, session, arrival.transform, carried)?;
+    let arrived = place(world, session, arrival.transform(), carried)?;
     if let Some(mut teleport) = world.get_mut::<TeleportSync>(arrived) {
         teleport.arrived();
     }

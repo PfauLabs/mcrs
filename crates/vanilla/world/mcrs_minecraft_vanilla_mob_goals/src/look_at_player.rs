@@ -4,7 +4,6 @@ use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
-use mcrs_minecraft_mob_ai::visible_reach;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
@@ -76,8 +75,7 @@ impl LookAtPlayerGoal {
     }
 
     fn row<W: ?Sized, P: PlayerRows + ?Sized>(&self, turn: &Turn<'_, W, P>) -> Option<PlayerRow> {
-        let player = self.player?;
-        turn.players.players().find(|row| row.player == player)
+        turn.players.player(self.player?)
     }
 }
 
@@ -88,12 +86,8 @@ fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     let view = turn.view;
     let eye = view.eye();
     let mut best: Option<(f64, PlayerRow)> = None;
-    for row in turn.players.players() {
-        if !row.is_qualified() || row.vehicle == Some(view.key) {
-            continue;
-        }
-        let reach = visible_reach(range, row.visibility);
-        if row.position.distance_squared(view.position) > reach * reach {
+    for row in turn.players.visible_near(view.position, range) {
+        if row.vehicle == Some(view.key) {
             continue;
         }
         let distance = row.position.distance_squared(eye);

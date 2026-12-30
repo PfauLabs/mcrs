@@ -3,23 +3,22 @@ use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_sound::BlockSoundSet;
-use mcrs_minecraft_worldgen_fixtures::{json_files, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
 
 use crate::common::{read_named, write_named};
 
 #[test]
 fn every_shipped_sound_set_loads_and_writes_back_byte_for_byte() {
-    let files = json_files(&vanilla_dir().join("block_sound_set"));
+    let files = vanilla_files("block_sound_set", ".json");
     assert_eq!(files.len(), 138);
     for path in &files {
-        let text = std::fs::read_to_string(path).unwrap();
-        let set: BlockSoundSet = read_named(test_registries(), &text)
-            .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let text = String::from_utf8(vanilla_file(path)).unwrap();
+        let set: BlockSoundSet =
+            read_named(test_registries(), &text).unwrap_or_else(|error| panic!("{path}: {error}"));
         assert_eq!(
             serde_json::to_string_pretty(&write_named(test_registries(), &set)).unwrap(),
             text,
-            "{}",
-            path.display()
+            "{path}"
         );
     }
 }

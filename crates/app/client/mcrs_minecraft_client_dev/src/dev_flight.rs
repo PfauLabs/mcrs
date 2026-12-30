@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
 use mcrs_minecraft_client_session::LocalPlayer;
-use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds};
+use mcrs_minecraft_motion_state::{Rotation, Transform as PhysicsTransform};
 
 const CLIMB_BLOCKS: f64 = 80.0;
 const CEILING_HEIGHT: f64 = 280.0;

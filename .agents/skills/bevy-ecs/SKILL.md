@@ -3,10 +3,11 @@ name: bevy-ecs
 description: >-
   ECS state design for mcrs on Bevy 0.20, on demand, when designing or
   reviewing ECS state: components, resources, messages, observers, markers,
-  caches, Changed<T>, sub-app data. The four kinds of state, the
+  caches, Changed<T>, sub-app data, system order. The four kinds of state, the
   classification test, the recurring defects, and the Bevy 0.20 facts file.
   Triggers: component design, derived state, source of truth, cache, marker vs
-  enum, Changed<T>, work queue, events vs messages, sub-app, Bevy 0.20 API.
+  enum, Changed<T>, work queue, events vs messages, sub-app, system order,
+  schedule graph, Bevy 0.20 API.
 metadata:
   bevy: "0.20.1"
 ---
@@ -99,6 +100,12 @@ Dimension sub-apps do not use `set_extract`. Main-to-sub data is a field of
 `DimInput` and sub-to-main data is a field of `DimOutput`.
 
 ## Ambiguity test
+
+Before you add a system to a dimension schedule or change an order, draw the
+graph with [`tools/schedule-graph`](../../../tools/schedule-graph/README.md) and
+look at the neighbours. Draw it again after the change. Compare the sync points
+and the largest parallel group of each phase, which the tool prints. The tool
+does not see an access inside a queued command.
 
 Build the real app and run this on the main app and on every `SubApp` before
 the first `update()`; a schedule that is already built is not rebuilt. Filter

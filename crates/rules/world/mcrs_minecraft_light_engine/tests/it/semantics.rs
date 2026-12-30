@@ -274,6 +274,47 @@ fn unloading_a_section_takes_its_light_with_it() {
 }
 
 #[test]
+fn a_column_that_leaves_and_comes_back_in_one_batch_is_lit_like_one_pass() {
+    const TOP: i32 = 2;
+    let slices = |row: i32| (0..=TOP).map(move |y| (y, if y == row { STONE } else { AIR }));
+    let open = -1;
+    for (around, before, after) in [
+        (open, open, TOP),
+        (open, TOP, open),
+        (TOP, open, 0),
+        (TOP, 1, 0),
+    ] {
+        let load = |x: i32, z: i32, row: i32| {
+            slices(row).map(move |(y, block)| Edit::LoadSection {
+                entity: 0,
+                pos: SectionPos::new(x, y, z),
+                blocks: Arc::new(filled(block)),
+            })
+        };
+        let mut world = TestWorld::new(3, TOP + 1, 3);
+        let centre = SectionPos::new(1, 0, 1);
+        world.world.update_now((0..3).flat_map(|z| {
+            (0..3).flat_map(move |x| {
+                let row = if (x, z) == (centre.x, centre.z) {
+                    before
+                } else {
+                    around
+                };
+                load(x, z, row)
+            })
+        }));
+
+        let leave = (0..=TOP).map(|y| Edit::UnloadSection {
+            pos: SectionPos::new(centre.x, y, centre.z),
+        });
+        world
+            .world
+            .update_now(leave.chain(load(centre.x, centre.z, after)));
+        world.check_against_reference();
+    }
+}
+
+#[test]
 fn brightness_applies_sky_darkening_at_read_time() {
     let mut world = TestWorld::new(2, 2, 2);
     let pos = BlockPos::new(8, 20, 8);

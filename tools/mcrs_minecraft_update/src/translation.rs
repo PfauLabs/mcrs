@@ -3,9 +3,9 @@ use std::fmt::Write;
 use std::fs;
 use std::path::Path;
 
-use mcrs_minecraft_client_jar::Directory;
 use mcrs_minecraft_protocol::configuration::tag_reference;
 use mcrs_minecraft_reports::{Datapack, Names};
+use mcrs_zip::Directory;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

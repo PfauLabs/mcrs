@@ -28,13 +28,6 @@ fn quad_anchor(face: usize, n: usize, gu: usize, gv: usize) -> [i32; 3] {
     local
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one packed quad"
-    )
-)]
 #[inline]
 pub(super) fn pack_quad(
     face: usize,

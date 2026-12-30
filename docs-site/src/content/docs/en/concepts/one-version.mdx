@@ -1,28 +1,36 @@
 ---
 title: One game version at a time
-description: Why mcrs targets a single Minecraft snapshot, how it moves to the next one, and what that means for old worlds and old clients.
+description: Why mcrs targets a single Minecraft version, how it moves to the next one, and what that means for old worlds and old clients.
 sidebar:
   order: 6
 kind: explanation
 audience: [jvm, admin, contributor, rust]
 stability: changing
-tracking: [537, 538, 539, 654, 655, 914]
+tracking: [537, 654, 655]
 sources:
   - assets/minecraft/version.json
   - tools/mcrs_minecraft_update/README.md
   - issue:412
   - issue:388
   - issue:537
+  - docs/rfd/0059-versions-and-protocol-compatibility.md
+  - docs/rfd/0085-one-route-for-each-client-version.md
+  - crates/wire/mcrs_minecraft_protocol/src/endpoint_profile.rs
+  - Cargo.toml
+  - docs/spec/translation-claims.md
+  - docs/spec/translation-769.md
+  - docs/spec/translation-770.md
+  - pr:1433
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 import Status from '~/components/Status.astro';
 import { Aside } from '@astrojs/starlight/components';
 
-mcrs follows the newest Minecraft snapshot and supports exactly that one.[^412] Today it is {fact('snapshot')}.
+mcrs follows the newest Minecraft version and supports exactly that one in its core.[^412] Today it is {fact('snapshot')}. Clients of older releases still join, because the network edge translates their protocol.
 
 ## The version lives in one file
 
@@ -40,20 +48,20 @@ The command replaces the version file, the client jar descriptor, the generated 
 
 There are no datafixers, so mcrs does not upgrade old saves. A chunk or player file must carry the targeted `DataVersion`. When the value is missing or different, you get an error that names both numbers, because there is no migration chain.[^388] An unknown field in a file the game wrote is also a loud error, and mcrs does not keep such a field as raw bytes. Worlds written between an update and the ports that follow it are not worth keeping.
 
-A client of the targeted snapshot joins with no translation. Clients of older releases, down to 1.21.4, join through the translator described below.
+A vanilla client of the targeted version joins natively. A client of an older release joins through translation, described below. A client of any other protocol gets a refusal that names the supported range.[^537]
 
-The engine works with the packets of one version and does no version negotiation. Older packet layouts live only in the translation crates at the network edge.
+The engine and the plugins see only the packets of the targeted version. They never see a protocol number, so no game code negotiates a version.
 
 If you run a server for players, read [What mcrs is, and what it is not](/docs/en/start/what-is-mcrs/) first. For production the project points to Paper, Folia, Minestom and Velocity.
 
-## Older clients join through a translator
+## Older clients join through translation
 
-Most players stay on releases, so a lobby or a proxy needs to accept their clients. The network edge translates their protocol.[^537] The translator is a chain of steps, one between each two neighbouring protocols, from the targeted version down to 1.21.4, which is protocol 769. The engine still sees only one version. Each step has a specification that lists what it degrades, and a new snapshot changes only the newest step.
+Most players stay on releases, so a lobby or a proxy needs to accept their clients. Clients of the releases from 1.21.4 (protocol 769) to 26.3 (protocol 777) join a server of the targeted version.[^538][^539] A translator at the network edge converts frames between the client protocol and the targeted protocol. At the handshake the listener picks the transform for the protocol of the client, and a native client passes through unchanged.
 
-The default build includes every step. A Cargo feature such as `oldest-776` in place of the default stops the chain earlier.
+The translator is a chain of hops, one crate for each step between two adjacent protocols. A frame stops only at the hops that have a rule for its packet, and each other hop on the way to the targeted version changes only the packet id. Each hop has a specification in `docs/spec/`, such as `translation-777.md`. The cargo features `oldest-777` down to `oldest-769` choose how far down a build goes, and the root default is `oldest-769`. Without a feature only native clients join.
 
-<Aside type="caution" title="Limits">
-An older client sees a substitute for each block, item and mob that its version does not have. Saves and data packs of older versions stay refused.[^412]
+<Aside type="caution" title="WIP">
+The decision behind the translator is still in review.[^537] The status response always states the targeted protocol, so an older client marks the server as incompatible in its list but can join. Protocols below 769 are out of scope. The server moves each player by the rules of the targeted version, and a plugin cannot replace the movement rules or the table of ids for a version yet. Saves and data packs of older versions stay refused.[^412]
 </Aside>
 
 Next: [Status: what works today](/docs/en/start/status/).
@@ -61,3 +69,5 @@ Next: [Status: what works today](/docs/en/start/status/).
 [^412]: <Status issue={412} /> The decision to target one version at a time, with no backward compatibility.
 [^388]: <Status issue={388} /> The decision that saves are read at exactly the targeted data version, with no datafixers.
 [^537]: <Status issue={537} /> The decision that the network edge translates client protocols down to 1.21.4.
+[^538]: <Status issue={538} /> Translation between the targeted protocol and 26.3 at the network edge.
+[^539]: <Status issue={539} /> A translation step for every release down to 1.21.4.

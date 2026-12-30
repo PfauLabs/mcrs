@@ -26,7 +26,7 @@ use crate::piece::{
     OceanMonumentPiece, OceanRuinPiece, Piece, RuinedPortalPiece, ShipwreckPiece, StrongholdKind,
     StrongholdPiece, SwampHutPiece, WoodlandMansionPiece,
 };
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, StructureProcessor, processor_list};
 

@@ -222,12 +222,10 @@ impl BlockBehaviour<WorldKinds> for SupportAndConnections {
         if !placing.replaceable(replaced, held, Spot::Adjacent) {
             return Err(WriteRefusal::NotPlaceable);
         }
-        let state = placing
-            .placed_state(held, request, replaced)
-            .ok_or(WriteRefusal::NotPlaceable)?;
+        let placement = placing.placement(held, request, target, replaced, &mut read)?;
         let state = self
             .connections
-            .adapt(state, target, PropertySet::EMPTY, &mut read)
+            .adapt(placement.state, target, PropertySet::EMPTY, &mut read)
             .map_err(unloaded)?;
         let stays = self
             .support
@@ -236,7 +234,7 @@ impl BlockBehaviour<WorldKinds> for SupportAndConnections {
             })
             .map_err(unloaded)?;
         if stays {
-            Ok(Placement { target, state })
+            Ok(Placement { state, ..placement })
         } else {
             Err(WriteRefusal::Unsupported)
         }

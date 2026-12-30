@@ -5,17 +5,15 @@ use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use mcrs_minecraft_entity_key::EntityUuid;
 
+use crate::Mob;
+
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AttackTarget(Option<EntityUuid>);
+pub struct AttackTarget(EntityUuid);
 
 impl AttackTarget {
     #[must_use]
-    pub const fn get(self) -> Option<EntityUuid> {
+    pub const fn get(self) -> EntityUuid {
         self.0
-    }
-
-    pub(crate) const fn new(target: Option<EntityUuid>) -> Self {
-        Self(target)
     }
 }
 
@@ -64,10 +62,10 @@ impl Command for AttackTargetRequest {
             expected,
             cause,
         } = self;
-        let Some(&held) = world.get::<AttackTarget>(mob) else {
+        if world.get::<Mob>(mob).is_none() {
             return;
-        };
-        let from = held.get();
+        }
+        let from = world.get::<AttackTarget>(mob).map(|held| held.get());
         let outdated = matches!(expected, ExpectedTarget::Stored(stored) if stored != from);
         if from == target || outdated {
             return;
@@ -84,7 +82,10 @@ impl Command for AttackTargetRequest {
             && change.to != from
             && let Ok(mut mob) = world.get_entity_mut(mob)
         {
-            mob.insert(AttackTarget::new(change.to));
+            match change.to {
+                Some(target) => mob.insert(AttackTarget(target)),
+                None => mob.remove::<AttackTarget>(),
+            };
         }
     }
 }

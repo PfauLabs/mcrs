@@ -3,8 +3,6 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Leaf;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
@@ -150,7 +148,7 @@ fn has_bees(view: &TableView<'_>) -> bool {
 }
 
 fn is_item(view: &TableView<'_>, item: Item) -> bool {
-    view.table().name(NameTable::Item, view.kind().0) == Some(item.location())
+    view.table().name(view.kind().0) == Some(item.location())
 }
 
 fn is_damageable(view: &TableView<'_>) -> bool {

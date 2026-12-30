@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::{CurrentDimension, LocalPlayer};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_voxel::{BlockPos, ColumnPos, RegionPos, SectionPos};
 
@@ -68,7 +68,7 @@ mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
     use bevy::math::DVec3;
-    use mcrs_minecraft_engine_entity::Rotation;
+    use mcrs_minecraft_motion_state::Rotation;
 
     #[test]
     fn the_group_reads_the_way_vanilla_prints_it() {

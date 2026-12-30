@@ -56,12 +56,10 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{
     EntityAssets, EntityClock, EntityPasses, EntityViewPlugin, SlotArena,
 };
-use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
-};
+use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion};
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Rotation, Transform};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_render_format::FrameView;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
@@ -132,6 +130,8 @@ fn spawn(world: &mut World, seed: &mut u64) -> Vec<Pig> {
             let walking = random(seed) < 0.5;
             let heading = random(seed) * 360.0;
             let position = DVec3::new(f64::from(x) + 0.5, 64.0, f64::from(z) + 0.5);
+            let transform =
+                Transform::from_translation(position).with_rotation(Rotation::new(heading, 0.0));
             let mut living = Living::new(heading + 20.0);
             living.body_yaw = heading;
             let entity = world
@@ -139,11 +139,10 @@ fn spawn(world: &mut World, seed: &mut u64) -> Vec<Pig> {
                     ClientEntity {
                         network_id: pigs.len() as i32,
                         uuid: <_>::default(),
-                        kind: EntityType::Pig,
                     },
-                    Motion::new(Placement::new(position, heading, 0.0), position),
+                    EntityType::Pig,
+                    (transform, Motion::new(transform, position)),
                     Age::new(0),
-                    SyncedData::default(),
                     living,
                     equipment,
                 ))
@@ -199,13 +198,14 @@ fn walk(world: &mut World, pigs: &mut [Pig], seed: &mut u64) {
         pig.heading += (random(seed) - 0.5) * 10.0;
         let direction = f64::from(pig.heading.to_radians());
         let step = 0.05 + 0.1 * random(seed);
-        let mut motion = entity.get_mut::<Motion>().unwrap();
-        motion.previous = motion.current;
+        let previous = *entity.get::<Transform>().unwrap();
+        entity.get_mut::<Motion>().unwrap().previous = previous;
+        let mut transform = entity.get_mut::<Transform>().unwrap();
         let side = f64::from(SIDE);
-        let position = &mut motion.current.position;
+        let position = &mut transform.translation;
         position.x = (position.x - direction.sin() * f64::from(step)).clamp(0.0, side);
         position.z = (position.z + direction.cos() * f64::from(step)).clamp(0.0, side);
-        motion.current.yaw = pig.heading;
+        transform.rotation = Rotation::new(pig.heading, 0.0);
         let mut living = entity.get_mut::<Living>().unwrap();
         living.previous_body_yaw = living.body_yaw;
         living.previous_head_yaw = living.head_yaw;

@@ -22,6 +22,7 @@ use mcrs_minecraft_random_tick::GameTick;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveRequest {
+    Players,
     Dirty,
     All,
     Last,
@@ -32,6 +33,10 @@ impl SaveRequest {
     pub fn writes_all(self) -> bool {
         matches!(self, Self::All | Self::Last)
     }
+}
+
+pub(crate) fn columns_save(request: Option<Res<SaveRequest>>) -> bool {
+    request.is_some_and(|request| *request != SaveRequest::Players)
 }
 
 pub(crate) fn mark_changed_sections(
@@ -156,14 +161,6 @@ fn restamp(mut stored: StoredColumn, handed: HandedTicks, now: GameTick) -> Stor
     stored
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only on a save request, and each snapshot moves into the column store"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 pub(crate) fn save_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<&ColumnSections>,
@@ -193,7 +190,9 @@ pub(crate) fn save_loaded_columns(
             };
             let copied = scheduled.copy_column(column, rows, now);
             let unchanged = match *request {
-                SaveRequest::Dirty => !has_unsaved(column_sections, &marks.as_readonly()),
+                SaveRequest::Players | SaveRequest::Dirty => {
+                    !has_unsaved(column_sections, &marks.as_readonly())
+                }
                 SaveRequest::All | SaveRequest::Last => {
                     origin(column_sections, &marks.as_readonly()) == Some(Origin::Unchanged)
                 }
@@ -263,7 +262,7 @@ mod tests {
     use bevy_ecs::world::World;
     use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_anvil::StoredTick;
-    use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+    use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
@@ -317,11 +316,14 @@ mod tests {
         app.add_observer(mark_block_entity::<Discard<(BlockEntityInSection, BlockEntity)>>);
         let section = app.world_mut().spawn(SectionEdits::Saved).id();
         let chest = |seed| {
-            BlockEntity(GeneratedBlockEntity::chest(
-                BlockPos::new(0, 0, 0),
-                "loot".to_owned(),
-                seed,
-            ))
+            BlockEntity(
+                SavedBlockEntity::from_typed(TypedBlockEntity::chest(
+                    BlockPos::new(0, 0, 0),
+                    "loot".to_owned(),
+                    seed,
+                ))
+                .unwrap(),
+            )
         };
         let world = app.world_mut();
         let take_mark = |world: &mut World| {

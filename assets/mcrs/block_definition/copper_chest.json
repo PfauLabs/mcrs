@@ -41,6 +41,7 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:chest",
         "container": {
           "slot_count": 27
         }

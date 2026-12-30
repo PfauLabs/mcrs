@@ -7,22 +7,22 @@ use bevy_app::Last;
 use bevy_app::Update;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
-use bevy_ecs::system::RunSystemOnce;
+use bevy_ecs::system::{Command, RunSystemOnce};
 use bevy_ecs::world::Mut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
-use mcrs_minecraft_engine_dimension::DimensionPlugins;
-use mcrs_minecraft_engine_entity::{
-    ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
+use mcrs_minecraft_engine_dimension::{
+    Dimension, DimensionPlugins, RunningDimension, RunningDimensions,
 };
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_player_state::TeleportSync;
+use mcrs_minecraft_engine_player_state::{EntityTeleportRequest, TeleportSync};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot, PlayerFlying,
@@ -42,13 +42,13 @@ use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
@@ -88,6 +88,16 @@ pub fn add_persistence(app: &mut App) {
         .remove_resource::<DimensionPlugins>()
         .unwrap();
     plugins.build(&OVERWORLD.into(), app.main_mut());
+    let mut running = RunningDimensions::default();
+    running.insert(RunningDimension {
+        label: Entity::PLACEHOLDER,
+        key: THE_NETHER.to_buf(),
+        dimension_type: Id::checked(0, 1).expect("an id"),
+        has_weather: false,
+        holds_world_spawn: false,
+    });
+    app.insert_resource(running);
+    app.world_mut().spawn((Dimension, OVERWORLD.to_buf()));
 }
 
 pub fn gameplay_app() -> App {
@@ -157,6 +167,7 @@ pub fn depart(world: &mut World, player: Entity, cause: CaptureCause) {
         PlayerFlying(false),
         PlayerOpLevel(0),
         TeleportSync::default(),
+        OnGround(true),
     ));
     match cause {
         CaptureCause::Leave => {
@@ -164,12 +175,12 @@ pub fn depart(world: &mut World, player: Entity, cause: CaptureCause) {
             world.run_schedule(Update);
         }
         CaptureCause::DimensionChange => {
-            world.write_message(ChangeDimensionRequest {
-                player,
-                to: ResourceKeyBuf::from(THE_NETHER),
-                transform: Transform::IDENTITY,
-                cause: DimensionChangeCause::Travel,
-            });
+            EntityTeleportRequest {
+                dimension: Some(THE_NETHER.to_buf()),
+                ..EntityTeleportRequest::to(player, Transform::IDENTITY)
+            }
+            .apply(world)
+            .expect("the teleport is accepted");
             world.run_schedule(Last);
         }
         _ => {}

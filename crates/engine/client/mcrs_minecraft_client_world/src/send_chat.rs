@@ -40,13 +40,6 @@ const NOTHING_SEEN: MessageSignature = MessageSignature {
     checksum: 1,
 };
 
-#[cfg_attr(
-    all(mcrs_lint, not(target_family = "wasm")),
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the chat packet carries the wall-clock timestamp in milliseconds that the protocol requires"
-    )
-)]
 pub(crate) fn send_chat(
     mut sent: MessageReader<SendChat>,
     connection: Option<Single<PlayConnection, With<JoinedGame>>>,

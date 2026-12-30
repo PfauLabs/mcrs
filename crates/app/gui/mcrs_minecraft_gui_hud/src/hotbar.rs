@@ -160,7 +160,6 @@ mod tests {
     use mcrs_minecraft_gui_slots::SlotIconPlugin;
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_item_icon::IconSources;
-    use mcrs_minecraft_item_shape::{NameLookup, NameTable};
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_item_table::StackWithTable;
@@ -187,7 +186,7 @@ mod tests {
 
     fn stone(count: u8) -> ItemStack {
         let location = ResourceLocation::read("minecraft:stone").unwrap();
-        let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
+        let kind = Kind(TABLE.id(location).unwrap());
         ItemStack::new(kind, Count::new(count).unwrap())
     }
 

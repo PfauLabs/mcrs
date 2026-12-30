@@ -1,12 +1,13 @@
 use crate::command_messages::{CommandMessages, Feedback};
+use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation};
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
 use mcrs_minecraft_engine_player_flow::DimensionChangeError;
-use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerOrder, TeleportOrder};
-use mcrs_minecraft_engine_player_state::Arrival;
+use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerOrder};
+use mcrs_minecraft_engine_player_state::{Arrival, EntityTeleportRequest, Place, TeleportRefusal};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_mode::GameMode;
@@ -20,8 +21,8 @@ pub enum PlayerChangeError {
     NoDimension,
     #[error("the player did not change: {0}")]
     Change(DimensionChangeError),
-    #[error("an observer cancelled the change")]
-    Cancelled,
+    #[error("the player did not move: {0}")]
+    Teleport(TeleportRefusal),
 }
 
 pub struct Worlds<'w> {
@@ -59,7 +60,7 @@ impl<'w> Worlds<'w> {
         player: PlayerSession,
         destination: usize,
         arrival: Arrival,
-    ) -> Result<TeleportOrder, PlayerChangeError> {
+    ) -> Result<Place, PlayerChangeError> {
         let to = self
             .targets
             .dimensions
@@ -72,26 +73,34 @@ impl<'w> Worlds<'w> {
             .players
             .get_mut(player)
             .ok_or(PlayerChangeError::NotOnline)?;
-        let order = TeleportOrder { to, arrival };
-        let accepted = if let Some(entity) = entry.entity {
-            mcrs_minecraft_engine_player_flow::teleport(self.world, entity, order).map_err(
-                |error| match error {
-                    DimensionChangeError::Cancelled => PlayerChangeError::Cancelled,
-                    error => PlayerChangeError::Change(error),
-                },
-            )?
+        let transform = arrival.transform();
+        let place = if let Some(entity) = entry.entity {
+            EntityTeleportRequest {
+                dimension: Some(to),
+                arrival,
+                ..EntityTeleportRequest::to(entity, transform)
+            }
+            .apply(self.world)
+            .map_err(PlayerChangeError::Teleport)?
         } else {
-            send(self.world, player, PlayerOrder::Teleport(order.clone()));
-            order
+            let order = PlayerOrder::Teleport {
+                dimension: to.clone(),
+                arrival,
+            };
+            send(self.world, player, order);
+            Place {
+                dimension: to,
+                transform,
+            }
         };
         entry.dimension = self
             .targets
             .dimensions
             .iter()
-            .position(|dimension| dimension.key == accepted.to)
+            .position(|dimension| dimension.key == place.dimension)
             .ok_or(PlayerChangeError::NoDimension)?;
-        entry.transform = accepted.arrival.transform;
-        Ok(accepted)
+        entry.transform = place.transform;
+        Ok(place)
     }
 
     pub fn set_game_mode(

@@ -8,12 +8,13 @@ use bevy_ecs::query::With;
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerSessionCounter};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, GameProfile, SavedSpawn};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_profile::ProfileProperties;
@@ -175,6 +176,7 @@ fn a_read_only_world_keeps_its_changes_in_memory_and_its_folder_stays_as_it_was(
     let mut app = WorldServer {
         worlds: WorldPlacement::Pool,
         world: Some(WorldFolder::ReadOnly(dir.clone())),
+        ..WorldServer::default()
     }
     .start();
     let label = label_of(&app, OVERWORLD);

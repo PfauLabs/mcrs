@@ -3,54 +3,40 @@ use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FlatLayer {
-    pub state: BlockStateId,
-    pub height: u32,
+#[derive(Clone, Copy)]
+pub(crate) struct StateLayer {
+    pub(crate) state: BlockStateId,
+    pub(crate) height: i32,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FlatLayers {
-    layers: Vec<FlatLayer>,
+const SECTION_HEIGHT: i32 = 1 << SectionPos::BITS;
+
+pub(crate) fn block_palettes(layers: &[StateLayer], layout: ColumnLayout) -> Vec<BlockPalette> {
+    let min_y = layout.min_y();
+    layout
+        .section_ys()
+        .map(|section_y| section(layers, min_y, section_y))
+        .collect()
 }
 
-impl FlatLayers {
-    const SECTION_HEIGHT: i32 = 1 << SectionPos::BITS;
-
-    #[must_use]
-    pub fn new(layers: Vec<FlatLayer>) -> Self {
-        Self { layers }
-    }
-
-    #[must_use]
-    pub fn block_palettes(&self, layout: ColumnLayout) -> Vec<BlockPalette> {
-        let min_y = layout.min_y();
-        layout
-            .section_ys()
-            .map(|section_y| self.section(min_y, section_y))
-            .collect()
-    }
-
-    fn section(&self, min_y: i32, section_y: i32) -> BlockPalette {
-        let bottom = section_y.saturating_mul(Self::SECTION_HEIGHT);
-        let top = bottom.saturating_add(Self::SECTION_HEIGHT);
-        let mut palette = BlockPalette::homogeneous(VoxelId::default());
-        let mut y = min_y;
-        for layer in &self.layers {
-            if y >= top {
-                break;
-            }
-            let height = i32::try_from(layer.height).unwrap_or(i32::MAX);
-            let layer_top = y.saturating_add(height);
-            let local = |world_y: i32| usize::try_from(world_y.clamp(bottom, top) - bottom).ok();
-            if let Some((from, to)) = local(y).zip(local(layer_top)) {
-                let state = VoxelId(layer.state.number());
-                palette.fill_box(0, SectionPos::SIZE, from, to, 0, SectionPos::SIZE, state);
-            }
-            y = layer_top;
+fn section(layers: &[StateLayer], min_y: i32, section_y: i32) -> BlockPalette {
+    let bottom = section_y.saturating_mul(SECTION_HEIGHT);
+    let top = bottom.saturating_add(SECTION_HEIGHT);
+    let mut palette = BlockPalette::homogeneous(VoxelId::default());
+    let mut y = min_y;
+    for layer in layers {
+        if y >= top {
+            break;
         }
-        palette
+        let layer_top = y.saturating_add(layer.height);
+        let local = |world_y: i32| usize::try_from(world_y.clamp(bottom, top) - bottom).ok();
+        if let Some((from, to)) = local(y).zip(local(layer_top)) {
+            let state = VoxelId(layer.state.number());
+            palette.fill_box(0, SectionPos::SIZE, from, to, 0, SectionPos::SIZE, state);
+        }
+        y = layer_top;
     }
+    palette
 }
 
 #[cfg(test)]
@@ -62,21 +48,21 @@ mod tests {
         let layout = ColumnLayout::new(-4, 24).expect("24 sections from -4");
         let state = |number| BlockStateId::checked(number, 4).expect("below the bound");
         let (bedrock, dirt, grass) = (state(1), state(2), state(3));
-        let layers = FlatLayers::new(vec![
-            FlatLayer {
+        let layers = [
+            StateLayer {
                 state: bedrock,
                 height: 1,
             },
-            FlatLayer {
+            StateLayer {
                 state: dirt,
                 height: 2,
             },
-            FlatLayer {
+            StateLayer {
                 state: grass,
                 height: 1,
             },
-        ]);
-        let palettes = layers.block_palettes(layout);
+        ];
+        let palettes = block_palettes(&layers, layout);
         let at = |y: usize, x: usize, z: usize| palettes[0].get_cell(x, y, z).expect("inside");
         assert_eq!(
             [

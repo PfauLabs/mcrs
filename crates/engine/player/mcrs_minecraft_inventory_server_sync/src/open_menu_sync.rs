@@ -22,6 +22,7 @@ use crate::menu_content::SyncedMenu;
 use crate::menu_content::menu_content;
 use crate::menu_sync::MenuSync;
 use crate::send_full_state::FullSends;
+use crate::sent_selected::SentSelected;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
@@ -73,7 +74,7 @@ pub(crate) fn open_menu_sync(
             ));
             commands
                 .entity(viewer)
-                .insert_if_new(LastContainerId::default());
+                .insert_if_new((LastContainerId::default(), SentSelected::default()));
             if !sends.0.contains(&viewer) {
                 sends.0.push(viewer);
             }

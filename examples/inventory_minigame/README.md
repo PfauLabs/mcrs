@@ -20,5 +20,4 @@ inventory packet crate. The integration test has one case for each plugin.
 
 ```sh
 cargo nextest run -p mcrs_minecraft_inventory_minigame
-cargo nextest run -p xtask
 ```

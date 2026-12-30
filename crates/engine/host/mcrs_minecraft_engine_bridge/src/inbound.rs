@@ -71,14 +71,6 @@ struct Reader<'a, 'w, 's> {
     rate_limit: InboundRateLimit,
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when a client is disconnected or a packet is rejected: the translated disconnect text, the malformed packet cause and the connection calls into the network crate that build the refusal"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(17))]
 pub fn bridge_inbound(
     mut conns: Populated<(
         Entity,

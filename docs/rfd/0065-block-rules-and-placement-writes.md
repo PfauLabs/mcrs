@@ -66,9 +66,9 @@ these steps:
    "One break contract" states who gets the effects.
 3. It removes each replaced block entity.
 4. It sends `BlockPlaced` and the drops of the cascades.
-5. For a break that changed the world, it triggers the event `BlockBroken` with the rolled drops. An
-   observer can change the field `drops`. The turn sends the drops after all observers of the event.
-   A break that changed nothing has no event and no drops.
+5. For a break that changed the world, it writes the message `BlockDropsRolled` for each block that can
+   drop, and it triggers the event `BlockBroken`. A break that changed nothing has no event and no
+   drops. "Block drops work like mob drops" states how the stacks reach the world.
 6. It gives a `TurnReport` or a `TurnError` to the answer system of the caller, when there is one.
 
 One turn is one registered Bevy system, `take_turn`. The block tick is another system. Both use the
@@ -79,8 +79,26 @@ at once, and its caller gets the result at once. Its own `BlockBroken` waits in 
 `BrokenBlocks` until the current event ends. So a chain of 1000 breaks does not nest, and it does not
 use the stack. All these events run before the next packet.
 
-An earlier version sent the drops from an observer of the engine. Bevy gives no order to the observers
-of one event, so a change of `drops` in another observer had an effect only by chance.
+### Block drops work like mob drops
+
+**Supersedes** the field `drops` of `BlockBroken` and the message `ItemDropped`.
+
+The engine rolls the drops and writes `BlockDropsRolled`, one for each block that can drop: a block
+that a turn breaks, and a block that the simulation destroys. The list of stacks can be empty. The engine makes no item motion. The vanilla
+item entity plugin spawns the stack entities and queues the command `ReleaseDrops`. The command
+triggers the event `BlockDestroyDrops`, and then launches the stacks that the event still holds. The
+list of the event, `DropStacks`, remembers each stack that was in it. The command despawns a removed
+stack that no slot and no place in the world took. A mob death uses the same command and the same list
+with `MobDeathDrops`, and so does a falling block with `FallingBlockDrops`. Only the command makes a
+`DropStacks`, so an observer cannot replace a list and lose its record.
+
+The plugin reads the message in `TickSet::Decide`, before the item motion of `TickSet::Simulate`. A
+block that a turn breaks before that phase drops in the same tick. The items of a block that loses its support in such a break come
+before the items of the broken block (BRK-LOOT-003). A block that the simulation destroys in
+`BlockSimulationSet` gets its item entity in the next tick.
+
+An earlier version had the drops in `BlockBroken` and one message for each stack. A block that the
+simulation destroyed had no event, so a plugin could not change its drops.
 
 The write and its application are one operation. An earlier version of this section had a message for
 the write and a public command `run_block_ingress` that applied it. A caller that did not queue the
@@ -183,7 +201,7 @@ set calculates nothing and sends no shape update.
 ### One placement contract
 
 `BlockBehaviour::place` takes the `PlaceRequest` and a read that returns a `Result`. It returns
-`Placement { target, state }`, or a `WriteRefusal`. The request holds the clicked position, the face,
+`Placement { target, state, additional }`, or a `WriteRefusal`. The request holds the clicked position, the face,
 the cursor, the look, the sneak and the state that the held item places. The vanilla hook runs, in the
 order of PLC-ORD-001:
 
@@ -192,9 +210,17 @@ order of PLC-ORD-001:
 - step 12: the state from the item and the click, with the connections of the target;
 - step 13: the support test, which reads the target as the new state.
 
-The kernel then runs step 14 and step 15 on the result. Step 14 tests the collision shape of the
-state against the box of the placer from the request and against the other blockers. Step 15 is the
-section access of the target: a target outside the dimension refuses the write with `OutsideWorld`.
+For a door, bed or tall plant, the hook checks that the second position is replaceable and returns
+a `PlacedCell { pos, state }` in `additional` (PLC-PRT-001 to PLC-PRT-004). A placement can also
+change an existing neighbour, as when chests join (PLC-PRT-006). A single-cell placement sets
+`additional` to `None`. Door hinges follow PLC-PRT-005.
+Step 14 tests only the target shape against the placer and the other blockers (PLC-ENT-004).
+Step 15 checks write access to every section involved before either part changes.
+
+Both cells enter the volume before either sends neighbour updates (PLC-PRT-007). Each changed cell adds one
+to `changed_writes`. An unchanged cell sends no updates. If the second write fails, the kernel
+restores the first cell before reporting the refusal. The turn consumes one item whenever at least
+one cell changed.
 
 - The hook reads every position that it needs, in a set that does not depend on the results
   (PLC-LOD-001). A read that fails refuses the placement with `Unloaded`.

@@ -28,24 +28,48 @@ impl Number {
         }
     }
 
-    pub(crate) fn to_i64(self) -> i64 {
+    #[must_use]
+    pub fn to_f32(self) -> f32 {
+        match self {
+            Number::Whole(value) => value as f32,
+            Number::Fraction(value) => value as f32,
+        }
+    }
+
+    #[must_use]
+    pub fn to_i64(self) -> i64 {
         match self {
             Number::Whole(value) => value,
             Number::Fraction(value) => value.floor() as i64,
         }
     }
 
-    pub(crate) fn to_i32(self) -> i32 {
+    #[must_use]
+    pub fn to_i32(self) -> i32 {
         match self {
             Number::Whole(value) => value as i32,
             Number::Fraction(value) => value.floor() as i32,
         }
     }
 
-    pub(crate) fn to_i8(self) -> i8 {
+    #[must_use]
+    pub fn to_i16(self) -> i16 {
+        match self {
+            Number::Whole(value) => value as i16,
+            Number::Fraction(value) => value.floor() as i16,
+        }
+    }
+
+    #[must_use]
+    pub fn to_i8(self) -> i8 {
         match self {
             Number::Whole(value) => value as i8,
             Number::Fraction(value) => value.floor() as i8,
         }
+    }
+
+    #[must_use]
+    pub fn to_bool(self) -> bool {
+        self.to_i8() != 0
     }
 }

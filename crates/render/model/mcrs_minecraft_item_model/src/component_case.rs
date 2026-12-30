@@ -1,7 +1,7 @@
 use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
@@ -26,7 +26,7 @@ pub struct ComponentCase {
 }
 
 impl ComponentCase {
-    pub(crate) fn read<L: NameLookup>(
+    pub(crate) fn read<L: NameIds>(
         component: DataComponentType,
         saved: DataValue,
         names: &L,

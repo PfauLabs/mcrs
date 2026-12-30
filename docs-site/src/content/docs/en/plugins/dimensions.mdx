@@ -9,7 +9,8 @@ stability: changing
 tracking: [142, 143, 144, 145, 154, 546, 677]
 sources:
   - crates/engine/host/mcrs_minecraft_engine_cells/src/sub_app_builder.rs
-  - crates/engine/entity/mcrs_minecraft_engine_entity/src/player.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/player_dimension_change.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/player_request.rs
   - docs/command-dimensions.md
   - crates/engine/world/mcrs_minecraft_engine_dimension/src/sub_app.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs
@@ -21,9 +22,9 @@ sources:
   - issue:362
   - issue:546
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -71,9 +72,11 @@ For a plugin this means that you do not keep your own copy of the game clock ins
 
 ## A player moves between dimensions as a message
 
-A system of one dimension cannot reach another world, so the server cannot move the entity of a player from one world to the other. A portal, or any other move decided inside a tick, writes a request:[^362]
+A system of one dimension cannot reach another world, so the server cannot move the entity of a player from one world to the other. A system that moves a player queues a request in the world of the player:[^362]
 
-<Example file="crates/engine/entity/mcrs_minecraft_engine_entity/src/player.rs" from={"#[derive(Message, Clone, Debug)]\npub struct ChangeDimensionRequest"} title="ChangeDimensionRequest" />
+<Example file="crates/engine/player/mcrs_minecraft_engine_player_state/src/player_request.rs" from="pub struct EntityTeleportRequest {" title="EntityTeleportRequest" />
+
+The field `dimension` names the other dimension. [Teleport a player](/docs/en/plugins/players/#teleport-a-player) shows the call. If you teleport a player in the tick of a respawn, after the respawn, the player appears at the place of the teleport.
 
 At the end of the tick, the old world takes the carried state of the player, despawns the player and hands a departure to the host. The player arrives in the new world on the next tick. The rules are in the section "Change of dimension" of [docs/command-dimensions.md](https://github.com/PfauLabs/mcrs/blob/main/docs/command-dimensions.md).
 
@@ -81,19 +84,11 @@ The carried state holds only the player components that are registered for persi
 
 The same document describes how commands work across worlds. A command runs in one world. Its effects on other worlds are messages, and the host forwards them between ticks. The page [Add a command](/docs/en/plugins/commands/) shows how a handler writes such an effect.
 
-## You cannot create a dimension at run time yet
+## Create and close dimensions while the server runs
 
-<Aside type="caution" title="WIP">
-The dimension list is fixed when the server starts. A lobby or a minigame cannot create a world for a match and remove it afterwards.
+The dimension list is not fixed at start. A plugin creates, opens, saves, closes and deletes dimensions with the system parameter `Dimensions`, and gives each new dimension a chunk generator.[^546] [Generate chunks and open dimensions](/docs/en/plugins/generators-and-dimensions/) shows the calls.
 
-The plan has three messages:[^546]
-
-- A public message adds a dimension world with a name, a dimension type, a chunk source and its plugins.[^281]
-- One message removes a dimension world and moves its players first.
-- One message moves a player to a named world and position, and a plugin can cancel it.[^283]
-
-The plan needs players that arrive in the target dimension as full players, user plugins inside every dimension world and the chunk source above.[^142][^280] It sets a direction without a promise.
-</Aside>
+A public way for the server app to move a player, and an event that a plugin can cancel for it, are planned.[^283]
 
 Next: [Remove and replace vanilla parts](/docs/en/plugins/customize-server/).
 
@@ -101,7 +96,5 @@ Next: [Remove and replace vanilla parts](/docs/en/plugins/customize-server/).
 [^280]: <Status issue={280} /> Lets user plugins run inside every dimension world.
 [^357]: <Status issue={357} /> The decision that global mutable state has one writer.
 [^159]: <Status issue={159} /> One registry of persisted components for saving, handover and dimension travel.
-[^546]: <Status issue={546} /> Plans to create and remove dimension worlds at run time and move players between them.
-[^281]: <Status issue={281} /> Plans the chunk source as a replaceable plugin point, with empty and flat sources.
+[^546]: <Status issue={546} /> Tracks how to create and remove dimension worlds at run time and move players between them.
 [^283]: <Status issue={283} /> Tracks public player events that a plugin can cancel.
-[^142]: <Status issue={142} /> Tracks that players arrive in the target dimension as full players.

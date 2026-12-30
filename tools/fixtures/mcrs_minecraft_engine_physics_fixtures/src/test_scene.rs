@@ -19,25 +19,29 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
-use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
+use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::{BodyRotation, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{
-    BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_entity,
+    BodyStart, Gait, Kinematics, moves_as_living, orientation_state,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health, type_max_health};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_motion_state::{
+    BodyRotation, BodyState, MoveInput, OrientationState, Steering, Transform, Velocity,
+    WantedRotation,
+};
 use mcrs_minecraft_random::WorldSeed;
 
-use crate::moving_entity::{moving_state, rest_of};
+use crate::moving_entity::{mob_start, moving_state, rest_of, spawn_server_entity};
 use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
     WorldViewMut, reconcile_columns,
@@ -54,15 +58,9 @@ use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey, WriterKey};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -73,12 +71,7 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
-use mcrs_minecraft_engine_damage::type_max_health;
-use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
@@ -198,6 +191,7 @@ impl TestScene {
             .world_mut()
             .spawn((
                 Dimension,
+                OVERWORLD.to_buf(),
                 DimensionTypeConfig::new(MIN_Y, HEIGHT),
                 SectionIndex::new(),
                 ColumnIndex::default(),
@@ -266,10 +260,6 @@ impl TestScene {
     ) -> Entity {
         let world = self.app.world_mut();
         let living = moves_as_living(entity_type);
-        let mob = Mob {
-            looks: MobLooks::default(),
-            tags: Vec::new(),
-        };
         let mut commands = world.commands();
         let mut spawned = commands.spawn_empty();
         let kind = if living {
@@ -282,7 +272,7 @@ impl TestScene {
         }
         spawned.insert(MotionId(id));
         spawn_server_entity(spawned.reborrow(), key, entity_type, start);
-        spawned.insert(mob);
+        spawned.insert(Mob);
         let entity = spawned.id();
         world.flush();
         if living {
@@ -293,19 +283,23 @@ impl TestScene {
     }
 
     #[must_use]
-    pub fn request_mob(&mut self, uuid: u128, kind: EntityType, at: DVec3) -> Option<Entity> {
-        self.app.world_mut().write_message(MobSpawnRequest {
-            entity_type: kind,
-            position: at,
-            uuid,
-            setup: SpawnSetup::None,
-            extras: MobExtras::default(),
-        });
+    pub fn spawn_mob(&mut self, uuid: u128, kind: EntityType, at: DVec3) -> Entity {
+        let world = self.app.world_mut();
+        let mob = world
+            .commands()
+            .spawn((
+                Mob,
+                kind,
+                EntityUuid::from_u128(uuid),
+                Transform {
+                    translation: at,
+                    ..Transform::IDENTITY
+                },
+            ))
+            .id();
+        world.flush();
         self.step();
-        self.app
-            .world()
-            .resource::<EntityIndex>()
-            .get(EntityUuid::from_u128(uuid))
+        mob
     }
 
     #[must_use]

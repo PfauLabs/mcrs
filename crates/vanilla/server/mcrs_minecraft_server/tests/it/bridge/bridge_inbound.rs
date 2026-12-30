@@ -22,7 +22,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_move_validate::{Disconnect, Verdict};
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::ReceivedPacket;
+use mcrs_minecraft_network::{InboundSender, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::EndpointProfile;
@@ -52,7 +52,7 @@ fn build_inbound_world() -> World {
     world
 }
 
-fn spawn_ingame_connection(world: &mut World) -> (Entity, flume::Sender<ReceivedPacket>) {
+fn spawn_ingame_connection(world: &mut World) -> (Entity, InboundSender) {
     let (raw, _outgoing_rx, inbound_tx) = mock_connection::make_mock_raw_connection_full();
     let entity = world
         .spawn((
@@ -93,8 +93,8 @@ fn bridge_inbound_emits_received_packet_event() {
     let dim_a = Entity::from_raw_u32(10).expect("nonzero");
     let dim_b = Entity::from_raw_u32(11).expect("nonzero");
 
-    let (socket_a, tx_a) = spawn_ingame_connection(&mut world);
-    let (socket_b, tx_b) = spawn_ingame_connection(&mut world);
+    let (socket_a, mut tx_a) = spawn_ingame_connection(&mut world);
+    let (socket_b, mut tx_b) = spawn_ingame_connection(&mut world);
 
     mock_connection::register_player(&mut world, socket_a, dim_a);
     mock_connection::register_player(&mut world, socket_b, dim_b);
@@ -111,14 +111,14 @@ fn bridge_inbound_emits_received_packet_event() {
     );
 }
 
-fn connected_player(world: &mut World) -> (Entity, flume::Sender<ReceivedPacket>) {
+fn connected_player(world: &mut World) -> (Entity, InboundSender) {
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     let (socket, tx) = spawn_ingame_connection(world);
     mock_connection::register_player(world, socket, dim);
     (socket, tx)
 }
 
-fn arrive(world: &mut World, tx: &flume::Sender<ReceivedPacket>, arrival: Instant, count: u32) {
+fn arrive(world: &mut World, tx: &mut InboundSender, arrival: Instant, count: u32) {
     for seq in 0..count {
         let mut packet = make_received_packet(seq);
         packet.timestamp = arrival;
@@ -132,12 +132,12 @@ fn a_burst_of_100_packets_after_a_stall_of_3_seconds_keeps_the_connection() {
     for limit in [InboundRateLimit::default(), InboundRateLimit(50)] {
         let mut world = build_inbound_world();
         world.insert_resource(limit);
-        let (socket, tx) = connected_player(&mut world);
+        let (socket, mut tx) = connected_player(&mut world);
         let start = Instant::now();
 
-        arrive(&mut world, &tx, start, 20);
-        arrive(&mut world, &tx, start + Duration::from_secs(3), 100);
-        arrive(&mut world, &tx, start + Duration::from_secs(4), 1);
+        arrive(&mut world, &mut tx, start, 20);
+        arrive(&mut world, &mut tx, start + Duration::from_secs(3), 100);
+        arrive(&mut world, &mut tx, start + Duration::from_secs(4), 1);
 
         assert!(
             world.get::<ServerSideConnection>(socket).is_some(),
@@ -157,14 +157,19 @@ fn a_burst_of_100_packets_after_a_stall_of_3_seconds_keeps_the_connection() {
 fn a_rate_above_the_limit_ends_the_connection() {
     let mut world = build_inbound_world();
     world.insert_resource(InboundRateLimit(50));
-    let (socket, tx) = connected_player(&mut world);
+    let (socket, mut tx) = connected_player(&mut world);
     let start = Instant::now();
 
     for second in 0..3 {
-        arrive(&mut world, &tx, start + Duration::from_secs(second), 100);
+        arrive(
+            &mut world,
+            &mut tx,
+            start + Duration::from_secs(second),
+            100,
+        );
     }
     assert!(world.get::<ServerSideConnection>(socket).is_some());
-    arrive(&mut world, &tx, start + Duration::from_secs(3), 1);
+    arrive(&mut world, &mut tx, start + Duration::from_secs(3), 1);
 
     assert!(
         world.get_entity(socket).is_err(),
@@ -199,14 +204,15 @@ fn packets_wait_until_in_the_dimension(before_entry: fn(Entity) -> Place) {
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
-    let (socket, tx) = spawn_ingame_connection(&mut world);
+    let (socket, mut tx) = spawn_ingame_connection(&mut world);
     let (player, _) = mock_connection::register_player_at(&mut world, socket, before_entry(dim));
-    let sent: Vec<ReceivedPacket> = (0..tx.capacity().unwrap() as u32)
-        .map(make_received_packet)
-        .collect();
-    let payloads: Vec<_> = sent.iter().map(|packet| packet.payload.clone()).collect();
-    for packet in sent {
-        tx.try_send(packet).unwrap();
+    let mut payloads = Vec::new();
+    for packet in (0..).map(make_received_packet) {
+        let payload = packet.payload.clone();
+        if tx.try_send(packet).is_err() {
+            break;
+        }
+        payloads.push(payload);
     }
 
     run_inbound(&mut world);
@@ -236,7 +242,7 @@ fn peer_leaves_before_entry(before_entry: fn(Entity) -> Place) {
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     world.resource_mut::<DimInputs>().insert(dim);
-    let (socket, tx) = spawn_ingame_connection(&mut world);
+    let (socket, mut tx) = spawn_ingame_connection(&mut world);
     mock_connection::register_player_at(&mut world, socket, before_entry(dim));
     tx.try_send(make_received_packet(0)).unwrap();
 
@@ -286,8 +292,8 @@ fn deliver<R: Row>(id: i32) -> impl Fn(On<Received<R>>, bevy_ecs::system::ResMut
 #[test]
 fn a_failed_decode_is_counted_under_its_packet() {
     let mut world = build_inbound_world();
-    let (_short, short_tx) = spawn_ingame_connection(&mut world);
-    let (_long, long_tx) = spawn_ingame_connection(&mut world);
+    let (_short, mut short_tx) = spawn_ingame_connection(&mut world);
+    let (_long, mut long_tx) = spawn_ingame_connection(&mut world);
     short_tx
         .try_send(frame(keep_alive_row(), &[0, 0, 0]))
         .unwrap();
@@ -304,7 +310,7 @@ fn a_failed_decode_is_counted_under_its_packet() {
 #[test]
 fn a_row_without_a_structure_counts_nothing() {
     let mut world = build_inbound_world();
-    let (socket, tx) = spawn_ingame_connection(&mut world);
+    let (socket, mut tx) = spawn_ingame_connection(&mut world);
     tx.try_send(frame(row_without_structure(), &[5; 12]))
         .unwrap();
     tx.try_send(frame(keep_alive_row(), &7i64.to_be_bytes()))
@@ -320,8 +326,8 @@ fn a_row_without_a_structure_counts_nothing() {
 #[test]
 fn each_loop_counts_only_its_own_connections() {
     let mut world = build_inbound_world();
-    let (_game, game_tx) = spawn_ingame_connection(&mut world);
-    let (raw, _outgoing_rx, login_tx) = mock_connection::make_mock_raw_connection_full();
+    let (_game, mut game_tx) = spawn_ingame_connection(&mut world);
+    let (raw, _outgoing_rx, mut login_tx) = mock_connection::make_mock_raw_connection_full();
     world.spawn((
         ServerSideConnection { raw: Box::new(raw) },
         ConnectionState::Login,
@@ -425,7 +431,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
         world.init_resource::<DeliveredIds>();
         world.add_observer(deliver::<game::ServerboundKeepAlive>(keep_alive_row()));
         world.add_observer(deliver::<ServerboundHello<'static>>(hello));
-        let (mut raw, mut outgoing, tx) = mock_connection::make_mock_raw_connection_full();
+        let (mut raw, mut outgoing, mut tx) = mock_connection::make_mock_raw_connection_full();
         mock_connection::bring_client_to(state, &mut raw, &mut outgoing);
         let socket = world
             .spawn((
@@ -477,7 +483,7 @@ fn frames_after_configuration_ack_use_the_configuration_table() {
             delivered.0.push(event.packet().unwrap().0.payload as i32);
         },
     );
-    let (socket, tx) = spawn_ingame_connection(&mut world);
+    let (socket, mut tx) = spawn_ingame_connection(&mut world);
     mock_connection::register_player_at(&mut world, socket, Place::Unplaced);
     let acknowledged = game::ServerboundConfigurationAcknowledged::ID;
     let keep_alive = configuration::ServerboundKeepAlive::ID;
@@ -571,7 +577,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
         world.init_resource::<DeliveredIds>();
         world.add_observer(deliver::<ServerboundSetCreativeModeSlot>(creative));
         world.add_observer(deliver::<ServerboundEditBook<'static>>(edit_book));
-        let (mut raw, mut outgoing, tx) = mock_connection::make_mock_raw_connection_full();
+        let (mut raw, mut outgoing, mut tx) = mock_connection::make_mock_raw_connection_full();
         mock_connection::bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
         let socket = world
             .spawn((
@@ -718,8 +724,14 @@ struct InboundPass {
     routed: Vec<String>,
     ends: Vec<(DisconnectCause, u64)>,
     malformed: u64,
-    unread: Vec<usize>,
+    unread: Vec<Option<usize>>,
     written: Vec<Vec<Bytes>>,
+}
+
+fn unread(world: &mut World, socket: Entity) -> Option<usize> {
+    let mut connection = world.get_mut::<ServerSideConnection>(socket)?;
+    let packets = std::iter::from_fn(|| connection.raw.try_recv().ok().flatten());
+    Some(packets.count())
 }
 
 fn pass_over_the_crowd(start: Instant) -> InboundPass {
@@ -736,9 +748,9 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
     );
     let dim = Entity::from_raw_u32(100_000).unwrap();
     world.resource_mut::<DimInputs>().insert(dim);
-    let (mut peers, mut wires) = (Vec::new(), Vec::new());
+    let (mut peers, mut wires, mut sockets) = (Vec::new(), Vec::new(), Vec::new());
     for (seq, input) in (0..CROWD).zip(INPUTS.into_iter().cycle()) {
-        let (mut raw, mut outgoing, tx) = mock_connection::make_mock_raw_connection_full();
+        let (mut raw, mut outgoing, mut tx) = mock_connection::make_mock_raw_connection_full();
         mock_connection::bring_client_to(ConnectionState::Game, &mut raw, &mut outgoing);
         let connection = ServerSideConnection { raw: Box::new(raw) };
         let socket = world.spawn((connection, ConnectionState::Game)).id();
@@ -750,6 +762,7 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
         }
         peers.extend((!input.leaves()).then_some(tx));
         wires.push(outgoing);
+        sockets.push(socket);
     }
 
     run_inbound(&mut world);
@@ -764,7 +777,10 @@ fn pass_over_the_crowd(start: Instant) -> InboundPass {
             .iter()
             .map(|packet| format!("{packet:?}"))
             .collect(),
-        unread: peers.iter().map(flume::Sender::len).collect(),
+        unread: sockets
+            .into_iter()
+            .map(|socket| unread(&mut world, socket))
+            .collect(),
         written: wires
             .iter_mut()
             .map(|wire| {

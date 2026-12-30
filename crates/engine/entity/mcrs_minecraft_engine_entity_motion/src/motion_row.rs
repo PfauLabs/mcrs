@@ -1,10 +1,10 @@
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_entity_kind::{EntitySize, HeadLimits, LivingKind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::ClimbRule;
-use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::StuckIgnore;
+use mcrs_minecraft_motion_row::Category;
+use mcrs_minecraft_motion_row::ClimbRule;
+use mcrs_minecraft_motion_row::MotionRow;
+use mcrs_minecraft_motion_row::StuckIgnore;
 use mcrs_minecraft_pose::Dimensions;
 
 #[must_use]

@@ -90,23 +90,19 @@ pub fn the_dimension_timelines_tag_round_trips_to_the_string_the_asset_holds(app
             .origin(id)
             .unwrap_or_else(|| panic!("{rl} has no pack"))
             .id();
-        let root = match pack {
-            "vanilla" => mcrs_minecraft_client_jar::vanilla_dir()
-                .expect("the vanilla data pack is installed")
-                .to_owned(),
-            pack => std::path::PathBuf::from(format!(
-                "assets/{PACKS_ROOT}/{}/minecraft",
-                pack.trim_start_matches("file/")
-            )),
+        let path = format!("dimension_type/{}.json", rl.path());
+        let bytes = match pack {
+            "vanilla" => mcrs_minecraft_client_jar::vanilla_file(&path).unwrap(),
+            pack => {
+                let pack = pack.trim_start_matches("file/");
+                std::fs::read(format!("assets/{PACKS_ROOT}/{pack}/minecraft/{path}")).unwrap()
+            }
         };
         #[derive(serde::Deserialize)]
         struct Raw {
             timelines: Option<String>,
         }
-        let raw: Raw = serde_json::from_slice(
-            &std::fs::read(root.join(format!("dimension_type/{}.json", rl.path()))).unwrap(),
-        )
-        .unwrap();
+        let raw: Raw = serde_json::from_slice(&bytes).unwrap();
 
         let synced = dimension_type.clone().synced().name(&**set).unwrap();
         let sent = serde_json::to_value(synced).unwrap();

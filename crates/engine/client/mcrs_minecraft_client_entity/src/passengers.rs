@@ -3,13 +3,14 @@ use glam::DVec3;
 use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
+use mcrs_minecraft_engine_entity::{Passengers, Riding};
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, KindTicks, Living, Motion, Seat, SeatSlot, SeatVehicle, SyncedData,
+    ClientEntity, EntityFormQuery, KindTicks, Living, Seat, SeatSlot, SeatVehicle,
 };
+use mcrs_minecraft_motion_state::{Transform, Velocity};
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -25,10 +26,10 @@ pub(crate) fn on_set_passengers(
     entities: Res<NetworkEntities>,
     connections: Query<&JoinedGame>,
     own_player: Query<Entity, With<LocalPlayer>>,
-    kinds: Query<&ClientEntity>,
+    kinds: Query<&EntityType>,
     vehicles: Query<&Passengers>,
     riding: Query<&Riding>,
-    mut data: Query<&mut SyncedData>,
+    poses: Query<&Pose>,
     mut remembered: ResMut<RememberedVehicle>,
     mut commands: Commands,
 ) {
@@ -54,12 +55,9 @@ pub(crate) fn on_set_passengers(
             commands.entity(passenger).try_remove::<Riding>();
         }
     }
-    let carries_none = kinds.get(vehicle).is_ok_and(|client| {
-        matches!(
-            client.kind,
-            EntityType::Marker | EntityType::OminousItemSpawner
-        )
-    });
+    let carries_none = kinds
+        .get(vehicle)
+        .is_ok_and(|kind| matches!(kind, EntityType::Marker | EntityType::OminousItemSpawner));
     if carries_none {
         return;
     }
@@ -76,10 +74,11 @@ pub(crate) fn on_set_passengers(
             continue;
         }
         commands.entity(passenger).insert(Riding(vehicle));
-        if let Ok(mut data) = data.get_mut(passenger)
-            && data.pose != Pose::Standing
+        if poses
+            .get(passenger)
+            .is_ok_and(|pose| *pose != Pose::Standing)
         {
-            data.pose = Pose::Standing;
+            commands.entity(passenger).insert(Pose::Standing);
         }
         if own_id == Some(id.0) {
             remembered.forget();
@@ -119,8 +118,7 @@ pub(crate) fn teleport_of(packet: &ClientboundTeleportEntity) -> Teleport {
     Teleport {
         position: packet.position,
         velocity: packet.velocity,
-        yaw: packet.look.yaw,
-        pitch: packet.look.pitch,
+        look: packet.look,
         relative: packet.relatives,
     }
 }
@@ -156,24 +154,27 @@ pub(crate) fn seat_local_player(
         (
             Entity,
             &Riding,
-            &SyncedData,
+            EntityFormQuery,
             &mut LocalMotion,
             &mut Transform,
         ),
         With<LocalPlayer>,
     >,
-    vehicles: Query<(
-        &ClientEntity,
-        &SyncedData,
-        &KindTicks,
-        Option<&Living>,
-        &Motion,
-        &Passengers,
-    )>,
+    vehicles: Query<
+        (
+            &EntityType,
+            EntityFormQuery,
+            &KindTicks,
+            Option<&Living>,
+            &Transform,
+            &Passengers,
+        ),
+        Without<LocalPlayer>,
+    >,
     game_time: Option<Res<GameTime>>,
 ) {
-    let (id, riding, data, mut motion, mut transform) = player.into_inner();
-    let Ok((vehicle, vehicle_data, ticks, living, vehicle_motion, passengers)) =
+    let (id, riding, form, mut motion, mut transform) = player.into_inner();
+    let Ok((&vehicle_kind, vehicle_form, ticks, living, vehicle_transform, passengers)) =
         vehicles.get(riding.0)
     else {
         return;
@@ -183,12 +184,12 @@ pub(crate) fn seat_local_player(
     };
     let seat = Seat::of(
         SeatVehicle {
-            kind: vehicle.kind,
-            data: vehicle_data,
+            kind: vehicle_kind,
+            form: vehicle_form.into(),
             ticks: *ticks,
             walk: living.map(|living| &living.walk),
         },
-        &vehicle_motion.current,
+        vehicle_transform,
         game_time.map_or(0, |time| time.0),
     );
     let slot = SeatSlot {
@@ -197,7 +198,7 @@ pub(crate) fn seat_local_player(
     };
     let rider = SeatVehicle {
         kind: EntityType::Player,
-        data,
+        form: form.into(),
         ticks: KindTicks::default(),
         walk: None,
     };

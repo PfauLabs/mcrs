@@ -1,6 +1,6 @@
 use mcrs_minecraft_engine_tab_list::{TabLook, TabSkin};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_tab_list::{SkinId, TextId};
@@ -90,7 +90,7 @@ impl TabTexts {
         self.skins.get(&id)
     }
 
-    pub(crate) fn hold<L: NameLookup>(&mut self, parts: &TabLook, names: &L) -> HeldLook {
+    pub(crate) fn hold<L: NameIds + IdNames>(&mut self, parts: &TabLook, names: &L) -> HeldLook {
         let mut look = HeldLook {
             name: NameId(self.next()),
             parts: None,
@@ -101,7 +101,7 @@ impl TabTexts {
         look
     }
 
-    pub(crate) fn replace<L: NameLookup>(
+    pub(crate) fn replace<L: NameIds + IdNames>(
         &mut self,
         look: &mut HeldLook,
         parts: &TabLook,
@@ -188,7 +188,7 @@ impl TabTexts {
         ended.clear();
     }
 
-    pub(crate) fn text_name<L: NameLookup>(
+    pub(crate) fn text_name<L: NameIds + IdNames>(
         &mut self,
         child: &HeldLook,
         text: &Text,
@@ -201,7 +201,7 @@ impl TabTexts {
         self.name(key, child.prefix(), child.name().unwrap_or(text), names)
     }
 
-    pub(crate) fn player_name<L: NameLookup>(
+    pub(crate) fn player_name<L: NameIds + IdNames>(
         &mut self,
         child: Option<&HeldLook>,
         player: &HeldLook,
@@ -236,7 +236,7 @@ impl TabTexts {
         self.name(key, prefix, &username, names)
     }
 
-    fn name<L: NameLookup>(
+    fn name<L: NameIds + IdNames>(
         &mut self,
         key: NameKey,
         prefix: Option<&Text>,
@@ -259,7 +259,7 @@ impl TabTexts {
         id
     }
 
-    fn add<L: NameLookup>(&mut self, text: &Text, names: &L) -> Option<TextId> {
+    fn add<L: NameIds + IdNames>(&mut self, text: &Text, names: &L) -> Option<TextId> {
         let raw = encoded(text, names, &mut self.scratch)?;
         let id = TextId(self.next());
         self.texts.insert(id, raw);
@@ -290,7 +290,7 @@ impl TabTexts {
     }
 }
 
-pub(crate) fn encoded<L: NameLookup>(
+pub(crate) fn encoded<L: NameIds + IdNames>(
     text: &Text,
     names: &L,
     scratch: &mut Vec<u8>,

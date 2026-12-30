@@ -47,7 +47,7 @@ impl<E: Resolve> Resolve for ConditionalEffect<E> {
         })
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         Ok(ConditionalEffect {
             effect: self.effect.name(names).map_err(|e| e.at("effect"))?,
             requirements: self.requirements.clone(),

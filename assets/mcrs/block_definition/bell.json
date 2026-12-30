@@ -42,7 +42,9 @@
       "minecraft:instrument_sound": {
         "down": "harp"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:bell"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 5
       },

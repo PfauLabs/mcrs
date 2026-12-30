@@ -7,7 +7,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::Cell;
 
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use mcrs_minecraft_entity_value::FrozenTicks;
+use mcrs_minecraft_environment_damage::FireTicks;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_text::Text;
@@ -316,31 +319,36 @@ fn is_default_icon(icon: &LocatorBarIcon) -> bool {
     *icon == LocatorBarIcon::default()
 }
 
-#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct PlayerFileState {
-    #[serde(rename = "PortalCooldown")]
-    pub portal_cooldown: i32,
-    #[serde(rename = "TicksFrozen", skip_serializing_if = "is_zero")]
-    pub ticks_frozen: i32,
+pub struct PlayerFood {
     #[serde(rename = "foodLevel")]
-    pub food_level: i32,
+    pub level: i32,
     #[serde(rename = "foodSaturationLevel")]
-    pub food_saturation_level: f32,
+    pub saturation: f32,
     #[serde(rename = "foodExhaustionLevel")]
-    pub food_exhaustion_level: f32,
+    pub exhaustion: f32,
 }
 
-impl Default for PlayerFileState {
+impl Default for PlayerFood {
     fn default() -> Self {
         Self {
-            portal_cooldown: 0,
-            ticks_frozen: 0,
-            food_level: 20,
-            food_saturation_level: 5.0,
-            food_exhaustion_level: 0.0,
+            level: 20,
+            saturation: 5.0,
+            exhaustion: 0.0,
         }
     }
+}
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortalCooldown(pub i32);
+
+#[derive(Bundle, Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerFileState {
+    pub food: PlayerFood,
+    pub fire: FireTicks,
+    pub frozen: FrozenTicks,
+    pub portal_cooldown: PortalCooldown,
 }
 
 #[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

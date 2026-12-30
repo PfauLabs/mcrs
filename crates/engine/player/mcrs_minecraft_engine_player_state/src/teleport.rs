@@ -1,7 +1,14 @@
+use alloc::vec::Vec;
+use bevy_ecs::change_detection::{DetectChangesMut, Mut};
 use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
+use bevy_ecs::resource::Resource;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform};
 use mcrs_minecraft_player_motion_state::{DimensionChange, Teleport, teleported};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -9,8 +16,10 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerLookAt, ClientboundPlayerPosition,
 };
 
+use mcrs_minecraft_resource::ResourceKeyBuf;
+
 use crate::saved_transform;
-use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
 
 pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
 pub const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
@@ -29,18 +38,60 @@ pub const OFFSET_THRESHOLD: f64 = 0.001;
 pub const RESEND_INTERVAL: i64 = 20;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Arrival {
+pub struct Place {
+    pub dimension: ResourceKeyBuf<Dimension>,
     pub transform: Transform,
-    pub position: DVec3,
-    pub look: Look,
-    pub flags: RelativeFlags,
-    pub look_at: Option<ClientboundPlayerLookAt>,
-    pub level_load: LevelLoad,
-    pub kept: KeptPlayerData,
+}
+
+#[derive(EntityEvent, Clone, Debug, PartialEq)]
+pub struct EntityTeleported {
+    pub entity: Entity,
+    pub from: Place,
+    pub spot: ArrivalSpot,
+}
+
+pub(crate) fn place_player(
+    arrival: &Arrival,
+    session: PlayerSession,
+    now: GameTime,
+    mut transform: Mut<'_, Transform>,
+    mut sync: Mut<'_, TeleportSync>,
+    mut on_ground: Mut<'_, OnGround>,
+) -> impl Iterator<Item = OutboundPlayerPacket> + use<> {
+    transform.set_if_neq(arrival.transform);
+    if arrival.from.is_some() {
+        on_ground.set_if_neq(OnGround(true));
+    }
+    let teleport_id = sync.sent(arrival.transform, now);
+    let position = PacketPayload::PlayerPosition(arrival.position_packet(teleport_id));
+    let look_at = arrival.look_at.clone().map(PacketPayload::PlayerLookAt);
+    core::iter::once(position)
+        .chain(look_at)
+        .map(move |payload| to(session, payload))
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arrival {
+    pub(crate) from: Option<Place>,
+    pub(crate) transform: Transform,
+    position: DVec3,
+    look: Look,
+    flags: RelativeFlags,
+    look_at: Option<ClientboundPlayerLookAt>,
+    pub(crate) level_load: LevelLoad,
+    kept: KeptPlayerData,
+    spot: ArrivalSpot,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LevelLoad {
+pub enum ArrivalSpot {
+    #[default]
+    Exact,
+    WorldSpawn,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LevelLoad {
     #[default]
     Kept,
     Starts,
@@ -49,6 +100,7 @@ pub enum LevelLoad {
 impl Arrival {
     pub fn absolute(transform: Transform) -> Self {
         Self {
+            from: None,
             transform,
             position: transform.translation,
             look: transform.rotation.into(),
@@ -58,16 +110,106 @@ impl Arrival {
             kept: KeptPlayerData::new()
                 .with_attribute_modifiers(true)
                 .with_entity_data(true),
+            spot: ArrivalSpot::Exact,
+        }
+    }
+
+    pub fn at_world_spawn(transform: Transform) -> Self {
+        Self::absolute(transform).with_spawn_search()
+    }
+
+    #[must_use]
+    pub fn with_spawn_search(self) -> Self {
+        Self {
+            spot: ArrivalSpot::WorldSpawn,
+            ..self
         }
     }
 
     #[must_use]
-    pub fn redirected(self, to: Transform, dimension: DimensionChange) -> Self {
+    pub fn sent_to_world_spawn(self, transform: Transform) -> Self {
+        Self {
+            from: self.from,
+            level_load: self.level_load,
+            kept: self.kept,
+            ..Self::at_world_spawn(transform)
+        }
+    }
+
+    #[must_use]
+    pub fn stepped(transform: Transform, step: &Teleport) -> Self {
+        Self {
+            position: step.position,
+            look: step.look,
+            flags: step.relative,
+            ..Self::absolute(transform)
+        }
+    }
+
+    #[must_use]
+    pub fn respawned(transform: Transform) -> Self {
+        Self {
+            level_load: LevelLoad::Starts,
+            kept: KeptPlayerData::new(),
+            ..Self::absolute(transform)
+        }
+    }
+
+    #[must_use]
+    pub fn facing(self, look_at: Option<ClientboundPlayerLookAt>) -> Self {
+        Self { look_at, ..self }
+    }
+
+    #[must_use]
+    pub fn starting_level_load(self) -> Self {
+        Self {
+            level_load: LevelLoad::Starts,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub const fn transform(&self) -> Transform {
+        self.transform
+    }
+
+    #[must_use]
+    pub const fn kept(&self) -> KeptPlayerData {
+        self.kept
+    }
+
+    #[must_use]
+    pub const fn spot(&self) -> ArrivalSpot {
+        self.spot
+    }
+
+    #[must_use]
+    pub(crate) fn leaving(self, from: Place) -> Self {
+        Self {
+            from: Some(from),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn taking_over(self, replaced: &Self) -> Self {
+        Self {
+            from: replaced.from.clone().or(self.from),
+            look_at: self.look_at,
+            level_load: LevelLoad::Starts,
+            kept: replaced.kept,
+            ..Self::absolute(self.transform)
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn redirected(self, to: Transform, dimension: DimensionChange) -> Self {
         let turned = to.rotation != self.transform.rotation;
         let look_at = self
             .look_at
             .filter(|_| dimension == DimensionChange::Stays && !turned);
         Self {
+            from: self.from,
             look_at,
             level_load: self.level_load,
             kept: self.kept,
@@ -83,6 +225,43 @@ impl Arrival {
             look: self.look,
             flags: self.flags,
         }
+    }
+}
+
+#[derive(Resource, Default)]
+pub struct DepartureRequests(Vec<DepartureRequest>);
+
+pub struct DepartureRequest {
+    pub player: Entity,
+    pub to: ResourceKeyBuf<Dimension>,
+    pub arrival: Arrival,
+}
+
+impl DepartureRequests {
+    pub fn destination(&self, player: Entity) -> Option<&ResourceKeyBuf<Dimension>> {
+        self.0
+            .iter()
+            .find(|request| request.player == player)
+            .map(|request| &request.to)
+    }
+
+    pub fn players(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.0.iter().map(|request| request.player)
+    }
+
+    pub fn order(&mut self, request: DepartureRequest) {
+        self.cancel(request.player);
+        self.0.push(request);
+    }
+
+    pub fn cancel(&mut self, player: Entity) -> Option<DepartureRequest> {
+        self.0
+            .extract_if(.., |request| request.player == player)
+            .next()
+    }
+
+    pub fn take(&mut self) -> Vec<DepartureRequest> {
+        core::mem::take(&mut self.0)
     }
 }
 
@@ -186,17 +365,16 @@ impl TeleportSync {
 #[must_use]
 pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
     let mut relative = RelativeFlags::VELOCITY;
-    let (yaw, pitch) = if destination.rotation == known.rotation {
+    let look = if destination.rotation == known.rotation {
         relative |= RelativeFlags::ROTATION;
-        (0.0, 0.0)
+        Look::default()
     } else {
-        (destination.rotation.yaw(), destination.rotation.pitch())
+        destination.rotation.into()
     };
     Teleport {
         position: destination.translation,
         velocity: DVec3::ZERO,
-        yaw,
-        pitch,
+        look,
         relative,
     }
 }
@@ -211,20 +389,17 @@ pub fn landing(known: Transform, teleport: &Teleport) -> Transform {
     );
     Transform {
         translation: moved.position,
-        rotation: Rotation::new(moved.look.yaw, moved.look.pitch),
+        rotation: moved.rotation,
     }
 }
 
 #[must_use]
-pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlayerPosition {
+pub(crate) fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlayerPosition {
     ClientboundPlayerPosition {
         teleport_id: VarInt(teleport_id),
         position: teleport.position,
         velocity: teleport.velocity,
-        look: Look {
-            yaw: teleport.yaw,
-            pitch: teleport.pitch,
-        },
+        look: teleport.look,
         flags: teleport.relative,
     }
 }

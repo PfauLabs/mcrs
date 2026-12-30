@@ -20,20 +20,21 @@ use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity_data::{
-    Billboard, Brightness, CustomName, DisplayScale, DisplayText, EntityDataAppExt, EntryData,
-    EntryValue, Front, InteractionHeight, InteractionWidth, InterpolationDuration,
-    InterpolationStart, ItemDisplayContext, ItemRotation, NameVisible, NoBasePlate, RightArmPose,
-    ShowArms, ShownBlock, ShownItem, TextShadow, Translation,
+    Billboard, Brightness, DisplayScale, DisplayText, EntityDataAppExt, EntryData, EntryValue,
+    Front, InteractionHeight, InteractionWidth, InterpolationDuration, InterpolationStart,
+    ItemDisplayContext, ItemRotation, NoBasePlate, RightArmPose, ShowArms, ShownBlock, ShownItem,
+    TextShadow, Translation,
 };
 use mcrs_minecraft_engine_entity_motion::still_entity;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_kind::kind::{
     ArmorStand, BlockDisplay, Interaction, ItemDisplay, ItemFrame, Pig, TextDisplay,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, NameVisible};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
@@ -119,8 +120,7 @@ struct Origin(DVec3);
 fn spawn_holograms(
     mut commands: Commands,
     origin: Res<Origin>,
-    births: EntityBirths,
-    mut sequences: Local<BirthSequences>,
+    mut births: EntityBirths,
     blocks: Res<Blocks>,
     registries: Res<CurrentRegistries>,
     items: Res<ItemTable>,
@@ -128,8 +128,7 @@ fn spawn_holograms(
     let mut hasher = DefaultHasher::new();
     "mcrs_minecraft_hologram".hash(&mut hasher);
     let source = BirthSource::Plugin(hasher.finish());
-    let mut uuid =
-        || -> EntityUuid { births.born(&source, sequences.next(births.tick(), &source)) };
+    let mut uuid = || -> EntityUuid { births.born(&source) };
     // `x` grows to the left of the player and `z` away from the player.
     let place = |x, y, z| origin.0 + DVec3::new(x, y, z);
     let facing_player = OrientationState::facing(180.0, 0.0);
@@ -264,7 +263,6 @@ fn centred(scale: f32) -> Translation {
 }
 
 // The attribute tells the linter of this repository that the condition fires on an event.
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn a_second_passed(mut ticks: Local<u32>) -> bool {
     *ticks = (*ticks + 1) % SECOND;
     *ticks == 0

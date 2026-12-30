@@ -19,12 +19,13 @@ use mcrs_minecraft_client_session::{
     ChunkCacheRadius, LocalPlayer, RequestedViewDistance, look_direction,
 };
 use mcrs_minecraft_client_world::EyeInWaterSystems;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity_visual::{Living, SyncedData};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::{Living, TickRun};
 use mcrs_minecraft_fog::CameraMedium;
 use mcrs_minecraft_game_mode::AbilitySpeeds;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_numeric::{Ticked, lerp};
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_minecraft_render_terrain::RenderDistance;
@@ -210,9 +211,8 @@ fn field_of_view(
 }
 
 #[must_use]
-fn death_time(avatar: &Query<(&Living, &SyncedData), With<LocalPlayerAvatar>>) -> Option<u32> {
-    let (living, data) = avatar.single().ok()?;
-    data.is_dying().then_some(living.death_time)
+fn death_time(living: &Living, health: ShownHealth) -> Option<u32> {
+    health.is_dying().then_some(living.death_time)
 }
 
 #[must_use]
@@ -364,7 +364,7 @@ fn place_camera(
         With<LocalPlayer>,
     >,
     third_person: ThirdPerson,
-    avatar: Query<(&Living, &SyncedData), With<LocalPlayerAvatar>>,
+    avatar: Option<Single<(&Living, &ShownHealth, &TickRun), With<LocalPlayerAvatar>>>,
     camera: Single<
         (
             &mut CameraFilters,
@@ -387,15 +387,22 @@ fn place_camera(
         local_dimensions(motion).eye_height,
         target_zoom(flight, walking_speed(speeds), options.effect_scale),
     );
-    let partial_tick = time.overstep_fraction();
+    let (death_time, death_ended, run) = avatar.map_or((None, false, TickRun::Ticks), |avatar| {
+        let (living, &health, &run) = avatar.into_inner();
+        (death_time(living, health), living.death_ended(), run)
+    });
+    let partial_tick = run.partial_tick(time.overstep_fraction());
 
-    let frame_position = previous.lerp(current.translation, time.overstep_fraction_f64());
+    let frame_position = previous.lerp(
+        current.translation,
+        run.partial_tick(time.overstep_fraction_f64()),
+    );
     let eye = frame_position + DVec3::Y * f64::from(filters.eye.at(partial_tick));
     let fov_degrees = field_of_view(
         *options,
         filters.zoom,
         partial_tick,
-        death_time(&avatar),
+        death_time,
         previous_medium,
     );
     let mode = third_person.mode();
@@ -418,13 +425,17 @@ fn place_camera(
         eye - direction * f64::from(distance)
     };
     let placed = Transform {
-        translation: position.as_vec3(),
+        translation: if death_ended {
+            camera.translation
+        } else {
+            position.as_vec3()
+        },
         rotation: orientation(yaw, pitch),
         ..Transform::IDENTITY
     };
     camera.set_if_neq(placed);
     player_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
-    if let Some(mut origin) = origin {
+    if !death_ended && let Some(mut origin) = origin {
         origin.set_if_neq(CameraOrigin::of(position));
     }
 
@@ -465,7 +476,7 @@ fn detect_camera_medium(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_engine_entity::Rotation;
+    use mcrs_minecraft_motion_state::Rotation;
     use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_pose::Pose;
 

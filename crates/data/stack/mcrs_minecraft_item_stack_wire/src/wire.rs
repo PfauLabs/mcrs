@@ -15,10 +15,10 @@ use crate::var_int::length;
 use crate::var_int::put_length;
 use crate::var_int::put_var_int;
 use crate::var_int::read_var_int;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec as shape_codec;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -30,21 +30,21 @@ pub(crate) enum Entries {
 pub(crate) const STACK_LEVEL: u32 = 1;
 pub const STACK_COMPONENTS_LEVEL: u32 = STACK_LEVEL + 1;
 
-pub fn read_wire<L: NameLookup>(
+pub fn read_wire<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
 ) -> Result<Option<ItemTemplate>, WireError> {
     read_frame(input, names, Entries::Bare)
 }
 
-pub fn read_wire_not_empty<L: NameLookup>(
+pub fn read_wire_not_empty<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
 ) -> Result<ItemTemplate, WireError> {
     read_wire(input, names)?.ok_or(WireError::EmptyStack)
 }
 
-pub fn write_wire<L: NameLookup>(
+pub fn write_wire<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
     output: &mut Vec<u8>,
@@ -52,7 +52,7 @@ pub fn write_wire<L: NameLookup>(
     write_frame(stack, names, Entries::Bare, output)
 }
 
-pub fn write_wire_not_empty<L: NameLookup>(
+pub fn write_wire_not_empty<L: NameIds + IdNames>(
     stack: &ItemTemplate,
     names: &L,
     output: &mut Vec<u8>,
@@ -63,7 +63,7 @@ pub fn write_wire_not_empty<L: NameLookup>(
     write_wire(Some(stack), names, output)
 }
 
-pub(crate) fn read_frame<L: NameLookup>(
+pub(crate) fn read_frame<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
     entries: Entries,
@@ -74,7 +74,7 @@ pub(crate) fn read_frame<L: NameLookup>(
     .unwrap_or(Err(WireError::QuotaExceeded))
 }
 
-fn read_budgeted_frame<L: NameLookup>(
+fn read_budgeted_frame<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
     entries: Entries,
@@ -101,7 +101,7 @@ fn read_budgeted_frame<L: NameLookup>(
     Ok(Some(stack))
 }
 
-pub fn present<'stack, L: NameLookup, E>(
+pub fn present<'stack, L: IdNames, E>(
     stack: Option<&'stack ItemTemplate>,
     names: &L,
     unnamed: E,
@@ -113,7 +113,7 @@ pub fn present<'stack, L: NameLookup, E>(
     Ok((!is_air(item)).then_some(stack))
 }
 
-pub(crate) fn write_frame<L: NameLookup>(
+pub(crate) fn write_frame<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
     entries: Entries,
@@ -134,7 +134,7 @@ pub(crate) fn write_frame<L: NameLookup>(
     written
 }
 
-fn write_present<L: NameLookup>(
+fn write_present<L: NameIds + IdNames>(
     stack: &ItemTemplate,
     names: &L,
     entries: Entries,
@@ -145,7 +145,7 @@ fn write_present<L: NameLookup>(
     write_patch(stack.patch(), names, entries, output)
 }
 
-pub(crate) fn read_patch<L: NameLookup>(
+pub(crate) fn read_patch<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
     entries: Entries,
@@ -171,7 +171,7 @@ pub(crate) fn read_patch<L: NameLookup>(
     Ok(())
 }
 
-pub(crate) fn read_type<L: NameLookup>(
+pub(crate) fn read_type<L: IdNames>(
     input: &mut &[u8],
     names: &L,
 ) -> Result<ComponentType, WireError> {
@@ -183,7 +183,7 @@ pub(crate) fn read_type<L: NameLookup>(
     Ok(ComponentType(id))
 }
 
-pub(crate) fn read_value<L: NameLookup>(
+pub(crate) fn read_value<L: NameIds + IdNames>(
     input: &mut &[u8],
     names: &L,
     component: ComponentType,
@@ -215,7 +215,7 @@ pub(crate) fn put_new(
     Ok(())
 }
 
-pub(crate) fn write_patch<L: NameLookup>(
+pub(crate) fn write_patch<L: NameIds + IdNames>(
     patch: &[PatchEntry],
     names: &L,
     entries: Entries,
@@ -250,7 +250,7 @@ pub(crate) fn write_patch<L: NameLookup>(
     Ok(())
 }
 
-pub(crate) fn write_value<L: NameLookup>(
+pub(crate) fn write_value<L: NameIds + IdNames>(
     value: &UndecodedWireValue,
     names: &L,
     output: &mut Vec<u8>,
@@ -259,7 +259,7 @@ pub(crate) fn write_value<L: NameLookup>(
         .map_err(WireError::of_shape)
 }
 
-fn write_prefixed_value<L: NameLookup>(
+fn write_prefixed_value<L: NameIds + IdNames>(
     value: &UndecodedWireValue,
     names: &L,
     output: &mut Vec<u8>,
@@ -276,7 +276,10 @@ fn write_prefixed_value<L: NameLookup>(
     Ok(())
 }
 
-fn check_saved_form<L: NameLookup>(patch: &[PatchEntry], names: &L) -> Result<(), WireError> {
+fn check_saved_form<L: NameIds + IdNames>(
+    patch: &[PatchEntry],
+    names: &L,
+) -> Result<(), WireError> {
     let book = ComponentType(DataComponentType::WrittenBookContent.id().number());
     for entry in patch {
         let PatchEntry::Value(value) = entry else {
@@ -289,7 +292,10 @@ fn check_saved_form<L: NameLookup>(patch: &[PatchEntry], names: &L) -> Result<()
     Ok(())
 }
 
-fn check_rereads<L: NameLookup>(value: &UndecodedWireValue, names: &L) -> Result<(), WireError> {
+fn check_rereads<L: NameIds + IdNames>(
+    value: &UndecodedWireValue,
+    names: &L,
+) -> Result<(), WireError> {
     let component = value.component();
     let saved = shape_codec::Saved::new(SHAPES, component, value.bytes(), names)
         .ok_or(WireError::BadShape(component))?;

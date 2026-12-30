@@ -41,18 +41,92 @@ fn older_hover(item: &str, components: &str) -> String {
         .replace('$', components)
 }
 
-fn shared() -> Vec<Case> {
-    let modifier = |slot: &str| {
-        r#"[{"type": "minecraft:armor", "id": "a:b", "amount": 1.5,
-            "operation": "add_value", "slot": "$"}]"#
-            .replace('$', slot)
-    };
+fn text_rows() -> Vec<Case> {
     let clicked = r#"{"text": "n", "bold": true,
         "click_event": {"action": "suggest_command", "command": "a"}}"#;
     let older_clicked =
         r#"{"bold":true,"clickEvent":{"action":"suggest_command","value":"a"},"text":"n"}"#;
     let older_quoted = serde_json::to_string(older_clicked).unwrap();
     vec![
+        same(
+            r#"{"minecraft:custom_name": $, "minecraft:lore": ["a", $]}"#.replace('$', clicked),
+            r#"{
+                "minecraft:custom_name": $,
+                "minecraft:lore": ["\"a\"", $]
+            }"#
+            .replace('$', &older_quoted),
+        ),
+        same(
+            r#"{"minecraft:written_book_content": {
+                "title": "t", "author": "a", "pages": [$, {"raw": $}]
+            }}"#
+            .replace('$', clicked),
+            r#"{"minecraft:written_book_content": {
+                "title": "t", "author": "a", "pages": [$, {"raw": $}]
+            }}"#
+            .replace('$', &older_quoted),
+        ),
+    ]
+}
+
+fn held_rows() -> Vec<Case> {
+    vec![
+        same(
+            r#"{"minecraft:bundle_contents": [{
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": 7}
+            }]}"#,
+            r#"{"minecraft:bundle_contents": [{
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": {"rgb": 7}}
+            }]}"#,
+        ),
+        same(
+            r#"{"minecraft:container": [{"slot": 3, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": 7}
+            }}]}"#,
+            r#"{"minecraft:container": [{"slot": 3, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:dyed_color": {"rgb": 7}}
+            }}]}"#,
+        ),
+        same(
+            r#"{"minecraft:container": [{"slot": 0, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:lock": {
+                    "predicates": {"minecraft:damage": {"durability": 3}}
+                }}
+            }}]}"#,
+            r#"{"minecraft:container": [{"slot": 0, "item": {
+                "id": "minecraft:stick", "count": 1,
+                "components": {"minecraft:lock": {
+                    "predicates": {"minecraft:damage": {"durability": 3}}
+                }}
+            }}]}"#,
+        ),
+        same(
+            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
+                "predicates": {"minecraft:damage": {"durability": 3}}
+            }}}}"#,
+            r#"{"minecraft:lock": {"components": {"minecraft:lock": {
+                "predicates": {"minecraft:damage": {"durability": 3}}
+            }}}}"#,
+        ),
+    ]
+}
+
+fn shared() -> Vec<Case> {
+    let modifier = |slot: &str| {
+        r#"[{"type": "minecraft:armor", "id": "a:b", "amount": 1.5,
+            "operation": "add_value", "slot": "$"}]"#
+            .replace('$', slot)
+    };
+    let components = vec![
+        same(
+            r#"{"minecraft:debug_stick_state": {"minecraft:creaking_heart": "creaking_heart_state"}}"#,
+            r#"{"minecraft:debug_stick_state": {"minecraft:creaking_heart": "active"}}"#,
+        ),
         same(
             r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
             r#"{"minecraft:unbreakable": {}, "!minecraft:lore": {}}"#,
@@ -92,34 +166,6 @@ fn shared() -> Vec<Case> {
             ]}}"#,
         ),
         same(
-            r#"{"minecraft:custom_name": $, "minecraft:lore": ["a", $]}"#.replace('$', clicked),
-            r#"{
-                "minecraft:custom_name": $,
-                "minecraft:lore": ["\"a\"", $]
-            }"#
-            .replace('$', &older_quoted),
-        ),
-        same(
-            r#"{"minecraft:bundle_contents": [{
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": 7}
-            }]}"#,
-            r#"{"minecraft:bundle_contents": [{
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": {"rgb": 7}}
-            }]}"#,
-        ),
-        same(
-            r#"{"minecraft:container": [{"slot": 3, "item": {
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": 7}
-            }}]}"#,
-            r#"{"minecraft:container": [{"slot": 3, "item": {
-                "id": "minecraft:stick", "count": 1,
-                "components": {"minecraft:dyed_color": {"rgb": 7}}
-            }}]}"#,
-        ),
-        same(
             r#"{"minecraft:trim": {
                 "material": {
                     "asset_name": "gold", "description": "m",
@@ -139,7 +185,11 @@ fn shared() -> Vec<Case> {
                 }
             }}"#,
         ),
-    ]
+    ];
+    [components, text_rows(), held_rows()]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 #[test]
@@ -157,7 +207,7 @@ fn a_hover_item_gets_the_older_saved_form() {
                 "!minecraft:break_sound": {}
             }"#,
             "{}",
-            3,
+            4,
         ),
         lossy(
             r#"{"minecraft:can_break": {
@@ -181,6 +231,12 @@ fn a_hover_item_gets_the_older_saved_form() {
             r#"{"minecraft:hide_additional_tooltip": {}}"#,
         ),
         lossy(hiding("minecraft:damage"), "{}", 1),
+        same(
+            r#"{"minecraft:can_break": {"blocks": "minecraft:stone", "nbt": "{a:1}"}}"#,
+            r#"{"minecraft:can_break": {"predicates": [
+                {"blocks": "minecraft:stone", "nbt": {"a": 1}}
+            ]}}"#,
+        ),
         Case {
             item: "minecraft:music_disc_cat",
             newer: hiding("minecraft:jukebox_playable"),
@@ -222,35 +278,83 @@ fn a_hover_item_of_a_creative_stack_gets_the_newer_saved_form() {
     }
 }
 
+struct Lock {
+    newer: &'static str,
+    older: &'static str,
+    back: &'static str,
+    degraded: u64,
+}
+
+const LOCKS: [Lock; 4] = [
+    Lock {
+        newer: r#"{"items": "minecraft:stick", "components": {"minecraft:dyed_color": 7},
+            "predicates": {"minecraft:damage": {"durability": 3}}}"#,
+        older: r#"{"items": "minecraft:stick",
+            "components": {"minecraft:dyed_color": {"rgb": 7}},
+            "predicates": {"minecraft:damage": {"durability": 3}}}"#,
+        back: r#"{"items": "minecraft:stick", "components": {"minecraft:dyed_color": 7},
+            "predicates": {"minecraft:damage": {"durability": 3}}}"#,
+        degraded: 0,
+    },
+    Lock {
+        newer: r#"{"predicates": {"minecraft:custom_data": "{x:\"a\",y:[1,\"b\"]}"}}"#,
+        older: r#"{"predicates": {"minecraft:custom_data": {"x": "a", "y": [1, "b"]}}}"#,
+        back: r#"{"predicates": {"minecraft:custom_data": {"x": "a", "y": [1, "b"]}}}"#,
+        degraded: 0,
+    },
+    Lock {
+        newer: r#"{"predicates": {"minecraft:written_book_content": {"pages": {"contains": [
+            {"text": "p", "click_event": {"action": "suggest_command", "command": "a"}}
+        ]}}}}"#,
+        older: r#"{"predicates": {"minecraft:written_book_content": {"pages": {"contains": [
+            {"text": "p", "clickEvent": {"action": "suggest_command", "value": "a"}}
+        ]}}}}"#,
+        back: r#"{"predicates": {"minecraft:written_book_content": {"pages": {"contains": [
+            {"text": "p", "click_event": {"action": "suggest_command", "command": "a"}}
+        ]}}}}"#,
+        degraded: 0,
+    },
+    Lock {
+        newer: r#"{"predicates": {"minecraft:attribute_modifiers": {"modifiers": {
+            "count": [{"test": {"slot": "saddle"}, "count": 1}]
+        }}}}"#,
+        older: r#"{"predicates": {"minecraft:attribute_modifiers": {"modifiers": {
+            "count": [{"test": {"slot": "body"}, "count": 1}]
+        }}}}"#,
+        back: r#"{"predicates": {"minecraft:attribute_modifiers": {"modifiers": {
+            "count": [{"test": {"slot": "body"}, "count": 1}]
+        }}}}"#,
+        degraded: 1,
+    },
+];
+
 #[test]
 fn a_lock_takes_the_saved_form() {
-    let tests = r#"{"minecraft:damage": {"durability": 3}}"#;
-    let newer = r#"{
-        "items": "minecraft:stick",
-        "components": {"minecraft:dyed_color": 7},
-        "predicates": $
-    }"#
-    .replace('$', tests);
-    let older = r#"{
-        "items": "minecraft:stick",
-        "components": {"minecraft:dyed_color": {"rgb": 7}},
-        "predicates": $
-    }"#
-    .replace('$', tests);
-    let mut run = Run::new();
     let values = |lock: &str| vec![("lock", encoded(sorted(tag(lock))))];
-    assert_eq!(
-        run.send(
-            false,
-            SET_CURSOR_ITEM,
-            &stack(NEWER, "stick", &values(&newer), &[])
-        ),
-        stack(OLDER, "stick", &values(&older), &[])
-    );
-    assert_eq!(
-        creative_value(&mut run, "lock", encoded(sorted(tag(&older)))),
-        encoded(sorted(tag(&newer)))
-    );
-    let counters = &run.session.counters;
-    assert_eq!((counters.degraded, counters.pruned), (0, 0));
+    for row in LOCKS {
+        let mut run = Run::new();
+        assert_eq!(
+            run.send(
+                false,
+                SET_CURSOR_ITEM,
+                &stack(NEWER, "stick", &values(row.newer), &[])
+            ),
+            stack(OLDER, "stick", &values(row.older), &[]),
+            "{}",
+            row.newer
+        );
+        assert_eq!(
+            creative_value(&mut run, "lock", encoded(sorted(tag(row.older)))),
+            encoded(sorted(tag(row.back))),
+            "{}",
+            row.older
+        );
+        let counters = &run.session.counters;
+        assert_eq!(
+            (counters.degraded, counters.pruned),
+            (row.degraded, 0),
+            "{}",
+            row.newer
+        );
+    }
 }

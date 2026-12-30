@@ -9,7 +9,6 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules, InDimension};
-use mcrs_minecraft_engine_entity::{FallDistance, Transform};
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
@@ -21,6 +20,7 @@ use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_motion_state::{FallDistance, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -154,7 +154,11 @@ impl Arena {
     }
 
     fn set_air(&mut self, ticks: i16) {
-        *self.server.world().get_mut::<Air>(self.player).unwrap() = Air::new(ticks);
+        let player = self.player;
+        self.server
+            .world()
+            .entity_mut(player)
+            .insert(Air::new(ticks));
     }
 }
 

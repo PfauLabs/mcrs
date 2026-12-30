@@ -3,27 +3,25 @@ use bevy_math::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_data::LeftHanded;
 use mcrs_minecraft_engine_entity_data::NoAi;
+use mcrs_minecraft_engine_health::InitialHealth;
+use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_environment_damage::FireTicks;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::{PathOrder, PathTarget, Progress};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -490,13 +488,12 @@ fn a_mob_stays_at_the_surface_of_deep_water_only_with_the_float_goal() {
     );
     server.ticks(operator, 2);
     for (uuid, entity_type, x) in [(2, EntityType::Pig, 7.5), (3, EntityType::Wolf, 9.5)] {
-        server.world().write_message(MobSpawnRequest {
+        server.world().spawn((
+            Mob,
             entity_type,
-            position: DVec3::new(x, 68.0, x),
-            uuid,
-            setup: SpawnSetup::None,
-            extras: MobExtras::default(),
-        });
+            EntityUuid::from_u128(uuid),
+            Transform::from_translation(DVec3::new(x, 68.0, x)),
+        ));
     }
     server.ticks(operator, 60);
     for tick in 0..200 {

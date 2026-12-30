@@ -14,7 +14,3 @@ follow INV-SLT-001 and INV-SAV-001 in `docs/spec/inventory.md`.
 The executable uses the inventory file, item table and NBT crates without Bevy and
 without tokio. The item table has the item names only, so a stack whose component
 patch names an entry of another registry, such as an enchantment, fails the read.
-
-```sh
-cargo run -p xtask -- lint
-```

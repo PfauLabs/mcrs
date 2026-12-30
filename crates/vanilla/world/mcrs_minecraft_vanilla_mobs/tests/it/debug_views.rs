@@ -16,12 +16,11 @@ use mcrs_minecraft_debug_value::PathNode;
 use mcrs_minecraft_debug_value::PathRoute;
 use mcrs_minecraft_engine_dimension::DimensionPlugins;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
-use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
 use mcrs_minecraft_engine_mob_navigation::SearchTraces;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
+use mcrs_minecraft_engine_physics_fixtures::mob_start;
 use mcrs_minecraft_engine_player::Replicated;
 use mcrs_minecraft_engine_player::Visibility;
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
@@ -61,11 +60,6 @@ fn scene() -> Errands {
         app.main_mut(),
     );
     errands
-}
-
-fn publish(errands: &mut Errands, entity: Entity) {
-    let world = errands.scene.app.world_mut();
-    world.write_message(MobSpawned { entity });
 }
 
 fn subscribe(errands: &mut Errands, player: Entity, types: &[DebugType]) {
@@ -137,7 +131,6 @@ fn a_mob_has_debug_values_and_traced_searches_only_while_an_operator_listens() {
     let mut errands = scene();
     let player = errands.player([3, 0, 0]);
     let pig = errands.pig(PIG.0, [0, 0, 0]);
-    publish(&mut errands, pig);
     set_level(&mut errands, player, 0);
     errands.step();
 
@@ -251,15 +244,10 @@ fn dbgv_plg_001_a_value_of_a_plugin_stays_until_the_plugin_changes_or_removes_it
         })))
     };
     let clear = || DebugChange::Update(DebugUpdate::Clear(DebugType::EntityPaths));
-    let cases: [(&str, Step, Vec<DebugChange>); 9] = [
-        (
-            "before the first publication",
-            |errands, _, entity| insert(errands, entity, 100),
-            vec![],
-        ),
+    let cases: [(&str, Step, Vec<DebugChange>); 8] = [
         (
             "the first publication",
-            |errands, _, entity| publish(errands, entity),
+            |errands, _, entity| insert(errands, entity, 100),
             vec![set(100)],
         ),
         ("no change", |_, _, _| {}, vec![]),

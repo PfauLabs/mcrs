@@ -2,31 +2,34 @@ use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
 use bevy_ecs::system::{Query, ResMut};
 use bevy_ecs::world::Ref;
+use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::motion_row;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::{load_section, rest_of, spawn_moving};
-use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
+use mcrs_minecraft_engine_section::{
+    ColumnIndex, InSection, SectionIndex, SectionStage, SectionStageChanged,
+};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Transform};
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
@@ -98,6 +101,63 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
         !matches!(rest, RestState::Resting(_)),
         "the item wakes: {rest:?}"
     );
+}
+
+fn a_neighbouring_section_lands(world: &mut World, item: Entity) {
+    world.entity_mut(item).remove::<InSection>();
+    let dimension = world
+        .query_filtered::<Entity, With<Dimension>>()
+        .single(world)
+        .expect("the app has one dimension");
+    load_section(
+        world,
+        dimension,
+        SectionPos::new(2, -1, 0),
+        BlockStateId::AIR,
+    );
+}
+
+fn a_neighbouring_section_leaves(world: &mut World, _item: Entity) {
+    let at = SectionPos::new(0, -1, 0);
+    let (section, dimension) = world
+        .query::<(Entity, &SectionPos, &InDimension)>()
+        .iter(world)
+        .find_map(|(section, &pos, dimension)| (pos == at).then_some((section, dimension.0)))
+        .expect("the section is loaded");
+    world.entity_mut(section).insert(SectionStage::Unloading);
+    world.write_message(SectionStageChanged {
+        section,
+        pos: at,
+        dim: dimension,
+        from: Some(SectionStage::Loaded),
+        to: SectionStage::Unloading,
+    });
+}
+
+#[test]
+fn a_neighbouring_section_that_lands_or_leaves_wakes_a_resting_item() {
+    let cases: [(&str, fn(&mut World, Entity)); 2] = [
+        ("lands", a_neighbouring_section_lands),
+        ("leaves", a_neighbouring_section_leaves),
+    ];
+    for (name, change) in cases {
+        let mut app = app(|blocks| blocks.stone);
+        let item = spawn_moving(
+            app.world_mut(),
+            EntityType::Item,
+            DVec3::new(24.5, 0.0, 0.5),
+        );
+        for _ in 0..100 {
+            tick(&mut app);
+        }
+        let rest = rest_of(app.world(), item).expect("a moving entity");
+        assert!(matches!(rest, RestState::Resting(_)), "{name}: {rest:?}");
+
+        change(app.world_mut(), item);
+        tick(&mut app);
+
+        assert_eq!(rest_of(app.world(), item), Some(RestState::Awake), "{name}");
+    }
 }
 
 #[test]

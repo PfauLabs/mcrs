@@ -16,6 +16,10 @@ pub struct BlockChange {
     pub state: BlockStateId,
 }
 
+pub trait ChangedBlocks {
+    fn bounds(&self) -> Option<(BlockPos, BlockPos)>;
+}
+
 #[derive(Message, Clone, Copy)]
 pub struct BlockPlaced {
     pub chunk: Entity,
@@ -24,6 +28,12 @@ pub struct BlockPlaced {
     pub old_state: BlockStateId,
     pub new_state: BlockStateId,
     pub flags: BlockUpdateFlags,
+}
+
+impl ChangedBlocks for BlockPlaced {
+    fn bounds(&self) -> Option<(BlockPos, BlockPos)> {
+        Some((self.block_pos, self.block_pos))
+    }
 }
 
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]

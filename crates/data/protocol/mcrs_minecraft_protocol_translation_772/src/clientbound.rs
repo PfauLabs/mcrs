@@ -36,7 +36,7 @@ pub(crate) fn player_position_packet(
     let (_, (look, flags)) =
         decode_whole::<((VarInt, DVec3, DVec3), (Look, RelativeFlags))>(frame.body)?;
     let rotation = &mut c.state.player_rotation;
-    *rotation = flags.resolve_look(*rotation, look);
+    *rotation = flags.resolve_look(*rotation, look).limit_pitch();
     Ok(Handled::Pass)
 }
 
@@ -129,7 +129,9 @@ fn player_rotation(
     let mut relatives = RelativeFlags::empty();
     relatives.set(RelativeFlags::YAW, yaw_relative);
     relatives.set(RelativeFlags::PITCH, pitch_relative);
-    *rotation = relatives.resolve_look(*rotation, Look { yaw, pitch });
+    *rotation = relatives
+        .resolve_look(*rotation, Look { yaw, pitch })
+        .limit_pitch();
     out.edit(target::PLAYER_ROTATION, &[], |e| {
         let here = e.here();
         e.insert(&here, rotation)

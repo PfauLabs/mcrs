@@ -2,8 +2,8 @@
 title: Тест плагина без клиента
 description: Запустите сервер в тесте, подключите фиктивного игрока, прогоните тики и проверьте отправленные пакеты.
 sidebar:
-  order: 15
-translated_from: 1cf84286c
+  order: 17
+translated_from: f8fb518ba
 ---
 
 import Status from '~/components/Status.astro';
@@ -19,7 +19,7 @@ import { Aside } from '@astrojs/starlight/components';
 Все интеграционные тесты крейта сервера - модули одного тестового бинарника, `tests/it/main.rs`, и новый файл становится там модулем. Чтобы запустить один модуль, передайте фильтр. Вот команда, которая запускает тесты чата:[^pr636]
 
 ```bash
-cargo test -p mcrs_minecraft_server --test it chat::
+cargo nextest run -p mcrs_minecraft_server --test it chat::
 ```
 
 Окружение лежит в `tests/it/host_app/mod.rs`. Его функция `make_host_app()` собирает приложение хоста с наборами сообщений и реестрами, которые нужны тику измерения.

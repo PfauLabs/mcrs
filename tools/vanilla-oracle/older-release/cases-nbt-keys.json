@@ -1,0 +1,287 @@
+{
+ "values": [
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\": {\"minecraft:potion_contents\": {\"potions\": \"minecraft:swiftness\"}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\": {\"minecraft:potion_contents\": \"minecraft:swiftness\"}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\": {\"minecraft:potion_contents\": {\"potions\": \"minecraft:swiftness\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\": {\"minecraft:potion_contents\": \"minecraft:swiftness\"}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\": {\"minecraft:potion_contents\": {\"effects\": {}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"minecraft:lock\": {\"predicates\": {\"minecraft:potion_contents\": {\"potions\": \"minecraft:swiftness\"}}}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"minecraft:lock\": {\"predicates\": {\"minecraft:potion_contents\": \"minecraft:swiftness\"}}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"minecraft:can_break\": {\"predicates\": {\"minecraft:potion_contents\": {\"potions\": \"minecraft:swiftness\"}}}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"minecraft:can_break\": {\"predicates\": {\"minecraft:potion_contents\": \"minecraft:swiftness\"}}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"mcrs:none\", \"components\": {}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"mcrs:none\": {}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_entity\", \"id\": \"mcrs:none\", \"uuid\": [1, 2, 3, 4]}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"minecraft:max_stack_size\": {}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"minecraft:custom_data\": {\"id\": \"mcrs:none\"}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"minecraft:stone\", \"components\": {\"minecraft:lock\": {\"items\": \"mcrs:none\"}}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"items\": \"#mcrs:none\"}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"components\": {\"mcrs:none\": {}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\": {\"mcrs:none\": {}}}"
+  },
+  {
+   "kind": "tooltip_display",
+   "input": "{\"hidden_components\": [\"mcrs:none\"]}"
+  },
+  {
+   "kind": "repairable",
+   "input": "{\"items\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "pot_decorations",
+   "input": "{\"back\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "pot_decorations",
+   "input": "[\"mcrs:none\"]"
+  },
+  {
+   "kind": "container",
+   "input": "[{\"slot\": 0, \"item\": \"mcrs:none\"}]"
+  },
+  {
+   "kind": "can_place_on",
+   "input": "{\"blocks\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "tool",
+   "input": "{\"rules\": [{\"blocks\": \"mcrs:none\"}]}"
+  },
+  {
+   "kind": "debug_stick_state",
+   "input": "{\"mcrs:none\": \"facing\"}"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\": \"head\", \"allowed_entities\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\": \"head\", \"equip_sound\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\": \"head\", \"asset_id\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "bees",
+   "input": "[{\"entity_data\": {\"id\": \"mcrs:none\"}, \"ticks_in_hive\": 0, \"min_ticks_in_hive\": 0}]"
+  },
+  {
+   "kind": "block_entity_data",
+   "input": "{\"id\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "block_entity_data",
+   "input": "{\"id\": \"minecraft:chest\", \"Items\": [{\"Slot\": 0, \"id\": \"mcrs:none\"}]}"
+  },
+  {
+   "kind": "bucket_entity_data",
+   "input": "{\"id\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "break_sound",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "consumable",
+   "input": "{\"sound\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "blocks_attacks",
+   "input": "{\"block_sound\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "consumable",
+   "input": "{\"on_consume_effects\": [{\"type\": \"minecraft:play_sound\", \"sound\": \"mcrs:none\"}]}"
+  },
+  {
+   "kind": "consumable",
+   "input": "{\"on_consume_effects\": [{\"type\": \"mcrs:none\"}]}"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "input": "[{\"type\": \"mcrs:none\", \"id\": \"mcrs:a\", \"amount\": 1.0, \"operation\": \"add_value\"}]"
+  },
+  {
+   "kind": "suspicious_stew_effects",
+   "input": "[{\"id\": \"mcrs:none\"}]"
+  },
+  {
+   "kind": "potion_contents",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "potion_contents",
+   "input": "{\"custom_effects\": [{\"id\": \"mcrs:none\"}]}"
+  },
+  {
+   "kind": "map_decorations",
+   "input": "{\"a\": {\"type\": \"mcrs:none\", \"x\": 0.0, \"z\": 0.0, \"rotation\": 0.0}}"
+  },
+  {
+   "kind": "enchantments",
+   "input": "{\"mcrs:none\": 1}"
+  },
+  {
+   "kind": "damage_type",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "damage_resistant",
+   "input": "{\"types\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "damage_resistant",
+   "input": "{\"types\": \"#mcrs:none\"}"
+  },
+  {
+   "kind": "blocks_attacks",
+   "input": "{\"bypassed_by\": \"#mcrs:none\"}"
+  },
+  {
+   "kind": "jukebox_playable",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "instrument",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "provides_trim_material",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\": \"mcrs:none\", \"pattern\": \"minecraft:coast\"}"
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\": \"minecraft:iron\", \"pattern\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "banner_patterns",
+   "input": "[{\"pattern\": \"mcrs:none\", \"color\": \"red\"}]"
+  },
+  {
+   "kind": "provides_banner_patterns",
+   "input": "\"#mcrs:none\""
+  },
+  {
+   "kind": "villager/variant",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "chicken/variant",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "wolf/sound_variant",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "painting/variant",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "recipes",
+   "input": "[\"mcrs:none\"]"
+  },
+  {
+   "kind": "container_loot",
+   "input": "{\"loot_table\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "lodestone_tracker",
+   "input": "{\"target\": {\"dimension\": \"mcrs:none\", \"pos\": [1, 2, 3]}}"
+  },
+  {
+   "kind": "item_model",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "tooltip_style",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "note_block_sound",
+   "input": "\"mcrs:none\""
+  },
+  {
+   "kind": "break_sound",
+   "input": "{\"sound_id\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "use_cooldown",
+   "input": "{\"seconds\": 1.0, \"cooldown_group\": \"mcrs:none\"}"
+  },
+  {
+   "kind": "block_state",
+   "input": "{\"mcrs:none\": \"mcrs:none\"}"
+  }
+ ],
+ "errors": [],
+ "decodes": [],
+ "decode_errors": []
+}

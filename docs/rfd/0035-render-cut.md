@@ -1049,7 +1049,9 @@ of `entity_visual` and adds no line.
 
 2026-12-09: the maintainer accepted the two rulings of step 4.
 
-- `dimensions`, `eye_height` and `box_height` are methods of `ClientEntity`.
+- `dimensions`, `eye_height` and `box_height` are methods of `ClientEntity`. **Superseded** on
+  2026-12-30: the functions `entity_size` and `entity_box` of `mcrs_minecraft_entity_visual` give
+  the size, the eye height and the box of each entity type.
 - `alerp` is a function of `mcrs_minecraft_trig`.
 
 2026-12-09: the cut of `render` and the GPU part of `entity_render` have a measured design. The

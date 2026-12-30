@@ -13,7 +13,7 @@ impl Resolve for Refusing {
         Ok(Refusing(named))
     }
 
-    fn name<C: Namer>(&self, _: &C) -> Result<Damage, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, _: &C) -> Result<Damage, ResolveError> {
         match self.0.message_id.as_str() {
             "t:huge" => Err(ResolveError::new("the value is too large")),
             _ => Ok(self.0.clone()),

@@ -32,18 +32,16 @@ use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_collision_world::block_at;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::HurtTimers;
-use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
+use mcrs_minecraft_engine_health::Dying;
+use mcrs_minecraft_engine_health::HurtTimers;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::LivingMoving;
@@ -57,17 +55,12 @@ use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::ClimbRule;
-use mcrs_minecraft_motion_state::GaitState;
-use mcrs_minecraft_motion_state::LavaCurrent;
-use mcrs_minecraft_motion_state::MotionAttributes;
-use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_row::ClimbRule;
+use mcrs_minecraft_motion_row::MotionRow;
+use mcrs_minecraft_motion_state::{
+    Age, BodyRotation, BodyState, GaitState, LavaCurrent, MotionAttributes, MotionEffects,
+    OrientationState, Steering, TravelState,
+};
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -80,7 +73,6 @@ use crate::ExpiryCause;
 use crate::Gait;
 use crate::NoGravity;
 use crate::Rest;
-use crate::StirredTiles;
 use crate::block_contacts::BlockContacts;
 use crate::block_contacts::ContactList;
 use crate::block_contacts::Toucher;
@@ -140,7 +132,6 @@ pub(crate) struct StepBuffers {
 
 #[derive(SystemParam)]
 pub(crate) struct DriftParts<'w, 's> {
-    stirred: Res<'w, StirredTiles>,
     lava_current: Res<'w, LavaCurrent>,
     movers: ResMut<'w, MoverQueues>,
     expired: ResMut<'w, Expired>,
@@ -159,8 +150,16 @@ type ServerEntities<'w, 's> = Populated<
         &'static EntityType,
     ),
 >;
-type ViewerEntities<'w, 's> =
-    Populated<'w, 's, (Drifter, &'static ClientEntity, Ref<'static, Age>)>;
+type ViewerEntities<'w, 's> = Populated<
+    'w,
+    's,
+    (
+        Drifter,
+        &'static ClientEntity,
+        &'static EntityType,
+        Ref<'static, Age>,
+    ),
+>;
 
 pub(crate) fn step_server_entities<S: BlockSource>(
     source: StaticSystemParam<S>,
@@ -235,12 +234,12 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
             .batching_strategy(BatchingStrategy::new().batches_per_thread(4))
             .for_each_init(
                 || buffers.borrow_local_mut(),
-                |buffers, (mut drifter, client, age)| {
+                |buffers, (mut drifter, client, &entity_type, age)| {
                     let StepBuffers { scratch, actions } = &mut **buffers;
-                    let Some(row) = motion_row(client.kind) else {
+                    let Some(row) = motion_row(entity_type) else {
                         return;
                     };
-                    let first_orb_tick = client.kind == EntityType::ExperienceOrb && age.get() == 1;
+                    let first_orb_tick = entity_type == EntityType::ExperienceOrb && age.get() == 1;
                     drifter.held = !ticked(&age) || first_orb_tick;
                     let mut steps = Age::new(age.get().saturating_sub(VIEWER_LAG));
                     let subject = StepSubject {
@@ -262,7 +261,6 @@ impl DriftParts<'_, '_> {
         side: Side,
     ) -> (DriftInput<'a, W>, &'a Parallel<StepBuffers>) {
         let Self {
-            stirred,
             lava_current,
             movers,
             expired,
@@ -274,7 +272,6 @@ impl DriftParts<'_, '_> {
             world,
             tables,
             side,
-            stirred,
             lava_current: **lava_current,
             movers: &movers.0,
             expired: &expired.queues,
@@ -297,7 +294,6 @@ struct DriftInput<'a, W> {
     world: &'a W,
     tables: &'a Tables,
     side: Side,
-    stirred: &'a StirredTiles,
     lava_current: LavaCurrent,
     movers: &'a PassQueue<Vec<Entity>>,
     expired: &'a PassQueue<Vec<Expiry>>,
@@ -406,7 +402,7 @@ fn step<W: CollisionWorld>(
         awaken(rest.reborrow());
     }
     let start = kinematics.state();
-    let wake = written || reread || pass.stirred.wakes(TileKey::at(start.position));
+    let wake = written || reread;
     let Some(cache) = pass.section_cache(start.position, held) else {
         pass.stay(entity, rest.reborrow(), wake, external);
         if id.is_some() {
@@ -545,9 +541,8 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
     } = drifter;
     let no_gravity = no_gravity.0;
     let start = kinematics.state();
-    let wake = written || pass.stirred.wakes(TileKey::at(start.position));
     let Some(cache) = pass.section_cache(start.position, held) else {
-        pass.stay(entity, rest, wake, external);
+        pass.stay(entity, rest, written, external);
         return;
     };
     let view = View::new(&cache, &NoEntities, pass.tables);
@@ -565,7 +560,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         no_gravity,
         living: None,
     };
-    let kernel = tick_entity(view, pass.side, moving, wake, actions, scratch);
+    let kernel = tick_entity(view, pass.side, moving, written, actions, scratch);
     actions.clear();
     if !rest.state().same_bits(&rest_before) {
         rest.set_changed();
@@ -590,7 +585,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
         || body.position != start.position
         || body.flags != start.flags
         || kernel.bounced
-        || wake && body.velocity != start.velocity;
+        || written && body.velocity != start.velocity;
     if moved {
         pass.moved(entity);
     }

@@ -6,7 +6,7 @@ use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity_data::{
-    CustomName, DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
+    DisplayText, Front, ShownBlock, TextAlignment, TextShadow,
 };
 use mcrs_minecraft_engine_entity_motion::still_entity;
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -14,6 +14,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_kind::kind::{ItemFrame, TextDisplay};
 use mcrs_minecraft_entity_kind::{ClientMotion, TrackingRange, TracksVelocity, UpdateInterval};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::CustomName;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;

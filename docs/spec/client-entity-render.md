@@ -24,7 +24,8 @@ geometry, the textures and the constants of each type.
   overlay and light.
 - **Entity box** and **eye height**: as `client-entities.md`, section 0.1, defines them.
 - **Light probe**: the block that contains the eye position of the frame values. The eye
-  position uses the eye height.
+  position uses the eye height. An armor stand with the marker flag has the light probe of
+  CEREN-SURF-003, item 6.
 - **Model tint**: an ARGB colour that multiplies the texel colour. It is `0xFFFFFFFF` when no
   rule gives another value.
 - `Rx(a)`, `Ry(a)`, `Rz(a)`: a rotation by `a` degrees about the X, Y or Z axis, by the
@@ -218,6 +219,9 @@ the texture. The ratios match the factor.
   4. The coloured light tint of the client world multiplies the colour of each point. The client
      reads the tint at the position of that point, as for terrain (CEREN-DEV-002).
   5. The client applies the same fog to the entity as to terrain at the same distance.
+  6. The eye height of an armor stand with the marker flag is 0. Its light probe is the brightest
+     block that its box without the marker flag touches. The brightness of a block is the larger one
+     of its block light level and its sky light level. Among equal blocks, the choice is free.
 - **Postconditions:** the light levels do not change along the entity. They change when the eye
   position enters another block. The coloured tint can change along the entity.
 
@@ -303,9 +307,10 @@ invisibility effect. In survival mode the pig disappears. In spectator mode it s
 
 ### CEREN-VIS-002: Culling box
 
-- **Inputs:** the entity box at the frame position; the visible bounds of each geometry that
-  the entity draws (`entity-geometry.md`, EGEO-BAKE-002); the extra culling box of the mob
-  document for the current pose; the entity transform (CEREN-PLACE-002); the view frustum.
+- **Inputs:** the entity box (`client-entities.md`, CENTS-RIDE-012) at the frame position; the
+  visible bounds of each geometry that the entity draws (`entity-geometry.md`,
+  EGEO-BAKE-002); the extra culling box of the mob document for the current pose; the entity
+  transform (CEREN-PLACE-002); the view frustum.
 - **Behavior:**
   1. The grown box is the entity box, made larger by 0.5 block on each side.
   2. When the entity box has a NaN value or a size of 0, the grown box is a cube of 4 blocks
@@ -318,13 +323,17 @@ invisibility effect. In survival mode the pig disappears. In spectator mode it s
        CENT-RC-001);
      - the extra culling box, after the same transform as the bounds box. A mob document gives it
        in blocks about the entity position, when a clip moves a bone far out of the visible bounds.
-  5. The client can skip the entity only when the culling volume is fully outside the frustum,
+  5. The entity box has the size, the state and the scale of the entity, for each type. A slime of
+     the size 4 has a box of 2.08 blocks. An open shulker and a polar bear that stands have a larger
+     box. A boat, a minecart and each other entity with no living state have the box of the type.
+     No state and no yaw changes it.
+  6. The client can skip the entity only when the culling volume is fully outside the frustum,
      or it proves by other means that no point of the entity is visible.
 - **Postconditions:** the culling never hides a part of an entity that is inside the culling
   volume. An animation that moves a bone outside the culling volume can be culled.
 
 Provenance: `source_suggested`; `design` for the extra culling box. Kind: semantic. Confidence: medium. Experiment: stand so that
-only the snout of a pig is at the edge of the screen. The snout shows. Item 5 allows a cull
+only the snout of a pig is at the edge of the screen. The snout shows. Item 6 allows a cull
 sphere with its centre at the centre of the block of the entity position, when its radius is
 the largest distance of the culling volume from the entity position plus `√3 / 2` block. That
 sphere contains the culling volume (`docs/entity-render-budget.md`, section 4.11).
@@ -681,6 +690,21 @@ position of the first glyph with `−w / 2`.
 - **Visible to the client:** yes, only below 12 px of entity height. A far entity does not move
   its legs or its head, and its outline follows one of 16 × 3 views.
 - **Test:** a screenshot test against the reference uses only entities of at least 12 px.
+
+### CEREN-DEV-004: The light of a marker armor stand
+
+- **Rule:** CEREN-SURF-003, item 6.
+- **Reference:** the light probe of an armor stand with the marker flag is the brightest block that
+  its box without the marker flag touches.
+- **This client:** the light probe is the block of the position, because the eye height is 0. This
+  is the rule of each other entity.
+- **Reason:** one rule for all entities. A second box for one flag has no other use.
+- **Visible to the client:** yes. A marker armor stand with its position in a solid or a dark block
+  is darker than in the reference. An example is a map that puts the position below the floor and
+  shows only the head item.
+- **Bug reference:** none.
+- **Test:** a screenshot test puts a marker armor stand only where all blocks of the box have one
+  light.
 
 ## 9. Unresolved
 

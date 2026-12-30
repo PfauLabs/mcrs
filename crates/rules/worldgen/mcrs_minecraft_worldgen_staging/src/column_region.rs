@@ -2,7 +2,7 @@ use std::convert::Infallible;
 use std::ops::Range;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
@@ -44,7 +44,7 @@ pub struct RegionInputs<'a> {
 pub struct RegionWrites {
     cubes: RingCubes,
     own: Vec<(u32, VoxelId)>,
-    block_entities: Vec<GeneratedBlockEntity>,
+    block_entities: Vec<SavedBlockEntity>,
     entities: Vec<GeneratedEntity>,
     ticks: Vec<PendingTick<GenerationKinds>>,
 }
@@ -169,15 +169,15 @@ impl<'a> ColumnRegion<'a> {
         let mut writes: [Vec<(u32, VoxelId)>; 9] =
             std::array::from_fn(|slot| cubes.drain_writes(slot));
         writes[4] = own.clone();
-        let mut block_entities: [Vec<GeneratedBlockEntity>; 9] = Default::default();
+        let mut block_entities: [Vec<SavedBlockEntity>; 9] = Default::default();
         for entity in held_block_entities.drain(..) {
             let at = entity.position();
-            let col = ColumnPos::new(at.x >> 4, at.z >> 4);
-            match region_slot(self.center, col).and_then(|slot| block_entities.get_mut(slot)) {
+            let slot = at.and_then(|at| region_slot(self.center, ColumnPos::from(at)));
+            match slot.and_then(|slot| block_entities.get_mut(slot)) {
                 Some(held) => held.push(entity),
                 None => debug_assert!(
                     false,
-                    "a block entity at {at} left the region of {:?}",
+                    "a block entity at {at:?} left the region of {:?}",
                     self.center
                 ),
             }
@@ -348,15 +348,15 @@ impl HeightVolume for ColumnRegion<'_> {
 }
 
 impl BlockEntityVolume for ColumnRegion<'_> {
-    type BlockEntity = GeneratedBlockEntity;
+    type BlockEntity = SavedBlockEntity;
 
-    fn block_entity(&self, at: BlockPos) -> Result<Option<&GeneratedBlockEntity>, Unavailable> {
+    fn block_entity(&self, at: BlockPos) -> Result<Option<&SavedBlockEntity>, Unavailable> {
         self.access(SectionPos::from(at)).check_read()?;
         if let Some(own) = self
             .writes
             .block_entities
             .iter()
-            .find(|held| held.position() == at)
+            .find(|held| held.position() == Some(at))
         {
             return Ok(Some(own));
         }
@@ -366,7 +366,7 @@ impl BlockEntityVolume for ColumnRegion<'_> {
                 .get(slot)?
                 .block_entities
                 .iter()
-                .find(|held| held.position() == at)
+                .find(|held| held.position() == Some(at))
         }))
     }
 }
@@ -375,22 +375,10 @@ impl BlockEntityVolumeMut for ColumnRegion<'_> {
     fn set_block_entity(
         &mut self,
         at: BlockPos,
-        entity: GeneratedBlockEntity,
-    ) -> Result<Option<GeneratedBlockEntity>, Denied> {
+        entity: SavedBlockEntity,
+    ) -> Result<Option<SavedBlockEntity>, Denied> {
         self.access(SectionPos::from(at)).check_write()?;
         Ok(set_held(&mut self.writes.block_entities, at, entity))
-    }
-
-    fn block_entity_mut(
-        &mut self,
-        at: BlockPos,
-    ) -> Result<Option<&mut GeneratedBlockEntity>, Denied> {
-        self.access(SectionPos::from(at)).check_write()?;
-        Ok(self
-            .writes
-            .block_entities
-            .iter_mut()
-            .find(|held| held.position() == at))
     }
 }
 

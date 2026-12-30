@@ -1,15 +1,10 @@
-use crate::death_loot_table::DeathLootTable;
-use crate::targets::AttackTarget;
 use bevy_ecs::component::Component;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_swing::SwingTracker;
-
-#[derive(Component, Clone, Debug, PartialEq)]
-#[require(MobSwing, AttackTarget = AttackTarget::new(None), DeathLootTable)]
-pub struct Mob {
-    pub looks: MobLooks,
-    pub tags: Vec<String>,
-}
+use bevy_ecs::schedule::SystemSet;
+use mcrs_minecraft_motion_state::Transform;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct MobSwing(pub SwingTracker);
+#[require(Transform)]
+pub struct Mob;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MobPublish;

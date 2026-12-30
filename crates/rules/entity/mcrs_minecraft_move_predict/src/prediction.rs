@@ -6,7 +6,7 @@ use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::BlockOverlay;
 use mcrs_minecraft_collision_world::CollisionWorld;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -436,8 +436,7 @@ impl Prediction {
         let correction = Teleport {
             position: state.body.position,
             velocity: state.body.velocity,
-            yaw: 0.0,
-            pitch: 0.0,
+            look: Look::default(),
             relative: RelativeFlags::ROTATION,
         };
         self.pending = Some(correction);

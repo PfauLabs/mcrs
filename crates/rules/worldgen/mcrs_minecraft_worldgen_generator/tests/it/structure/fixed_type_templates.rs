@@ -7,6 +7,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_volume::VoxelStore;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, mask_of};
+use mcrs_minecraft_worldgen_feature::template::FinalState;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::{
     corpus_registries, parse_state, resolve,
 };
@@ -83,7 +84,11 @@ fn no_jigsaw_block_stays_in_a_template_of_a_fixed_type() -> Checked {
                 .get(palette)
                 .into_iter()
                 .flatten()
-                .map(|jigsaw| jigsaw.final_state.unwrap_or(world.structure_void))
+                .map(|jigsaw| match jigsaw.final_state {
+                    FinalState::State(state) => state,
+                    FinalState::StructureVoid => world.structure_void,
+                    FinalState::NoState => world.air,
+                })
                 .collect();
             let written: Vec<_> = region.writes.iter().map(|&(_, state)| state).collect();
             assert_eq!(written, final_states, "{name}");

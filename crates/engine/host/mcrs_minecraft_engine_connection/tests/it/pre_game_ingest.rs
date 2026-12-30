@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_connection::{
 };
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::{Instant, RawConnection, ReceivedPacket};
+use mcrs_minecraft_network::{InboundSender, Instant, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
@@ -32,10 +32,7 @@ use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serve
 use mcrs_minecraft_protocol::{Encode, Packet};
 use std::sync::OnceLock;
 
-fn spawn_connection(
-    world: &mut World,
-    state: ConnectionState,
-) -> (Entity, flume::Sender<ReceivedPacket>) {
+fn spawn_connection(world: &mut World, state: ConnectionState) -> (Entity, InboundSender) {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     let runtime = RUNTIME.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
@@ -133,7 +130,7 @@ fn a_pass_reads_its_budget_and_leaves_the_rest_queued_in_order() {
     let mut world = server_world();
     world.init_resource::<KeepAlives>();
     world.add_observer(record_keep_alives);
-    let (connection, tx) = spawn_connection(&mut world, ConnectionState::Configuration);
+    let (connection, mut tx) = spawn_connection(&mut world, ConnectionState::Configuration);
     let queued = 3 * PRE_GAME_FRAMES_PER_TICK as i64;
     let now = Instant::now();
     for payload in 0..queued {
@@ -172,7 +169,7 @@ fn a_pass_between_ticks_serves_every_connection_without_a_tick() {
     let now = Instant::now();
     let senders: Vec<_> = (0..connections)
         .map(|payload| {
-            let (_, tx) = spawn_connection(&mut world, ConnectionState::Configuration);
+            let (_, mut tx) = spawn_connection(&mut world, ConnectionState::Configuration);
             tx.try_send(keep_alive(payload, now)).unwrap();
             tx
         })
@@ -208,7 +205,7 @@ fn a_connection_between_ticks_gets_its_budget_until_the_next_tick() {
     world.init_resource::<KeepAlives>();
     world.insert_resource(PassMoment::BetweenTicks);
     world.add_observer(record_keep_alives);
-    let (connection, tx) = spawn_connection(&mut world, ConnectionState::Configuration);
+    let (connection, mut tx) = spawn_connection(&mut world, ConnectionState::Configuration);
     let budget = PRE_GAME_FRAMES_PER_TICK as i64;
     let now = Instant::now();
     for payload in 0..3 * budget {
@@ -238,7 +235,7 @@ fn a_rate_above_the_limit_before_the_game_state_is_cut_off_like_one_in_it() {
     world.insert_resource(InboundRateLimit(50));
     world.init_resource::<KeepAlives>();
     world.add_observer(record_keep_alives);
-    let (connection, tx) = spawn_connection(&mut world, ConnectionState::Configuration);
+    let (connection, mut tx) = spawn_connection(&mut world, ConnectionState::Configuration);
     let start = Instant::now();
 
     for second in 0..4u32 {
@@ -307,7 +304,7 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
     let mut world = server_world();
     world.init_resource::<Dispatched>();
     answer_like_the_server(&mut world);
-    let (connection, tx) = spawn_connection(&mut world, ConnectionState::Login);
+    let (connection, mut tx) = spawn_connection(&mut world, ConnectionState::Login);
 
     let mut hello = vec![5];
     hello.extend_from_slice(b"Steve");
@@ -389,7 +386,7 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
 #[test]
 fn a_fault_behind_an_acknowledgement_nobody_accepts_is_counted_in_its_state() {
     let mut world = server_world();
-    let (_connection, tx) = spawn_connection(&mut world, ConnectionState::Login);
+    let (_connection, mut tx) = spawn_connection(&mut world, ConnectionState::Login);
     tx.try_send(frame(&ServerboundLoginAcknowledged)).unwrap();
     tx.try_send(raw_frame(login_serverbound::NAMES.len() as i32))
         .unwrap();
@@ -403,8 +400,8 @@ fn a_fault_behind_an_acknowledgement_nobody_accepts_is_counted_in_its_state() {
 #[test]
 fn unknown_id_before_game_state_is_counted_and_ends_connection() {
     let mut world = server_world();
-    let (login, login_tx) = spawn_connection(&mut world, ConnectionState::Login);
-    let (configuration, configuration_tx) =
+    let (login, mut login_tx) = spawn_connection(&mut world, ConnectionState::Login);
+    let (configuration, mut configuration_tx) =
         spawn_connection(&mut world, ConnectionState::Configuration);
     login_tx
         .try_send(raw_frame(login_serverbound::NAMES.len() as i32))

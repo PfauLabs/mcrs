@@ -13,7 +13,7 @@ pub(crate) fn block_entity(
         c.hop,
         c.session,
         target::BLOCK_ENTITY_DATA,
-        body::keys,
+        body::saved,
         frame.body,
         &mut c.out,
     )

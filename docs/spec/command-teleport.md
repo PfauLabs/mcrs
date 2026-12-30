@@ -99,13 +99,11 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   2. (kind: wire) Each relative flag of the position and the rotation selects a relative
      value. A relative value is the destination value minus the current value of the victim.
      Each other value is absolute.
-     The yaw and the pitch to apply are wrapped to `[−180, 180)`. The wrap occurs first.
-     Without the yaw flag, the final yaw is the yaw to apply. With the yaw flag, the final yaw is
-     the current yaw plus the yaw to apply. The server does not wrap the final yaw again.
-     The final pitch of the victim is clamped to `[−90, 90]`. Without the pitch flag, the final
-     pitch is the pitch to apply, then clamped. With the pitch flag, the final pitch is the
-     current pitch plus the pitch to apply, then clamped. `player_position` carries the
-     wrapped values, not the clamped values. The client clamps the pitch in the same way.
+     The yaw and the pitch to apply are wrapped to `[−180, 180)` (`entity-physics.md`,
+     PHY-ROT-001). The wrap occurs first. PHY-ROT-004 then gives the final yaw and the final pitch.
+     It adds a relative value to the yaw or the pitch that the victim holds, and it clamps only the
+     pitch. The server does not wrap the final yaw again. `player_position` carries the wrapped
+     values, not the final values. The client computes PHY-ROT-004 in the same way.
   3. The victim moves:
      - A victim that sleeps in a bed wakes up first (CMD-TP-020). A player that spectates
        through another entity gets its own camera back.
@@ -121,6 +119,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   6. Unless the victim is a living entity that glides with elytra, its vertical velocity
      becomes 0, and it is on the ground.
   7. A mob stops its path. This is a stop of `pathfinding.md`, PATH-ORD-001.
+- CMD-TP-024 states what each step keeps and resets.
 - **Postconditions for a player in the same dimension** (kind: wire, except the head yaw):
   - The player receives `player_position` with a new teleport id and the values of step 2.
   - The packet has a velocity of zero and the relative set of CMD-TP-006.
@@ -450,6 +449,53 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 `summon pig 0 64 0 {NoAI:1b,Invulnerable:1b,Health:5f,fall_distance:7.0d}`. Then run
 `execute in minecraft:the_nether run tp @e[type=pig] 0 64 0`. In the Nether, the pig has the
 health 5 and the fall distance 7.
+
+### CMD-TP-024: What a move keeps and resets
+
+- **Inputs:** one victim whose move does not fail, in its own dimension.
+- **Behavior:** the server does these steps in this order. The first column gives the step of
+  CMD-TP-005 that a step belongs to.
+
+| Step of CMD-TP-005 | A player | An entity that is not a player |
+|--------------------|----------|--------------------------------|
+| 3 | wakes up, takes its own camera back, leaves its vehicle | wakes up, leaves its vehicle |
+| 3 | gets the position, the final yaw and pitch, and the velocity of the relative set, all at once | the same |
+| 3 | the head yaw becomes the final yaw | the same, for a living entity |
+| 3 | the server sends `player_position` and waits for its accept (`teleport-confirmation.md`) | the viewers get the packets of CMD-TP-018 |
+| 5 | with a facing target: the yaw and the pitch of CMD-TP-011, then the packet `player_look_at` | with a facing target: the yaw and the pitch of CMD-TP-011 |
+| 6 | the vertical velocity on the server becomes 0, then the on-ground flag becomes true | the same |
+| 7 | nothing | a mob stops its path |
+
+- **Postconditions:** the table states the values after step 7. "Kept" means the value before the
+  command.
+
+| Value | A player | An entity that is not a player |
+|-------|----------|--------------------------------|
+| velocity on x and z | kept on a relative axis, else 0; the client does the same with its own velocity | kept on a relative axis, else 0 |
+| vertical velocity | 0 on the server, or as step 3 gives it when the player glides; on the client, kept when y is relative, else 0 | 0, or as step 3 gives it when the victim glides |
+| yaw and pitch | the final values, or the values of CMD-TP-011 | the same |
+| head yaw | equal to the yaw | the same, for a living entity |
+| body yaw | kept; with a facing target, equal to the yaw | the same, for a living entity |
+| fall distance | kept | kept |
+| on-ground flag | true; kept when the player glides. The next move packet sets it again | true; kept when the victim glides. The next physics step sets it again |
+| path | none | stopped |
+| the count of server ticks in the air (`movement-checks.md`, MVC-VAN-014) | starts again at 0 | none |
+
+- The command resets no fall distance. A player that falls 20 blocks and then moves with `tp` to a
+  place above the ground takes the damage of the full fall when it lands
+  (`entity-physics.md`, PHY-FALL-001 and PHY-FALL-003).
+- No packet tells the client of step 6. Thus the vertical velocity of a player can be different on
+  the two sides until its next move packet.
+- In another dimension, CMD-TP-013 and `dimension-change.md` state the packets of a player. The
+  second table applies also there. CMD-TP-019 states the state of an entity that is not a player.
+
+Provenance: `source_suggested_black_box_confirmed` for the velocity, the yaw, the pitch, the fall
+distance and the on-ground flag of an entity that is not a player: the array `command` of
+`docs/spec/fixtures/entity-rotation.json`, from experiment PHY-E2 of `entity-physics.md`.
+`source_suggested` for the other values. Kind: semantic, except the packets, which are wire.
+Confidence: high for the confirmed values, medium for the others. Experiment: let a player fall from
+y 100 to y 90, and then run `tp @s ~ 80 ~`. The player takes the fall damage of the full distance when
+it lands. Read `fall_distance` directly after the command: it is the value before the command.
 
 ---
 

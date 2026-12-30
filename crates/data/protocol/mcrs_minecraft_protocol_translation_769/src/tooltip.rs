@@ -83,10 +83,9 @@ pub(crate) struct Types(u128);
 impl Types {
     pub(crate) fn additional(newer: &Layouts) -> Self {
         let mut types = Self::default();
-        if let Some(order) = newer.data_component_types {
-            for id in ADDITIONAL.iter().filter_map(|key| order.id(*key)) {
-                types.insert(id);
-            }
+        let order = newer.data_component_types;
+        for id in ADDITIONAL.iter().filter_map(|key| order.id(*key)) {
+            types.insert(id);
         }
         types
     }
@@ -168,7 +167,7 @@ impl HiddenEntry {
     ) -> Option<Self> {
         Some(Self {
             older,
-            component: older.data_component_types?.id(component)?,
+            component: older.data_component_types.id(component)?,
             default,
         })
     }

@@ -6,7 +6,7 @@ use std::str::FromStr;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec as shape_codec;
@@ -18,7 +18,6 @@ use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_saved::read_saved;
@@ -147,11 +146,19 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
             let expected: NbtTag =
                 serde_json::from_str(sample.json.as_deref().expect("a saved sample has JSON"))
                     .expect("the sample JSON parses");
-            assert!(same(&json, &expected), "{name} {}: {json:?}", sample.wire);
+            assert!(
+                json.eq_unordered(&expected),
+                "{name} {}: {json:?}",
+                sample.wire
+            );
             let stack = shaped_stack(component, value);
             let nbt = saved_value(&stack, name);
             let recorded = network_nbt(sample.nbt.as_deref().expect("a saved sample has NBT"));
-            assert!(same(&nbt, &recorded), "{name} {}: {nbt:?}", sample.wire);
+            assert!(
+                nbt.eq_unordered(&recorded),
+                "{name} {}: {nbt:?}",
+                sample.wire
+            );
             if let Some(expected) = sample.hash {
                 assert_eq!(
                     hash(&stack, &mut scratch),
@@ -213,7 +220,7 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                 );
                 let written = saved_value(&stack, name);
                 assert!(
-                    same(&written, &recorded),
+                    written.eq_unordered(&recorded),
                     "{name} {}: {written:?}",
                     sample.wire
                 );

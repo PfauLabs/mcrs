@@ -1,5 +1,3 @@
-#[cfg(feature = "worldgen")]
-use crate::GeneratorOrderPlugin;
 use crate::VanillaItemEntityPlugin;
 #[cfg(feature = "gameplay")]
 use crate::{
@@ -15,13 +13,10 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, refuse_start};
-use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
-use mcrs_minecraft_engine_server::{
-    DimensionAssetsPlugin, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin,
-};
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 #[cfg(feature = "commands")]
@@ -40,7 +35,6 @@ use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRe
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
 #[cfg(feature = "worldgen")]
 use mcrs_minecraft_vanilla_worldgen::{StructuresPlugin, WorldGenPlugin, WorldgenRegistriesPlugin};
-#[cfg(feature = "worldgen")]
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 #[cfg(feature = "worldgen")]
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
@@ -57,6 +51,12 @@ pub struct MinecraftServerPlugins {
 
 impl Default for MinecraftServerPlugins {
     fn default() -> Self {
+        Self::over(ServerNetworkPlugin::default())
+    }
+}
+
+impl MinecraftServerPlugins {
+    fn over(network: ServerNetworkPlugin) -> Self {
         Self {
             core: ServerCorePlugin {
                 #[cfg(feature = "worldgen")]
@@ -68,12 +68,10 @@ impl Default for MinecraftServerPlugins {
             world_gen: WorldGenPlugin::default(),
             lighting: LightingPlugin,
             respawn: VanillaRespawnPlugin::default(),
-            network: ServerNetworkPlugin::default(),
+            network,
         }
     }
-}
 
-impl MinecraftServerPlugins {
     #[must_use]
     pub fn with_local_packs(mut self, extra: impl IntoIterator<Item = String>) -> Self {
         self.core.local_packs.extend(extra);
@@ -81,23 +79,15 @@ impl MinecraftServerPlugins {
     }
 
     pub fn embedded() -> Self {
-        let defaults = Self::default();
-        Self {
-            core: ServerCorePlugin {
-                owns_task_pools: false,
-                ..defaults.core
-            },
-            network: ServerNetworkPlugin::embedded(),
-            ..defaults
-        }
+        let mut plugins = Self::over(ServerNetworkPlugin::embedded());
+        plugins.core.owns_task_pools = false;
+        plugins
     }
 }
 
 impl PluginGroup for MinecraftServerPlugins {
     fn build(self) -> PluginGroupBuilder {
-        let group = PluginGroupBuilder::start::<Self>()
-            .add(self.core)
-            .add(DimensionAssetsPlugin);
+        let group = PluginGroupBuilder::start::<Self>().add(self.core);
         #[cfg(feature = "commands")]
         let group = group
             .add(CommandPlugin::<VanillaCommands>::new())
@@ -143,14 +133,12 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaSwingPlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaPlayerAttackPlugin);
-        let group = group.add(GenerationPlugin);
         #[cfg(feature = "worldgen")]
-        let group = group
-            .add(self.world_gen)
-            .add(StructuresPlugin)
+        let group = group.add(self.world_gen).add(StructuresPlugin);
+        group
             .add(FlatWorldgenPlugin)
-            .add(GeneratorOrderPlugin);
-        group.add(self.lighting).add(self.network)
+            .add(self.lighting)
+            .add(self.network)
     }
 }
 

@@ -52,14 +52,19 @@ fn keys_files(root: &Path, dirs: &CrateDirs) -> Result<keys::Files, KeysError> {
     let native = read_text(root)?;
     mcrs_minecraft_keys_generator::add_key_files(
         &mut files,
-        &mcrs_minecraft_keys_generator::parse(&native)?,
+        &mcrs_minecraft_keys_generator::native_shapes(root, &native, &registries)?,
         &registries,
         &names,
         dirs,
     )?;
     let protocols = mcrs_minecraft_keys_generator::historical_protocols(root, dirs)?;
     mcrs_minecraft_keys_generator::add_historical_file(
-        &mut files, root, &native, &protocols, dirs,
+        &mut files,
+        root,
+        &registries,
+        &native,
+        &protocols,
+        dirs,
     )?;
     mcrs_minecraft_keys_generator::add_history(
         &mut files,

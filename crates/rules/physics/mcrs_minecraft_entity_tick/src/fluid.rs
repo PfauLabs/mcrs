@@ -15,10 +15,10 @@ use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_core::fluid_level_height;
 use mcrs_minecraft_core::fluid_surface_height;
+use mcrs_minecraft_motion_row::MotionRow;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_minecraft_motion_state::LavaCurrent;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::SectionPos;
@@ -72,16 +72,42 @@ pub fn fluid_contact<W: CollisionWorld, B: EntityColliders>(
     position: DVec3,
     dimensions: Dimensions,
 ) -> FluidContact {
-    immersions(view, position, dimensions)
-        .map_or_else(FluidContact::default, |found| found.contact())
+    fluid_contact_of_box(
+        view,
+        Aabb::of_entity(position, dimensions.width, dimensions.height),
+    )
+}
+
+#[must_use]
+pub fn fluid_contact_of_box<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    entity_box: Aabb,
+) -> FluidContact {
+    immersions(view, entity_box).map_or_else(FluidContact::default, |found| found.contact())
+}
+
+#[must_use]
+pub fn boat_passenger_in_water<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    passenger: Aabb,
+    boat: Aabb,
+) -> bool {
+    let in_water = |entity_box| fluid_contact_of_box(view, entity_box).in_water();
+    let top = boat.max.y;
+    let above_the_boat = Aabb::new(boat.min.with_y(top), boat.max.with_y(top + 2.0 * INSET));
+    if in_water(above_the_boat) {
+        return in_water(passenger);
+    }
+    let bottom = passenger.min.y.max(top - INSET);
+    bottom + 2.0 * INSET < passenger.max.y
+        && in_water(Aabb::new(passenger.min.with_y(bottom), passenger.max))
 }
 
 fn immersions<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
-    position: DVec3,
-    dimensions: Dimensions,
+    entity_box: Aabb,
 ) -> Option<Immersions> {
-    let bounds = fluid_box(position, dimensions);
+    let bounds = entity_box.deflate(INSET);
     let (low, high) = cells(&bounds);
     if !any_section(view.world, low, high, |masks| masks.fluid) {
         return None;
@@ -105,7 +131,7 @@ fn immersions<W: CollisionWorld, B: EntityColliders>(
                 } else {
                     &mut lava
                 };
-                fluid.height = fluid.height.max(surface - position.y);
+                fluid.height = fluid.height.max(surface - entity_box.min.y);
                 let flow = flow(view, &cell, at);
                 fluid.flow += if fluid.height < SHALLOW {
                     flow * fluid.height
@@ -127,7 +153,8 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
     body: &mut BodyState,
 ) {
     body.fluid = FluidContact::default();
-    let Some(found) = immersions(view, body.position, dimensions) else {
+    let entity_box = Aabb::of_entity(body.position, dimensions.width, dimensions.height);
+    let Some(found) = immersions(view, entity_box) else {
         return;
     };
     body.fluid = found.contact();
@@ -139,10 +166,6 @@ pub(crate) fn enter_fluids<W: CollisionWorld, B: EntityColliders>(
         let push = found.water.push(WATER_CURRENT) + found.lava.push(lava_current);
         body.velocity += least_push(push, body.velocity);
     }
-}
-
-pub(crate) fn fluid_box(position: DVec3, dimensions: Dimensions) -> Aabb {
-    Aabb::of_entity(position, dimensions.width, dimensions.height).deflate(INSET)
 }
 
 pub(crate) fn overlaps_fluid<W: CollisionWorld, B: EntityColliders>(
@@ -226,7 +249,7 @@ fn least_push(push: DVec3, velocity: DVec3) -> DVec3 {
     }
 }
 
-pub(crate) fn surroundings_loaded<W: CollisionWorld>(world: &W, bounds: &Aabb) -> bool {
+fn surroundings_loaded<W: CollisionWorld>(world: &W, bounds: &Aabb) -> bool {
     let margin = DVec3::new(LOADED_MARGIN, 0.0, LOADED_MARGIN);
     let (low, high) = cells(&Aabb::new(bounds.min - margin, bounds.max + margin));
     let y = low[1] >> 4;
