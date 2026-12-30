@@ -7848,7 +7848,6 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
- "mcrs_minecraft_game_mode",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_player_file_fixtures",
  "mcrs_minecraft_profile",
