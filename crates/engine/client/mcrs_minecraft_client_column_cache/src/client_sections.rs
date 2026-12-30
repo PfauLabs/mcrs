@@ -6,8 +6,8 @@ use bevy::ecs::prelude::{
 use bevy::ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, ColumnLifecycleSet, ColumnPlugin, SectionBundle, SectionIndex, SectionStage,
-    SectionStageChanged,
+    ColumnIndex, ColumnLifecycleSet, ColumnPlugin, SectionBundle, SectionIndex,
+    SectionMembershipSet, SectionStage, SectionStageChanged,
 };
 use mcrs_minecraft_engine_world::SectionMembershipPlugin;
 use mcrs_voxel::SectionPos;
@@ -29,6 +29,8 @@ impl Plugin for ClientSectionsPlugin {
             FixedUpdate,
             follow_column_changes
                 .run_if(on_message::<ColumnChange>)
+                .before(SectionMembershipSet::AfterPlayerMoves)
+                .before(SectionMembershipSet::AfterPass)
                 .before(ColumnLifecycleSet),
         );
     }
@@ -98,7 +100,7 @@ mod tests {
     use super::*;
     use crate::column_fixtures::{air_column_section, drained};
     use crate::column_store::ColumnStore;
-    use bevy::ecs::prelude::World;
+    use bevy::ecs::prelude::{Insert, On, Query, With, World};
     use bevy::math::DVec3;
     use mcrs_minecraft_client_column::Column;
     use mcrs_minecraft_engine_section::{ColumnSections, InSection, SectionLookup};
@@ -158,6 +160,45 @@ mod tests {
             min_section_y,
             (0..count).map(|_| air_column_section(0)).collect(),
         )
+    }
+
+    fn assert_the_section_is_there(
+        link: On<Insert<InSection>>,
+        links: Query<&InSection>,
+        sections: Query<(), With<SectionStage>>,
+    ) {
+        let &InSection(section) = links.get(link.entity).expect("the link was inserted");
+        assert!(sections.contains(section), "a link to a section that left");
+    }
+
+    #[test]
+    fn an_entity_that_moves_as_the_dimension_changes_links_to_no_section_that_leaves() {
+        let mut app = App::new();
+        app.add_plugins(ClientSectionsPlugin)
+            .add_observer(assert_the_section_is_there);
+        let mover = app
+            .world_mut()
+            .spawn(Transform::from_translation(DVec3::new(1.0, 1.0, 1.0)))
+            .id();
+        let mut store = ColumnStore::default();
+        let tick = |app: &mut App, store: &mut ColumnStore| {
+            for change in drained(store) {
+                app.world_mut().write_message(change);
+            }
+            app.world_mut().run_schedule(FixedUpdate);
+        };
+        store.enter(ColumnLayout::new(0, 1).expect("a column extent"));
+        store.insert(ColumnPos::new(0, 0), column(0, 1));
+        store.insert(ColumnPos::new(1, 0), column(0, 1));
+        tick(&mut app, &mut store);
+        store.enter(ColumnLayout::new(0, 2).expect("a column extent"));
+        app.world_mut()
+            .get_mut::<Transform>(mover)
+            .expect("the mover has a place")
+            .translation
+            .x = 17.0;
+        tick(&mut app, &mut store);
+        assert_eq!(held(app.world_mut(), mover).stander, None);
     }
 
     #[test]
