@@ -223,7 +223,8 @@ impl BlockBehaviour<WorldKinds> for SupportAndConnections {
         if !placing.replaceable(replaced, held, Spot::Adjacent) {
             return Err(WriteRefusal::NotPlaceable);
         }
-        let placement = placing.placement(held, request, target, replaced, &mut read)?;
+        let chests = &self.connections.chests;
+        let placement = placing.placement(held, request, target, replaced, chests, &mut read)?;
         let state = self
             .connections
             .adapt(placement.state, target, PropertySet::EMPTY, &mut read)

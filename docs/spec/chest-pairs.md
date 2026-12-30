@@ -140,6 +140,7 @@ passes when all these conditions are true:
 - It can join the block of the held item.
 - It is a single chest.
 - It has the same `facing` as the new chest.
+- CHP-PLC-003 permits the join.
 
 The first of these tests that is true gives the `type` of the new chest:
 
@@ -178,6 +179,7 @@ The new chest joins the chest at the tested position when all these conditions a
 - The face is one of `north`, `south`, `west` and `east`.
 - The chest at the tested position can join the block of the held item, and it is a single chest.
 - The `facing` of that chest is not on the axis of the face.
+- CHP-PLC-003 permits the join.
 
 The new chest then has the `facing` of that chest, and the look has no effect. Its `type` is the value
 that makes it point at the tested position (CHP-PAIR-001).
@@ -218,6 +220,11 @@ the wax of this block come from the held item and from the old chest:
 
 - The stage is the lower of the two stages.
 - The block has wax only when both chests have wax.
+
+The next three sentences are `design`. A placement does not join two chests when this block is not a copper
+chest of the tag. The new chest then treats the old chest as a chest that it cannot join. The reason is
+that a block outside the tag cannot be a half of this pair. Only a data pack that changes the tag gives
+this case.
 
 When the new chest does not join, its block is the block of the held item. The placement does not change
 a neighbour that does not join. A shape update of the placement can make a neighbour half without a

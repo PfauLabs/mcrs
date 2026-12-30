@@ -23,15 +23,21 @@ const COPPER_PATHS: [&str; 4] = [
 const VARIANTS: usize = ChestType::ALL.len() * Direction::HORIZONTAL.len() * 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Row {
-    block: u16,
-    chest: Chest,
+pub(crate) struct Row {
+    pub(crate) block: u16,
+    pub(crate) chest: Chest,
     waterlogged: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Copper {
+    stage: usize,
+    waxed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ChestBlock {
-    copper: bool,
+    copper: Option<Copper>,
     type_property: PropertySet,
     states: [BlockStateId; VARIANTS],
 }
@@ -80,7 +86,7 @@ impl Chests {
                 }
             }
             blocks.push(ChestBlock {
-                copper: tagged && is_copper_path(entry),
+                copper: copper_of(entry).filter(|_| tagged),
                 type_property: entry
                     .properties
                     .index_of("type")
@@ -163,8 +169,12 @@ impl Chests {
         Ok(Some(next))
     }
 
-    fn row(&self, state: BlockStateId) -> Option<Row> {
+    pub(crate) fn row(&self, state: BlockStateId) -> Option<Row> {
         self.rows.get(state).copied().flatten()
+    }
+
+    pub(crate) fn state_in(&self, row: Row, block: u16, chest: Chest) -> Option<BlockStateId> {
+        self.state_of(block, chest, row.waterlogged)
     }
 
     fn state_of(&self, block: u16, chest: Chest, waterlogged: bool) -> Option<BlockStateId> {
@@ -176,12 +186,26 @@ impl Chests {
     }
 
     fn can_join(&self, first: u16, second: u16) -> bool {
-        let copper = |block: u16| {
-            self.blocks
-                .get(usize::from(block))
-                .is_some_and(|block| block.copper)
-        };
-        first == second || (copper(first) && copper(second))
+        first == second || (self.copper(first).is_some() && self.copper(second).is_some())
+    }
+
+    pub(crate) fn merged(&self, first: u16, second: u16) -> Option<u16> {
+        if first == second {
+            return Some(first);
+        }
+        let (a, b) = self.copper(first).zip(self.copper(second))?;
+        let merged = Some(Copper {
+            stage: a.stage.min(b.stage),
+            waxed: a.waxed && b.waxed,
+        });
+        self.blocks
+            .iter()
+            .position(|block| block.copper == merged)
+            .and_then(|block| u16::try_from(block).ok())
+    }
+
+    fn copper(&self, block: u16) -> Option<Copper> {
+        self.blocks.get(usize::from(block))?.copper
     }
 }
 
@@ -193,7 +217,14 @@ fn variant(chest: Chest, waterlogged: bool) -> usize {
     (chest.kind as usize * Direction::HORIZONTAL.len() + facing) * 2 + usize::from(waterlogged)
 }
 
-fn is_copper_path(entry: &BlockEntry) -> bool {
+fn copper_of(entry: &BlockEntry) -> Option<Copper> {
     let path = entry.identifier.path();
-    COPPER_PATHS.contains(&path.strip_prefix("waxed_").unwrap_or(path))
+    let bare = path.strip_prefix("waxed_");
+    let stage = COPPER_PATHS
+        .iter()
+        .position(|known| *known == bare.unwrap_or(path))?;
+    Some(Copper {
+        stage,
+        waxed: bare.is_some(),
+    })
 }
