@@ -13,6 +13,7 @@ pub use farm_animal_goals::FarmAnimalGoals;
 pub use farm_animal_goals::PanickingGoals;
 pub use farm_animals::ChickenPlugin;
 pub use farm_animals::CowPlugin;
+pub use farm_animals::MooshroomPlugin;
 pub use farm_animals::PigPlugin;
 pub use farm_animals::SheepPlugin;
 pub use first_setup::insert_first_setup;

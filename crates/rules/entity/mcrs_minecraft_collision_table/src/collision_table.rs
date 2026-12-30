@@ -143,6 +143,7 @@ pub fn collision_table(definitions: &BlockDefinitions, tags: &Tags<Block>) -> Co
             inside_shape: inside_shape(path, value_of, &cauldron, &mut inside_boxes),
             motion,
             path: path_types.of(definitions, id, &boxes),
+            floor: named.floor,
             fluid_amount: state.fluid.map_or(0, |fluid| fluid.level),
         });
     }

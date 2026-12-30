@@ -5,6 +5,7 @@ use mcrs_minecraft_vanilla_mobs::ChickenPlugin;
 use mcrs_minecraft_vanilla_mobs::CowPlugin;
 use mcrs_minecraft_vanilla_mobs::CreeperPlugin;
 use mcrs_minecraft_vanilla_mobs::IronGolemPlugin;
+use mcrs_minecraft_vanilla_mobs::MooshroomPlugin;
 use mcrs_minecraft_vanilla_mobs::PeacefulDespawnPlugin;
 use mcrs_minecraft_vanilla_mobs::PigPlugin;
 use mcrs_minecraft_vanilla_mobs::PolarBearPlugin;
@@ -19,6 +20,7 @@ impl PluginGroup for VanillaMobsPlugins {
         PluginGroupBuilder::start::<Self>()
             .add(PigPlugin)
             .add(CowPlugin)
+            .add(MooshroomPlugin)
             .add(SheepPlugin)
             .add(ChickenPlugin)
             .add(WolfPlugin)
@@ -36,6 +38,7 @@ impl VanillaMobsPlugins {
         plugins
             .disable::<PigPlugin>()
             .disable::<CowPlugin>()
+            .disable::<MooshroomPlugin>()
             .disable::<SheepPlugin>()
             .disable::<ChickenPlugin>()
             .disable::<WolfPlugin>()

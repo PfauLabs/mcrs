@@ -48,7 +48,6 @@ impl GoalWorld for WallBelowZero {
         GroundCell {
             flags: CellFlags::NONE,
             malus: 0.0,
-            walk_value: 0.0,
         }
     }
 

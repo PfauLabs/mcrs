@@ -4,7 +4,7 @@ Version: see `assets/minecraft/version.json`.
 
 | Field | Value |
 |-------|-------|
-| Entity types | `spider`, `cave_spider`, `creeper`, `polar_bear`, `iron_golem` |
+| Entity types | `spider`, `cave_spider`, `creeper`, `polar_bear`, `mooshroom`, `iron_golem` |
 | Data | the data pack of the server jar |
 
 This document states which goals these mobs have, and what an observer sees of each goal. An
@@ -38,6 +38,7 @@ The labels of `mob-goals.md`, sections 0.2 and 0.3, apply.
 | `LGOAL-SPD` | spider and cave spider |
 | `LGOAL-CRP` | creeper |
 | `LGOAL-BEAR` | polar bear |
+| `LGOAL-MOOSH` | mooshroom |
 | `LGOAL-GOLEM` | iron golem |
 | `LGOAL-DEV` | deviations |
 
@@ -69,7 +70,7 @@ navigation of the types of this document has these flags (PATH-NOD-010):
 
 | Type | `can_float` | `can_open_doors` |
 |------|-------------|------------------|
-| `spider`, `cave_spider`, `creeper`, `polar_bear` | true | false |
+| `spider`, `cave_spider`, `creeper`, `polar_bear`, `mooshroom` | true | false |
 | `iron_golem` | false | false |
 
 The other flags have their defaults.
@@ -79,8 +80,8 @@ rows of the malus table (PATH-MAL-001, PATH-MAL-002) of the types of this docume
 
 | Entity type | Path type | Malus |
 |-------------|-----------|-------|
-| `polar_bear` | `FIRE_IN_NEIGHBOR` | 16 |
-| `polar_bear` | `FIRE` | -1 |
+| `polar_bear`, `mooshroom` | `FIRE_IN_NEIGHBOR` | 16 |
+| `polar_bear`, `mooshroom` | `FIRE` | -1 |
 
 Each other combination uses the default malus of the path type. Thus the `WATER` malus of each type
 is 8.
@@ -146,7 +147,28 @@ A player sees these results:
 
 The walk value of a polar bear is that of an animal (GOAL-POS-004, GOAL-POS-006).
 
-## 6. Iron golem
+## 6. Mooshroom
+
+**LGOAL-MOOSH-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The goal
+list of the mooshroom is the goal list of the cow (GOAL-ANI-002), with the same priorities and
+parameters:
+
+| Priority | Goal | Flags | Parameters |
+|----------|------|-------|------------|
+| 0 | float | jump | |
+| 1 | panic | move | `m = 2.0` |
+| 6 | stroll | move | `m = 1.0` |
+| 7 | look at a player | look | range 6 |
+| 8 | look around | move, look | |
+
+The mooshroom has no target list.
+
+**LGOAL-MOOSH-002** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The walk
+value of a mooshroom is that of GOAL-POS-004 with `mycelium` in place of `grass_block`. A
+`grass_block` below a candidate gives no preference. A server without light on the server side uses
+GOAL-POS-006 in the same manner: 10 when the block below the candidate is `mycelium`, else 0.5.
+
+## 7. Iron golem
 
 The iron golem has no float goal and no panic goal. Thus it does not swim up in water, and a hit does
 not make it flee.
@@ -159,7 +181,7 @@ list of the iron golem is this:
 | 7 | look at a player | look | range 6 |
 | 8 | look around | move, look | |
 
-## 7. Deviations
+## 8. Deviations
 
 ### LGOAL-DEV-001: The candidates of a monster kind are equal
 

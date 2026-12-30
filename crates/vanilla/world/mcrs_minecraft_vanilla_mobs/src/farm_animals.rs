@@ -8,6 +8,7 @@ use mcrs_minecraft_pathfind::MalusTable;
 use crate::FarmAnimalGoals;
 use crate::farm_animal_goals::AFLOAT_PATH_FLAGS;
 use crate::farm_animal_goals::LAND_ANIMAL;
+use crate::farm_animal_goals::MOOSHROOM;
 use crate::farm_animal_goals::land_animal_path_costs;
 
 pub struct PigPlugin;
@@ -31,6 +32,20 @@ impl Plugin for CowPlugin {
         app.add_plugins(
             KindMindPlugin::<kind::Cow, _>::new(
                 || FarmAnimalGoals::new(2.0),
+                land_animal_path_costs,
+            )
+            .with_path_flags(AFLOAT_PATH_FLAGS),
+        );
+    }
+}
+
+pub struct MooshroomPlugin;
+
+impl Plugin for MooshroomPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins(
+            KindMindPlugin::<kind::Mooshroom, _>::new(
+                || FarmAnimalGoals::with_habit(2.0, &MOOSHROOM),
                 land_animal_path_costs,
             )
             .with_path_flags(AFLOAT_PATH_FLAGS),

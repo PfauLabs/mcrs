@@ -2,7 +2,6 @@
 pub struct GroundCell {
     pub flags: CellFlags,
     pub malus: f32,
-    pub walk_value: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -14,6 +13,8 @@ impl CellFlags {
     pub const LEGACY_SOLID: Self = Self(1 << 1);
     pub const WATER: Self = Self(1 << 2);
     pub const NO_COLLISION: Self = Self(1 << 3);
+    pub const GRASS_FLOOR: Self = Self(1 << 4);
+    pub const MYCELIUM_FLOOR: Self = Self(1 << 5);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {

@@ -26,6 +26,7 @@ pub struct StateCollision {
     pub motion: BlockMotion,
     pub path: PathType,
     pub fluid_amount: u8,
+    pub floor: Floor,
 }
 
 const _: () = assert!(size_of::<StateCollision>() == 44);
@@ -39,6 +40,7 @@ impl StateCollision {
         motion: BlockMotion::DEFAULT,
         path: PathType::Open,
         fluid_amount: 0,
+        floor: Floor::Other,
     };
 
     #[must_use]
@@ -182,6 +184,14 @@ impl CollisionTable {
     pub fn powder_snow_deep_inside(&self) -> BoxRange {
         self.powder_snow_deep_inside
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Floor {
+    #[default]
+    Other,
+    Grass,
+    Mycelium,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

@@ -15,6 +15,7 @@ use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::BlockMotion;
 use mcrs_minecraft_collision_shape::Collider;
 use mcrs_minecraft_collision_shape::CollisionTableBuilder;
+use mcrs_minecraft_collision_shape::Floor;
 use mcrs_minecraft_collision_shape::InsideBoxes;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
@@ -170,6 +171,7 @@ fn scan_reads_large_shapes_on_faces_only() {
         boxes,
         context: None,
         flags: BlockFlags::empty(),
+        floor: Floor::Other,
         fluid_amount: 0,
         inside: InsideEffect::None,
         inside_shape: InsideBoxes::FullCube,

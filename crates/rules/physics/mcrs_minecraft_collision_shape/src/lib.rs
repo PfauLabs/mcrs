@@ -26,6 +26,7 @@ pub use collider::BorderRegion;
 pub use collider::Collider;
 pub use collision_table::BoxRange;
 pub use collision_table::CollisionTable;
+pub use collision_table::Floor;
 pub use collision_table::InsideShape;
 pub use collision_table::ShapeClass;
 pub use collision_table::ShapeId;

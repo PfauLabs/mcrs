@@ -23,17 +23,27 @@ impl SearchRange {
 
 const TRIES: u32 = 10;
 
+const PREFERRED_WALK_VALUE: f32 = 10.0;
+const OTHER_WALK_VALUE: f32 = 0.5;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WalkValue {
     PreferGrass,
+    PreferMycelium,
     NoPreference,
 }
 
 impl WalkValue {
     fn of(self, cell: GroundCell) -> f32 {
-        match self {
-            Self::PreferGrass => cell.walk_value,
-            Self::NoPreference => 0.0,
+        let preferred = match self {
+            Self::PreferGrass => CellFlags::GRASS_FLOOR,
+            Self::PreferMycelium => CellFlags::MYCELIUM_FLOOR,
+            Self::NoPreference => return 0.0,
+        };
+        if cell.flags.contains(preferred) {
+            PREFERRED_WALK_VALUE
+        } else {
+            OTHER_WALK_VALUE
         }
     }
 }

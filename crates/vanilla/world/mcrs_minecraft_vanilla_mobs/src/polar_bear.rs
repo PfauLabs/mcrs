@@ -19,16 +19,19 @@ use crate::farm_animal_goals::PanicCauses;
 use crate::farm_animal_goals::PanickingGoals;
 use crate::farm_animal_goals::land_animal_path_costs;
 
+const WALK: WalkValue = WalkValue::PreferGrass;
+
 const IDLE_GOALS: [IdleGoal; 3] = [
     IdleGoal::PlainStroll {
         speed: 1.0,
-        walk: WalkValue::PreferGrass,
+        walk: WALK,
     },
     IdleGoal::LookAtPlayer { range: 6.0 },
     IdleGoal::LookAround,
 ];
 
 const POLAR_BEAR: Habit = Habit {
+    walk: WALK,
     goals: [
         float_goal(0),
         KeyedGoal::new(PANIC, GoalList::Action, 1, ControlFlags::MOVE),

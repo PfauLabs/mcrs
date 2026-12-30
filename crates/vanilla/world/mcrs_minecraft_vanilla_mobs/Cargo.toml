@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_mobs"
-description = "The vanilla mobs: one plugin for each of the pig, cow, sheep, chicken, wolf, spider, cave spider, creeper, polar bear and iron golem that gives it its mind and path costs, their goal lists, their first setup and the removal of mobs from a peaceful world"
+description = "The vanilla mobs: one plugin for each of the pig, cow, mooshroom, sheep, chicken, wolf, spider, cave spider, creeper, polar bear and iron golem that gives it its mind and path costs, their goal lists, their first setup and the removal of mobs from a peaceful world"
 version.workspace = true
 edition.workspace = true
 

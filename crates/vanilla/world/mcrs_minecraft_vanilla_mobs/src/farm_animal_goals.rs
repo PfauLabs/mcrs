@@ -45,30 +45,36 @@ pub(crate) fn land_animal_path_costs() -> MalusTable {
 pub(crate) const AFLOAT_PATH_FLAGS: PathFlags =
     PathFlags::PASS_DOORS.union(PathFlags::WATER_SURFACE);
 
-const IDLE_GOALS: [IdleGoal; 3] = [
-    IdleGoal::Stroll {
-        speed: 1.0,
-        walk: WalkValue::PreferGrass,
-    },
-    IdleGoal::LookAtPlayer { range: 6.0 },
-    IdleGoal::LookAround,
-];
+pub(crate) const FARM_ANIMAL: Habit = Habit::grazing(WalkValue::PreferGrass);
 
-const FARM_ANIMAL: Habit = Habit {
-    goals: [
-        float_goal(0),
-        KeyedGoal::new(PANIC_GOAL, GoalList::Action, 1, ControlFlags::MOVE),
-        IDLE_GOALS[0].keyed(6),
-        IDLE_GOALS[1].keyed(7),
-        IDLE_GOALS[2].keyed(8),
-    ],
-    idle_goals: IDLE_GOALS,
-};
+pub(crate) const MOOSHROOM: Habit = Habit::grazing(WalkValue::PreferMycelium);
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct Habit {
+    pub(crate) walk: WalkValue,
     pub(crate) goals: [KeyedGoal; 5],
     pub(crate) idle_goals: [IdleGoal; 3],
+}
+
+impl Habit {
+    const fn grazing(walk: WalkValue) -> Self {
+        let idle_goals = [
+            IdleGoal::Stroll { speed: 1.0, walk },
+            IdleGoal::LookAtPlayer { range: 6.0 },
+            IdleGoal::LookAround,
+        ];
+        Self {
+            walk,
+            goals: [
+                float_goal(0),
+                KeyedGoal::new(PANIC_GOAL, GoalList::Action, 1, ControlFlags::MOVE),
+                idle_goals[0].keyed(6),
+                idle_goals[1].keyed(7),
+                idle_goals[2].keyed(8),
+            ],
+            idle_goals,
+        }
+    }
 }
 
 const FLOAT: usize = 0;
@@ -202,7 +208,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for PanickingTurn<'_, 
         }
         if goal == PANIC {
             self.destination = panic_record_fresh(turn.view, turn.tick)
-                .then(|| panic_destination(turn))
+                .then(|| panic_destination(turn, self.habit.walk))
                 .flatten();
             return self.destination.is_some();
         }

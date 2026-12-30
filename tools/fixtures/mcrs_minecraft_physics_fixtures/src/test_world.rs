@@ -12,6 +12,7 @@ use mcrs_minecraft_collision_shape::BlockMotion;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::CollisionTableBuilder;
 use mcrs_minecraft_collision_shape::ContextShape;
+use mcrs_minecraft_collision_shape::Floor;
 use mcrs_minecraft_collision_shape::InsideBoxes;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
@@ -191,6 +192,7 @@ impl TestBlocks {
                     boxes,
                     context: None,
                     flags,
+                    floor: Floor::Other,
                     fluid_amount: 0,
                     inside: InsideEffect::None,
                     inside_shape: InsideBoxes::FullCube,
@@ -295,6 +297,7 @@ impl TestBlocks {
                         boxes: &[],
                         context,
                         flags,
+                        floor: Floor::Other,
                         fluid_amount: if flags.contains(BlockFlags::FLUID) {
                             8
                         } else {
@@ -354,6 +357,7 @@ impl TestBlocks {
                 )]),
                 motion: default,
                 path: PathType::Open,
+                floor: Floor::Other,
                 fluid_amount: 0,
             })
             .unwrap_or(BlockStateId::AIR);
@@ -366,6 +370,7 @@ impl TestBlocks {
                 inside_shape: InsideBoxes::FullCube,
                 motion: default,
                 path: PathType::Open,
+                floor: Floor::Other,
                 fluid_amount: 0,
             })
             .unwrap_or(BlockStateId::AIR);
