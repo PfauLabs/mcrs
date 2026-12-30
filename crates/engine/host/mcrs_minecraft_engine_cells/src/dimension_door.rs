@@ -2,12 +2,11 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{Commands, Query, Res, SystemParam};
 use bevy_ecs::world::World;
-use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_channel::RoutedDeparture;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimensions::DimensionError;
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_player_flow::Departure;
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_session::SessionPlacement;
@@ -43,12 +42,9 @@ impl WorldSpawnDimension<'_> {
 pub(crate) fn world_spawn(host: &World) -> Option<WorldSpawn> {
     let saved = host.get_resource::<SavedSpawn>();
     let dimension = host.get_resource::<RunningDimensions>()?.world_spawn()?;
-    let transform = saved.map_or_else(Transform::default, |SavedSpawn(spawn)| {
-        let [x, y, z] = spawn.pos;
-        Transform {
-            translation: DVec3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5),
-            rotation: Rotation::new(spawn.yaw, spawn.pitch),
-        }
+    let transform = saved.map_or_else(Transform::default, |spawn| Transform {
+        translation: spawn.bottom_centre(),
+        rotation: spawn.rotation(),
     });
     Some(WorldSpawn {
         label: dimension.label,
