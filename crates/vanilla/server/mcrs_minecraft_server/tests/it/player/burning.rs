@@ -106,14 +106,17 @@ impl Bonfire {
         }
     }
 
-    fn fill(&mut self, cell: &str, block: &str) {
-        let line = format!("fill {cell} {cell} minecraft:{block}");
+    fn command(&mut self, line: &str) {
         self.arena.server.queue(
             self.arena.conn,
             &ServerboundChatCommand {
-                command: Bounded(line.as_str()),
+                command: Bounded(line),
             },
         );
+    }
+
+    fn fill(&mut self, cell: &str, block: &str) {
+        self.command(&format!("fill {cell} {cell} minecraft:{block}"));
     }
 
     fn fill_both(&mut self, block: &str) {
@@ -194,20 +197,25 @@ fn a_cancelled_ignition_leaves_the_fire_hits_and_sets_no_one_alight() {
 
 #[test]
 fn each_hot_block_gives_its_damage_type_and_amount() {
-    let rows = [
-        ("fire", Who::Pig, IN_FIRE, 1.0),
-        ("fire", Who::Player, IN_FIRE, 1.0),
-        ("soul_fire", Who::Pig, IN_FIRE, 2.0),
-        ("lava", Who::Pig, LAVA, 4.0),
-        ("lava", Who::Player, LAVA, 4.0),
-        ("lava_cauldron", Who::Pig, LAVA, 4.0),
+    let rows: [(&[&str], Who, u8, _, f32); 7] = [
+        (&["fire"], Who::Pig, 0, IN_FIRE, 1.0),
+        (&["fire"], Who::Player, 0, IN_FIRE, 1.0),
+        (&["soul_fire"], Who::Pig, 0, IN_FIRE, 2.0),
+        (&["fire", "soul_fire"], Who::Player, 10, IN_FIRE, 1.24),
+        (&["lava"], Who::Pig, 0, LAVA, 4.0),
+        (&["lava"], Who::Player, 0, LAVA, 4.0),
+        (&["lava_cauldron"], Who::Pig, 0, LAVA, 4.0),
     ];
-    for (block, who, damage_type, lost) in rows {
+    for (blocks, who, armor, damage_type, lost) in rows {
         let mut bonfire = Bonfire::start(burning_server);
-        let (entity, id, cell) = match who {
-            Who::Pig => (bonfire.pig_entity, bonfire.pig, "8 64 8"),
-            Who::Player => (bonfire.arena.player, bonfire.arena.entity_id(), "4 64 4"),
+        let (entity, id, [x, z]) = match who {
+            Who::Pig => (bonfire.pig_entity, bonfire.pig, [8, 8]),
+            Who::Player => (bonfire.arena.player, bonfire.arena.entity_id(), [4, 4]),
         };
+        if armor > 0 {
+            bonfire.command(&format!("attribute @p minecraft:armor base set {armor}"));
+            let _ = bonfire.arena.tick_packets(2);
+        }
         let health = |bonfire: &mut Bonfire| {
             health_view(bonfire.arena.server.world(), entity)
                 .unwrap()
@@ -215,7 +223,9 @@ fn each_hot_block_gives_its_damage_type_and_amount() {
                 .health
         };
         let before = health(&mut bonfire);
-        bonfire.fill(cell, block);
+        for (y, block) in (64..).zip(blocks) {
+            bonfire.fill(&format!("{x} {y} {z}"), block);
+        }
         let mut packets = Vec::new();
         let hit = (0..6).find_map(|_| {
             packets = bonfire.arena.tick_packets(1);
@@ -225,13 +235,13 @@ fn each_hot_block_gives_its_damage_type_and_amount() {
         });
         let seen = hit.map(|hit| FirstHit {
             damage_type: hit.damage_type.0,
-            lost: before - health(&mut bonfire),
+            lost: ((before - health(&mut bonfire)) * 100.0).round() / 100.0,
         });
         let registries = bonfire.arena.server.app.world().resource();
         let expected = FirstHit {
             damage_type: i32::from(damage_type_id(registries, damage_type).unwrap().number()),
             lost,
         };
-        assert_eq!(seen, Some(expected), "{block} under {who:?}");
+        assert_eq!(seen, Some(expected), "{blocks:?} under {who:?}");
     }
 }

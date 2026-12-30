@@ -62,7 +62,12 @@ impl FireStep<'_, '_> {
             Lava::Outside
         };
         if fire.burn(victim.flammability, lava) == BurnStep::Burns {
-            self.hit(victim.target, self.types.on_fire, BURN_DAMAGE);
+            push_hit(
+                &mut self.pending,
+                victim.target,
+                self.types.on_fire,
+                BURN_DAMAGE,
+            );
         }
         show(self.commands.reborrow(), victim.target.entity, shown, *fire);
     }
@@ -71,20 +76,23 @@ impl FireStep<'_, '_> {
         let contact = self
             .contacts
             .of(&victim.target.key)
-            .filter(|_| victim.alive);
+            .filter(|_| victim.alive)
+            .cloned();
         let mut touched = FireContact {
             fire: false,
             lava: victim.alive && (victim.fluid.path_lava || victim.fluid.in_lava()),
             extinguishes: victim.alive && (victim.fluid.path_water || victim.fluid.in_water()),
         };
-        let fire_damage =
-            contact.and_then(|contact| self.read_contact_blocks(contact, &mut touched));
-        if let Some(amount) = fire_damage {
-            touched.fire = true;
-            self.hit(victim.target, self.types.in_fire, amount);
+        if let Some(contact) = contact {
+            self.touch_blocks(victim.target, &contact, &mut touched);
         }
         if touched.lava && !victim.flammability.fire_immune {
-            self.hit(victim.target, self.types.lava, LAVA_DAMAGE);
+            push_hit(
+                &mut self.pending,
+                victim.target,
+                self.types.lava,
+                LAVA_DAMAGE,
+            );
         }
         match before.touch(
             touched,
@@ -103,12 +111,12 @@ impl FireStep<'_, '_> {
         }
     }
 
-    fn read_contact_blocks(
-        &self,
+    fn touch_blocks(
+        &mut self,
+        target: HitTarget,
         contact: &BlockContact,
         touched: &mut FireContact,
-    ) -> Option<f32> {
-        let mut fire_damage: Option<f32> = None;
+    ) {
         for &state in self.contacts.blocks(contact) {
             let block = self.blocks.block_index(state);
             let damage = if block == Some(Block::Fire.id()) {
@@ -122,19 +130,24 @@ impl FireStep<'_, '_> {
                     || block == Some(Block::PowderSnow.id());
                 continue;
             };
-            fire_damage = Some(fire_damage.map_or(damage, |most| most.max(damage)));
+            touched.fire = true;
+            push_hit(&mut self.pending, target, self.types.in_fire, damage);
         }
-        fire_damage
     }
+}
 
-    fn hit(&mut self, target: HitTarget, damage_type: Option<Id<DamageType>>, amount: f32) {
-        let Some(damage_type) = damage_type else {
-            return;
-        };
-        let writer = WriterKey::Entity { key: target.key };
-        let hit = Hit::new(amount, DamageSource::of(damage_type));
-        self.pending.push(target, writer, hit, None);
-    }
+fn push_hit(
+    pending: &mut PendingHits,
+    target: HitTarget,
+    damage_type: Option<Id<DamageType>>,
+    amount: f32,
+) {
+    let Some(damage_type) = damage_type else {
+        return;
+    };
+    let writer = WriterKey::Entity { key: target.key };
+    let hit = Hit::new(amount, DamageSource::of(damage_type));
+    pending.push(target, writer, hit, None);
 }
 
 fn show(mut commands: Commands, entity: Entity, shown: Option<&OnFire>, fire: FireTicks) {

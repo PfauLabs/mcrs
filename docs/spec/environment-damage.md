@@ -231,7 +231,9 @@ order:
    fire-immune entity does this step too, and the hit is rejected (DMG-HIT-001 step 3).
 
 An entity that touches `fire` and `soul_fire` in one tick takes a hit for each block. The cooldown
-(DMG-HIT-003) makes the health loss of the two hits equal to one hit of the larger amount.
+(DMG-HIT-003) accepts the second hit only when its amount is larger than the first amount. Then it
+is a partial hit of the difference. The reductions of section 4 of `entity-damage.md` apply to each
+part separately. Thus the health loss can differ from the loss of one hit of the larger amount.
 
 With `burning_time` 1, the ignition of step 2 sets the fire ticks to at least 160. Thus the random
 increase is visible only when the fire ticks were 160 or more before.
