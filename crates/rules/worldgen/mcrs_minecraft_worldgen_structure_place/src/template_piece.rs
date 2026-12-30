@@ -42,9 +42,10 @@ pub fn seed_container_loot<W: WorldGenVolume>(
     let seed = site.rng.next_java_long();
     let mut compound = site
         .volume
-        .block_entity_mut(pos)
+        .block_entity(pos)
         .ok()
         .flatten()
+        .filter(|held| held.kind() == Some(kind))
         .map(|held| held.saved().clone())
         .unwrap_or_default();
     put_loot_table(&mut compound, loot_table.to_string(), seed);

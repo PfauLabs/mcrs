@@ -14,6 +14,4 @@ pub trait BlockEntityVolumeMut: BlockEntityVolume {
         at: BlockPos,
         entity: Self::BlockEntity,
     ) -> Result<Option<Self::BlockEntity>, Denied>;
-
-    fn block_entity_mut(&mut self, at: BlockPos) -> Result<Option<&mut Self::BlockEntity>, Denied>;
 }

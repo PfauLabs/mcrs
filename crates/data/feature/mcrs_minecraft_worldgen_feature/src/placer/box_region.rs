@@ -198,16 +198,6 @@ impl BlockEntityVolumeMut for BoxRegion {
         }
         Ok(set_held(&mut self.block_entities, at, entity))
     }
-
-    fn block_entity_mut(&mut self, at: BlockPos) -> Result<Option<&mut SavedBlockEntity>, Denied> {
-        if !self.contains(at) {
-            return Err(Denied::Outside);
-        }
-        Ok(self
-            .block_entities
-            .iter_mut()
-            .find(|held| held.position() == Some(at)))
-    }
 }
 
 impl WorldGenVolume for BoxRegion {
