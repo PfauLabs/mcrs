@@ -22,7 +22,7 @@ pub(crate) fn complete_falling_block(
         return;
     };
     let mut falling_block = commands.entity(entity);
-    falling_block.insert(Appearance {
+    falling_block.insert_if_new(Appearance {
         look: SpawnLook::FallingBlock {
             state: fall.carried,
             start: BlockPos::from(fall.start),
