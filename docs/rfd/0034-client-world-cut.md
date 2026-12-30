@@ -129,7 +129,7 @@ The author searched `crates/` for a second type of each name below. The search i
 |---|---|---|
 | `Abilities` | shared fact | `game_mode` owns it. `abilities.rs` holds only the packet observers. |
 | `FoodLevel`, `HardcoreMode`, `RespawnScreen`, `PermissionLevel` | fact that the server sends | No second type found. The server has no component for them to share. |
-| `LocalMotion` | prediction state | It wraps `PlayerState` of `player_motion_state`. |
+| `LocalMotion` | prediction state | It holds the kernel state of `player_motion_state` that no component holds. |
 | `LastSentMovement`, `LastSentInput`, `LastSentHotbarSlot` | last-sent value | Client only. |
 | `MovementInput`, `AttackInput`, `ScriptedInput`, `Screen`, `GuiTick` | interface state | Client only. |
 | `Fuse`, `ItemEntityStack` | fact that the server sends | No second type of these names found. |
