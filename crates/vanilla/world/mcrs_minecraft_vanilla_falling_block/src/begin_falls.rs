@@ -9,7 +9,6 @@ use bevy_ecs::system::Single;
 use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
@@ -45,8 +44,7 @@ fn begin(
     pending: Query<&PendingFall>,
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
-    births: EntityBirths,
-    mut sequences: Local<BirthSequences>,
+    mut births: EntityBirths,
     mut spawns: MessageWriter<FallingBlockSpawnRequest>,
 ) {
     let Ok(&PendingFall { start, expected }) = pending.get(entity) else {
@@ -60,8 +58,7 @@ fn begin(
         return;
     }
     commands.apply_blocks(BlockTurn::set(pos, start.leftover));
-    let source = BirthSource::Block(pos);
-    let key = births.born(&source, sequences.next(births.tick(), &source));
+    let key = births.born(&BirthSource::Block(pos));
     commands.entity(entity).despawn();
     spawns.write(FallingBlockSpawnRequest {
         falling_block,

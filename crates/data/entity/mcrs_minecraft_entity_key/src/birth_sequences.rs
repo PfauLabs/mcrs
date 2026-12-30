@@ -2,6 +2,7 @@ use alloc::collections::BTreeMap;
 
 use crate::BirthSource;
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BirthSequences {
     tick: u64,

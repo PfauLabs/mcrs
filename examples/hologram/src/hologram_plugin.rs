@@ -29,7 +29,7 @@ use mcrs_minecraft_engine_entity_motion::still_entity;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::PlayerEnteredWorld;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_kind::kind::{
     ArmorStand, BlockDisplay, Interaction, ItemDisplay, ItemFrame, Pig, TextDisplay,
 };
@@ -120,8 +120,7 @@ struct Origin(DVec3);
 fn spawn_holograms(
     mut commands: Commands,
     origin: Res<Origin>,
-    births: EntityBirths,
-    mut sequences: Local<BirthSequences>,
+    mut births: EntityBirths,
     blocks: Res<Blocks>,
     registries: Res<CurrentRegistries>,
     items: Res<ItemTable>,
@@ -129,8 +128,7 @@ fn spawn_holograms(
     let mut hasher = DefaultHasher::new();
     "mcrs_minecraft_hologram".hash(&mut hasher);
     let source = BirthSource::Plugin(hasher.finish());
-    let mut uuid =
-        || -> EntityUuid { births.born(&source, sequences.next(births.tick(), &source)) };
+    let mut uuid = || -> EntityUuid { births.born(&source) };
     // `x` grows to the left of the player and `z` away from the player.
     let place = |x, y, z| origin.0 + DVec3::new(x, y, z);
     let facing_player = OrientationState::facing(180.0, 0.0);

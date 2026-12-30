@@ -291,7 +291,9 @@ impl EntityUuid {
 The birth inputs of two new UUIDs never repeat in one server: the dimension key separates the
 dimensions, and a command runs in the world of the dimension of its source block. A spawn with a given UUID is refused when
 an entity of the world that applies it has that UUID. Thus two entities of one world never compare
-equal (PHY-CMP-024). `EntityBirths` in `mcrs_minecraft_engine` reads the inputs of a world. A UUID from a save, a load or a
+equal (PHY-CMP-024). `EntityBirths` in `mcrs_minecraft_engine_dimension` reads the inputs of a world and
+numbers each birth. The resource `BirthSequences` holds one counter for each source, so an item and a
+falling block of one block in one tick get two UUIDs. A UUID from a save, a load or a
 summon `UUID` stays as it is. The phase offset of PHY-CMP-016 is the two lowest bits of the UUID,
 so the save does not keep it.
 

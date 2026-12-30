@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
@@ -45,8 +44,7 @@ pub(crate) fn spawn_motions(
         (Entity, &Transform, Option<&Launching>, Option<&EntityUuid>),
         (With<Dropped>, With<Kind>, Without<Contacts>),
     >,
-    births: EntityBirths,
-    mut sequences: Local<BirthSequences>,
+    mut births: EntityBirths,
     mut stacks: Stacks,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
@@ -85,7 +83,7 @@ pub(crate) fn spawn_motions(
         };
         let key = match requested {
             Some(&key) => key,
-            None => births.born(&source, sequences.next(births.tick(), &source)),
+            None => births.born(&source),
         };
         let start = form.start(&KeyedStream::new(&key, births.tick()));
         let body = BodyState {

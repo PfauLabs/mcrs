@@ -317,8 +317,9 @@ after a restart the plugin spawns it again. A plugin that needs the same UUID ea
 and passes it to `still_body`. In all other cases `EntityBirths` derives one. No variant of
 `BirthSource` fits a plugin, because the variant of a block gives the UUID of a falling block at
 that position in that tick. `BirthSource` gets the variant `Plugin`, which holds a 64-bit hash of
-the name of the plugin. All systems of a plugin share one `BirthSequences`, so that two births in
-one tick get two UUIDs.
+the name of the plugin. Each dimension world has one resource `BirthSequences`, and only
+`EntityBirths` numbers a birth with it. Thus two births of one source in one tick get two UUIDs,
+also when two systems name the source.
 
 ### 4. What the entity avoids, and how
 

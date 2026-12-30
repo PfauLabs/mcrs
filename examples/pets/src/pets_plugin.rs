@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_mob_ai::{
 };
 use mcrs_minecraft_engine_mob_navigation::MobSet;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{GoalKey, GoalList, GoalSpec, MobGoals};
 use mcrs_minecraft_mob_control::Navigation;
@@ -112,15 +112,14 @@ struct Roles {
 fn spawn_pigs(
     mut commands: Commands,
     origin: Res<Origin>,
-    births: EntityBirths,
-    mut sequences: Local<BirthSequences>,
+    mut births: EntityBirths,
     mut requests: MessageWriter<MobSpawnRequest>,
 ) {
     let mut hasher = DefaultHasher::new();
     "mcrs_minecraft_pets".hash(&mut hasher);
     let source = BirthSource::Plugin(hasher.finish());
     let mut spawn = |name: &str, x: f64| {
-        let uuid = births.born(&source, sequences.next(births.tick(), &source));
+        let uuid = births.born(&source);
         requests.write(MobSpawnRequest {
             // No random looks, so that the pigs differ only by their goals.
             setup: SpawnSetup::None,

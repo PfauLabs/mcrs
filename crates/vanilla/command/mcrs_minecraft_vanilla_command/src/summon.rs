@@ -14,7 +14,7 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_mob::{DeathTable, MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
-use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
@@ -63,7 +63,6 @@ impl<'a> Summoning<'a> {
 #[derive(Resource, Default)]
 pub(crate) struct SummonOrder {
     tick: u64,
-    sequences: BirthSequences,
     uuids: HashSet<u128>,
 }
 
@@ -72,7 +71,7 @@ impl SummonOrder {
         &mut self,
         stated: Option<u128>,
         birth: &BirthSource,
-        births: &EntityBirths,
+        births: &mut EntityBirths,
         context: &VanillaContext,
     ) -> Option<u128> {
         if self.tick != births.tick() {
@@ -90,8 +89,8 @@ impl SummonOrder {
                 return None;
             }
         }
-        let sequence = self.sequences.next(births.tick(), birth);
-        let uuid = stated.unwrap_or_else(|| births.born(birth, sequence).as_u128());
+        let born = births.born(birth).as_u128();
+        let uuid = stated.unwrap_or(born);
         self.uuids.insert(uuid);
         Some(uuid)
     }
@@ -199,7 +198,7 @@ fn read_summon(
 fn summon_entity(
     call: Call<Summoning>,
     context: VanillaContext,
-    births: EntityBirths,
+    mut births: EntityBirths,
     mut output: CommandOutput,
     mut spawns: Spawns,
     mut order: ResMut<SummonOrder>,
@@ -241,7 +240,7 @@ fn summon_entity(
         source: BlockPos::from(source.position),
     };
     let uuid = order
-        .claim(uuid, &birth, &births, &context)
+        .claim(uuid, &birth, &mut births, &context)
         .ok_or_else(|| CommandFailure::translate("commands.summon.failed.uuid", vec![]))?;
     let custom_name = match &summon {
         Summon::Mob { extras, .. } => extras.custom_name.clone().map(Text::text),
