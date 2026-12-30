@@ -490,7 +490,7 @@ fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() 
 
     let dat = leave_and_read_file(&mut server, anchor, uuid);
     let registry = server.app.world().resource::<PersistedRegistry>();
-    let file = PersistedSnapshot::from_dat(&dat, registry, Path::new("player.dat")).unwrap();
+    let file = PersistedSnapshot::from_dat(dat, registry, Path::new("player.dat")).unwrap();
     let arrival = Arrival {
         uuid,
         name: "Keeper",
