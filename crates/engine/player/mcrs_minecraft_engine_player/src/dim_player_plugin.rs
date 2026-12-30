@@ -1,15 +1,16 @@
+use std::mem;
+
 use crate::despawn_inbound_player::despawn_inbound_player;
 use crate::player_entries::PlayerEntries;
 use crate::pose_systems::PoseSystems;
 use crate::publish_player_data::{PublishPlayerEntries, ShownPose, publish_player_data};
 use crate::send_own_attributes::send_own_attributes;
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin, Update};
-use bevy_ecs::message::MessageReader;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::on_message;
-use bevy_ecs::system::{Commands, Deferred, Local, ParamBuilder, Res, SystemParamBuilder};
+use bevy_ecs::system::{Commands, Deferred, Local, ParamBuilder, Res, ResMut, SystemParamBuilder};
 use bevy_ecs::world::CommandQueue;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
@@ -29,7 +30,7 @@ use mcrs_minecraft_engine_player_state::{
 };
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
-    DimInboxDrain, InboundPlayerDespawn, InboundPlayerPacket, PlayerEnteredWorld,
+    DimInboxDrain, InboundPackets, InboundPlayerDespawn, PlayerEnteredWorld,
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -105,7 +106,7 @@ impl Plugin for DimPlayerPlugin {
         app.add_systems(
             FixedPreUpdate,
             dispatch_inbound_to_dim
-                .run_if(on_message::<InboundPlayerPacket>)
+                .run_if(inbound_packets_wait)
                 .in_set(InboundDispatch)
                 .after(DimInboxDrain::After)
                 .after(PlayerOrderSet),
@@ -129,8 +130,12 @@ impl Plugin for DimPlayerPlugin {
     }
 }
 
+fn inbound_packets_wait(packets: Res<InboundPackets>) -> bool {
+    !packets.0.is_empty()
+}
+
 fn dispatch_inbound_to_dim(
-    mut reader: MessageReader<InboundPlayerPacket>,
+    mut packets: ResMut<InboundPackets>,
     index: Res<DimPlayerIndex>,
     commands: Commands,
     mut queue: Deferred<CommandQueue>,
@@ -143,17 +148,18 @@ fn dispatch_inbound_to_dim(
     }
     *queued = 0;
     let mut commands = commands.rebound_to(&mut queue);
-    for msg in reader.read() {
-        let Some(&in_dim_entity) = index.0.get(&msg.session) else {
+    for packet in mem::take(&mut packets.0) {
+        let Some(&in_dim_entity) = index.0.get(&packet.session) else {
             continue;
         };
         tracing::debug!(
-            packet_id = msg.id,
+            packet_id = packet.id,
             in_dim_entity = ?in_dim_entity,
             "dispatch_inbound_to_dim: routing packet to dim entity"
         );
-        msg.trigger
-            .raise(commands.reborrow(), in_dim_entity, msg.data.clone());
+        packet
+            .trigger
+            .raise(commands.reborrow(), in_dim_entity, packet.data);
         *queued = queued.saturating_add(1);
     }
     *queue_held = (*queue_held).max(*queued);

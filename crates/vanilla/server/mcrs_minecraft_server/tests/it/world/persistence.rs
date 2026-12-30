@@ -59,11 +59,11 @@ use crate::dimension::dimension_list;
 use crate::host_app::{self, PlayServer, label_of, world as dimension_world};
 use crate::mock_connection;
 use crate::support::write_block;
-use crate::support::{preset, row, rows_hold, slot_stack};
+use crate::support::{preset, row, rows_hold, slot_stack, stack};
 use crate::world::player_file::a_vanilla_player_file_writes_back_equal;
 use crate::world::world_server::{
-    OVERWORLD, WorldServer, block_state, dimension_of, place, place_block_entity, spawn_viewer,
-    tick_host_until, tick_until, wait_for_generation,
+    BlockRules, OVERWORLD, WorldServer, block_state, dimension_of, place, place_block_entity,
+    spawn_viewer, tick_host_until, tick_until, wait_for_generation,
 };
 
 const EDITED: BlockPos = BlockPos::new(8, 64, 8);
@@ -119,7 +119,12 @@ pub(crate) fn landed(app: &mut App, label: Entity, pos: BlockPos) {
 }
 
 pub(crate) fn started(folder: WorldFolder) -> (App, Entity) {
+    started_with(BlockRules::Inert, folder)
+}
+
+fn started_with(blocks: BlockRules, folder: WorldFolder) -> (App, Entity) {
     let mut app = WorldServer {
+        blocks,
         worlds: WorldPlacement::Pool,
         world: Some(folder),
         ..WorldServer::default()
@@ -640,45 +645,127 @@ const KEPT_Y: i32 = 100;
 struct KeptCase {
     name: &'static str,
     position: Option<BlockPos>,
-    writes: Vec<BlockStateId>,
+    blocks: Vec<(BlockPos, BlockStateId)>,
+    writes: Vec<(BlockPos, BlockStateId)>,
+    becomes: Vec<(BlockPos, BlockStateId)>,
     saved: Vec<SavedBlockEntity>,
     left: Vec<SavedBlockEntity>,
+}
+
+struct Copper {
+    left: BlockStateId,
+    right: BlockStateId,
+    exposed_left: BlockStateId,
+    exposed_right: BlockStateId,
+    statue: BlockStateId,
+    exposed_statue: BlockStateId,
+}
+
+fn copper_states(blocks: &Blocks) -> Copper {
+    let state = |name: &str, properties: &[(&str, &str)]| {
+        let block = blocks.block(name).expect("the block is declared");
+        properties
+            .iter()
+            .fold(block.default_state_id, |state, (property, value)| {
+                block
+                    .with_text(state, property, value)
+                    .expect("the block takes the value")
+            })
+    };
+    let half = |name, side| state(name, &[("type", side), ("facing", "north")]);
+    Copper {
+        left: half("minecraft:copper_chest", "left"),
+        right: half("minecraft:copper_chest", "right"),
+        exposed_left: half("minecraft:exposed_copper_chest", "left"),
+        exposed_right: half("minecraft:exposed_copper_chest", "right"),
+        statue: state("minecraft:copper_golem_statue", &[]),
+        exposed_statue: state("minecraft:exposed_copper_golem_statue", &[]),
+    }
+}
+
+fn at(x: i32) -> BlockPos {
+    BlockPos::new(x, KEPT_Y, 3)
+}
+
+fn chest_entry(pos: Option<BlockPos>) -> NbtCompound {
+    let mut compound = NbtCompound::new();
+    compound.put_string("id", "minecraft:chest".to_owned());
+    if let Some(pos) = pos {
+        compound.put_int("x", pos.x);
+        compound.put_int("y", pos.y);
+        compound.put_int("z", pos.z);
+    }
+    let mut held = stack("minecraft:bread", 3);
+    held.put_byte("Slot", 4);
+    compound.put_list("Items", vec![NbtTag::Compound(held)]);
+    compound
+}
+
+fn kept(pos: Option<BlockPos>) -> SavedBlockEntity {
+    let mut compound = chest_entry(pos);
+    compound.put_string("id", "test:unknown".to_owned());
+    SavedBlockEntity::Kept(compound)
+}
+
+fn valid(pos: Option<BlockPos>) -> SavedBlockEntity {
+    let at = pos.expect("a valid entry has a position");
+    let front = JigsawFront::default();
+    SavedBlockEntity::read_placed(chest_entry(pos), BlockEntityType::Chest, at, front).entity
+}
+
+fn copper_cases(stone: BlockStateId, copper: &Copper) -> [KeptCase; 3] {
+    let pair = |x| vec![(at(x), copper.left), (at(x + 1), copper.right)];
+    let entries = |x| vec![valid(Some(at(x))), kept(Some(at(x)))];
+    [
+        KeptCase {
+            name: "the other half of a copper chest changes its stage",
+            position: Some(at(8)),
+            blocks: pair(8),
+            writes: vec![(at(9), copper.exposed_right)],
+            becomes: vec![(at(8), copper.exposed_left), (at(9), copper.exposed_right)],
+            saved: entries(8),
+            left: entries(8),
+        },
+        KeptCase {
+            name: "another block replaces a copper chest half",
+            position: Some(at(11)),
+            blocks: pair(11),
+            writes: vec![(at(11), stone)],
+            becomes: vec![(at(11), stone)],
+            saved: entries(11),
+            left: vec![],
+        },
+        KeptCase {
+            name: "a copper golem statue changes its stage",
+            position: Some(at(14)),
+            blocks: vec![(at(14), copper.statue)],
+            writes: vec![(at(14), copper.exposed_statue)],
+            becomes: vec![(at(14), copper.exposed_statue)],
+            saved: vec![kept(Some(at(14)))],
+            left: vec![kept(Some(at(14)))],
+        },
+    ]
 }
 
 fn kept_entry_cases(
     stone: BlockStateId,
     chest: BlockStateId,
     turned: BlockStateId,
+    copper: &Copper,
 ) -> Vec<KeptCase> {
-    let at = |x: i32| BlockPos::new(x, KEPT_Y, 3);
-    let chest_entry = |pos: Option<BlockPos>| {
-        let mut compound = NbtCompound::new();
-        compound.put_string("id", "minecraft:chest".to_owned());
-        if let Some(pos) = pos {
-            compound.put_int("x", pos.x);
-            compound.put_int("y", pos.y);
-            compound.put_int("z", pos.z);
+    let case = |name, position: Option<BlockPos>, writes: Vec<_>, saved: Vec<_>, left| {
+        let stored = position.map(|pos| (pos, chest));
+        KeptCase {
+            name,
+            position,
+            blocks: stored.into_iter().collect(),
+            writes: (position.into_iter())
+                .flat_map(|pos| writes.iter().map(move |&state| (pos, state)))
+                .collect(),
+            becomes: Vec::new(),
+            saved,
+            left,
         }
-        compound.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
-        compound
-    };
-    let kept = |pos| {
-        let mut compound = chest_entry(pos);
-        compound.put_string("id", "test:unknown".to_owned());
-        SavedBlockEntity::Kept(compound)
-    };
-    let valid = |pos: Option<BlockPos>| {
-        let at = pos.expect("a valid entry has a position");
-        let front = JigsawFront::default();
-        SavedBlockEntity::read_placed(chest_entry(pos), BlockEntityType::Chest, at, front).entity
-    };
-
-    let case = |name, position: Option<BlockPos>, writes, saved: Vec<_>, left| KeptCase {
-        name,
-        position,
-        writes,
-        saved,
-        left,
     };
     let [
         replaced,
@@ -689,7 +776,7 @@ fn kept_entry_cases(
         beside_replaced,
     ] = [1, 2, 3, 4, 5, 6].map(|x| Some(at(x)));
     let outside = Some(BlockPos::new(7, 1000, 3));
-    vec![
+    let mut cases = vec![
         case(
             "another block replaces the block",
             replaced,
@@ -746,7 +833,9 @@ fn kept_entry_cases(
             vec![kept(None)],
             vec![kept(None)],
         ),
-    ]
+    ];
+    cases.extend(copper_cases(stone, copper));
+    cases
 }
 
 #[test]
@@ -765,7 +854,7 @@ fn a_kept_entry_leaves_the_save_only_when_another_block_replaces_its_block() {
         .expect("a chest turns");
     drop(first);
 
-    let cases = kept_entry_cases(stone, chest, turned);
+    let cases = kept_entry_cases(stone, chest, turned, &copper_states(&blocks));
 
     let mut stored = disk
         .read_column(column)
@@ -777,40 +866,40 @@ fn a_kept_entry_leaves_the_save_only_when_another_block_replaces_its_block() {
         usize::try_from(SectionPos::from(BlockPos::new(0, KEPT_Y, 0)).y - stored.min_section_y)
             .expect("the section is in the column");
     for case in &cases {
-        if let Some(pos) = case.position.filter(|pos| pos.y == KEPT_Y) {
+        for &(pos, state) in case.blocks.iter().filter(|(pos, _)| pos.y == KEPT_Y) {
             let local = LocalPos::from(pos);
-            stored.sections[section].blocks.make_mut().set(local, chest);
+            stored.sections[section].blocks.make_mut().set(local, state);
         }
         stored.block_entities.extend(case.saved.iter().cloned());
     }
     write_column(&mut disk, column, &stored);
 
-    let (mut second, label) = started(WorldFolder::Save(save_dir.clone()));
+    let folder = WorldFolder::Save(save_dir.clone());
+    let (mut second, label) = started_with(BlockRules::Vanilla, folder);
     landed(&mut second, label, BlockPos::new(0, KEPT_Y, 0));
     for case in &cases {
         let world = dimension_world(&mut second, label);
-        for &state in &case.writes {
-            write_block(
-                world,
-                case.position.expect("a written case has a position"),
-                state,
-                BlockUpdateFlags::all(),
-            );
+        for &(pos, state) in &case.writes {
+            write_block(world, pos, state, BlockUpdateFlags::ALL);
         }
     }
     save(&mut second, AppExit::Success);
 
-    let saved = overworld_disk(&second, &save_dir)
+    let written = overworld_disk(&second, &save_dir)
         .read_column(column)
         .unwrap()
         .chunk()
         .expect("the column is saved")
-        .chunk
-        .block_entities;
+        .chunk;
     let mut failed = Vec::new();
     for case in &cases {
         row(&mut failed, case.name, || {
-            let held: Vec<_> = saved
+            for &(pos, state) in &case.becomes {
+                let held = written.sections[section].blocks.get(LocalPos::from(pos));
+                assert_eq!(held, state, "{pos:?}");
+            }
+            let held: Vec<_> = written
+                .block_entities
                 .iter()
                 .filter(|entry| entry.position() == case.position)
                 .cloned()

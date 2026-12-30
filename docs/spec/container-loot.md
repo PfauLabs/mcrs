@@ -39,8 +39,8 @@ LOOT-RND-009). This document refers to these rules by id and does not state them
 - **Lock**: the item predicate in the save field `lock` of a block entity (component
   `minecraft:lock`). A player passes the lock when the main-hand item matches the predicate. A
   block entity without the field has no lock.
-- **Double chest**: two blocks of the same chest type that the block state property `type`
-  connects, with the values `left` and `right`. Each half is a separate loot container. The view of
+- **Double chest**: a half of a chest and its other half, as `chest-pairs.md`, CHP-PAIR-002, defines
+  them. Each half is a separate loot container. The view of
   54 slots of a double chest has the 27 slots of the half `right` as the slots 0 to 26, and the 27
   slots of the half `left` as the slots 27 to 53.
 - **64-bit draw**: one signed 64-bit value from the generator of a placement. For the 48-bit

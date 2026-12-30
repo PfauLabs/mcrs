@@ -17,6 +17,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, StateTable};
 use std::collections::BTreeMap;
 
 use crate::block_support::BlockSupport;
+use crate::chests::Chests;
 use crate::face_test::{self, Rect};
 use crate::parts::BlockParts;
 use crate::placing::{BlockPlacing, Spot};
@@ -222,7 +223,8 @@ impl BlockBehaviour<WorldKinds> for SupportAndConnections {
         if !placing.replaceable(replaced, held, Spot::Adjacent) {
             return Err(WriteRefusal::NotPlaceable);
         }
-        let placement = placing.placement(held, request, target, replaced, &mut read)?;
+        let chests = &self.connections.chests;
+        let placement = placing.placement(held, request, target, replaced, chests, &mut read)?;
         let state = self
             .connections
             .adapt(placement.state, target, PropertySet::EMPTY, &mut read)
@@ -254,9 +256,16 @@ impl BlockBehaviour<WorldKinds> for SupportAndConnections {
         state: BlockStateId,
         at: BlockPos,
         listed: PropertySet,
-        read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+        mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
     ) -> Result<BlockStateId, Unavailable> {
-        self.connections.adapt(state, at, listed, read)
+        match self
+            .connections
+            .chests
+            .adapt(state, at, listed, &mut read)?
+        {
+            Some(chest) => Ok(chest),
+            None => self.connections.adapt(state, at, listed, read),
+        }
     }
 
     fn update_shape<W: StepBlocks + StepSchedule<WorldKinds>>(
@@ -286,6 +295,7 @@ impl BlockBehaviour<WorldKinds> for SupportAndConnections {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BlockConnections {
+    chests: Chests,
     neighbours: StateTable<Bits>,
     subjects: StateTable<Option<StateSubject>>,
     kits: Vec<Kit>,
@@ -346,6 +356,7 @@ impl BlockConnections {
         })
         .unwrap_or_default();
         Self {
+            chests: Chests::bake(definitions, registries),
             neighbours,
             subjects,
             kits,
@@ -377,6 +388,9 @@ impl BlockConnections {
         neighbour_state: BlockStateId,
         mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
     ) -> Option<BlockStateId> {
+        if let Some(next) = self.chests.update(state, from, neighbour_state) {
+            return Some(next);
+        }
         let subject = self.subject(state)?;
         let mut kept = DirectionSet::all();
         match subject.kit.kind {

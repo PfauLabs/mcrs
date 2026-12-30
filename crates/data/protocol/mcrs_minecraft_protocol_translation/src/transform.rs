@@ -304,6 +304,10 @@ impl FrameTransform for Transform {
         }
     }
 
+    fn sends_inbound_facts(&self) -> bool {
+        matches!(self, Self::Translated(..))
+    }
+
     fn take_inbound_fact(&mut self) -> Option<ReaderFacts> {
         match self {
             Self::Native => None,

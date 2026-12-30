@@ -403,10 +403,11 @@ impl<S> PacketIo<S> {
                 from_client.then_some(ConnectionState::Login),
                 self.inbound_cipher.map(Box::new),
             ),
-            switches,
+            switches: Some(switches),
             transform,
             answers,
             link,
+            uncounted: Received::default(),
             wake: self.wake,
             last: None,
             sources: 0,
@@ -473,14 +474,21 @@ pub(crate) fn decode_named<'a, T: Decode<'a>>(
 struct FrameReader<T: FrameTransform> {
     raw: BytesMut,
     state: InboundState,
-    switches: flume::Receiver<InboundSwitch<T::InboundFact>>,
+    switches: Option<flume::Receiver<InboundSwitch<T::InboundFact>>>,
     transform: T,
     answers: Option<AnswerCheck>,
     link: watch::Sender<LinkState>,
+    uncounted: Received,
     wake: Option<flume::Sender<()>>,
     last: Option<Instant>,
     sources: u32,
     held: Option<Box<Decoding<T>>>,
+}
+
+impl<T: FrameTransform> Drop for FrameReader<T> {
+    fn drop(&mut self) {
+        self.count_received();
+    }
 }
 
 pub struct Decoding<T: FrameTransform> {
@@ -488,6 +496,12 @@ pub struct Decoding<T: FrameTransform> {
     translated: Vec<PacketFrame>,
     pending: Option<Pending>,
     buffers: T::Buffers,
+}
+
+#[derive(Default)]
+struct Received {
+    bytes: u64,
+    frames: u64,
 }
 
 struct Pending {
@@ -639,6 +653,7 @@ impl<T: FrameTransform> FrameReader<T> {
     ) -> Result<Step, EndReason> {
         let mut held = self.held.take();
         let step = self.decode(sender, held.as_deref_mut().unwrap_or(&mut *scratch));
+        self.count_received();
         match step {
             Ok(Step::NeedsBytes) => {}
             Ok(Step::Held | Step::Full) => {
@@ -647,6 +662,14 @@ impl<T: FrameTransform> FrameReader<T> {
             Err(_) => drop(mem::take(scratch)),
         }
         step
+    }
+
+    fn count_received(&mut self) {
+        let Received { bytes, frames } = mem::take(&mut self.uncounted);
+        count(&self.link, |traffic| {
+            traffic.received_bytes = traffic.received_bytes.saturating_add(bytes);
+            traffic.received_frames = traffic.received_frames.saturating_add(frames);
+        });
     }
 
     fn decode(
@@ -660,7 +683,8 @@ impl<T: FrameTransform> FrameReader<T> {
             switches,
             transform,
             answers,
-            link,
+            link: _,
+            uncounted,
             wake,
             last,
             sources,
@@ -673,6 +697,10 @@ impl<T: FrameTransform> FrameReader<T> {
             buffers,
         } = decoding;
         let mut unchanged = None;
+        let mut read_at = None;
+        if !state.held {
+            state.sync(switches, raw, transform)?;
+        }
         loop {
             if let Some(Pending { packet, pre_game }) = pending.take() {
                 match sender.try_send(packet) {
@@ -689,7 +717,7 @@ impl<T: FrameTransform> FrameReader<T> {
             }
             if let Some(frame) = unchanged.take().or_else(|| translated.pop()) {
                 state.frame_done(frame.id, raw);
-                let now = Instant::now();
+                let now = *read_at.get_or_insert_with(Instant::now);
                 let timestamp = last
                     .and_then(|last| last.checked_add(Duration::from_nanos(1)))
                     .map_or(now, |next| next.max(now));
@@ -714,7 +742,7 @@ impl<T: FrameTransform> FrameReader<T> {
                 });
                 continue;
             }
-            if !state.sync(switches, raw, transform)? {
+            if state.held && !state.sync(switches, raw, transform)? {
                 return Ok(Step::Held);
             }
             let frame = match dec.try_next_packet(state.compression) {
@@ -731,9 +759,7 @@ impl<T: FrameTransform> FrameReader<T> {
                 }
                 Err(error) => return Err(EndReason::Frame(error)),
             };
-            count(link, |traffic| {
-                traffic.received_frames = traffic.received_frames.saturating_add(1);
-            });
+            uncounted.frames = uncounted.frames.saturating_add(1);
             *sources = sources.saturating_add(1);
             match transform.inbound(&frame, translated, buffers) {
                 Ok(Translated::Unchanged) => unchanged = Some(frame),
@@ -749,8 +775,8 @@ impl<T: FrameTransform> FrameReader<T> {
     }
 
     async fn next_switch(&mut self) -> Result<(), EndReason> {
-        let switch = self
-            .switches
+        let switches = self.switches.as_ref().ok_or(EndReason::Internal)?;
+        let switch = switches
             .recv_async()
             .await
             .map_err(|_| EndReason::Internal)?;
@@ -764,9 +790,7 @@ impl<T: FrameTransform> FrameReader<T> {
     }
 
     fn received(&mut self, read: usize) {
-        count(&self.link, |traffic| {
-            traffic.received_bytes = traffic.received_bytes.saturating_add(read as u64);
-        });
+        self.uncounted.bytes = self.uncounted.bytes.saturating_add(read as u64);
         let start = self.raw.len().saturating_sub(read);
         self.state.decrypt_from(&mut self.raw, start);
     }
@@ -848,18 +872,21 @@ impl InboundState {
 
     fn sync<T: FrameTransform>(
         &mut self,
-        switches: &flume::Receiver<InboundSwitch<T::InboundFact>>,
+        switches: &mut Option<flume::Receiver<InboundSwitch<T::InboundFact>>>,
         raw: &mut BytesMut,
         transform: &mut T,
     ) -> Result<bool, EndReason> {
-        loop {
-            match switches.try_recv() {
+        while let Some(receiver) = switches {
+            match receiver.try_recv() {
                 Ok(switch) => self.apply(switch, raw, transform),
-                Err(_) if !self.held => return Ok(true),
-                Err(flume::TryRecvError::Empty) => return Ok(false),
-                Err(flume::TryRecvError::Disconnected) => return Err(EndReason::Internal),
+                Err(flume::TryRecvError::Empty) => return Ok(!self.held),
+                Err(flume::TryRecvError::Disconnected) => *switches = None,
             }
         }
+        if self.held {
+            return Err(EndReason::Internal);
+        }
+        Ok(true)
     }
 
     fn apply<T: FrameTransform>(
@@ -1421,7 +1448,10 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn finish_login(&mut self, profile: GameProfile<'_>, session_id: Uuid) {
         let switches = self.inbound_switch.take();
-        self.play_switch = switches.clone();
+        self.play_switch = switches
+            .as_ref()
+            .filter(|_| self.queue.sends_inbound_facts())
+            .cloned();
         match self.profile.switch_mode() {
             SwitchMode::Immediate => {
                 self.writer(&mut FrameBuffers::default()).write_packet(
@@ -2156,15 +2186,29 @@ mod tests {
         FrameReader {
             raw: BytesMut::new(),
             state: InboundState::new(compression, None, None),
-            switches,
+            switches: Some(switches),
             transform: Identity,
             answers: None,
             link: watch::Sender::default(),
+            uncounted: Received::default(),
             wake: None,
             last: None,
             sources: 0,
             held: None,
         }
+    }
+
+    #[test]
+    fn a_reader_dropped_before_it_advances_counts_the_bytes_it_received() {
+        let (_, switches) = flume::unbounded();
+        let mut frames = plain_reader(CompressionThreshold(-1), switches);
+        let meter = TrafficMeter::new(frames.link.subscribe());
+
+        frames.receive(b"late");
+        drop(frames);
+
+        assert!(meter.is_final());
+        assert_eq!(meter.read().received_bytes, 4);
     }
 
     fn plain_frame(id: u8, body: &[u8]) -> Vec<u8> {
@@ -2780,6 +2824,119 @@ mod tests {
         ) -> &'a [u8] {
             native
         }
+    }
+
+    #[derive(Clone, Default)]
+    struct Renamer {
+        told: Option<i32>,
+        renamed: Option<i32>,
+    }
+
+    impl FrameTransform for Renamer {
+        type Buffers = ();
+        type SharedForm = ();
+        type Tally = ();
+
+        type InboundFact = i32;
+
+        fn inbound(
+            &mut self,
+            frame: &PacketFrame,
+            out: &mut Vec<PacketFrame>,
+            (): &mut (),
+        ) -> Result<Translated, TransformFault> {
+            let Some(id) = self.renamed else {
+                return Ok(Translated::Unchanged);
+            };
+            out.push(PacketFrame {
+                id,
+                body: frame.body.clone(),
+            });
+            Ok(Translated::Written)
+        }
+
+        fn outbound(
+            &mut self,
+            packet: &[u8],
+            _subjects: Subjects,
+            _records: &mut BytesMut,
+            (): &mut (),
+        ) -> Result<Translated, TransformFault> {
+            if packet.first().map(|&id| i32::from(id)) == Some(LoginCompression::ID) {
+                self.told = Some(42);
+            }
+            Ok(Translated::Unchanged)
+        }
+
+        fn frame(
+            &mut self,
+            _packet: &[u8],
+            _records: &mut BytesMut,
+            (): &mut (),
+        ) -> Result<Translated, TransformFault> {
+            Ok(Translated::Unchanged)
+        }
+
+        fn sends_inbound_facts(&self) -> bool {
+            true
+        }
+
+        fn take_inbound_fact(&mut self) -> Option<i32> {
+            self.told.take()
+        }
+
+        fn apply_inbound_fact(&mut self, fact: i32) {
+            self.renamed = Some(fact);
+        }
+
+        fn connection_packet<'a>(
+            &'a mut self,
+            _state: ConnectionState,
+            native: &'a [u8],
+            (): &'a mut (),
+        ) -> &'a [u8] {
+            native
+        }
+    }
+
+    #[test]
+    fn a_fact_reaches_the_reader_after_the_login_is_finished() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut peer = tokio::net::TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (stream, remote) = listener.accept().await.unwrap();
+            let mut connection = PacketIo::new(stream).into_raw_connection(
+                Peer::Known(remote),
+                v26_3(),
+                Inbound::FromClient,
+                Renamer::default(),
+                None,
+                Framing::default(),
+            );
+            connection.finish_login(steve(), Uuid::nil());
+            connection
+                .writer(&mut FrameBuffers::default())
+                .write_packet(&LoginCompression {
+                    threshold: VarInt(-1),
+                });
+            connection.flush().unwrap();
+
+            peer.write_all(&plain_frame(1, b"after")).await.unwrap();
+            let received = tokio::time::timeout(Duration::from_secs(10), async {
+                loop {
+                    if let Some(packet) = connection.try_recv().unwrap() {
+                        return packet;
+                    }
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await
+            .unwrap();
+
+            assert_eq!((received.id, &received.payload[..]), (42, &b"after"[..]));
+        });
     }
 
     #[derive(Clone, Copy, Debug, PartialEq)]
