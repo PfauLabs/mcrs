@@ -222,10 +222,11 @@ Confidence: high.
   they are different, the answer states this and names the first field that differs. It is a
   success.
 - **Log:** the server logs a difference one time for each generator type in one run.
-- **Open dimension:** when the dimension is already open, the call succeeds. The server does no
-  comparison.
+- **Open dimension:** when the dimension is already open, the server does not compare the recipes.
+  It compares only the storages. When they are equal, the call succeeds, the answer states that the
+  dimension is already open, and no setting of the template has an effect.
 - **Storage:** the storage is not a part of the recipe. SAVE-DIM-001 of `persistence.md` states the
-  error for a different storage.
+  error for a different storage, of a closed and of an open dimension.
 
 Examples, for a provider whose field `road` has the default `minecraft:stone`. The world seed is 42:
 

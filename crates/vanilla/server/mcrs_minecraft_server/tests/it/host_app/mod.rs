@@ -41,7 +41,9 @@ use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_dimension::LevelEntropy;
-use mcrs_minecraft_engine_dimensions::{DimensionAction, DimensionOrder, DimensionOrders};
+use mcrs_minecraft_engine_dimensions::{
+    DimensionAction, DimensionOrder, DimensionOrders, StartList,
+};
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
 use mcrs_minecraft_engine_generation::{ColumnRequests, GenerationPlugin};
@@ -73,6 +75,7 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
+use mcrs_minecraft_save::StartDimension;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
@@ -212,6 +215,15 @@ pub fn carry_out_orders_until(app: &mut App, done: impl Fn(&mut App) -> bool) {
 }
 
 pub fn materialise_sub_apps(app: &mut App, dimensions: &[(&str, &str)]) {
+    if !app.world().contains_resource::<StartList>() {
+        let listed = dimensions.iter().map(|(id, _)| {
+            let key = id
+                .parse()
+                .expect("a test dimension id is a valid identifier");
+            (key, StartDimension::default())
+        });
+        app.insert_resource(StartList::new([], listed.collect()));
+    }
     for (id, dimension_type) in dimensions {
         enqueue_spawn(app, id, dimension_type);
     }

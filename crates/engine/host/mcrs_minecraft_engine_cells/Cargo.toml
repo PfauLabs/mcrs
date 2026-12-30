@@ -17,12 +17,14 @@ mcrs_minecraft_region_file.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_platform.workspace = true
+bevy_state.workspace = true
 bevy_math.workspace = true
 bevy_tasks.workspace = true
 flume.workspace = true
 mcrs_engine_cell.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_engine_store.workspace = true
+mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random_tick.workspace = true

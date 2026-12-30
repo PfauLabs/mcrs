@@ -12,7 +12,7 @@ use crate::op_list_host_plugin::OpListHostPlugin;
 use crate::server_state_host_plugin::ServerStateHostPlugin;
 use crate::world_clock_host_plugin::WorldClockHostPlugin;
 use crate::world_state::WorldStatePlugin;
-use mcrs_minecraft_engine_cells::{DimCellsPlugin, OpenListedDimensions};
+use mcrs_minecraft_engine_cells::DimCellsPlugin;
 
 pub struct CoordinatorPlugin;
 
@@ -27,15 +27,14 @@ impl Plugin for CoordinatorPlugin {
             WorldStatePlugin,
             GamePauseHostPlugin,
         ));
-        app.add_systems(OnEnter(AppState::Playing), open_start_list.run_if(run_once));
+        app.add_systems(
+            OnEnter(AppState::Playing),
+            warn_of_unlisted_dimensions.run_if(run_once),
+        );
     }
 }
 
-fn open_start_list(
-    start_list: Res<StartList>,
-    plugins: Option<Res<DimensionPlugins>>,
-    mut listed: MessageWriter<OpenListedDimensions>,
-) {
+fn warn_of_unlisted_dimensions(start_list: Res<StartList>, plugins: Option<Res<DimensionPlugins>>) {
     let mut unknown: Vec<_> = plugins
         .iter()
         .flat_map(|plugins| plugins.dimensions())
@@ -49,5 +48,4 @@ fn open_start_list(
             "a plugin is added to a dimension that the world does not spawn at start; it gets the plugin only if it spawns later"
         );
     }
-    listed.write(OpenListedDimensions);
 }

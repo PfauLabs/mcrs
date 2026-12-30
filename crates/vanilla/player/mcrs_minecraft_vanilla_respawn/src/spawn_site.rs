@@ -84,8 +84,7 @@ pub(crate) struct SpawnSite<'w, 's> {
 
 impl SpawnSite<'_, '_> {
     pub(crate) fn world_spawn(&self) -> Option<Respawn> {
-        let saved = self.saved.as_deref();
-        let target = self.respawn_dimension(saved)?;
+        let target = self.respawn_dimension()?;
         let placed = self.is_own(target).then(|| self.placement()).flatten();
         let (translation, search) = match placed {
             Some(translation) => (translation, SpawnSearch::Done),
@@ -95,15 +94,14 @@ impl SpawnSite<'_, '_> {
             dimension: target.label,
             transform: Transform {
                 translation,
-                rotation: spawn_rotation(saved),
+                rotation: spawn_rotation(self.saved.as_deref()),
             },
             search,
         })
     }
 
     pub(crate) fn arrived_spawn(&self) -> ArrivedSpawn {
-        let saved = self.saved.as_deref();
-        let Some(target) = self.respawn_dimension(saved) else {
+        let Some(target) = self.respawn_dimension() else {
             return ArrivedSpawn::Elsewhere;
         };
         if !self.is_own(target) {
@@ -113,7 +111,7 @@ impl SpawnSite<'_, '_> {
             .map_or(ArrivedSpawn::Waiting, |translation| {
                 ArrivedSpawn::At(Transform {
                     translation,
-                    rotation: spawn_rotation(saved),
+                    rotation: spawn_rotation(self.saved.as_deref()),
                 })
             })
     }
@@ -130,7 +128,7 @@ impl SpawnSite<'_, '_> {
     }
 
     pub(crate) fn spawn_hold(&self) -> Option<HotTicket> {
-        let target = self.respawn_dimension(self.saved.as_deref())?;
+        let target = self.respawn_dimension()?;
         self.is_own(target).then(|| self.join_hold())
     }
 
@@ -183,10 +181,8 @@ impl SpawnSite<'_, '_> {
         })
     }
 
-    fn respawn_dimension(&self, saved: Option<&SavedSpawn>) -> Option<&RunningDimension> {
-        self.running
-            .as_deref()?
-            .world_spawn(saved.map(|saved| &saved.0.dimension))
+    fn respawn_dimension(&self) -> Option<&RunningDimension> {
+        self.running.as_deref()?.world_spawn()
     }
 
     fn default_mode(&self) -> GameMode {

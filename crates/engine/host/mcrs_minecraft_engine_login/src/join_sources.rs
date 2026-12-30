@@ -205,7 +205,7 @@ pub(crate) fn place_joins(
         };
         let asked = match &request.saved_dimension {
             Some(saved) => live(saved),
-            None => running.world_spawn(None).and_then(|first| live(&first.key)),
+            None => running.world_spawn().and_then(|first| live(&first.key)),
         };
         let at_spawn = || {
             Some((

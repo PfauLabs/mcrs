@@ -3,7 +3,6 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_cells::OpenListedDimensions;
 use mcrs_minecraft_engine_dimension::{
     DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
@@ -33,8 +32,7 @@ fn host_spawning(dimensions: &DimensionEntries) -> App {
             (key, ListedRecipe { source, entry })
         });
     app.insert_resource(StartList::new(listed, StartDimensions::new()));
-    host_app::finish(&mut app);
-    app.world_mut().write_message(OpenListedDimensions);
+    host_app::drive_to_playing(&mut app);
     host_app::carry_out_orders_until(&mut app, |app| support::start_list_is_open(app));
     app
 }

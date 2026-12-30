@@ -6,9 +6,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef};
-use mcrs_minecraft_engine_cells::{
-    DimSubAppHandle, OpenListedDimensions, TickDimensions, TickDimensionsSet,
-};
+use mcrs_minecraft_engine_cells::{DimSubAppHandle, TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, RoutedInput, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -105,6 +103,7 @@ fn enter_prepared_world(app: &mut App, connection: Entity, host_anchor: Entity) 
 
 fn live_dimension(app: &mut App, key: ResourceKeyBuf<Dimension>) -> Entity {
     let label = app.world_mut().spawn((DimSubAppHandle, key.clone())).id();
+    let holds_world_spawn = mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD == key;
     app.world_mut()
         .resource_mut::<RunningDimensions>()
         .insert(RunningDimension {
@@ -112,7 +111,7 @@ fn live_dimension(app: &mut App, key: ResourceKeyBuf<Dimension>) -> Entity {
             key,
             dimension_type: support::dimension_type("minecraft:overworld"),
             has_weather: false,
-            leads_start_list: false,
+            holds_world_spawn,
         });
     app.world_mut().resource_mut::<DimInputs>().insert(label);
     label
@@ -299,7 +298,6 @@ fn a_player_whose_saved_dimension_opens_slowly_at_the_start_enters_it() {
     });
     app.insert_resource(StartList::new(listed, StartDimensions::new()));
     crate::host_app::drive_to_playing(&mut app);
-    app.world_mut().write_message(OpenListedDimensions);
 
     let (connection, host_anchor) = spawn_accepted_connection(&mut app);
     let uuid = app

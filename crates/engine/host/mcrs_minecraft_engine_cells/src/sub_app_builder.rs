@@ -6,12 +6,12 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
-use bevy_tasks::IoTaskPool;
 use mcrs_engine_store::Backing;
 use tracing::warn;
 
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
 use crate::own_players::{OwnPlayers, report_own_players};
+use crate::resolve_dimension::{NewDimensionFile, WorldAccess};
 use crate::start_list::StartListUpdate;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
@@ -51,10 +51,10 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::RandomTickTable;
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
-use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_save::{Autosave, DimensionFile, SaveError, write_dimension_file};
+use mcrs_minecraft_save::{Autosave, SaveError};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
@@ -128,6 +128,7 @@ fn generator_row(host: &World, generator: &ChunkGenerator) -> Result<GeneratorTy
 
 pub(crate) struct CollectedDimension {
     pub(crate) facts: DimensionFacts,
+    pub(crate) columns: Option<PathBuf>,
     pub(crate) disk: Backing<RegionDisk>,
     pub(crate) parts: DimensionParts,
 }
@@ -141,21 +142,6 @@ pub(crate) struct DimensionParts {
     plugins: DimensionPlugins,
     first_writes: FirstWrites,
     executor: DimensionExecutor,
-}
-
-#[derive(Debug)]
-pub(crate) struct NewDimensionFile {
-    pub(crate) folder: PathBuf,
-    pub(crate) file: DimensionFile,
-    pub(crate) registries: Registries,
-}
-
-impl NewDimensionFile {
-    async fn write(self) -> Result<(), SaveError> {
-        IoTaskPool::get()
-            .spawn(async move { write_dimension_file(&self.folder, &self.file, &self.registries) })
-            .await
-    }
 }
 
 #[derive(Default)]
@@ -186,7 +172,8 @@ pub(crate) fn collect_dimension(
     if rules.is_some() && !host.contains_resource::<Baked<RandomTickTable>>() {
         return Err(DimSpawnError::NoBlockRules);
     }
-    let disk = column_disk(host, request, facts.layout)?;
+    let columns = column_dir(host, request)?;
+    let disk = column_disk(host, request, facts.layout, columns.clone())?;
     let sub_app = start_sub_app(host, &facts);
     let builders = host
         .get_resource::<DimensionBuilders>()
@@ -208,7 +195,12 @@ pub(crate) fn collect_dimension(
             .copied()
             .unwrap_or_default(),
     };
-    Ok(CollectedDimension { facts, disk, parts })
+    Ok(CollectedDimension {
+        facts,
+        columns,
+        disk,
+        parts,
+    })
 }
 
 pub(crate) fn world_placement(host: &World) -> WorldPlacement {
@@ -493,19 +485,12 @@ pub enum DimensionExecutor {
     Multi,
 }
 
-struct ColumnDir {
-    dir: PathBuf,
-    writes: bool,
-}
-
-fn column_dir(
-    world: &World,
-    request: &DimSpawnRequest,
-) -> Result<Option<ColumnDir>, DimSpawnError> {
-    let (dir, writes) = match &request.storage {
+fn column_dir(world: &World, request: &DimSpawnRequest) -> Result<Option<PathBuf>, DimSpawnError> {
+    let dir = match &request.storage {
         DimensionStorage::Memory => return Ok(None),
-        DimensionStorage::Folder(folder) => (folder.join("region"), true),
-        DimensionStorage::ReadOnly(folder) => (folder.join("region"), false),
+        DimensionStorage::Folder(folder) | DimensionStorage::ReadOnly(folder) => {
+            folder.join("region")
+        }
         DimensionStorage::World => {
             let Some(source) = world.get_resource::<WorldSource>() else {
                 return Ok(None);
@@ -514,20 +499,19 @@ fn column_dir(
             if save.is_some_and(|save| save.0 != source.0) {
                 return Err(DimSpawnError::TwoFolders);
             }
-            let dir = region_dir(&source.0, &request.dimension)
-                .ok_or(DimSpawnError::DimensionOutsideSave)?;
-            (dir, save.is_some())
+            region_dir(&source.0, &request.dimension).ok_or(DimSpawnError::DimensionOutsideSave)?
         }
     };
-    Ok(Some(ColumnDir { dir, writes }))
+    Ok(Some(dir))
 }
 
 fn column_disk(
     world: &World,
     request: &DimSpawnRequest,
     layout: ColumnLayout,
+    dir: Option<PathBuf>,
 ) -> Result<Backing<RegionDisk>, DimSpawnError> {
-    let Some(ColumnDir { dir, writes }) = column_dir(world, request)? else {
+    let Some(dir) = dir else {
         return Ok(Backing::None);
     };
     let blocks = world
@@ -551,7 +535,7 @@ fn column_disk(
     let mut disk = RegionDisk::new(dir, layout, blocks.clone(), (**registries).clone())
         .with_synchronous_writes(sync.0)
         .with_record_compression(compression.0);
-    if !writes {
+    if !WorldAccess::of(world.get_resource::<WorldSave>()).writes(&request.storage) {
         return Ok(Backing::ReadOnly(disk));
     }
     let quarantine = world

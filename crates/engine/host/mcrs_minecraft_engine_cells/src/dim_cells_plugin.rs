@@ -2,8 +2,10 @@ use bevy_app::{App, Last, MainScheduleOrder, Plugin};
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::common_conditions::run_once;
 use bevy_ecs::system::ResMut;
+use bevy_state::state::OnEnter;
+use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_channel::{
     DimClosed, DimDelivered, DimOpened, JoinPrepared, RoutedInput,
 };
@@ -14,12 +16,12 @@ use mcrs_minecraft_engine_shared::WallClockStart;
 
 use crate::dim::DimSubAppHandle;
 use crate::dim_cells::{ClosingDimensions, DimCells, tick_dimensions};
-use crate::dim_opening::{Openings, StartFailures};
+use crate::dim_opening::StartFailures;
 use crate::dim_tick::{TickDimensions, TickDimensionsSet};
 use crate::dimension_orders::{
-    CalledOrders, DeletedFolder, OpenListedDimensions, RunningOrders, advance_orders,
-    answer_ended_openings, carry_out_orders, deleted_folder_waits, empty_deleted_folder,
-    open_listed_dimensions, openings_ended, orders_run, orders_wait,
+    DeletedFolder, Orders, advance_orders, call_start_orders, deleted_folder_empties,
+    deleted_folder_waits, empty_deleted_folder, finish_deleted_folder, orders_can_start,
+    orders_run, start_orders,
 };
 use crate::folder_claims::FolderClaims;
 use crate::roster::PlayerRoster;
@@ -31,13 +33,11 @@ impl Plugin for DimCellsPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(PlayerPersistencePlugin);
         app.init_resource::<DimCells>();
-        app.init_resource::<Openings>();
         app.init_resource::<PlayerRoster>();
         app.init_resource::<RunningDimensions>();
         app.init_resource::<DimensionOrders>();
-        app.init_resource::<CalledOrders>();
+        app.init_resource::<Orders>();
         app.init_resource::<FolderClaims>();
-        app.init_resource::<RunningOrders>();
         app.init_resource::<DeletedFolder>();
         app.init_resource::<StartListWriter>();
         app.init_resource::<StartFailures>();
@@ -47,15 +47,17 @@ impl Plugin for DimCellsPlugin {
                 closing.0.push(removed.event().entity);
             },
         );
-        app.add_message::<OpenListedDimensions>();
+        app.add_systems(
+            OnEnter(AppState::Playing),
+            call_start_orders.run_if(run_once),
+        );
         app.add_systems(
             Last,
             (
-                open_listed_dimensions.run_if(on_message::<OpenListedDimensions>),
                 empty_deleted_folder.run_if(deleted_folder_waits),
-                answer_ended_openings.run_if(openings_ended),
+                finish_deleted_folder.run_if(deleted_folder_empties),
                 advance_orders.run_if(orders_run),
-                carry_out_orders.run_if(orders_wait),
+                start_orders.run_if(orders_can_start),
             )
                 .chain(),
         );

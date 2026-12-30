@@ -3,7 +3,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use bevy_tasks::IoTaskPool;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_dimensions::{
     DimensionError, DimensionOutcome, DimensionStorage, GeneratorTypes, ListedRecipe, OpenAtStart,
     RecipeField, RecipeSource,
@@ -13,18 +15,49 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
     Autosave, DIMENSION_FOLDERS, DimensionFile, SaveError, StartDimension, StartListChange,
-    read_dimension_file, read_world_gen_settings,
+    read_dimension_file, read_world_gen_settings, write_dimension_file,
 };
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
 
 use crate::folder_claims::{AbsentFolder, FolderAccess, NamedFolder, resolved_path};
-use crate::sub_app_builder::NewDimensionFile;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WorldAccess {
     Write,
     Read,
+}
+
+impl WorldAccess {
+    pub(crate) fn of(save: Option<&WorldSave>) -> Self {
+        match save {
+            Some(_) => Self::Write,
+            None => Self::Read,
+        }
+    }
+
+    pub(crate) fn writes(self, storage: &DimensionStorage) -> bool {
+        match storage {
+            DimensionStorage::World => self == Self::Write,
+            DimensionStorage::Folder(_) => true,
+            DimensionStorage::ReadOnly(_) | DimensionStorage::Memory => false,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct NewDimensionFile {
+    pub(crate) folder: PathBuf,
+    pub(crate) file: DimensionFile,
+    pub(crate) registries: Registries,
+}
+
+impl NewDimensionFile {
+    pub(crate) async fn write(self) -> Result<(), SaveError> {
+        IoTaskPool::get()
+            .spawn(async move { write_dimension_file(&self.folder, &self.file, &self.registries) })
+            .await
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -107,12 +140,7 @@ impl DimensionSources {
                 self.load(saved, autosave, DimensionOutcome::Loaded)
             }
             (OpeningAsk::OpenOrCreate(asked), Some(saved)) => {
-                if !same_storage(&saved.storage, &asked.storage)? {
-                    return Err(DimensionError::OtherStorage {
-                        saved: saved.storage,
-                        asked: asked.storage,
-                    });
-                }
+                check_storage(&saved.storage, &asked.storage)?;
                 let outcome = self
                     .first_difference(&saved.recipe, &asked.recipe)?
                     .map_or(DimensionOutcome::Loaded, DimensionOutcome::LoadedOther);
@@ -284,12 +312,12 @@ impl DimensionSources {
             return Err(DimensionError::ColumnsWithoutRecipe);
         }
         let folder = self.named_folder(&storage, AbsentFolder::Make)?;
-        let is_saved = matches!(
-            storage,
-            DimensionStorage::World | DimensionStorage::Folder(_)
-        ) && self.writes_world();
+        let writes = self
+            .world
+            .as_ref()
+            .is_some_and(|world| world.access.writes(&storage));
         let new_file = own_folder
-            .filter(|_| is_saved)
+            .filter(|_| writes)
             .map(|own_folder| NewDimensionFile {
                 folder: own_folder,
                 file: DimensionFile {
@@ -304,7 +332,7 @@ impl DimensionSources {
             folder,
             autosave,
             new_file,
-            start_change: is_saved.then_some(start_change),
+            start_change: writes.then_some(start_change),
             outcome: DimensionOutcome::Created,
             unused_source: None,
         })
@@ -344,12 +372,23 @@ pub(crate) fn dimension_folder(
         .ok_or(DimensionError::OutsideSave)
 }
 
-fn same_storage(saved: &DimensionStorage, asked: &DimensionStorage) -> Result<bool, SaveError> {
-    Ok(match (saved, asked) {
-        (DimensionStorage::Folder(saved), DimensionStorage::Folder(asked)) => {
+pub(crate) fn check_storage(
+    saved: &DimensionStorage,
+    asked: &DimensionStorage,
+) -> Result<(), DimensionError> {
+    let same = match (saved, asked) {
+        (DimensionStorage::Folder(saved), DimensionStorage::Folder(asked))
+        | (DimensionStorage::ReadOnly(saved), DimensionStorage::ReadOnly(asked)) => {
             resolved_path(saved)? == resolved_path(asked)?
         }
         (saved, asked) => saved == asked,
+    };
+    if same {
+        return Ok(());
+    }
+    Err(DimensionError::OtherStorage {
+        saved: saved.clone(),
+        asked: asked.clone(),
     })
 }
 

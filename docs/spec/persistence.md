@@ -2138,6 +2138,7 @@ Provenance: `design`. RFD 80 gives the reasons. Kind: semantic. Confidence: high
 | A part of the path of the key, between two `/`, is `region`, `entities`, `poi` or `data`. | create |
 | A source of DIM-GEN-004 has the key. | create |
 | The key has a `dimension.dat`, and the storage of the template is not the saved storage. The error names both. | create when the dimension does not exist |
+| The dimension is open, and the storage of the template is not the storage of the open dimension. The error names both. | create when the dimension does not exist |
 | The storage is "world", no source has the key, and `region` of the dimension directory has a region file. | create |
 | The dimension opens at the start, and its storage is "read-only folder" or "memory". | create; a change of the setting |
 | The key has no `dimension.dat`, and another source of DIM-GEN-004 has it. | a change of the setting "opens at the start" |

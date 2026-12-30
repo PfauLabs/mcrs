@@ -31,23 +31,18 @@ pub(crate) struct WorldSpawn {
 #[derive(SystemParam)]
 pub struct WorldSpawnDimension<'w> {
     running: Res<'w, RunningDimensions>,
-    saved: Option<Res<'w, SavedSpawn>>,
 }
 
 impl WorldSpawnDimension<'_> {
     #[must_use]
     pub fn label(&self) -> Option<Entity> {
-        self.running
-            .world_spawn(self.saved.as_deref().map(|saved| &saved.0.dimension))
-            .map(|dimension| dimension.label)
+        self.running.world_spawn().map(|dimension| dimension.label)
     }
 }
 
 pub(crate) fn world_spawn(host: &World) -> Option<WorldSpawn> {
     let saved = host.get_resource::<SavedSpawn>();
-    let dimension = host
-        .get_resource::<RunningDimensions>()?
-        .world_spawn(saved.map(|saved| &saved.0.dimension))?;
+    let dimension = host.get_resource::<RunningDimensions>()?.world_spawn()?;
     let transform = saved.map_or_else(Transform::default, |SavedSpawn(spawn)| {
         let [x, y, z] = spawn.pos;
         Transform {
@@ -116,14 +111,17 @@ impl DimensionDoors<'_, '_> {
     }
 
     pub(crate) fn check_evict(&self, label: Entity) -> Result<(), DimensionError> {
-        if self.spawn.label() == Some(label) {
-            return Err(DimensionError::HoldsWorldSpawn);
+        match self.spawn.label() {
+            None => Err(DimensionError::NoWorldSpawn),
+            Some(spawn) if spawn == label => Err(DimensionError::HoldsWorldSpawn),
+            Some(_) => Ok(()),
         }
-        Ok(())
     }
 
     pub(crate) fn check_close(&self, label: Entity) -> Result<(), DimensionError> {
-        self.check_evict(label)?;
+        if self.spawn.label() == Some(label) {
+            return Err(DimensionError::HoldsWorldSpawn);
+        }
         if self.is_empty(label) {
             Ok(())
         } else {

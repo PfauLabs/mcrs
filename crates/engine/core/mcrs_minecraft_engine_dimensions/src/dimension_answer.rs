@@ -41,7 +41,7 @@ pub enum DimensionError {
     NoRecipe,
     #[error("the dimension is evicted and not yet closed")]
     Evicted,
-    #[error("the dimension is saved in {saved}, and the template asks for {asked}")]
+    #[error("the storage of the dimension is {saved}, and the template asks for {asked}")]
     OtherStorage {
         saved: DimensionStorage,
         asked: DimensionStorage,
@@ -50,6 +50,8 @@ pub enum DimensionError {
     NoWriteRight,
     #[error("the dimension holds the world spawn")]
     HoldsWorldSpawn,
+    #[error("the server has no world spawn for the players of the dimension")]
+    NoWorldSpawn,
     #[error("players are inside the dimension")]
     PlayersInside,
     #[error("a part of the path of the dimension key is the name of a data folder")]

@@ -1,6 +1,7 @@
 use std::fmt;
 
 use bevy_ecs::resource::Resource;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{Autosave, StartDimension, StartDimensions};
@@ -75,7 +76,14 @@ impl StartList {
     }
 
     #[must_use]
-    pub fn first(&self) -> Option<&ResourceKeyBuf<Dimension>> {
-        self.0.first().map(|row| &row.key)
+    pub fn world_spawn(
+        &self,
+        saved: Option<&ResourceKeyBuf<Dimension>>,
+    ) -> Option<&ResourceKeyBuf<Dimension>> {
+        saved
+            .and_then(|saved| self.find(saved))
+            .or_else(|| self.find(&OVERWORLD.into()))
+            .or_else(|| self.0.first())
+            .map(|row| &row.key)
     }
 }

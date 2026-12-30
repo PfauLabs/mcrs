@@ -24,16 +24,6 @@ pub enum DimensionStorage {
     Memory,
 }
 
-impl DimensionStorage {
-    #[must_use]
-    pub fn is_saved(&self) -> bool {
-        match self {
-            Self::World | Self::Folder(_) => true,
-            Self::ReadOnly(_) | Self::Memory => false,
-        }
-    }
-}
-
 impl fmt::Display for DimensionStorage {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

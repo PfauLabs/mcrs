@@ -12,7 +12,7 @@ use crate::dim_cells::{ClosingDimensions, DimCells, DimTicked};
 use crate::dim_opening::dimension_pool;
 use crate::dim_tick::DimOutput;
 use crate::dimension_door::route;
-use crate::dimension_orders::hold_orders;
+use crate::dimension_orders::{Orders, call_orders};
 use crate::dimension_stats::DimensionStats;
 use crate::folder_claims::FolderClaims;
 use crate::roster::{CellPlayers, PlayerRoster};
@@ -51,9 +51,13 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         }
     }
     let mut rest = DimOutput::default();
+    let mut called = Vec::new();
     for DimMerged { label, mut output } in merged {
         output.client.tiles.coalesce();
-        hold_orders(world, label, mem::take(&mut output.dimension_orders));
+        let orders = mem::take(&mut output.dimension_orders);
+        if !orders.is_empty() {
+            called.push((label, orders));
+        }
         let departures: Vec<RoutedDeparture> = mem::take(&mut output.departures)
             .into_iter()
             .map(|departure| route(world, label, departure))
@@ -65,6 +69,7 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         });
         rest.merge(output);
     }
+    call_orders(world, called);
     let pool = dimension_pool(world);
     let retired = world
         .get_resource_mut::<DimCells>()
@@ -124,15 +129,16 @@ pub fn close_dimensions(app: &mut App) -> Vec<Entity> {
         return Vec::new();
     };
     let closing = mem::take(&mut queue.0);
+    if !closing.is_empty()
+        && let Some(mut orders) = app.world_mut().get_resource_mut::<Orders>()
+    {
+        orders.retry();
+    }
     for &entity in &closing {
         let world = app.world_mut();
-        let key = world
-            .get_resource::<RunningDimensions>()
-            .and_then(|running| running.iter().find(|row| row.label == entity))
-            .map(|row| row.key.clone());
         let removed = world
             .get_resource_mut::<DimCells>()
-            .is_some_and(|mut dim_cells| dim_cells.remove(entity, key));
+            .is_some_and(|mut dim_cells| dim_cells.remove(entity));
         if !removed && world.get_entity(entity).is_ok() {
             warn!(?entity, "an entity that closes names no dimension world");
         }

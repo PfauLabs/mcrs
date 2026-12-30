@@ -20,7 +20,7 @@ pub use game_rules::GameRules;
 pub use level_random::LevelEntropy;
 pub use level_random::LevelRandom;
 pub use refuse_start::refuse_start;
-pub use running_dimensions::{RunningDimension, RunningDimensions, find_world_spawn};
+pub use running_dimensions::{RunningDimension, RunningDimensions};
 pub use sub_app::AddDimensionPlugins;
 pub use sub_app::DimensionLabel;
 pub use sub_app::DimensionPlugins;
