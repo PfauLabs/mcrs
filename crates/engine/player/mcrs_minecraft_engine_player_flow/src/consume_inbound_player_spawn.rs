@@ -334,7 +334,7 @@ mod tests {
         if case.unreadable_uuid {
             dat.root.put_string("UUID", "not four ints".to_owned());
         }
-        PersistedSnapshot::from_dat(&dat, registry, std::path::Path::new("player.dat")).unwrap()
+        PersistedSnapshot::from_dat(dat, registry, std::path::Path::new("player.dat")).unwrap()
     }
 
     #[test]

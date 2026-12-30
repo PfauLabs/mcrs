@@ -1,19 +1,22 @@
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, Last, Plugin};
 use bevy_ecs::prelude::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
-use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
+use bevy_ecs::system::{ParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 
+use crate::player_entries::PlayerEntries;
 use crate::player_listing::{
     note_added_player, note_changed_reasons, report_tab_players, tab_players_changed,
 };
 use crate::player_respawned::{PlayerRespawned, publish_player_respawns};
 use crate::player_signal::{PlayerSignal, publish_player_signals};
-use crate::publish_player_spawns::{UnreplicatedPlayer, publish_player_spawns};
+use crate::publish_player_spawns::{
+    UnreplicatedPlayer, publish_first_state, publish_player_spawns,
+};
 use crate::publish_player_tiles::{
     PublishPlayerTiles, publish_player_despawn, publish_player_tiles,
 };
-use mcrs_minecraft_engine_entity_data::{EntryTable, read_entry_components};
+use mcrs_minecraft_engine_entity_data::EntryTable;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tab_list::{OutboundTabPlayer, TabTreePlugin};
 
@@ -29,6 +32,7 @@ impl Plugin for PlayerTrackerPlugin {
         app.add_message::<PlayerSignal>();
         app.add_message::<PlayerRespawned>();
         app.add_observer(publish_player_despawn);
+        app.add_observer(publish_first_state);
         app.add_observer(note_added_player);
         app.add_observer(note_changed_reasons);
         app.add_systems(Last, report_tab_players.run_if(tab_players_changed));
@@ -43,12 +47,9 @@ impl Plugin for PlayerTrackerPlugin {
             (
                 publish_player_tiles.after(VoxelUpdateSet::NetworkSync),
                 (
-                    QueryParamBuilder::new(read_entry_components),
                     ParamBuilder,
                     ParamBuilder,
-                    ParamBuilder,
-                    ParamBuilder,
-                    ParamBuilder,
+                    PlayerEntries::builder(),
                     ParamBuilder,
                     ParamBuilder,
                 )

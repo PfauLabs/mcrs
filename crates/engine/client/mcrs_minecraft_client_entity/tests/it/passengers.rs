@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::relationship::RelationshipTarget;
 use glam::DVec3;
-use mcrs_minecraft_client_player::{ClientPlayerPlugin, LocalMotion, LocalPlayerAvatar};
+use mcrs_minecraft_client_player::{ClientPlayerPlugin, LocalPlayerAvatar};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_client_session_fixtures::{login, spawn_info};
 use mcrs_minecraft_core::{Look, RelativeFlags};
@@ -12,7 +12,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Living};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::{Transform, Velocity};
-use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -210,12 +209,7 @@ fn local_player_client(vehicle: i32) -> (Client, Entity) {
     let player = client
         .app
         .world_mut()
-        .spawn((
-            LocalPlayer,
-            Transform::IDENTITY,
-            Velocity(DVec3::ZERO),
-            LocalMotion(PlayerState::default()),
-        ))
+        .spawn((LocalPlayer, Transform::IDENTITY, Velocity(DVec3::ZERO)))
         .id();
     client.join(JoinedGame {
         player_id: OWN,

@@ -22,7 +22,7 @@ impl Reach {
         })
     }
 
-    fn ray_length(self) -> f64 {
+    pub(crate) fn ray_length(self) -> f64 {
         self.block.max(self.entity)
     }
 }

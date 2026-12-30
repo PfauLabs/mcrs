@@ -9,14 +9,14 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 
 use crate::dim_cells::{ClosingDimensions, DimCells, DimTicked};
-use crate::dim_opening::dimension_pool;
+use crate::dim_opening::{choose_first_spawn, dimension_pool};
 use crate::dim_tick::DimOutput;
 use crate::dimension_door::route;
 use crate::dimension_orders::call_orders;
 use crate::dimension_stats::DimensionStats;
 use crate::folder_claims::FolderClaims;
 use crate::roster::{CellPlayers, PlayerRoster};
-use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
+use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture, SpawnChosen};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 
 #[must_use = "the edits of the dimensions are applied after their packets are delivered"]
@@ -97,6 +97,9 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
 
 pub fn apply_dim_edits(world: &mut World, output: DimOutput) {
     world.write_message_batch(output.prepared);
+    for SpawnChosen { pos } in output.spawn_chosen {
+        choose_first_spawn(world, pos);
+    }
     world.write_message_batch(output.shutdown_requests);
     for edit in output.clock_edits {
         world.trigger(edit);

@@ -1192,8 +1192,7 @@ fn join_dying(server: &mut PlayServer, dying: Dying) -> Entity {
             let mut dat = PlayerDat::default();
             dat.root.put_float("Health", 0.0);
             let registry = server.app.world().resource::<PersistedRegistry>();
-            let file =
-                PersistedSnapshot::from_dat(&dat, registry, Path::new("player.dat")).unwrap();
+            let file = PersistedSnapshot::from_dat(dat, registry, Path::new("player.dat")).unwrap();
             let arrival = Arrival {
                 uuid: PLAYER,
                 name: "player",

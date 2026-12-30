@@ -10,7 +10,7 @@ use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_data::{
-    EntityDataPlugin, EntryChanges, entries_changed, read_entry_components,
+    EntityDataPlugin, EntryChanges, EntryKinds, entries_changed, read_entries_of,
 };
 use mcrs_minecraft_engine_entity_motion::{Contacts, MotionPassPlugin, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
@@ -110,7 +110,7 @@ impl Plugin for EntityMotionReplicationPlugin {
             FixedUpdate,
             (
                 (
-                    QueryParamBuilder::new(read_entry_components),
+                    QueryParamBuilder::new(read_entries_of(EntryKinds::Every)),
                     ParamBuilder,
                     ParamBuilder,
                     ParamBuilder,
@@ -120,7 +120,7 @@ impl Plugin for EntityMotionReplicationPlugin {
                     .build_system(publish_entity_data)
                     .run_if(entries_changed),
                 (
-                    QueryParamBuilder::new(read_entry_components),
+                    QueryParamBuilder::new(read_entries_of(EntryKinds::Every)),
                     ParamBuilder,
                     ParamBuilder,
                     ParamBuilder,

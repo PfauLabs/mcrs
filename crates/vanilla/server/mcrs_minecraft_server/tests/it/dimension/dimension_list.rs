@@ -125,6 +125,10 @@ fn a_server_list_opens_an_empty_overworld_and_refuses_another_storage() {
 }
 
 fn booted(worlds: DimensionWorldsPlugin) -> App {
+    booted_with(worlds, |_| {})
+}
+
+pub(crate) fn booted_with(worlds: DimensionWorldsPlugin, extend: fn(&mut App)) -> App {
     let mut plugins = MinecraftServerPlugins {
         worlds,
         ..MinecraftServerPlugins::embedded()
@@ -139,6 +143,7 @@ fn booted(worlds: DimensionWorldsPlugin) -> App {
     plugins.network.announce_on_lan = false;
     let mut app = App::new();
     app.add_plugins(plugins);
+    extend(&mut app);
     app.finish();
     app.cleanup();
     app

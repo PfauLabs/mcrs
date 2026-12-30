@@ -485,7 +485,7 @@ fn an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key() {
             .remove_resource::<PersistedRegistry>()
             .unwrap();
         let snapshot =
-            PersistedSnapshot::from_dat(&dat, &registry, std::path::Path::new("x.dat")).unwrap();
+            PersistedSnapshot::from_dat(dat, &registry, std::path::Path::new("x.dat")).unwrap();
         let message = registry
             .apply(app.world_mut(), player, &snapshot)
             .unwrap_err()

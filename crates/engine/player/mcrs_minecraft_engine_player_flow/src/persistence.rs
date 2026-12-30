@@ -782,7 +782,7 @@ pub fn load_player(world: &mut World, player: Entity) {
         error!("player data loaded without a persisted-component registry");
         return;
     };
-    let result = PersistedSnapshot::from_dat(&dat, &registry, &path)
+    let result = PersistedSnapshot::from_dat(dat, &registry, &path)
         .and_then(|snapshot| registry.apply(world, player, &snapshot));
     world.insert_resource(registry);
     if let Err(err) = result {
@@ -1248,7 +1248,7 @@ mod tests {
         let mut app = persistence_test_app(&temp_world_dir().unwrap());
         let registry = app.world_mut().resource::<PersistedRegistry>();
 
-        let message = PersistedSnapshot::from_dat(&dat, registry, path)
+        let message = PersistedSnapshot::from_dat(dat, registry, path)
             .unwrap_err()
             .to_string();
 
@@ -1561,7 +1561,7 @@ mod tests {
         let mut app = persistence_test_app(&dir);
         let path = player_dat_path(&dir, test_profile().id);
         let registry = app.world().resource::<PersistedRegistry>();
-        let snapshot = PersistedSnapshot::from_dat(&dat, registry, &path).unwrap();
+        let snapshot = PersistedSnapshot::from_dat(dat, registry, &path).unwrap();
         std::fs::remove_file(&path).unwrap();
 
         let player = app.world_mut().spawn(test_profile()).id();
@@ -1641,7 +1641,7 @@ mod tests {
             dat.root.put(key, tag);
             let registry = app.world().resource::<PersistedRegistry>();
             let path = player_dat_path(&dir, test_profile().id);
-            let snapshot = PersistedSnapshot::from_dat(&dat, registry, &path).unwrap();
+            let snapshot = PersistedSnapshot::from_dat(dat, registry, &path).unwrap();
             let player = app
                 .world_mut()
                 .spawn((test_profile(), Transform::default().with_translation(here)))

@@ -9,6 +9,7 @@ mod interval_memo;
 mod router;
 mod router_builder;
 mod router_key;
+mod spawn_targets;
 
 pub use aquifer_config::AquiferConfig;
 pub use beta::{BetaClimateNoises, BetaTerrainNoises};

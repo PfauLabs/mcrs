@@ -552,6 +552,12 @@ mcrs_minecraft_keys_generator = { path = "tools/mcrs_minecraft_keys_generator" }
 mcrs_minecraft_translation_generator = { path = "tools/mcrs_minecraft_translation_generator" }
 wtransport = "0.7.2"
 
+[workspace.metadata.korsai.rules.long-file]
+enabled = true
+
+[workspace.metadata.korsai.rules.wide-directory]
+enabled = true
+
 [workspace.lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(getrandom_backend, values("wasm_js"))', 'cfg(web_sys_unstable_apis)'] }
 

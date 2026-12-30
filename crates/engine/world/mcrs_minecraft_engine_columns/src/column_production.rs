@@ -13,7 +13,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_light::ColumnLight;
-use crate::column_snapshot::ColumnSnapshots;
+use crate::column_snapshot::ClientColumns;
 use crate::column_store::{ColumnStoreLink, Delivery, NoColumn};
 use mcrs_minecraft_anvil::StoredColumn;
 
@@ -374,8 +374,8 @@ impl ColumnProduction {
 
     pub(crate) fn take_snapshots(
         &mut self,
-        dim_row: Option<(&ColumnLoading, &ColumnIndex, &DimensionTypeConfig)>,
-        snapshots: &ColumnSnapshots,
+        dim_row: Option<(&ColumnLoading, &ColumnIndex)>,
+        snapshots: &ClientColumns,
         store: &mut ColumnStoreLink,
         lights: Lights,
         pending: &mut Vec<ColumnPos>,
@@ -388,7 +388,7 @@ impl ColumnProduction {
         );
         pending.sort_unstable();
         for column in pending.drain(..) {
-            let Some((_, index, _)) = dim_row.filter(|(loading, ..)| {
+            let Some((_, index)) = dim_row.filter(|(loading, _)| {
                 loading.is_column_loaded(column) && !store.is_refused(column)
             }) else {
                 self.fetching.remove(&column);

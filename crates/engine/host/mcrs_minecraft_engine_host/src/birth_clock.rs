@@ -1,5 +1,6 @@
 use bevy_app::{App, FixedFirst, Plugin};
 use bevy_ecs::prelude::*;
+use mcrs_minecraft_engine_dimensions::FirstStart;
 use mcrs_minecraft_engine_tick::BirthClock;
 
 pub struct BirthClockPlugin;
@@ -7,7 +8,10 @@ pub struct BirthClockPlugin;
 impl Plugin for BirthClockPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BirthClock>();
-        app.add_systems(FixedFirst, advance_birth_clock);
+        app.add_systems(
+            FixedFirst,
+            advance_birth_clock.run_if(not(resource_exists::<FirstStart>)),
+        );
     }
 }
 

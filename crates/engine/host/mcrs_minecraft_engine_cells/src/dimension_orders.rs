@@ -17,17 +17,19 @@ use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave, WorldSource}
 use mcrs_minecraft_engine_dimensions::{
     DimensionAction, DimensionAnswer, DimensionError, DimensionOrder, DimensionOrders,
     DimensionOutcome, DimensionStorage, DimensionTemplate, FirstStart, GeneratorTypes, OpenAtStart,
-    StartList, StoppedFiles,
+    StartList, StoppedFiles, WorldFiles,
 };
+use mcrs_minecraft_engine_shared::SavedSpawn;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::{CurrentRegistries, Resolver};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
-    Autosave, DeletionError, DimensionDeletion, SaveError, StartDimension, StartListChange,
-    empty_deleted_dimensions,
+    Autosave, DeletionError, DimensionDeletion, LevelDat, RespawnData, SaveError, StartDimension,
+    StartListChange, WorldGenSettings, empty_deleted_dimensions,
 };
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
+use mcrs_voxel::BlockPos;
 use tracing::{error, warn};
 
 use crate::dim::DimSubAppHandle;
@@ -595,7 +597,7 @@ pub fn open_dimensions(app: &mut App) -> Result<(), StartError> {
         Ok(())
     } else {
         advance_openings(host);
-        StartFailures::check(host).and_then(|()| finish_first_start(host))
+        StartFailures::check(host).and_then(|()| advance_first_start(host))
     };
     if started.is_err() {
         settle_orders(host, NextTick::DoesNotCome);
@@ -735,21 +737,78 @@ fn end_opening(
     OrderStep::Answered(landed.map(|_| outcome))
 }
 
-fn finish_first_start(host: &mut World) -> Result<(), StartError> {
-    let Some(FirstStart(files)) = host.get_resource::<FirstStart>() else {
-        return Ok(());
+fn advance_first_start(host: &mut World) -> Result<(), StartError> {
+    let passed = |waits_at: fn(&OrderStep) -> bool| {
+        start_orders_passed(
+            host.get_resource::<DeletedFolder>(),
+            host.get_resource::<Orders>(),
+            waits_at,
+        )
     };
-    if !start_orders_passed(
-        host.get_resource::<DeletedFolder>(),
-        host.get_resource::<Orders>(),
-        |step| !matches!(step, OrderStep::Opening(_, Opening::Built(..))),
-    ) {
-        return Ok(());
+    match host.get_resource::<FirstStart>() {
+        Some(FirstStart::Opening(files))
+            if passed(|step| !matches!(step, OrderStep::Opening(_, Opening::Built(..)))) =>
+        {
+            let WorldFiles { settings, level } = files.clone();
+            land_first_dimensions(host, settings, level)
+        }
+        Some(&FirstStart::Choosing { spawn, .. }) if passed(|_| true) => {
+            finish_first_start(host, spawn)
+        }
+        _ => Ok(()),
     }
-    write_first_files(host, files.clone())?;
+}
+
+fn land_first_dimensions(
+    host: &mut World,
+    settings: Option<WorldGenSettings>,
+    level: Option<LevelDat>,
+) -> Result<(), StartError> {
+    let settings = WorldFiles {
+        settings,
+        level: None,
+    };
+    write_first_files(host, settings)?;
+    host.insert_resource(FirstStart::Choosing { level, spawn: None });
+    advance_openings(host);
+    Ok(())
+}
+
+fn finish_first_start(host: &mut World, spawn: Option<BlockPos>) -> Result<(), StartError> {
+    let dimension = host
+        .get_resource::<RunningDimensions>()
+        .and_then(RunningDimensions::world_spawn)
+        .map(|dimension| dimension.key.clone());
+    let chosen = match (dimension, spawn) {
+        (Some(_), None) => return Ok(()),
+        (dimension, spawn) => dimension.zip(spawn),
+    };
+    let mut level = match host.get_resource::<FirstStart>() {
+        Some(FirstStart::Choosing { level, .. }) => level.clone(),
+        _ => return Ok(()),
+    };
+    if let Some((dimension, pos)) = chosen {
+        let spawn = RespawnData {
+            dimension,
+            pos: pos.to_array(),
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        if let Some(level) = &mut level {
+            level.spawn = spawn.clone();
+        }
+        host.insert_resource(SavedSpawn(spawn));
+    }
+    let level = WorldFiles {
+        settings: None,
+        level,
+    };
+    write_first_files(host, level)?;
     host.remove_resource::<FirstStart>();
     host.get_resource_or_init::<Orders>().retry();
-    advance_openings(host);
+    if let Some(mut cells) = host.get_resource_mut::<DimCells>() {
+        cells.release_columns();
+    }
     Ok(())
 }
 
@@ -770,8 +829,11 @@ fn no_start_order_is_left(
     start_list: Option<Res<StartList>>,
     deleted: Option<Res<DeletedFolder>>,
     orders: Option<Res<Orders>>,
+    first_start: Option<Res<FirstStart>>,
 ) -> bool {
-    start_list.is_none() || start_orders_passed(deleted.as_deref(), orders.as_deref(), |_| true)
+    first_start.is_none()
+        && (start_list.is_none()
+            || start_orders_passed(deleted.as_deref(), orders.as_deref(), |_| true))
 }
 
 impl DimensionHost<'_, '_> {

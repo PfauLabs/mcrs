@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_voxel::ColumnPos;
 
-use crate::column_snapshot::{ColumnSnapshots, section_rows};
+use crate::column_snapshot::{SavedColumns, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
 use crate::section_edits::SectionEdits;
@@ -118,7 +118,7 @@ pub(crate) fn write_cold_columns(
     dims: Option<Single<(&ColumnLoading, &ColumnIndex)>>,
     columns: Query<&ColumnSections>,
     marks: Query<SectionMarks>,
-    snapshots: ColumnSnapshots,
+    snapshots: SavedColumns,
     mut store: ResMut<ColumnStoreLink>,
     mut scheduled: ResMut<ScheduledTicks>,
     time: Res<GameTime>,
@@ -149,7 +149,7 @@ pub(crate) fn write_cold_columns(
             Origin::Unchanged if !taken.changed => continue,
             Origin::Unchanged | Origin::Generated | Origin::Kept => {}
         }
-        if let Some(stored) = snapshots.take_saved(slot.entity) {
+        if let Some(stored) = snapshots.take(slot.entity) {
             store.put(column, restamp(stored, taken, now));
         }
     }
@@ -164,7 +164,7 @@ fn restamp(mut stored: StoredColumn, handed: HandedTicks, now: GameTick) -> Stor
 pub(crate) fn save_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<&ColumnSections>,
-    snapshots: ColumnSnapshots,
+    snapshots: SavedColumns,
     mut store: ResMut<ColumnStoreLink>,
     mut scheduled: ResMut<ScheduledTicks>,
     time: Res<GameTime>,
@@ -200,7 +200,7 @@ pub(crate) fn save_loaded_columns(
             if unchanged && !copied.changed {
                 continue;
             }
-            let Some(stored) = snapshots.take_saved(slot.entity) else {
+            let Some(stored) = snapshots.take(slot.entity) else {
                 continue;
             };
             scheduled.note_recorded(column, &copied.ticks);

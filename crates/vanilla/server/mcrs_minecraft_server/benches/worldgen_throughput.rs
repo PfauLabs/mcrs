@@ -11,12 +11,13 @@ use std::time::{Duration, Instant};
 use bevy_app::{App, PluginGroup};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::With;
+use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::world::World;
 use bevy_state::prelude::State;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKind;
-use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
+use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle, start_dimensions_ended};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTicket, LOADING_RINGS};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
@@ -109,29 +110,31 @@ fn start(seed: u64) -> App {
     app.finish();
     app.cleanup();
     let deadline = Instant::now() + PATIENCE;
-    loop {
+    while !admits_players(&mut app) {
         assert!(
-            app.should_exit().is_none(),
-            "the app exited before Playing: {:?}",
-            app.should_exit()
+            Instant::now() < deadline,
+            "the server never admitted a player"
         );
-        let playing = app
-            .world()
-            .get_resource::<State<AppState>>()
-            .is_some_and(|state| *state.get() == AppState::Playing);
-        if playing {
-            break;
-        }
-        assert!(Instant::now() < deadline, "never reached Playing");
-        app.update();
+        tick(&mut app);
         assert!(
             app.should_exit().is_none(),
-            "the app exited before Playing: {:?}",
+            "the app exited before the start ended: {:?}",
             app.should_exit()
         );
     }
-    runner::between_ticks(&mut app);
     app
+}
+
+fn admits_players(app: &mut App) -> bool {
+    let playing = app
+        .world()
+        .get_resource::<State<AppState>>()
+        .is_some_and(|state| *state.get() == AppState::Playing);
+    playing
+        && app
+            .world_mut()
+            .run_system_once(start_dimensions_ended())
+            .expect("the condition of the login runs on the host world")
 }
 
 #[cfg(unix)]
