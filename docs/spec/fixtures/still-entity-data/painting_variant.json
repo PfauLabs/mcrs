@@ -1,0 +1,9 @@
+{
+ "scene": "painting_variant",
+ "version": "26.4",
+ "registry": {"name": "minecraft:painting_variant", "entries": 51},
+ "paintings": [
+  {"command": "summon minecraft:painting ~ ~1 ~3 {variant:\"minecraft:kebab\",facing:2b}", "entry_id": 24, "set_entity_data": "080c02092219ff"},
+  {"command": "summon minecraft:painting ~4 ~1 ~3 {variant:\"minecraft:wither\",facing:2b}", "entry_id": 50, "set_entity_data": "080c02092233ff"}
+ ]
+}

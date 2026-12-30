@@ -7,7 +7,6 @@ use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession
 use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -23,6 +22,7 @@ use mcrs_minecraft_protocol_field::entity::{
     MetaDataValue, Metadata, MetadataEntry, OptionalBlockState, OptionalUnsignedInt,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
+use mcrs_minecraft_registries::{Ref, WireId};
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::BlockStateNumber;
@@ -105,7 +105,7 @@ fn entity_data_uses_the_registered_serializer_ids() {
         ),
         (
             14,
-            MetaDataValue::PaintingVariant(id::<PaintingVariantValue>(3)),
+            MetaDataValue::PaintingVariant(Ref::Id(WireId::new(3))),
             34,
         ),
         (15, MetaDataValue::DyeColor(DyeColor::Black), 43),

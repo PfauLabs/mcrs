@@ -16,7 +16,7 @@ use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
-use mcrs_minecraft_registries::{FromWire, ResolveError, Wire, WireId};
+use mcrs_minecraft_registries::{FromWire, Ref, ResolveError, Resolved, Wire, WireId};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::RawText;
@@ -124,7 +124,12 @@ impl Metadata<'_> {
             MetaDataValue::ChickenVariant(id) => named(lookup, id),
             MetaDataValue::ChickenSoundVariant(id) => named(lookup, id),
             MetaDataValue::ZombieNautilusVariant(id) => named(lookup, id),
-            MetaDataValue::PaintingVariant(id) => named(lookup, id),
+            MetaDataValue::PaintingVariant(variant) => Ref::<
+                Resolved,
+                PaintingVariantValue,
+                mcrs_minecraft_item::PaintingVariantValue,
+            >::from_wire(variant, lookup)
+            .map(drop),
             MetaDataValue::BlockState(id) => state(lookup, id),
             MetaDataValue::Particle(options) => particle(lookup, options),
             MetaDataValue::Particles(all) => all
@@ -197,7 +202,9 @@ pub enum MetaDataValue<'a> {
     ChickenSoundVariant(Id<ChickenSoundVariant>),
     ZombieNautilusVariant(Id<ZombieNautilusVariant>),
     OptionalGlobalPos(Option<GlobalPos>),
-    PaintingVariant(Id<PaintingVariantValue>),
+    PaintingVariant(
+        Ref<Wire, PaintingVariantValue, mcrs_minecraft_item::PaintingVariantValue<Wire>>,
+    ),
     SnifferState(SnifferState),
     ArmadilloState(ArmadilloState),
     CopperGolemState(CopperGolemState),

@@ -49,7 +49,7 @@ Each rule states its kind, as `docs/spec/README.md` defines it.
 ### 0.3 Artefacts cited
 
 The directory `docs/spec/fixtures/still-entity-data/` holds the artefacts of the scenes in
-`tools/scenes-still-entities/`. Section 9 states the scenes. The word "fixture" and a file name refer
+`tools/scenes-still-entities/` and of SED-E10. Section 9 states the scenes and SED-E10. The word "fixture" and a file name refer
 to a file of that directory.
 
 | File | Content |
@@ -66,6 +66,7 @@ to a file of that directory.
 | `view_range_half.png` | a frame with the client option for the distance of entities at 0.5 |
 | `default_background_option.png` | a frame with the client option for the text background at 100 % for all texts |
 | `use.json`, `frame_map.png` | the use and the attack of an interaction, and item frames with a map |
+| `painting_variant.json` | the bytes of `set_entity_data`, after the entity id, for two painting variants (SED-E10) |
 
 In `spawn_packets.json`, a value with the kind `other` is a value that the file does not decode.
 `spawned.json` shows its result.
@@ -82,6 +83,7 @@ In `spawn_packets.json`, a value with the kind `other` is a value that the file 
 | `SED-INT` | the interaction |
 | `SED-FRM` | the item frames |
 | `SED-ARM` | the armor stand |
+| `SED-PNT` | the painting variant |
 
 ## 1. Tracking data and size
 
@@ -452,6 +454,27 @@ frame:
 
 Fixtures: `frame_map.png`, `frames_night.png`, `crosshair_name.png`.
 
+### 7.1 The painting variant
+
+**SED-PNT-001** (`source_suggested_black_box_confirmed` for the index, the serializer and the first
+value form; `source_suggested` for the second value form; wire, confidence medium). A painting has this
+entry. The type artefact of `entity-tracking.md` confirms the index and the serializer. Fixture:
+`painting_variant.json`.
+
+| Index | Meaning | Serializer |
+|-------|---------|------------|
+| 9 | the painting variant | 34, painting variant |
+
+The value of the entry has one of two forms:
+
+- A VarInt that is more than 0: the id of an entry of the registry `minecraft:painting_variant`, plus 1.
+  The id is the position in the registry data that the server sent, from 0.
+- The VarInt 0, then the variant itself. Its fields are, in this order: the width as a VarInt, the height
+  as a VarInt, the texture as an identifier, the optional title and the optional author. Each optional
+  field is a Boolean, and a text component when the Boolean is true.
+
+Experiment: SED-E10.
+
 ## 8. The armor stand
 
 **SED-ARM-001** (`source_suggested_black_box_confirmed`, wire, confidence high). An armor stand has the
@@ -589,6 +612,11 @@ Result: `use.json` and `frame_map.png`.
 **SED-E9** (scene `still_text_option`). Set the client options so that all texts have a background with the
 opacity 100 %. Show a text with the bit `0x04` and a red background, and one without the bit. Result:
 `default_background_option.png`. The first background is opaque black, and the second one is red.
+
+**SED-E10.** Start the server with `tools/vanilla-server/experiments/harness.py`. Join it with
+`bot.py`. Summon a painting of the variant `minecraft:kebab` and one of the last entry of the registry.
+Record the entry 9 of each `set_entity_data`. Result: `painting_variant.json`. Each value has the first
+form of SED-PNT-001.
 
 ## 10. Unresolved
 
