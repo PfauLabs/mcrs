@@ -564,6 +564,14 @@ fn defined_by_the_game(entities: Vec<(String, NbtCompound)>) -> Vec<(String, Nbt
     kept
 }
 
+fn oversized_allay_group(entities: &[(String, NbtCompound)]) -> Option<String> {
+    entities
+        .chunk_by(|(last, held), (id, nbt)| last == id && held.get("Pos") == nbt.get("Pos"))
+        .filter_map(|group| Some((group.first()?, group.len())))
+        .find(|((id, _), size)| id == "minecraft:allay" && !(1..=3).contains(size))
+        .map(|((_, nbt), size)| format!("a group of {size} allays at {:?}", nbt.get_list("Pos")))
+}
+
 fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<String> {
     let mut ours = Vec::new();
     for spawn in spawns {
@@ -571,11 +579,14 @@ fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<Stri
             return Some(format!("an entity does not serialise: {fault:?}"));
         }
     }
-    let ours = defined_by_the_game(
-        ours.into_iter()
-            .map(|nbt| (nbt.get_string("id").unwrap_or_default().to_owned(), nbt))
-            .collect(),
-    );
+    let ours: Vec<_> = ours
+        .into_iter()
+        .map(|nbt| (nbt.get_string("id").unwrap_or_default().to_owned(), nbt))
+        .collect();
+    if let Some(what) = oversized_allay_group(&ours) {
+        return Some(what);
+    }
+    let ours = defined_by_the_game(ours);
     let wanted = defined_by_the_game(
         expected
             .entities
