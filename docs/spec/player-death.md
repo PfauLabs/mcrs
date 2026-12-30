@@ -999,12 +999,12 @@ source is `blocks`. The position is the block position of the anchor, as whole b
 coordinates. The volume and the pitch are 1.0. The server sends it in the same case when the
 flag `forced` is true and the anchor has no charge.
 
-**PLD-NET-007** (`source_suggested_black_box_confirmed` for the entities, `source_suggested` for the
-other rows; client agreement, confidence: high for the entities, medium for the other rows). The
-client compares the dimension identifier of `respawn` with the identifier of its world. It does not
-compare the dimension type (CWT-RST-002 of `client-weather-time.md`). When the identifiers are
-different, the client drops its world and makes a new one (DIM-CHG-004). When they are equal, the
-client keeps its world and replaces only its local player:
+**PLD-NET-007** (`source_suggested_black_box_confirmed` for an entity that stays with its network id,
+`source_suggested` for the other parts; client agreement, confidence: high for that entity, medium
+for the other parts). The client compares the dimension identifier of `respawn` with the identifier
+of its world. It does not compare the dimension type (CWT-RST-002 of `client-weather-time.md`). When
+the identifiers are different, the client drops its world and makes a new one (DIM-CHG-004).
+When they are equal, the client keeps its world and replaces only its local player:
 
 | State of the client | At a `respawn` with the same dimension identifier |
 |---------------------|---------------------------------------------------|
@@ -1033,12 +1033,13 @@ These rules follow for the entities and the chunks that stay:
   `forget_level_chunk` (PLD-NET-008). The client must not use a chunk outside the square of
   MENU-DIST-001 of `client-menu.md`. It can drop such a chunk.
 
-Experiment PLD-E10 shows that the client keeps an entity by its id. The recording does not show the
-other rows.
+Experiment PLD-E10 shows that an entity stays with its network id. The recording does not show the
+state of that entity or the other rows.
 
 **PLD-NET-004** (`source_suggested`, semantic and client agreement, confidence: medium). After a
-respawn, the client must hold the same entities and chunks as the view of the respawned player.
-Each of them must have its current state. The server gets this result as follows:
+respawn, the client must hold each entity and each chunk of the view of the respawned player. Each of
+them must have its current state. The client must not hold an entity outside that view. It can hold
+a chunk outside that view (PLD-NET-007). The server gets this result as follows:
 
 | Case | Same dimension | Other dimension |
 |------|----------------|-----------------|
@@ -1068,9 +1069,10 @@ These order conditions are required:
 
 PLD-DEV-012 states what a player sees of the omission.
 
-**PLD-NET-008** (`source_suggested_black_box_confirmed`, except for steps 3 and 4, which are
-`source_suggested`; unspecified, confidence: high). The reference sends the packets of PLD-NET-004
-in this order at a respawn after a death:
+**PLD-NET-008** (`source_suggested_black_box_confirmed` for the parts that the list of PLD-E10 below
+states, `source_suggested` for the other parts; unspecified, confidence: high for the parts of that
+list, medium for the other parts). The reference sends the packets of PLD-NET-004 in this order at a
+respawn after a death:
 
 1. `remove_entities` for each entity that the client of the dead player holds. The reference sends
    these packets when it removes the dead player from the world. That is the tick of PLD-DTH-002, or
@@ -1088,8 +1090,18 @@ position is far away in the same dimension. A dimension change of a live player 
 `remove_entities` comes after `respawn` (DIM-CHG-003).
 
 The order and the count of these packets have the kind unspecified. Only the conditions of
-PLD-NET-004 are required. PLD-E10 shows steps 1, 2, 5 and 6 in the same dimension. It does not show
-step 1 for a death in another dimension, or for a respawn request after the tick of PLD-DTH-002.
+PLD-NET-004 are required. PLD-E10 shows only these parts:
+
+- For a respawn in the same dimension before the tick of PLD-DTH-002, `remove_entities` for an
+  entity in the view comes before `respawn`.
+- At each respawn, `player_position` and the chunk packets come after `respawn`. The count of the
+  chunk packets is the count at the join.
+- At each respawn, `add_entity` comes after `respawn`, between two chunk packets.
+- No `forget_level_chunk` comes at a respawn, also when the respawn position is far away.
+- At the dimension change of a live player, `remove_entities` comes after `respawn`.
+
+The recording does not show the positions of the chunks, the other packets of a spawn bundle, or
+`set_chunk_cache_center`.
 
 ## 8. What other players see at a respawn
 
@@ -1412,4 +1424,4 @@ maximum height of the overworld is 319.
 | PLD-E7 | In the End, run `worldborder set 50`, with its centre at `0 0`. Run `setworldspawn 100 70 100` in the End, and join a player. Then run `setworldspawn 30 70 30` in the End, and join another player. | The first player joins at `(100.5, 1.0, 100.5)`. The column is void, and the minimum height of the End is 0. The second player joins at `(31.5, 63.0, 29.5)`, a column of the square of radius 1 around `30 30`. | PLD-RSP-005, PLD-RSP-006; `persistence.md` SAVE-DEV-006 |
 | PLD-E8 | In survival, join a player. Run `kill <name>`. Run `kick <name>` before a respawn. Join the same player name again. Run `data get entity <name> Health`. | `Health` is `0.0f` before the kick and after the second join. The log has one death message, at the kill, and none at the second join. | PLD-SCR-005 |
 | PLD-E9 | Join a player in survival and leave. In its player file, set `walkSpeed` to 0.2 and `flySpeed` to 0.08. Join again. Move the player to the Nether and back. Run `kill <name>` and respawn. Leave, and join again. After each step, read `abilities`, the base value of `movement_speed` and the packets. After each leave, read the player file. Set the two keys again, and repeat with a death in the Nether, with a blocked respawn point, and with the exit portal of the End. Then run `attribute <name> minecraft:movement_speed base set 0.3`, leave and join. | The values are those of PLD-RST-006. `player_abilities` has 0.08 and 0.2 at the join and at each change of dimension. At each respawn it has 0.05 and 0.1, and it comes before `respawn`. With the blocked respawn point, it also comes before event 0. The first `update_attributes` after each respawn has the base value 0.2. After the base value 0.3, the next join gives 0.1. | PLD-RST-006, PLD-NET-001, PLD-NET-006 |
-| PLD-E10 | Put one pig near the world spawn. Join a vanilla client through a proxy that records the packets. Look at the pig and pick it. Run `kill @s`, respawn at once, and pick the pig again. Repeat, and let the proxy withhold `remove_entities` and `add_entity` from the client. Then run `tp @s 1000.5 -60 0.5`, run `kill @s` and respawn. Move the player to the Nether, run `kill @s` and respawn. | At the first respawn, `remove_entities` for the pig comes before `respawn`. All chunks of the view and `add_entity` come after it. With the withheld packets, the client still sends `pick_item_from_entity` with the id of the pig after the respawn. At the respawn from the far position, no `forget_level_chunk` comes, and all chunks of the view come. At the move to the Nether, `remove_entities` comes after `respawn`. | PLD-NET-007, PLD-NET-008 |
+| PLD-E10 | Put one pig near the world spawn. Join a vanilla client through a proxy that records the packets. Look at the pig and pick it. Run `kill @s`, respawn at once, and pick the pig again. Repeat, and let the proxy withhold `remove_entities` and `add_entity` from the client. Then run `tp @s 1000.5 -60 0.5`, run `kill @s` and respawn. Move the player to the Nether, run `kill @s` and respawn. | At the first respawn, `remove_entities` for the pig comes before `respawn`. The chunk packets and `add_entity` come after it. With the withheld packets, the client still sends `pick_item_from_entity` with the id of the pig after the respawn. At the respawn from the far position, no `forget_level_chunk` comes. At each respawn, the count of the chunk packets is the count at the join, and `add_entity` comes between two of them. At the move to the Nether, `remove_entities` comes after `respawn`. | PLD-NET-007, PLD-NET-008 |
