@@ -172,7 +172,8 @@ pub(crate) fn stored(
                 y = entity.saved().get_int("y"),
                 z = entity.saved().get_int("z"),
                 %error,
-                "a block entity did not decode and is kept as it was saved"
+                "a block entity did not decode fully: {}",
+                entity.fault_outcome()
             );
         }
         column.block_entities.push(entity);

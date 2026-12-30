@@ -105,6 +105,13 @@ impl SavedBlockEntity {
         matches!(self, Self::Kept(_))
     }
 
+    pub fn fault_outcome(&self) -> &'static str {
+        match self {
+            Self::Modelled(_) => "one value of it did not read and was skipped",
+            Self::Kept(_) => "it is kept as it was saved",
+        }
+    }
+
     pub fn saved(&self) -> &NbtCompound {
         match self {
             Self::Modelled(entry) => &entry.saved,

@@ -163,7 +163,8 @@ fn template_entity(
             template = %id,
             ?pos,
             %reason,
-            "a block entity of a template is kept as it was saved"
+            "a block entity of a template did not load fully: {}",
+            entity.fault_outcome()
         );
     }
     entity
