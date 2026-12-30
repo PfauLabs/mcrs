@@ -19,7 +19,7 @@ use mcrs_minecraft_worldgen_column::{ColumnGenerator, PlanInputs};
 use mcrs_minecraft_worldgen_key::biome_keys::THE_VOID;
 
 use crate::column_driver::{ColumnDriver, ColumnTables, collect_columns, request_columns};
-use crate::generation_plugin::GenerationSet;
+use crate::generation_plugin::{GenerationPlugin, GenerationSet};
 
 pub trait GeneratorAppExt {
     fn add_generator<G: ColumnGenerator>(&mut self) -> &mut Self;
@@ -52,6 +52,9 @@ impl GeneratorAppExt for App {
     }
 
     fn add_generator_type(&mut self, row: GeneratorType) -> &mut Self {
+        if !self.is_plugin_added::<GenerationPlugin>() {
+            self.add_plugins(GenerationPlugin);
+        }
         self.world_mut()
             .get_resource_or_init::<GeneratorTypes>()
             .add(row);

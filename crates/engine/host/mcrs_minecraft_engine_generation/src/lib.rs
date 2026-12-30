@@ -8,5 +8,5 @@ mod generator_app_ext;
 
 pub use column_answers::ColumnAnswers;
 pub use column_requests::ColumnRequests;
-pub use generation_plugin::{GenerationPlugin, GenerationSet};
+pub use generation_plugin::GenerationSet;
 pub use generator_app_ext::GeneratorAppExt;

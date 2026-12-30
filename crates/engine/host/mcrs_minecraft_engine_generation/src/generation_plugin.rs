@@ -9,8 +9,7 @@ use tracing::error;
 use crate::column_answers::ColumnAnswers;
 use crate::column_requests::ColumnRequests;
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct GenerationPlugin;
+pub(crate) struct GenerationPlugin;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GenerationSet {

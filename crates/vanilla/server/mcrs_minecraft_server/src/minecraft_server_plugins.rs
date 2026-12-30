@@ -13,7 +13,6 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_block::BlockBreakPlugin;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, refuse_start};
-use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
@@ -139,7 +138,6 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaSwingPlugin);
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaPlayerAttackPlugin);
-        let group = group.add(GenerationPlugin);
         #[cfg(feature = "worldgen")]
         let group = group
             .add(self.world_gen)
