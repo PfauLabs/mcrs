@@ -61,6 +61,7 @@ impl Plugin for OnlineLoginPlugin {
             return;
         }
         let Some(settings) = app.world().get_resource::<LoginSettings>() else {
+            tracing::error!("the online login is off: LoginSettings is missing");
             return;
         };
         let max_session_calls = settings.max_session_calls;
