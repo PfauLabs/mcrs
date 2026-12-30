@@ -1235,7 +1235,7 @@ fn assert_a_player_that_joins_dead_is_hidden(server: &mut PlayServer, watcher: P
     dat.root.put("Health", NbtTag::Float(0.0));
     dat.root.put("DeathTime", NbtTag::Short(40));
     let registry = server.app.world().resource::<PersistedRegistry>();
-    let file = PersistedSnapshot::from_dat(&dat, registry, Path::new("player.dat")).unwrap();
+    let file = PersistedSnapshot::from_dat(dat, registry, Path::new("player.dat")).unwrap();
     let arrival = Arrival {
         uuid: Uuid::from_u128(4),
         name: "dead",

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use bevy_app::App;
 use bevy_ecs::change_detection::Tick;
@@ -82,15 +83,23 @@ fn spawn_accepted_connection(app: &mut App) -> (Entity, Entity) {
     (connection_entity, host_anchor)
 }
 
-fn enter_prepared_world(app: &mut App, connection: Entity, host_anchor: Entity) {
+fn prepare_join(app: &mut App, connection: Entity, host_anchor: Entity) -> Entity {
     crate::host_app::start_preparation(app, connection);
-    app.update();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        app.update();
+        let placement = app.world().get::<SessionPlacement>(host_anchor);
+        if let Some(dim) = placement.and_then(|placement| placement.place().dim()) {
+            return dim;
+        }
+        assert!(Instant::now() < deadline, "no dimension prepares the join");
+        std::thread::yield_now();
+    }
+}
+
+fn enter_prepared_world(app: &mut App, connection: Entity, host_anchor: Entity) {
+    let dim = prepare_join(app, connection, host_anchor);
     let session = crate::host_app::session_of(app, host_anchor).expect("session present");
-    let dim = app
-        .world()
-        .get::<SessionPlacement>(host_anchor)
-        .and_then(|placement| placement.place().dim())
-        .expect("a dimension prepares the join");
     app.world_mut().write_message(JoinPrepared {
         dim,
         session,
@@ -310,7 +319,7 @@ fn a_file_without_a_dimension_keeps_its_position_when_the_spawn_dimension_is_clo
         &mut app,
         mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
     );
-    let (connection, _) = spawn_accepted_connection(&mut app);
+    let (connection, host_anchor) = spawn_accepted_connection(&mut app);
     let uuid = app
         .world()
         .get::<GameProfile>(connection)
@@ -328,8 +337,7 @@ fn a_file_without_a_dimension_keeps_its_position_when_the_spawn_dimension_is_clo
     })
     .unwrap();
 
-    crate::host_app::start_preparation(&mut app, connection);
-    app.update();
+    prepare_join(&mut app, connection, host_anchor);
 
     assert_eq!(
         app.world().resource::<Poses>().0,

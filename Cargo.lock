@@ -7472,6 +7472,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_math",
  "bevy_state",
+ "bevy_tasks",
  "bytes",
  "flume",
  "mcrs_engine_link",

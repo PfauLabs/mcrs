@@ -48,20 +48,20 @@ impl PersistedSnapshot {
     }
 
     pub fn from_dat(
-        dat: &PlayerDat,
+        dat: PlayerDat,
         registry: &PersistedRegistry,
         path: &Path,
     ) -> Result<Self, PersistedError> {
         let mut snapshot = Self::default();
-        for (key, tag) in &dat.root.child_tags {
+        for (key, tag) in dat.root.child_tags {
             let claimed =
                 registry
-                    .file_key(key)
+                    .file_key(&key)
                     .ok_or_else(|| PersistedError::UnclaimedFileKey {
                         path: path.display().to_string(),
-                        key: key.clone(),
+                        key,
                     })?;
-            snapshot.insert(claimed, tag.clone());
+            snapshot.insert(claimed, tag);
         }
         Ok(snapshot)
     }
