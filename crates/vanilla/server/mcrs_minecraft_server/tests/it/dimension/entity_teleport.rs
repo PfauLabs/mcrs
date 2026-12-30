@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Command, Commands, Query, ResMut};
@@ -6,10 +7,9 @@ use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END};
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_state::{
-    Arrival, EntityTeleportChange, EntityTeleportRequest, EntityTeleported, Place, PlayerRequest,
-    TeleportRefusal,
+    Arrival, EnterLevel, EntityTeleportChange, EntityTeleportRequest, EntityTeleported, Place,
+    PlayerRequest, TeleportRefusal,
 };
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -200,7 +200,7 @@ enum Queued {
 }
 
 #[test]
-fn a_teleport_replaces_the_placement_that_waits_and_keeps_its_level_load() {
+fn a_teleport_takes_over_the_placement_that_waits_and_keeps_its_level_load() {
     let to = Transform {
         translation: DVec3::new(20.5, 90.0, -3.5),
         rotation: Rotation::new(90.0, 10.0),
@@ -210,16 +210,11 @@ fn a_teleport_replaces_the_placement_that_waits_and_keeps_its_level_load() {
         (Queued::Placement, vec![LevelStep::Position]),
         (
             Queued::FirstPlacement,
-            vec![
-                LevelStep::Position,
-                LevelStep::Position,
-                LevelStep::ChunkLoadStart,
-            ],
+            vec![LevelStep::Position, LevelStep::ChunkLoadStart],
         ),
         (
             Queued::LevelEntry,
             vec![
-                LevelStep::Position,
                 LevelStep::Respawn { data_to_keep: 0 },
                 LevelStep::Position,
                 LevelStep::ChunkLoadStart,
@@ -229,7 +224,12 @@ fn a_teleport_replaces_the_placement_that_waits_and_keeps_its_level_load() {
     for (queued, expected) in cases {
         let (mut server, _, anchor) = start(Observer::Watches);
         let player = server.player(anchor);
+        let overworld = server.dim;
         let world = server.world();
+        let from = Place {
+            dimension: OVERWORLD.to_buf(),
+            transform: *world.get::<Transform>(player).unwrap(),
+        };
         match queued {
             Queued::Placement => {
                 world.write_message(PlayerRequest::place(player, Arrival::absolute(waiting)));
@@ -276,5 +276,32 @@ fn a_teleport_replaces_the_placement_that_waits_and_keeps_its_level_load() {
             Some((last.teleport_id.0, to.translation)),
             "{queued:?}"
         );
+        let told = Shown {
+            from,
+            transform: to,
+            on_ground: OnGround(true),
+        };
+        assert_eq!(shown_in(&mut server, overworld), [told], "{queued:?}");
     }
+}
+
+#[test]
+fn a_placement_that_an_observer_of_a_teleport_writes_wins_over_the_teleport() {
+    let (mut server, _, anchor) = start(Observer::Watches);
+    let player = server.player(anchor);
+    let world = server.world();
+    world.add_observer(
+        |teleported: On<EntityTeleported>, mut placements: MessageWriter<PlayerRequest>| {
+            placements.write(PlayerRequest::place(
+                teleported.entity,
+                Arrival::absolute(detour()),
+            ));
+        },
+    );
+    let to = Transform::from_translation(DVec3::new(20.5, 90.0, -3.5));
+    EntityTeleportRequest::to(player, to).apply(world).unwrap();
+
+    server.ticks(anchor, 2);
+
+    assert_eq!(server.world().get(player), Some(&detour()));
 }

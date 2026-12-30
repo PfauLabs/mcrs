@@ -171,6 +171,8 @@ What each crate is:
   The message for a move to another dimension is superseded: a travel uses
   `EntityTeleportRequest`. The message `RespawnDepartureRequest` serves only the departure of a
   respawn. It lives in `engine_player_flow`, the crate that drains it, and it has no cause.
+  The message `EnterLevel` lives in `engine_player_state`, because a teleport takes over an entry
+  that waits.
 - **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
 - **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
   components, the list of dimensions, the seed, the game rules, the entity ids and births, and
@@ -890,7 +892,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 
 | Crate | Items | Upper crate |
 |---|---|---|
-| `engine_player_state` | `ListedGameMode` and `GameModePlugin` of `game_mode.rs`; `AcceptOutcome`, `landing`, `position_packet` and `teleport_to` of `teleport.rs`; `SavedTransform` with its two fields; `Ints` and `player_state_keys` of `player_state.rs`; the new items `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet` | `engine_player` in step 8; the swing, the flow and the remainder after step 10 |
+| `engine_player_state` | `ListedGameMode` and `GameModePlugin` of `game_mode.rs`; `AcceptOutcome`, `landing` and `teleport_to` of `teleport.rs`; `SavedTransform` with its two fields; `Ints` and `player_state_keys` of `player_state.rs`; the new items `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet` | `engine_player` in step 8; the swing, the flow and the remainder after step 10 |
 | `engine_player_swing` | `PendingPlayerSwings` with its methods `is_empty` and `drain` | `engine_player` |
 | `engine_player_flow` | `CrossedAt` and its field; `AnnounceJoin`; `queue_player_save` of `persistence.rs`; `SwingOrder` with `SwingOrder::new`, because a user orders a swing through the public message `PlayerOrder::Swing`; the new items `PlayerFlowPlugin` and the moved `InboundPlayerDespawnSet` | `engine_player` |
 | `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ColumnSnapshots` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |

@@ -25,6 +25,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
+use crate::player_request::{EnterLevel, PlayerRequest, Waiting, take_waiting};
 use crate::saved_transform;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
 
@@ -202,23 +203,9 @@ impl Command for EntityTeleportRequest {
                     arrival
                 }
                 .leaving(from.clone());
-                if !stays {
-                    depart(world, entity, &destination.dimension, arrival)?;
+                if move_player(world, entity, session, &destination, arrival)? == Placement::Waits {
                     return Ok(destination);
                 }
-                if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
-                    requests.cancel(entity);
-                }
-                let now = world.get_resource().copied().unwrap_or_default();
-                let mut player = world.entity_mut(entity);
-                let Ok((transform, sync, on_ground)) =
-                    player
-                        .get_components_mut::<(&mut Transform, &mut TeleportSync, &mut OnGround)>()
-                else {
-                    return Err(TeleportRefusal::NoMotion);
-                };
-                let packets = place_player(&arrival, session, now, transform, sync, on_ground);
-                world.write_message_batch(packets);
             }
         }
         world.trigger(EntityTeleported { entity, from });
@@ -250,26 +237,66 @@ fn mover(world: &World, entity: Entity) -> Result<(Mover, Transform), TeleportRe
         .ok_or(TeleportRefusal::NoMotion)
 }
 
-fn depart(
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Placement {
+    Done,
+    Waits,
+}
+
+fn move_player(
     world: &mut World,
     player: Entity,
-    to: &ResourceKeyBuf<Dimension>,
+    session: PlayerSession,
+    to: &Place,
     arrival: Arrival,
-) -> Result<(), TeleportRefusal> {
-    if !world
-        .get_resource::<RunningDimensions>()
-        .is_some_and(|running| running.iter().any(|open| open.key == *to))
+) -> Result<Placement, TeleportRefusal> {
+    let stays = own_dimension_key(world) == Some(&to.dimension);
+    if !stays
+        && !world
+            .get_resource::<RunningDimensions>()
+            .is_some_and(|running| running.iter().any(|open| open.key == to.dimension))
     {
         return Err(TeleportRefusal::NoDimension);
     }
-    world
-        .get_resource_or_init::<DepartureRequests>()
-        .set(DepartureRequest {
-            player,
-            to: to.clone(),
-            arrival,
-        });
-    Ok(())
+    let waiting = take_waiting(world, player);
+    let arrival = match &waiting {
+        Some(Waiting::LevelEntry(replaced) | Waiting::LevelLoad(replaced)) => {
+            arrival.taking_over(replaced)
+        }
+        None => arrival,
+    };
+    if !stays {
+        world
+            .get_resource_or_init::<DepartureRequests>()
+            .order(DepartureRequest {
+                player,
+                to: to.dimension.clone(),
+                arrival,
+            });
+        return Ok(Placement::Waits);
+    }
+    match waiting {
+        Some(Waiting::LevelEntry(_)) => {
+            world.write_message(EnterLevel { player, arrival });
+            Ok(Placement::Waits)
+        }
+        Some(Waiting::LevelLoad(_)) => {
+            world.write_message(PlayerRequest::place(player, arrival));
+            Ok(Placement::Waits)
+        }
+        None => {
+            let now = world.get_resource().copied().unwrap_or_default();
+            let mut placed = world.entity_mut(player);
+            let Ok((transform, sync, on_ground)) =
+                placed.get_components_mut::<(&mut Transform, &mut TeleportSync, &mut OnGround)>()
+            else {
+                return Err(TeleportRefusal::NoMotion);
+            };
+            let packets = place_player(&arrival, session, now, transform, sync, on_ground);
+            world.write_message_batch(packets);
+            Ok(Placement::Done)
+        }
+    }
 }
 
 fn place_mob(
@@ -371,6 +398,7 @@ impl Arrival {
     #[must_use]
     pub fn respawned(transform: Transform) -> Self {
         Self {
+            level_load: LevelLoad::Starts,
             kept: KeptPlayerData::new(),
             ..Self::absolute(transform)
         }
@@ -387,11 +415,6 @@ impl Arrival {
             level_load: LevelLoad::Starts,
             ..self
         }
-    }
-
-    #[must_use]
-    pub fn moved_to(self, to: Transform) -> Self {
-        self.redirected(to, DimensionChange::Changes)
     }
 
     #[must_use]
@@ -413,8 +436,14 @@ impl Arrival {
     }
 
     #[must_use]
-    pub(crate) fn is_awaited(&self) -> bool {
-        self.level_load == LevelLoad::Starts || self.from.is_some()
+    fn taking_over(self, replaced: &Self) -> Self {
+        Self {
+            from: replaced.from.clone().or(self.from),
+            look_at: self.look_at,
+            level_load: LevelLoad::Starts,
+            kept: replaced.kept,
+            ..Self::absolute(self.transform)
+        }
     }
 
     #[must_use]
@@ -464,13 +493,14 @@ impl DepartureRequests {
         self.0.iter().map(|request| request.player)
     }
 
-    fn set(&mut self, request: DepartureRequest) {
+    pub fn order(&mut self, request: DepartureRequest) {
         self.cancel(request.player);
         self.0.push(request);
     }
 
-    fn cancel(&mut self, player: Entity) {
-        self.0.retain(|request| request.player != player);
+    pub fn cancel(&mut self, player: Entity) -> Option<DepartureRequest> {
+        let waiting = self.0.iter().position(|request| request.player == player)?;
+        Some(self.0.remove(waiting))
     }
 
     pub fn take(&mut self) -> Vec<DepartureRequest> {
@@ -607,7 +637,7 @@ pub fn landing(known: Transform, teleport: &Teleport) -> Transform {
 }
 
 #[must_use]
-pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlayerPosition {
+pub(crate) fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlayerPosition {
     ClientboundPlayerPosition {
         teleport_id: VarInt(teleport_id),
         position: teleport.position,

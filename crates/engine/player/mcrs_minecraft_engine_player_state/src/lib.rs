@@ -31,7 +31,7 @@ pub use movement::{FallDistancePlugin, LastMove, LastMovePlugin, MovementPlugin}
 pub use network_id::player_network_id;
 pub use own_attributes_set::OwnAttributesSet;
 pub use player_dimensions::{PlayerShape, PlayerShapeItem, player_dimensions, player_scale};
-pub use player_request::{PlayerMotionSet, PlayerRequest};
+pub use player_request::{EnterLevel, PlayerMotionSet, PlayerRequest};
 pub use player_sprinting::PlayerSprintingPlugin;
 pub use player_state::{
     CarriedFileState, FireTicks, Ints, PlayerFileState, PlayerFood, PortalCooldown, state_keys,
@@ -42,6 +42,5 @@ pub use shift_key::ShiftKeyPlugin;
 pub use teleport::{
     AcceptOutcome, Arrival, ClientLevel, DepartureRequest, DepartureRequests, EntityTeleportChange,
     EntityTeleportRequest, EntityTeleported, MAX_XZ, MAX_XZ_BLOCKS, MAX_Y, Place, TeleportBodyYaw,
-    TeleportRefusal, TeleportSync, TeleportVelocity, landing, position_packet, teleport_to,
-    within_world_bounds,
+    TeleportRefusal, TeleportSync, TeleportVelocity, landing, teleport_to, within_world_bounds,
 };

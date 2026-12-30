@@ -158,7 +158,8 @@ request that refused a player.
 - Each completed move triggers `EntityTeleported` one time. It carries the place that the entity
   left. A move that is refused, cancelled or lost has no such event.
 - For a mob and for a player that stays, `EntityTeleported` occurs inside the request. The
-  components have their new values, and the position packet is in the queue.
+  components have their new values, and the position packet is in the queue. When a level entry or a
+  level load waits for the player, the event occurs at the placement that completes it.
 - For a player that changes dimension, `EntityTeleported` occurs only in the new dimension. It
   occurs after the placement and the position packet. The old place crosses in the arrival.
 - A join, a respawn, a repeat of a position packet and a movement correction trigger neither event.
@@ -166,10 +167,13 @@ request that refused a player.
 - The request sets the on-ground flag of a player (CMD-TP-024). For a player that changes
   dimension, the new dimension sets it.
 - One function places a player, for the request and for `apply_player_requests`.
-- The last order for the place of a player wins. A completed teleport discards a plain placement
-  that waits for that player. A placement that starts a level load or completes a change of
-  dimension stays, and it gets the place of the teleport. A level entry that waits gets it too. Thus
-  the client gets its level load one time, after the last position packet.
+- The last order for the place of a player wins. The request itself replaces what waits, before it
+  triggers `EntityTeleported`. Thus a placement that an observer of the event writes stays.
+- A teleport discards a plain placement that waits for the player. It takes over a level entry, or a
+  placement that starts a level load. The teleport gives the place. The replaced order gives
+  the kept data and the place that the player left. The player then moves one time, at that entry,
+  with one position packet and one `EntityTeleported`.
+- `engine_player_state` owns the queues of the placements, the level entries and the departures.
 - The fields of `Arrival` are private. Its constructors take the resolved transform and the
   relative step, so that the packet and the server agree.
 - A later portal uses this request. This supersedes `ChangeDimensionRequest` and its cause.

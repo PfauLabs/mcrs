@@ -2,11 +2,10 @@ use alloc::vec::Vec;
 use bevy_ecs::change_detection::{DetectChanges, Ref, Tick};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter, Messages};
-use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
-use bevy_ecs::world::Mut;
+use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -15,7 +14,9 @@ use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_motion_state::{OnGround, Transform};
 
 use crate::level_info::{LevelState, level_info_packets};
-use crate::teleport::{Arrival, EntityTeleported, LevelLoad, TeleportSync, place_player};
+use crate::teleport::{
+    Arrival, DepartureRequests, EntityTeleported, LevelLoad, TeleportSync, place_player,
+};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlayerMotionSet {
@@ -49,6 +50,12 @@ impl PlayerRequest {
     }
 }
 
+#[derive(Message, Clone, Debug)]
+pub struct EnterLevel {
+    pub player: Entity,
+    pub arrival: Arrival,
+}
+
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LevelLoadStarts(PlayerSession);
 
@@ -58,28 +65,45 @@ pub(crate) enum PlayerWrite {
     StopSprint { read_at: Tick },
 }
 
-pub(crate) fn redirect_placements(
-    teleported: On<EntityTeleported>,
-    placed: Query<&Transform>,
-    mut requests: ResMut<Messages<PlayerRequest>>,
-) {
-    let player = teleported.entity;
-    let Ok(&transform) = placed.get(player) else {
-        return;
+pub(crate) enum Waiting {
+    LevelEntry(Arrival),
+    LevelLoad(Arrival),
+}
+
+pub(crate) fn take_waiting(world: &mut World, player: Entity) -> Option<Waiting> {
+    let departure = world
+        .get_resource_mut::<DepartureRequests>()
+        .and_then(|mut departures| departures.cancel(player))
+        .map(|departure| departure.arrival)
+        .filter(|arrival| arrival.level_load == LevelLoad::Starts);
+    let entry = take_of(world, |entry: &EnterLevel| entry.player == player)
+        .pop()
+        .map(|entry| entry.arrival);
+    let placement = take_of(world, |request: &PlayerRequest| {
+        request.player == player && matches!(request.write, PlayerWrite::Place(_))
+    })
+    .into_iter()
+    .rev()
+    .find_map(|request| match request.write {
+        PlayerWrite::Place(arrival) if arrival.level_load == LevelLoad::Starts => Some(arrival),
+        _ => None,
+    });
+    entry
+        .or(departure)
+        .map(Waiting::LevelEntry)
+        .or(placement.map(Waiting::LevelLoad))
+}
+
+fn take_of<M: Message>(world: &mut World, taken: impl Fn(&M) -> bool) -> Vec<M> {
+    let Some(mut messages) = world.get_resource_mut::<Messages<M>>() else {
+        return Vec::new();
     };
-    if requests.is_empty() {
-        return;
+    if messages.is_empty() {
+        return Vec::new();
     }
-    let redirected: Vec<PlayerRequest> = requests
-        .drain()
-        .filter_map(|request| match request.write {
-            PlayerWrite::Place(arrival) if request.player == player => arrival
-                .is_awaited()
-                .then(|| PlayerRequest::place(player, arrival.moved_to(transform))),
-            _ => Some(request),
-        })
-        .collect();
-    requests.write_batch(redirected);
+    let (taken, left): (Vec<M>, Vec<M>) = messages.drain().partition(taken);
+    messages.write_batch(left);
+    taken
 }
 
 type Targets<'w, 's> = Query<

@@ -110,7 +110,8 @@ cancel the teleport or change its destination. A player of another world gets th
 run, so the later effects and lines of the tick see the requested place.
 
 `EntityTeleported` follows each accepted move. A teleport in this dimension triggers it after the
-writes and the position packet. A teleport to another dimension triggers it in the new world, after
+writes and the position packet. If the player still waits for its level entry, that entry makes the
+move and triggers the event. A teleport to another dimension triggers it in the new world, after
 the placement of the player. A departure that finds no dimension has no such event.
 
 `Worlds::edit_clock` changes the copy of the clocks in this world at once, so the rest of the

@@ -15,7 +15,7 @@ mod revived_file_state;
 pub use consume_inbound_player_spawn::InboundPlayerSpawnSet;
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
 pub use dimension_change::DimensionChangeError;
-pub use enter_level_packets::{EnterLevel, EnterLevelSet};
+pub use enter_level_packets::EnterLevelSet;
 pub use persistence::{
     Leaver, PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,
     apply_join_snapshot, despawn_leavers, load_player, save_player, write_player,

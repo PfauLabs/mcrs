@@ -11,12 +11,11 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use crate::client_view_distance::view_distance;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::DimensionChangeError;
-use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
 use mcrs_minecraft_engine_player_state::{
-    Arrival, DepartureRequest, DepartureRequests, TeleportSync,
+    Arrival, DepartureRequest, DepartureRequests, EnterLevel, TeleportSync,
 };
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
