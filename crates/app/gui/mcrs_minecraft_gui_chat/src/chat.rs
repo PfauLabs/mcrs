@@ -2,7 +2,7 @@ use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_chat_client::{
-    ARGUMENT_COLOURS, ChatScreen, Highlight, Overlay, Tag, Tooltip as SuggestionTooltip,
+    ARGUMENT_COLOURS, ChatScreen, Highlight, Tag, Tooltip as SuggestionTooltip,
 };
 use mcrs_minecraft_edit_box::EditBoxFrame;
 
@@ -10,7 +10,7 @@ use crate::chat_suggestions;
 use crate::chat_view::{
     BOTTOM, CHAT_WIDTH, ChatFocus, GRAY, LINE, RED, input_bounds, per_page, text_origin, text_under,
 };
-use mcrs_minecraft_client_chat::ChatOptions;
+use mcrs_minecraft_client_chat::{ChatOptions, Overlay};
 use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
 use mcrs_minecraft_client_world::GuiTick;
@@ -32,8 +32,6 @@ use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
-use mcrs_minecraft_item::Text;
-use mcrs_minecraft_registries::Named;
 
 const INPUT_FILL: u32 = 0x8000_0000;
 const INPUT_TEXT: u32 = 0xFFE0_E0E0;
@@ -280,7 +278,7 @@ fn input_box(
 pub(crate) fn draw(
     (options, overlay, lines): (
         Res<ChatOptions>,
-        Res<Overlay<Text<Named>>>,
+        Res<Overlay>,
         Res<crate::chat_input::ChatLines>,
     ),
     tick: Res<GuiTick>,
@@ -334,7 +332,7 @@ pub(crate) fn draw(
         &mut out,
         font,
     );
-    if let Some((text, alpha)) = overlay.shown(tick.0, 0.0).filter(|_| !hud_hidden) {
+    if let Some((text, alpha)) = overlay.shown(tick.0).filter(|_| !hud_hidden) {
         let spans = text_spans(text, &language, u32::from(alpha) << 24 | 0x00FF_FFFF);
         let (center, top) = (size.width / 2, size.height - 72);
         if options.text_background == TextBackground::Everywhere {
@@ -392,7 +390,7 @@ pub(crate) fn draw(
 
 fn chat_fading(
     tick: Res<GuiTick>,
-    overlay: Res<Overlay<Text<Named>>>,
+    overlay: Res<Overlay>,
     lines: Res<crate::chat_input::ChatLines>,
     mut drawn: Local<u64>,
 ) -> bool {
@@ -426,7 +424,7 @@ impl Plugin for ChatDrawPlugin {
                 layer_stale::<ChatLayer>()
                     .or_else(redraws_on::<(HidesHud, ChatScreen)>)
                     .or_else(resource_changed::<ChatOptions>)
-                    .or_else(resource_changed::<Overlay<Text<Named>>>)
+                    .or_else(resource_changed::<Overlay>)
                     .or_else(resource_changed::<crate::chat_input::ChatLines>)
                     .or_else(resource_changed::<GuiPointer>)
                     .or_else(resource_changed::<GuiConfig>)
@@ -446,6 +444,8 @@ mod tests {
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
+    use mcrs_minecraft_item::Text;
+    use mcrs_minecraft_registries::Named;
 
     #[test]
     fn a_closed_chat_redraws_only_on_the_ticks_where_a_line_fades() {
@@ -457,7 +457,7 @@ mod tests {
             .lines
             .sync(&log, None, |_, _, rows| rows.push(Vec::new()));
         let mut world = World::new();
-        world.insert_resource(Overlay::<Text<Named>>::default());
+        world.insert_resource(Overlay::default());
         world.insert_resource(lines);
         let mut fading = |age: u64| {
             world.insert_resource(GuiTick(age));
@@ -476,7 +476,7 @@ mod tests {
             .lines
             .sync(&log, None, |_, _, rows| rows.push(Vec::new()));
         let mut world = World::new();
-        world.insert_resource(Overlay::<Text<Named>>::default());
+        world.insert_resource(Overlay::default());
         world.insert_resource(lines);
         let condition = world.register_system(chat_fading);
         let mut fading = |tick: u64| {
@@ -538,7 +538,7 @@ mod tests {
             let mut app = App::new();
             app.add_plugins(ChatDrawPlugin)
                 .init_resource::<ChatOptions>()
-                .init_resource::<Overlay<Text<Named>>>()
+                .init_resource::<Overlay>()
                 .insert_resource(lines)
                 .insert_resource(GuiTick(20))
                 .insert_resource(corpus_language().clone())

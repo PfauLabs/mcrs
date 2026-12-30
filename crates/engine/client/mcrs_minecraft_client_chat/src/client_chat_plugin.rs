@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use bevy::prelude::*;
-use mcrs_minecraft_chat_client::{ChatLog, ChatScreen, History, Overlay};
+use mcrs_minecraft_chat_client::{ChatLog, ChatScreen, History};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
@@ -13,6 +13,7 @@ use crate::chat::{
 };
 use crate::chat_history::{self, CommandHistoryFile};
 use crate::chat_packets;
+use crate::overlay::Overlay;
 use crate::title_packets::{self, TitleTextChanged, Titles};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 
@@ -35,7 +36,7 @@ impl Plugin for ClientChatPlugin {
         }
         app.insert_resource(input)
             .init_resource::<ChatLog<Text<Named>>>()
-            .init_resource::<Overlay<Text<Named>>>()
+            .init_resource::<Overlay>()
             .init_resource::<ChatOptions>()
             .init_resource::<PlayerChatIndex>()
             .init_resource::<CommandTree>()

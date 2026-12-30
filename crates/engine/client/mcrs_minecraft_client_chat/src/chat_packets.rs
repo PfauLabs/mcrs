@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_chat_client::{ChatScreen, Overlay, Tag};
+use mcrs_minecraft_chat_client::{ChatScreen, Tag};
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_command::Source;
@@ -22,6 +22,7 @@ use crate::chat::{
     ChatInput, ChatMessage, ChatOptions, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer,
     OnlinePlayers, PlayerChatIndex,
 };
+use crate::overlay::Overlay;
 
 const STATIC_REGISTRIES: [ResourceLocation<'static>; 5] = [
     mcrs_minecraft_worldgen_key::registry_keys::BIOME.location(),
@@ -87,7 +88,7 @@ pub(crate) fn on_suggestions(
 
 pub(crate) fn on_system_chat(
     event: On<Received<ClientboundSystemChatPacket<'static>>>,
-    mut overlay: ResMut<Overlay<Text<Named>>>,
+    mut overlay: ResMut<Overlay>,
     tick: Res<GuiTick>,
     mut messages: MessageWriter<ChatMessage>,
 ) {
@@ -110,7 +111,7 @@ pub(crate) fn on_system_chat(
 
 pub(crate) fn on_action_bar(
     event: On<Received<ClientboundSetActionBarText<'static>>>,
-    mut overlay: ResMut<Overlay<Text<Named>>>,
+    mut overlay: ResMut<Overlay>,
     tick: Res<GuiTick>,
 ) {
     if let Some(text) = event.packet().and_then(|packet| server_text(&packet.text)) {

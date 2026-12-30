@@ -1,4 +1,4 @@
-use mcrs_minecraft_chat_client::{ChatLines, ChatLog, Overlay, Tag, fade};
+use mcrs_minecraft_chat_client::{ChatLines, ChatLog, Tag, fade};
 
 fn one_line(message: &u32, _: Option<Tag>, rows: &mut Vec<u32>) {
     rows.push(*message);
@@ -73,13 +73,4 @@ fn a_line_holds_for_nine_seconds_and_fades_over_the_tenth() {
     for (age, alpha) in [(0, 1.0), (180, 1.0), (190, 0.25), (200, 0.0), (400, 0.0)] {
         assert!((fade(age) - alpha).abs() < 1e-6, "{age}: {}", fade(age));
     }
-}
-
-#[test]
-fn the_overlay_shows_for_three_seconds_and_fades_in_the_last() {
-    let mut overlay = Overlay::default();
-    overlay.set("a", 5);
-    assert_eq!(overlay.shown(45, 0.0), Some((&"a", 255)));
-    assert_eq!(overlay.shown(55, 0.0), Some((&"a", 127)));
-    assert_eq!(overlay.shown(65, 0.0), None);
 }
