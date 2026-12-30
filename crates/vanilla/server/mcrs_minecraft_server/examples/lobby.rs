@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimensions::DimensionTemplate;
 use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
-use mcrs_minecraft_engine_server::{DimensionAssetsPlugin, WorldFolder, run_server_loop};
+use mcrs_minecraft_engine_server::{WorldFolder, run_server_loop};
 use mcrs_minecraft_server::{
     MinecraftServerPlugins, VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaDeathDropsPlugin,
     VanillaDeathMessagesPlugin, VanillaEntityPhysicsPlugin, VanillaEnvironmentDamagePlugin,
@@ -50,8 +50,6 @@ fn lobby(server: MinecraftServerPlugins) -> PluginGroupBuilder {
         // Players do not see the arms of the others swing.
         .disable::<VanillaSwingPlugin>()
         .disable::<PlayerSwingBroadcastPlugin>()
-        // No plugin of this server reads an asset in a dimension world.
-        .disable::<DimensionAssetsPlugin>()
 }
 
 fn main() -> anyhow::Result<AppExit> {

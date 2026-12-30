@@ -16,9 +16,7 @@ use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, refuse_start};
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
 use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
-use mcrs_minecraft_engine_server::{
-    DimensionAssetsPlugin, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin,
-};
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 #[cfg(feature = "commands")]
@@ -89,9 +87,7 @@ impl MinecraftServerPlugins {
 
 impl PluginGroup for MinecraftServerPlugins {
     fn build(self) -> PluginGroupBuilder {
-        let group = PluginGroupBuilder::start::<Self>()
-            .add(self.core)
-            .add(DimensionAssetsPlugin);
+        let group = PluginGroupBuilder::start::<Self>().add(self.core);
         #[cfg(feature = "commands")]
         let group = group
             .add(CommandPlugin::<VanillaCommands>::new())
