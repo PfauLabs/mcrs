@@ -638,6 +638,10 @@ const INVALID_VALUES: &[(&str, &str)] = &[
         r#"{custom_name:{text:"t",bold:1b}}"#,
     ),
     (
+        r#"{id:"minecraft:skull",custom_name:{translate:"x",with:[{text:"t",bold:1b,click_event:{action:"show_dialog",dialog:{type:"mcrs:secret"}}}],hover_event:{action:"show_text",value:{selector:"@p",separator:{text:"s",bold:1b,click_event:{action:"show_dialog",dialog:{type:"mcrs:secret"}}}}}}}"#,
+        r#"{custom_name:{translate:"x",with:[{text:"t",bold:1b}],hover_event:{action:"show_text",value:{selector:"@p",separator:{text:"s",bold:1b}}}}}"#,
+    ),
+    (
         r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"mcrs:x",count:1}]}"#,
         r"{Items:[]}",
     ),

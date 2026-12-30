@@ -19,7 +19,8 @@ use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::ResolveError;
 use mcrs_minecraft_text::{
-    DialogRef, HoverEvent, ItemHover, Style, Text as Component, TextMap, TextNode, TextTypes,
+    DialogRef, HoverEvent, ItemHover, Style, Text as Component, TextContent, TextMap, TextNode,
+    TextTypes, TranslateArg,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -326,39 +327,117 @@ impl TextMap<MarkedItem, ItemHover> for Unmarked {
     }
 }
 
-fn kept(text: &Component, hovers: KnownHovers, lost: &mut bool) -> Option<Component<MarkedItem>> {
-    let content = text.content.map(&hovers).ok()?;
+fn kept(text: &Component, hovers: KnownHovers, lost: &mut bool) -> Component<MarkedItem> {
+    let content = kept_content(&text.content, hovers, lost);
     let extra = text
         .extra
         .iter()
-        .filter_map(|child| {
-            let child = kept(child, hovers, lost);
-            *lost |= child.is_none();
-            child
-        })
+        .map(|child| kept(child, hovers, lost))
         .collect();
-    let mut style = Style {
-        click_event: None,
-        hover_event: None,
-        ..text.style.clone()
-    }
-    .map(&hovers)
-    .ok()?;
-    if let Some(event) = &text.style.click_event {
-        style.click_event = event.map(&hovers).ok();
-        *lost |= style.click_event.is_none();
-    }
-    if let Some(event) = &text.style.hover_event {
-        style.hover_event = event.map(&hovers).ok();
-        *lost |= style.hover_event.is_none();
-    }
+    let click_event = text.style.click_event.as_ref().and_then(|event| {
+        let known = event.map(&hovers).ok();
+        *lost |= known.is_none();
+        known
+    });
+    let hover_event = text
+        .style
+        .hover_event
+        .as_ref()
+        .and_then(|event| kept_hover(event, hovers, lost));
+    let style = Style {
+        click_event,
+        hover_event,
+        shadow_color: text.style.shadow_color,
+        insertion: text.style.insertion.clone(),
+        font: text.style.font.clone(),
+        ..text.style.formatting()
+    };
     let mut known = Component::default();
     *known = TextNode {
         content,
         extra,
         style,
     };
-    Some(known)
+    known
+}
+
+fn kept_content(
+    content: &TextContent,
+    hovers: KnownHovers,
+    lost: &mut bool,
+) -> TextContent<MarkedItem> {
+    let mut nested = |text: &Component| kept(text, hovers, lost);
+    match content {
+        TextContent::Text { text } => TextContent::Text { text: text.clone() },
+        TextContent::Translate {
+            translate,
+            fallback,
+            with,
+        } => TextContent::Translate {
+            translate: translate.clone(),
+            fallback: fallback.clone(),
+            with: with
+                .iter()
+                .map(|arg| match arg {
+                    TranslateArg::Bool(value) => TranslateArg::Bool(*value),
+                    TranslateArg::Number(tag) => TranslateArg::Number(tag.clone()),
+                    TranslateArg::Text(text) => TranslateArg::Text(nested(text)),
+                })
+                .collect(),
+        },
+        TextContent::Keybind { keybind } => TextContent::Keybind {
+            keybind: keybind.clone(),
+        },
+        TextContent::ScoreboardValue { score } => TextContent::ScoreboardValue {
+            score: score.clone(),
+        },
+        TextContent::EntityNames {
+            selector,
+            separator,
+        } => TextContent::EntityNames {
+            selector: selector.clone(),
+            separator: separator.as_ref().map(nested),
+        },
+        TextContent::Nbt {
+            nbt,
+            interpret,
+            plain,
+            separator,
+            source,
+        } => TextContent::Nbt {
+            nbt: nbt.clone(),
+            interpret: *interpret,
+            plain: *plain,
+            separator: separator.as_ref().map(nested),
+            source: source.clone(),
+        },
+        TextContent::Object { object, fallback } => TextContent::Object {
+            object: object.clone(),
+            fallback: fallback.as_ref().map(nested),
+        },
+    }
+}
+
+fn kept_hover(
+    event: &HoverEvent<ItemHover>,
+    hovers: KnownHovers,
+    lost: &mut bool,
+) -> Option<HoverEvent<MarkedItem>> {
+    Some(match event {
+        HoverEvent::ShowText { value } => HoverEvent::ShowText {
+            value: kept(value, hovers, lost),
+        },
+        HoverEvent::ShowItem(item) => {
+            let known = hovers.item(item).ok();
+            *lost |= known.is_none();
+            HoverEvent::ShowItem(Box::new(known?))
+        }
+        HoverEvent::ShowEntity { id, uuid, name } => HoverEvent::ShowEntity {
+            id: id.clone(),
+            uuid: *uuid,
+            name: name.as_ref().map(|name| kept(name, hovers, lost)),
+        },
+    })
 }
 
 fn text(tag: &NbtTag, lost: &mut bool, depth: u8) -> Option<NbtTag> {
@@ -369,7 +448,7 @@ fn text(tag: &NbtTag, lost: &mut bool, depth: u8) -> Option<NbtTag> {
         *lost = true;
         from_tag(readable(tag.clone())?).ok()
     })?;
-    let marked = kept(&component, KnownHovers { depth }, lost)?;
+    let marked = kept(&component, KnownHovers { depth }, lost);
     let Ok(()) = marked.try_for_each_style(&mut |style| {
         if let Some(HoverEvent::ShowItem(item)) = &style.hover_event {
             *lost |= item.lost;
