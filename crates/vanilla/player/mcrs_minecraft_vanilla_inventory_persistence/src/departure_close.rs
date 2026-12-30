@@ -55,37 +55,16 @@ pub(crate) struct DepartureClose<'w, 's> {
     stacks: Stacks<'w, 's>,
 }
 
-#[derive(SystemParam)]
-pub(crate) struct CarriedItems<'w, 's> {
-    players: Query<'w, 's, &'static PlayerHolders, With<Player>>,
-    holders: Query<'w, 's, &'static Slots>,
-}
-
-impl CarriedItems<'_, '_> {
-    fn is_held_by(&self, player: Entity) -> bool {
-        let Ok(holders) = self.players.get(player) else {
-            return false;
-        };
-        self.holders
-            .iter_many([holders.cursor, holders.craft_grid])
-            .flatten()
-            .any(|slots| slots.occupied().next().is_some())
-    }
-}
-
 pub(crate) fn close_at_leave(
     mut leaving: MessageReader<InboundPlayerDespawn>,
     index: Option<Res<DimPlayerIndex>>,
-    carried: CarriedItems,
     mut commands: Commands,
 ) {
     let Some(index) = index else {
         return;
     };
     for left in leaving.read() {
-        if let Some(&player) = index.0.get(&left.session)
-            && carried.is_held_by(player)
-        {
+        if let Some(&player) = index.0.get(&left.session) {
             commands.run_system_cached_with(close_leaving, player);
         }
     }
@@ -108,12 +87,12 @@ fn close_leaving(In(player): In<Entity>, mut close: DepartureClose) {
     close.close(player);
 }
 
-fn close_departing(In(player): In<Entity>, carried: CarriedItems, mut close: DepartureClose) {
+fn close_departing(In(player): In<Entity>, mut close: DepartureClose) {
     let departs = close
         .world
         .get_entity(player)
         .is_ok_and(|player| check_departure(player).is_ok());
-    if departs && carried.is_held_by(player) {
+    if departs {
         close.close(player);
     }
 }
