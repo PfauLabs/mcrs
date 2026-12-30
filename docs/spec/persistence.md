@@ -2133,8 +2133,9 @@ Provenance: `design`. RFD 80 gives the reasons. Kind: semantic. Confidence: high
 - **Save:** a user of the library can save one open dimension. The answer of this call covers the
   changed columns of the dimension. It also covers the player files that the dimension owns. A
   player who leaves the dimension during the save takes the write of the player file along. The
-  dimension that the player enters then owns this write. A player file write that fails during the
-  save gives the call an error.
+  dimension that the player enters then owns this write. The call waits for the player file writes
+  that the dimension starts at the save or before it, and not for later writes. The call gets an
+  error when a player file write that the save starts fails.
 - **Errors:** in each of these cases, the call gets an error, and no file changes:
 
 | Case | Call |

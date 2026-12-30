@@ -1,6 +1,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
+use std::ops::Range;
 use std::pin::pin;
 
 use bevy_app::SubApp;
@@ -83,11 +84,30 @@ struct DimSave {
     players: PlayerFiles,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PlayerFiles {
-    Writing,
+    Writing(Range<u64>),
     Written,
     Failed,
+}
+
+impl DimSave {
+    fn note_player_writes(&mut self, output: &DimOutput) {
+        if self.flush.is_none() {
+            self.players = PlayerFiles::Writing(output.player_save.clone());
+        }
+        let PlayerFiles::Writing(queued) = &self.players else {
+            return;
+        };
+        let mut failed = output.failed_player_writes.iter();
+        if failed.any(|number| queued.contains(number)) {
+            self.players = PlayerFiles::Failed;
+        } else if output
+            .oldest_player_write
+            .is_none_or(|oldest| oldest >= queued.end)
+        {
+            self.players = PlayerFiles::Written;
+        }
+    }
 }
 
 pub(crate) struct EndedClose {
@@ -372,7 +392,7 @@ impl DimCells {
             label,
             DimSave {
                 flush: None,
-                players: PlayerFiles::Writing,
+                players: PlayerFiles::Writing(0..0),
             },
         );
     }
@@ -380,7 +400,7 @@ impl DimCells {
     pub(crate) fn saved(&mut self, label: Entity) -> Option<bool> {
         let written = match (self.dims.get_mut(&label), self.saving.get(&label)) {
             (Some(dim), Some(save)) => match save.players {
-                PlayerFiles::Writing => return None,
+                PlayerFiles::Writing(_) => return None,
                 PlayerFiles::Failed => false,
                 PlayerFiles::Written => check_ready(&mut pin!(dim.store.flushed(save.flush?)))?,
             },
@@ -636,14 +656,8 @@ impl DimCells {
             if ticked.output.idle {
                 self.awake.remove(&ticked.cell);
             }
-            if let Some(save) = self.saving.get_mut(&ticked.cell)
-                && save.players == PlayerFiles::Writing
-            {
-                if ticked.output.player_save_failed {
-                    save.players = PlayerFiles::Failed;
-                } else if !ticked.output.player_files_wait {
-                    save.players = PlayerFiles::Written;
-                }
+            if let Some(save) = self.saving.get_mut(&ticked.cell) {
+                save.note_player_writes(&ticked.output);
             }
             hold_wants(&mut self.wants, ticked.cell, &mut ticked.output);
             self.outputs.push(DimTicked {
@@ -654,7 +668,7 @@ impl DimCells {
         self.save_failed |= self
             .outputs
             .iter()
-            .any(|ticked| ticked.output.player_save_failed);
+            .any(|ticked| !ticked.output.failed_player_writes.is_empty());
         self.send_to_stores();
         self.flush_saving();
         if save_all {
@@ -1009,6 +1023,37 @@ mod tests {
         assert_eq!(cells.saved(label), Some(true));
         assert!(cells.saving.is_empty(), "the answered save waits again");
         assert_eq!(asked, [SaveRequest::Dirty]);
+    }
+
+    #[test]
+    fn a_save_waits_for_and_fails_with_its_own_player_writes_only() {
+        let output = |oldest, failed: &[u64]| DimOutput {
+            player_save: 4..6,
+            oldest_player_write: oldest,
+            failed_player_writes: failed.to_vec(),
+            ..DimOutput::default()
+        };
+        let mut store = SharedStore::<RegionDisk>::new(Backing::None, Placement::Inline);
+        for (outputs, written) in [
+            ([output(Some(3), &[]), output(Some(5), &[3])], None),
+            ([output(Some(3), &[]), output(Some(6), &[3, 6])], Some(true)),
+            ([output(Some(3), &[]), output(Some(5), &[4])], Some(false)),
+        ] {
+            let mut save = DimSave {
+                flush: None,
+                players: PlayerFiles::Writing(0..0),
+            };
+            for output in &outputs {
+                save.note_player_writes(output);
+                save.flush = Some(store.request_flush());
+            }
+            let ended = match save.players {
+                PlayerFiles::Writing(_) => None,
+                PlayerFiles::Written => Some(true),
+                PlayerFiles::Failed => Some(false),
+            };
+            assert_eq!(ended, written);
+        }
     }
 
     fn air_sections(count: u32) -> Vec<StoredSection> {

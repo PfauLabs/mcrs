@@ -1,4 +1,4 @@
-use std::{mem, time::Instant};
+use std::{mem, ops::Range, time::Instant};
 
 use bevy_app::SubApp;
 use bevy_ecs::change_detection::DetectChangesMut;
@@ -107,8 +107,9 @@ pub struct DimOutput {
     pub(crate) generation_asks: Vec<ColumnWant>,
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
     pub(crate) coverage: Vec<ColumnCoverage>,
-    pub(crate) player_save_failed: bool,
-    pub(crate) player_files_wait: bool,
+    pub(crate) player_save: Range<u64>,
+    pub(crate) oldest_player_write: Option<u64>,
+    pub(crate) failed_player_writes: Vec<u64>,
     pub(crate) sample: Option<DimensionSample>,
 }
 
@@ -124,7 +125,6 @@ impl DimOutput {
         self.server_edits.extend(other.server_edits);
         self.shutdown_requests.extend(other.shutdown_requests);
         self.dimension_orders.extend(other.dimension_orders);
-        self.player_save_failed |= other.player_save_failed;
     }
 }
 
@@ -339,8 +339,9 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     drain_into(world, &mut output.client.tab.players);
     drain_into(world, &mut output.client.tab.nodes);
     if let Some(mut queue) = world.get_resource_mut::<PlayerSaveQueue>() {
-        output.player_save_failed = queue.take_failed();
-        output.player_files_wait = !queue.is_idle();
+        output.player_save = queue.requested();
+        output.oldest_player_write = queue.oldest();
+        output.failed_player_writes = queue.take_failed();
     }
     if let Some(log) = world.get_resource::<ColumnTraceLog>() {
         output.traces.extend(log.drain());
