@@ -41,7 +41,41 @@ pub struct RegionInputs<'a> {
 }
 
 #[derive(Default)]
+struct RegionHeightmaps {
+    held: [Option<ColumnHeightmapSet>; 9],
+    current: [bool; 9],
+}
+
+impl RegionHeightmaps {
+    fn get<'m>(&'m self, slot: usize, filled: &'m ColumnHeightmapSet) -> &'m ColumnHeightmapSet {
+        match (self.current.get(slot), self.held.get(slot)) {
+            (Some(true), Some(Some(written))) => written,
+            _ => filled,
+        }
+    }
+
+    fn get_mut(
+        &mut self,
+        slot: usize,
+        filled: &ColumnHeightmapSet,
+    ) -> Option<&mut ColumnHeightmapSet> {
+        let current = self.current.get_mut(slot)?;
+        let held = self.held.get_mut(slot)?;
+        if !std::mem::replace(current, true)
+            && let Some(maps) = held
+        {
+            maps.surface.0.clone_from(&filled.surface.0);
+            maps.solid.0.clone_from(&filled.solid.0);
+            maps.motion.0.clone_from(&filled.motion.0);
+            maps.no_leaves.0.clone_from(&filled.no_leaves.0);
+        }
+        Some(held.get_or_insert_with(|| filled.clone()))
+    }
+}
+
+#[derive(Default)]
 pub struct RegionWrites {
+    maps: RegionHeightmaps,
     cubes: RingCubes,
     own: Vec<(u32, VoxelId)>,
     block_entities: Vec<SavedBlockEntity>,
@@ -64,7 +98,6 @@ pub struct ColumnRegion<'a> {
     inputs: &'a RegionInputs<'a>,
     support: &'a BlockSupport,
     state_count: usize,
-    maps: ColumnHeightmapSet,
     writes: &'a mut RegionWrites,
     biome: &'a mut BiomeBuffers,
 }
@@ -84,6 +117,7 @@ impl<'a> ColumnRegion<'a> {
         writes.block_entities.clear();
         writes.entities.clear();
         writes.ticks.clear();
+        writes.maps.current = [false; 9];
         Self {
             center: snapshots[4].col,
             layout,
@@ -92,7 +126,6 @@ impl<'a> ColumnRegion<'a> {
             inputs,
             support,
             state_count: inputs.blocks.state_count(),
-            maps: snapshots[4].maps.clone(),
             writes,
             biome,
         }
@@ -128,11 +161,7 @@ impl<'a> ColumnRegion<'a> {
     fn map_height(&self, kind: HeightmapName, x: i32, z: i32) -> Option<i32> {
         let (slot, lx, lz) = self.locate(BlockPos::new(x, 0, z))?;
         let snapshot = self.snapshots.get(slot)?;
-        let maps = if slot == 4 {
-            &self.maps
-        } else {
-            &snapshot.maps
-        };
+        let maps = self.writes.maps.get(slot, &snapshot.maps);
         let heights = match kind {
             HeightmapName::WorldSurfaceWg => &snapshot.terrain.surface,
             HeightmapName::OceanFloorWg => &snapshot.terrain.solid,
@@ -165,6 +194,7 @@ impl<'a> ColumnRegion<'a> {
             block_entities: held_block_entities,
             entities: held_entities,
             ticks: held_ticks,
+            ..
         } = self.writes;
         let mut writes: [Vec<(u32, VoxelId)>; 9] =
             std::array::from_fn(|slot| cubes.drain_writes(slot));
@@ -311,13 +341,26 @@ impl VoxelStoreMut for ColumnRegion<'_> {
             return BlockStateId::AIR;
         };
         let local = LocalPos::from(p);
-        let cell = cell_index(section, local);
+        let predicates = self.inputs.predicates;
+        let kinds = predicates.get(state);
         if slot != 4 {
             let old = self
                 .writes
                 .cubes
                 .replace(slot, section, local.index(), state)
                 .unwrap_or_else(|| filled_voxel(snapshot, section, local));
+            let RegionWrites { cubes, maps, .. } = &mut *self.writes;
+            let read = |at: i32| {
+                let local = LocalPos::from(BlockPos::new(p.x, at, p.z));
+                snapshot.slot(at).map_or(VoxelId::default(), |section| {
+                    cubes
+                        .get(slot, section, local.index())
+                        .unwrap_or_else(|| filled_voxel(snapshot, section, local))
+                })
+            };
+            if let Some(maps) = maps.get_mut(slot, &snapshot.maps) {
+                maps.apply_write(lx, lz, p.y, kinds, predicates, &read);
+            }
             return self.state(old);
         }
         let old = self
@@ -325,15 +368,15 @@ impl VoxelStoreMut for ColumnRegion<'_> {
             .get(lx as i32, p.y, lz as i32)
             .unwrap_or_default();
         self.blocks.set(lx as i32, p.y, lz as i32, state);
-        self.writes.own.push((cell, state));
-        let predicates = self.inputs.predicates;
-        let kinds = predicates.get(state);
+        self.writes.own.push((cell_index(section, local), state));
         let read = |at: i32| {
             self.blocks
                 .get(lx as i32, at, lz as i32)
                 .unwrap_or_default()
         };
-        self.maps.apply_write(lx, lz, p.y, kinds, predicates, &read);
+        if let Some(maps) = self.writes.maps.get_mut(4, &snapshot.maps) {
+            maps.apply_write(lx, lz, p.y, kinds, predicates, &read);
+        }
         self.state(old)
     }
 }
