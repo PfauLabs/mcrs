@@ -76,7 +76,7 @@ pub(crate) fn control_input(
     let marks = [
         (walker.state.flags.on_ground, MobStateFlags::ON_GROUND),
         (
-            feet_block.flags.intersects(BlockFlags::FLUID),
+            walker.state.fluid.in_water() || walker.state.fluid.in_lava(),
             MobStateFlags::IN_LIQUID,
         ),
         (walker.floats, MobStateFlags::FLOATS),

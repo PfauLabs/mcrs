@@ -1,9 +1,12 @@
 use crate::Category;
+use crate::ClimbRule;
 use crate::StuckIgnore;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_pose::Dimensions;
 
 const LIFETIME: u32 = 6000;
+const FLUID_JUMP: f64 = 0.04_f32 as f64;
+const SINKER_FLUID_JUMP: f64 = 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionRow {
@@ -14,6 +17,9 @@ pub struct MotionRow {
     pub powder_snow_needs_inside: bool,
     pub powder_snow_solid: bool,
     pub block_bounce_factor: f32,
+    pub climb: ClimbRule,
+    pub fluid_jump: f64,
+    pub pushed_by_current: bool,
     pub lifetime: Option<u32>,
     pub head_yaw_limit: Option<f32>,
 }
@@ -29,13 +35,16 @@ impl MotionRow {
             powder_snow_needs_inside: true,
             powder_snow_solid: false,
             block_bounce_factor: 1.0,
+            climb: ClimbRule::Block,
+            fluid_jump: FLUID_JUMP,
+            pushed_by_current: true,
             lifetime: None,
             head_yaw_limit: None,
         }
     }
 
     #[must_use]
-    pub fn other(category: Category, dimensions: Dimensions, gravity: f64) -> Self {
+    fn other(category: Category, dimensions: Dimensions, gravity: f64) -> Self {
         Self {
             category,
             dimensions,
@@ -44,17 +53,20 @@ impl MotionRow {
             powder_snow_needs_inside: false,
             powder_snow_solid: false,
             block_bounce_factor: 0.8,
+            climb: ClimbRule::Block,
+            fluid_jump: FLUID_JUMP,
+            pushed_by_current: true,
             lifetime: None,
             head_yaw_limit: None,
         }
     }
 
     #[must_use]
-    pub fn zombie() -> Self {
-        Self::living(
-            Category::Walker,
-            Dimensions::scalable(0.6, 1.95).with_eye_height(1.74),
-        )
+    pub fn sinking(self) -> Self {
+        Self {
+            fluid_jump: SINKER_FLUID_JUMP,
+            ..self
+        }
     }
 
     #[must_use]

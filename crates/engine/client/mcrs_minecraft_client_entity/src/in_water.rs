@@ -1,20 +1,19 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block::{boat_passenger_in_water, entity_in_water};
-use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_column_cache::{ClientBlocks, ColumnStore};
+use mcrs_minecraft_client_session::ClientPhysicsTables;
+use mcrs_minecraft_collision_query::{NoEntities, View};
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_motion_state::{MotionPass, StepOutcome, ticked};
 use mcrs_minecraft_engine_entity_visual::HostOf;
-use mcrs_minecraft_entity_kind::FluidTest;
+use mcrs_minecraft_entity_tick::{boat_passenger_in_water, fluid_contact_of_box};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, DrawnAt, DrawnAtQuery, EntityFormQuery, KindTicks, Motion, entity_box, is_boat,
 };
 use mcrs_minecraft_entity_visual_frame::InWater;
+use mcrs_minecraft_motion_row::FluidTest;
 use mcrs_minecraft_motion_state::{Age, Transform};
-use mcrs_minecraft_volume::BlockVolume;
-use mcrs_voxel::BlockPos;
 
 use crate::plugin::ClientEntityMotion;
 
@@ -28,7 +27,9 @@ impl Plugin for InWaterPlugin {
         app.add_systems(
             FixedUpdate,
             probe_in_water
-                .run_if(resource_exists::<ColumnStore>.and_then(resource_exists::<Blocks>))
+                .run_if(
+                    resource_exists::<ColumnStore>.and_then(resource_exists::<ClientPhysicsTables>),
+                )
                 .after(ClientEntityMotion)
                 .after(MotionPass),
         );
@@ -36,7 +37,7 @@ impl Plugin for InWaterPlugin {
 }
 
 fn probe_in_water(
-    blocks: Res<Blocks>,
+    tables: Res<ClientPhysicsTables>,
     store: Res<ColumnStore>,
     riding: Query<&Riding>,
     vehicles: Query<(&EntityType, &Transform, EntityFormQuery, &KindTicks)>,
@@ -55,7 +56,8 @@ fn probe_in_water(
         With<ClientEntity>,
     >,
 ) {
-    let read = |pos: BlockPos| store.block(pos).ok();
+    let blocks = ClientBlocks::new(&*store, tables.tables());
+    let view = View::new(&blocks, &NoEntities, tables.tables());
     for (entity, age, &kind, drawn_at, outcome, (form, ticks), host, motion, mut in_water) in
         &mut entities
     {
@@ -82,13 +84,8 @@ fn probe_in_water(
             });
         let bounds = entity_box(kind, form.into(), ticks, position);
         let touches = match boat {
-            Some(boat) => boat_passenger_in_water(
-                &blocks,
-                (bounds.min, bounds.max),
-                (boat.min, boat.max),
-                read,
-            ),
-            None => entity_in_water(&blocks, bounds.min, bounds.max, read),
+            Some(boat) => boat_passenger_in_water(view, bounds, boat),
+            None => fluid_contact_of_box(view, bounds).in_water(),
         };
         in_water.set_if_neq(InWater(touches));
     }

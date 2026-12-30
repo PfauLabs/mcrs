@@ -11,6 +11,7 @@ pub use motion_rows::experience_orb_row;
 pub use motion_rows::falling_block_row;
 pub use motion_rows::item_row;
 pub use motion_rows::primed_tnt_row;
+pub use motion_rows::zombie_row;
 pub use recorded_ticks::TestStateError;
 pub use recorded_ticks::set_attribute;
 pub use recorded_ticks::set_effect;

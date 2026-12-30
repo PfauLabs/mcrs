@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, MobAttributesPlugin
 use mcrs_minecraft_engine_tick::{
     CommandSettle, GameTickSystems, SettleSet, TickSet, messages_pending, tick_runs_normally,
 };
-use mcrs_minecraft_entity_kind::LivingKind;
+use mcrs_minecraft_entity_kind::is_living;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 
@@ -149,7 +149,7 @@ fn add_shown_health(app: &mut App) {
     let living: Vec<EntityType> = EntityType::ALL
         .iter()
         .copied()
-        .filter(|&kind| LivingKind::of(kind).is_some())
+        .filter(|&kind| is_living(kind))
         .collect();
     app.entity_data(&living)
         .entry::<HealthEntry>(index::HEALTH)

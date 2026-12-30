@@ -191,6 +191,7 @@ impl TestBlocks {
                     boxes,
                     context: None,
                     flags,
+                    fluid_amount: 0,
                     inside: InsideEffect::None,
                     inside_shape: InsideBoxes::FullCube,
                     motion,
@@ -294,6 +295,11 @@ impl TestBlocks {
                         boxes: &[],
                         context,
                         flags,
+                        fluid_amount: if flags.contains(BlockFlags::FLUID) {
+                            8
+                        } else {
+                            0
+                        },
                         inside,
                         inside_shape: match context {
                             Some(ContextShape::PowderSnow) => InsideBoxes::Collision,
@@ -348,6 +354,7 @@ impl TestBlocks {
                 )]),
                 motion: default,
                 path: PathType::Open,
+                fluid_amount: 0,
             })
             .unwrap_or(BlockStateId::AIR);
         let cauldron = builder
@@ -359,6 +366,7 @@ impl TestBlocks {
                 inside_shape: InsideBoxes::FullCube,
                 motion: default,
                 path: PathType::Open,
+                fluid_amount: 0,
             })
             .unwrap_or(BlockStateId::AIR);
         Self {

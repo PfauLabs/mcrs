@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_motion_state::LavaCurrent;
 
 use crate::BlockSource;
 use crate::CrowdCandidates;
@@ -34,6 +35,7 @@ pub struct MotionPassPlugin;
 
 impl Plugin for MotionPassPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<LavaCurrent>();
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
         app.add_observer(resume_thinking);
@@ -82,7 +84,7 @@ impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
         app.init_resource::<Crowding>();
         app.add_systems(
             FixedUpdate,
-            (push_entities, step_server_entities::<S>)
+            (push_entities::<S>, step_server_entities::<S>)
                 .chain()
                 .in_set(MotionSteps),
         );

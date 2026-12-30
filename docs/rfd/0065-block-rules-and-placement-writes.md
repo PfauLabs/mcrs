@@ -211,9 +211,8 @@ order of PLC-ORD-001:
 - step 13: the support test, which reads the target as the new state.
 
 For a door, bed or tall plant, the hook checks that the second position is replaceable and returns
-a `PlacedCell { pos, state }` in `additional` (PLC-PRT-001 to PLC-PRT-004). A placement can also
-change an existing neighbour, as when chests join (PLC-PRT-006). A single-cell placement sets
-`additional` to `None`. Door hinges follow PLC-PRT-005.
+a `PlacedCell { pos, state }` in `additional` (PLC-PRT-001 to PLC-PRT-004). A single-cell
+placement sets `additional` to `None`. Door hinges follow PLC-PRT-005.
 Step 14 tests only the target shape against the placer and the other blockers (PLC-ENT-004).
 Step 15 checks write access to every section involved before either part changes.
 

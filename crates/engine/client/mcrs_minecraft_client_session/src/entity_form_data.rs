@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_engine_entity_data::{EntityDataAppExt, ReceivedEntity, ReceivedTarget};
 use mcrs_minecraft_entity::is_ageable;
-use mcrs_minecraft_entity_kind::LivingKind;
+use mcrs_minecraft_entity_kind::is_living;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Baby, ShownHealth, VariantId};
 use mcrs_minecraft_entity_visual::KindData;
@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol_field::entity_data_index as index;
 use EntityType as T;
 
 pub fn insert_entity_form(mut entity: EntityCommands, kind: EntityType) {
-    if LivingKind::of(kind).is_some() {
+    if is_living(kind) {
         entity.insert((Pose::default(), ShownHealth::default()));
     }
     if kind == T::ArmorStand || baby_index(kind).is_some() {
@@ -30,7 +30,7 @@ pub(crate) fn add_entity_form_rows(app: &mut App) {
                 entity.set(*pose);
             }
         });
-    app.received_data(&kinds_that(|kind| LivingKind::of(kind).is_some()))
+    app.received_data(&kinds_that(is_living))
         .entry(index::HEALTH, |value, entity| {
             if let MetaDataValue::Float(health) = value
                 && entity.target() == ReceivedTarget::Other

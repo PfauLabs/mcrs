@@ -9,9 +9,9 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::FixtureFile;
+use mcrs_minecraft_motion_row::MotionRow;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::armor_stand_row;
@@ -19,6 +19,7 @@ use mcrs_minecraft_physics_fixtures::experience_orb_row;
 use mcrs_minecraft_physics_fixtures::falling_block_row;
 use mcrs_minecraft_physics_fixtures::item_row;
 use mcrs_minecraft_physics_fixtures::primed_tnt_row;
+use mcrs_minecraft_physics_fixtures::zombie_row;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use serde::Deserialize;
@@ -150,7 +151,7 @@ fn row_of(kind: &str) -> Option<MotionRow> {
         "falling_block" => falling_block_row(),
         "tnt" => primed_tnt_row(),
         "experience_orb" => experience_orb_row(),
-        "zombie" => MotionRow::zombie(),
+        "zombie" => zombie_row(),
         _ => return None,
     })
 }

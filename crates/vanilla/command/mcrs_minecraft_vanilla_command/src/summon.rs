@@ -11,14 +11,14 @@ use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundTe
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Difficulty, Look, WorldDifficulty};
 use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_item::{StackCommandsExt, spawn_stack};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
-use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
+use mcrs_minecraft_entity_kind::{has_kind, is_allowed_in_peaceful, is_mob, is_summonable};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_entity_value::{CustomName, Tags};
@@ -45,7 +45,7 @@ use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_item_entity::Owner;
 use mcrs_minecraft_vanilla_item_launch::Thrower;
 use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, DeathTable};
-use mcrs_minecraft_vanilla_mobs::insert_first_looks;
+use mcrs_minecraft_vanilla_mobs::insert_first_setup;
 use mcrs_voxel::BlockPos;
 use std::num::NonZeroI64;
 use uuid::Uuid;
@@ -97,10 +97,6 @@ pub(crate) fn add(app: &mut App) {
     });
 }
 
-const fn is_mob(entity_type: EntityType) -> bool {
-    has_kind(entity_type) && HeadLimits::of(entity_type).is_some()
-}
-
 fn summon_entity(
     call: Call<Summoning>,
     context: VanillaContext,
@@ -109,6 +105,7 @@ fn summon_entity(
     mut commands: Commands,
     blocks: Option<Res<Blocks>>,
     items: Option<Res<ItemTable>>,
+    difficulty: Option<Res<WorldDifficulty>>,
 ) -> CommandResult {
     let Summoning {
         entity: name,
@@ -116,7 +113,7 @@ fn summon_entity(
         nbt,
     } = call.input;
     let entity_type = EntityType::get(name).ok_or_else(CommandFailure::failed)?;
-    if matches!(entity_type, EntityType::Player | EntityType::FishingBobber) {
+    if !is_summonable(entity_type) {
         return Err(CommandFailure::translate(
             "entity.not_summonable",
             vec![name.to_string().into()],
@@ -124,6 +121,14 @@ fn summon_entity(
     }
     let source = context.source(&call.invocation.source)?;
     let position = spawn_position(pos, &source)?;
+    let peaceful =
+        difficulty.is_some_and(|difficulty| difficulty.difficulty() == Difficulty::Peaceful);
+    if peaceful && !is_allowed_in_peaceful(entity_type) {
+        return Err(CommandFailure::translate(
+            "commands.summon.failed.peaceful",
+            vec![],
+        ));
+    }
     let failed = || CommandFailure::translate("commands.summon.failed", vec![]);
     let nbt = nbt
         .map(|text| text.read())
@@ -152,10 +157,10 @@ fn summon_entity(
         EntityType::Item => nbt
             .zip(items)
             .and_then(|(nbt, table)| summoned.read_item(nbt, &table, registries?)),
-        _ if is_mob(entity_type) => {
+        _ if has_kind(entity_type) && is_mob(entity_type) => {
             if nbt.is_none() {
                 let entity = summoned.entity.reborrow();
-                insert_first_looks(entity, entity_type, &uuid, births.tick(), registries);
+                insert_first_setup(entity, entity_type, &uuid, births.tick(), registries);
             }
             summoned.read_mob(nbt.unwrap_or_default(), entity_type, registries)
         }

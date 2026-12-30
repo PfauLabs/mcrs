@@ -16,7 +16,7 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::block_effects;
 use mcrs_minecraft_entity_tick::block_effects::EffectContext;
 use mcrs_minecraft_entity_tick::jump;
-use mcrs_minecraft_motion_state::StuckIgnore;
+use mcrs_minecraft_motion_row::StuckIgnore;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_tick::player_mover;
 use mcrs_minecraft_player_tick::zero_small_speeds;

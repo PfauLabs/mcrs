@@ -5,17 +5,19 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::Mut;
 use glam::DVec3;
+use mcrs_minecraft_engine_entity_data::Climbing;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_row::ClimbRule;
 use mcrs_minecraft_motion_state::{
-    Age, BodyRotation, BodyState, FallDistance, GaitState, MoveFlags, OnGround, OrientationState,
-    Rotation, Transform, Velocity,
+    Age, BodyRotation, BodyState, FallDistance, FluidContact, GaitState, MoveFlags, OnGround,
+    OrientationState, Rotation, Transform, Velocity,
 };
 use mcrs_voxel::BlockPos;
 
-use crate::motion_row::moves_as_living;
+use crate::motion_row::{motion_row, moves_as_living};
 use crate::push_entities::Shoved;
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
@@ -24,6 +26,7 @@ use crate::push_entities::Shoved;
     Velocity,
     OnGround,
     FallDistance,
+    FluidContact,
     Age = Age::new(0),
     NoGravity = NoGravity(false),
     Rest = Rest { state: RestState::Awake }
@@ -43,6 +46,7 @@ const fn body_state(
     velocity: &Velocity,
     on_ground: &OnGround,
     fall_distance: &FallDistance,
+    fluid: &FluidContact,
     contacts: &Contacts,
 ) -> BodyState {
     BodyState {
@@ -59,6 +63,7 @@ const fn body_state(
         support_missed: contacts.support_missed,
         fall_distance: fall_distance.0,
         stuck: contacts.stuck,
+        fluid: *fluid,
     }
 }
 
@@ -92,6 +97,7 @@ pub(crate) struct MotionValues {
     velocity: Velocity,
     on_ground: OnGround,
     fall_distance: FallDistance,
+    fluid: FluidContact,
     contacts: Contacts,
 }
 
@@ -101,6 +107,7 @@ pub(crate) fn motion_components(state: &BodyState) -> MotionValues {
         velocity: Velocity(state.velocity),
         on_ground: OnGround(state.flags.on_ground),
         fall_distance: FallDistance(state.fall_distance),
+        fluid: state.fluid,
         contacts: Contacts {
             horizontal_collision: state.flags.horizontal_collision,
             vertical_collision: state.flags.vertical_collision,
@@ -119,6 +126,7 @@ pub struct Kinematics {
     velocity: &'static Velocity,
     on_ground: &'static OnGround,
     fall_distance: &'static FallDistance,
+    fluid: &'static FluidContact,
     contacts: &'static Contacts,
     body_rotation: Option<&'static BodyRotation>,
 }
@@ -131,6 +139,7 @@ impl KinematicsItem<'_, '_> {
             self.velocity,
             self.on_ground,
             self.fall_distance,
+            self.fluid,
             self.contacts,
         )
     }
@@ -154,6 +163,7 @@ pub(crate) struct KinematicsMut {
     velocity: &'static mut Velocity,
     on_ground: &'static mut OnGround,
     fall_distance: &'static mut FallDistance,
+    fluid: &'static mut FluidContact,
     contacts: &'static mut Contacts,
 }
 
@@ -164,6 +174,7 @@ impl KinematicsMutItem<'_, '_> {
             &self.velocity,
             &self.on_ground,
             &self.fall_distance,
+            &self.fluid,
             &self.contacts,
         )
     }
@@ -177,6 +188,7 @@ impl KinematicsMutItem<'_, '_> {
             || self.velocity.is_changed()
             || self.on_ground.is_changed()
             || self.fall_distance.is_changed()
+            || self.fluid.is_changed()
             || self.contacts.is_changed()
     }
 
@@ -190,6 +202,7 @@ impl KinematicsMutItem<'_, '_> {
             velocity,
             on_ground,
             fall_distance,
+            fluid,
             contacts,
         } = motion_components(next);
         if self.transform.translation.to_array().map(f64::to_bits)
@@ -203,6 +216,9 @@ impl KinematicsMutItem<'_, '_> {
         self.on_ground.set_if_neq(on_ground);
         if self.fall_distance.0.to_bits() != fall_distance.0.to_bits() {
             *self.fall_distance = fall_distance;
+        }
+        if !self.fluid.same_bits(&fluid) {
+            *self.fluid = fluid;
         }
         self.contacts.set_if_neq(contacts);
     }
@@ -295,6 +311,7 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
         velocity,
         on_ground,
         fall_distance,
+        fluid,
         contacts,
     } = motion_components(&start.body);
     entity.insert((
@@ -305,6 +322,7 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
         velocity,
         on_ground,
         fall_distance,
+        fluid,
         contacts,
         NoGravity(start.no_gravity),
         StepOutcome {
@@ -314,6 +332,13 @@ pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start:
     ));
     if living {
         entity.insert((body, Gait { state: start.gait }));
+    }
+    insert_climbing(entity, entity_type);
+}
+
+fn insert_climbing(mut entity: EntityCommands, entity_type: EntityType) {
+    if motion_row(entity_type).is_some_and(|row| row.climb == ClimbRule::Wall) {
+        entity.insert_if_new(Climbing::default());
     }
 }
 
@@ -339,6 +364,7 @@ pub fn insert_missing_motion(
             Gait::default(),
         ));
     }
+    insert_climbing(entity, entity_type);
 }
 
 type MotionAndTransform = (
@@ -346,6 +372,7 @@ type MotionAndTransform = (
     Velocity,
     OnGround,
     FallDistance,
+    FluidContact,
     Contacts,
     NoGravity,
     Rest,

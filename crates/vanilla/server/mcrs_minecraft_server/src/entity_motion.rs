@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 use mcrs_minecraft_engine_player::PublishPlayerEntries;
 use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionSeed, NotInSeed};
+use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_vanilla_item_entity::ItemEntitySet;
 
 pub(crate) fn add_entity_motion(sub_app: &mut SubApp) {
@@ -23,11 +24,14 @@ pub(crate) fn add_entity_motion(sub_app: &mut SubApp) {
 
 pub(crate) fn build_dimension_mobs(
     _: &DimensionSeed,
-    _: &DimensionBuild<'_>,
+    build: &DimensionBuild<'_>,
     sub_app: &mut SubApp,
 ) -> Result<(), NotInSeed> {
     if !sub_app.is_plugin_added::<EntityPhysicsPlugin>() {
         sub_app.add_plugins(EntityPhysicsPlugin);
+    }
+    if build.has_fast_lava {
+        sub_app.insert_resource(LavaCurrent::Fast);
     }
     if !sub_app.is_plugin_added::<MobNavigationPlugin>() {
         sub_app.add_plugins(MobNavigationPlugin);

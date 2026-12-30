@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity_kind::{
-    ClientMotion, LivingKind, TrackingRange, TracksVelocity, UpdateInterval,
+    ClientMotion, TrackingRange, TracksVelocity, UpdateInterval, is_living,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
@@ -13,7 +13,7 @@ pub(crate) fn mob_spawn(entity_type: EntityType, state: MobState) -> MobSpawn {
         update_interval: UpdateInterval::of(entity_type),
         tracks_velocity: TracksVelocity::of(entity_type),
         client_motion: ClientMotion::of(entity_type),
-        living: LivingKind::of(entity_type).is_some(),
+        living: is_living(entity_type),
         uuid: Uuid::nil(),
         state,
         look: SpawnLook::Mob(MobLooks::default()),

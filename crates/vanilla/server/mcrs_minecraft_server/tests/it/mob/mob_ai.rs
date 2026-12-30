@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_goals::MobGoals;
@@ -31,6 +32,7 @@ use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_server::VanillaMobsPlugins;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_mob_goals::FLOAT;
 use mcrs_minecraft_vanilla_mob_goals::PANIC;
 use mcrs_minecraft_vanilla_mobs::FarmAnimalGoals;
 use mcrs_voxel::BlockPos;
@@ -48,7 +50,7 @@ fn start() -> (PlayServer, Entity) {
     start_with(|_| {})
 }
 
-fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
+pub(super) fn start_with(first_ai: fn(&mut bevy_app::App)) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
@@ -379,7 +381,7 @@ fn ord_016_a_mob_keeps_its_order_without_ai_and_moves_when_the_ai_returns() {
             flags: &[2, 3, 2],
         },
         Row {
-            nbt: "PersistenceRequired:1b,NoAI:1b",
+            nbt: "PersistenceRequired:1b,NoAI:1",
             ordered: false,
             flags: &[1, 0],
         },
@@ -431,4 +433,57 @@ fn ord_016_a_mob_keeps_its_order_without_ai_and_moves_when_the_ai_returns() {
         }
         assert_eq!(flags, row.flags, "{}", row.nbt);
     }
+}
+
+fn mob_heights(server: &mut PlayServer) -> Vec<(EntityType, Entity, f64)> {
+    let world = server.world();
+    let mut mobs: Vec<_> = world
+        .query_filtered::<(&EntityType, Entity, &Transform), With<Mob>>()
+        .iter(world)
+        .map(|(kind, mob, transform)| (*kind, mob, transform.translation.y))
+        .collect();
+    mobs.sort_by_key(|(kind, ..)| *kind != EntityType::Pig);
+    mobs
+}
+
+#[test]
+fn a_mob_stays_at_the_surface_of_deep_water_only_with_the_float_goal() {
+    let (mut server, operator) = start();
+    run(&mut server, operator, "gamemode spectator");
+    run(
+        &mut server,
+        operator,
+        "fill 4 64 4 12 69 12 minecraft:stone",
+    );
+    run(
+        &mut server,
+        operator,
+        "fill 5 64 5 11 69 11 minecraft:water",
+    );
+    server.ticks(operator, 2);
+    for (uuid, entity_type, x) in [(2, EntityType::Pig, 7.5), (3, EntityType::Wolf, 9.5)] {
+        server.world().spawn((
+            Mob,
+            entity_type,
+            EntityUuid::from_u128(uuid),
+            Transform::from_translation(DVec3::new(x, 68.0, x)),
+        ));
+    }
+    server.ticks(operator, 60);
+    for tick in 0..200 {
+        server.ticks(operator, 1);
+        let mobs = mob_heights(&mut server);
+        assert!(
+            mobs.len() == 2 && mobs.iter().all(|(.., y)| *y > 68.5),
+            "tick {tick}: {mobs:?}"
+        );
+    }
+
+    let pig = mob_heights(&mut server)[0].1;
+    let world = server.world();
+    world.commands().entity(pig).remove_goal(FLOAT);
+    world.flush();
+    server.ticks(operator, 200);
+    let mobs = mob_heights(&mut server);
+    assert!(mobs[0].2 < 65.0 && mobs[1].2 > 68.5, "{mobs:?}");
 }

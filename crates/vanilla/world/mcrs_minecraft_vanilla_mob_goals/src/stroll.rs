@@ -51,7 +51,7 @@ fn stroll_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -
     let mut random = turn.random(STROLL_SEARCH);
     let world = turn.world;
     let feet = turn.view.position;
-    if turn.view.flags.contains(MobFlags::IN_WATER) {
+    if turn.view.fluid.in_water() {
         return random_position::land_search(world, feet, SearchRange::new(15, 7), &mut random)
             .or_else(|| {
                 random_position::default_search(world, feet, SearchRange::new(10, 7), &mut random)

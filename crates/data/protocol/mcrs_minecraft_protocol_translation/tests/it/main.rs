@@ -8,6 +8,7 @@ mod capture_file;
 mod chain;
 mod copies;
 mod known_names;
+mod land_mobs;
 mod manifest;
 mod nbt_sets;
 mod pipeline;

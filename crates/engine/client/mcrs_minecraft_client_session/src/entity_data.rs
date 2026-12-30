@@ -3,7 +3,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_engine_entity_data::{EntityDataAppExt, ReceivedTarget};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity_kind::{LivingKind, Tame};
+use mcrs_minecraft_entity_kind::{is_living, is_tame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{
     CustomName, FallFlying, FrozenTicks, Invisible, NameVisible, OnFire, PlayerSprinting, ShiftKey,
@@ -61,7 +61,7 @@ impl Plugin for EntityDataPlugin {
                     entity.set(FrozenTicks(ticks.0));
                 }
             });
-        app.received_data(&kinds_that(|kind| LivingKind::of(kind).is_some()))
+        app.received_data(&kinds_that(is_living))
             .entry(index::LIVING_FLAGS, |value, entity| {
                 if let MetaDataValue::Byte(flags) = value {
                     let holds = |bit| flags.cast_unsigned() & bit != 0;
@@ -74,7 +74,7 @@ impl Plugin for EntityDataPlugin {
                     entity.set(SleepingPosition(*at));
                 }
             });
-        app.received_data(&kinds_that(|kind| Tame::of(kind).is_some()))
+        app.received_data(&kinds_that(is_tame))
             .entry(index::TAME_FLAGS, |value, entity| {
                 if let MetaDataValue::Byte(flags) = value {
                     let sitting = flags.cast_unsigned() & index::TAME_FLAG_SITTING != 0;
