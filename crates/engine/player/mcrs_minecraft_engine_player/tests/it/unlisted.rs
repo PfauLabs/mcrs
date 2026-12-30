@@ -3,9 +3,11 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent};
+use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::{PlayerRespawned, PlayerTrackerPlugin};
+use mcrs_minecraft_engine_player_state::{Arrival, DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     GameProfile, Hidden, HiddenEntity, InboundPlayerDespawn, TileEvents, Unlisted,
@@ -164,6 +166,29 @@ fn a_respawn_does_not_show_a_player_that_a_plugin_hid() {
     assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Hide)]);
 
     app.world_mut().write_message(PlayerRespawned { player });
+    assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Respawn)]);
+    assert_eq!(run_events(&mut app), Vec::new());
+}
+
+#[test]
+fn a_respawn_reaches_the_viewers_only_when_the_player_stays_in_the_dimension() {
+    let (mut app, dimension) = test_app();
+    app.init_resource::<DepartureRequests>();
+    let player = spawn_player(&mut app, dimension, 1);
+    let (id, ..) = joined(&mut app).unwrap();
+    let departure = DepartureRequest {
+        player,
+        to: THE_NETHER.to_buf(),
+        arrival: Arrival::respawned(Transform::default()),
+    };
+
+    app.world_mut().write_message(PlayerRespawned { player });
+    let mut departures = app.world_mut().resource_mut::<DepartureRequests>();
+    departures.order(departure);
+    assert_eq!(run_events(&mut app), Vec::new());
+
+    let mut departures = app.world_mut().resource_mut::<DepartureRequests>();
+    departures.cancel(player);
     assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Respawn)]);
     assert_eq!(run_events(&mut app), Vec::new());
 }
