@@ -701,11 +701,10 @@ impl DimCells {
                 output: ticked.output,
             });
         }
-        self.save_failed |= phase != SavePhase::Idle
-            && self
-                .outputs
-                .iter()
-                .any(|ticked| ticked.output.player_save_failed);
+        self.save_failed |= self
+            .outputs
+            .iter()
+            .any(|ticked| ticked.output.player_save_failed);
         self.send_to_stores();
         self.flush_saving();
         if save_all {

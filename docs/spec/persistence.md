@@ -2359,6 +2359,8 @@ file before the shutdown completes. The server waits for each player that depart
 at once with no other save, and the operating system releases the lock.
 
 The exit status is success only when every write of steps 2 to 4 and every player file succeeded.
+A failed write of a player file at any time of the run counts, also when a later write of the same
+file succeeds.
 A write error is logged, does not block the exit, and makes the exit status an error. Provenance:
 `design`. Reason: an operator must see a lost save in the exit status, not only in the log.
 
