@@ -1,3 +1,5 @@
+use std::mem;
+
 use mcrs_minecraft_anvil::{
     ChunkStructures, ColumnTicks, StoredColumn, StoredSection, stored_column,
 };
@@ -17,13 +19,21 @@ pub enum DraftError {
     Section(SectionPos),
     #[error("a write follows the copy of a ready column")]
     WriteAfterCopy,
+    #[error("the copy of a ready column follows a write")]
+    CopyAfterWrite,
+}
+
+enum Content {
+    Air,
+    Written,
+    Ready(Box<StoredColumn>),
 }
 
 pub struct ColumnDraft {
     layout: ColumnLayout,
     column: ColumnPos,
     sections: Vec<Option<(BlockPalette, BiomePalette)>>,
-    ready: Option<Box<StoredColumn>>,
+    content: Content,
     error: Option<DraftError>,
 }
 
@@ -34,7 +44,7 @@ impl ColumnDraft {
             layout,
             column: ColumnPos::new(0, 0),
             sections: Vec::new(),
-            ready: None,
+            content: Content::Air,
             error: None,
         }
     }
@@ -48,7 +58,7 @@ impl ColumnDraft {
         let air = BlockPalette::homogeneous(VoxelId::from(BlockStateId::AIR));
         let biomes = BiomePalette::homogeneous(biome);
         self.column = column;
-        self.ready = None;
+        self.content = Content::Air;
         self.error = None;
         self.sections.clear();
         self.sections.extend(
@@ -59,13 +69,19 @@ impl ColumnDraft {
     }
 
     pub fn copy(&mut self, ready: &ReadyColumn) {
-        self.ready = Some(Box::new(ready.0.clone()));
+        match self.content {
+            Content::Air | Content::Ready(_) => {
+                self.content = Content::Ready(Box::new(ready.0.clone()));
+            }
+            Content::Written => self.refuse(DraftError::CopyAfterWrite),
+        }
     }
 
     pub fn set_block(&mut self, at: BlockPos, state: BlockStateId) {
-        if self.ready.is_some() {
+        if matches!(self.content, Content::Ready(_)) {
             return self.refuse(DraftError::WriteAfterCopy);
         }
+        self.content = Content::Written;
         let index = self.layout.index_of(SectionPos::from(at).y);
         let section = index
             .filter(|_| ColumnPos::from(at) == self.column)
@@ -80,9 +96,10 @@ impl ColumnDraft {
     }
 
     pub fn set_section(&mut self, section_y: i32, blocks: BlockPalette, biomes: BiomePalette) {
-        if self.ready.is_some() {
+        if matches!(self.content, Content::Ready(_)) {
             return self.refuse(DraftError::WriteAfterCopy);
         }
+        self.content = Content::Written;
         let section = (self.layout.index_of(section_y)).and_then(|at| self.sections.get_mut(at));
         match section {
             Some(section) => *section = Some((blocks, biomes)),
@@ -99,11 +116,14 @@ impl ColumnDraft {
         state_count: usize,
         predicates: &HeightmapPredicates,
     ) -> Result<Box<StoredColumn>, DraftError> {
-        let ready = self.ready.take();
-        match self.error.take() {
-            Some(error) => Err(error),
-            None => Ok(ready.unwrap_or_else(|| Box::new(self.store(state_count, predicates)))),
+        let content = mem::replace(&mut self.content, Content::Air);
+        if let Some(error) = self.error.take() {
+            return Err(error);
         }
+        Ok(match content {
+            Content::Ready(ready) => ready,
+            Content::Air | Content::Written => Box::new(self.store(state_count, predicates)),
+        })
     }
 
     fn store(&mut self, state_count: usize, predicates: &HeightmapPredicates) -> StoredColumn {
