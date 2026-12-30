@@ -45,6 +45,13 @@ points and their readers.
   rule. A value that a system writes in place is visible at once to a later system.
 - **Order systems inside a phase with `after_ignore_deferred`, `before_ignore_deferred` and
   `chain_ignore_deferred`.** They give the order and add no sync point.
+- **Order a system of `TickSet::ClientInput` against the sets that apply the requests of the
+  packets.** These sets run inside that phase, in this order: `HealthSet::PacketRequests`, the packet
+  sets of `DamageSet` from `PacketCollect` to `PacketReport`, `PlayerMotionSet::PacketRequests` and
+  `SectionMembershipSet::AfterPlayerMoves`. A system that writes a `HealthRequest`, a hit, a
+  `PlayerRequest` or a `Transform` runs `before_ignore_deferred` the set that applies or reads it. The
+  hits have `DamageSet::PacketCollect` for that: put the system in it. A system that reads the results
+  of all four sets belongs in `TickSet::Decide`.
 - **Use a plain `.after`, `.before` or `.chain` only when the body of the later system reads what the
   earlier one queued.** Such an edge adds a sync point, and all systems of the world stop there.
 - **Order a set only at its first system when the set has an inner order.** An ignore edge on a set
