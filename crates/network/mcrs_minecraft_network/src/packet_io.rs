@@ -485,6 +485,12 @@ struct FrameReader<T: FrameTransform> {
     held: Option<Box<Decoding<T>>>,
 }
 
+impl<T: FrameTransform> Drop for FrameReader<T> {
+    fn drop(&mut self) {
+        self.count_received();
+    }
+}
+
 pub struct Decoding<T: FrameTransform> {
     dec: PacketDecoder,
     translated: Vec<PacketFrame>,
@@ -647,11 +653,7 @@ impl<T: FrameTransform> FrameReader<T> {
     ) -> Result<Step, EndReason> {
         let mut held = self.held.take();
         let step = self.decode(sender, held.as_deref_mut().unwrap_or(&mut *scratch));
-        let Received { bytes, frames } = mem::take(&mut self.uncounted);
-        count(&self.link, |traffic| {
-            traffic.received_bytes = traffic.received_bytes.saturating_add(bytes);
-            traffic.received_frames = traffic.received_frames.saturating_add(frames);
-        });
+        self.count_received();
         match step {
             Ok(Step::NeedsBytes) => {}
             Ok(Step::Held | Step::Full) => {
@@ -660,6 +662,14 @@ impl<T: FrameTransform> FrameReader<T> {
             Err(_) => drop(mem::take(scratch)),
         }
         step
+    }
+
+    fn count_received(&mut self) {
+        let Received { bytes, frames } = mem::take(&mut self.uncounted);
+        count(&self.link, |traffic| {
+            traffic.received_bytes = traffic.received_bytes.saturating_add(bytes);
+            traffic.received_frames = traffic.received_frames.saturating_add(frames);
+        });
     }
 
     fn decode(
@@ -2186,6 +2196,19 @@ mod tests {
             sources: 0,
             held: None,
         }
+    }
+
+    #[test]
+    fn a_reader_dropped_before_it_advances_counts_the_bytes_it_received() {
+        let (_, switches) = flume::unbounded();
+        let mut frames = plain_reader(CompressionThreshold(-1), switches);
+        let meter = TrafficMeter::new(frames.link.subscribe());
+
+        frames.receive(b"late");
+        drop(frames);
+
+        assert!(meter.is_final());
+        assert_eq!(meter.read().received_bytes, 4);
     }
 
     fn plain_frame(id: u8, body: &[u8]) -> Vec<u8> {
