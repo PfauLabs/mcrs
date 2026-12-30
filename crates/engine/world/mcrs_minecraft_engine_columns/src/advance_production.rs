@@ -147,7 +147,7 @@ pub(crate) fn advance_production<H: HeldColumns>() -> ScheduleConfigs<ScheduleSy
         take_dimension_columns,
         move_wanted_columns,
     )
-        .chain()
+        .chain_ignore_deferred()
 }
 
 #[derive(Debug, Default)]
