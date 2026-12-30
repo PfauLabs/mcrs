@@ -166,6 +166,8 @@ materialization one owner. See the skill `bevy-ecs`.
 - No allocation in a steady-state tick.
 - Systems are gated by run conditions.
 - State that flips often is a value, not a marker.
+- A request or an event lives in the crate that handles or triggers it, not in the crate of the
+  components that it names.
 - Global mutable state has one writer in the main app and reaches dimension
   sub-apps as a read-only snapshot.
 - A fact that the server and the client both hold is one component in the shared

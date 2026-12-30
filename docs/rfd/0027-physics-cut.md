@@ -196,6 +196,9 @@ ruling. The points settle the four open questions of the first text.
    Determination 2 of RFD 23 keeps a property on its type. The crate shows 7 things, and the
    lint passes.
 
+**Superseded in part** (determinations 3 and 5): `motion_state` is not `no_std`. It holds
+`Rotation`, which is the limited form of `Look`, and the crate of `Look` needs `std`.
+
 ## Proposal
 
 ### The crates
@@ -271,9 +274,10 @@ vocabulary of value types, as `mcrs_voxel` is (determination 5).
   The lint passes, because the list of shown things has 7 entries and the limit is 7.
 
 **Superseded in part**: `motion_state` now also holds `Transform`, `Rotation`, `Velocity`,
-`FallDistance` and `BodyRotation`, so that a rules crate reads them without the engine. The
-optional feature `wire` adds the dependency on `core` for the conversion from `Rotation` to
-`Look`. This conversion is an exception to determination 5. The default build stays without std.
+`FallDistance` and `BodyRotation`, so that a rules crate reads them without the engine.
+`Rotation` holds a `Look` of `core` within the pitch limit. The crate thus depends on `core`
+without a feature, and it uses `std`. The conversions between `Rotation` and `Look` are an
+exception to determination 5.
 
 **`mcrs_minecraft_player_motion_state`.** The motion state of a player and the teleport rule.
 
@@ -427,6 +431,9 @@ then does not build for a target without `std`, so the attribute gives the user 
 | `body_grid` | `std` | `entity_tick`, thus `trig`. `BodyGrid` also holds an `FxHashMap`. |
 | `player_tick` | `std` | `trig`, and `entity_tick`. |
 
+**Superseded in part**: `motion_state` uses `std`, because it holds `Rotation`, the limited
+form of `Look`, and the crate of `Look` needs `std`. Only `collision_shape` is `no_std`.
+
 The two `no_std` crates change little code. `collision_table_builder.rs` interns the shapes in a
 `HashMap` of `std`. It only reads and writes single keys, so a `BTreeMap` of `alloc` gives the
 same result. `grid_lines.rs` calls `f64::round` of `std` once, and `libm::round` replaces it.
@@ -555,7 +562,7 @@ The checks of each step:
   22 of RFD 14 puts each procedure in its one calling file. In `collision_query`, the cut also
   made `back_off` and `Edge` with 5 fields public.
 - **`std` for each of the eight crates.** `collision_shape` and `motion_state` have no dependency
-  that links `std`.
+  that links `std`. (Superseded for `motion_state`: the crate of `Look` needs `std`.)
 - **Move the presets of `MotionRow` to their user crates.** RFD 26 refuses the move of a property
   of a type into the crate of its user. The move only lowers a count.
 - **The eight crates in `crates/rules/entity`.** The directory then holds 7 + 8 = 15 crates and
