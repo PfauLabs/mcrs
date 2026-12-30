@@ -21,7 +21,7 @@ pub use column_generation::{
 };
 pub use column_light::{ColumnLight, LitSection};
 pub use column_production::{ColdLightEdit, ColumnProduction};
-pub use column_snapshot::ColumnSnapshots;
+pub use column_snapshot::ClientColumns;
 pub use column_store::{
     ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput, Delivery, ViewedColumn,
 };

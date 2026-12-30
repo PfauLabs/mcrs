@@ -230,24 +230,25 @@ of its own, and determination 13 of RFD 14 lets such a part pass.
    `ColumnStreamPlugin` is in `engine_column_streams`. It registers the stream systems, the two
    hot ticket observers and `track_hot_tickets`. The dimension builder of `engine_host` adds
    both plugins, as it does today.
-2. **The driver of the production stays with the production.** `advance_production` calls
-   nine crate-private methods of `ColumnProduction` and two of `ColumnStoreLink`. Its four
+2. **The driver of the production stays with the production.** The driver is
+   `advance_production`, a chain of five systems. They call nine crate-private methods of
+   `ColumnProduction` and two of `ColumnStoreLink`. Its four
    tests read five more crate-private items of the store. It stays in `engine_columns`.
 3. **The production reads the streams through one trait.** `advance_production` must know if
    the clients hold a column. That fact belongs to `ColumnStreams`. The remainder owns the
    trait `HeldColumns` with the one method `holds`, and the empty host `NoHeldColumns`. Both
-   are in `advance_production.rs`, their one namer. The system is
+   are in `advance_production.rs`, their one namer. The chain comes from
    `advance_production<H: HeldColumns>`, and the plugin is `ColumnStorePlugin<H>`.
    `ColumnStreams` implements the trait, and `engine_host` adds
    `ColumnStorePlugin::<ColumnStreams>`. A host that takes `engine_columns` without the streams
    adds `ColumnStorePlugin::<NoHeldColumns>`. This is the shape that `AGENTS.md` gives for a read of
-   the world. The call stays at the same place of the system, so the behaviour does not change.
+   the world. The call stays at the same place of the chain, so the behaviour does not change.
    Each host also inserts the resource `WallClock` and updates it before each tick. The plugin
    needs real time to select when it reads an unreadable column again.
 4. **The order goes through two sets of the remainder.** `ColumnStreamSet` moves into
    `column_store_plugin.rs`, and that plugin configures it. The new set `ColumnProductionSet`
-   holds `advance_production`. `ColumnStreamPlugin` puts `report_player_views` before that set
-   and `land_viewed_columns` after it. No system becomes public for an order.
+   holds the five systems of `advance_production`. `ColumnStreamPlugin` puts
+   `report_player_views` before that set and `land_viewed_columns` after it. No system becomes public for an order.
 5. **A test of the streams drives the store through its public side.** The two tests of
    `column_streams.rs` stay unit tests of the upper crate, because they read private state of
    `ColumnStreams`. They add `ColumnStorePlugin` to an `App` and run `FixedUpdate`. They read
@@ -898,7 +899,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 | `engine_player_state` | `ListedGameMode` and `GameModePlugin` of `game_mode.rs`; `AcceptOutcome`, `landing` and `teleport_to` of `teleport.rs`; `SavedTransform` with its two fields; `Ints` and `player_state_keys` of `player_state.rs`; the new items `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet` | `engine_player` in step 8; the swing, the flow and the remainder after step 10 |
 | `engine_player_swing` | `PendingPlayerSwings` with its methods `is_empty` and `drain` | `engine_player` |
 | `engine_player_flow` | `CrossedAt` and its field; `AnnounceJoin`; `queue_player_save` of `persistence.rs`; `SwingOrder` with `SwingOrder::new`, because a user orders a swing through the public message `PlayerOrder::Swing`; the new items `PlayerFlowPlugin` and the moved `InboundPlayerDespawnSet` | `engine_player` |
-| `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ColumnSnapshots` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |
+| `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ClientColumns` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |
 | `engine_entity_motion_state` | the field of `GridSlot`; the field `stepped_at` of `StepOutcome`; `Movers::replace` | `engine_entity_motion` |
 | `vanilla_item_launch` | `Launching` with its three fields; `LaunchSequence` | `vanilla_item_entity` |
 | `inventory_drag` | four methods of `Drag` | `inventory_click` |

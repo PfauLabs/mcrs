@@ -25,6 +25,11 @@ type ColumnContent = (
         &'static MotionHeightmap,
         &'static NoLeavesHeightmap,
     )>,
+    Option<&'static ColumnRecord>,
+);
+
+type SavedFacts = (
+    &'static ColumnSections,
     Option<&'static ColumnStructures>,
     Option<&'static ColumnRecord>,
 );
@@ -41,12 +46,18 @@ type SectionContent = (
 );
 
 #[derive(SystemParam)]
-pub struct ColumnSnapshots<'w, 's> {
+pub struct ClientColumns<'w, 's> {
     columns: Query<'w, 's, ColumnContent>,
     sections: Query<'w, 's, SectionContent>,
     section_indices: Query<'w, 's, &'static SectionIndex>,
     block_entities: Query<'w, 's, &'static BlockEntity>,
-    saved_light: Query<'w, 's, &'static SavedLight>,
+}
+
+#[derive(SystemParam)]
+pub(crate) struct SavedColumns<'w, 's> {
+    content: ClientColumns<'w, 's>,
+    facts: Query<'w, 's, SavedFacts>,
+    light: Query<'w, 's, &'static SavedLight>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,7 +66,7 @@ enum Light {
     Drop,
 }
 
-impl ColumnSnapshots<'_, '_> {
+impl ClientColumns<'_, '_> {
     pub fn take(&self, column: Entity) -> Option<StoredColumn> {
         self.snapshot(column, Light::Keep)
     }
@@ -64,30 +75,8 @@ impl ColumnSnapshots<'_, '_> {
         self.snapshot(column, Light::Drop)
     }
 
-    pub(crate) fn take_saved(&self, column: Entity) -> Option<StoredColumn> {
-        let Some(is_light_on) = self.saved_light_flag(column) else {
-            return self.take_unlit(column);
-        };
-        let mut stored = self.take(column)?;
-        stored.is_light_on = is_light_on;
-        Some(stored)
-    }
-
-    fn saved_light_flag(&self, column: Entity) -> Option<bool> {
-        let (column_sections, ..) = self.columns.get(column).ok()?;
-        column_sections.iter().try_fold(true, |on, lookup| {
-            let SectionLookup::Loaded(section) = lookup else {
-                return None;
-            };
-            match self.saved_light.get(section) {
-                Ok(&SavedLight::Kept { is_light_on }) => Some(on && is_light_on),
-                Ok(SavedLight::Stale) | Err(_) => None,
-            }
-        })
-    }
-
     fn snapshot(&self, column: Entity, light: Light) -> Option<StoredColumn> {
-        let (column_sections, heightmaps, structures, record) = self.columns.get(column).ok()?;
+        let (column_sections, heightmaps, record) = self.columns.get(column).ok()?;
         let (surface, solid, motion, no_leaves) = heightmaps?;
         let mut stored = StoredColumn::new(
             mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
@@ -99,20 +88,7 @@ impl ColumnSnapshots<'_, '_> {
                 no_leaves: no_leaves.clone(),
             },
         );
-        stored.inhabited_time = record.map_or(0, |record| record.inhabited_time);
-        stored.last_update = record.map_or(0, |record| record.last_update);
         stored.sections = Vec::with_capacity(column_sections.sections.len());
-        stored.retrogen = record.and_then(|record| record.retrogen.clone());
-        stored.post_processing = record
-            .map(|record| record.post_processing.clone())
-            .unwrap_or_default();
-        stored.upgrade_data = record
-            .map(|record| record.upgrade_data.clone())
-            .unwrap_or_default();
-        stored.blending_data = record.and_then(|record| record.blending_data.clone());
-        stored.structures = structures
-            .map(|structures| structures.0.clone())
-            .unwrap_or_default();
         stored.block_entities = record
             .map(|record| record.unplaced_block_entities.clone())
             .unwrap_or_default();
@@ -143,6 +119,46 @@ impl ColumnSnapshots<'_, '_> {
             }
         }
         Some(stored)
+    }
+}
+
+impl SavedColumns<'_, '_> {
+    pub(crate) fn take(&self, column: Entity) -> Option<StoredColumn> {
+        let (column_sections, structures, record) = self.facts.get(column).ok()?;
+        let mut stored = match self.saved_light_flag(column_sections) {
+            Some(is_light_on) => {
+                let mut stored = self.content.take(column)?;
+                stored.is_light_on = is_light_on;
+                stored
+            }
+            None => self.content.take_unlit(column)?,
+        };
+        stored.inhabited_time = record.map_or(0, |record| record.inhabited_time);
+        stored.last_update = record.map_or(0, |record| record.last_update);
+        stored.retrogen = record.and_then(|record| record.retrogen.clone());
+        stored.post_processing = record
+            .map(|record| record.post_processing.clone())
+            .unwrap_or_default();
+        stored.upgrade_data = record
+            .map(|record| record.upgrade_data.clone())
+            .unwrap_or_default();
+        stored.blending_data = record.and_then(|record| record.blending_data.clone());
+        stored.structures = structures
+            .map(|structures| structures.0.clone())
+            .unwrap_or_default();
+        Some(stored)
+    }
+
+    fn saved_light_flag(&self, column_sections: &ColumnSections) -> Option<bool> {
+        column_sections.iter().try_fold(true, |on, lookup| {
+            let SectionLookup::Loaded(section) = lookup else {
+                return None;
+            };
+            match self.light.get(section) {
+                Ok(&SavedLight::Kept { is_light_on }) => Some(on && is_light_on),
+                Ok(SavedLight::Stale) | Err(_) => None,
+            }
+        })
     }
 }
 
