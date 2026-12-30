@@ -1,33 +1,17 @@
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use bevy_app::{App, Plugin, SubApp};
 use bevy_ecs::prelude::{Entity, Resource};
-use bevy_ecs::schedule::SystemSet;
 
-use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DimensionLabel(pub Entity);
 
-#[derive(Debug, Clone)]
-pub struct DimSpawnRequest {
-    pub dimension: ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>,
-    pub dimension_type: Id<DimensionType>,
-}
-
-#[derive(Resource, Default)]
-pub struct DimSpawnQueue(pub Vec<DimSpawnRequest>);
-
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct DimSpawnEnqueue;
-
-#[derive(Resource, Default)]
-pub struct DimDespawnQueue(pub Vec<Entity>);
-
-#[derive(Resource, Default)]
-pub struct DimensionPlugins(Vec<DimensionPluginEntry>);
+#[derive(Resource, Clone, Default)]
+pub struct DimensionPlugins(Vec<Arc<DimensionPluginEntry>>);
 
 struct DimensionPluginEntry {
     only: Option<ResourceKeyBuf<Dimension>>,
@@ -71,7 +55,7 @@ impl DimensionPlugins {
     }
 
     fn push<P: Plugin + Clone>(&mut self, only: Option<ResourceKeyBuf<Dimension>>, plugin: P) {
-        self.0.push(DimensionPluginEntry {
+        self.0.push(Arc::new(DimensionPluginEntry {
             only,
             name: plugin.name().to_owned(),
             unique: plugin.is_unique(),
@@ -84,7 +68,7 @@ impl DimensionPlugins {
             add: Box::new(move |sub_app| {
                 sub_app.add_plugins(plugin.clone());
             }),
-        });
+        }));
     }
 }
 

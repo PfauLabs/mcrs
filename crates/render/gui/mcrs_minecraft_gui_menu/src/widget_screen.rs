@@ -12,8 +12,16 @@ use mcrs_minecraft_widget_kernel::WidgetEvent;
 use crate::menu::Menu;
 use crate::widgets_of::widgets_of;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rearrange {
+    Rebuild,
+    KeepWidgets,
+}
+
 pub trait WidgetScreen: Component {
     type Source: SystemParam;
+
+    const REARRANGE: Rearrange = Rearrange::Rebuild;
 
     fn build_widgets(
         &self,
@@ -25,7 +33,7 @@ pub trait WidgetScreen: Component {
 }
 
 pub fn lay_out_widget_screen<K: WidgetScreen>(
-    screens: Query<(Entity, &K, Option<&Menu>)>,
+    mut screens: Query<(Entity, &K, Option<&mut Menu>)>,
     (size, pointer, time): (Res<GuiSize>, Res<GuiPointer>, Res<Time<Real>>),
     (language, font): (Res<ClientLanguage>, Res<Font>),
     source: StaticSystemParam<K::Source>,
@@ -33,8 +41,8 @@ pub fn lay_out_widget_screen<K: WidgetScreen>(
     mut events: Local<Vec<WidgetEvent>>,
 ) {
     let extent = GuiExtent::new(size.width, size.height);
-    for (screen, kind, shown) in &screens {
-        let input = shown.map_or_else(
+    for (screen, kind, shown) in &mut screens {
+        let input = shown.as_ref().map_or_else(
             || GuiInput::new(pointer.point()),
             |menu| menu.widgets.input(),
         );
@@ -45,6 +53,12 @@ pub fn lay_out_widget_screen<K: WidgetScreen>(
             continue;
         };
         let mut built = Menu::new(widgets);
+        if K::REARRANGE == Rearrange::KeepWidgets
+            && let Some(mut shown) = shown
+        {
+            shown.rearrange(built);
+            continue;
+        }
         built
             .widgets
             .focus_initial(None, gui_clock(&time), &mut events);

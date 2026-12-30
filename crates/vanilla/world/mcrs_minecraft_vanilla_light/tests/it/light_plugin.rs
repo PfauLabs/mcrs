@@ -1,13 +1,14 @@
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use crate::fixture::{AIR, TORCH, filled, registry, state};
 use bevy_app::{App, Last, TaskPoolPlugin};
 use bevy_ecs::schedule::ScheduleLabel;
 use bevy_tasks::block_on;
-use mcrs_engine_link::Placement;
+use mcrs_engine_link::{Placement, StageHost, StagePool};
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_light_engine::level::LightBounds;
-use mcrs_minecraft_light_engine::world::Edit;
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_minecraft_vanilla_light::{LightLink, LightPlugin, LightSet};
 use mcrs_voxel::{BlockPos, SectionPos};
 
@@ -25,12 +26,12 @@ fn settle(app: &mut App) {
 fn a_torch_lights_its_neighbour_through_the_plugin() {
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin::default())
+        .insert_resource(LightLink::open(
+            LightWorld::new(registry(), LightBounds::new(0, 1)),
+            Placement::Thread,
+        ))
         .add_plugins(LightPlugin {
-            registry: registry(),
-            bounds: LightBounds::new(0, 1),
-            sky: true,
             publish: Last.intern(),
-            placement: Placement::Thread,
         });
 
     let sections: Vec<SectionPos> = (0..2).map(|y| SectionPos::new(0, y, 0)).collect();
@@ -87,12 +88,12 @@ fn a_section_respawned_the_tick_its_predecessor_died_is_still_published() {
 
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin::default())
+        .insert_resource(LightLink::open(
+            LightWorld::new(registry(), LightBounds::new(0, 0)),
+            Placement::Thread,
+        ))
         .add_plugins(LightPlugin {
-            registry: registry(),
-            bounds: LightBounds::new(0, 0),
-            sky: true,
             publish: Last.intern(),
-            placement: Placement::Thread,
         })
         .add_systems(Last, load_added_sections.before(LightSet::Intake));
 
@@ -113,15 +114,15 @@ fn a_section_respawned_the_tick_its_predecessor_died_is_still_published() {
 
 type Snapshot = Vec<(SectionPos, Option<BlockLight>, Option<SkyLight>)>;
 
-fn light_by_tick(placement: Placement) -> Vec<Snapshot> {
+fn light_by_tick<'a>(host: impl Into<StageHost<'a>>) -> Vec<Snapshot> {
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin::default())
+        .insert_resource(LightLink::open(
+            LightWorld::new(registry(), LightBounds::new(0, 1)),
+            host,
+        ))
         .add_plugins(LightPlugin {
-            registry: registry(),
-            bounds: LightBounds::new(0, 1),
-            sky: true,
             publish: Last.intern(),
-            placement,
         });
     for x in 0..2 {
         for y in 0..2 {
@@ -165,7 +166,7 @@ fn light_by_tick(placement: Placement) -> Vec<Snapshot> {
 }
 
 #[test]
-fn inline_and_thread_placements_publish_the_same_light_at_the_same_ticks() {
+fn every_stage_host_publishes_the_same_light_at_the_same_ticks() {
     let inline = light_by_tick(Placement::Inline);
     assert!(
         inline
@@ -174,4 +175,8 @@ fn inline_and_thread_placements_publish_the_same_light_at_the_same_ticks() {
         "every section is lit by the end"
     );
     assert_eq!(inline, light_by_tick(Placement::Thread));
+    assert_eq!(
+        inline,
+        light_by_tick(&StagePool::new("stages", NonZeroUsize::MIN))
+    );
 }

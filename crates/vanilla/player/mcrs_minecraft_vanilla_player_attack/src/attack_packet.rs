@@ -11,26 +11,25 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
-use mcrs_minecraft_engine_damage::{Dying, PendingHits, damage_type_id};
+use mcrs_minecraft_engine_damage::{PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{GameRules, InDimension};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player_state::{
-    ClientOnGround, LastMove, PlayerBody, PlayerFileState, PlayerSprinting, UnloadedClient,
-};
+use mcrs_minecraft_engine_player_state::{ClientLevel, LastMove, PlayerShape, UnloadedClient};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::damage_type_keys::PLAYER_ATTACK;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_motion_state::{FallDistance, OnGround, Transform};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAttack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
@@ -59,7 +58,7 @@ type Attackers<'w, 's> = Query<
         &'static Attributes,
         &'static mut AttackCounter,
         &'static Transform,
-        PlayerBody,
+        PlayerShape,
         Ref<'static, PlayerSprinting>,
         Motion,
         HeldStack,
@@ -70,31 +69,22 @@ type Attackers<'w, 's> = Query<
 
 #[derive(QueryData)]
 pub(crate) struct Motion {
-    on_ground: &'static ClientOnGround,
+    on_ground: &'static OnGround,
     last_move: &'static LastMove,
-    file_state: Option<&'static PlayerFileState>,
+    fall_distance: &'static FallDistance,
     dimension: &'static InDimension,
     effects: Option<&'static ActiveEffects>,
 }
 
 impl MotionItem<'_, '_> {
     fn falls(&self) -> bool {
-        !self.on_ground.0
-            && self
-                .file_state
-                .is_some_and(|state| state.fall_distance > 0.0)
+        !self.on_ground.0 && self.fall_distance.0 > 0.0
     }
 
-    fn allows_critical(
-        &self,
-        surroundings: &Surroundings,
-        position: DVec3,
-        dimensions: Dimensions,
-    ) -> bool {
+    fn allows_critical(&self, surroundings: &Surroundings, position: DVec3, bounds: Aabb) -> bool {
         let blinded = self
             .effects
             .is_some_and(|effects| effects.contains(MobEffect::Blindness));
-        let bounds = Aabb::of_body(position, dimensions.width, dimensions.height);
         self.falls() && !blinded && !surroundings.hold(self.dimension.0, position, bounds)
     }
 }
@@ -195,7 +185,7 @@ pub(crate) fn on_attack(
     targets: Targets,
     stacks: Option<Stacks>,
     surroundings: Surroundings,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     registries: Option<Res<CurrentRegistries>>,
     clock: Res<BirthClock>,
     mut pending: ResMut<PendingHits>,
@@ -206,7 +196,7 @@ pub(crate) fn on_attack(
         return;
     };
     let attacker = received.entity;
-    let Some(target) = targets.with_id(packet.entity_id.0) else {
+    let Some(target) = targets.named_by(attacker, packet.entity_id.0) else {
         return;
     };
     let Ok((
@@ -216,7 +206,7 @@ pub(crate) fn on_attack(
         attributes,
         mut counter,
         transform,
-        body,
+        shape,
         sprinting,
         motion,
         held,
@@ -230,8 +220,8 @@ pub(crate) fn on_attack(
         return;
     }
     let attributes = attributes.instances();
-    let dimensions = body.dimensions();
-    let eye = dimensions.eye(transform.translation);
+    let at = transform.translation;
+    let eye = shape.dimensions().eye(at);
     if !reaches(attributes, eye, &target) || held.is_piercing(stacks.as_ref()) {
         return;
     }
@@ -246,9 +236,7 @@ pub(crate) fn on_attack(
     let now = clock.0;
     let previous = *counter;
     counter.set_if_neq(AttackCounter { reset_at: now });
-    let pvp = rules
-        .as_deref()
-        .is_none_or(|rules| rules.is_on(GameRule::Pvp));
+    let pvp = rules.is_on(GameRule::Pvp);
     if target.kind == EntityType::Player && !pvp {
         return;
     }
@@ -261,13 +249,10 @@ pub(crate) fn on_attack(
     };
     let kind = attack_kind(
         strength > FULL_STRENGTH,
-        sprinting.is_sprinting(),
+        sprinting.0,
         &motion,
         attributes,
-        || {
-            target.living
-                && motion.allows_critical(&surroundings, transform.translation, dimensions)
-        },
+        || target.living && motion.allows_critical(&surroundings, at, shape.bounds(at)),
         || is_sword(registries, held.kind(stacks.as_ref())),
     );
     let primary = pending.push(
@@ -281,7 +266,7 @@ pub(crate) fn on_attack(
         knockback: Knockback {
             strength: attack_knockback(attributes, kind == AttackKind::Sprint),
             yaw: transform.rotation.yaw(),
-            position: transform.translation,
+            position: at,
         },
         hit: AttackHit::Primary {
             attacker,
@@ -289,7 +274,7 @@ pub(crate) fn on_attack(
             exhaustion: attack_exhaustion(mode.0),
         },
     });
-    if kind != AttackKind::Sweep {
+    if kind != AttackKind::Sweep || targets.client_level(attacker) == ClientLevel::Previous {
         return;
     }
     Sweep {
@@ -298,7 +283,7 @@ pub(crate) fn on_attack(
         primary,
         hit: Hit::new(sweep_amount(attributes, base_amount, strength), source),
         yaw: transform.rotation.yaw(),
-        from: transform.translation,
+        from: at,
         pvp,
     }
     .queue(&targets, &mut pending, &mut knockbacks);

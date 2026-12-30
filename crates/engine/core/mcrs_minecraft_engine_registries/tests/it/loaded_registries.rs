@@ -8,7 +8,7 @@ use mcrs_minecraft_assets::asset::read_whole;
 use mcrs_minecraft_assets::packs::{PackLayers, layered_file_source, layered_reader};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_datapack::VANILLA_PACK;
-use mcrs_minecraft_engine_registries::KnownPacks;
+use mcrs_minecraft_engine_registries::SelectedPacks;
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{
     ClientPacks, CurrentRegistries, Declaration, NetworkSnapshot, Registries,
@@ -146,7 +146,10 @@ fn the_plugin_and_the_directory_reader_load_equal_sets() {
     };
     assert_eq!(sent(&through_plugin_sent), sent(test_network()));
     assert_eq!(through_plugin_sent.tags(), test_network().tags());
-    assert_eq!(app.world().resource::<KnownPacks>().0, test_known_packs());
+    assert_eq!(
+        app.world().resource::<SelectedPacks>().known,
+        test_known_packs()
+    );
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

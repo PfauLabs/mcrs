@@ -1,22 +1,19 @@
-use crate::block_break::{
-    DESTRUCTION_NONE, Hit, break_block, destruction, harvest, level_event, observed,
-};
+use crate::block_break::{DESTRUCTION_NONE, destruction, level_event, observed};
+use crate::block_commands_ext::BlockCommandsExt;
+use crate::block_turn::{BlockBreak, BlockTurn};
 use crate::break_session::{BreakSession, Crack};
 use crate::dig_rate::dig_rate;
 use crate::diggers::Diggers;
-use crate::pending_writes::BlockWrites;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::system::{Query, Res, ResMut};
+use bevy_ecs::system::{Commands, Query, Res, ResMut};
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
-use mcrs_minecraft_engine_block_update::BlockBroken;
-use mcrs_minecraft_engine_bus::{ColumnChange, OutboundPlayerPacket};
+use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_player_state::ClientOnGround;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -41,13 +38,6 @@ fn advance(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the dig is taken out of the component before it advances, so the take already marks the component changed"
-    )
-)]
 pub(crate) fn advance_digs(
     mut diggers: ResMut<Diggers>,
     mut players: Query<(
@@ -55,30 +45,29 @@ pub(crate) fn advance_digs(
         &PlayerGameMode,
         &InDimension,
         &Transform,
-        PlayerBody,
-        &ClientOnGround,
+        PlayerShape,
+        &OnGround,
         &mut BreakSession,
     )>,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
-    mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
-    mut blocks: BlockWrites,
-    mut broken_blocks: MessageWriter<BlockBroken>,
+    mut commands: Commands,
 ) {
     let Some(definitions) = definitions else {
         return;
     };
     diggers.0.retain(|&player| {
-        let Ok((&Owner(session), mode, dimension, transform, body, &on_ground, mut digging)) =
+        let Ok((&Owner(session), mode, dimension, transform, shape, &on_ground, mut digging)) =
             players.get_mut(player)
         else {
             return false;
         };
+        let survival = mode.0 == GameMode::Survival;
         let view = world
             .get(dimension.0)
-            .filter(|_| mode.0 == GameMode::Survival);
-        let dimensions = body.dimensions();
+            .filter(|_| survival || mode.0 == GameMode::Creative);
+        let dimensions = shape.dimensions();
         let eye = dimensions.eye(transform.translation);
         let diggable = |pos: BlockPos| -> Result<Option<(BlockStateId, f32)>, Unavailable> {
             let Some(view) = view.as_ref() else {
@@ -102,7 +91,7 @@ pub(crate) fn advance_digs(
         };
         if let Some(mut dig) = digging.dig.take() {
             let pos = dig.crack.pos;
-            match diggable(pos) {
+            match if survival { diggable(pos) } else { Ok(None) } {
                 Ok(Some((_, rate))) => {
                     advance(&mut dig.crack, rate, session, &mut changes);
                     if dig.crack.dig.progress() <= 1.0 {
@@ -131,26 +120,17 @@ pub(crate) fn advance_digs(
                 .filter(|(state, _)| *state == delayed.state);
             if found.is_err() {
                 digging.delayed = Some(delayed);
-            } else if let (Some((state, rate)), Some(view)) = (same_block, view.as_ref()) {
+            } else if let Some((_, rate)) = same_block {
                 advance(&mut delayed.crack, rate, session, &mut changes);
                 if delayed.crack.dig.progress() < 1.0 {
                     digging.delayed = Some(delayed);
                 } else {
-                    let hit = Hit {
+                    commands.apply_blocks(BlockTurn::Break(BlockBreak {
                         pos,
-                        state,
-                        breaker: session,
-                        dimension: dimension.0,
-                    };
-                    let replaced = break_block(
-                        &definitions,
-                        view,
-                        &hit,
-                        &mut packets,
-                        &mut changes,
-                        &mut blocks,
-                    );
-                    broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, player));
+                        breaker: Some(player),
+                        drops: survival,
+                        expected: Some(delayed.state),
+                    }));
                 }
             }
         }

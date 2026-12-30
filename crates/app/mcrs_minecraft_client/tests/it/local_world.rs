@@ -12,7 +12,7 @@ use mcrs_minecraft_client_player::ClientPlayerPlugin;
 use mcrs_minecraft_client_session::{GAME_CLIENTBOUND, RequestedViewDistance};
 use mcrs_minecraft_client_world::GuiTickPlugin;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_gui_container::menu_screen_kind::ContainerScreen;
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
@@ -51,9 +51,9 @@ pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut 
                     .join("assets")
                     .display()
                     .to_string(),
-                data_pack: mcrs_minecraft_client_jar::vanilla_dir()
+                data_pack: mcrs_minecraft_client_jar::installed_vanilla()
                     .expect("the vanilla data pack is installed")
-                    .to_owned(),
+                    .clone(),
                 ops_file: None,
                 username: "Player".to_owned(),
                 open_to_lan: false,
@@ -242,8 +242,13 @@ pub(crate) fn discard_thrown_items(server: &mut App) {
         .add(add_item_discard);
 }
 
-fn add_item_discard(_: &World, _: &DimensionBuild<'_>, dimension: &mut SubApp) {
+fn add_item_discard(
+    _: &DimensionSeed,
+    _: &DimensionBuild<'_>,
+    dimension: &mut SubApp,
+) -> Result<(), NotInSeed> {
     dimension.add_systems(FixedUpdate, discard_items);
+    Ok(())
 }
 
 fn discard_items(items: Query<Entity, With<ItemEntity>>, mut commands: Commands) {

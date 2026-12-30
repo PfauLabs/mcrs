@@ -4,17 +4,18 @@ use bevy_ecs::resource::Resource;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource, Debug)]
 pub struct AiPanicCauses<A: 'static> {
-    ids: Vec<u32>,
+    ids: Vec<Id<DamageType>>,
     ai: PhantomData<fn() -> A>,
 }
 
 impl<A> AiPanicCauses<A> {
     #[must_use]
-    pub fn new(ids: impl IntoIterator<Item = u32>) -> Self {
-        let mut ids: Vec<u32> = ids.into_iter().collect();
+    pub fn new(ids: impl IntoIterator<Item = Id<DamageType>>) -> Self {
+        let mut ids: Vec<Id<DamageType>> = ids.into_iter().collect();
         ids.sort_unstable();
         ids.dedup();
         Self {
@@ -24,7 +25,7 @@ impl<A> AiPanicCauses<A> {
     }
 
     #[must_use]
-    pub fn contains(&self, damage_type: u32) -> bool {
+    pub(crate) fn contains(&self, damage_type: Id<DamageType>) -> bool {
         self.ids.binary_search(&damage_type).is_ok()
     }
 
@@ -36,10 +37,7 @@ impl<A> AiPanicCauses<A> {
             .tags::<DamageType>()
             .and_then(|tags| {
                 let tag = tags.id(panic_causes)?;
-                Some(Self::new(
-                    tags.members(tag)
-                        .filter_map(|id| u32::try_from(id.index()).ok()),
-                ))
+                Some(Self::new(tags.members(tag)))
             })
             .unwrap_or_default()
     }

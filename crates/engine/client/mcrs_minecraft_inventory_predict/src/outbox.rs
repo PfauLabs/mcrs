@@ -1,9 +1,10 @@
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
-use mcrs_minecraft_client_connection::ClientConnection;
-use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
@@ -27,11 +28,9 @@ pub(crate) enum Outgoing {
 
 pub(crate) fn send_outbox(
     mut outbox: ResMut<Outbox>,
-    connection: Option<Single<(&mut ClientConnection, &ConnectionState)>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
 ) {
-    let Some((mut connection, _)) = connection
-        .map(Single::into_inner)
-        .filter(|(_, state)| **state == ConnectionState::Game)
+    let Some(mut connection) = connection.and_then(|connection| connection.into_inner().writer())
     else {
         outbox.0.clear();
         return;

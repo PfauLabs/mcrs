@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_codec::int_value;
+use mcrs_minecraft_codec::cut_int_value;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -53,7 +53,7 @@ pub enum ClickEvent<I: TextTypes = ItemHover> {
 }
 
 fn positive_int<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
-    let value = int_value(d)?;
+    let value = cut_int_value(d)?;
     if value < 1 {
         return Err(de::Error::custom(format_args!(
             "Value must be positive: {value}"
@@ -281,7 +281,7 @@ where
         named.map(&Resolving(ctx))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<ClickEvent<I::Named>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<ClickEvent<I::Named>, ResolveError> {
         self.map(&Naming(names))
     }
 }

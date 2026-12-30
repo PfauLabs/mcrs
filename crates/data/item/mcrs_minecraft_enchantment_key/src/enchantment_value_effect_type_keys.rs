@@ -165,3 +165,20 @@ pub static ENCHANTMENT_VALUE_EFFECT_TYPE_777: KeyOrder<EnchantmentValueEffectTyp
         Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
     ],
 );
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_VALUE_EFFECT_TYPE_778: KeyOrder<EnchantmentValueEffectType> = KeyOrder::new(
+    &[
+        "minecraft:add", "minecraft:all_of", "minecraft:multiply", "minecraft:remove_binomial",
+        "minecraft:exponential", "minecraft:set",
+    ],
+    &[
+        Some(EnchantmentValueEffectType::Add), Some(EnchantmentValueEffectType::AllOf),
+        Some(EnchantmentValueEffectType::Multiply),
+        Some(EnchantmentValueEffectType::RemoveBinomial),
+        Some(EnchantmentValueEffectType::Exponential), Some(EnchantmentValueEffectType::Set),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
+    ],
+);

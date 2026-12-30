@@ -42,7 +42,7 @@ java -Xmx2G -jar server.jar nogui <in >server.log 2>&1 & server=$!
 trap 'kill $server $holder ${bot:-} ${tee:-} ${observer:-} ${injector:-} 2>/dev/null || true' EXIT
 until grep -q "Done (" server.log; do sleep 1; done
 if [ -n "${OBSERVER:-}" ]; then
-    python3 -I "$here/bot.py" "$port" "$protocol" "$root/assets/mcrs/protocol_translation/$protocol/packets.json" \
+    python3 -I "$here/../bot.py" "$port" "$protocol" "$root/assets/mcrs/protocol_translation/$protocol/packets.json" \
         "$out/observer.cap" Obs "$OBSERVER" >"$out/observer.out" 2>&1 & observer=$!
     until grep -q "Obs joined the game" server.log; do sleep 0.5; done
 fi
@@ -73,7 +73,7 @@ while IFS= read -r c || [ -n "$c" ]; do
                 done
                 joined=1; continue
             fi
-            (cd "$caller" && exec python3 -I "$here/bot.py" "$port" "$protocol" \
+            (cd "$caller" && exec python3 -I "$here/../bot.py" "$port" "$protocol" \
                 "$root/assets/mcrs/protocol_translation/$protocol/packets.json" "$out/session.cap" Bot \
                 "${BOT_SECONDS:-40}" "$@") >"$out/bot.out" 2>&1 & bot=$!
             until grep -q "Bot joined the game" server.log; do kill -0 $bot 2>/dev/null || break; sleep 0.5; done

@@ -13,8 +13,12 @@ pub struct InSession(pub Entity);
 #[relationship_target(relationship = InSession, linked_spawn)]
 pub struct SessionEntities(Vec<Entity>);
 
-#[derive(Component, Clone, Copy, Debug, Default)]
-pub struct LevelChunksLoadStarted;
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LevelChunksLoad {
+    #[default]
+    Awaited,
+    Started,
+}
 
 pub fn session_boundary(
     connections: Query<&ConnectionState, Changed<ConnectionState>>,
@@ -37,12 +41,14 @@ pub(crate) fn add_observers(app: &mut App) {
     app.add_observer(on_level_chunks_load_start);
 }
 
-fn on_level_chunks_load_start(event: On<Received<ClientboundGameEvent>>, mut commands: Commands) {
+fn on_level_chunks_load_start(
+    event: On<Received<ClientboundGameEvent>>,
+    mut loads: Query<&mut LevelChunksLoad>,
+) {
     if let Some(packet) = event.packet()
         && matches!(packet.game_event, GameEventKind::LevelChunksLoadStart)
+        && let Ok(mut load) = loads.get_mut(event.entity)
     {
-        commands
-            .entity(event.entity)
-            .try_insert(LevelChunksLoadStarted);
+        load.set_if_neq(LevelChunksLoad::Started);
     }
 }

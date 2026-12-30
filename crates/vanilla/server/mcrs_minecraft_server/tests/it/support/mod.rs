@@ -6,48 +6,66 @@ use std::time::{Duration, Instant};
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
+use bevy_ecs::world::World;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_player_state::ClientInfo;
-use mcrs_minecraft_engine_registries::{KnownPacks, install_item_table, install_registries};
+use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
+use mcrs_minecraft_engine_dimension::{InDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimensions::{DimensionTemplate, StartList};
+use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_player_state::{
+    ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, PlayerAppearance,
+};
+use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
+use mcrs_minecraft_engine_section::{
+    RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking,
+};
+use mcrs_minecraft_engine_server::runner::between_ticks;
+use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
+use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
-use mcrs_minecraft_registry_fixtures::{
-    test_corpus, test_known_packs, test_registries, test_registries_with,
-};
+use mcrs_minecraft_registry_fixtures::{TestCorpus, TestLoaded, tag_members};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, Dimensions, StructureGeneration, bake,
-};
+use mcrs_minecraft_world_preset::FlatSettings;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, DimensionEntry, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use bevy_ecs::message::Messages;
 use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_core::MainArm;
+use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
+use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, MainArm, ParticleStatus};
+use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{CompressionThreshold, PackedPacket, PacketEncoder};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundChangeDifficulty;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -58,37 +76,76 @@ use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaChatPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin,
 };
+use mcrs_minecraft_simulation::CellWrite;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::{self, PlayServer};
 
 pub fn standalone_corpus() -> &'static (Blocks, Items) {
-    test_corpus()
+    &CORPUS.definitions
 }
 
-static LOOT_REGISTRIES: LazyLock<Registries> =
-    LazyLock::new(|| test_registries_with(add_loot_tables));
+static LOADED: LazyLock<TestLoaded> = LazyLock::new(|| TestLoaded::with(add_loot_tables));
 
-pub fn loot_registries() -> &'static Registries {
-    &LOOT_REGISTRIES
+static HEIGHTMAP_PREDICATES: LazyLock<HeightmapPredicates> = LazyLock::new(|| {
+    let tags = test_registries()
+        .tags::<Block>()
+        .expect("the block tags are loaded");
+    heightmap_predicates(&standalone_corpus().0, &tags)
+});
+
+static CORPUS: LazyLock<TestCorpus> = LazyLock::new(|| TestCorpus::over(&LOADED.registries));
+
+pub fn test_registries() -> &'static Registries {
+    &LOADED.registries
 }
 
-pub fn known_packs() -> KnownPacks {
-    KnownPacks(test_known_packs().to_vec())
+pub fn test_item_table() -> ItemTable {
+    CORPUS.item_table
+}
+
+pub fn selected_packs() -> SelectedPacks {
+    SelectedPacks {
+        known: LOADED.known_packs.clone(),
+        ..SelectedPacks::default()
+    }
 }
 
 pub fn insert_registries(app: &mut App) {
     let (blocks, items) = standalone_corpus();
     install_registries(
         app.world_mut(),
-        loot_registries().clone(),
+        test_registries().clone(),
         blocks.clone(),
         items.clone(),
-    );
+    )
+    .unwrap();
+    app.insert_resource(test_item_table());
+    app.insert_resource(BlockHeightmapPredicates(HEIGHTMAP_PREDICATES.clone()));
+}
+
+pub fn flat_template(dimension_type: impl std::fmt::Display) -> DimensionTemplate {
+    DimensionTemplate {
+        dimension_type: dimension_type
+            .to_string()
+            .parse()
+            .expect("a dimension type is a valid identifier"),
+        ..DimensionTemplate::from_generator(flat_without_layers())
+    }
+}
+
+pub fn air_section() -> ChunkBlocks {
+    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR))
+}
+
+pub fn flat_without_layers() -> ChunkGenerator {
+    ChunkGenerator::Flat(FlatChunkGenerator {
+        settings: FlatSettings::default(),
+    })
 }
 
 pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
@@ -96,7 +153,7 @@ pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
         .unwrap_or_else(|error| panic!("the dimension type {name} is loaded: {error}"))
 }
 
-pub fn preset(name: impl std::fmt::Display) -> Dimensions {
+pub fn preset(name: impl std::fmt::Display) -> DimensionEntries {
     let presets = test_registries()
         .registry::<WorldPreset>()
         .expect("the presets are loaded");
@@ -109,31 +166,10 @@ pub fn preset(name: impl std::fmt::Display) -> Dimensions {
 }
 
 pub fn baked(
-    dimensions: &Dimensions,
+    dimensions: &DimensionEntries,
     registries: &Registries,
 ) -> Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)> {
     bake(dimensions, registries).expect("a list with an overworld bakes")
-}
-
-pub fn dimension_list_with_extra() -> DimensionList {
-    use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-
-    let mut dimensions = preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
-    dimensions.insert(
-        "test:extra".parse().unwrap(),
-        DimensionEntry {
-            dimension_type: dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-            generator: ChunkGenerator::Debug,
-            structures: StructureGeneration::On,
-        },
-    );
-    DimensionList::new(
-        baked(&dimensions, test_registries())
-            .into_iter()
-            .map(|(key, entry)| (key, entry.dimension_type)),
-    )
 }
 
 pub fn update_until_playing(app: &mut App) {
@@ -144,11 +180,32 @@ pub fn update_until_playing(app: &mut App) {
     }
 }
 
+pub fn start_list_is_open(app: &App) -> bool {
+    let running = app.world().resource::<RunningDimensions>();
+    let mut listed = app.world().resource::<StartList>().iter();
+    listed.all(|row| running.find(&row.key).is_some())
+}
+
+pub fn open_start_list(app: &mut App) {
+    update_until_playing(app);
+    host_app::carry_out_orders_until(app, |app| start_list_is_open(app));
+    between_ticks(app);
+}
+
+pub fn update_until_open(app: &mut App) {
+    open_start_list(app);
+    app.update();
+}
+
 pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
     ClientInfo {
-        locale: "en_us".to_owned(),
-        view_distance,
-        chat_mode: ChatMode::Enabled,
+        view_distance: ClientViewDistance(view_distance),
+        appearance: PlayerAppearance {
+            skin_parts: DisplayedSkinParts::new(),
+            main_arm: MainArm::Right,
+        },
+        chat_mode: ClientChatMode(ChatMode::Enabled),
+        locale: ClientLocale("en_us".into()),
     }
 }
 
@@ -178,17 +235,11 @@ pub fn column_sections(
 
 pub fn saved_block_entities(
     chunk: &mcrs_minecraft_anvil::Chunk,
-) -> Result<Vec<mcrs_minecraft_block_entity::GeneratedBlockEntity>, mcrs_minecraft_nbt::Error> {
+) -> Result<Vec<mcrs_minecraft_block_entity::TypedBlockEntity>, mcrs_minecraft_nbt::Error> {
     chunk
         .block_entities
         .iter()
-        .filter(|compound| {
-            compound
-                .get_string("id")
-                .and_then(mcrs_minecraft_block_entity::GeneratedBlockEntity::kind_of)
-                .is_some()
-        })
-        .map(mcrs_minecraft_block_entity::GeneratedBlockEntity::from_compound)
+        .map(mcrs_minecraft_block_entity::TypedBlockEntity::from_compound)
         .collect()
 }
 
@@ -257,8 +308,8 @@ pub fn chats(packets: &[PacketPayload]) -> Vec<Text<Named>> {
     packets
         .iter()
         .filter_map(|packet| match packet {
-            PacketPayload::SystemChat(chat) => {
-                Some(chat.content.to_text().unwrap().map(&ItemHoverMap).unwrap())
+            PacketPayload::SystemChat { content, .. } => {
+                Some(content.clone().map(&ItemHoverMap).unwrap())
             }
             _ => None,
         })
@@ -312,7 +363,7 @@ pub fn capture(
 
 pub fn add_placing_plugins(app: &mut App) {
     app.add_plugins((
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,
         VanillaBlockPlacePlugin,
@@ -321,26 +372,20 @@ pub fn add_placing_plugins(app: &mut App) {
 
 pub fn placing_app_with(table: ItemTable) -> App {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), table).unwrap();
+    app.insert_resource(table);
     add_placing_plugins(&mut app);
     app
 }
 
-pub fn write_block(
-    server: &mut PlayServer,
-    dimension: Entity,
-    pos: BlockPos,
-    state: BlockStateId,
-    flags: BlockUpdateFlags,
-) {
-    server
-        .world()
-        .resource_mut::<Messages<BlockSetRequest>>()
-        .write(BlockSetRequest {
-            flags,
-            recursion_left: 1,
-            ..BlockSetRequest::set(dimension, pos, state)
-        });
+pub fn write_block(world: &mut World, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
+    let write = CellWrite {
+        flags,
+        ..CellWrite::set(pos, state)
+    };
+    world
+        .commands()
+        .apply_blocks(BlockTurn::Write([write].into_iter().collect()));
+    world.flush();
 }
 
 pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
@@ -479,7 +524,7 @@ pub fn run_case<F: FnOnce()>(failed: &mut Vec<String>, check: F) {
     row(failed, std::any::type_name::<F>(), check);
 }
 
-pub const WATCHER: PlayerSession = PlayerSession(u64::MAX);
+pub const WATCHER: PlayerSession = PlayerSession(u32::MAX);
 
 pub fn hears(holder: PlayerSession, change: &ColumnChange) -> bool {
     let beside_the_event = || match change.audience {
@@ -489,4 +534,101 @@ pub fn hears(holder: PlayerSession, change: &ColumnChange) -> bool {
         ColumnAudience::Everyone | ColumnAudience::Newcomers => None,
     };
     change.audience.reaches(holder, beside_the_event)
+}
+
+fn can_break_text(blocks: &str) -> mcrs_minecraft_text::Text {
+    let snbt = format!(
+        r#"{{text:"x",italic:false,hover_event:{{action:"show_item",id:"minecraft:stick",components:{{"minecraft:can_break":{{blocks:{blocks}}}}}}}}}"#
+    );
+    let tag = mcrs_minecraft_snbt::parse_compound(&snbt).expect("the text is SNBT");
+    from_tag(NbtTag::Compound(tag)).expect("the text reads")
+}
+
+pub(crate) fn sand_as_tag_and_as_members() -> (mcrs_minecraft_text::Text, mcrs_minecraft_text::Text)
+{
+    let members = tag_members::<Block>(test_registries(), "minecraft:sand").join("\",\"");
+    (
+        can_break_text("\"#minecraft:sand\""),
+        can_break_text(&format!("[\"{members}\"]")),
+    )
+}
+
+pub(crate) fn set_host(server: &mut PlayServer, wish: PauseWish) {
+    server
+        .app
+        .world_mut()
+        .resource_mut::<PauseRequest>()
+        .set_host(wish);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct StackValue {
+    pub(crate) item: Item,
+    pub(crate) count: u8,
+}
+
+pub(crate) fn read_stack_value(world: &World, stack: Entity) -> StackValue {
+    let stack = world.entity(stack);
+    let kind = stack.get::<Kind>().unwrap();
+    StackValue {
+        item: Item::from_protocol_id(kind.0).unwrap(),
+        count: stack.get::<Count>().unwrap().get(),
+    }
+}
+
+pub(crate) fn dropped(world: &mut World) -> Vec<StackValue> {
+    let stacks: Vec<Entity> = world
+        .query_filtered::<Entity, With<Dropped>>()
+        .iter(world)
+        .collect();
+    let mut dropped: Vec<StackValue> = stacks
+        .into_iter()
+        .map(|stack| read_stack_value(world, stack))
+        .collect();
+    dropped.sort_unstable();
+    dropped
+}
+
+pub(crate) fn packed(packet: &[u8]) -> PackedPacket {
+    PackedPacket::pack(
+        packet,
+        CompressionThreshold(0),
+        &mut PacketEncoder::default(),
+    )
+    .expect("the packet packs")
+}
+
+pub fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
+    let section_pos = SectionPos::from(pos);
+    let world = server.world();
+    if world
+        .get::<SectionIndex>(dimension)
+        .unwrap()
+        .blocks(section_pos)
+        .is_some()
+    {
+        return;
+    }
+    let section = world
+        .spawn((section_pos, InDimension(dimension), SectionStage::Loaded))
+        .id();
+    let mut random_ticks = world.remove_resource::<RandomTickIndex>();
+    let mut index = world.get_mut::<SectionIndex>(dimension).unwrap();
+    index.insert(section_pos, section);
+    index.land(
+        section_pos,
+        section,
+        air_section(),
+        random_ticks.as_mut(),
+        Ticking::Static,
+    );
+    if let Some(random_ticks) = random_ticks {
+        world.insert_resource(random_ticks);
+    }
+    world.write_message(SectionStageChanged::spawned(
+        section,
+        section_pos,
+        dimension,
+        SectionStage::Loaded,
+    ));
 }

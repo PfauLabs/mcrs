@@ -386,6 +386,16 @@
     ]
   },
   {
+    "name": "enchantment_effect_forms",
+    "task": "dumpGolden",
+    "outputs": [
+      {
+        "file": "effect_forms.txt",
+        "to": "docs/spec/fixtures/enchantment-network"
+      }
+    ]
+  },
+  {
     "name": "registry_values",
     "task": "dumpGolden",
     "outputs": [
@@ -542,6 +552,16 @@
       {
         "file": "block_occlusion_shade.json",
         "to": "crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla"
+      }
+    ]
+  },
+  {
+    "name": "biome_tint",
+    "task": "dumpBiomeTint",
+    "outputs": [
+      {
+        "file": "biome_tint.json",
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },

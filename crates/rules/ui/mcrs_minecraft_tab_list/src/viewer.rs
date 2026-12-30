@@ -63,6 +63,11 @@ pub struct TabViewer {
 
 impl TabViewer {
     #[must_use]
+    pub fn follows_table(&self) -> bool {
+        self.overrides.is_empty()
+    }
+
+    #[must_use]
     pub fn follows_table_at(&self, uuid: &Uuid) -> bool {
         find(&self.overrides, uuid).is_none()
     }
@@ -108,7 +113,9 @@ impl TabViewer {
             }
         }
         patch.own.finish();
-        self.overrides.clone_from(&overrides);
+        self.overrides.clear();
+        self.overrides.reserve_exact(overrides.len());
+        self.overrides.extend_from_slice(&overrides);
         patch.overrides = overrides;
     }
 
@@ -143,7 +150,7 @@ impl TabViewer {
                 None => held.map_or(common_held, |row| row.entry.as_ref()),
             };
             let wanted = wanted.map_or(common, |row| row.entry.as_ref());
-            let step = Step::between(diff.occasion, held, wanted);
+            let step = Step::between(&diff.measured, held, wanted);
             patch.own.push(step, held, wanted);
             if let Some(Moved {
                 step: Step::Change(fields),

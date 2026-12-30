@@ -1,4 +1,5 @@
 use core::time::Duration;
+use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
@@ -7,8 +8,9 @@ use bevy_ecs::prelude::{
 };
 use mcrs_engine_store::{ChunkVersion, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_engine_bus::WallClock;
-use mcrs_minecraft_engine_column_lifecycle::{LoadCentres, SectionSimulation};
+use mcrs_minecraft_engine_column_lifecycle::{LightGated, LoadCentres, SectionSimulation};
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
@@ -19,12 +21,12 @@ use rustc_hash::FxHashMap;
 use tracing::info_span;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
-use crate::column_production::ColumnProduction;
+use crate::column_production::{ColumnProduction, Lights};
 use crate::column_store::{Answer, Arrived, ColumnStoreLink, NoColumn, ReadFrom};
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
 use crate::section_edits::SectionEdits;
-use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
+use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities, SavedLight};
 
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
@@ -136,14 +138,6 @@ pub(crate) fn fetch_loading_columns(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only for a column that the store returns in this tick, and the landed sections move into the section entities"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn land_stored_columns(
     dim: Single<(Entity, &mut SectionIndex, Option<&SectionSimulation>), With<Dimension>>,
     mut random_ticks: Option<ResMut<RandomTickIndex>>,
@@ -154,10 +148,11 @@ pub(crate) fn land_stored_columns(
     mut pending_heightmaps: ResMut<PendingColumnHeightmaps>,
     mut pending_facts: ResMut<PendingColumnFacts>,
     mut commands: Commands,
-    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    mut scheduled: ResMut<ScheduledTicks>,
     mut answers: Local<Vec<Arrived>>,
     mut pace: ResMut<LandingPace>,
     centres: Option<Res<LoadCentres>>,
+    light_gated: Option<Res<LightGated>>,
 ) {
     let _span = info_span!("world::column_landing").entered();
     let (dim, section_index, simulation) = dim.into_inner();
@@ -191,6 +186,7 @@ pub(crate) fn land_stored_columns(
                 column,
                 sections: &read.sections,
                 from: read.from,
+                lights: Lights::behind(light_gated.as_deref()),
             };
             land_column(
                 landing,
@@ -199,7 +195,7 @@ pub(crate) fn land_stored_columns(
                 &positions,
                 commands.reborrow(),
                 &mut pending_heightmaps,
-                scheduled.as_deref_mut(),
+                &mut scheduled,
             );
             store.note_landed();
             if reads_store {
@@ -343,6 +339,7 @@ struct Landing<'a> {
     column: ColumnPos,
     sections: &'a [Entity],
     from: ReadFrom,
+    lights: Lights,
 }
 
 fn ticking(simulation: Option<&SectionSimulation>, pos: SectionPos) -> Ticking {
@@ -353,6 +350,48 @@ fn ticking(simulation: Option<&SectionSimulation>, pos: SectionPos) -> Ticking {
     }
 }
 
+fn row_of(entry: &SavedBlockEntity) -> Option<i32> {
+    Some(entry.position()?.y >> SectionPos::BITS)
+}
+
+fn take_unplaceable(
+    entries: &mut Vec<SavedBlockEntity>,
+    min_section_y: i32,
+    sections: &[StoredSection],
+) -> Vec<SavedBlockEntity> {
+    entries
+        .extract_if(.., |entry| {
+            row_of(entry)
+                .and_then(|row| row.checked_sub(min_section_y))
+                .and_then(|index| usize::try_from(index).ok())
+                .and_then(|index| sections.get(index))
+                .is_none()
+        })
+        .collect()
+}
+
+fn spawn_raw_block_entities(
+    mut commands: Commands<'_, '_>,
+    sections: &[Entity],
+    positions: &Query<&SectionPos>,
+    unknown: Vec<SavedBlockEntity>,
+) {
+    let mut by_row: BTreeMap<i32, Vec<_>> = BTreeMap::new();
+    for entry in unknown {
+        if let Some(row) = row_of(&entry) {
+            by_row.entry(row).or_default().push(entry);
+        }
+    }
+    for &section in sections {
+        let Ok(&pos) = positions.get(section) else {
+            continue;
+        };
+        if let Some(raw) = by_row.remove(&pos.y) {
+            commands.entity(section).try_insert(RawBlockEntities(raw));
+        }
+    }
+}
+
 fn land_column(
     mut landing: Landing<'_>,
     stored: StoredColumn,
@@ -360,13 +399,14 @@ fn land_column(
     positions: &Query<&SectionPos>,
     mut commands: Commands<'_, '_>,
     pending_heightmaps: &mut PendingColumnHeightmaps,
-    scheduled: Option<&mut ScheduledTicks>,
+    scheduled: &mut ScheduledTicks,
 ) {
+    let keeps_light = landing.lights == Lights::No && stored.is_lit();
     let StoredColumn {
+        is_light_on,
         min_section_y,
         sections,
         mut block_entities,
-        unknown_block_entities,
         heightmaps,
         structures,
         inhabited_time,
@@ -378,6 +418,10 @@ fn land_column(
         mut ticks,
         ..
     } = stored;
+    let unplaced_block_entities = take_unplaceable(&mut block_entities, min_section_y, &sections);
+    let (unknown_block_entities, mut block_entities): (Vec<_>, Vec<_>) = block_entities
+        .into_iter()
+        .partition(SavedBlockEntity::is_opaque);
     let mut contents: Vec<Option<StoredSection>> = sections.into_iter().map(Some).collect();
     let mut landed_rows: Vec<i32> = Vec::new();
     for &section in landing.sections {
@@ -406,34 +450,31 @@ fn land_column(
             stages.set(section, SectionStage::Loading);
             continue;
         }
-        let held =
-            block_entities.extract_if(.., |entry| entry.position().y >> SectionPos::BITS == pos.y);
+        let held = block_entities.extract_if(.., |entry| row_of(entry) == Some(pos.y));
         spawn_block_entities(commands.reborrow(), section, held);
         let mut entity = commands.entity(section);
         entity.try_insert((content.biomes, SectionEdits::Saved));
         if landing.from == ReadFrom::Store {
             entity.try_insert(TakenFromStore);
         }
+        if keeps_light {
+            entity.try_insert(SavedLight::Kept { is_light_on });
+            if let Some(light) = content.block_light {
+                entity.try_insert(light);
+            }
+            if let Some(light) = content.sky_light {
+                entity.try_insert(light);
+            }
+        }
         stages.set(section, SectionStage::Loaded);
         landed_rows.push(pos.y);
     }
-    let mut raw_by_row: std::collections::BTreeMap<i32, Vec<_>> = std::collections::BTreeMap::new();
-    for entry in unknown_block_entities {
-        if let Some(y) = entry.get_int("y") {
-            raw_by_row
-                .entry(y >> SectionPos::BITS)
-                .or_default()
-                .push(entry);
-        }
-    }
-    for &section in landing.sections {
-        let Ok(&pos) = positions.get(section) else {
-            continue;
-        };
-        if let Some(raw) = raw_by_row.remove(&pos.y) {
-            commands.entity(section).try_insert(RawBlockEntities(raw));
-        }
-    }
+    spawn_raw_block_entities(
+        commands.reborrow(),
+        landing.sections,
+        positions,
+        unknown_block_entities,
+    );
     if !landed_rows.is_empty() {
         landing.facts.0.insert(
             (landing.dim, landing.column),
@@ -446,14 +487,13 @@ fn land_column(
                     post_processing,
                     upgrade_data,
                     blending_data,
+                    unplaced_block_entities,
                 },
             ),
         );
     }
-    if let Some(scheduled) = scheduled {
-        ticks.retain_rows(&landed_rows);
-        scheduled.hold(&ticks);
-    }
+    ticks.retain_rows(&landed_rows);
+    scheduled.hold(&ticks);
     if !landing.sections.is_empty() {
         pending_heightmaps
             .0
@@ -492,23 +532,46 @@ pub(crate) mod tests {
         )
     }
 
-    #[test]
-    fn column_facts_live_once_on_the_column_and_survive_the_snapshot() {
-        use crate::column_snapshot::ColumnSnapshots;
-        use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
+    struct LandedColumn {
+        world: World,
+        column: Entity,
+        sections: Vec<Entity>,
+    }
+
+    const COLUMN: ColumnPos = ColumnPos::new(1, 2);
+    const ROWS: i32 = 3;
+
+    fn three_air_sections() -> StoredColumn {
         use mcrs_minecraft_chunk::ChunkBlocks;
         use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
-        use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
-        use mcrs_minecraft_engine_section::{SectionStates, reconcile_columns};
+        use mcrs_minecraft_engine_section::SectionStates;
         use mcrs_voxel::BlockStateId;
 
-        const ROWS: i32 = 3;
-        let column = ColumnPos::new(1, 2);
+        let mut stored = empty_column();
+        stored.sections = (0..ROWS)
+            .map(|_| {
+                StoredSection::new(
+                    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                    BiomePalette::default(),
+                    None,
+                    None,
+                )
+            })
+            .collect();
+        stored
+    }
+
+    fn land_whole_column(stored: StoredColumn) -> LandedColumn {
+        use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+        use mcrs_minecraft_engine_section::reconcile_columns;
+
+        let column = COLUMN;
         let mut world = World::new();
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
         let sections: Vec<Entity> = (0..ROWS)
@@ -528,34 +591,6 @@ pub(crate) mod tests {
             DimensionTypeConfig::new(0, 16 * ROWS as u32),
         ));
 
-        let mut stored = empty_column();
-        stored.sections = (0..ROWS)
-            .map(|_| {
-                StoredSection::new(
-                    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
-                    BiomePalette::default(),
-                    None,
-                    None,
-                )
-            })
-            .collect();
-        stored.inhabited_time = 77;
-        stored.retrogen = Some(RetroGen {
-            target_status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
-            statuses_to_rerun: Vec::new(),
-            has_below_zero_retrogen: false,
-            missing_bedrock: Vec::new(),
-        });
-        stored.structures = ChunkStructures {
-            references: [(
-                ResourceLocationBuf::read("minecraft:village").unwrap(),
-                [ColumnPos::new(0, 0)].into(),
-            )]
-            .into(),
-            ..Default::default()
-        };
-        let expected_structures = stored.structures.clone();
-
         let mut store = ColumnStoreLink::default();
         for &section in &sections {
             store.take(column, section);
@@ -573,8 +608,6 @@ pub(crate) mod tests {
         world.run_system_once(reconcile_columns).unwrap();
         world.run_system_once(attach_column_facts).unwrap();
 
-        assert_eq!(world.query::<&ColumnStructures>().iter(&world).count(), 1);
-        assert_eq!(world.query::<&ColumnRecord>().iter(&world).count(), 1);
         let entity = world.get::<ColumnIndex>(dim).unwrap()[&column].entity;
         let maps = mcrs_minecraft_heightmap::ColumnHeightmapSet::new(
             mcrs_minecraft_volume::ColumnLayout::new(0, 1).expect("a column extent"),
@@ -582,14 +615,99 @@ pub(crate) mod tests {
         world
             .entity_mut(entity)
             .insert((maps.surface, maps.solid, maps.motion, maps.no_leaves));
+        LandedColumn {
+            world,
+            column: entity,
+            sections,
+        }
+    }
+
+    #[test]
+    fn column_facts_live_once_on_the_column_and_survive_the_snapshot() {
+        use crate::column_snapshot::SavedColumns;
+        use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
+        use mcrs_minecraft_block_entity::TypedBlockEntity;
+        use mcrs_voxel::BlockPos;
+
+        let mut stored = three_air_sections();
+        stored.inhabited_time = 77;
+        stored.retrogen = Some(RetroGen {
+            target_status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
+            statuses_to_rerun: Vec::new(),
+            has_below_zero_retrogen: false,
+            missing_bedrock: Vec::new(),
+        });
+        stored.structures = ChunkStructures {
+            references: [(
+                ResourceLocationBuf::read("minecraft:village").unwrap(),
+                [ColumnPos::new(0, 0)].into(),
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let expected_structures = stored.structures.clone();
+        let outside = [-1, 16 * ROWS].map(|y| {
+            let chest = TypedBlockEntity::chest(BlockPos::new(16, y, 32), "loot".to_owned(), 0);
+            SavedBlockEntity::from_typed(chest).unwrap()
+        });
+        stored.block_entities = outside.to_vec();
+
+        let LandedColumn {
+            mut world, column, ..
+        } = land_whole_column(stored);
+
+        assert_eq!(world.query::<&ColumnStructures>().iter(&world).count(), 1);
+        assert_eq!(world.query::<&ColumnRecord>().iter(&world).count(), 1);
         let snapshot = world
-            .run_system_once(move |snapshots: ColumnSnapshots| snapshots.take(entity))
+            .run_system_once(move |snapshots: SavedColumns| snapshots.take(column))
             .unwrap()
             .expect("the column is whole");
         assert_eq!(snapshot.structures, expected_structures);
+        assert_eq!(snapshot.block_entities, outside);
         assert_eq!(snapshot.inhabited_time, 77);
         assert!(snapshot.retrogen.is_some());
         assert_eq!(snapshot.sections.len(), ROWS as usize);
+    }
+
+    #[test]
+    fn a_landed_column_keeps_its_saved_light_until_a_block_changes() {
+        use crate::cold_columns::mark_changed_sections;
+        use crate::column_snapshot::SavedColumns;
+        use mcrs_minecraft_chunk::{LightStorage, SkyLight};
+        use mcrs_minecraft_engine_block_update::BlockPlaced;
+        use mcrs_minecraft_random_tick::BlockUpdateFlags;
+        use mcrs_voxel::{BlockPos, BlockStateId};
+
+        let light = Some(SkyLight(LightStorage::Uniform(7)));
+        let mut stored = three_air_sections();
+        stored.is_light_on = true;
+        stored.sections[1].sky_light = light.clone();
+        let LandedColumn {
+            mut world,
+            column,
+            sections,
+        } = land_whole_column(stored);
+
+        let saved = |world: &mut World| {
+            let column = world
+                .run_system_once(move |snapshots: SavedColumns| snapshots.take(column))
+                .unwrap()
+                .expect("the column is whole");
+            let sky: Vec<_> = column.sections.into_iter().map(|s| s.sky_light).collect();
+            (column.is_light_on, sky)
+        };
+        assert_eq!(saved(&mut world), (true, vec![None, light, None]));
+        MessageRegistry::register_message::<BlockPlaced>(&mut world);
+        world.write_message(BlockPlaced {
+            chunk: sections[0],
+            chunk_pos: SectionPos::new(COLUMN.x, 0, COLUMN.z),
+            block_pos: BlockPos::new(COLUMN.x * 16, 0, COLUMN.z * 16),
+            old_state: BlockStateId::AIR,
+            new_state: mcrs_minecraft_registry_fixtures::block_state("minecraft:stone", &[]),
+            flags: BlockUpdateFlags::empty(),
+        });
+        world.run_system_once(mark_changed_sections).unwrap();
+        assert_eq!(saved(&mut world), (false, vec![None; ROWS as usize]));
     }
 
     #[test]
@@ -600,6 +718,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
         let sections: Vec<Entity> = (0..2)
@@ -673,6 +792,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let dim = world.spawn_empty().id();
         world
             .entity_mut(dim)
@@ -705,6 +825,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         world.init_resource::<ColumnProduction>();
         let dim = world.spawn_empty().id();
         let gone = world
@@ -783,6 +904,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
         let [first, second] = [0, 1].map(|y| {
@@ -873,6 +995,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         world.init_resource::<ColumnProduction>();
         world.spawn((Dimension, SectionIndex::new()));
         let section = world.spawn(SectionStage::Fetching).id();
@@ -921,6 +1044,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let mut stored = empty_column();
         stored.sections = vec![StoredSection::new(
             mcrs_minecraft_chunk::ChunkBlocks::new(
@@ -1037,6 +1161,7 @@ pub(crate) mod tests {
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
+        world.init_resource::<ScheduledTicks>();
         world.insert_resource(LandingPace {
             nanos_per_unit: nanos(LANDING_TARGET),
             ..LandingPace::default()
@@ -1114,14 +1239,20 @@ pub(crate) mod tests {
     fn a_column_read_for_a_view_and_its_sections_lands_once_and_the_view_reads_the_dimension() {
         use crate::column_production::Lights;
         use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+        use mcrs_minecraft_engine_session::ChunkTrackingView;
 
         let column = ColumnPos::new(0, 0);
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         let mut production = ColumnProduction::default();
+        production.screen(
+            &mut vec![ChunkTrackingView::new(column, 2, 1)],
+            None,
+            &mut store,
+        );
         let loading = ColumnLoading::bounded(0..=0);
         let mut pending = Vec::new();
-        production.want(column, &store);
+        assert!(production.want(column, &store));
         production.move_wanted(Some(&loading), &mut store, Lights::No, &mut pending);
         assert!(
             store.reads.contains_key(&column),
@@ -1136,6 +1267,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
         world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
         let dim = world.spawn_empty().id();
         let pos = SectionPos::new(column.x, 0, column.z);
         let section = world

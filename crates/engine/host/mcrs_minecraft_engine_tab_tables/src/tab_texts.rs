@@ -1,9 +1,8 @@
-use std::slice;
-
 use mcrs_minecraft_engine_tab_list::{TabLook, TabSkin};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_replication_codec::ListedProfile;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
+use mcrs_minecraft_item_shape_codec::write_text;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_tab_list::{SkinId, TextId};
 use mcrs_minecraft_text::{IntoText, RawText, Text};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -35,18 +34,18 @@ impl Frame {
 #[derive(Debug)]
 pub(crate) struct HeldLook {
     name: NameId,
-    parts: TabLook,
+    parts: Option<Box<TabLook>>,
     skin: Option<SkinId>,
     frame: Frame,
 }
 
 impl HeldLook {
     pub(crate) fn order(&self) -> Option<i32> {
-        self.parts.order.map(|order| order.0)
+        self.parts.as_ref()?.order.map(|order| order.0)
     }
 
     pub(crate) fn ping(&self) -> Option<i32> {
-        self.parts.ping.map(|ping| ping.0)
+        self.parts.as_ref()?.ping.map(|ping| ping.0)
     }
 
     pub(crate) fn skin(&self) -> Option<SkinId> {
@@ -54,7 +53,7 @@ impl HeldLook {
     }
 
     pub(crate) fn game_mode(&self) -> Option<GameMode> {
-        self.parts.game_mode.map(|game_mode| game_mode.0)
+        self.parts.as_ref()?.game_mode.map(|game_mode| game_mode.0)
     }
 
     pub(crate) fn frame(&self) -> Frame {
@@ -62,18 +61,21 @@ impl HeldLook {
     }
 
     fn prefix(&self) -> Option<&Text> {
-        self.parts.prefix.as_ref().map(|prefix| &prefix.0)
+        let parts = self.parts.as_ref()?;
+        parts.prefix.as_ref().map(|prefix| &prefix.0)
     }
 
     pub(crate) fn name(&self) -> Option<&Text> {
-        self.parts.name.as_ref().map(|name| &name.0)
+        let parts = self.parts.as_ref()?;
+        parts.name.as_ref().map(|name| &name.0)
     }
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct TabTexts {
     texts: FxHashMap<TextId, RawText<'static>>,
-    skins: FxHashMap<SkinId, ListedProfile>,
+    scratch: Vec<u8>,
+    skins: FxHashMap<SkinId, ProfileProperties>,
     names: FxHashMap<NameKey, Option<TextId>>,
     ended: FxHashSet<NameId>,
     last: u64,
@@ -84,23 +86,29 @@ impl TabTexts {
         self.texts.get(&id)
     }
 
-    pub(crate) fn skin(&self, id: SkinId) -> Option<&ListedProfile> {
+    pub(crate) fn skin(&self, id: SkinId) -> Option<&ProfileProperties> {
         self.skins.get(&id)
     }
 
-    pub(crate) fn hold(&mut self, parts: &TabLook) -> HeldLook {
+    pub(crate) fn hold<L: NameIds + IdNames>(&mut self, parts: &TabLook, names: &L) -> HeldLook {
         let mut look = HeldLook {
             name: NameId(self.next()),
-            parts: TabLook::default(),
+            parts: None,
             skin: None,
             frame: Frame::default(),
         };
-        self.replace(&mut look, parts);
+        self.replace(&mut look, parts, names);
         look
     }
 
-    pub(crate) fn replace(&mut self, look: &mut HeldLook, parts: &TabLook) -> bool {
-        let held = &look.parts;
+    pub(crate) fn replace<L: NameIds + IdNames>(
+        &mut self,
+        look: &mut HeldLook,
+        parts: &TabLook,
+        names: &L,
+    ) -> bool {
+        let default = TabLook::default();
+        let held = look.parts.as_deref().unwrap_or(&default);
         if held == parts {
             return false;
         }
@@ -111,17 +119,27 @@ impl TabTexts {
             || held.game_mode != parts.game_mode;
         if held.header != parts.header {
             self.remove(look.frame.header);
-            look.frame.header = self.add(parts.header.as_ref().map(|header| &header.0));
+            look.frame.header = parts
+                .header
+                .as_ref()
+                .and_then(|header| self.add(&header.0, names));
         }
         if held.footer != parts.footer {
             self.remove(look.frame.footer);
-            look.frame.footer = self.add(parts.footer.as_ref().map(|footer| &footer.0));
+            look.frame.footer = parts
+                .footer
+                .as_ref()
+                .and_then(|footer| self.add(&footer.0, names));
         }
         if reskinned {
             self.remove_skin(look.skin);
-            look.skin = parts.skin.as_ref().and_then(|skin| self.add_skin(skin));
+            look.skin = parts.skin.as_ref().map(|skin| self.add_skin(skin));
         }
-        look.parts = parts.clone();
+        if *parts == default {
+            look.parts = None;
+        } else {
+            **look.parts.get_or_insert_default() = parts.clone();
+        }
         if renamed {
             self.rename(look);
         }
@@ -170,19 +188,25 @@ impl TabTexts {
         ended.clear();
     }
 
-    pub(crate) fn text_name(&mut self, child: &HeldLook, text: &Text) -> Option<TextId> {
+    pub(crate) fn text_name<L: NameIds + IdNames>(
+        &mut self,
+        child: &HeldLook,
+        text: &Text,
+        names: &L,
+    ) -> Option<TextId> {
         let key = NameKey {
             child: Some(child.name),
             player: None,
         };
-        self.name(key, child.prefix(), child.name().unwrap_or(text))
+        self.name(key, child.prefix(), child.name().unwrap_or(text), names)
     }
 
-    pub(crate) fn player_name(
+    pub(crate) fn player_name<L: NameIds + IdNames>(
         &mut self,
         child: Option<&HeldLook>,
         player: &HeldLook,
-        username: &Text,
+        username: &RawText<'static>,
+        names: &L,
     ) -> Option<TextId> {
         let child_prefix = child.and_then(HeldLook::prefix);
         let child_name = child.and_then(HeldLook::name);
@@ -197,29 +221,48 @@ impl TabTexts {
             child: child.filter(|_| names_child).map(|child| child.name),
             player: names_player.then_some(player.name),
         };
-        self.name(key, prefix, name.unwrap_or(username))
+        if let Some(held) = self.names.get(&key) {
+            return *held;
+        }
+        if let Some(name) = name {
+            return self.name(key, prefix, name, names);
+        }
+        let username = username
+            .to_text()
+            .inspect_err(|error| {
+                tracing::warn!("a tab list name did not decode: {error:#}");
+            })
+            .ok()?;
+        self.name(key, prefix, &username, names)
     }
 
-    fn name(&mut self, key: NameKey, prefix: Option<&Text>, name: &Text) -> Option<TextId> {
+    fn name<L: NameIds + IdNames>(
+        &mut self,
+        key: NameKey,
+        prefix: Option<&Text>,
+        name: &Text,
+        names: &L,
+    ) -> Option<TextId> {
         if let Some(held) = self.names.get(&key) {
             return *held;
         }
         let id = match prefix {
-            None => self.add(Some(name)),
-            Some(prefix) => self.add(Some(
-                &Text::text("")
+            None => self.add(name, names),
+            Some(prefix) => {
+                let joined = Text::text("")
                     .add_child(prefix.clone())
-                    .add_child(name.clone()),
-            )),
+                    .add_child(name.clone());
+                self.add(&joined, names)
+            }
         };
         self.names.insert(key, id);
         id
     }
 
-    fn add(&mut self, text: Option<&Text>) -> Option<TextId> {
-        let text = encoded(text?)?;
+    fn add<L: NameIds + IdNames>(&mut self, text: &Text, names: &L) -> Option<TextId> {
+        let raw = encoded(text, names, &mut self.scratch)?;
         let id = TextId(self.next());
-        self.texts.insert(id, text);
+        self.texts.insert(id, raw);
         Some(id)
     }
 
@@ -229,13 +272,10 @@ impl TabTexts {
         }
     }
 
-    fn add_skin(&mut self, skin: &TabSkin) -> Option<SkinId> {
-        let skin = ListedProfile::encode(Uuid::nil(), "", slice::from_ref(&skin.0))
-            .inspect_err(|error| tracing::warn!("a tab list skin did not encode: {error:#}"))
-            .ok()?;
+    fn add_skin(&mut self, skin: &TabSkin) -> SkinId {
         let id = SkinId(self.next());
-        self.skins.insert(id, skin);
-        Some(id)
+        self.skins.insert(id, skin.0.clone());
+        id
     }
 
     fn remove_skin(&mut self, id: Option<SkinId>) {
@@ -250,8 +290,13 @@ impl TabTexts {
     }
 }
 
-pub(crate) fn encoded(text: &Text) -> Option<RawText<'static>> {
-    RawText::from_text(text)
+pub(crate) fn encoded<L: NameIds + IdNames>(
+    text: &Text,
+    names: &L,
+    scratch: &mut Vec<u8>,
+) -> Option<RawText<'static>> {
+    write_text(text, names, scratch)
+        .map(RawText::into_owned)
         .inspect_err(|error| tracing::warn!("a tab list text did not encode: {error:#}"))
         .ok()
 }

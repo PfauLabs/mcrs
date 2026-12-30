@@ -8,7 +8,7 @@ use mcrs_minecraft_item_model::item_model_bake::BakedNode;
 use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_model::item_model_eval::Evaluator;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
@@ -29,17 +29,13 @@ const LEAF: &str = r#"{"type": "minecraft:empty"}"#;
 
 struct World;
 
-impl NameLookup for World {
+impl NameIds for World {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         match (table, name.to_string().as_str()) {
             (NameTable::Enchantment, "minecraft:sharpness") => Some(0),
             (NameTable::Enchantment, "minecraft:fire_aspect") => Some(1),
             _ => None,
         }
-    }
-
-    fn name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
-        None
     }
 }
 

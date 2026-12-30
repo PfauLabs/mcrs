@@ -3,7 +3,7 @@ use mcrs_minecraft_client_local_server::test_support;
 use mcrs_minecraft_container_click::EntryPress;
 use mcrs_minecraft_engine_inventory_menu::{EntryPressed, MenuButtons, MenuOpened, MenuParts};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_table::ItemTable;
 
@@ -115,10 +115,15 @@ fn serve_button_menu(server: &mut App) {
         .add(add_button_menu);
 }
 
-fn add_button_menu(_: &World, _: &DimensionBuild<'_>, dimension: &mut SubApp) {
+fn add_button_menu(
+    _: &DimensionSeed,
+    _: &DimensionBuild<'_>,
+    dimension: &mut SubApp,
+) -> Result<(), NotInSeed> {
     dimension
         .add_observer(declare_button)
         .add_systems(FixedUpdate, answer_presses);
+    Ok(())
 }
 
 fn declare_button(

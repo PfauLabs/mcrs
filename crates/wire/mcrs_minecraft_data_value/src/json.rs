@@ -1,6 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_nbt::nbt_tag::fold_duplicate_keys;
+use mcrs_minecraft_nbt_serde::whole;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -37,11 +38,6 @@ impl Json {
             _ => None,
         }
     }
-}
-
-pub(crate) fn whole(value: f64) -> Option<i64> {
-    const BOUND: f64 = 9_223_372_036_854_775_808.0;
-    (value.fract() == 0.0 && value.abs() < BOUND).then_some(value as i64)
 }
 
 impl Serialize for Json {

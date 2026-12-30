@@ -1,0 +1,31 @@
+features-none start_configuration
+features-none update_enabled_features 00
+features-kept start_configuration
+features-last start_configuration
+features-last update_enabled_features 00
+features-last update_enabled_features 01 116d696e6563726166743a76616e696c6c61
+features-last-none start_configuration
+features-last-none update_enabled_features 01 116d696e6563726166743a76616e696c6c61
+features-last-none update_enabled_features 00
+features-repeated start_configuration
+features-repeated update_enabled_features 02 116d696e6563726166743a76616e696c6c61 116d696e6563726166743a76616e696c6c61
+tags start_configuration
+tags update_tags @join,only=minecraft:block,first_entry=minecraft:climbable
+tags-kept start_configuration
+tags-other-registry start_configuration
+tags-other-registry update_tags @join,only=minecraft:item
+tags-first start_configuration
+tags-first select_known_packs @join
+tags-first update_tags @join
+tags-first registry_data @join
+tags-play update_tags @join,only=minecraft:block,first_entry=minecraft:climbable
+tags-play start_configuration
+tags-zero start_configuration
+tags-zero update_tags 01 0f6d696e6563726166743a626c6f636b 00
+tags-one start_configuration
+tags-one update_tags 01 0f6d696e6563726166743a626c6f636b 01 136d696e6563726166743a636c696d6261626c65 01 00
+tags-missing start_configuration
+tags-missing select_known_packs @join
+tags-missing registry_data @join
+tags-missing update_tags @join,without=minecraft:exclusive_set/armor
+tags-in-play update_tags 01 0f6d696e6563726166743a626c6f636b 01 136d696e6563726166743a636c696d6261626c65 01 00

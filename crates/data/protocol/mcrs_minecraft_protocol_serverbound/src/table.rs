@@ -22,6 +22,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "container_slot_state_changed" => ServerboundContainerSlotStateChanged,
         "cookie_response" => ServerboundCookieResponse<'a>,
         "custom_payload" => ServerboundCustomPayload<'a>,
+        "debug_subscription_request" => ServerboundDebugSubscriptionRequest,
         "edit_book" => ServerboundEditBook<'a>,
         "interact" => ServerboundInteract,
         "lock_difficulty" => ServerboundLockDifficulty,

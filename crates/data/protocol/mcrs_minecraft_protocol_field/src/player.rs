@@ -53,12 +53,6 @@ pub enum PlayerAction {
     Stab,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Encode, Decode)]
-pub enum HumanoidArm {
-    Left,
-    Right,
-}
-
 #[derive(Copy, Clone, Debug, Encode, Decode)]
 pub struct CommandArgumentSignature<'a> {
     pub argument_name: Bounded<&'a str, 16>,

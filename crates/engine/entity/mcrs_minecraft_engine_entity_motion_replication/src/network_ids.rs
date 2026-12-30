@@ -7,6 +7,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_replication::wire_id;
 use rustc_hash::FxHashMap;
 
@@ -19,6 +20,11 @@ impl NetworkIds {
     #[must_use]
     pub fn get(&self, id: i32) -> Option<Entity> {
         self.0.get(&id).copied()
+    }
+
+    #[must_use]
+    pub fn is_live(&self, id: EntityId) -> bool {
+        self.0.contains_key(&wire_id(id).0)
     }
 }
 

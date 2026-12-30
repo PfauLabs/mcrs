@@ -7,6 +7,7 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
 use mcrs_minecraft_falling_block::ConcreteTable;
 use mcrs_minecraft_falling_block::FallingBlockTable;
+use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_voxel::BlockStateId;
@@ -56,6 +57,9 @@ pub static TABLE: LazyLock<FallingBlockTable> = LazyLock::new(|| {
         &concrete,
     )
 });
+
+pub static GRAVITY: LazyLock<GravityStates> =
+    LazyLock::new(|| GravityStates::new(&DEFINITIONS, &test_registries().tags::<Block>().unwrap()));
 
 pub fn state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
     let entry = DEFINITIONS.block(block).expect(block);

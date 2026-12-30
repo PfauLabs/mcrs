@@ -18,7 +18,8 @@ The rules state results, not algorithms. Each rule has a fidelity class (GOAL se
   **qualified player**, **visibility factor**, **line of sight check**, **feet point**,
   **eye point**, **feet distance**, **order key**, **world query**, **keyed random value**.
 - **Stored target**: the one entity that a mob keeps as its target, or none.
-- **Valid target test**: a test of an entity for one mob. It is false for a player in the game mode
+- **Valid target test**: a test of an entity for one mob. It is false for an entity that is dead or
+  in the dying state. It is false for a `ghast`. It is false for a player in the game mode
   `creative` or `spectator`. It is false when the mob cannot attack the entity (CGOAL-NEAR-002,
   step 4, first part). Else it is true.
 - **Attack target**: the stored target when it passes the valid target test now, else none. A goal
@@ -37,7 +38,7 @@ The rules state results, not algorithms. Each rule has a fidelity class (GOAL se
 - **Ordered to sit**: a server state of a tame mob. A player of the owner sets and clears it.
 - **Sitting pose**: an entity data bit of a tame mob that the client shows.
 - **Ally**: an entity B is an ally of a mob A when both are on the same team, or A is tame and B is
-  its owner or an ally of its owner. Teams are a hook.
+  its owner or an ally of its owner. An entity is an ally of itself. Teams are a hook.
 - **Within home**: a block position is within home of a mob when the mob has no home, or the
   squared distance from the position to the home block is less than the square of the home radius
   (GOAL-POS-001).
@@ -102,6 +103,9 @@ Out of scope:
   `sulfur_cube_hot`.
 - The game rules `universal_anger` and `forgive_dead_players`.
 - The packet `swing_animation` (`assets/mcrs/reports/packets.json`).
+- `tools/vanilla-server/experiments/mob-without-ai/recording.json`: mobs of a vanilla server without
+  AI. The cases are `stored_target` (CGOAL-NEAR-013), `alerts` (CGOAL-HURT-007) and `anger`
+  (CGOAL-RESET-ANGER-007).
 
 ## 1. Target selection
 
@@ -145,7 +149,7 @@ value. The base gives these parts:
 - Continue condition: let `T` be the attack target. When it is none, let `T` be the goal target.
   The condition is true when all these conditions are true:
   - `T` exists;
-  - `M` can attack `T` (CGOAL-NEAR-002, step 4, first part);
+  - `T` passes the valid target test for `M` (section 0.1), as an attack target must;
   - `M` and `T` are not on the same team;
   - the feet distance from `M` to `T` is at most the follow distance;
   - when the goal must see: the line of sight check to `T` is true, or the unseen count after an
@@ -156,6 +160,22 @@ value. The base gives these parts:
 
 The goal target is set only by the hurt-by goal (CGOAL-HURT-003). The other target goals keep no goal
 target. Thus their continue condition is false at once when another goal clears the attack target.
+
+**CGOAL-NEAR-013** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). The target of a mob without AI. No goal of the mob reads or writes the stored target,
+because no goal runs (GOAL-FRM-009). Thus no goal drops the target for the distance or for the line
+of sight. Another mob can still set the target (CGOAL-HURT-007).
+
+The valid target test still applies in each tick, also without AI. Thus the attack target of a dead
+entity is none. In the reference, the mob keeps the stored target. The server clears an invalid
+stored target instead (CGOAL-DEV-011). When the AI returns, a target goal that was active evaluates
+its continue condition again (GOAL-FRM-013).
+
+Experiment: let a cow hit a zombie, so that the zombie attacks the cow. Add `NoAI:1b` to the zombie.
+Move the cow 100 blocks up, wait 100 ticks, bring both to their places, and remove `NoAI`. The
+zombie attacks the cow again. In a control run, the zombie keeps its AI, and it does not attack the
+cow after the cow comes back. The line of sight and the valid target test come from the reference
+alone.
 
 ### 1.2 The nearest attackable target goal
 
@@ -339,6 +359,7 @@ action of the hurt-by goal does these steps in this order:
   - when the mob can be tame: the entity has the same owner as the mob. Two entities with no owner
     have the same owner;
   - it is not an ally of `A`;
+  - it is not `A`;
   - its type is not in the set of types that do not receive the alert.
 - Select: all.
 - Cadence: one time, at the start of the hurt-by goal with the alert.
@@ -353,7 +374,24 @@ attack target stays until a goal of the receiver changes it.
 pair action "alert" of AIT-CPL-004. The proposer is the mob of the hurt-by goal. The grant checks
 each receiver again: it is alive, of the same type, and has no attack target now. The envelope: the
 receivers get the new attack target at the merge point of the tick of the proposal (AIT-CPL-002,
-AIT-DEV-005).
+AIT-DEV-005). The server applies the alert only while the proposer holds `A`. Thus a refused change
+of the proposer stops the alert.
+
+**CGOAL-HURT-007** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). The hurt-by record and the alert without AI:
+
+- A hit sets the record as CGOAL-HURT-001 states. The base entity tick clears it as with AI.
+- A mob without AI does not alert, because its hurt-by goal does not run.
+- A mob without AI receives an alert (CGOAL-HURT-004). Its stored target changes, and the mob does
+  not move.
+
+When the AI returns, the hurt-by goal reads the record that remains. With an attack time that
+differs from the kept one, the goal can start and then alert.
+
+Experiment: put two wild wolves near each other, and add `NoAI:1b` to the first. Let a cow hit the
+first wolf: no wolf gets `angry_at`. Remove `NoAI`: the second wolf gets `angry_at` within 10 ticks.
+With a new pair, let a cow hit the second wolf. The first wolf gets `angry_at`, and it does not
+move. The clear of the record and the condition on the attack time come from the reference alone.
 
 ### 2.1 Work of the hurt-by goal
 
@@ -675,8 +713,8 @@ present". The update does these steps:
    2. When the target is new, or the option is true: start the anger timer.
 3. When the anger target existed before step 2, the mob is not angry, and one of these is true:
    `T` is none; `T` is not a valid player target; the option is false: stop the anger.
-4. When the anger target of before step 2 refers to a loaded player in the game mode `creative` or
-   `spectator`, or the difficulty is `peaceful`: stop the anger.
+4. When the anger target of before step 2 refers to a loaded player, and (this player is in the
+   game mode `creative` or `spectator`, or the difficulty is `peaceful`): stop the anger.
 
 A valid player target is a player who is not in the game mode `creative` or `spectator`, while the
 difficulty is not `peaceful`. Steps 3 and 4 read the anger target of before step 2.
@@ -694,7 +732,8 @@ these is true:
 - the anger target refers to `C`.
 
 When a player dies and the game rule `forgive_dead_players` is true, each neutral mob whose anger
-target refers to that player stops the anger.
+target refers to that player stops the anger. The mob must be within 32 blocks horizontally and 10
+blocks vertically of the death position (PLD-DTH-004).
 
 **CGOAL-RESET-ANGER-005** (`source_suggested`, semantic, confidence: high, fidelity: exact). The
 reset of universal anger is a target goal that holds no flag (GOAL-FRM-003). It has the option
@@ -704,7 +743,10 @@ reset of universal anger is a target goal that holds no flag (GOAL-FRM-003). It 
   is a player, and the attack time of the record is more than the kept attack time.
 - Start action: keep the attack time. Refresh universal anger of the mob. With the option: make
   `Q-ANGER-ALERT`, and refresh universal anger of each member.
-- Continue condition: the start condition. Thus the goal stops in the next full evaluation.
+- Continue condition: the start condition. When no new hit of a player arrives, the goal stops in
+  the next full evaluation. A new hit before that evaluation keeps the goal running. The goal then
+  does not start again and refreshes nothing, until a full evaluation finds the start condition
+  false.
 
 `Q-ANGER-ALERT` is `Q-ALERT` (CGOAL-HURT-004) with only these filters: the entity is not a
 spectator and is not the mob. The box uses the follow range with no scale.
@@ -714,6 +756,27 @@ spectator and is not the mob. The box uses the follow range with no scale.
 evaluation. The goal holds no flag, so it is examined in each full evaluation. A server can test the
 game rule one time for each tick and skip the goal in each mob. The anger update (CGOAL-RESET-ANGER-003)
 reads only the own mob and the liveness of the stored target. It is a reflex with no world query.
+
+**CGOAL-RESET-ANGER-007** (`source_suggested_black_box_confirmed`, semantic, confidence: high,
+fidelity: exact). The anger without AI. The end time is a game time, so it comes nearer also while
+the mob has no AI. The anger update (CGOAL-RESET-ANGER-003) depends on the type:
+
+| Type | The update in a tick without AI |
+|------|---------------------------------|
+| `wolf` (WOLF-ANGER-002), `polar_bear`, `iron_golem`, `enderman` | it runs |
+| `bee`, `zombified_piglin` | it does not run, because it is a part of the AI step |
+
+A mob of the second row keeps its anger state and its stored target, except as CGOAL-NEAR-013
+states. The first update after the return applies CGOAL-RESET-ANGER-003 to that state. The reset of
+universal anger is a goal, so it does not run without AI. A mob without AI receives the universal
+anger of another mob (`Q-ANGER-ALERT`). The death of a player ends its anger as CGOAL-RESET-ANGER-004
+states.
+
+Experiment: let a player in survival mode hit a mob of each type of the table. Add `NoAI:1b` to each
+mob, wait 1000 ticks, and read `angry_at` and `anger_end_time`. The wolf, the polar bear, the iron
+golem and the enderman have a new end time. The zombified piglin and the bee keep both values,
+although the end time is in the past. Remove `NoAI`: in 3 ticks, the piglin has a new end time, and
+the bee has no anger. The universal anger and the death of the player come from the reference alone.
 
 ## 6. The goals of a tame mob
 
@@ -776,7 +839,7 @@ The teleport to the owner makes 10 tries around the block position `O` of the ow
 `dx` and `dz` uniform in `[-3, 3]`. When both `|dx|` and `|dz|` are less than 2, the try fails.
 Else it draws `dy` uniform in `[-1, 1]`, and tests the block position `O + (dx, dy, dz)`:
 
-- its mob path type for the mob is `WALKABLE` (PATH-TYP-004);
+- its block path type is `WALKABLE` (PATH-TYP-003);
 - the block below is not a leaves block, unless the type can fly to its owner;
 - the box of the mob, moved by the offset from its block position to the tested position, has no
   collision.
@@ -879,6 +942,72 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
   same deviation.
 - **Visible to the client:** rarely.
 
+### CGOAL-DEV-004: The anger state and the hurt-by record are not saved
+
+- **Rule:** CGOAL-HURT-001, CGOAL-RESET-ANGER-002.
+- **Reference:** the save keeps both. A load restores them.
+- **Visible to the client:** yes. A mob that was angry is calm after a load.
+
+### CGOAL-DEV-006: A goal drops a target that another writer set
+
+- **Rule:** CGOAL-NEAR-003.
+- **Reference:** the continue condition reads the attack target. Thus a goal continues with a target
+  that another writer set.
+- **Deviation:** a goal stops when the stored target is not the target that the goal set. The
+  non-tame variant (CGOAL-NEAR-007) is the exception: it reads the stored target only at its first
+  evaluation after the start, to find a refused change. The stop action of each goal clears only its
+  own target (RFD 86). A stored target of none also stops each goal other than the non-tame variant.
+  Thus the server does not use the goal target of CGOAL-NEAR-003.
+- **Visible to the client:** yes. A mob can select a different target.
+
+### CGOAL-DEV-007: No head item that lowers the visibility
+
+- **Rule:** GOAL-QRY-002 in CGOAL-NEAR-002.
+- **Reference:** a head item can lower the visibility of its wearer for one kind of observer.
+- **Deviation:** the visibility factor ignores the head item.
+- **Visible to the client:** yes. A mob sees such a wearer from farther away.
+
+### CGOAL-DEV-008: A wild wolf does not hunt baby turtles
+
+- **Rule:** WOLF-TGT-001, priority 6.
+- **Deviation:** the target list of the wolf does not have this goal.
+- **Visible to the client:** yes.
+
+### CGOAL-DEV-009: The death of a player ends the anger of a mob that arrives later
+
+- **Rule:** CGOAL-RESET-ANGER-004.
+- **Reference:** only the mobs in the box at the time of the death stop the anger.
+- **Deviation:** a mob that enters the box while the player is dead also stops the anger.
+- **Visible to the client:** rarely.
+
+### CGOAL-DEV-010: The anger update tests the anger target for a death
+
+- **Rule:** CGOAL-RESET-ANGER-003, step 1.
+- **Reference:** the update tests the stored target.
+- **Deviation:** our goals drop a dead target before the anger update. Thus the update tests the
+  anger target. A dead anger target that is not a player stops the anger when the mob has no attack
+  target.
+- **Visible to the client:** rarely. The anger also stops when the mob lost the target before the
+  death of the target.
+
+### CGOAL-DEV-011: The server clears an invalid stored target
+
+- **Rule:** CGOAL-NEAR-001 and the term "attack target".
+- **Reference:** the mob keeps the stored target. The attack target reads it as none while it fails
+  the valid target test.
+- **Deviation:** the server clears the stored target.
+- **Visible to the client:** yes. For example, a player who leaves the game mode `creative` is not
+  the target again by itself.
+
+### CGOAL-DEV-012: The hurt-by record does not test the causing entity or the wind charge
+
+- **Rule:** CGOAL-HURT-001.
+- **Reference:** the record needs a living causing entity. A wind charge sets no record on a hit
+  entity of the tag `no_anger_from_wind_charge`.
+- **Deviation:** the server implements neither condition. Today only the attack of a player sets a
+  causing entity. Both conditions come with projectiles.
+- **Visible to the client:** no.
+
 ## 9. Unresolved
 
 - **U1**: the knockback of a melee hit, and the extra knockback of the attribute
@@ -887,3 +1016,5 @@ action. The collision test of CGOAL-OWNER-005 and the move read the same state o
 - **U3**: the item component `attack_range`, and an item in the main hand of an attacker, are hooks.
 - **U4**: AIT-VAN-011 must state that the must-reach option applies only to the single-candidate
   test (CGOAL-DEV-001).
+- **U5**: the avoid goal of the wolf sets the attack target to none. State how the hurt-by goal
+  keeps its goal target.

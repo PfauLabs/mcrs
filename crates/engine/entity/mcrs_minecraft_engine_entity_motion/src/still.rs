@@ -2,18 +2,27 @@ use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_motion_state::{BodyState, OrientationState};
+use mcrs_minecraft_motion_state::{OrientationState, Transform};
 
-use crate::{Body, Orientation};
+use crate::Contacts;
+use crate::entity_motion::{OrientationComponents, orientation_components};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Still;
 
 #[must_use]
-pub fn still_body(uuid: EntityUuid, position: DVec3, orientation: OrientationState) -> impl Bundle {
-    let body = BodyState {
-        position,
-        ..BodyState::default()
+pub fn still_entity(
+    uuid: EntityUuid,
+    position: DVec3,
+    orientation: OrientationState,
+) -> impl Bundle {
+    let OrientationComponents {
+        look: rotation,
+        body: body_rotation,
+    } = orientation_components(&orientation);
+    let transform = Transform {
+        translation: position,
+        rotation,
     };
-    (Body::new(body), Orientation::new(orientation), uuid, Still)
+    (transform, body_rotation, Contacts::default(), uuid, Still)
 }

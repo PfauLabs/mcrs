@@ -16,7 +16,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
-import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,9 +27,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.util.HashOps;
 
@@ -57,32 +54,7 @@ public final class CodecGoldens {
     static final HexFormat HEX = HexFormat.of();
     static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
-    private static final Map<String, Golden> GOLDENS = new LinkedHashMap<>();
-
-    static {
-        GOLDENS.put("snbt", NbtGoldens::snbt);
-        GOLDENS.put("hash_ops", NbtGoldens::hashOps);
-        GOLDENS.put("nbt_depth", NbtDepthGoldens::depth);
-        GOLDENS.put("text_vanilla", TextGoldens::vanilla);
-        GOLDENS.put("text_probe", TextGoldens::probe);
-        GOLDENS.put("text_nbt", TextGoldens::nbt);
-        GOLDENS.put("text_wire", TextGoldens::wire);
-        GOLDENS.put("item_plain", ItemGoldens::plain);
-        GOLDENS.put("item_nested", ItemGoldens::nested);
-        GOLDENS.put("item_predicate", ItemGoldens::predicate);
-        GOLDENS.put("item_kinds", ItemGoldens::kinds);
-        GOLDENS.put("item_holders", ItemGoldens::holders);
-        GOLDENS.put("item_registry_refs", ItemGoldens::registryRefs);
-        GOLDENS.put("item_records", ItemGoldens::records);
-        GOLDENS.put("recipe_packets", PacketGoldens::recipePackets);
-        GOLDENS.put("particles", PacketGoldens::particles);
-        GOLDENS.put("inventory_packets", PacketGoldens::inventoryPackets);
-        GOLDENS.put("join_packets", PacketGoldens::joinPackets);
-        GOLDENS.put("serverbound_game_packets", PacketGoldens::serverboundGamePackets);
-        GOLDENS.put("frames", FrameGoldens::frames);
-        GOLDENS.put("vanilla_player", PlayerGoldens::vanillaPlayer);
-        GOLDENS.put("registry_values", RegistryGoldens::registryValues);
-    }
+    private static final Map<String, Golden> GOLDENS = GoldenTable.goldens();
 
     private CodecGoldens() {}
 
@@ -114,11 +86,9 @@ public final class CodecGoldens {
 
     static void withSession(final Body body) throws Exception {
         try (MultiPackResourceManager resources = new MultiPackResourceManager(
-                PackType.SERVER_DATA, List.of(ServerPacksSource.createVanillaPackSource().fullResources())
+                PackType.SERVER_DATA, List.of(VanillaWorld.pack())
             )) {
-            LayeredRegistryAccess<RegistryLayer> layers = RegistryLayer.createRegistryAccess();
-            RegistryAccess.Frozen loaded = BlockDefinitionDumper.loadWorldRegistries(resources, layers);
-            RegistryAccess.Frozen access = layers.replaceFrom(RegistryLayer.WORLD, loaded).compositeAccess();
+            RegistryAccess.Frozen access = VanillaWorld.registries(resources);
             BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(access).forEach(pending -> pending.apply());
             body.write(new Session(
                 access,

@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_lobby_scenario"
+description = "The plan of a lobby load run and the records that the server and the load generator exchange"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_process_usage.workspace = true
+mcrs_test_alloc.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -5,14 +5,15 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{Changed, Or, With};
 use bevy_ecs::system::{Commands, Populated};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_player_state::PlayerFileState;
+use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_player_state::PlayerFood;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHealth;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
+#[component(storage = "SparseSet")]
 pub(crate) struct SentHealth {
     health: f32,
     food: i32,
@@ -30,23 +31,20 @@ pub(crate) fn send_health(
         (
             Entity,
             &Health,
-            &PlayerFileState,
+            &PlayerFood,
             &Owner,
             Option<&mut SentHealth>,
         ),
-        (
-            With<Player>,
-            Or<(Changed<Health>, Changed<PlayerFileState>)>,
-        ),
+        (With<Player>, Or<(Changed<Health>, Changed<PlayerFood>)>),
     >,
     mut writer: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
-    for (player, health, file_state, &Owner(session), sent) in &mut players {
+    for (player, health, food, &Owner(session), sent) in &mut players {
         let current = SentHealth {
             health: health.state().health,
-            food: file_state.food_level,
-            saturation: if file_state.food_saturation_level == 0.0 {
+            food: food.level,
+            saturation: if food.saturation == 0.0 {
                 Saturation::Empty
             } else {
                 Saturation::Positive
@@ -66,8 +64,8 @@ pub(crate) fn send_health(
             session,
             PacketPayload::SetHealth(ClientboundSetHealth {
                 health: health.state().health,
-                food: VarInt(file_state.food_level),
-                saturation: file_state.food_saturation_level,
+                food: VarInt(food.level),
+                saturation: food.saturation,
             }),
         ));
     }

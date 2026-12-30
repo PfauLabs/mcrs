@@ -7,13 +7,12 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::{
     CameraSectionReady, ClientTerrainSet, ColumnChange, ColumnStore,
 };
+use mcrs_minecraft_client_options::BlendRadius;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::ColumnPos;
 
-use crate::block_catalog::BlockCatalog;
-use crate::block_catalog::bake_catalog;
+use crate::block_catalog::{BlockCatalog, bake_catalog, bake_pending};
 use crate::cave::{self, CaveCull};
-use crate::column_tints::ColumnTints;
 use crate::loader::Loader;
 use crate::section_drawn::SectionDrawn;
 use crate::stream_focus::StreamFocus;
@@ -24,6 +23,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_gui_debug::ReloadChunks;
+use mcrs_minecraft_mesh::MeshTables;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render_frame::TerrainShade;
 use mcrs_minecraft_render_terrain::{Budget, Uploads};
@@ -33,6 +33,11 @@ use mcrs_minecraft_resource_set::active_resource_set::ActiveResourceSet;
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LightOptions {
     pub smooth_light: SmoothLight,
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BiomeBlend {
+    pub radius: BlendRadius,
 }
 
 #[derive(Resource, Clone, Copy)]
@@ -72,13 +77,13 @@ impl Plugin for StreamPlugin {
             .add_message::<SectionDrawn>()
             .add_message::<ReloadChunks>()
             .insert_resource(BlockCatalog::new())
-            .insert_resource(ColumnTints::new(self.budget.sprites.tint_size))
             .insert_resource(self.uploads.clone())
             .insert_resource(self.pacing)
             .insert_resource(UploadBacklog {
                 limit: self.budget.sprites.upload.saturating_mul(BACKLOG_FRAMES),
             })
             .init_resource::<LightOptions>()
+            .init_resource::<BiomeBlend>()
             .init_resource::<TerrainShade>()
             .init_resource::<CameraSectionReady>()
             .add_systems(
@@ -93,8 +98,9 @@ impl Plugin for StreamPlugin {
                     follow_camera,
                     remesh_on_light_options,
                     reload_chunks.run_if(on_message::<ReloadChunks>),
-                    bake_catalog.run_if(resource_exists::<ActiveResourceSet>),
-                    tint_columns,
+                    bake_catalog
+                        .run_if(resource_exists::<ActiveResourceSet>.and_then(bake_pending)),
+                    remesh_on_biome_tints,
                     place_meshes,
                     project_camera_section_ready,
                     flush_streams,
@@ -121,7 +127,7 @@ impl Plugin for StreamPlugin {
                 derive_biome_tints
                     .in_set(SessionSet::Derive)
                     .after(bake_catalog)
-                    .before(tint_columns)
+                    .before(remesh_on_biome_tints)
                     .run_if(resource_exists::<CurrentRegistries>)
                     .run_if(resource_exists::<ActiveResourceSet>),
             )
@@ -155,14 +161,6 @@ pub fn can_stream(
     store.is_some() && blocks.is_some() && cameras.single().is_ok()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the queue buckets are allocated once, and the eviction heap is rebuilt only when the camera enters another section"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn follow_camera(
     mut loader: ResMut<Loader>,
     mut focus: ResMut<StreamFocus>,
@@ -180,19 +178,10 @@ pub(crate) fn refocus(loader: &mut Loader, mut focus: StreamFocus, eye: Vec3) ->
     focus
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only on a frame with column changes, and the early return skips the other frames"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn adopt_columns(
     mut changes: MessageReader<ColumnChange>,
     mut loader: ResMut<Loader>,
     mut catalog: ResMut<BlockCatalog>,
-    mut tints: ResMut<ColumnTints>,
     mut drawn: ResMut<Messages<SectionDrawn>>,
     focus: Res<StreamFocus>,
     store: Res<ColumnStore>,
@@ -203,14 +192,7 @@ fn adopt_columns(
     }
     let _adopting = info_span!("stream adopt").entered();
     catalog.cover(&definitions);
-    loader.adopt(
-        changes.read(),
-        &store,
-        &mut catalog,
-        &mut tints,
-        &focus,
-        &mut drawn,
-    );
+    loader.adopt(changes.read(), &store, &mut catalog, &focus, &mut drawn);
 }
 
 fn trace_column_changes(
@@ -228,17 +210,10 @@ fn frame_start(time: &Time<Real>) -> Instant {
     time.last_update().unwrap_or(time.startup())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the tints are derived only after the registries change"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 fn derive_biome_tints(
     registries: Res<CurrentRegistries>,
     pack: Res<ActiveResourceSet>,
+    current: Option<ResMut<BiomeTints>>,
     mut commands: Commands,
 ) {
     if !registries.is_changed() {
@@ -248,40 +223,21 @@ fn derive_biome_tints(
         for failure in &failures {
             warn!("{failure}");
         }
-        commands.insert_resource(tints);
+        if let Some(mut current) = current {
+            current.set_if_neq(tints);
+        } else {
+            commands.insert_resource(tints);
+        }
     } else {
         error!("the session registries hold no biomes to tint columns by");
         commands.remove_resource::<BiomeTints>();
     }
 }
 
-fn clear_biome_tints(mut commands: Commands, mut tints: ResMut<ColumnTints>) {
+fn clear_biome_tints(mut commands: Commands) {
     commands.remove_resource::<BiomeTints>();
-    tints.clear();
 }
 
-fn tint_columns(
-    mut tints: ResMut<ColumnTints>,
-    palette: Option<Res<BiomeTints>>,
-    uploads: Res<Uploads>,
-    store: Res<ColumnStore>,
-) {
-    tints.upload_ready(&uploads);
-    let Some(palette) = palette.filter(|palette| !palette.is_empty()) else {
-        return;
-    };
-    let palette = BiomeTints::clone(&palette);
-    tints.start_tinting(&palette, &store);
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when meshes land or sections go stale, and the geometry moves into the upload queue"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(6))]
 fn place_meshes(
     mut loader: ResMut<Loader>,
     mut drawn: ResMut<Messages<SectionDrawn>>,
@@ -311,14 +267,6 @@ fn project_camera_section_ready(
     ));
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when the geometry is dirty, and the runs move into the upload queue of the render world"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
 pub fn flush_streams(mut loader: ResMut<Loader>, focus: Res<StreamFocus>, uploads: Res<Uploads>) {
     let _flushing = info_span!("stream flush").entered();
     loader.flush_to(&uploads, &focus);
@@ -341,50 +289,46 @@ fn apply_dimension_shade(
 fn remesh_on_light_options(
     options: Res<LightOptions>,
     shade: Res<TerrainShade>,
+    blend: Res<BiomeBlend>,
     mut loader: ResMut<Loader>,
 ) {
     let options_changed = options.is_changed() && !options.is_added();
     let shade_changed = shade.is_changed() && !shade.is_added();
-    if !options_changed && !shade_changed {
+    let blend_changed = blend.is_changed() && !blend.is_added();
+    if !options_changed && !shade_changed && !blend_changed {
         return;
     }
     loader.mark_all_stale();
 }
 
-fn reload_chunks(
-    mut requests: MessageReader<ReloadChunks>,
-    mut loader: ResMut<Loader>,
-    mut tints: ResMut<ColumnTints>,
-    store: Res<ColumnStore>,
-) {
-    if requests.read().count() > 0 {
+fn remesh_on_biome_tints(tints: Option<Res<BiomeTints>>, mut loader: ResMut<Loader>) {
+    if tints.is_some_and(|tints| tints.is_changed()) {
         loader.mark_all_stale();
-        tints.owe_all(store.resident().map(|(pos, _)| pos));
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only while sections wait to mesh, within the per-frame mesh budget"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
+fn reload_chunks(mut requests: MessageReader<ReloadChunks>, mut loader: ResMut<Loader>) {
+    if requests.read().count() > 0 {
+        loader.mark_all_stale();
+    }
+}
+
 fn admit_meshing(
     mut loader: ResMut<Loader>,
     catalog: Res<BlockCatalog>,
+    tints: Option<Res<BiomeTints>>,
     store: Res<ColumnStore>,
     pacing: Res<MeshPacing>,
     options: Res<LightOptions>,
     shade: Res<TerrainShade>,
+    blend: Res<BiomeBlend>,
     focus: Res<StreamFocus>,
     uploads: Option<Res<Uploads>>,
     backlog: Res<UploadBacklog>,
 ) {
-    if !catalog.caught_up() {
+    let Some(tints) = tints.filter(|_| catalog.caught_up()) else {
         return;
-    }
+    };
     if uploads.is_some_and(|uploads| uploads.waiting_bytes() > backlog.limit) {
         return;
     }
@@ -402,11 +346,19 @@ fn admit_meshing(
         };
         let world = store.around(ColumnPos::new(at[0], at[2]));
         let blocks = catalog.shared_blocks();
+        let tints = BiomeTints::clone(&tints);
         let smooth_light = options.smooth_light;
         let shade = shade.0;
+        let blend_radius = blend.radius;
         loader.start_meshing(at, slot, |mut scratch| {
             pool.spawn(async move {
-                let mesh = scratch.mesh_section(&world, &blocks, at, slot, smooth_light, shade);
+                let tables = MeshTables {
+                    blocks: &blocks,
+                    biomes: &tints,
+                    unknown_biome: tints.plains(),
+                    blend_radius,
+                };
+                let mesh = scratch.mesh_section(&world, tables, at, slot, smooth_light, shade);
                 (mesh, scratch)
             })
         });
@@ -419,8 +371,7 @@ mod tests {
     use crate::cave::NO_SLOT;
     use crate::loader::Status;
     use crate::loader::tests::{
-        HYSTERESIS, TINT_SIZE, budget, finish_meshes, resident, start_mesh, stone_column,
-        waits_for_room,
+        HYSTERESIS, budget, finish_meshes, resident, start_mesh, stone_column, waits_for_room,
     };
     use crate::streaming::Streaming;
     use mcrs_minecraft_biome_file::BiomeFile;
@@ -430,14 +381,14 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
     use mcrs_minecraft_registry_receive::Received;
     use mcrs_minecraft_render_sprites::SpriteBudget;
-    use mcrs_minecraft_render_terrain::Upload;
+    use mcrs_minecraft_render_terrain::{Placement, Upload};
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use mcrs_minecraft_volume::ColumnLayout;
 
     fn session(edit: impl FnOnce(&mut Received)) -> CurrentRegistries {
         let mut configuration = LastConfiguration {
             received: sent_by(test_registries(), ClientPacks::Unknown),
-            vanilla_known: false,
+            ..LastConfiguration::default()
         };
         edit(&mut configuration.received);
         let (registries, _) = mcrs_minecraft_client_session::load_registries(&configuration, None)
@@ -452,15 +403,11 @@ mod tests {
         let mut app = App::new();
         app.add_message::<mcrs_minecraft_client_connection::ConnectionEnded>()
             .add_systems(Update, clear_biome_tints.run_if(session_boundary));
-        app.insert_resource(BiomeTints::default())
-            .insert_resource(ColumnTints::new(TINT_SIZE));
+        app.insert_resource(BiomeTints::default());
         let connection = app.world_mut().spawn(ConnectionState::Game).id();
         app.update();
         assert!(app.world().get_resource::<BiomeTints>().is_some());
 
-        app.world_mut()
-            .resource_mut::<ColumnTints>()
-            .owe(ColumnPos::new(0, 0));
         app.world_mut()
             .entity_mut(connection)
             .insert(ConnectionState::Configuration);
@@ -468,10 +415,6 @@ mod tests {
         assert!(
             app.world().get_resource::<BiomeTints>().is_none(),
             "a new registry set renumbers the biomes the table is indexed by"
-        );
-        assert!(
-            app.world().resource::<ColumnTints>().idle(),
-            "a column queued in the previous world is not tinted with the next palette"
         );
     }
 
@@ -542,6 +485,7 @@ mod tests {
             StreamPlugin::new(Arc::new(budget), Uploads::default(), pacing),
         ))
         .init_resource::<ColumnStore>()
+        .init_resource::<BiomeTints>()
         .insert_resource(Blocks(Arc::clone(
             &mcrs_minecraft_registry_fixtures::test_corpus().0.0,
         )))
@@ -752,18 +696,16 @@ mod tests {
     #[test]
     fn a_section_waits_while_the_upload_backlog_passes_four_frames_of_budget() {
         let budget = Budget {
-            sprites: SpriteBudget {
-                upload: 16,
-                ..budget().sprites
-            },
+            sprites: SpriteBudget { upload: 16 },
             ..budget()
         };
         let mut app = stream_app(budget, ONE_AT_A_TIME);
-        app.world().resource::<Uploads>().push(Upload::Tints {
-            origin: [0, 0],
-            size: std::num::NonZero::<u32>::MIN,
-            data: vec![0; 65],
-        });
+        app.world()
+            .resource::<Uploads>()
+            .push(Upload::Geometry(Placement {
+                vertices: (0, vec![0; 17]),
+                ..Placement::default()
+            }));
         insert_columns(&mut app, around_origin(), 1);
         catch_up_catalog(&mut app);
         app.update();
@@ -771,11 +713,11 @@ mod tests {
         assert_eq!(
             [held.meshing, held.queued],
             [0, 1],
-            "65 bytes wait against a limit of 64, so nothing is admitted"
+            "68 bytes wait against a limit of 64, so nothing is admitted"
         );
 
         let drained = app.world().resource::<Uploads>().pop();
-        assert!(drained.is_some(), "the tint upload is still waiting");
+        assert!(drained.is_some(), "the upload is still waiting");
         app.update();
         assert_eq!(
             status(&mut app).meshing,

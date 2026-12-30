@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 use crate::default_wire;
 use crate::error::TranslationError;
 use crate::hidden_default;
+use crate::kept_tags::kept_tags;
 use crate::remap::{
     BLOCK, Generated, ITEM, PACKET_TABLES, Result, Schema, VersionFile, attach_substitutes,
     bed_states, block_rules, check_hop_complete, empty_sounds, falling_blocks, flowing_fluids,
@@ -653,10 +654,9 @@ fn default_tables(
     let mut tables = String::new();
     if rules_path.exists() {
         let rules: DefaultRules = read_json(&rules_path)?;
-        if !rules.default_tables {
-            return Ok(tables);
+        if rules.default_tables {
+            tables = default_patches(translation, native, &rules, older, newer)?;
         }
-        tables = default_patches(translation, native, &rules, older, newer)?;
     }
     tables.push_str(&hover_defaults(translation, native, older, newer)?);
     Ok(tables)
@@ -1071,17 +1071,41 @@ fn read_schemas(translation: &Path) -> Result<Vec<Schema>> {
     Ok(schemas)
 }
 
+fn added_entries(schema: &Schema, older: &Schema) -> Vec<String> {
+    schema
+        .core_entries
+        .iter()
+        .filter(|(registry, _)| {
+            (older.data_registries.as_ref()).is_none_or(|names| names.contains(registry))
+        })
+        .flat_map(|(registry, entries)| {
+            let held = older.core_entries.get(registry);
+            entries
+                .iter()
+                .filter(move |entry| held.is_none_or(|held| !held.contains(*entry)))
+                .map(move |entry| format!("({registry:?}, {entry:?})"))
+        })
+        .collect()
+}
+
 fn schema_rows(schemas: &[Schema]) -> Result<String> {
     let mut rows = String::new();
+    let mut older = None;
     for (index, schema) in schemas.iter().enumerate() {
+        let added = older
+            .replace(schema)
+            .map_or_else(Vec::new, |older| added_entries(schema, older));
         let data_registries = match &schema.data_registries {
             Some(names) => format!("Some(&{names:?})"),
             None => "None".to_owned(),
         };
         writeln!(
             rows,
-            "SchemaRow {{ index: {index}, protocol: {}, data_registries: {data_registries} }},",
+            "SchemaRow {{ index: {index}, protocol: {}, data_registries: {data_registries}, \
+             releases: &{:?}, added_entries: &[{}] }},",
             schema.protocol,
+            schema.releases,
+            added.join(", "),
         )
         .map_err(invalid)?;
     }
@@ -1195,6 +1219,7 @@ pub fn generate(root: &Path) -> Result<Vec<Output>> {
     source.push_str(&source_only_sounds(&schemas)?);
     source.push_str(&older_only_sounds(&schemas)?);
     source.push_str(&flowing_fluids(&schemas)?);
+    source.push_str(&kept_tags(&translation)?);
     let mut outputs = vec![
         Output {
             path: TABLES.to_owned(),

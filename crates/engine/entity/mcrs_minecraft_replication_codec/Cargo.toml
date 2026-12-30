@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_replication_codec"
-description = "The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends"
+description = "The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for the moves of players, metadata bundles, hold sets, delivery and motion, as encoded packets, and the player list packets that the host sends"
 version.workspace = true
 edition.workspace = true
 
@@ -15,9 +15,9 @@ mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
-mcrs_minecraft_pose.workspace = true
 mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_core.workspace = true
+mcrs_minecraft_debug_value.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -38,5 +38,6 @@ uuid.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_wire.workspace = true

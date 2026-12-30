@@ -8,7 +8,10 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{PreGamePass, TickWake, Woken, run_pre_game_pass};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimensions::StartList;
 use mcrs_minecraft_engine_login::login::JoinLimits;
+use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin};
 use mcrs_minecraft_network::join::{Join, OnlineLogin, log_in};
 use mcrs_minecraft_network::packet_io::PacketIo;
@@ -40,7 +43,19 @@ fn playing(mut app: App) -> App {
         assert!(Instant::now() < deadline, "the server never played");
         app.update();
     }
+    while !start_list_is_open(&app) {
+        assert!(Instant::now() < deadline, "the start list never opened");
+        app.update();
+        between_ticks(&mut app);
+    }
+    app.update();
     app
+}
+
+fn start_list_is_open(app: &App) -> bool {
+    let running = app.world().resource::<RunningDimensions>();
+    let mut listed = app.world().resource::<StartList>().iter();
+    listed.all(|row| running.find(&row.key).is_some())
 }
 
 fn without_a_tick<T: Send + 'static>(

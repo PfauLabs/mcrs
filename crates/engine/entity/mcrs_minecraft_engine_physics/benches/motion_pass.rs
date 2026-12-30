@@ -1,3 +1,5 @@
+use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_motion_state::{Age, BodyState, OnGround, Transform, Velocity};
 use std::ops::ControlFlow;
 use std::time::Duration;
 use std::time::Instant;
@@ -22,24 +24,18 @@ use glam::DVec3;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::Rest;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
+use mcrs_minecraft_engine_physics_fixtures::spawn_server_entity;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
-use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_volume::BlockVolumeMut;
@@ -94,25 +90,24 @@ trait PassSide {
 
 type Item = (EntityUuid, BodyState);
 
-fn relaunch(target: Entity, key: EntityUuid, starts: &[BodyState]) -> Option<[BodyRequest; 3]> {
-    let start = usize::try_from(key.as_u128())
-        .ok()
-        .and_then(|at| starts.get(at))?;
-    Some(
-        [
-            BodyWrite::Position(start.position),
-            BodyWrite::Velocity(start.velocity),
-            BodyWrite::OnGround(start.flags.on_ground),
-        ]
-        .map(|write| BodyRequest::new(target, write)),
-    )
+fn relaunch(world: &mut World, target: Entity, start: BodyState) {
+    let mut entity = world.entity_mut(target);
+    if let Some(mut transform) = entity.get_mut::<Transform>() {
+        transform.translation = start.position;
+    }
+    if let Some(mut velocity) = entity.get_mut::<Velocity>() {
+        velocity.0 = start.velocity;
+    }
+    if let Some(mut on_ground) = entity.get_mut::<OnGround>() {
+        on_ground.0 = start.flags.on_ground;
+    }
 }
 
 fn spawn_items(world: &mut World, items: &[Item]) {
     let mut commands = world.commands();
     for &(key, body) in items {
         let spawned = commands.spawn(Age::new(0));
-        spawn_server_body(spawned, key, EntityType::Item, BodyStart::new(body));
+        spawn_server_entity(spawned, key, EntityType::Item, BodyStart::new(body));
     }
     world.flush();
 }
@@ -184,6 +179,7 @@ impl ComponentsSide {
             (
                 TickSet::DomainInput,
                 TickSet::ClientInput,
+                TickSet::Decide,
                 TickSet::Simulate,
                 TickSet::WorldWrite,
                 TickSet::Project,
@@ -191,7 +187,7 @@ impl ComponentsSide {
             )
                 .chain(),
         )
-        .insert_resource(PhysicsTables::new(scene.tables))
+        .insert_resource(Baked::new(scene.tables))
         .add_plugins(EntityMotionPlugin);
         let world = app.world_mut();
         let mut index = SectionIndex::new();
@@ -238,13 +234,16 @@ impl PassSide for ComponentsSide {
     fn launch(&mut self, launch: Launch) {
         let world = self.app.world_mut();
         let mut keys = world.query::<(Entity, &EntityUuid)>();
-        let requests: Vec<BodyRequest> = (keys.iter(world))
+        let launched: Vec<(Entity, BodyState)> = (keys.iter(world))
             .filter(|(_, key)| launch.includes(**key))
-            .filter_map(|(entity, key)| relaunch(entity, *key, &self.starts))
-            .flatten()
+            .filter_map(|(entity, key)| {
+                let at = usize::try_from(key.as_u128()).ok()?;
+                Some((entity, *self.starts.get(at)?))
+            })
             .collect();
-        world.write_message_batch(requests);
-        world.run_schedule(CommandSettle);
+        for (entity, start) in launched {
+            relaunch(world, entity, start);
+        }
     }
 }
 
@@ -332,11 +331,11 @@ fn spawns(criterion: &mut Criterion) {
     let items = BenchScene::new(HALF, SPAWNS).items;
     let fresh = || {
         let mut world = World::new();
-        world.register_component::<Body>();
+        world.register_component::<Contacts>();
         world.register_component::<EntityType>();
         world
     };
-    group.bench_function("components spawn_body", |bencher| {
+    group.bench_function("components insert_motion", |bencher| {
         bencher.iter_batched(
             fresh,
             |mut world| {

@@ -4,14 +4,13 @@ use std::hash::Hasher;
 
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_damage::HurtTimersState;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_damage::HurtTimers;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
-use mcrs_minecraft_engine_entity_motion::Orientation;
-use mcrs_minecraft_engine_entity_motion::Travel;
+use mcrs_minecraft_engine_health::Dying;
+use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_health::HurtTimers;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -27,7 +26,7 @@ const SEED: u64 = 11;
 const SPREAD_HALF: i32 = 2;
 const SPREAD_MOBS: u32 = 2_000;
 const PENS_MOBS: u32 = 600;
-const SPREAD_GOLDEN: u64 = 16_401_701_971_336_824_874;
+const SPREAD_GOLDEN: u64 = 16_425_544_107_973_356_653;
 const PENS_GOLDEN: u64 = 12_744_762_758_326_627_674;
 
 fn run(mut scene: TestScene, ticks: u32) -> TestScene {
@@ -49,7 +48,7 @@ fn assert_golden(scene: TestScene, golden: u64) {
 
 struct Hashed {
     key: EntityUuid,
-    body: BodyState,
+    state: BodyState,
     orientation: OrientationState,
     gait: Option<GaitState>,
     travel: TravelState,
@@ -65,10 +64,9 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
     let mut query = world.query::<(
         (
             &EntityUuid,
-            &Body,
-            Option<&Orientation>,
+            Kinematics,
             Option<&Gait>,
-            &Travel,
+            Option<&NoAi>,
             &NoGravity,
             &Age,
         ),
@@ -79,15 +77,19 @@ fn states(scene: &mut TestScene) -> Vec<Hashed> {
     let mut states: Vec<Hashed> = query
         .iter(world)
         .map(|(parts, steering, health, dying)| {
-            let (key, body, orientation, gait, travel, no_gravity, age) = parts;
+            let (key, kinematics, gait, no_ai, no_gravity, age) = parts;
+            let travel = if no_ai == Some(&NoAi(true)) {
+                TravelState::Closed
+            } else {
+                TravelState::Open
+            };
             Hashed {
                 key: *key,
-                body: *body.state(),
-                orientation: (orientation.map(|orientation| *orientation.state()))
-                    .unwrap_or_default(),
+                state: kinematics.state(),
+                orientation: kinematics.orientation().unwrap_or_default(),
                 gait: gait.map(|gait| *gait.state()),
-                travel: travel.state(),
-                no_gravity: no_gravity.get(),
+                travel,
+                no_gravity: no_gravity.0,
                 age: age.get(),
                 steering: steering.copied().unwrap_or_default(),
                 health: health.map(|(health, timers)| (*health.state(), *timers.state())),
@@ -114,7 +116,7 @@ fn hash_states(states: &[Hashed]) -> u64 {
 fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
     let Hashed {
         key,
-        body,
+        state,
         orientation,
         gait,
         travel,
@@ -125,12 +127,12 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
         death_time,
     } = hashed;
     hasher.write_u128(key.as_u128());
-    for vector in [body.position, body.velocity, body.stuck] {
+    for vector in [state.position, state.velocity, state.stuck] {
         for component in vector.to_array() {
             hasher.write_u64(component.to_bits());
         }
     }
-    let flags = body.flags;
+    let flags = state.flags;
     for flag in [
         flags.on_ground,
         flags.horizontal_collision,
@@ -140,9 +142,9 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
     ] {
         flag.hash(hasher);
     }
-    body.support.map(<[i32; 3]>::from).hash(hasher);
-    body.support_missed.hash(hasher);
-    hasher.write_u64(body.fall_distance.to_bits());
+    state.support.map(<[i32; 3]>::from).hash(hasher);
+    state.support_missed.hash(hasher);
+    hasher.write_u64(state.fall_distance.to_bits());
     gait.is_some().hash(hasher);
     if let Some(gait) = gait {
         let input = steering.input;

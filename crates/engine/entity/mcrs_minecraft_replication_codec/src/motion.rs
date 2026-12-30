@@ -1,163 +1,63 @@
-use core::num::NonZeroU64;
-use std::collections::VecDeque;
+use mcrs_engine_tile_delta::{CrowdTable, Part, is_update_due};
+use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_replication::{Pose, wire_id};
 
-use bytes::{Bytes, BytesMut};
-use mcrs_engine_tile_delta::Tier;
-use mcrs_minecraft_protocol::{Result, VarInt};
-
-use crate::delta_base::{DeltaBase, Path, Waypoint};
-use mcrs_minecraft_replication::Pose;
-
-const MAX_PATH_TICKS: u64 = 20;
-
-const STEP_TICKS: NonZeroU64 = NonZeroU64::new(4).unwrap();
-
-#[derive(Debug)]
-pub(crate) struct Motion {
-    history: VecDeque<Posed>,
-    tiers: [TierState; Tier::ALL.len()],
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Posed {
-    tick: u64,
-    pose: Pose,
-}
+use crate::delta_base::DeltaBase;
+use crate::move_choice::{Resync, SYNC_INTERVAL_TICKS};
 
 #[derive(Clone, Debug)]
-struct TierState {
+pub(crate) struct Motion {
+    latest: Pose,
     base: DeltaBase,
-    sent_tick: u64,
-    fresh: bool,
-    spawn: Option<Bytes>,
+    synced: u64,
 }
 
 impl Motion {
     pub(crate) fn new(pose: &Pose, tick: u64) -> Self {
-        let tier = TierState {
-            base: DeltaBase::new(pose, tick),
-            sent_tick: tick,
-            fresh: false,
-            spawn: None,
-        };
         Self {
-            history: VecDeque::from([Posed { tick, pose: *pose }]),
-            tiers: [tier.clone(), tier.clone(), tier.clone(), tier],
+            latest: *pose,
+            base: DeltaBase::new(pose),
+            synced: tick,
         }
     }
 
-    pub(crate) fn latest(&self) -> Option<&Pose> {
-        self.history.back().map(|posed| &posed.pose)
+    pub(crate) fn position(&self) -> [f64; 3] {
+        self.latest.position.to_array()
     }
 
-    pub(crate) fn base(&self, tier: Tier) -> Option<&DeltaBase> {
-        self.tiers.get(tier.index()).map(|state| &state.base)
+    pub(crate) fn spawn_base(&self) -> &DeltaBase {
+        &self.base
     }
 
-    pub(crate) fn record(&mut self, tick: u64, pose: &Pose) {
-        if self.history.back().is_some_and(|posed| posed.tick == tick) {
-            self.history.pop_back();
-        }
-        self.history.push_back(Posed { tick, pose: *pose });
-        let oldest = tick.saturating_sub(MAX_PATH_TICKS);
-        while self.history.get(1).is_some_and(|next| next.tick <= oldest) {
-            self.history.pop_front();
-        }
-    }
-
-    pub(crate) fn refresh(&mut self) {
-        for state in &mut self.tiers {
-            state.fresh = true;
-        }
+    pub(crate) fn record(&mut self, pose: &Pose) {
+        self.latest = *pose;
     }
 
     pub(crate) fn restart(&mut self, tick: u64) {
-        if let Some(latest) = self.latest().copied() {
-            *self = Self::new(&latest, tick);
-            self.refresh();
-        }
+        *self = Self::new(&self.latest, tick);
     }
 
-    pub(crate) fn encode(
-        &mut self,
-        id: VarInt,
-        tier: Tier,
-        tick: u64,
-        bytes: &mut BytesMut,
-    ) -> Result<()> {
-        let Some(latest) = self.latest().copied() else {
-            return Ok(());
-        };
-        let waypoints = if tier == Tier::NEAREST {
-            Vec::new()
+    pub(crate) fn is_settled(&self) -> bool {
+        self.base == DeltaBase::new(&self.latest)
+    }
+
+    pub(crate) fn write_due(&mut self, subject: EntityId, tick: u64, table: &mut CrowdTable) {
+        if self.is_settled() || !is_update_due(subject, tick) {
+            return;
+        }
+        let resync = if tick.wrapping_sub(self.synced) >= SYNC_INTERVAL_TICKS {
+            self.synced = tick;
+            Resync::Due
         } else {
-            self.path(tier, tick)
+            Resync::NotDue
         };
-        let Some(state) = self.tiers.get_mut(tier.index()) else {
-            return Ok(());
-        };
-        let start = bytes.len();
-        if state.fresh {
-            state.base.sync(id, &latest, tick, bytes)?;
-        } else if tier == Tier::NEAREST {
-            let path = Path::Linear(latest.position);
-            state.base.advance(id, path, latest.look, tick, bytes)?;
-        } else {
-            let path = Path::Stepped(&waypoints);
-            state.base.advance(id, path, latest.look, tick, bytes)?;
-        }
-        state.fresh = false;
-        state.sent_tick = tick;
-        if bytes.len() > start {
-            state.spawn = None;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn spawn(
-        &mut self,
-        tier: Tier,
-        make: impl FnOnce(&DeltaBase) -> Result<Bytes>,
-    ) -> Result<Option<Bytes>> {
-        let Some(state) = self.tiers.get_mut(tier.index()) else {
-            return Ok(None);
-        };
-        if let Some(packet) = &state.spawn {
-            return Ok(Some(packet.clone()));
-        }
-        let packet = make(&state.base)?;
-        Ok(Some(state.spawn.insert(packet).clone()))
-    }
-
-    fn path(&self, tier: Tier, tick: u64) -> Vec<Waypoint> {
-        let sent = self
-            .tiers
-            .get(tier.index())
-            .map_or(tick, |state| state.sent_tick);
-        let from = sent.max(tick.saturating_sub(MAX_PATH_TICKS));
-        let span = tick.saturating_sub(from);
-        let steps = (span / STEP_TICKS + u64::from(span % STEP_TICKS != 0)).max(1);
-        let mut waypoints = Vec::new();
-        let mut previous = from;
-        for step in 1..=steps {
-            let at = from + span * step / steps;
-            if let Some(pose) = self.pose_at(at) {
-                waypoints.push(Waypoint {
-                    ticks: u32::try_from(at - previous).unwrap_or(u32::MAX),
-                    position: pose.position,
-                });
+        table.write(subject, Part::Update, |bytes| {
+            if let Err(error) = self
+                .base
+                .advance(wire_id(subject), &self.latest, resync, bytes)
+            {
+                tracing::warn!("a move of a player did not encode: {error:#}");
             }
-            previous = at;
-        }
-        waypoints
-    }
-
-    fn pose_at(&self, tick: u64) -> Option<&Pose> {
-        self.history
-            .iter()
-            .rev()
-            .find(|posed| posed.tick <= tick)
-            .or_else(|| self.history.front())
-            .map(|posed| &posed.pose)
+        });
     }
 }

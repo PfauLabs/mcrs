@@ -6,7 +6,6 @@ mod allocation;
 mod condition;
 mod fixture;
 mod host;
-mod keyed_file;
 mod number_provider;
 
 #[global_allocator]

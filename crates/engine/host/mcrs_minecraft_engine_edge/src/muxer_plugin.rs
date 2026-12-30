@@ -15,6 +15,7 @@ pub const GAME_SERVERBOUND: PlayTable = PlayTable::new(
     game_serverbound::visit::<Triggers>,
 );
 
+#[derive(Clone, Copy, Debug, Default)]
 pub struct MuxerPlugin;
 
 impl Plugin for MuxerPlugin {
@@ -24,6 +25,7 @@ impl Plugin for MuxerPlugin {
         app.init_resource::<SessionAnchors>();
         app.add_plugins(TabListPlugin);
         app.add_observer(muxer_link::acknowledge_batch);
+        app.add_observer(muxer_link::acknowledge_scenery);
         app.world_mut()
             .get_resource_or_insert_with(PacketDispatcher::serverbound)
             .set_play(GAME_SERVERBOUND);

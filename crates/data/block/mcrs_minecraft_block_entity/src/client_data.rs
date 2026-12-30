@@ -1,9 +1,19 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
+
+use crate::SignText;
+use crate::client_form::{
+    Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA, location,
+};
+use crate::sign_text::number;
+
+pub const CAMPFIRE_SLOTS: usize = 4;
 
 #[derive(Clone, Copy)]
-enum Fill {
+pub(crate) enum Fill {
     Str(&'static str),
     Byte(i8),
     Short(i16),
@@ -14,7 +24,7 @@ enum Fill {
     Compound,
     List,
     SignText,
-    AirState,
+    Air,
     InstanceData,
 }
 
@@ -48,53 +58,79 @@ impl Choices {
 struct Key {
     name: &'static str,
     rule: Rule,
+    form: Form,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Loot {
+    Never,
+    Stacks(&'static str),
 }
 
 #[derive(Clone, Copy)]
 struct Row {
     sent: &'static [Key],
+    loot: Loot,
+    update: bool,
+}
+
+impl Row {
+    const fn looting(self, loot: Loot) -> Row {
+        Row { loot, ..self }
+    }
+
+    const fn without_update(self) -> Row {
+        Row {
+            update: false,
+            ..self
+        }
+    }
+}
+
+const fn key(name: &'static str, rule: Rule) -> Key {
+    Key {
+        name,
+        rule,
+        form: Form::Scalar,
+    }
+}
+
+impl Key {
+    const fn holding(self, form: Form) -> Key {
+        Key { form, ..self }
+    }
 }
 
 const fn saved(name: &'static str) -> Key {
-    Key {
-        name,
-        rule: Rule::Saved,
-    }
+    key(name, Rule::Saved)
 }
 
 const fn saved_true(name: &'static str) -> Key {
-    Key {
-        name,
-        rule: Rule::SavedTrue,
-    }
+    key(name, Rule::SavedTrue)
 }
 
 const fn always(name: &'static str, fill: Fill) -> Key {
-    Key {
-        name,
-        rule: Rule::Always(fill),
-    }
+    key(name, Rule::Always(fill))
 }
 
 const fn clamped(name: &'static str, min: i32, max: i32, default: i32) -> Key {
-    Key {
-        name,
-        rule: Rule::Clamped { min, max, default },
-    }
+    key(name, Rule::Clamped { min, max, default })
 }
 
 const fn one_of(name: &'static str, choices: Choices) -> Key {
-    Key {
-        name,
-        rule: Rule::OneOf(choices),
-    }
+    key(name, Rule::OneOf(choices))
 }
 
 const fn row(sent: &'static [Key]) -> Row {
-    Row { sent }
+    Row {
+        sent,
+        loot: Loot::Never,
+        update: true,
+    }
 }
 
-const NONE: Row = row(&[]);
+const NONE: Row = row(&[]).without_update();
+const CONTAINER: Row = NONE.looting(Loot::Stacks("Items"));
 
 const ROTATIONS: Choices = Choices {
     default: "NONE",
@@ -110,8 +146,8 @@ const STRUCTURE_MODES: Choices = Choices {
 };
 
 const SIGN: Row = row(&[
-    always("front_text", Fill::SignText),
-    always("back_text", Fill::SignText),
+    always("front_text", Fill::SignText).holding(Form::Side),
+    always("back_text", Fill::SignText).holding(Form::Side),
     always("is_waxed", Fill::Byte(0)),
     saved_true("allow_op_features"),
 ]);
@@ -129,55 +165,53 @@ const ROWS: &[(BlockEntityType, Row)] = &[
             always("MaxNearbyEntities", Fill::ShortOfInt(6)),
             always("RequiredPlayerRange", Fill::ShortOfInt(16)),
             always("SpawnRange", Fill::ShortOfInt(4)),
-            saved("SpawnData"),
+            saved("SpawnData").holding(SPAWN_DATA),
         ]),
     ),
-    (BlockEntityType::CreakingHeart, row(&[saved("creaking")])),
+    (
+        BlockEntityType::CreakingHeart,
+        row(&[saved("creaking").holding(Form::Ints(4))]),
+    ),
     (
         BlockEntityType::Piston,
         row(&[
-            always("blockState", Fill::AirState),
+            always("blockState", Fill::Air).holding(Form::BlockState),
             always("facing", Fill::Byte(0)),
             always("progress", Fill::Float(0.0)),
             always("extending", Fill::Byte(0)),
             always("source", Fill::Byte(0)),
-        ]),
+        ])
+        .without_update(),
     ),
     (
         BlockEntityType::Beacon,
         row(&[
-            Key {
-                name: "Levels",
-                rule: Rule::Unread(Fill::Int(0)),
-            },
-            saved("primary_effect"),
-            saved("secondary_effect"),
-            saved("CustomName"),
+            key("Levels", Rule::Unread(Fill::Int(0))),
+            saved("primary_effect").holding(Form::Location),
+            saved("secondary_effect").holding(Form::Location),
+            saved("CustomName").holding(Form::Text),
         ]),
     ),
     (
         BlockEntityType::Skull,
         row(&[
-            saved("profile"),
-            saved("note_block_sound"),
-            saved("custom_name"),
+            saved("profile").holding(PROFILE),
+            saved("note_block_sound").holding(Form::Location),
+            saved("custom_name").holding(Form::Text),
         ]),
     ),
     (
         BlockEntityType::Banner,
         row(&[
-            always("components", Fill::Compound),
-            saved("patterns"),
-            saved("CustomName"),
+            always("components", Fill::Compound).holding(Form::Components),
+            saved("patterns").holding(Form::Patterns),
+            saved("CustomName").holding(Form::Text),
         ]),
     ),
     (
         BlockEntityType::StructureBlock,
         row(&[
-            Key {
-                name: "name",
-                rule: Rule::Location,
-            },
+            key("name", Rule::Location),
             always("author", Fill::Str("")),
             always("metadata", Fill::Str("")),
             clamped("posX", -48, 48, 0),
@@ -202,64 +236,62 @@ const ROWS: &[(BlockEntityType, Row)] = &[
         BlockEntityType::EndGateway,
         row(&[
             always("Age", Fill::Long(0)),
-            saved("exit_portal"),
+            saved("exit_portal").holding(Form::Ints(3)),
             saved_true("ExactTeleport"),
         ]),
     ),
-    (BlockEntityType::Conduit, row(&[saved("Target")])),
+    (
+        BlockEntityType::Conduit,
+        row(&[saved("Target").holding(Form::Ints(4))]),
+    ),
     (
         BlockEntityType::Jigsaw,
         row(&[
-            always("name", Fill::Str("minecraft:empty")),
-            always("target", Fill::Str("minecraft:empty")),
-            always("pool", Fill::Str("minecraft:empty")),
+            always("name", Fill::Str("minecraft:empty")).holding(Form::Location),
+            always("target", Fill::Str("minecraft:empty")).holding(Form::Location),
+            always("pool", Fill::Str("minecraft:empty")).holding(Form::Location),
             always("final_state", Fill::Str("minecraft:air")),
-            Key {
-                name: "joint",
-                rule: Rule::Joint,
-            },
+            key("joint", Rule::Joint),
             always("placement_priority", Fill::Int(0)),
             always("selection_priority", Fill::Int(0)),
         ]),
     ),
     (
         BlockEntityType::Campfire,
-        row(&[always("Items", Fill::List)]),
+        row(&[always("Items", Fill::List).holding(Form::Stacks(CAMPFIRE_SLOTS))]),
     ),
     (
         BlockEntityType::Shelf,
         row(&[
-            always("Items", Fill::List),
+            always("Items", Fill::List).holding(Form::Stacks(3)),
             always("align_items_to_bottom", Fill::Byte(0)),
         ]),
     ),
     (
         BlockEntityType::BrushableBlock,
         row(&[
-            Key {
-                name: "hit_direction",
-                rule: Rule::HitDirection,
-            },
-            saved("item"),
+            key("hit_direction", Rule::HitDirection),
+            saved("item").holding(Form::Stack),
         ]),
     ),
     (
         BlockEntityType::DecoratedPot,
-        row(&[saved("sherds"), saved("item")]),
+        row(&[
+            saved("sherds").holding(Form::Sherds),
+            saved("item").holding(Form::Stack),
+        ])
+        .looting(Loot::Stacks("item")),
     ),
     (
         BlockEntityType::TrialSpawner,
         row(&[
-            Key {
-                name: "next_mob_spawns_at",
-                rule: Rule::Active(Fill::Long(0)),
-            },
-            saved("spawn_data"),
+            key("next_mob_spawns_at", Rule::Active(Fill::Long(0))),
+            saved("spawn_data").holding(SPAWN_DATA),
         ]),
     ),
     (
         BlockEntityType::Vault,
-        row(&[always("shared_data", Fill::Compound)]),
+        row(&[always("shared_data", Fill::Compound).holding(SHARED_DATA)]),
     ),
     (
         BlockEntityType::TestBlock,
@@ -271,23 +303,54 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     ),
     (
         BlockEntityType::TestInstanceBlock,
-        row(&[always("data", Fill::InstanceData), saved("errors")]),
+        row(&[
+            always("data", Fill::InstanceData).holding(INSTANCE_DATA),
+            saved("errors").holding(INSTANCE_ERRORS),
+        ]),
     ),
     (BlockEntityType::CopperGolemStatue, row(&[])),
+    (BlockEntityType::Chest, CONTAINER),
+    (BlockEntityType::TrappedChest, CONTAINER),
+    (BlockEntityType::Barrel, CONTAINER),
+    (BlockEntityType::ShulkerBox, CONTAINER),
+    (BlockEntityType::Dispenser, CONTAINER),
+    (BlockEntityType::Dropper, CONTAINER),
+    (BlockEntityType::Crafter, CONTAINER),
+    (BlockEntityType::Hopper, CONTAINER),
+    (BlockEntityType::Furnace, NONE),
+    (BlockEntityType::EnderChest, NONE),
+    (BlockEntityType::Jukebox, NONE),
+    (BlockEntityType::BrewingStand, NONE),
+    (BlockEntityType::EnchantingTable, NONE),
+    (BlockEntityType::EndPortal, NONE),
+    (BlockEntityType::DaylightDetector, NONE),
+    (BlockEntityType::Comparator, NONE),
+    (BlockEntityType::CommandBlock, NONE),
+    (BlockEntityType::Smoker, NONE),
+    (BlockEntityType::BlastFurnace, NONE),
+    (BlockEntityType::Lectern, NONE),
+    (BlockEntityType::Bell, NONE),
+    (BlockEntityType::Beehive, NONE),
+    (BlockEntityType::SculkSensor, NONE),
+    (BlockEntityType::CalibratedSculkSensor, NONE),
+    (BlockEntityType::SculkCatalyst, NONE),
+    (BlockEntityType::SculkShrieker, NONE),
+    (BlockEntityType::ChiseledBookshelf, NONE),
+    (BlockEntityType::PotentSulfur, NONE),
 ];
 
-const fn find_row(mut rows: &[(BlockEntityType, Row)], kind: BlockEntityType) -> Row {
+const fn find_row(mut rows: &[(BlockEntityType, Row)], kind: BlockEntityType) -> Option<Row> {
     while let [(candidate, row), rest @ ..] = rows {
         if *candidate as usize == kind as usize {
-            return *row;
+            return Some(*row);
         }
         rows = rest;
     }
-    NONE
+    None
 }
 
-static TABLE: [Row; BlockEntityType::ALL.len()] = {
-    let mut table = [NONE; BlockEntityType::ALL.len()];
+static TABLE: [Option<Row>; BlockEntityType::ALL.len()] = {
+    let mut table = [None; BlockEntityType::ALL.len()];
     let mut slots = table.as_mut_slice();
     let mut kinds: &[BlockEntityType] = BlockEntityType::ALL;
     while let ([slot, slots_rest @ ..], [kind, kinds_rest @ ..]) = (slots, kinds) {
@@ -298,11 +361,26 @@ static TABLE: [Row; BlockEntityType::ALL.len()] = {
     table
 };
 
-fn row_of(kind: BlockEntityType) -> Row {
-    TABLE.get(kind as usize).copied().unwrap_or(NONE)
+fn find(kind: BlockEntityType) -> Option<Row> {
+    TABLE.get(kind as usize).copied().flatten()
 }
 
-const COMMAND_BLOCK_STRIPPED: [&str; 5] = ["id", "x", "y", "z", "components"];
+fn row_of(kind: BlockEntityType) -> Row {
+    find(kind).unwrap_or(NONE)
+}
+
+pub(crate) fn is_modelled(kind: BlockEntityType) -> bool {
+    find(kind).is_some()
+}
+
+pub(crate) fn loot_of(kind: BlockEntityType) -> Loot {
+    row_of(kind).loot
+}
+
+#[must_use]
+pub fn is_loot_container(kind: BlockEntityType) -> bool {
+    matches!(loot_of(kind), Loot::Stacks(_))
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TrialSpawnerPhase {
@@ -318,80 +396,33 @@ pub enum JigsawFront {
     Horizontal,
 }
 
-const VERTICAL_ORIENTATIONS: [&str; 8] = [
-    "up_north",
-    "up_south",
-    "up_east",
-    "up_west",
-    "down_north",
-    "down_south",
-    "down_east",
-    "down_west",
-];
-
 impl JigsawFront {
     #[must_use]
-    pub fn of_orientation(orientation: &str) -> Self {
-        if VERTICAL_ORIENTATIONS.contains(&orientation) {
-            JigsawFront::Vertical
-        } else {
-            JigsawFront::Horizontal
+    pub fn of(front: Direction) -> Self {
+        match front {
+            Direction::Up | Direction::Down => JigsawFront::Vertical,
+            _ => JigsawFront::Horizontal,
         }
+    }
+
+    #[must_use]
+    pub fn of_orientation(orientation: &str) -> Self {
+        orientation
+            .split_once('_')
+            .and_then(|(front, _)| Direction::from_name(front))
+            .map(Self::of)
+            .unwrap_or_default()
     }
 }
 
 #[must_use]
 pub fn has_update_packet(kind: BlockEntityType) -> bool {
-    match kind {
-        BlockEntityType::Piston => false,
-        BlockEntityType::CopperGolemStatue => true,
-        _ => !row_of(kind).sent.is_empty(),
-    }
-}
-
-enum Number {
-    Whole(i64),
-    Fraction(f64),
-}
-
-fn number(tag: &NbtTag) -> Option<Number> {
-    match tag {
-        NbtTag::Byte(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Short(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Int(value) => Some(Number::Whole(i64::from(*value))),
-        NbtTag::Long(value) => Some(Number::Whole(*value)),
-        NbtTag::Float(value) => Some(Number::Fraction(f64::from(*value))),
-        NbtTag::Double(value) => Some(Number::Fraction(*value)),
-        _ => None,
-    }
-}
-
-impl Number {
-    fn whole(&self) -> i64 {
-        match self {
-            Number::Whole(value) => *value,
-            Number::Fraction(value) => *value as i64,
-        }
-    }
-
-    fn integer(&self, min: i64, max: i64) -> i64 {
-        match self {
-            Number::Whole(value) => *value,
-            Number::Fraction(value) => (value.floor() as i64).clamp(min, max),
-        }
-    }
-
-    fn fraction(&self) -> f64 {
-        match self {
-            Number::Whole(value) => *value as f64,
-            Number::Fraction(value) => *value,
-        }
-    }
+    row_of(kind).update
 }
 
 impl Fill {
-    fn build(self) -> NbtTag {
-        match self {
+    pub(crate) fn build(self) -> Option<NbtTag> {
+        Some(match self {
             Fill::Str(value) => NbtTag::from(value),
             Fill::Byte(value) => NbtTag::Byte(value),
             Fill::Short(value) | Fill::ShortOfInt(value) => NbtTag::Short(value),
@@ -400,32 +431,17 @@ impl Fill {
             Fill::Float(value) => NbtTag::Float(value),
             Fill::Compound => NbtTag::Compound(NbtCompound::new()),
             Fill::List => NbtTag::List(Vec::new()),
-            Fill::SignText => {
-                let mut text = NbtCompound::new();
-                text.put_byte("has_glowing_text", 0);
-                text.put("color", "black");
-                text.put_list("messages", vec![NbtTag::from(""); 4]);
-                NbtTag::Compound(text)
-            }
-            Fill::AirState => {
-                let mut state = NbtCompound::new();
-                state.put("Name", "minecraft:air");
-                NbtTag::Compound(state)
-            }
+            Fill::SignText => to_nbt_tag(&SignText::default()).ok()?,
+            Fill::Air => NbtTag::from(Block::Air.as_static_str()),
             Fill::InstanceData => {
-                let mut data = NbtCompound::new();
-                data.put("size", NbtTag::IntArray(vec![0; 3]));
-                data.put_byte("ignore_entities", 0);
-                data.put("rotation", "none");
-                data.put("status", "cleared");
-                NbtTag::Compound(data)
+                INSTANCE_DATA.client(&NbtTag::Compound(NbtCompound::new()), &mut false)?
             }
-        }
+        })
     }
 
-    fn adopt(self, tag: NbtTag) -> NbtTag {
+    fn adopt(self, tag: NbtTag) -> Option<NbtTag> {
         let number = number(&tag);
-        match (self, number) {
+        Some(match (self, number) {
             (Fill::Byte(_), Some(value)) => {
                 NbtTag::Byte(value.integer(i8::MIN.into(), i8::MAX.into()) as i8)
             }
@@ -442,40 +458,23 @@ impl Fill {
             (Fill::Float(_), Some(value)) => NbtTag::Float(value.fraction() as f32),
             (Fill::Str(_), None) if matches!(tag, NbtTag::String(_)) => tag,
             (Fill::List, None) if matches!(tag, NbtTag::List(_)) => tag,
-            (Fill::Compound | Fill::SignText | Fill::AirState | Fill::InstanceData, None)
-                if matches!(tag, NbtTag::Compound(_)) =>
-            {
+            (Fill::SignText, None) => return SignText::repaired(tag).or_else(|| self.build()),
+            (Fill::Compound | Fill::InstanceData, None) if matches!(tag, NbtTag::Compound(_)) => {
                 tag
             }
-            _ => self.build(),
-        }
+            (Fill::Air, None) if matches!(tag, NbtTag::Compound(_) | NbtTag::String(_)) => tag,
+            _ => return self.build(),
+        })
     }
-}
-
-fn string_of(tag: &NbtTag) -> Option<&str> {
-    match tag {
-        NbtTag::String(text) => Some(text),
-        _ => None,
-    }
-}
-
-fn located(tag: Option<&NbtTag>) -> NbtTag {
-    let location = tag
-        .and_then(string_of)
-        .and_then(|text| ResourceLocation::read(text).ok());
-    NbtTag::String(
-        location
-            .map(|location| location.to_string())
-            .unwrap_or_default(),
-    )
 }
 
 fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<NbtTag> {
     match rule {
-        Rule::Saved | Rule::SavedTrue => existing,
-        Rule::Unread(fill) => Some(fill.build()),
+        Rule::Saved => existing,
+        Rule::SavedTrue => existing.and_then(|tag| Fill::Byte(0).adopt(tag)),
+        Rule::Unread(fill) => fill.build(),
         Rule::Always(fill) | Rule::Active(fill) => {
-            Some(existing.map_or_else(|| fill.build(), |tag| fill.adopt(tag)))
+            existing.map_or_else(|| fill.build(), |tag| fill.adopt(tag))
         }
         Rule::Clamped { min, max, default } => {
             let value = existing.as_ref().and_then(number).map_or(default, |value| {
@@ -485,10 +484,19 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
         }
         Rule::OneOf(choices) => Some(
             existing
-                .filter(|tag| string_of(tag).is_some_and(|text| choices.contains(text)))
+                .filter(|tag| {
+                    tag.extract_string()
+                        .is_some_and(|text| choices.contains(text))
+                })
                 .unwrap_or_else(|| NbtTag::from(choices.default)),
         ),
-        Rule::Location => Some(located(existing.as_ref())),
+        Rule::Location => Some(NbtTag::String(
+            existing
+                .as_ref()
+                .and_then(NbtTag::extract_string)
+                .and_then(location)
+                .unwrap_or_default(),
+        )),
         Rule::Joint => {
             let default = match front {
                 JigsawFront::Vertical => "rollable",
@@ -497,7 +505,8 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
             Some(
                 existing
                     .filter(|tag| {
-                        string_of(tag).is_some_and(|text| ["rollable", "aligned"].contains(&text))
+                        tag.extract_string()
+                            .is_some_and(|text| ["rollable", "aligned"].contains(&text))
                     })
                     .unwrap_or_else(|| NbtTag::from(default)),
             )
@@ -511,7 +520,11 @@ fn loaded(rule: Rule, existing: Option<NbtTag>, front: JigsawFront) -> Option<Nb
     }
 }
 
-pub fn apply_load_defaults(kind: BlockEntityType, saved: &mut NbtCompound, front: JigsawFront) {
+pub(crate) fn apply_load_defaults(
+    kind: BlockEntityType,
+    saved: &mut NbtCompound,
+    front: JigsawFront,
+) {
     for key in row_of(kind).sent {
         let existing = saved
             .child_tags
@@ -534,40 +547,77 @@ impl Rule {
     }
 }
 
-#[must_use]
-pub fn client_data(
+pub(crate) fn sent_data(
     kind: BlockEntityType,
-    mut saved: NbtCompound,
+    saved: &NbtCompound,
     phase: TrialSpawnerPhase,
 ) -> NbtCompound {
     let sent = row_of(kind).sent;
-    saved.child_tags.retain(|(name, tag)| {
-        sent.iter()
+    let mut data = NbtCompound::new();
+    for (name, tag) in &saved.child_tags {
+        if sent
+            .iter()
             .any(|key| key.name == name && key.rule.sends(tag, phase))
-    });
+        {
+            data.put(name, tag.clone());
+        }
+    }
     for key in sent {
         let tag = match key.rule {
             Rule::Always(Fill::Compound) => NbtTag::Compound(NbtCompound::new()),
             Rule::Active(_) if phase == TrialSpawnerPhase::Active => NbtTag::Long(0),
             _ => continue,
         };
-        if saved.get(key.name).is_none() {
-            saved.child_tags.push((key.name.into(), tag));
+        if data.get(key.name).is_none() {
+            data.put(key.name, tag);
         }
     }
-    saved
+    data
 }
 
-#[must_use]
-pub fn command_block_edit_data(mut saved: NbtCompound) -> NbtCompound {
-    let tracks_output = saved.get_byte("TrackOutput").is_some_and(|flag| flag != 0);
-    let tracks_execution = saved
-        .get_byte("UpdateLastExecution")
-        .is_some_and(|flag| flag != 0);
-    saved.child_tags.retain(|(name, _)| {
-        !COMMAND_BLOCK_STRIPPED.contains(&name.as_str())
-            && (name != "LastOutput" || tracks_output)
-            && (name != "LastExecution" || tracks_execution)
-    });
-    saved
+pub(crate) struct ClientForm {
+    pub(crate) differs: Option<Box<NbtCompound>>,
+    pub(crate) unread: Option<&'static str>,
+}
+
+pub(crate) fn client_form(kind: BlockEntityType, saved: &NbtCompound) -> ClientForm {
+    let keys = row_of(kind).sent;
+    let mut differs = false;
+    let mut unread = None;
+    let mut filtered = NbtCompound::new();
+    for (name, tag) in &saved.child_tags {
+        let Some(key) = keys.iter().find(|key| key.name == name) else {
+            continue;
+        };
+        let mut lost = false;
+        let read = key.form.client(tag, &mut lost);
+        if lost {
+            unread.get_or_insert(key.name);
+        }
+        let value = read.or_else(|| match key.rule {
+            Rule::Always(fill) => fill.build(),
+            _ => None,
+        });
+        differs |= value.as_ref().is_none_or(|value| !value.eq_unordered(tag));
+        if let Some(value) = value {
+            filtered.put(name, value);
+        }
+    }
+    ClientForm {
+        differs: differs.then(|| Box::new(filtered)),
+        unread,
+    }
+}
+
+pub(crate) fn with_client_values(
+    kind: BlockEntityType,
+    saved: &NbtCompound,
+    client: &NbtCompound,
+) -> NbtCompound {
+    let mut known = saved.clone();
+    known
+        .child_tags
+        .retain(|(name, _)| row_of(kind).sent.iter().all(|key| key.name != name));
+    known.child_tags.extend(client.child_tags.iter().cloned());
+    known
 }

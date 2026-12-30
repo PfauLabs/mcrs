@@ -1,7 +1,7 @@
 use crate::{OperatorCondition, SessionInputs, group_stacks};
 use alloc::{vec, vec::Vec};
 use mcrs_minecraft_creative_report::{CreativeReport, ItemsTab, ListKind};
-use mcrs_minecraft_item_shape::{NameLookup, NameTable};
+use mcrs_minecraft_item_shape::{IdNames, NameIds, NameTable};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
@@ -19,7 +19,7 @@ struct TabList {
 }
 
 impl CreativeContent {
-    fn collect<L: NameLookup>(
+    fn collect<L: NameIds + IdNames>(
         report: &CreativeReport,
         session: SessionInputs<'_, L>,
     ) -> BuiltCreativeContent {
@@ -62,7 +62,7 @@ impl CreativeContent {
     }
 }
 
-fn build_list<L: NameLookup>(
+fn build_list<L: NameIds + IdNames>(
     report: &CreativeReport,
     tab: &ItemsTab,
     kind: ListKind,
@@ -97,7 +97,7 @@ fn build_list<L: NameLookup>(
     stacks
 }
 
-fn is_enabled<L: NameLookup>(
+fn is_enabled<L: IdNames>(
     report: &CreativeReport,
     stack: &ItemStack,
     session: &SessionInputs<'_, L>,
@@ -105,12 +105,7 @@ fn is_enabled<L: NameLookup>(
     let Some(item) = session.names.name(NameTable::Item, stack.kind().0) else {
         return false;
     };
-    report.item_features(item).all(|flag| {
-        session
-            .enabled_features
-            .iter()
-            .any(|enabled| *enabled == flag)
-    })
+    session.enabled_features.allows(report.item_features(item))
 }
 
 pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {
@@ -159,7 +154,10 @@ pub struct BuiltCreativeContent {
 
 impl BuiltCreativeContent {
     #[must_use]
-    pub fn build<L: NameLookup>(report: &CreativeReport, session: SessionInputs<'_, L>) -> Self {
+    pub fn build<L: NameIds + IdNames>(
+        report: &CreativeReport,
+        session: SessionInputs<'_, L>,
+    ) -> Self {
         CreativeContent::collect(report, session)
     }
 }

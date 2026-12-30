@@ -21,10 +21,10 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
-use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
@@ -84,7 +84,7 @@ fn owned(value: StringValue) -> String {
 
 fn land_everyone(
     call: Call<StringValue>,
-    mut players: Query<&mut ClientOnGround>,
+    mut players: Query<&mut OnGround, With<Player>>,
     mut output: CommandOutput,
 ) -> CommandResult {
     let landed = players.iter_mut().map(|mut ground| ground.0 = true).count();
@@ -205,7 +205,7 @@ fn ask(server: &mut PlayServer, player: Entity, text: &str) -> Shown {
     let reply = reply.expect("every request gets a reply");
     let shown = reply.suggestions.iter().map(|suggestion| {
         let tooltip = suggestion.tooltip.as_ref();
-        let tooltip = tooltip.map(|text| text.to_text().unwrap().map(&ItemHoverMap).unwrap());
+        let tooltip = tooltip.map(|text| text.clone().map(&ItemHoverMap).unwrap());
         (suggestion.text.to_string(), tooltip)
     });
     (reply.start.0, shown.collect())
@@ -957,15 +957,7 @@ fn a_player_who_changes_dimension_ends_what_waits() {
 
     let player = server.player(op);
     let transform = *server.world().get::<Transform>(player).unwrap();
-    server
-        .world()
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: NETHER.parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(server.world(), player, NETHER, transform);
     let packets = server.ticks(op, 6);
     let failed = red(translated("command.failed", &[]));
     assert_eq!(suggested(&packets), [Vec::<String>::new()]);

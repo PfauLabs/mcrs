@@ -9,6 +9,9 @@ It also proposes a retained GUI scene and a screen model that a dialog screen ca
 if you touch a screen of the client, if you plan the dialog screen, or if you wonder why the GUI
 is not one crate.
 
+Superseded: the lint driver of the repository was removed, and `docs/ecs-lint.md` with it. No
+automatic check gives the ECS lint results that this page records.
+
 ## The problem
 
 The crate `mcrs_minecraft_client_gui` has one flat `src/` and its only consumer is
@@ -676,7 +679,7 @@ The proposal inverts these edges. The kernel keeps only the pure state machine.
   The kernel does not know creative. `Hover` stays in the client; the kernel has `gesture_hit`.
 - `gui_creative` maps `CreativeHit` to that value. `creative_clicks` holds the map.
 - The kernel takes slot indices, not `Entity`. It reads the menu through the small trait
-  `MenuView` with the one empty host `NoMenu`, as `BodyView` and `NoBodies` in
+  `MenuView` with the one empty host `NoMenu`, as `EntityColliders` and `NoEntities` in
   `mcrs_minecraft_physics` do. `MenuView` gives the presence of the carried stack and of an entry,
   the drag rules of an entry, and `knows_drag_rules`.
 - The double click remembers a stack. The stack type is the associated type `MenuView::Stack`,

@@ -1,32 +1,34 @@
+use std::any::type_name;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+use std::num::NonZeroUsize;
 
 use bevy_app::{App, Plugin, SubApp};
-use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
+use mcrs_minecraft_engine_dimension::refuse_start;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_engine_shared::OnlineMode;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
+use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{DisconnectTexts, Upstream, default_favicon};
-use mcrs_minecraft_protocol_translation::Selector;
+use mcrs_minecraft_protocol::CompressionThreshold;
+use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
-use mcrs_minecraft_engine_login::login::{
-    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold,
-};
+use mcrs_minecraft_engine_login::login::{JoinLimits, LoginPlugin, LoginSettings};
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, StatusPlugin};
 
 use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
-use crate::require::require;
 use crate::services_key_fetch::ServicesKeysPlugin;
 
 pub struct ServerNetworkPlugin {
     pub bind_address: SocketAddr,
     pub announce_on_lan: bool,
     pub offer_known_packs: bool,
-    pub compression_threshold: NetworkCompressionThreshold,
+    pub compression_threshold: CompressionThreshold,
     pub join_limits: JoinLimits,
     pub motd: String,
     pub favicon: Option<String>,
@@ -41,13 +43,16 @@ pub struct ServerNetworkPlugin {
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
+    pub update_tags: UpdateTags,
+    pub worker_threads: Option<NonZeroUsize>,
+    pub read_mode: ReadMode,
 }
 
 impl ServerNetworkPlugin {
     pub fn embedded() -> Self {
         Self {
             bind_address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0).into(),
-            compression_threshold: NetworkCompressionThreshold(-1),
+            compression_threshold: CompressionThreshold(-1),
             login_mode: LoginMode::Offline,
             ..Default::default()
         }
@@ -60,7 +65,7 @@ impl Default for ServerNetworkPlugin {
             bind_address: SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 25565).into(),
             announce_on_lan: true,
             offer_known_packs: true,
-            compression_threshold: NetworkCompressionThreshold::default(),
+            compression_threshold: CompressionThreshold::SERVER_DEFAULT,
             join_limits: JoinLimits::default(),
             motd: "mcrs Server".to_owned(),
             favicon: Some(default_favicon()),
@@ -75,13 +80,19 @@ impl Default for ServerNetworkPlugin {
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
+            update_tags: UpdateTags::default(),
+            worker_threads: None,
+            read_mode: ReadMode::default(),
         }
     }
 }
 
 impl Plugin for ServerNetworkPlugin {
     fn build(&self, app: &mut App) {
-        require::<Self, DimensionWorldsPlugin>(app);
+        if !app.is_plugin_added::<DimensionWorldsPlugin>() {
+            refuse_start(app, self.name(), type_name::<DimensionWorldsPlugin>());
+            return;
+        }
         app.insert_resource(KnownPackOffer(self.offer_known_packs));
         app.add_plugins(NetworkPlugin {
             address: self.bind_address,
@@ -97,7 +108,9 @@ impl Plugin for ServerNetworkPlugin {
             login_mode: self.login_mode.clone(),
             upstreams: self.upstreams.clone(),
             disconnect: self.disconnect.clone(),
-            selector: self.selector,
+            selector: self.selector.clone().with_client_core_pack(),
+            worker_threads: self.worker_threads,
+            read_mode: self.read_mode,
         });
         app.insert_resource(self.compression_threshold);
         app.add_plugins(LoginPlugin {
@@ -111,17 +124,28 @@ impl Plugin for ServerNetworkPlugin {
         app.add_plugins(StatusPlugin);
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(self.profile);
-        app.world_mut()
-            .get_resource_or_init::<DimensionBuilders>()
-            .add(insert_online_mode);
+        app.insert_resource(match self.update_tags {
+            UpdateTags::Full => SetForm::Names,
+            UpdateTags::Short { .. } => SetForm::Members,
+        });
+        app.insert_resource(self.update_tags.clone());
+        let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
+        builders.seed::<LoginMode>();
+        builders.add(insert_online_mode);
+        builders.share::<SetForm>();
         app.add_plugins(ServicesKeysPlugin);
     }
 }
 
-fn insert_online_mode(host: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
-    if let Some(mode) = host.get_resource::<LoginMode>() {
+fn insert_online_mode(
+    seed: &DimensionSeed,
+    _: &DimensionBuild<'_>,
+    sub_app: &mut SubApp,
+) -> Result<(), NotInSeed> {
+    if let Some(mode) = seed.get::<LoginMode>()? {
         sub_app.insert_resource(OnlineMode(matches!(mode, LoginMode::Online)));
     }
+    Ok(())
 }
 
 #[cfg(test)]

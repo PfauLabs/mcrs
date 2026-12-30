@@ -4,12 +4,12 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_creative_report::Group;
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item_component_key::instrument_tag_keys;
 use mcrs_minecraft_item_component_key::painting_variant_tag_keys;
 use mcrs_minecraft_item_component_key::registry_keys;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
@@ -21,9 +21,6 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::SessionInputs;
-
-const MIN_STORED_LEVEL: u32 = 1;
-const MAX_STORED_LEVEL: u32 = 255;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Placement {
@@ -50,7 +47,7 @@ struct GroupStacks<'a, L> {
     stacks: &'a mut Vec<ItemStack>,
 }
 
-pub(crate) fn push_group_stacks<L: NameLookup>(
+pub(crate) fn push_group_stacks<L: NameIds>(
     group: Group,
     session: &SessionInputs<'_, L>,
     stacks: &mut Vec<ItemStack>,
@@ -75,7 +72,7 @@ pub(crate) fn push_group_stacks<L: NameLookup>(
     }
 }
 
-impl<L: NameLookup> GroupStacks<'_, L> {
+impl<L: NameIds> GroupStacks<'_, L> {
     fn paintings(&mut self, registries: &Registries, placement: Placement) {
         let Some(registry) = registries.registry::<PaintingVariantValue>() else {
             return;
@@ -135,16 +132,12 @@ impl<L: NameLookup> GroupStacks<'_, L> {
             return;
         };
         for (_, name, enchantment) in registry.iter() {
-            let max_level = enchantment.max_level;
+            let max_level = enchantment.max_level.0;
             let first = match levels {
                 Levels::Max => max_level,
-                Levels::Each => MIN_STORED_LEVEL,
+                Levels::Each => 1,
             };
-            let last = max_level.min(MAX_STORED_LEVEL);
-            for level in first.max(MIN_STORED_LEVEL)..=last {
-                let Ok(level) = i32::try_from(level) else {
-                    continue;
-                };
+            for level in first..=max_level {
                 self.push(compound(name.to_string(), NbtTag::Int(level)));
             }
         }

@@ -1,0 +1,15 @@
+[package]
+name = "mcrs_zip"
+description = "Reads the central directory of a zip archive, inflates its entries and indexes them as a file tree, over bytes that the caller holds"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2.workspace = true
+thiserror.workspace = true

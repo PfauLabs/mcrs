@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::table::Row;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[component(storage = "SparseSet")]
 pub struct Latency(pub i32);
 
 impl From<Duration> for Latency {

@@ -1,24 +1,25 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::query::{QueryData, With, Without};
-use bevy_ecs::system::{Populated, Res, ResMut};
+use bevy_ecs::query::{QueryData, With};
+use bevy_ecs::system::{Commands, Populated, Res, ResMut};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::eyes_in_water;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_damage::{Air, AirStep, Breath, DamageSource, Hit, Lungs};
-use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits};
+use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PlayerSignal;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
@@ -28,17 +29,17 @@ use crate::drowning_types::DrowningTypes;
 const DROWN_DAMAGE: f32 = 2.0;
 
 #[derive(QueryData)]
-#[query_data(mutable)]
 pub(crate) struct Breather {
     entity: Entity,
     uuid: &'static EntityUuid,
     transform: &'static Transform,
-    body: PlayerBody,
+    shape: PlayerShape,
     dimension: &'static InDimension,
     mode: &'static PlayerGameMode,
     attributes: Option<&'static Attributes>,
     effects: Option<&'static ActiveEffects>,
-    air: &'static mut Air,
+    air: &'static Air,
+    health: Option<&'static Health>,
 }
 
 impl BreatherItem<'_, '_> {
@@ -54,9 +55,9 @@ impl BreatherItem<'_, '_> {
         let Some(view) = world.get(self.dimension.0) else {
             return false;
         };
-        let body = self.body.dimensions();
-        let eye = body.eye(self.transform.translation);
-        eyes_in_water(blocks, eye, body.width, |pos| view.block(pos).ok())
+        let size = self.shape.dimensions();
+        let eye = size.eye(self.transform.translation);
+        eyes_in_water(blocks, eye, size.width, |pos| view.block(pos).ok())
             && !view
                 .block(BlockPos::from(eye))
                 .is_ok_and(|state| blocks.block_index(state) == Some(Block::BubbleColumn.id()))
@@ -64,15 +65,19 @@ impl BreatherItem<'_, '_> {
 }
 
 pub(crate) fn tick_player_air(
-    mut players: Populated<Breather, (With<Player>, Without<Dying>)>,
+    players: Populated<Breather, With<Player>>,
     world: WorldView,
     blocks: Res<Blocks>,
     clock: Res<BirthClock>,
     types: Res<DrowningTypes>,
     mut pending: ResMut<PendingHits>,
     mut signals: MessageWriter<PlayerSignal>,
+    mut commands: Commands,
 ) {
-    for mut player in &mut players {
+    for player in &players {
+        if !player.health.is_none_or(Health::has_health) {
+            continue;
+        }
         let under_water = player.lungs(types.player_breathes_water).under_water();
         let breath = if under_water == Breath::Refill || !player.submerged(&blocks, &world) {
             Breath::Refill
@@ -85,7 +90,9 @@ pub(crate) fn tick_player_air(
             .unwrap_or(0.0);
         let mut air = *player.air;
         let step = air.breathe(breath, oxygen_bonus, player.uuid, clock.0);
-        player.air.set_if_neq(air);
+        if air != *player.air {
+            commands.entity(player.entity).try_insert(air);
+        }
         if step == AirStep::Breathes {
             continue;
         }

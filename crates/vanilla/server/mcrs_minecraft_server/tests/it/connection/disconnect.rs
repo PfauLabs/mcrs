@@ -11,10 +11,10 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_edge::{disconnect_players, receive_dim_outputs};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn, InboundPlayerSpawn};
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
@@ -30,9 +30,9 @@ fn build_app(dim: Entity) -> App {
     app.add_message::<OutboundPlayerPacket>();
     app.init_resource::<BridgeTelemetry>();
     app.init_resource::<BridgeFrames>();
+    app.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
     app.init_resource::<PendingConnections>();
     app.init_resource::<DimInputs>();
-    app.init_resource::<DimDespawnQueue>();
     app.add_plugins(DisconnectProtocolPlugin);
     app.init_resource::<Leaves>();
     app.add_observer(
@@ -130,7 +130,7 @@ fn a_closed_dimension_disconnects_its_players_and_announces_each_leave_once_the_
         let profile = GameProfile {
             id,
             username: "leaver".into(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         };
         world.entity_mut(anchor).insert(profile);
 
@@ -184,7 +184,7 @@ fn leaves_are_announced_in_the_order_the_dimension_reported_them() {
             world.entity_mut(anchor).insert(GameProfile {
                 id,
                 username: "player".into(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             });
             connection
         })

@@ -16,13 +16,11 @@ use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -303,8 +301,13 @@ pub(crate) fn open_chest_on_command(server: &mut App) {
         .add(add_open_chest);
 }
 
-fn add_open_chest(_: &World, _: &DimensionBuild<'_>, dimension: &mut SubApp) {
+fn add_open_chest(
+    _: &DimensionSeed,
+    _: &DimensionBuild<'_>,
+    dimension: &mut SubApp,
+) -> Result<(), NotInSeed> {
     dimension.add_observer(open_chest_for_player);
+    Ok(())
 }
 
 fn open_chest_for_player(
@@ -337,7 +340,7 @@ fn open_chest_for_player(
 
 pub(crate) fn server_stack(items: &ItemTable, stack: Stack) -> ItemStack {
     let location = ResourceLocation::read(item_name(stack.item)).unwrap();
-    let kind = Kind(items.id(NameTable::Item, location).unwrap());
+    let kind = Kind(items.id(location).unwrap());
     ItemStack::new(kind, Count::new(stack.count).unwrap())
 }
 

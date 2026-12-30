@@ -15,7 +15,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::configuration::{CAT_VARIANT, FROG_VARIANT};
-use crate::saved::HOVERS;
 use crate::stack::RULES;
 use crate::state::{HeldOrb, Mount, State};
 
@@ -103,6 +102,19 @@ fn shifted(kind: EntityType, index: u8) -> u8 {
         _ if is_minecart(kind) && index >= CART_SHOWN_INDEX => index.saturating_add(1),
         _ => index,
     }
+}
+
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    let rewritten = match (kind, index) {
+        (EntityType::ExperienceOrb, ORB_VALUE_INDEX)
+        | (EntityType::Mooshroom | EntityType::Frog, 17)
+        | (EntityType::Cat, 19)
+        | (EntityType::Wolf, 22) => true,
+        (_, HORSE_FLAGS_INDEX) => is_horse(kind),
+        (_, CART_BLOCK_INDEX | CART_OFFSET_INDEX) => is_minecart(kind),
+        _ => false,
+    };
+    (!rewritten && !removed(kind, index)).then(|| shifted(kind, index))
 }
 
 struct Row<'r, 'a> {
@@ -381,9 +393,8 @@ fn map_value(
         stacks,
         e,
         serializer,
-        &HOVERS,
         Walks {
-            stack: |stacks, e| RULES.down(stacks, e),
+            rules: &RULES,
             particle: |stacks, e| map_particle(stacks, e, |s, e| RULES.down(s, e)),
         },
     )?;

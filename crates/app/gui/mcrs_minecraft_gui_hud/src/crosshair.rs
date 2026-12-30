@@ -1,25 +1,22 @@
 use crate::attack_range::AttackRange;
-use bevy::math::{DVec3, IRect, IVec2};
+use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
-use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, local_dimensions};
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::block_target::Target;
 use mcrs_minecraft_client_world::frame_target::{FrameTarget, FrameTargetSystems};
-use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::Living;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
-use mcrs_voxel::BlockPos;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::DebugOverlay;
@@ -37,8 +34,8 @@ use crate::attack_indicator::{
     Aim, AttackCharge, INDICATOR_BAR, INDICATOR_BELOW_CENTRE, INDICATOR_FULL,
     INDICATOR_LEFT_OF_CENTRE, Indicator, attack_indicator, charging,
 };
-use crate::hud_visibility::{HudVisibility, hud_hidden};
-use crate::spectator_blocks::SpectatorBlocks;
+use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
+use mcrs_minecraft_client_world::{SpectatorBlocksPlugin, SpectatorTargets};
 use mcrs_minecraft_gui_screen::HidesHud;
 
 const CROSSHAIR: IVec2 = IVec2::splat(15);
@@ -54,6 +51,9 @@ pub struct CrosshairPlugin;
 
 impl Plugin for CrosshairPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<SpectatorBlocksPlugin>() {
+            app.add_plugins(SpectatorBlocksPlugin);
+        }
         app.world_mut().spawn(CrosshairLayer);
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
@@ -64,17 +64,13 @@ impl Plugin for CrosshairPlugin {
                 INDICATOR_PROGRESS_SPRITE,
             ]);
         app.init_resource::<CrosshairAim>()
-            .init_resource::<SpectatorBlocks>()
             .add_systems(
                 PostUpdate,
-                (
-                    index_spectator_blocks.run_if(resource_exists_and_changed::<Blocks>),
-                    aim_crosshair.run_if(
+                aim_crosshair
+                    .run_if(
                         any_with_component::<FrameTarget>
                             .or_else(not(resource_equals(CrosshairAim::default()))),
-                    ),
-                )
-                    .chain()
+                    )
                     .after(FrameTargetSystems),
             )
             .add_systems(
@@ -130,10 +126,6 @@ struct CrosshairAim {
     aim: Aim,
 }
 
-fn index_spectator_blocks(blocks: Res<Blocks>, mut table: ResMut<SpectatorBlocks>) {
-    *table = SpectatorBlocks::of(&blocks.0);
-}
-
 fn aim_crosshair(
     player: Query<
         (
@@ -141,21 +133,26 @@ fn aim_crosshair(
             &PlayerGameMode,
             &PhysicsTransform,
             Option<&LocalMotion>,
+            Option<&Attributes>,
             Option<&Slots>,
             Option<&Selected>,
         ),
         With<LocalPlayer>,
     >,
-    entities: Query<(&ClientEntity, &SyncedData, Has<Living>)>,
-    cats: Query<(&ClientEntity, &SyncedData, &Motion)>,
+    entities: Query<(&EntityType, Option<&ShownHealth>, Has<Living>)>,
     stacks: Option<Stacks>,
-    blocks: Option<Res<Blocks>>,
-    store: Option<Res<ColumnStore>>,
-    table: Res<SpectatorBlocks>,
+    spectator_targets: SpectatorTargets,
     mut aim: ResMut<CrosshairAim>,
 ) {
-    let Ok((FrameTarget(target), PlayerGameMode(mode), transform, motion, slots, selected)) =
-        player.single()
+    let Ok((
+        FrameTarget(target),
+        PlayerGameMode(mode),
+        transform,
+        motion,
+        attributes,
+        slots,
+        selected,
+    )) = player.single()
     else {
         aim.set_if_neq(CrosshairAim::default());
         return;
@@ -169,23 +166,22 @@ fn aim_crosshair(
             let held = slots
                 .zip(selected)
                 .filter(|_| *mode != GameMode::Spectator)
-                .and_then(|(slots, selected)| slots.get(usize::from(selected.0)));
+                .and_then(|(slots, selected)| slots.selected(*selected));
             let view = held.and_then(|stack| stacks.as_ref()?.view(stack));
             let range: Option<AttackRange> = view.as_ref().and_then(Holds::get);
-            let eye = local_dimensions(motion).eye(transform.translation);
+            let eye = local_dimensions(motion, attributes).eye(transform.translation);
             in_attack_reach(range, *mode, eye.distance(hit.point))
         }
         _ => true,
     };
-    let living = in_reach && entity.is_some_and(|(_, data, living)| living && data.health > 0.0);
+    let living = in_reach
+        && entity.is_some_and(|(_, health, living)| {
+            living && !health.copied().unwrap_or_default().is_dying()
+        });
     let spectator_target = *mode == GameMode::Spectator
         && match (target, entity) {
-            (Some(Target::Entity(_)), Some((client, ..))) => carries_chest(client.kind),
-            (Some(Target::Block(hit)), _) => blocks.zip(store).is_some_and(|(blocks, store)| {
-                let block_at = |pos| store.block_or_air(pos);
-                let sitting_cat_above = |pos: BlockPos| sitting_cat_in_box_above(&cats, pos);
-                table.is_target(&blocks.0, hit.pos, block_at, sitting_cat_above)
-            }),
+            (Some(Target::Entity(_)), Some((&kind, ..))) => carries_chest(kind),
+            (Some(Target::Block(hit)), _) => spectator_targets.is_target(hit.pos),
             _ => false,
         };
     aim.set_if_neq(CrosshairAim {
@@ -196,21 +192,6 @@ fn aim_crosshair(
             Aim::Other
         },
     });
-}
-
-fn sitting_cat_in_box_above(
-    cats: &Query<(&ClientEntity, &SyncedData, &Motion)>,
-    pos: BlockPos,
-) -> bool {
-    let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
-    let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter().any(|(client, data, motion)| {
-        client.kind == EntityType::Cat
-            && data.is_sitting()
-            && client.dimensions(data).is_some_and(|size| {
-                Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
-            })
-    })
 }
 
 fn in_attack_reach(range: Option<AttackRange>, mode: GameMode, distance: f64) -> bool {
@@ -316,13 +297,13 @@ fn draw_crosshair(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy::ecs::system::RunSystemOnce;
+    use bevy::math::DVec3;
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::Placement;
+    use mcrs_minecraft_entity_visual::ClientEntity;
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
 
     use mcrs_minecraft_client_world::block_target::EntityHit;
@@ -472,15 +453,11 @@ mod tests {
             ClientEntity {
                 network_id: 1,
                 uuid: mcrs_minecraft_protocol::uuid::Uuid::from_u128(1),
-                kind,
             },
-            SyncedData {
-                health: health.unwrap_or(1.0),
-                ..SyncedData::default()
-            },
+            kind,
         ));
-        if health.is_some() {
-            target.insert(Living::default());
+        if let Some(health) = health {
+            target.insert((Living::default(), ShownHealth(health)));
         }
         let entity = target.id();
         app.world_mut().get_mut::<FrameTarget>(player).unwrap().0 =
@@ -542,7 +519,7 @@ mod tests {
             ("survival same", spear, Survival, 6.0, Hidden),
         ];
         let table = test_item_table();
-        let eye = f64::from(local_dimensions(None).eye_height);
+        let eye = f64::from(local_dimensions(None, None).eye_height);
         for (name, range, mode, distance, expected) in cases {
             let (mut app, player) = crosshair_app();
             app.add_plugins(ItemPlugin)
@@ -600,59 +577,6 @@ mod tests {
                 shows,
                 "{kind:?}"
             );
-        }
-    }
-
-    #[test]
-    fn chr_show_002_a_sitting_cat_in_the_box_above_blocks_the_lid() {
-        let lid = BlockPos::new(0, 0, 0);
-        let cases = [
-            ("sitting cat above", true, DVec3::new(0.5, 1.0, 0.5), true),
-            (
-                "standing cat above",
-                false,
-                DVec3::new(0.5, 1.0, 0.5),
-                false,
-            ),
-            (
-                "sitting cat touching the top",
-                true,
-                DVec3::new(0.5, 2.0, 0.5),
-                false,
-            ),
-            (
-                "sitting cat touching the side",
-                true,
-                DVec3::new(1.0 + f64::from(0.6_f32 / 2.0), 1.0, 0.5),
-                false,
-            ),
-            (
-                "sitting cat beside the chest",
-                true,
-                DVec3::new(0.5, 0.0, 0.5),
-                false,
-            ),
-        ];
-        for (name, sitting, position, expected) in cases {
-            let mut world = World::new();
-            world.spawn((
-                ClientEntity {
-                    network_id: 1,
-                    uuid: mcrs_minecraft_protocol::uuid::Uuid::from_u128(1),
-                    kind: EntityType::Cat,
-                },
-                SyncedData {
-                    tame_flags: u8::from(sitting),
-                    ..SyncedData::default()
-                },
-                Motion::new(Placement::new(position, 0.0, 0.0), DVec3::ZERO),
-            ));
-            let found = world
-                .run_system_once(move |cats: Query<(&ClientEntity, &SyncedData, &Motion)>| {
-                    sitting_cat_in_box_above(&cats, lid)
-                })
-                .unwrap();
-            assert_eq!(found, expected, "{name}");
         }
     }
 

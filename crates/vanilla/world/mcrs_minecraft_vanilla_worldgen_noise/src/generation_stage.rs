@@ -1,12 +1,11 @@
 use bevy_tasks::{Task, TaskPool};
 use mcrs_engine_link::{InFlight, Step, TaskOutcome};
-use mcrs_minecraft_anvil::{ChunkStructures, StoredSection, StructureStart};
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_anvil::{ChunkStructures, StoredSection, StructureStart, stored_column};
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::section_states;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, LOADING_RINGS};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
-use mcrs_minecraft_engine_generation::stored_column;
-use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
@@ -159,7 +158,7 @@ struct PackInputs {
     col: ColumnPos,
     merged: Arc<FilledSnapshot>,
     starts: Option<Vec<(ColumnPos, Start)>>,
-    block_entities: Vec<GeneratedBlockEntity>,
+    block_entities: Vec<SavedBlockEntity>,
 }
 
 pub(crate) struct GenerationStage {
@@ -1475,7 +1474,7 @@ impl GenerationStage {
                         Arc::unwrap_or_clone(base),
                         &deltas,
                         &ctx.terrain.predicates,
-                        &ctx.decoration.world_states().has_block_entity,
+                        &ctx.decoration.world_states().block_entity_of_state,
                     );
                     StageOutput::of(StageResult::Merged(rung, Box::new(merged)))
                 });

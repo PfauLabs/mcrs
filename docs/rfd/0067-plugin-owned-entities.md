@@ -12,6 +12,9 @@ issue #1416.
 The maintainer decided two points: each value of an entity is one component, and `EntityTypeData`
 goes away. The other choices are proposals of the author, and the maintainer accepted the direction.
 
+**Superseded in part**: the body grid and `body_grid_rebuild.rs` no longer exist. See
+[RFD 58](0058-entity-physics-pass.md), "The push neighbours".
+
 ## Terms
 
 - **Still body**: an entity with a `Body` and an `Orientation`, and with none of the components
@@ -22,7 +25,7 @@ goes away. The other choices are proposals of the author, and the maintainer acc
 ## Problem
 
 A plugin can show an entity today, but only as a side effect of the physics. It calls
-`spawn_server_body`, adds an `Appearance`, and the replication sends the spawn. Three things are
+`spawn_server_entity`, adds an `Appearance`, and the replication sends the spawn. Three things are
 missing:
 
 1. A change of an entry after the spawn reaches no viewer.
@@ -42,8 +45,8 @@ All of this was read in the code at `d185a4968a`. Nothing in this section is a m
 | A viewer that arrives later gets the merged entries, not the ones of the spawn. | `MobTrackers::gain` |
 | The replication gives a network id to each entity with `Body` and `Appearance`, and reads `Appearance` once, for the spawn. | `assign_ids.rs`, `publish_motion.rs` |
 | A despawn already reaches the viewers, through an observer of the removal of `Body`. | `departures.rs` |
-| The motion pass queries `NoGravity`, `Rest`, `Travel` and `StepOutcome` beside `Body`. The body grid queries `Gait` and `Attributes`. An entity without them is in no archetype that these systems visit. | `motion_step.rs`, `body_grid_rebuild.rs` |
-| The AI, the knockback and the mob index query `Mob`. | `think_mobs.rs`, `knock_back.rs`, `mob_index.rs` |
+| The motion pass queries `NoGravity`, `Rest` and `StepOutcome` beside `Body`. The body grid queries `Gait` and `Attributes`. An entity without them is in no archetype that these systems visit. | `motion_step.rs`, `body_grid_rebuild.rs` |
+| The AI and the knockback query `Mob`. | `think_mobs.rs`, `knock_back.rs` |
 | `mcrs` has no mob cap and saves no entity other than a player. | search of `crates/engine` and `crates/vanilla` |
 | The commands find an entity through `Body`, `MotionId`, `EntityUuid` and `EntityType`, when the type has a row in `EntityTypeData`. | `set.rs` of `mcrs_minecraft_vanilla_command_set` |
 | `Orientation` exists only on kinds that move as living entities, and `kill` uses its presence to decide if the target is living. | `body.rs`, `body_view.rs` |
@@ -81,6 +84,18 @@ It leaves out four:
 - **Switches for gravity and AI** of Paper API and Minestom. The absence of a component does it.
 
 ## Proposal
+
+This RFD uses the names `Body`, `Orientation`, `still_body`, `apply_body_requests` and
+`BodyRequest`. The text about these names is superseded in each section, because the types and
+functions no longer exist. The term "still body" now means a still entity.
+
+- `still_entity` of `mcrs_minecraft_engine_entity_motion` makes it: `Transform`, `BodyRotation`,
+  `Contacts`, `EntityUuid` and `Still`.
+- A mob comes from a bundle with `Mob`. See "A spawn is a bundle".
+- The replication gives a `MotionId` to each entity with `Appearance` and motion. It publishes the
+  removal when `Contacts` is removed, for example by a despawn.
+- A plugin writes the motion components with a plain write. The teleport command writes them too.
+  See RFD 58, "Writes of the motion components".
 
 ```rust
 let hologram = commands
@@ -134,10 +149,16 @@ pub struct TextDisplay;
 | `life` | `LivingKind`, `Tame`, `HeadLimits` |
 | `variant_indices` | none: `VariantIndices::of(EntityType)` stays until the looks of mobs move |
 
+Superseded: the text of this section that makes `EntitySize` a component that a plugin overrides.
+This is the `EntitySize` line of the block above, its row of the table, and the sentence below about
+its override. `EntitySize` is not a component. It states the size of a type, and
+`EntitySize::of(EntityType)` gives it. A server reader of the size of an entity computes the size
+from the type and the attributes.
+
 A value in the spawn bundle wins over the value of the kind, as `TrackingRange(4)` does above. The
-codec reads the values at the spawn only, so a later change of `TrackingRange` has no effect. An
-override of `EntitySize` changes the selectors of commands, and neither the physics nor the client.
-`EntityType` follows from the kind, and a plugin must not override it.
+codec reads the values at the spawn only, so a later change of `TrackingRange` has no effect.
+(Superseded: an override of `EntitySize` changes the selectors of commands, and neither the physics
+nor the client.) `EntityType` follows from the kind, and a plugin must not override it.
 
 **The constants of a type stay functions.** Some callers have a type and no entity: the bake of the
 damage types, the motion row before a spawn, and the client when it loads its models. They call
@@ -156,11 +177,11 @@ converts them. The new crate also has the function that inserts the kind for an
 **The place.** `mcrs_minecraft_engine_entity_motion` gets one function, `still_body`. It returns a
 bundle of `Body`, `Orientation`, `EntityUuid` and the marker `Still`. The replication plugin makes
 `Appearance` with the look `Custom` a required component of `Still`. So each kind works as a still
-body, also `Pig`, and the caller does not write an `Appearance`. `MobSpawnRequest` stays the
-request for a mob that thinks and moves.
+body, also `Pig`, and the caller does not write an `Appearance`. The request for a mob that thinks
+and moves is superseded by the section "A spawn is a bundle".
 
 The bundle is complete before the first packet. Another plugin can observe the kind and despawn the
-entity there. The network id comes later in the tick, so no viewer sees the entity. This follows
+entity there. The spawn is published later in the tick, so no viewer sees the entity. This follows
 from the schedule and has not been run.
 
 A still body of a living kind, such as `Pig`, is a static NPC. It has `LivingKind` but no health,
@@ -180,32 +201,42 @@ app.entity_data(&DISPLAYS)
 app.entity_data(&[EntityType::TextDisplay])
     .entry::<DisplayText>(23)
     .entry::<LineWidth>(24)
-    .bits::<(TextShadow, SeeThrough, DefaultBackground, TextAlignment)>(27);
+    .bit::<TextShadow>(27)
+    .bit::<SeeThrough>(27)
+    .bit::<DefaultBackground>(27)
+    .bit::<TextAlignment>(27);
 ```
 
 - `entry` binds one component to one index. The component converts itself to the wire value.
-- `bits` binds several components to one byte. Each one gives its own bits.
+- `bit` binds one component to its bits of a byte. Several components, also of different crates,
+  can bind to one index. The table merges their bits, and a change of one of them sends the merged
+  byte.
+- `over` binds a component that hides the value of the `entry` row while it has a value. The dead
+  pose of a player lies over its selected pose in this way.
 - `restart` is an `entry` that goes out on each insert, also with an equal value. Entry 8 of a
   display needs this, because each arrival starts a transition (SED-NET-002).
 
-The system reads only entities with `Still`. A mob, an item and a falling block keep their present
-path, and the table does not change what they send. The custom name moves from `Mob` to the new
-component, so that the selectors of commands find a named entity of each kind. The component holds a
+The table serves entities with `Still`, mobs and players. An item and a falling block keep their
+present path, and the table does not change what they send. A new viewer gets an entry only when
+its value differs from the default. The custom name moves from `Mob` to the new component, so
+that the selectors of commands find a named entity of each kind. The component holds a
 styled text, and the selectors compare its plain text.
 
 A component of this table is immutable in the sense of Bevy: a system replaces it with `insert` and
 cannot borrow it mutably. An observer then sees each change. It puts the entity and the component
-in a queue. One system in `MotionPublish`, before the spawns, reads the queue, looks the pair of
-kind and component up, and pushes one `MobReport::Entries` for each entity. The system runs only
-when the queue holds something. It comes before the spawns, so that a new entity does not report
-the values of its spawn bundle a second time. No system scans the population, and no component
-holds a copy of the entries.
+in a queue: `PlayerEntryChanges` for a player, `EntryChanges` for each other entity. The plugin
+that reads a queue creates it, so a queue without a reader does not exist. One system in
+`MotionPublish`, before the spawns, reads `EntryChanges`, looks the pair of kind and component up,
+and pushes one `MobReport::Entries` for each entity. The system runs only when the queue holds
+something. It comes before the spawns, so that a new entity does not report the values of its spawn
+bundle a second time. No system scans the population, and no component holds a copy of the entries.
 
+- **Each plugin that reads a queue adds the rows.** It adds `EntityDataPlugin` when the app does not
+  have it. The flags and the name of a player thus work on a server without the motion plugin.
 - **The spawn reads the current components.** The system drops a change of an entity that has no
   published tile yet, or that is gone.
 - **Absent means default.** The spawn bundle holds only the values that the entity has and that
-  differ from the default (SED-SPN-003). A viewer that arrives after a `remove` can also get the
-  default value (deviation D3 of the specification).
+  differ from the default (SED-SPN-003).
 - **`remove` restores the default.** The table sends the default value of the component. The
   `remove` of a `restart` component sends nothing, because its arrival would start a transition
   (SED-NET-002).
@@ -213,18 +244,40 @@ holds a copy of the entries.
 - **One component serves several kinds.** The item of an item display and of an item frame is one
   component with two indices.
 - **A plugin can add an `entry` row** for a component of its own, or for an entry that has none
-  yet. `bits`, `restart` and `spawn_data_from` stay private to the crate of the table until a
-  plugin needs one of them. A second row for the same kind and index replaces the first one and
-  logs a warning. A plugin adds its rows when it is built, before the first tick.
+  yet. It can also add a `bit` or an `over` row. `restart` and `spawn_data_from` stay private to
+  the crate of the table until a plugin needs one of them. A second `entry` row for the same kind
+  and index replaces the first one and logs a warning. A plugin adds its rows when it is built, before the first tick.
+
+**Players.** `publish_player_data` in the set `PublishPlayerEntries` reads the queue of the
+players. It runs only when the queue holds something or when a player enters a world. The query of
+a player system declares only the rows of its kind.
+
+- Each player with a change makes one `PlayerData::Reported` for the viewers and one packet for its
+  own client. Both hold only the changed entries, in the order of the index.
+- The report also holds the entries that a new viewer needs. The codec keeps these bytes and puts
+  them into the spawn bundle. It keeps no other copy of the entries.
+- A player that enters a world gets all entries of the components that it has, defaults included.
+- The own client never gets the pose (CK-SET-003). It selects the pose itself.
+- An absent component makes no entry. A server without health sends no health.
+- `EntryBytes` holds the encoded entries. Up to 22 bytes need no allocation. The entries of a
+  player without extra rows fit while its air is zero or more. Below zero, the air takes 5 bytes
+  instead of at most 2, and the held entries can take 25 bytes. The report of a player that drowns
+  can thus allocate. Space for 25 bytes adds 8 bytes to the state that a codec keeps
+  for each player.
+- The codec does not compare the entries of a player. A value that changes and returns in one tick
+  can thus send one redundant entry.
+
+The crate that owns a component binds its row. The health crate binds the health, the air and the
+dead pose. The player state crate binds the two bits of the flags, the main arm and the skin parts.
 
 This pull request adds the rows of the displays, the interaction entity, the item frames and the
 armor stand, and three shared entries: the flags (0), the custom name (2) and its visibility (3).
 The looks of mobs, such as the variant of a pig, stay in `MobLooks`. They move to components with
 the work of each mob.
 
-The codec keeps its comparison with the last sent entries, so an `insert` of an equal value sends
-nothing. `MobReport::Entries` and `MobSpawn` mark each `restart` entry, because the codec does not
-see the table. The codec changes in three points:
+For a mob, the codec keeps its comparison with the last sent entries, so an `insert` of an equal
+value sends nothing. `MobReport::Entries` and `MobSpawn` mark each `restart` entry, because the
+codec does not see the table. The codec changes in three points:
 
 - The tracker keeps a `restart` entry until its next update. The entry makes the update due. A
   failed encode keeps it.
@@ -234,8 +287,8 @@ see the table. The codec changes in three points:
   would start the last transition again (SED-DSP-004).
 
 `SpawnLook::Custom` loses its field `entries`, and `MobSpawn` gets a field with the entries. A
-system before `publish_motion` reads the components of each entity that got its network id in this
-tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its
+system before `publish_motion` reads the components of each entity whose spawn is published in
+this tick, and `publish_motion` moves them into the spawn. An item stack needs the registries for its
 conversion, so `ShownItem` holds the `WireStack`. `spawn_data_from(index)` names the row whose
 value is the field "data" of the spawn packet, and the item frames name the row of `Front`. Only a
 direction, a VarInt and a block state convert. Another value gives 0 and a warning at registration,
@@ -265,8 +318,9 @@ after a restart the plugin spawns it again. A plugin that needs the same UUID ea
 and passes it to `still_body`. In all other cases `EntityBirths` derives one. No variant of
 `BirthSource` fits a plugin, because the variant of a block gives the UUID of a falling block at
 that position in that tick. `BirthSource` gets the variant `Plugin`, which holds a 64-bit hash of
-the name of the plugin. All systems of a plugin share one `BirthSequences`, so that two births in
-one tick get two UUIDs.
+the name of the plugin. Each dimension world has one resource `BirthSequences`, and only
+`EntityBirths` numbers a birth with it. Thus two births of one source in one tick get two UUIDs,
+also when two systems name the source.
 
 ### 4. What the entity avoids, and how
 
@@ -275,7 +329,7 @@ anything off.
 
 | Work | Is the still body in it |
 |---|---|
-| Physics, gravity, crowding, expiry | No: it has no `NoGravity`, `Rest`, `Travel`, `StepOutcome` or `Gait`. |
+| Physics, gravity, crowding, expiry | No: it has no `NoGravity`, `Rest`, `StepOutcome` or `Gait`. |
 | AI, knockback | No: it has no `Mob`. |
 | Mob caps, natural despawn | Neither exists today. A cap counts `Mob`. |
 | Saves | Entities are not saved today. An entity save must be opt-in. |
@@ -296,8 +350,7 @@ These systems change so that a still body works in them:
 - `apply_body_requests` takes `NoGravity` and `Rest` as optional, and writes the rotation of a
   teleport into the `Orientation` of a still body, the yaw of the head included (SED-ARM-003). It
   ignores a velocity and an impulse for a still body, also the velocity of a teleport.
-- `MobSpawnRequest` accepts only a mob. An armor stand is a living entity and not a mob, so the
-  request refuses it.
+- Superseded: the request of a mob accepts only a mob. No request exists.
 
 A plugin then moves its entity through `BodyRequest`. The command `tp` moves only players today,
 and this RFD does not change that.
@@ -318,6 +371,40 @@ entity there. The client takes the length of a movement from the update interval
 follows CENTS-INTERP-005 for the new kinds: an interaction and an item frame move at once, and a
 display uses its entry 10. A display and an item frame are not targets of the crosshair. The pull
 request needs a run of the client.
+
+### A spawn is a bundle
+
+This section supersedes each spawn request of the engine and of the vanilla plugins. A request is
+a message, so its caller gets no `Entity` and cannot add a component. The caller of a bundle can:
+
+```rust
+commands.spawn((
+    Mob,
+    EntityType::Pig,
+    births.born(&source),
+    Transform::from_translation(position),
+    NoAi(true),
+));
+commands.spawn((
+    Falling { fall, start_age: 0 },
+    births.born(&source),
+    Transform::from_translation(position),
+));
+```
+
+- An item is a stack with a place: `commands.spawn_stack(stack)`, then `drop_at(position)`.
+- `#[require]` lists only what the entity cannot exist without.
+- A value that depends on the entity type comes from one observer: of `Mob` in
+  `mcrs_minecraft_engine_physics`, and of `Falling` in `mcrs_minecraft_vanilla_falling_block`. The
+  observer keeps each component that the caller gave. It runs in the same flush of the commands, so
+  no system sees an entity without its motion.
+- The caller inserts the marker together with its values or after them.
+- An optional value is a component that exists only on an entity that has it. An absent component is
+  the default. A component of a plugin that is absent has no effect.
+- `EntityIndex` of `mcrs_minecraft_engine_entity` tells which entity has a UUID. A caller that takes
+  a UUID from a user checks it there before the spawn.
+- The entities of one tick get their network ids in the order of the commands, not in the order of
+  their UUIDs. The order of the commands is deterministic too.
 
 ### The example
 
@@ -367,7 +454,7 @@ second and removes the entity after some time.
 
 - *A marker component and the `Entity`.* Proposed.
 - *The UUID.* SpongeAPI and the Paper API need it because their objects go stale. An `Entity` has a
-  generation, so a stale one finds nothing. `MobIndex` also covers only mobs.
+  generation, so a stale one finds nothing.
 
 
 ## What would reopen this

@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use bevy::platform::cell::SyncCell;
 use bevy::prelude::*;
-use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_connection::ClientSession;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_connection::PlayWriter;
 use mcrs_minecraft_client_local_world::{LocalServerError, LocalWorldOrigin, OpenLocalWorld};
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_connection::LoginMode;
@@ -19,8 +20,6 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
@@ -196,11 +195,12 @@ pub fn round_trip(app: &mut App) -> Option<()> {
     Some(())
 }
 
-pub fn connection(world: &mut World) -> Option<Mut<'_, ClientConnection>> {
+pub fn connection(world: &mut World) -> Option<PlayWriter<'_>> {
     world
-        .query::<&mut ClientConnection>()
+        .query_filtered::<PlayConnection, With<JoinedGame>>()
         .single_mut(world)
-        .ok()
+        .ok()?
+        .writer()
 }
 
 #[must_use]
@@ -216,10 +216,7 @@ pub fn player_slot(entry: u16) -> Option<u16> {
 #[must_use]
 pub fn item_kind(world: &World, name: &str) -> Option<Kind> {
     let location = ResourceLocation::read(name).ok()?;
-    world
-        .resource::<ItemTable>()
-        .id(NameTable::Item, location)
-        .map(Kind)
+    world.resource::<ItemTable>().id(location).map(Kind)
 }
 
 pub fn give(world: &mut World, viewer: Entity, entry: u16, value: Option<ItemStack>) -> Option<()> {

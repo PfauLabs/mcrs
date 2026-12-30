@@ -9,7 +9,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     map_entity_value,
 };
 
-use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -21,6 +20,14 @@ const CUBE_MOBS: [EntityType; 3] = [
 ];
 const TNT_MINECART_FUSE: u8 = 70;
 const MINECART_FUSE: u8 = 10;
+
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    match index {
+        _ if !CUBE_MOBS.contains(&kind) => Some(index),
+        CUBE_SIZE_776 => Some(CUBE_SIZE_775),
+        _ => (!CUBE_REMOVED_776.contains(&index)).then_some(index),
+    }
+}
 
 pub(crate) fn entity_data(
     c: &mut Ctx<'_, ()>,
@@ -44,9 +51,8 @@ pub(crate) fn entity_data(
             stacks,
             e,
             serializer,
-            &HOVERS,
             Walks {
-                stack: stack::down,
+                rules: &stack::RULES,
                 particle,
             },
         )?;

@@ -253,7 +253,7 @@ fn block_states_read_from_data_resolve_like_vanilla() {
 }
 
 fn a_wire_value_that_names_no_known_entry_is_rejected_by_the_check() {
-    use mcrs_minecraft_core::BlockStateNumber;
+    use mcrs_minecraft_wire::BlockStateNumber;
 
     let unknown_block_state = {
         let mut bytes = Vec::new();

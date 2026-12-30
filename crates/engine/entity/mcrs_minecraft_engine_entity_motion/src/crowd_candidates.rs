@@ -3,7 +3,6 @@ use core::ops::Range;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use glam::DVec3;
 use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember};
 use mcrs_minecraft_entity_key::EntityUuid;
 
@@ -14,7 +13,6 @@ use crate::pass_queue::QueueList;
 pub struct CrowdCandidate {
     pub entity: Entity,
     pub key: EntityUuid,
-    pub position: DVec3,
     pub counts: CrowdCounts,
     members: Range<usize>,
 }
@@ -36,7 +34,6 @@ impl CrowdList {
         &mut self,
         entity: Entity,
         key: EntityUuid,
-        position: DVec3,
         counts: CrowdCounts,
         members: impl Iterator<Item = CrowdMember>,
     ) {
@@ -45,7 +42,6 @@ impl CrowdList {
         self.entries.push(CrowdCandidate {
             entity,
             key,
-            position,
             counts,
             members: start..self.members.len(),
         });

@@ -64,12 +64,9 @@ pub(crate) fn close_menu_sync(
         }) else {
             continue;
         };
-        if let Some(target) = first_sync
+        first_sync
             .view_mut()
-            .entry_mut(ViewSlot::Menu(usize::from(index)))
-        {
-            target.clone_from(view);
-        }
+            .set(ViewSlot::Menu(usize::from(index)), view.clone());
     }
     first_sync.know(ViewSlot::Cursor, None);
     if origin == CloseOrigin::Game

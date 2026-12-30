@@ -1,9 +1,9 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::push_vector;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_collision_query::push_vector;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::Change;
@@ -127,7 +127,7 @@ impl Session {
         self.input.keys = keys;
         let start = self.client;
         let input = PlayerInput { push, ..self.input };
-        let view = View::new(&self.client_world, &NoBodies, &self.fixture.tables);
+        let view = View::new(&self.client_world, &NoEntities, &self.fixture.tables);
         tick_player(
             view,
             Side::OwnClient,
@@ -152,7 +152,7 @@ impl Session {
             flight: self.flight,
             item_use: self.item_use,
         };
-        let view = View::new(&self.fixture.world, &NoBodies, &self.fixture.tables);
+        let view = View::new(&self.fixture.world, &NoEntities, &self.fixture.tables);
         self.prediction.tick(view, self.pushers.as_slice(), &tick)
     }
 }
@@ -360,8 +360,10 @@ fn lat_008_an_accept_matches_the_destination_of_a_candidate() {
     let teleport = Teleport {
         position: DVec3::new(3.0, 0.0, 0.0),
         velocity: DVec3::ZERO,
-        yaw: 0.0,
-        pitch: 0.0,
+        look: Look {
+            yaw: 0.0,
+            pitch: 0.0,
+        },
         relative: RelativeFlags::POSITION,
     };
     let mut destination = session.client;

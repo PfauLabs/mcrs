@@ -14,13 +14,8 @@ use crate::column_generation::{
     ColumnWant, GenerationAnswer, GenerationOutcome, GenerationPin, WantKind,
 };
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
-use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer};
-use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-use mcrs_minecraft_engine_section::air_section;
 use mcrs_minecraft_engine_session::min_column_distance;
-use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-use mcrs_minecraft_volume::ColumnLayout;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 
@@ -105,25 +100,6 @@ enum Generation {
     #[default]
     Off,
     World,
-    Air {
-        layout: ColumnLayout,
-        biome: u8,
-    },
-}
-
-impl Generation {
-    fn fill_missing(self, answer: ColumnStoreOutput) -> ColumnStoreOutput {
-        match (self, answer) {
-            (Self::Air { layout, biome }, StoreOutput::Missing { key }) => StoreOutput::Found {
-                key,
-                chunk: VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: air_column(layout, biome),
-                },
-            },
-            (_, answer) => answer,
-        }
-    }
 }
 
 pub(crate) struct ColumnRead {
@@ -209,13 +185,9 @@ impl Arrived {
 }
 
 fn landing_units(column: &StoredColumn) -> u64 {
-    [
-        column.sections.len(),
-        column.block_entities.len(),
-        column.unknown_block_entities.len(),
-    ]
-    .into_iter()
-    .fold(0, |units, items| units.saturating_add(count(items)))
+    [column.sections.len(), column.block_entities.len()]
+        .into_iter()
+        .fold(0, |units, items| units.saturating_add(count(items)))
 }
 
 fn column_bytes(column: &StoredColumn) -> usize {
@@ -229,7 +201,6 @@ fn column_bytes(column: &StoredColumn) -> usize {
     .map(|heights| size_of_val(heights.raw_longs()));
     let rows = [
         size_of_val(column.block_entities.as_slice()),
-        size_of_val(column.unknown_block_entities.as_slice()),
         size_of_val(column.ticks.block.as_slice()),
         size_of_val(column.ticks.fluid.as_slice()),
     ];
@@ -295,30 +266,13 @@ pub(crate) enum NoColumn {
     Refused,
 }
 
-fn air_column(layout: ColumnLayout, biome: u8) -> StoredColumn {
-    let mut column = StoredColumn::new(
-        ChunkStatus::Full,
-        layout.min_section_y(),
-        ColumnHeightmapSet::new(layout),
-    );
-    let section = StoredSection::new(air_section(), BiomePalette::homogeneous(biome), None, None);
-    column
-        .sections
-        .extend(layout.section_ys().map(|_| section.clone()));
-    column
-}
-
 impl ColumnStoreLink {
     pub fn generate_through_world(&mut self) {
         self.generation = Generation::World;
     }
 
-    pub fn fill_missing_with_air(&mut self, layout: ColumnLayout, biome: u8) {
-        self.generation = Generation::Air { layout, biome };
-    }
-
     #[must_use]
-    pub fn generates(&self) -> bool {
+    pub(crate) fn generates(&self) -> bool {
         self.generation == Generation::World
     }
 
@@ -388,11 +342,10 @@ impl ColumnStoreLink {
             .store_answers
             .saturating_add(count(answers.len()));
         self.gets_in_flight = self.gets_in_flight.saturating_sub(answers.len());
-        let generation = self.generation;
         self.arrive(
             answers
                 .into_iter()
-                .map(|answer| Answer::Stored(Box::new(generation.fill_missing(answer)))),
+                .map(|answer| Answer::Stored(Box::new(answer))),
         );
     }
 
@@ -815,6 +768,11 @@ impl ColumnStoreLink {
             stored,
             delivery,
         });
+    }
+
+    #[must_use]
+    pub fn has_viewed(&self) -> bool {
+        !self.viewed.is_empty()
     }
 
     pub fn take_viewed(&mut self) -> vec::Drain<'_, ViewedColumn> {

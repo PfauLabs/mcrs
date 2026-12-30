@@ -73,6 +73,20 @@ pub enum DispatchedFloatProvider {
 }
 
 impl FloatProvider {
+    pub fn bounds(&self) -> (f32, f32) {
+        use DispatchedFloatProvider::{ClampedNormal, Constant, Trapezoid, Uniform};
+        match *self {
+            Self::Constant(value) | Self::Dispatched(Constant { value }) => (value, value),
+            Self::Dispatched(Uniform {
+                min_inclusive,
+                max_exclusive,
+            }) => (min_inclusive, max_exclusive),
+            Self::Dispatched(ClampedNormal { min, max, .. } | Trapezoid { min, max, .. }) => {
+                (min, max)
+            }
+        }
+    }
+
     pub fn sample<R: Random>(self, rng: &mut R) -> f32 {
         use DispatchedFloatProvider::{ClampedNormal, Constant, Trapezoid, Uniform};
         match self {

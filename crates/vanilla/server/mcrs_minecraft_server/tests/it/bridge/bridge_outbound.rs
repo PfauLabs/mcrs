@@ -49,7 +49,7 @@ fn a_packet_target_reaches_exactly_its_players() {
             Target::All => PacketTarget::AllPlayers,
             Target::FirstLastAndAbsent => {
                 let absent = PlayerSession(999);
-                let set: SmallVec<[PlayerSession; 8]> =
+                let set: SmallVec<[PlayerSession; 2]> =
                     SmallVec::from_slice(&[players[0].1, players[2].1, absent]);
                 PacketTarget::PlayerSet(set)
             }
@@ -196,7 +196,7 @@ fn a_joining_session_takes_broadcasts_from_its_login_on() {
     write_packet(&mut world, PacketTarget::AllPlayers, 1);
     world.write_message(OutboundPlayerPacket {
         target: PacketTarget::SinglePlayer(session),
-        data: PacketPayload::PlayerLogin(login.clone()),
+        data: PacketPayload::PlayerLogin(Box::new(login.clone())),
     });
     for (target, seq) in [
         (PacketTarget::AllPlayers, 2),
@@ -210,7 +210,7 @@ fn a_joining_session_takes_broadcasts_from_its_login_on() {
     let received: Vec<Received> = drain_queue(&mut world, socket)
         .into_iter()
         .map(|queued| match queued {
-            QueuedPacket::Payload(PacketPayload::PlayerLogin(login)) => Received::Login(login),
+            QueuedPacket::Payload(PacketPayload::PlayerLogin(login)) => Received::Login(*login),
             QueuedPacket::Payload(payload) => Received::Marker(marker_seq(&payload).unwrap()),
             other => panic!("one recipient takes the payload itself: {other:?}"),
         })

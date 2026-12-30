@@ -6,10 +6,10 @@ use bevy_ecs::world::{DeferredWorld, FromWorld, World};
 use rustc_hash::FxHashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct PlayerSession(pub u64);
+pub struct PlayerSession(pub u32);
 
 impl PlayerSession {
-    pub const SERVER: PlayerSession = PlayerSession(u64::MAX);
+    pub const SERVER: PlayerSession = PlayerSession(u32::MAX);
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -156,17 +156,34 @@ impl SessionPlacement {
     }
 }
 
-#[derive(Resource, Default)]
-pub struct PlayerSessionCounter(u64);
+const FIRST_SESSION: u32 = 1;
+const SESSION_END: u32 = 1 << 30;
+
+#[derive(Resource)]
+pub struct PlayerSessionCounter {
+    next: u32,
+}
+
+impl Default for PlayerSessionCounter {
+    fn default() -> Self {
+        Self {
+            next: FIRST_SESSION,
+        }
+    }
+}
 
 impl PlayerSessionCounter {
-    #[expect(
-        clippy::should_implement_trait,
-        reason = "the counter is a resource and the server calls this by name"
-    )]
-    pub fn next(&mut self) -> PlayerSession {
-        self.0 = self.0.checked_add(1).unwrap_or(1);
-        PlayerSession(self.0)
+    pub fn next(&mut self, is_live: impl Fn(PlayerSession) -> bool) -> PlayerSession {
+        loop {
+            let session = PlayerSession(self.next);
+            self.next = match self.next.saturating_add(1) {
+                next if next < SESSION_END => next,
+                _ => FIRST_SESSION,
+            };
+            if !is_live(session) {
+                return session;
+            }
+        }
     }
 }
 

@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
@@ -129,7 +129,7 @@ fn tick_on(
 ) -> TickOutcome {
     fixture.actions.clear();
     let outcome = tick_entity(
-        View::new(&fixture.world, &NoBodies, &fixture.tables),
+        View::new(&fixture.world, &NoEntities, &fixture.tables),
         side,
         entity.moving(row, MotionAttributes::default(), Liveness::Alive),
         wake,
@@ -337,7 +337,7 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
         let mut item = entity(DVec3::new(0.5, 1.5, 0.5), DVec3::ZERO, false);
         item.body.fall_distance = 5.0;
         tick_entity(
-            View::new(&world, &NoBodies, &tables),
+            View::new(&world, &NoEntities, &tables),
             SERVER,
             item.moving(&item_row(), MotionAttributes::default(), Liveness::Alive),
             true,
@@ -398,7 +398,7 @@ fn grv_002_slow_falling_reads_the_vertical_velocity_after_the_move() {
         living.effects.slow_falling = true;
     }
     tick_entity(
-        View::new(&fixture.world, &NoBodies, &fixture.tables),
+        View::new(&fixture.world, &NoEntities, &fixture.tables),
         SERVER,
         moving,
         true,
@@ -526,8 +526,8 @@ fn the_open_air_path_equals_the_general_path() {
     let plain = fixture.world.clone();
     let mut masked = fixture.world.clone();
     masked.build_masks(&fixture.tables.collision);
-    let fast_view = View::new(&masked, &NoBodies, &fixture.tables);
-    let general_view = View::new(&plain, &NoBodies, &fixture.tables);
+    let fast_view = View::new(&masked, &NoEntities, &fixture.tables);
+    let general_view = View::new(&plain, &NoEntities, &fixture.tables);
     let mut rng = TestRng(7);
     let rows = [
         item_row(),

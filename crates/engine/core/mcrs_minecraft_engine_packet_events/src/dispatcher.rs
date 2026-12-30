@@ -1,5 +1,5 @@
 use crate::received::{Trigger, Triggers};
-use crate::table_counts::{Check, DECODER_EXCEPTION, Malformed, TableCounts, decode_failure};
+use crate::table_counts::{Check, Fault, Malformed, TableCounts};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
@@ -138,7 +138,7 @@ impl PacketDispatcher {
         body: &[u8],
     ) -> Result<Option<Trigger>, Malformed> {
         if state == ConnectionState::Login {
-            return Err(unknown_packet(id));
+            return Err(Fault::unknown(id).uncounted());
         }
         self.dispatch_for(EndpointProfile::NATIVE, state, id, body)
     }
@@ -150,43 +150,55 @@ impl PacketDispatcher {
         id: i32,
         body: &[u8],
     ) -> Result<Option<Trigger>, Malformed> {
-        let (side, budget) = (self.side, self.nbt_budget);
+        self.check(profile, state, id, body)
+            .map_err(|fault| self.count(profile, state, fault))
+    }
+
+    pub fn check(
+        &self,
+        profile: &EndpointProfile,
+        state: ConnectionState,
+        id: i32,
+        body: &[u8],
+    ) -> Result<Option<Trigger>, Fault> {
+        let Some(counts) = self.counts_for(profile, state) else {
+            return Err(Fault::unknown(id));
+        };
         let deferred = self
             .deferred
             .iter()
-            .find(|(row_state, row, _)| *row_state == state && *row == id)
-            .map(|&(_, _, trigger)| trigger);
+            .find(|(row_state, row, _)| *row_state == state && *row == id);
+        if let Some(&(_, _, trigger)) = deferred {
+            return Ok(Some(trigger));
+        }
+        if self.side != PacketSide::Serverbound {
+            return counts.check(id, body);
+        }
+        let mut checked = Ok(None);
+        let fits = mcrs_minecraft_nbt::with_nbt_budget(self.nbt_budget, || {
+            checked = counts.check(id, body);
+        })
+        .is_ok();
+        match checked {
+            Ok(_) if !fits => Err(counts.undecodable(id, NbtQuotaExceeded)),
+            checked => checked,
+        }
+    }
+
+    pub fn count(
+        &mut self,
+        profile: &EndpointProfile,
+        state: ConnectionState,
+        fault: Fault,
+    ) -> Malformed {
         match self.counts_mut(profile, state) {
-            Some(_) if deferred.is_some() => Ok(deferred),
-            Some(counts) if side == PacketSide::Serverbound => {
-                let mut recorded = Ok(None);
-                let fits = mcrs_minecraft_nbt::with_nbt_budget(budget, || {
-                    recorded = counts.record(id, body);
-                })
-                .is_ok();
-                match recorded {
-                    Ok(_) if !fits => {
-                        let cause = decode_failure(side, counts.name(id));
-                        let detail = format!("{}: {NbtQuotaExceeded}", counts.name(id));
-                        Err(counts.fail(Some(id), cause, detail))
-                    }
-                    recorded => recorded,
-                }
-            }
-            Some(counts) => counts.record(id, body),
-            None => Err(unknown_packet(id)),
+            Some(counts) => counts.fail(fault),
+            None => fault.uncounted(),
         }
     }
 
     pub fn ends_state(&self, state: ConnectionState, id: i32) -> bool {
         ENDS_STATE.contains(&(self.side, state, id))
-    }
-}
-
-fn unknown_packet(id: i32) -> Malformed {
-    Malformed {
-        cause: format!("{DECODER_EXCEPTION}: Received unknown packet id {id}"),
-        log: None,
     }
 }
 
@@ -233,6 +245,7 @@ const ENDS_STATE: [(PacketSide, ConnectionState, i32); 7] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::table_counts::DECODER_EXCEPTION;
     use mcrs_minecraft_protocol::table::{Decoded, row_of};
 
     fn log(counts: &mut PacketDispatcher, id: i32, body: &[u8]) -> Option<String> {

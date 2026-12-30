@@ -2,7 +2,6 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 
 use crate::block_catalog::BlockCatalog;
-use crate::column_tints::ColumnTints;
 use crate::loader::{Loader, Status};
 use mcrs_minecraft_render_terrain::Uploads;
 
@@ -10,7 +9,6 @@ use mcrs_minecraft_render_terrain::Uploads;
 pub struct Streaming<'w> {
     loader: Res<'w, Loader>,
     catalog: Res<'w, BlockCatalog>,
-    tints: Res<'w, ColumnTints>,
     uploads: Res<'w, Uploads>,
 }
 
@@ -24,6 +22,6 @@ impl Streaming<'_> {
     }
 
     fn idle(&self) -> bool {
-        self.catalog.idle() && self.tints.idle() && self.loader.idle()
+        self.catalog.idle() && self.loader.idle()
     }
 }

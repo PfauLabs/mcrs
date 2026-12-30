@@ -1,3 +1,4 @@
+use crate::game_profile::GameProfile;
 use crate::persisted_registry::PersistedSnapshot;
 use bevy_ecs::message::Message;
 use bytes::Bytes;
@@ -19,6 +20,7 @@ pub struct InboundPlayerPacket {
 #[derive(Message, Clone, Debug)]
 pub struct InboundPlayerSpawn {
     pub session: PlayerSession,
+    pub profile: GameProfile,
     pub snapshot: PersistedSnapshot,
     pub dimensions: Arc<[ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>]>,
 }

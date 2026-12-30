@@ -3,9 +3,9 @@ use bevy::prelude::*;
 use mcrs_minecraft_block::block_schema::BlockProperty;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chat_client::{
-    ChatAbilities, ChatLog, ChatScreen, Context, History, Overlay, RequestIds, Tag,
+    ChatAbilities, ChatLog, ChatScreen, Context, History, RequestIds, Tag,
 };
-use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, LocalPlayer};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
@@ -72,12 +72,13 @@ pub struct OnlinePlayer {
 #[derive(Resource, Default, Debug)]
 pub struct OnlinePlayers(pub Vec<OnlinePlayer>);
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct ChatOptions {
     pub auto_suggest: bool,
     pub save_unsent: bool,
     pub text_background_opacity: f32,
     pub text_background: TextBackground,
+    pub abilities: ChatAbilities,
 }
 
 impl Default for ChatOptions {
@@ -87,22 +88,21 @@ impl Default for ChatOptions {
             save_unsent: false,
             text_background_opacity: 0.5,
             text_background: TextBackground::default(),
+            abilities: ChatAbilities::default(),
         }
     }
 }
 
 #[derive(Resource, Default)]
-pub struct Chat {
-    pub log: ChatLog<Text<Named>>,
-    pub overlay: Overlay<Text<Named>>,
+pub struct ChatInput {
     pub history: History,
     pub draft: Option<String>,
     pub completions: Vec<String>,
-    pub abilities: ChatAbilities,
-    pub options: ChatOptions,
     pub request_ids: RequestIds,
-    pub(crate) player_chats: i32,
 }
+
+#[derive(Resource, Default)]
+pub(crate) struct PlayerChatIndex(pub i32);
 
 pub struct ClientLookup<'a> {
     registries: RegistryLookup<'a>,
@@ -204,14 +204,13 @@ impl CommandWorld<'_, '_> {
     pub fn context<'a>(
         &'a self,
         source: &'a Source<'a, ClientLookup<'a>>,
-        abilities: ChatAbilities,
         options: ChatOptions,
         completions: &'a [String],
     ) -> Context<'a, ClientLookup<'a>> {
         Context {
             tree: &self.tree.0,
             source,
-            abilities,
+            abilities: options.abilities,
             auto_suggest: options.auto_suggest,
             completions,
         }
@@ -219,20 +218,19 @@ impl CommandWorld<'_, '_> {
 }
 
 pub(crate) fn clear_session_chat(
-    mut chat: ResMut<Chat>,
+    mut log: ResMut<ChatLog<Text<Named>>>,
+    mut input: ResMut<ChatInput>,
+    mut player_chats: ResMut<PlayerChatIndex>,
     mut players: ResMut<OnlinePlayers>,
     mut tree: ResMut<CommandTree>,
     screens: Query<Entity, With<ChatScreen>>,
     mut commands: Commands,
 ) {
-    let chat = &mut *chat;
-    chat.log.clear();
-    chat.history.reset();
-    chat.completions.clear();
-    chat.request_ids = RequestIds::default();
-    if chat.player_chats != 0 {
-        chat.player_chats = 0;
-    }
+    log.clear();
+    input.history.reset();
+    input.completions.clear();
+    input.request_ids = RequestIds::default();
+    player_chats.0 = 0;
     players.0.clear();
     *tree = CommandTree::default();
     for screen in &screens {
@@ -240,7 +238,6 @@ pub(crate) fn clear_session_chat(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn chat_arrived(
     mut messages: MessageReader<ChatMessage>,
     mut feedback: MessageReader<DebugFeedback>,
@@ -256,31 +253,30 @@ pub(crate) fn log_messages(
     mut messages: MessageReader<ChatMessage>,
     mut feedback: MessageReader<DebugFeedback>,
     mut clears: MessageReader<ClearChat>,
-    mut chat: ResMut<Chat>,
+    mut log: ResMut<ChatLog<Text<Named>>>,
+    options: Res<ChatOptions>,
     tick: Res<GuiTick>,
 ) {
-    let chat = &mut *chat;
     if clears.read().count() > 0 {
-        chat.log.clear();
+        log.clear();
     }
     for message in messages.read() {
         let allowed = match message.origin {
-            MessageOrigin::Player => chat.abilities.receive_player_messages,
-            MessageOrigin::System => chat.abilities.receive_system_messages,
+            MessageOrigin::Player => options.abilities.receive_player_messages,
+            MessageOrigin::System => options.abilities.receive_system_messages,
         };
         if allowed {
-            chat.log.push(message.text.clone(), tick.0, message.tag);
+            log.push(message.text.clone(), tick.0, message.tag);
         }
     }
     for &feedback in feedback.read() {
-        chat.log
-            .push(feedback.text(), tick.0, Some(Tag::SystemSinglePlayer));
+        log.push(feedback.text(), tick.0, Some(Tag::SystemSinglePlayer));
     }
 }
 
 pub(crate) fn request_suggestions(
     mut screens: Query<&mut ChatScreen>,
-    connection: Option<Single<&mut ClientConnection>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
 ) {
     let Ok(mut screen) = screens.single_mut() else {
         return;
@@ -289,7 +285,8 @@ pub(crate) fn request_suggestions(
     let Some(request) = screen.take_request() else {
         return;
     };
-    if let Some(mut connection) = connection {
+    if let Some(mut connection) = connection.and_then(|connection| connection.into_inner().writer())
+    {
         connection.write_packet(&ServerboundCommandSuggestion {
             id: VarInt(request.id),
             text: Bounded(screen.input().get(..request.end).unwrap_or_default()),

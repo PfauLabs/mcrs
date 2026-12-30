@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Probe;
 use mcrs_minecraft_collision_query::Resolved;
 use mcrs_minecraft_collision_query::Scratch;
@@ -15,7 +15,7 @@ use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_entity_tick::Mover;
 use mcrs_minecraft_entity_tick::MoverKind;
 use mcrs_minecraft_entity_tick::Side;
-use mcrs_minecraft_entity_tick::move_body;
+use mcrs_minecraft_entity_tick::move_entity;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_physics_fixtures::TestFixture;
@@ -95,7 +95,7 @@ impl Fixture {
         let displacement = DVec3::new(component(rng), component(rng), component(rng));
         Case {
             entity: TestFixture::query_entity(position),
-            bounds: Aabb::of_body(position, width, height),
+            bounds: Aabb::of_entity(position, width, height),
             width,
             height,
             displacement,
@@ -104,12 +104,12 @@ impl Fixture {
         }
     }
 
-    fn view(&self) -> View<'_, TestWorld, NoBodies> {
+    fn view(&self) -> View<'_, TestWorld, NoEntities> {
         self.base.view()
     }
 
     fn resolve(&mut self, case: &Case) -> Resolved {
-        let view = View::new(&self.base.world, &NoBodies, &self.base.tables);
+        let view = View::new(&self.base.world, &NoEntities, &self.base.tables);
         resolve(view, &probe(case), &mut self.base.scratch)
     }
 
@@ -252,7 +252,7 @@ fn on_ground_after_a_landing(cases: u32) {
         let mover = Fixture::mover(case);
         let mut body = Fixture::body(case);
         let colliders = fixture.neighbourhood(case);
-        let outcome = move_body(
+        let outcome = move_entity(
             fixture.view(),
             &mover,
             &mut body,
@@ -304,7 +304,7 @@ fn no_collider_moves_the_whole_request(cases: u32) {
     let empty = TestWorld::new();
     for index in 0..cases {
         let case = fixture.case(index);
-        let view = View::new(&empty, &NoBodies, &fixture.base.tables);
+        let view = View::new(&empty, &NoEntities, &fixture.base.tables);
         let resolved = resolve(view, &probe(&case), &mut fixture.base.scratch);
         assert_eq!(resolved.displacement, case.displacement);
     }
@@ -323,7 +323,7 @@ fn edge_back_off_only_shortens(cases: u32) {
             -case.displacement.y.abs(),
             case.displacement.z,
         );
-        let outcome = move_body(
+        let outcome = move_entity(
             fixture.view(),
             &mover,
             &mut body,
@@ -345,7 +345,7 @@ fn a_clipped_axis_loses_its_speed(cases: u32) {
     run(13, cases, |fixture, case| {
         let mover = Fixture::mover(case);
         let mut body = Fixture::body(case);
-        let outcome = move_body(
+        let outcome = move_entity(
             fixture.view(),
             &mover,
             &mut body,
@@ -385,7 +385,7 @@ fn flg_004_a_move_off_the_ground_clears_the_missed_search() {
     let position = DVec3::new(0.5, 10.0, 0.5);
     let case = Case {
         entity: TestFixture::query_entity(position),
-        bounds: Aabb::of_body(position, 0.6, 1.8),
+        bounds: Aabb::of_entity(position, 0.6, 1.8),
         width: 0.6,
         height: 1.8,
         displacement: DVec3::new(0.0, -0.1, 0.0),
@@ -394,7 +394,7 @@ fn flg_004_a_move_off_the_ground_clears_the_missed_search() {
     };
     let mut body = Fixture::body(&case);
     body.support_missed = true;
-    move_body(
+    move_entity(
         fixture.view(),
         &Fixture::mover(&case),
         &mut body,

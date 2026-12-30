@@ -41,10 +41,12 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:shulker_box",
         "container": {
           "slot_count": 27
         }
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 2
       },

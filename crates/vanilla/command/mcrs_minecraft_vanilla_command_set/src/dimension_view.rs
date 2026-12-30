@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_command_context::CommandFailure;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
@@ -50,10 +50,6 @@ pub struct DimensionView<'w, 's> {
 }
 
 impl DimensionView<'_, '_> {
-    pub fn dimension(&self) -> Option<Entity> {
-        self.dimension.single().ok().map(|(entity, ..)| entity)
-    }
-
     fn column_entity(&self, x: i32, z: i32) -> Option<Entity> {
         let (_, column_index, ..) = self.dimension.single().ok()?;
         let slot = column_index.get(&ColumnPos::new(
@@ -76,15 +72,8 @@ impl DimensionView<'_, '_> {
     }
 
     pub fn loaded(&self, x: i32, z: i32) -> bool {
-        self.column(x, z).is_some_and(|column| {
-            column.iter().all(|section| match section {
-                SectionLookup::Loaded(entity) => self
-                    .stages
-                    .get(entity)
-                    .is_ok_and(|stage| *stage == SectionStage::Loaded),
-                SectionLookup::Unloaded | SectionLookup::OutOfRange => false,
-            })
-        })
+        self.column(x, z)
+            .is_some_and(|column| column.is_loaded(&self.stages))
     }
 
     pub fn readable(&self, [x, y, z]: [i32; 3]) -> Result<(), CommandFailure> {
@@ -105,11 +94,10 @@ impl DimensionView<'_, '_> {
     pub fn block_state(&self, pos: [i32; 3]) -> Option<BlockStateId> {
         let (.., section_index) = self.dimension.single().ok()?;
         let [x, y, z] = pos;
-        let blocks = section_index.blocks(SectionPos::from(BlockPos::new(x, y, z)))?;
-        blocks.get_cell(local(x)?, local(y)?, local(z)?)
+        section_index.block_state(BlockPos::new(x, y, z))
     }
 
-    pub fn block_entity(&self, pos: [i32; 3]) -> Option<&GeneratedBlockEntity> {
+    pub fn block_entity(&self, pos: [i32; 3]) -> Option<&SavedBlockEntity> {
         let section = self.section(pos)?;
         let [x, y, z] = pos;
         let (_, block_entity) = self.block_entities.at(section, BlockPos::new(x, y, z))?;

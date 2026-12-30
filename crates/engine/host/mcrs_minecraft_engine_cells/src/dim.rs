@@ -2,17 +2,19 @@ use std::mem;
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::world::World;
+use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
-use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 
-use crate::dim_cells::{DimCells, DimTicked, Retired};
+use crate::dim_cells::{ClosingDimensions, DimCells, DimTicked};
+use crate::dim_opening::dimension_pool;
 use crate::dim_tick::DimOutput;
+use crate::dimension_door::route;
+use crate::dimension_orders::call_orders;
 use crate::dimension_stats::DimensionStats;
-use crate::entity_id_ranges::EntityIdRanges;
+use crate::folder_claims::FolderClaims;
 use crate::roster::{CellPlayers, PlayerRoster};
 use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, RoutedDeparture};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
@@ -24,12 +26,7 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         .map(|mut cells| cells.take_outputs())
         .unwrap_or_default();
     let mut merged: Vec<DimMerged> = Vec::new();
-    for DimTicked {
-        label,
-        cell,
-        mut output,
-    } in taken
-    {
+    for DimTicked { label, mut output } in taken {
         if !output.traces.is_empty()
             && let Some(sink) = world.get_resource::<ColumnTraceSender>()
             && let Some(dimension) = world.get::<ResourceKeyBuf<DimensionKey>>(label)
@@ -41,17 +38,12 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         {
             stats.record(label, sample);
         }
-        if output.wants_entity_ids
-            && let Some(mut ranges) = world.get_resource_mut::<EntityIdRanges>()
-        {
-            ranges.answer(cell);
-        }
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
             let players = CellPlayers {
                 rows: mem::take(&mut output.roster),
                 wants_others: output.wants_players,
             };
-            roster.report(cell, players);
+            roster.report(label, players);
         }
         match merged.iter_mut().find(|dim| dim.label == label) {
             Some(dim) => dim.output.merge(output),
@@ -59,20 +51,16 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         }
     }
     let mut rest = DimOutput::default();
+    let mut called = Vec::new();
     for DimMerged { label, mut output } in merged {
         output.client.tiles.coalesce();
-        let running = world.get_resource::<RunningDimensions>();
+        let orders = mem::take(&mut output.dimension_orders);
+        if !orders.is_empty() {
+            called.push((label, orders));
+        }
         let departures: Vec<RoutedDeparture> = mem::take(&mut output.departures)
             .into_iter()
-            .map(|departure| RoutedDeparture {
-                destination: running.and_then(|running| {
-                    running
-                        .iter()
-                        .find(|found| found.key == departure.to && found.label != label)
-                        .map(|found| found.label)
-                }),
-                departure,
-            })
+            .map(|departure| route(world, label, departure))
             .collect();
         world.write_message(DimDelivered {
             dim: label,
@@ -81,15 +69,23 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
         });
         rest.merge(output);
     }
+    call_orders(world, called);
+    let pool = dimension_pool(world);
     let retired = world
         .get_resource_mut::<DimCells>()
-        .map(|mut cells| cells.retire_saved())
+        .map(|mut cells| cells.retire_saved(pool))
         .unwrap_or_default();
-    for Retired { label, cells } in retired {
+    if world
+        .get_resource::<FolderClaims>()
+        .is_some_and(FolderClaims::any_closing)
+    {
+        world.resource_scope(|world, mut claims: Mut<FolderClaims>| {
+            claims.release_closed(world.get_resource::<DimCells>());
+        });
+    }
+    for label in retired {
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
-            for cell in cells {
-                roster.forget(cell);
-            }
+            roster.forget(label);
         }
         if let Some(mut stats) = world.get_resource_mut::<DimensionStats>() {
             stats.forget(label);
@@ -128,21 +124,24 @@ struct DimMerged {
 pub struct DimSubAppHandle;
 
 #[must_use = "the players of the dimensions that close are still connected"]
-pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
-    let Some(mut queue) = app.world_mut().get_resource_mut::<DimDespawnQueue>() else {
+pub fn close_dimensions(app: &mut App) -> Vec<Entity> {
+    let Some(mut queue) = app.world_mut().get_resource_mut::<ClosingDimensions>() else {
         return Vec::new();
     };
-    let closing: Vec<Entity> = mem::take(&mut queue.0);
+    let closing = mem::take(&mut queue.0);
     for &entity in &closing {
         let world = app.world_mut();
         let removed = world
             .get_resource_mut::<DimCells>()
             .is_some_and(|mut dim_cells| dim_cells.remove(entity));
-        if !removed {
-            warn!(?entity, "DimDespawnQueue entry names no dimension world");
+        if !removed && world.get_entity(entity).is_ok() {
+            warn!(?entity, "an entity that closes names no dimension world");
         }
         if let Some(mut running) = world.get_resource_mut::<RunningDimensions>() {
             running.remove(entity);
+        }
+        if let Some(mut claims) = world.get_resource_mut::<FolderClaims>() {
+            claims.close(entity);
         }
 
         if let Ok(entity_mut) = world.get_entity_mut(entity) {
@@ -150,7 +149,7 @@ pub fn drain_dim_despawn_queue(app: &mut App) -> Vec<Entity> {
         } else {
             debug!(
                 ?entity,
-                "DimDespawnQueue entity already absent from host world (expected on the OnRemove observer path)"
+                "the entity of a dimension that closes is already despawned"
             );
         }
     }

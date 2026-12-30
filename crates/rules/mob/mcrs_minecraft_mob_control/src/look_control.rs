@@ -12,7 +12,7 @@ pub struct LookDefaults {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct LookControl {
+pub(crate) struct LookControl {
     target: Option<LookAt>,
     around: Option<Direction>,
 }
@@ -32,7 +32,7 @@ struct Direction {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Head {
+pub(crate) struct Head {
     pub head_yaw: f32,
     pub pitch: f32,
 }
@@ -71,7 +71,7 @@ impl LookControl {
         path_running: bool,
     ) -> Head {
         let position = input.position;
-        let eye = position.y + f64::from(input.body.eye_height);
+        let eye = position.y + f64::from(input.shape.eye_height);
         if let Some(direction) = self.around {
             self.target = Some(LookAt {
                 point: DVec3::new(
@@ -115,7 +115,7 @@ impl LookControl {
             }
         }
         if path_running {
-            head.head_yaw = trig::limit_to(head.head_yaw, body_yaw, input.body.head_yaw_limit);
+            head.head_yaw = trig::limit_to(head.head_yaw, body_yaw, input.shape.head_yaw_limit);
         }
         head
     }

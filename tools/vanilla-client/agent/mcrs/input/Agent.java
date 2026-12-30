@@ -22,6 +22,10 @@ public final class Agent {
 
     public static void premain(String argument, Instrumentation instrumentation) {
         script = Path.of(argument);
+        instrumentation.addTransformer(new Mute());
+        if (Boolean.getBoolean("mcrs.hidden")) {
+            instrumentation.addTransformer(new Hide());
+        }
         instrumentation.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String name, Class<?> redefined,

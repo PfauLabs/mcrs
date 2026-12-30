@@ -1,6 +1,6 @@
+use mcrs_minecraft_codec::at_most;
 use mcrs_minecraft_data_value::data_value;
-use serde::de;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 #[data_value]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -23,19 +23,8 @@ pub enum ListOperation {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct StandaloneList<T, const MAX: usize = { usize::MAX }> {
-    #[serde(deserialize_with = "at_most::<_, _, MAX>")]
+    #[serde(deserialize_with = "at_most::<_, _, _, MAX>")]
     pub values: Vec<T>,
     #[serde(flatten)]
     pub operation: ListOperation,
-}
-
-pub(crate) fn at_most<'de, D: Deserializer<'de>, T: Deserialize<'de>, const MAX: usize>(
-    deserializer: D,
-) -> Result<Vec<T>, D::Error> {
-    let values = Vec::deserialize(deserializer)?;
-    if values.len() <= MAX {
-        Ok(values)
-    } else {
-        Err(de::Error::invalid_length(values.len(), &"fewer values"))
-    }
 }

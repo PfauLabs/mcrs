@@ -241,8 +241,8 @@ fn blocks_before(
     first_old: &HashMap<BlockPos, BlockStateId>,
 ) -> SectionBlocks {
     let mut blocks = store
-        .stored_section(at)
-        .and_then(|section| VoxelPalette::from_cells(section.blocks.as_slice()))
+        .stored_blocks(at)
+        .and_then(|stored| VoxelPalette::from_cells(stored.cells.as_slice()))
         .unwrap_or_else(|| VoxelPalette::homogeneous(AIR));
     for (&pos, &old) in first_old {
         if SectionPos::from(pos) == at {

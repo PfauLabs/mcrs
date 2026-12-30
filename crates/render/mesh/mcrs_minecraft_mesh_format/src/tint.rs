@@ -28,9 +28,12 @@ const DYE_COLORS: [u32; 16] = [
 
 pub const FIXED_TINTS: usize = DYE as usize + DYE_COLORS.len();
 
+const BLOCK_TINTS: usize = 2;
+
 const _: () = assert!(
-    Tint::Fixed(FIXED_TINTS as u8 - 1).index() as u64 <= crate::pack::FACE_TINT.max(),
-    "the face tint field is too narrow for the fixed tints"
+    (1 + BLOCK_TINTS * crate::pack::SECTION_VOLUME + FIXED_TINTS) as u64
+        <= crate::pack::FACE_TINT.max(),
+    "the face tint field is too narrow for the palette of a section"
 );
 
 const _: () = assert!(
@@ -40,6 +43,8 @@ const _: () = assert!(
 );
 
 impl Tint {
+    pub const COUNT: usize = 1 + BIOME_TINTS.len() + FIXED_TINTS;
+
     pub const SPRUCE_LEAVES: Tint = Tint::Fixed(SPRUCE_LEAVES);
     pub const BIRCH_LEAVES: Tint = Tint::Fixed(BIRCH_LEAVES);
     pub const ATTACHED_STEM: Tint = Tint::Fixed(ATTACHED_STEM);
@@ -75,11 +80,9 @@ impl Tint {
     }
 }
 
-pub fn fixed_colors() -> [u32; FIXED_TINTS] {
-    core::array::from_fn(|index| fixed_color(index as u8))
-}
+pub const WHITE: u32 = 0xffffff;
 
-fn fixed_color(index: u8) -> u32 {
+pub fn fixed_color(index: u8) -> u32 {
     match index {
         SPRUCE_LEAVES => 0x619961,
         BIRCH_LEAVES => 0x80a755,
@@ -93,7 +96,7 @@ fn fixed_color(index: u8) -> u32 {
         DYE.. => DYE_COLORS
             .get((index - DYE) as usize)
             .copied()
-            .unwrap_or(0xffffff),
+            .unwrap_or(WHITE),
     }
 }
 
@@ -112,10 +115,9 @@ mod tests {
 
     #[test]
     fn the_stem_and_redstone_colours_follow_the_vanilla_ramps() {
-        let colors = fixed_colors();
-        assert_eq!(colors[STEM as usize], 0x00ff00);
-        assert_eq!(colors[(STEM + 7) as usize], 0xe0c71c);
-        assert_eq!(colors[REDSTONE as usize], 0x4c0000);
-        assert_eq!(colors[(REDSTONE + 15) as usize], 0xff3200);
+        assert_eq!(fixed_color(STEM), 0x00ff00);
+        assert_eq!(fixed_color(STEM + 7), 0xe0c71c);
+        assert_eq!(fixed_color(REDSTONE), 0x4c0000);
+        assert_eq!(fixed_color(REDSTONE + 15), 0xff3200);
     }
 }

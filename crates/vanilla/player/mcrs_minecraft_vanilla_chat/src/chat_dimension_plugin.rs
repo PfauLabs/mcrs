@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_bus::{
     unexpected_last_seen,
 };
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
+use mcrs_minecraft_engine_player_state::{ClientChatMode, ClientInfoPlugin};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{GameProfile, player_display_name};
 use mcrs_minecraft_protocol::client_information::ChatMode;
@@ -19,7 +19,7 @@ use mcrs_minecraft_resource::rl;
 
 use crate::chat_event::{ChatEvent, ChatSender, Delivery, PlayerBody, send};
 use crate::chat_session::handle_chat_session_update;
-use crate::sender::chat_type_id;
+use crate::chat_type_id::chat_type_id;
 
 #[derive(Clone)]
 pub(crate) struct ChatDimensionPlugin;
@@ -36,7 +36,7 @@ impl Plugin for ChatDimensionPlugin {
 
 fn handle_chat(
     event: On<Received<ServerboundChat<'static>>>,
-    sender_query: Query<(&GameProfile, Option<&ClientInfo>, &Owner)>,
+    sender_query: Query<(&GameProfile, Option<&ClientChatMode>, &Owner)>,
     clock: Res<WallClock>,
     registries: Option<Res<CurrentRegistries>>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
@@ -45,7 +45,7 @@ fn handle_chat(
     let Some(pkt) = event.packet() else {
         return;
     };
-    let Ok((profile, info, owner)) = sender_query.get(event.entity) else {
+    let Ok((profile, chat_mode, owner)) = sender_query.get(event.entity) else {
         return;
     };
     let msg = pkt.message.0;
@@ -58,9 +58,9 @@ fn handle_chat(
         return;
     }
 
-    if info.is_some_and(|info| info.chat_mode == ChatMode::Hidden) {
+    if chat_mode == Some(&ClientChatMode(ChatMode::Hidden)) {
         let disabled: Text = Text::translate("chat.disabled.options", vec![]).color(Color::RED);
-        packet_writer.write_batch(system_message(owner.0, &disabled));
+        packet_writer.write(system_message(owner.0, &disabled));
         return;
     }
 

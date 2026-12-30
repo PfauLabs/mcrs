@@ -3,8 +3,8 @@ use core::cmp::Ordering;
 
 use uuid::Uuid;
 
-use crate::changes::{Changes, Occasion, Step};
-use crate::entry::TabEntry;
+use crate::changes::{Changes, Step};
+use crate::entry::{Field, Fields, TabEntry};
 use crate::table::TabRows;
 
 #[derive(Clone, Copy, Debug)]
@@ -18,7 +18,7 @@ pub(crate) struct Moved {
 #[derive(Debug, Default)]
 pub struct TabDiff {
     pub(crate) moved: Vec<Moved>,
-    pub(crate) occasion: Occasion,
+    pub(crate) measured: Vec<Uuid>,
     changes: Changes,
 }
 
@@ -29,17 +29,7 @@ impl TabDiff {
     }
 
     pub fn compute(&mut self, held: &TabRows, wanted: &TabRows) {
-        self.fill(Occasion::Change, held, wanted);
-    }
-
-    pub fn measure(&mut self, rows: &TabRows) {
-        self.fill(Occasion::Measurement, rows, rows);
-    }
-
-    fn fill(&mut self, occasion: Occasion, held: &TabRows, wanted: &TabRows) {
-        self.occasion = occasion;
-        self.moved.clear();
-        self.changes.clear();
+        self.clear();
         let mut held = held.entries().iter().copied().peekable();
         let mut wanted = wanted.entries().iter().copied().peekable();
         loop {
@@ -51,7 +41,7 @@ impl TabDiff {
             };
             let held = held.next_if(|_| first.is_le());
             let wanted = wanted.next_if(|_| first.is_ge());
-            let step = Step::between(occasion, held.as_ref(), wanted.as_ref());
+            let step = Step::between(&[], held.as_ref(), wanted.as_ref());
             if step != Step::Keep
                 && let Some(uuid) = held.or(wanted).map(|entry| entry.uuid)
             {
@@ -65,6 +55,33 @@ impl TabDiff {
             }
         }
         self.changes.finish();
+    }
+
+    pub fn measure(&mut self, rows: &TabRows, players: &[Uuid]) {
+        self.clear();
+        self.measured.extend_from_slice(players);
+        self.measured.sort_unstable();
+        self.measured.dedup();
+        let step = Step::Change(Fields::from_iter([Field::Latency]));
+        for player in &self.measured {
+            for entry in rows.measured_of(player) {
+                self.changes.push(step, Some(entry), Some(entry));
+                self.moved.push(Moved {
+                    uuid: entry.uuid,
+                    held: Some(*entry),
+                    wanted: Some(*entry),
+                    step,
+                });
+            }
+        }
+        self.moved.sort_unstable_by_key(|moved| moved.uuid);
+        self.changes.finish();
+    }
+
+    fn clear(&mut self) {
+        self.moved.clear();
+        self.measured.clear();
+        self.changes.clear();
     }
 
     pub(crate) fn find(&self, uuid: &Uuid) -> Option<&Moved> {

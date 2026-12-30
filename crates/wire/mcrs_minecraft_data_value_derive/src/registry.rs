@@ -10,9 +10,13 @@ use crate::serde_attrs::tag_of;
 enum Target {
     Entry(Ident),
     Id(LitStr),
+    Open,
 }
 
-fn target(variant: &mut syn::Variant) -> Result<Target> {
+fn target(variant: &mut syn::Variant, open: Option<&Ident>) -> Result<Target> {
+    if open == Some(&variant.ident) {
+        return Ok(Target::Open);
+    }
     let mut target = Target::Entry(variant.ident.clone());
     for attr in (variant.attrs).extract_if(.., |attr| attr.path().is_ident("data_value")) {
         attr.parse_nested_meta(|meta| {
@@ -36,7 +40,13 @@ pub(crate) fn registry(args: &RegistryArgs, mut input: DeriveInput) -> Result<To
     };
     let mut variants = Vec::with_capacity(data.variants.len());
     for variant in &mut data.variants {
-        variants.push((variant.ident.clone(), target(variant)?));
+        variants.push((variant.ident.clone(), target(variant, args.open.as_ref())?));
+    }
+
+    if let Some(open) = &args.open
+        && !variants.iter().any(|(variant, _)| variant == open)
+    {
+        return Err(Error::new_spanned(open, "the open variant is not here"));
     }
 
     let deserialize = read(args, &input, &variants)?;
@@ -48,6 +58,7 @@ pub(crate) fn registry(args: &RegistryArgs, mut input: DeriveInput) -> Result<To
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let kind = kind(&input, registry, &variants);
     let location = location(registry, &variants);
+    let borrow = args.open.is_none().then(|| quote!('static));
     Ok(quote! {
         #[derive(::serde::Serialize)]
         #input
@@ -55,7 +66,7 @@ pub(crate) fn registry(args: &RegistryArgs, mut input: DeriveInput) -> Result<To
         #serialize
         impl #impl_generics #name #ty_generics #where_clause {
             #[must_use]
-            pub fn location(&self) -> &'static str {
+            pub fn location(&self) -> &#borrow str {
                 #location
             }
         }
@@ -68,23 +79,36 @@ fn read(args: &RegistryArgs, input: &DeriveInput, variants: &[(Ident, Target)]) 
         registry,
         key,
         mode,
+        open,
         ..
     } = args;
     let krate = quote!(::mcrs_minecraft_data_value);
-    let copy = held_copy(input, &[], None)?;
+    let copy = held_copy(input, &[], open.as_ref())?;
     let tag = tag_of(key);
     let lookups = lookups(args, variants);
-    let body = quote! {
-        #lookups
-        #krate::of_registry(
-            held,
-            #tag,
-            #krate::Lookup {
-                registry: <#registry as #krate::__resource::Registered>::REGISTRY.location(),
-                variant,
-                is_known,
-            },
-        )
+    let lookup = quote! {
+        #krate::Lookup {
+            registry: <#registry as #krate::__resource::Registered>::REGISTRY.location(),
+            variant,
+            is_known,
+        }
+    };
+    let body = if let Some(open) = open {
+        quote! {
+            #lookups
+            let mut held = held;
+            match #krate::open_entry(&mut held, #key, #lookup)? {
+                ::core::option::Option::Some(entry) => {
+                    ::core::result::Result::Ok(Chosen(Self::#open(entry)))
+                }
+                ::core::option::Option::None => #krate::of_registry(held, #tag, #lookup),
+            }
+        }
+    } else {
+        quote! {
+            #lookups
+            #krate::of_registry(held, #tag, #lookup)
+        }
     };
     deserialize(input, &copy, mode.as_ref(), &Body::Held(body))
 }
@@ -156,7 +180,7 @@ fn lookups(args: &RegistryArgs, variants: &[(Ident, Target)]) -> Tokens {
                 let label = variant.to_string();
                 Some(quote!(<#registry>::#entry => ::core::option::Option::Some(#label),))
             }
-            Target::Id(_) => None,
+            Target::Id(_) | Target::Open => None,
         });
     let id_arms = variants
         .iter()
@@ -165,7 +189,7 @@ fn lookups(args: &RegistryArgs, variants: &[(Ident, Target)]) -> Tokens {
                 let label = variant.to_string();
                 Some(quote!(#id => ::core::option::Option::Some(#label),))
             }
-            Target::Entry(_) => None,
+            Target::Entry(_) | Target::Open => None,
         });
     let rest = only.then(|| quote!(_ => ::core::option::Option::None,));
     quote! {
@@ -196,7 +220,7 @@ fn kind(input: &DeriveInput, registry: &Path, variants: &[(Ident, Target)]) -> O
         .iter()
         .map(|(variant, target)| match target {
             Target::Entry(entry) => Some((variant, entry)),
-            Target::Id(_) => None,
+            Target::Id(_) | Target::Open => None,
         })
         .collect();
     entries.map(|entries| {
@@ -224,6 +248,7 @@ fn location(registry: &Path, variants: &[(Ident, Target)]) -> Tokens {
             quote!(Self::#variant { .. } => <#registry>::#entry.as_static_str(),)
         }
         Target::Id(id) => quote!(Self::#variant { .. } => #id,),
+        Target::Open => quote!(Self::#variant(entry) => entry.id.as_str(),),
     });
     quote!(match self { #(#arms)* })
 }

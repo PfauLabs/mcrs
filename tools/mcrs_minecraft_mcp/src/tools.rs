@@ -25,6 +25,8 @@ use crate::screenshot;
 
 const DEFAULT_OFFSCREEN: &str = "1280x720";
 
+const WAIT_TIMEOUT_S: u64 = 120;
+
 pub fn list() -> Value {
     let workdir = json!({ "type": "string", "description": "absolute path of the worktree; default: where the MCP server started" });
     let id = json!({ "type": "string", "description": "handle id, for example s1" });
@@ -32,7 +34,7 @@ pub fn list() -> Value {
     json!([
         tool(
             "build",
-            "cargo build --release of the server and the client (with the control feature that client_state and client_input need) in workdir; returns ok or the first error lines",
+            "cargo build --profile visual of the server and the client (with the control feature that client_state and client_input need) in workdir; returns ok or the first error lines",
             json!({ "workdir": workdir, "targets": { "type": "array", "items": { "enum": ["server", "client"] } } }),
             &[]
         ),
@@ -93,7 +95,7 @@ pub fn list() -> Value {
         ),
         tool(
             "command",
-            "run console commands on a server handle in order; returns the reply lines of each",
+            "wait up to 120 s for server_ready, then run console commands on a server handle in order; returns the reply lines of each as reply, or no_reply when no line came in the window: the console does not mark the end of a command, so this is not proof of no output",
             json!({ "id": id, "commands": { "type": "array", "items": { "type": "string" } },
                     "window_ms": { "type": "integer", "description": "reply window per command, default 2000" } }),
             &["id", "commands"]
@@ -186,7 +188,7 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
             ))
         }
         "wait" => {
-            let timeout = Duration::from_secs(number("timeout_s", 120));
+            let timeout = Duration::from_secs(number("timeout_s", WAIT_TIMEOUT_S));
             wait(&handle()?, text("until").unwrap_or_default(), timeout)
         }
         "command" => {
@@ -309,8 +311,17 @@ fn wait(handle: &Handle, until: &str, timeout: Duration) -> Result<Output, McpEr
         Some(condition) => (condition, 0),
         None => (until, log_file::len(&handle.log())),
     };
+    wait_line(handle, pattern, from, timeout).map(Output::Text)
+}
+
+fn wait_line(
+    handle: &Handle,
+    pattern: &str,
+    from: usize,
+    timeout: Duration,
+) -> Result<String, McpError> {
     match log_file::wait(handle, &regex(pattern)?, from, timeout) {
-        Waited::Matched(line) => Ok(Output::Text(line)),
+        Waited::Matched(line) => Ok(line),
         Waited::TimedOut(tail) => Err(McpError::LogTimeout { tail }),
         Waited::Exited(tail) => Err(McpError::LogExited {
             id: handle.id.clone(),
@@ -327,12 +338,20 @@ fn run_commands(handle: &Handle, commands: &Value, window: Duration) -> Result<O
             .map(|list| list.iter().filter_map(Value::as_str).collect())
             .unwrap_or_default(),
     };
+    if let Some(ready) = condition(handle.kind, "server_ready") {
+        wait_line(handle, ready, 0, Duration::from_secs(WAIT_TIMEOUT_S))?;
+    }
     let mut report = Vec::new();
     for command in commands {
         let from = log_file::len(&handle.log());
         handle.send(command)?;
         let replies = log_file::replies(handle, from, |line| reply(handle.kind, line), window);
-        report.push(json!({ "command": command, "reply": replies }));
+        report.push(if replies.is_empty() {
+            let waited = format!("no console line within {} ms", window.as_millis());
+            json!({ "command": command, "no_reply": waited })
+        } else {
+            json!({ "command": command, "reply": replies })
+        });
     }
     Ok(Output::Text(Value::Array(report).to_string()))
 }

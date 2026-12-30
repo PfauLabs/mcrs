@@ -20,7 +20,8 @@ use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_local_server::test_support;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -59,7 +60,6 @@ impl Controller {
                 return serde_json::from_slice(&reply).unwrap();
             }
             app.update();
-            app.world_mut().run_schedule(FixedUpdate);
             let mut chunk = [0; 4096];
             if let Ok(read) = self.stream.read(&mut chunk) {
                 self.received.extend_from_slice(chunk.get(..read).unwrap());
@@ -71,10 +71,10 @@ impl Controller {
 
 fn pig(world: &mut World) -> Option<(Entity, i32)> {
     world
-        .query::<(Entity, &ClientEntity)>()
+        .query::<(Entity, &ClientEntity, &EntityType)>()
         .iter(world)
-        .find(|(_, client)| client.kind == EntityType::Pig)
-        .map(|(entity, client)| (entity, client.network_id))
+        .find(|(_, _, kind)| **kind == EntityType::Pig)
+        .map(|(entity, client, _)| (entity, client.network_id))
 }
 
 #[derive(Resource, Default)]
@@ -100,8 +100,8 @@ fn land(control: &mut Controller, app: &mut App) {
 
 fn health(app: &App, entity: Entity) -> Option<f32> {
     app.world()
-        .get::<SyncedData>(entity)
-        .map(|data| data.health)
+        .get::<ShownHealth>(entity)
+        .map(|health| health.0)
 }
 
 fn wait_for_hit(app: &mut App, pig: Entity) {
@@ -150,7 +150,8 @@ fn join_with_control(address: &str) -> LocalWorld {
         ))
         .insert_resource(Control::bind(&plugin_address).unwrap())
         .init_resource::<Damaged>()
-        .add_systems(Update, record_damage);
+        .add_systems(Update, record_damage)
+        .add_systems(Last, |world: &mut World| world.run_schedule(FixedUpdate));
     })
 }
 
@@ -162,6 +163,7 @@ fn build_pig_arena(app: &mut App) -> (Entity, i32) {
             .holds(ColumnPos::from(DVec3::ZERO))
     });
     for command in [
+        "fill -1 2 -1 1 2 3 minecraft:stone",
         "fill -1 -2 -1 1 -2 3 minecraft:stone",
         "fill -1 -1 -1 1 1 3 minecraft:air",
         "summon minecraft:pig 0.5 -1 2.5 {NoAI:1b}",

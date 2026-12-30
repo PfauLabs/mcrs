@@ -261,9 +261,9 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Inputs:** the window area of CCS-LAY-001.
 - **Behavior:**
   1. The screen draws the background of an in-game screen (`client-widget.md`, WID-SCR-004).
-  2. It then draws the parts of the table. A part copies the source rectangle of the texture to
-     the same size at the destination. One texel is one GUI unit, and the texture is 256 × 256
-     texels.
+  2. It then draws the parts of the table. A part draws the source rectangle of the texture with
+     the size (w, h) at the destination, in GUI units. The nominal size of each texture is
+     256 × 256 (RPL-TEX-008, item 5, of `resource-pack-layers.md`).
 
 | Menu type | Texture | Source (x, y, w, h) | Destination (x, y) |
 |-----------|---------|---------------------|--------------------|
@@ -278,7 +278,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   unreadable or absent, and a texture of another size.
 
 Provenance: `source_suggested`; `black_box_confirmed` for the size of the three textures in the
-client jar. Kind: layout. Confidence: medium.
+client jar. Kind: layout. Confidence: medium. Experiment: RPL-EXP-10 of `resource-pack-layers.md`
+for the nominal size.
 
 ### CCS-LAY-003: The positions of the slots
 

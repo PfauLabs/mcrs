@@ -1,10 +1,14 @@
+use bevy_app::App;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
 use bevy_time::Fixed;
 use bevy_time::Time;
-use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_session::JoinedGame;
+use mcrs_minecraft_client_session_fixtures::Joined;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
@@ -28,10 +32,9 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeMode
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::fixture::STONE;
-use crate::fixture::client_with_player;
 use crate::fixture::cursor;
+use crate::fixture::joined_client_with_player;
 use crate::fixture::stack;
-use crate::server::Server;
 
 const BURST: usize = 64;
 
@@ -62,10 +65,29 @@ fn with_length(world: &World, stack: &ItemStack) -> WireStackWithLength {
         .expect("the stack has a wire form")
 }
 
+fn send_marker(app: &mut App) {
+    app.world_mut()
+        .query_filtered::<PlayConnection, With<JoinedGame>>()
+        .single_mut(app.world_mut())
+        .expect("one connection")
+        .writer()
+        .expect("the connection is in the play phase")
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded("marker"),
+        });
+    app.update();
+}
+
 #[test]
 fn the_drop_counter_passes_a_burst_of_creative_drops_and_refuses_the_next() {
-    let (mut app, player) = client_with_player();
-    let mut server = Server::join(&mut app);
+    let (
+        Joined {
+            mut app,
+            mut server,
+            ..
+        },
+        player,
+    ) = joined_client_with_player();
     app.world_mut()
         .entity_mut(player)
         .insert(Abilities::new(GameMode::Creative));
@@ -85,29 +107,29 @@ fn the_drop_counter_passes_a_burst_of_creative_drops_and_refuses_the_next() {
         });
     }
     app.update();
-    app.world_mut()
-        .query::<&mut ClientConnection>()
-        .single_mut(app.world_mut())
-        .expect("one connection")
-        .write_packet(&ServerboundChatCommand {
-            command: Bounded("marker"),
-        });
-    app.update();
+    send_marker(&mut app);
 
     let drop = ServerboundSetCreativeModeSlot {
         slot: -1,
         item: with_length(app.world(), &shown),
     };
-    let sent =
-        server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
+    let sent = server
+        .each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
+        .expect("the client sends the packets");
     assert_eq!(sent, vec![drop; BURST]);
 }
 
 #[test]
 fn the_drop_counter_decays_by_one_each_fixed_tick() {
-    let (mut app, player) = client_with_player();
+    let (
+        Joined {
+            mut app,
+            mut server,
+            ..
+        },
+        player,
+    ) = joined_client_with_player();
     app.insert_resource(Time::<Fixed>::from_hz(20.0));
-    let mut server = Server::join(&mut app);
     app.world_mut()
         .entity_mut(player)
         .insert(Abilities::new(GameMode::Creative));
@@ -133,28 +155,28 @@ fn the_drop_counter_decays_by_one_each_fixed_tick() {
         }
         app.update();
     }
-    app.world_mut()
-        .query::<&mut ClientConnection>()
-        .single_mut(app.world_mut())
-        .expect("one connection")
-        .write_packet(&ServerboundChatCommand {
-            command: Bounded("marker"),
-        });
-    app.update();
+    send_marker(&mut app);
 
     let drop = ServerboundSetCreativeModeSlot {
         slot: -1,
         item: with_length(app.world(), &shown),
     };
-    let sent =
-        server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
+    let sent = server
+        .each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
+        .expect("the client sends the packets");
     assert_eq!(sent, vec![drop; BURST + 2]);
 }
 
 #[test]
 fn a_denied_creative_drop_sends_no_packet_and_keeps_the_cursor() {
-    let (mut app, player) = client_with_player();
-    let mut server = Server::join(&mut app);
+    let (
+        Joined {
+            mut app,
+            mut server,
+            ..
+        },
+        player,
+    ) = joined_client_with_player();
     let denial = Denial {
         source: app.allocate_request_source().unwrap(),
         code: 1,
@@ -175,17 +197,11 @@ fn a_denied_creative_drop_sends_no_packet_and_keeps_the_cursor() {
         });
     }
     app.update();
-    app.world_mut()
-        .query::<&mut ClientConnection>()
-        .single_mut(app.world_mut())
-        .expect("one connection")
-        .write_packet(&ServerboundChatCommand {
-            command: Bounded("marker"),
-        });
-    app.update();
+    send_marker(&mut app);
 
-    let sent =
-        server.each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>();
+    let sent = server
+        .each_before::<ServerboundSetCreativeModeSlot, ServerboundChatCommand<'static>>()
+        .expect("the client sends the packets");
     assert_eq!(sent, vec![]);
     assert_eq!(cursor(app.world()), Some((STONE, 1)));
 }

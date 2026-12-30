@@ -3,13 +3,13 @@ use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
 use crate::{
-    AvailablePack, Features, PackConflict, PackDiagnostic, PackFiles, PackSelection, PackStack,
-    PackType, SelectedStack, StackMode, StackedPack, pack_stack,
+    AvailablePack, DirectoryEntry, Features, PackConflict, PackDiagnostic, PackFiles,
+    PackSelection, PackStack, PackStorage, PackType, SelectedStack, StackMode, StackedPack,
+    directory_entry::list_directory, pack_stack,
 };
 
 pub const PACKS_ROOT: &str = "mcrs/datapacks";
 pub const VANILLA_ROOT: &str = "minecraft";
-pub const REPOSITORY_PACKS: [&str; 2] = ["mcrs", "beta"];
 
 const FEATURE_PACKS: &str = "minecraft/datapacks";
 const METADATA: &str = "pack.mcmeta";
@@ -60,11 +60,6 @@ impl fmt::Display for ReadError {
 
 impl core::error::Error for ReadError {}
 
-pub struct DirectoryEntry {
-    pub name: String,
-    pub directory: bool,
-}
-
 pub trait PackSource {
     fn read(&self, path: &str) -> Result<Vec<u8>, ReadError>;
 
@@ -78,13 +73,13 @@ pub trait PackSource {
 #[derive(Clone)]
 pub struct DirectoryPacks {
     assets: PathBuf,
-    vanilla: PathBuf,
+    vanilla: PackStorage,
     standard_names: Vec<String>,
     standard_directories: Vec<PathBuf>,
 }
 
 impl DirectoryPacks {
-    pub fn new(assets: PathBuf, vanilla: PathBuf) -> Self {
+    pub fn new(assets: PathBuf, vanilla: PackStorage) -> Self {
         Self {
             assets,
             vanilla,
@@ -120,45 +115,39 @@ impl DirectoryPacks {
                 }
             }
         }
-        match below_vanilla_root(path) {
-            Some(below) => self.vanilla.join(below),
-            None => self.assets.join(path),
-        }
+        self.assets.join(path)
     }
+}
+
+fn below_vanilla(path: &str) -> Option<&str> {
+    below_vanilla_root(Path::new(path)).and_then(Path::to_str)
 }
 
 impl PackSource for DirectoryPacks {
     fn read(&self, path: &str) -> Result<Vec<u8>, ReadError> {
-        std::fs::read(self.path(path)).map_err(|error| ReadError::new(path, error))
+        match below_vanilla(path) {
+            Some(below) => self.vanilla.read(below),
+            None => std::fs::read(self.path(path)),
+        }
+        .map_err(|error| ReadError::new(path, error))
     }
 
     fn list(&self, directory: &str) -> Result<Vec<DirectoryEntry>, ReadError> {
-        let mut listed = Vec::new();
-        let packs_root = directory == PACKS_ROOT;
-        if packs_root {
+        let entries = match below_vanilla(directory) {
+            Some(below) => self.vanilla.list(below),
+            None => list_directory(&self.path(directory)),
+        };
+        let mut listed = match entries {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(ReadError::new(directory, error)),
+        };
+        if directory == PACKS_ROOT {
+            listed.retain(|entry| !self.standard_names.contains(&entry.name));
             listed.extend(self.standard_names.iter().map(|name| DirectoryEntry {
                 name: name.clone(),
                 directory: true,
             }));
-        }
-        let entries = match std::fs::read_dir(self.path(directory)) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(listed),
-            Err(error) => return Err(ReadError::new(directory, error)),
-        };
-        for entry in entries {
-            let entry = entry.map_err(|error| ReadError::new(directory, error))?;
-            let kind = entry
-                .file_type()
-                .map_err(|error| ReadError::new(directory, error))?;
-            if let Ok(name) = entry.file_name().into_string()
-                && !(packs_root && self.standard_names.contains(&name))
-            {
-                listed.push(DirectoryEntry {
-                    name,
-                    directory: kind.is_dir(),
-                });
-            }
         }
         Ok(listed)
     }

@@ -146,6 +146,14 @@ impl Registries {
         self.table(key.into())?.tags.number_of(name.into())
     }
 
+    pub fn tag_members_of<'k>(
+        &self,
+        key: impl Into<ResourceLocation<'k>>,
+        id: u16,
+    ) -> Option<&[u16]> {
+        self.table(key.into())?.tags.members_of(usize::from(id))
+    }
+
     pub fn tag_name_of<'k>(
         &self,
         key: impl Into<ResourceLocation<'k>>,

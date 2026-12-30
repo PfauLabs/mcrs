@@ -325,6 +325,16 @@ rate is above the target. The count also bounds the cost of the spawns in one ti
 measure commit measures that cost. Open question 1 asks whether a want must stop depending on
 the spawn of an entity.
 
+### Tickets by area
+
+A hot ticket writes one message for its area: hold, release or move. The dimension counts the
+holders of each area. Only the first holder raises the columns of the area, and only the last
+holder lowers them. A move that empties one area and enters another changes only the columns that
+differ. Two holders share a count only when their areas are equal.
+
+The sections of a simulation area follow the same rule. Without the count, each player that joins,
+moves or leaves repeats the work of the other players at the same place.
+
 ### 2. Store existence
 
 Determination 9 names this step. Its details are proposed unless a determination states them. The
@@ -622,6 +632,34 @@ work.
 
 All dimensions share the pool. Each generator orders only its own work. A dimension with many
 ready tasks delays the tasks of another dimension by at most its look-ahead.
+
+#### The compression on the pool
+
+The pool also runs the compression of columns, shared frames and large outbound batches. RFD 60,
+"Compression on the background pool", gives the rules. Generation, light and compression thus wait
+for the same threads.
+
+This measurement compares two places for the compression: the one pool, and the `IoTaskPool` as a
+separate pool. The players fly over new terrain. Each value is from the middle one of three runs. The
+wait is the time that a batch of columns waits for a thread. The pack is the time to compress one
+batch of columns.
+
+| Scenario | Value | One pool | `IoTaskPool` |
+|---|---|---|---|
+| 8 CPUs, 50 players, 40 blocks/s | wait p99 | 38.5 ms | 24.5 ms |
+| | pack p50 | 1.6 ms | 5.3 ms |
+| | tick p99 | 32.8 ms | 37.1 ms |
+| 8 CPUs, 50 players, 20 blocks/s | wait p99 | 10.1 ms | 11.2 ms |
+| | tick p99 | 14.3 ms | 15.2 ms |
+| 2 CPUs, 20 players | wait p99 | 58.7 ms | 14.3 ms |
+| | tick p99 | 11.2 ms | 13.5 ms |
+
+The two places give the same count of chunks each second. Before the compression left the tick, the
+tick p99 was 43.4 ms, 21.6 ms and 20.9 ms in the three scenarios.
+
+The one pool has the shorter tick in all three scenarios. The separate pool has the shorter wait in
+two of them. The maintainer selected the one pool on 2026-12-27, because its ticks are shorter and the
+engine has one pool to size. The cost is a longer wait for a column while generation is busy.
 
 ## Build defaults
 
@@ -1009,3 +1047,14 @@ the pull request, and the review pass of RFD 1 has not run.
 2026-12-24: the branch builds the design. The staging release uses pin counts and a bound in
 columns, not the release rule of the first text. The merge by move, the byte budgets of the
 generator and the batched light epochs are not built. Section "Result" gives the measurement.
+
+2026-12-25: adds the section "Tickets by area".
+
+2026-12-26: RFD 84 widens the use of determination 2. The properties of a profile are one
+immutable value with shared ownership, and connections and dimension worlds hold it.
+
+2026-12-27: adds the section "The compression on the pool".
+
+2026-12-29: `ZipPack` of `mcrs_minecraft_datapack` uses determination 2. It holds an open archive
+and its index, and the tasks of the asset server read it. The archive closes when the last pack
+that holds it goes.

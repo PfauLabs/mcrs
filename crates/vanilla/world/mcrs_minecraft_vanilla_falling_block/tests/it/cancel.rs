@@ -8,11 +8,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_falling_block::AtLanding;
-use mcrs_minecraft_falling_block::Fall;
-use mcrs_minecraft_falling_block::ItemDrop;
 use mcrs_minecraft_falling_block::Settings;
-use mcrs_minecraft_falling_block::Start;
 use mcrs_minecraft_vanilla_falling_block::FallingBlockSet;
 use mcrs_minecraft_vanilla_falling_block::Landed;
 use mcrs_minecraft_vanilla_falling_block::PendingFall;
@@ -25,6 +21,7 @@ use crate::fixture::falling_blocks;
 use crate::fixture::item_kinds;
 use crate::fixture::item_of;
 use crate::fixture::run;
+use crate::fixture::start_fall;
 use crate::fixture::state;
 
 const START: BlockPos = BlockPos::new(0, 5, 0);
@@ -105,18 +102,14 @@ fn a_landing_at_a_cell_whose_first_landing_its_review_cancels_places_the_block()
         FixedUpdate,
         cancel_the_first_landing.in_set(FallingBlockSet::LandingReview),
     );
-    let start = Start {
-        leftover: state("air"),
-        position: DVec3::new(0.5, 5.0, 0.5),
-        falling_block: Fall {
-            carried: state("sand"),
-            item_drop: ItemDrop::Allowed,
-            at_landing: AtLanding::Settle,
-            start: *START,
-        },
-    };
-    app.world_mut().spawn(PendingFall(start));
-    app.world_mut().spawn(PendingFall(start));
+    for cell in [START, BlockPos::new(1, 5, 0)] {
+        start_fall(
+            app.world_mut(),
+            cell,
+            state("sand"),
+            DVec3::new(0.5, 5.0, 0.5),
+        );
+    }
     for _ in 0..60 {
         run(&mut app, 1);
         if app.world().resource::<FirstCancelled>().0 {

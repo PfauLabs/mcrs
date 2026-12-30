@@ -1,9 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, RelativeFlags};
+use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_layout::layouts;
+use mcrs_test_alloc::process_totals;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::frame::Translated;
@@ -11,12 +13,11 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::Walker;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
-use mcrs_minecraft_protocol_translation::Hop;
+use mcrs_minecraft_protocol_translation::{Hop, Selector};
 use mcrs_minecraft_protocol_translation_776::State;
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
-    Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Settings, Teleport,
-    TranslateError,
+    Counters, Frame, HopContext, Malformed, Phase, Records, SessionState, Teleport, TranslateError,
 };
 
 use crate::driver::{Packet, hop_up, id, lengthed, unlengthed};
@@ -49,11 +50,11 @@ struct Inbound {
 
 impl Inbound {
     fn new() -> Self {
-        let session = Hop::V776.session(Settings::default()).unwrap();
+        let session = Selector::default().session(Hop::V776).unwrap();
         let mut state = session.shared;
         state.phase = Phase::Game;
         Self {
-            hop: session.hops[1],
+            hop: session.table.steps()[1].hop,
             state,
             local: State::default(),
         }
@@ -467,6 +468,41 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
         component_id(777, "attack_animation"),
     );
     let never = never_matching(native_apple);
+    let unsafe_values = [
+        "use_remainder",
+        "charged_projectiles",
+        "bundle_contents",
+        "container",
+        "sulfur_cube_content",
+        "lock",
+        "can_break",
+        "can_place_on",
+        "entity_data",
+        "block_entity_data",
+        "bees",
+    ]
+    .map(|key| {
+        (
+            claim(apple, &[(component_id(776, key), 4)], &[]),
+            never.clone(),
+            1,
+        )
+    });
+    let safe_values = [
+        "pot_decorations",
+        "trim",
+        "provides_trim_material",
+        "instrument",
+        "bucket_entity_data",
+        "custom_data",
+    ]
+    .map(|key| {
+        (
+            claim(apple, &[(component_id(776, key), 4)], &[]),
+            claim(native_apple, &[(component_id(777, key), 4)], &[]),
+            0,
+        )
+    });
     let cases = [
         (
             claim(apple, &[(lore.0, 9)], &[]),
@@ -489,55 +525,17 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
             1,
         ),
         (
-            claim(apple, &[(component_id(776, "trim"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(
-                apple,
-                &[(component_id(776, "provides_trim_material"), 4)],
-                &[],
-            ),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[(component_id(776, "instrument"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
             claim(apple, &[], &[component_id(776, "trim")]),
             claim(native_apple, &[], &[component_id(777, "trim")]),
             0,
         ),
         (
-            claim(apple, &[(component_id(776, "block_entity_data"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[(component_id(776, "entity_data"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[(component_id(776, "bucket_entity_data"), 4)], &[]),
-            never.clone(),
-            1,
-        ),
-        (
-            claim(apple, &[], &[component_id(776, "bucket_entity_data")]),
-            claim(
-                native_apple,
-                &[],
-                &[component_id(777, "bucket_entity_data")],
-            ),
+            claim(apple, &[], &[component_id(776, "bees")]),
+            claim(native_apple, &[], &[component_id(777, "bees")]),
             0,
         ),
     ];
-    for (carried, expected, resynced) in cases {
+    for (carried, expected, resynced) in cases.into_iter().chain(unsafe_values).chain(safe_values) {
         let mut inbound = Inbound::new();
         assert_eq!(
             inbound.send(
@@ -605,4 +603,59 @@ fn a_creative_stack_maps_its_item_and_rewrites_its_patch() {
 
 fn layouts_777() -> &'static Layouts {
     layouts(777).unwrap()
+}
+
+const NESTED_PAYLOAD: usize = 2 << 20;
+
+fn nested_entity_data(depth: usize) -> NbtCompound {
+    let mut data = NbtCompound::new();
+    data.put_string("id", "minecraft:pig".into());
+    data.put("data", NbtTag::ByteArray(vec![7; NESTED_PAYLOAD].into()));
+    for _ in 0..depth {
+        let mut components = NbtCompound::new();
+        components.put_component("minecraft:entity_data", data);
+        data = NbtCompound::new();
+        data.put_string("id", "minecraft:pig".into());
+        data.put_component("components", components);
+    }
+    data
+}
+
+fn bytes_to_send_nested(depth: usize) -> u64 {
+    let pig = id(776, "minecraft:entity_type", "minecraft:pig");
+    let component = id(
+        776,
+        "minecraft:data_component_type",
+        "minecraft:entity_data",
+    );
+    let mut body = [
+        vec![0, 36],
+        var_int(1),
+        var_int(id(776, "minecraft:item", "minecraft:pig_spawn_egg")),
+        var_int(1),
+        var_int(0),
+        var_int(component),
+        var_int(pig),
+    ]
+    .concat();
+    nested_entity_data(depth).encode(&mut body).unwrap();
+    let mut inbound = Inbound::new();
+    let before = process_totals().bytes;
+    let sent = inbound.send(
+        serverbound_v776::play_serverbound::SET_CREATIVE_MODE_SLOT,
+        &body,
+    );
+    let allocated = process_totals().bytes - before;
+    assert_eq!(sent.map(|packets| packets.len()), Ok(1));
+    allocated
+}
+
+#[test]
+fn nesting_does_not_multiply_the_memory_of_a_creative_stack() {
+    let flat = bytes_to_send_nested(1);
+    let deep = bytes_to_send_nested(200);
+    assert!(
+        deep < flat + NESTED_PAYLOAD as u64,
+        "depth 1 allocates {flat} bytes, depth 200 allocates {deep}"
+    );
 }

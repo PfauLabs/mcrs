@@ -6,12 +6,12 @@ use mcrs_minecraft_location_predicate::SmokeTable;
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParams, FloatProvider, IntProvider, NamedEntries, NamedEntry, Reach,
 };
+use mcrs_minecraft_loot_condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_predicate::PredicateIssue;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::condition_baker::{BakeReport, CHAIN_LIMIT, ConditionBaker};
-use crate::condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use crate::condition_problem::ConditionProblem;
 use crate::dependency::Dependency;
 use crate::loot_registries_missing::LootRegistriesMissing;

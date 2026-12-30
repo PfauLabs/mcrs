@@ -27,15 +27,16 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, CommandWaits, DimMail, ForeignPlayers, SourceState,
 };
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_player_flow::DepartureRequests;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_player_state::DepartureRequests;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_id::Id;
 
@@ -58,11 +59,10 @@ type PlayerRow = (
     &'static GameProfile,
     &'static Transform,
     &'static PlayerGameMode,
-    PlayerBody,
+    PlayerShape,
     Option<&'static Health>,
 );
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn commands_pending(
     queue: Res<CommandQueue>,
     handoffs: Option<Res<Messages<CommandHandoff>>>,
@@ -71,13 +71,6 @@ pub(crate) fn commands_pending(
     !waits.is_idle() || !queue.is_empty() || handoffs.is_some_and(|handoffs| !handoffs.is_empty())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "command handlers run as systems against the whole dimension world"
-    )
-)]
 pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
     let is_ready = world
         .get_resource::<CommandWaits>()
@@ -207,9 +200,7 @@ impl Run<'_> {
     }
 
     fn fail(&mut self, player: PlayerSession) {
-        if let Some(packet) = failure_packet(player) {
-            self.world.write_message(packet);
-        }
+        self.world.write_message(failure_packet(player));
     }
 
     fn continue_lines<S: CommandSet>(&mut self) {

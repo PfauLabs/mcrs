@@ -13,12 +13,13 @@ use crate::state::State;
 
 const WORLD_CLOCK: &str = "minecraft:world_clock";
 const SESSION_CLOCK: &str = "minecraft:overworld";
-const KEYED_REGISTRIES: [&str; 5] = [
+const KEYED_REGISTRIES: [&str; 6] = [
     "minecraft:jukebox_song",
     "minecraft:instrument",
     "minecraft:trim_material",
     "minecraft:chicken_variant",
     "minecraft:zombie_nautilus_variant",
+    "minecraft:damage_type",
 ];
 const BLOCK: &str = "minecraft:block";
 const ITEM: &str = "minecraft:item";
@@ -71,7 +72,7 @@ pub(crate) fn before(
     packet: &ClientboundRegistryData<'_>,
 ) -> Result<(), TranslateError> {
     if packet.registry == WORLD_CLOCK {
-        c.session.registries.writer.edit().clock = session_clock(&packet.entries);
+        c.session.registries.writer.edit().own().clock = session_clock(&packet.entries);
     }
     if KEYED_REGISTRIES
         .iter()
@@ -101,7 +102,7 @@ fn session_clock(entries: &[Entry<'_>]) -> i32 {
 }
 
 fn record_keys(session: &mut SessionState, registry: String, entries: &[Entry<'_>]) {
-    let registry_keys = session.registries.keys.edit();
+    let registry_keys = session.registries.keys.edit().own();
     registry_keys.retain(|keys| keys.registry != registry);
     registry_keys.push(RegistryKeys {
         registry,

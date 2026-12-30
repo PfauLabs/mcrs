@@ -6,6 +6,7 @@
 - Superseded in part by: RFD 65 (determination "One crate for each hop": the engine is the core and one
   engine crate, and no hop depends on another hop; Amendments 5 to 8 of RFD 65 replace the hop
   rules of this RFD)
+- Amended by: RFD 85 (one route table for each client version, and the memory of a connection)
 
 This RFD says how mcrs relates to versions of the game. It says which version the core follows,
 which clients can join, how the network edge translates a frame of an older client, and how
@@ -140,11 +141,12 @@ supported range.
 3. Outbound, a writer appends a native packet to the writer queue. Stage 1 of the transform runs at
    the append and writes the records of the client protocol.
 4. A broadcast encodes a shared packet once. The transform can give a client form for the packet.
-   One connection then translates and frames it. Each connection with the same form and
-   compression threshold reuses the frame. RFD 60 gives the life of a frame. The other
-   connections translate the packet again, each for itself. Today a translated connection has a
-   form only for the chunk packet.
-5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
+   The transform of one connection then translates it for all. Each connection with the same form and
+   compression threshold reuses the frame. RFD 60 gives the life of a frame. A connection that
+   gets no form translates the packet for itself. Section "A broadcast on translated
+   connections" says which packets have a form.
+5. Stage 2 runs in the writer of the connection, where the frames have their final order. The writer
+   runs in its network task, or in a job of the background pool for a large batch. It holds the rules
    that read state of the session in wire order.
 6. A close sends a disconnect body. The transform takes the native body and renumbers only its
    packet id through the hops, in the configuration and play phases. A close in the login phase
@@ -170,8 +172,9 @@ version. If a translated packet does not fit, the entry keeps it as a record. Th
 client of that version with the cause `OverBudget`.
 
 1. The native records have two forms: with all data, and with the entries of the known packs by
-   reference. The answer of the client to the known packs selects the form. The first hop empties the
-   answer of a translated client. So a translated client gets all data, which the translation reads.
+   reference. The answer of the client to the known packs selects the form. A translated client gets the
+   offer of the core pack of its own version, see RFD 85, "The core pack of the client". The
+   translation always reads all data. It then removes the data that the client has.
 2. The entry of an older version comes from stage 1 of the transform. A copy of the
    first session that joins translates each native packet, so the settings of the server apply.
    All sessions of one server have the same settings.
@@ -208,6 +211,57 @@ The sessions of these cases and of another threshold are translated in the tick.
 
 A connection that does not use `append_prepared` translates each packet as before. A proxy needs this
 path, because it gets the registries from another server.
+
+### A broadcast on translated connections
+
+A broadcast is translated and compressed once for each client version. The scope of such a
+result is the version, not the session. A connection has a form only in the play phase, after its
+registry facts are published.
+
+A packet has the scope of the version when each hop of its route meets these conditions:
+
+- The hop does not claim the packet for the writer copy.
+- The hop has no hook on the play phase as a whole.
+- The hop has a hook that reads only the packet, or it has no hook and only renumbers the id.
+
+The session follows the reconfiguration, login, respawn, add entity and remove entities packets.
+These packets never have this scope, except the last two for the records of players, as stated
+below. A hook reads the session unless its
+row declares that it reads only the packet. The row names each further packet id that the hook
+writes, so the route checks that id at the next hop. A new hook without a declaration is thus
+safe.
+
+The form of such a packet is the protocol of the client. The form of the chunk packet also holds
+the level facts that its translation reads. A frame is shared only when the output is one packet,
+or when all packets of a run have one id. `Subjects::Introduced`, below, is the exception.
+
+A hop can claim a packet only to know the entity that the packet names. Hop 772 must find each
+mannequin, and hop 773 must know each angry mob. The state of these entities is in the writer copy,
+so the thread that shares a result cannot read it. The producer of the records states the subjects
+instead. `Subjects::Players` says that each entity of the records is a player.
+`Subjects::Any` makes no statement.
+
+A hop has two lists of packets with session state. `session` names the packets that always need it.
+`entities` names the packets that need it only to know the entity. For `Subjects::Players` the route
+does not apply `entities`, each rule gets the player type, and no copy keeps the type of the entity.
+A producer that states `Players` for a spawn thus states it for each later record of that player.
+Hop 769 drops the entity data of an entity whose type it does not know.
+A player bundle opens and closes in the same records, so the bundle state of a hop does not change.
+
+`Subjects::Introduced` says that the records add each entity that they are about. The queue copy then
+keeps the types of the last four added entities, and translates the block for the version. It writes
+one internal record for each added entity, and the writer copy of each session reads it. A route with a
+hop that keeps more than the type treats such a block as `Subjects::Any`. RFD 83 gives the reason.
+
+A player has an odd entity id and each other entity has an even one. Thus a player never has the id
+of an entity that a session tracks, also when an id is used again.
+
+The translated blocks of the replication are shared in the same way, for one dispatch. A block is
+shared when the queue copy translates no packet of it with session state. A block has the subjects
+`Players` when it holds the whole bundles of players, and `Any` in each other case.
+
+The loss counters stay exact. The cache keeps the change of the counters with each shared result.
+Each connection that reuses the result adds that change to its own counters.
 
 ### Crates
 
@@ -297,7 +351,7 @@ state, and no copy reads the state of another copy.
 | Copy | Owner | Method | Input |
 |---|---|---|---|
 | Queue copy | the connection, in the application | `outbound` | each native clientbound packet, at the append |
-| Writer copy | the writer task | `frame` | each record of the queue, in wire order |
+| Writer copy | the writer of the connection | `frame` | each record of the queue, in wire order |
 | Reader copy | the reader task | `inbound` | each serverbound frame of the client |
 
 A fact is a value that a rule writes in one copy and that a rule reads in another copy. The reading
@@ -315,6 +369,18 @@ today:
 The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
 connection does. They show each result of the table.
 
+### What the copies share
+
+The tables of a route depend only on the version of the client. `Selector` bakes one `RouteTable`
+for each compiled hop: the remaps, the packet plans, the scopes of the play packets, the packet ids
+that change the phase or the level, and the plans of RFD 85. Each session
+of that version holds the same `Baked<RouteTable>`. A copy of the table for each session costs 55 KB
+for each player of 1.21.4.
+
+The registry facts of a prepared configuration are the same for each session of the version. The
+session holds each of them as a `Baked` value. A rule that writes a fact takes its own copy first
+(`Baked::own`), so a session with other registries does not change the facts of another session.
+
 ### What each copy sees
 
 The writer copy sees each record that the queue copy writes, in each phase. `FrameWriter` gives
@@ -330,7 +396,7 @@ registry of the oldest form. On the route to 775 that is the same registry. On t
 position of `minecraft:bounce` is the same in the recorded session, but no rule of hop 774 states
 that it keeps the keys and their order. A rule of hop 775 that reads the registry of a lower hop
 depends on that unstated invariant. This design does not take that dependency. The clock id needs
-the fact record in any case, so the holder ids use the same record.
+the outbound fact in any case, so the holder ids use the same fact.
 
 The reader copy sees only serverbound frames. No serverbound packet holds a registry or the game
 mode, so the reader copy cannot derive its facts either.
@@ -339,51 +405,31 @@ mode, so the reader copy cannot derive its facts either.
 
 - **Self-derivation first.** When a fact is in a packet that the writer copy translates, a rule in
   the writer copy reads it there. A fact of this section does not cross.
-- **Otherwise a fact record.** The queue copy sends the fact in the record stream. The record
-  stream is the only path from the queue to the writer task, so the fact keeps the order of the
-  records and adds no channel.
+- **Otherwise an outbound fact.** The queue of a connection asks its transform for a changed fact
+  after each append (`FrameTransform::take_outbound_fact`). It puts the fact in the queue of parts,
+  behind the packets of that append. So the fact keeps the order of the packets and adds no channel.
 - **Owner of the value.** The core crate holds the facts for the writer copy as one value type in
   the session state, with a version. A rule writes a fact through a method of the session state.
   That method adds 1 to the version, with wrapping.
-- **Write.** `chain::down` keeps the version before it runs the hops. When the version changes, the
-  chain appends one fact record after the records of the hops. The record id is `i32::MIN`. The body
-  is the value, encoded by the core with the codec of `mcrs_minecraft_protocol`.
-- **Unchanged packet.** When the hops leave the packet unchanged but the version changes, the chain
-  writes the input packet as a record, then the fact record, and returns `Written`.
-- **No hop sees the record.** The chain writes the record after the last hop. So no hop gets it in
-  `step`, and the hold of hop 777 with `Records::raw` never holds it.
-- **Id.** A mark of a claim is `-1 - id`. Only the source id `i32::MAX` gives `i32::MIN`, and no table
-  has that id. `chain::down` returns `Internal` for that source id.
-- **Read.** `chain::session_down` decodes a fact record into the session state of the writer copy.
-  It returns `Written` with no record. A body that does not decode is `Internal`.
-- **Rate.** The chain writes one fact record after each packet that changes a fact. The facts of
-  the table change only at a `registry_data` packet of the configuration phase. That is a few
-  records for each configuration.
+- **Form.** A fact is one `Bytes` value: the clock id, then the holder ids. A prepared configuration
+  holds the fact of its version as a part. The writer copy of each connection keeps that same
+  buffer and does not copy it.
+- **Read.** The writer task gives the fact to `FrameTransform::apply_outbound_fact` of its copy. A
+  fact that does not decode is `Internal`.
+- **Rate.** The facts of the table change only at a `registry_data` packet of the configuration
+  phase. That is a few facts for each configuration.
+- **Place in a block.** A block of packets gives its fact after its last packet. The writer copy
+  reads the facts only in the game phase, and the client must answer before that phase starts. So no
+  packet of the block needs the fact.
 
-The fact record never reaches the socket:
+A fact never reaches the socket, because it is not a packet:
 
-1. `FrameWriter::append` encodes the records that `FrameTransform::frame` writes. For a fact
-   record, `FrameTransform::frame` writes no record. `session_down` returns `Unchanged` only for an id that is not negative, so the
-   writer never encodes the input record.
-2. A part with a frame of the shared cache or of the prepared configuration holds one packet with an id
-   that is not negative. A
-   translated output with a fact record has two records, so it gets no frame. The writer task does
-   not call `FrameTransform::frame` for such a part, and `session_down` would leave the packet
-   unchanged.
-3. A close encodes only the native disconnect body, renumbered by `disconnect`. No record goes
-   through the close path. The writer task frames each batch only through `FrameWriter::frame`, and it
-   drops the batches that are left after a stop.
-4. A broadcast packet goes through `translate_shared` of a connection, unless the connection
-   reuses a frame. A connection has a form only when its facts are published, so a reused frame
-   holds no fact. A fact record stays in the translated records of one connection, and that
-   connection appends them to its own queue. `append_shared` queues the native packet only when
-   the translation left it unchanged.
-5. A fact that a deferred record changes reaches the writer copy at the next fence, in order with
-   that record.
+1. A connection has a shared form only when its facts are taken, so a reused frame holds no fact.
+2. A fact of a deferred append goes behind the deferred records of that append.
+3. The writer task drops the facts that are left after a stop, with their batches.
 
-`append_records` and `append_deferred` count the records that they append. The fact record adds
-one to that count. The only reader of the count is the packet telemetry of the engine bridge, so
-this design accepts the difference.
+This rule replaces the fact record with the id `i32::MIN` (RFD 85). That record made each writer
+copy decode and keep its own registry names.
 
 ### Rule 2: from the queue copy to the reader copy
 
@@ -392,21 +438,20 @@ this design accepts the difference.
   `finish_login`, then `play_switch`. The queue copy is in the same connection.
 - **Value.** The facts for the reader copy are the registry keys in `RegistryFacts`, and the spectator
   mode and the last teleport in `SessionState`. Each has its own version. When a version changes, the
-  core encodes one message with the codec of rule 1. Each fact is an optional field of that message,
-  and only a changed fact is present. Thus a teleport does not send the registry keys again. The
-  message moves as owned `Bytes`, so no state is shared.
-- **Trait change.** `FrameTransform` gets two methods with default bodies:
-  - `take_inbound_fact(&mut self) -> Option<Bytes>`. The queue copy returns the encoded facts
+  core makes one `ReaderFacts`. Each fact is an optional field of that value, and only a changed
+  fact is present. Thus a teleport does not send the registry keys again. The registry keys are a
+  `Baked` value, so all sessions of one version read one copy.
+- **Trait change.** `FrameTransform` gets the type `InboundFact` and two methods with default bodies:
+  - `take_inbound_fact(&mut self) -> Option<Self::InboundFact>`. The queue copy returns the facts
     when their version changed since the last call. The default returns `None`.
-  - `apply_inbound_fact(&mut self, fact: &[u8]) -> Result<(), TransformFault>`. The reader copy
-    decodes the facts into its session state. The default returns `Ok(())`.
+  - `apply_inbound_fact(&mut self, fact: Self::InboundFact)`. The reader copy moves the facts into
+    its session state. The default does nothing.
 
-  The change adds to a public trait of layer 2. An existing implementation compiles without a
-  change. `Identity` and the variant `Native` keep the defaults.
+  `Identity` has the fact `()`. It and the variant `Native` keep the default methods.
 - **Send.** After each call that runs `outbound`, the connection calls `take_inbound_fact`. It sends
   the result as a new `InboundSwitch` variant on the sender that it holds.
 - **Apply.** The reader task applies each switch before it decodes the next frame. For a fact, it
-  calls `apply_inbound_fact`. An error ends the session with `EndReason::Transform`.
+  calls `apply_inbound_fact`.
 
 Order guarantee: the connection sends the fact at the append of the packet that changes it. The
 writer frames that packet later. So the reader has the fact before each frame that the client sends
@@ -456,13 +501,14 @@ calls `pass` with the result, so the state of the three copies ends at the same 
 - **State of a hop.** At the end of the game, `Session::pass` calls `leave_game` of the state of each
   hop. Each field of such a state ends there or in `level_end`. The next configuration can send
   other registries and other world clocks.
+  A hop whose state is the default holds no memory (RFD 85).
 
 ### Rank
 
 1. **Registry keys of hop 774.** Must be fixed. A valid creative action closes the session.
 2. **Holder ids of hop 775.** Must be fixed. The defect is in the default build. It gives a wrong
    song with no error and no counter.
-3. **Clock id of hop 774.** It goes in the fact record of rule 1, at no added cost.
+3. **Clock id of hop 774.** It goes in the outbound fact of rule 1, at no added cost.
 4. **Game mode of hop 774.** It goes in the reader facts of rule 2. An attack of a spectator behind a
    vanilla server of 26.x then translates to `spectator_action`.
 
@@ -639,8 +685,11 @@ is the only gate.
 
 2026-12-23: The cache of shared frames also serves translated connections. A transform gives the
 client form of a shared packet. RFD 60 gives the life of a frame. This amends point 4 of
-"The path of a frame" and points 2 and 4 of "The fact record never reaches the socket".
+"The path of a frame" and points 2 and 4 of "A fact never reaches the socket" as it was before RFD 85.
 
 2026-12-24: The prepared configuration holds finished frames, and a background task makes the entry
 of an older version. This amends "The prepared configuration" and point 2 of "The fact record never
 reaches the socket".
+
+2026-12-25: A translated connection has a form for each packet with the scope of the version, not
+only for the chunk packet. Section "A broadcast on translated connections" gives the rules.

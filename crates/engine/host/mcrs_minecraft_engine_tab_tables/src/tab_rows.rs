@@ -1,8 +1,8 @@
 use std::iter;
 
-use bevy_ecs::entity::Entity;
 use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to_target};
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTabList;
@@ -17,13 +17,12 @@ use mcrs_minecraft_text::{RawText, Text};
 use crate::tab_player::{TabPlayer, player_of};
 use crate::tab_texts::{Frame, TabTexts, encoded};
 
-pub(crate) struct Rows<'a, L> {
+pub(crate) struct Rows<'a> {
     pub(crate) players: &'a [TabPlayer],
     pub(crate) texts: &'a TabTexts,
-    pub(crate) latency: &'a L,
 }
 
-impl<L: Fn(Entity) -> i32> Rows<'_, L> {
+impl Rows<'_> {
     pub(crate) fn player(&self, uuid: Uuid) -> Option<&TabPlayer> {
         player_of(self.players, uuid)
     }
@@ -38,7 +37,7 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
                 let player = self.player(player)?;
                 name = name.or(Some(&player.plain_name));
                 RowProfile::Made {
-                    skin: skin.or(Some(&player.profile)),
+                    skin: skin.or(Some(player.profile.properties())),
                 }
             }
         };
@@ -51,7 +50,7 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
                 RowLatency::Fixed(latency) => latency,
                 RowLatency::MeasuredOf(measured) => self
                     .player(measured)
-                    .map_or(0, |player| (self.latency)(player.connection)),
+                    .map_or(0, |player| player.shown_latency),
             },
             display_name: name,
             order: entry.order,
@@ -65,7 +64,7 @@ impl<L: Fn(Entity) -> i32> Rows<'_, L> {
             profile: RowProfile::Player(&player.profile),
             listing: Listing::Unlisted,
             game_mode: player.unlisted_game_mode(target),
-            latency: (self.latency)(player.connection),
+            latency: player.shown_latency,
             display_name: None,
             order: 0,
             hat: player.state.hat,
@@ -149,7 +148,7 @@ pub(crate) fn frame_packet(frame: Frame, texts: &TabTexts) -> Option<PacketPaylo
     let text = |id: Option<TextId>| -> Option<RawText<'static>> {
         match id.and_then(|id| texts.get(id)) {
             Some(text) => Some(text.clone()),
-            None => encoded(&Text::text("")),
+            None => encoded(&Text::text(""), &NoNames, &mut Vec::new()),
         }
     };
     Some(PacketPayload::TabList(ClientboundTabList {

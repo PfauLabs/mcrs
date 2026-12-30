@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 
-spec = importlib.util.spec_from_file_location("bot", os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot.py"))
+spec = importlib.util.spec_from_file_location("bot", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bot.py"))
 bot = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bot)
 

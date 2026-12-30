@@ -5,7 +5,7 @@ use uuid::Uuid;
 use crate::columns::{Columns, MAX_HEIGHT};
 use crate::content::{Audience, Place, PlaceRows, PlayerRow, Shape, TabContent};
 use crate::entry::{EntryName, TabEntry};
-use crate::look::Look;
+use crate::look::{Look, RowLatency};
 use crate::made_uuid;
 use crate::orders::{Key, OrderScratch, Slot};
 use crate::row::{Override, Row};
@@ -14,6 +14,13 @@ use crate::standing::{Standing, Standings};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TabRows {
     entries: Vec<TabEntry>,
+    measured: Vec<MeasuredRow>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct MeasuredRow {
+    player: Uuid,
+    at: usize,
 }
 
 impl TabRows {
@@ -31,10 +38,25 @@ impl TabRows {
         self.entries.get(at)
     }
 
+    pub(crate) fn measured_of(&self, player: &Uuid) -> impl Iterator<Item = &TabEntry> {
+        let start = self.measured.partition_point(|row| row.player < *player);
+        let rows = self.measured.iter().skip(start);
+        rows.take_while(|row| row.player == *player)
+            .filter_map(|row| self.entries.get(row.at))
+    }
+
     fn refill(&mut self, entries: impl Iterator<Item = TabEntry>) {
         self.entries.clear();
         self.entries.extend(entries);
         self.entries.sort_unstable_by_key(|entry| entry.uuid);
+        self.measured.clear();
+        let entries = self.entries.iter().enumerate();
+        self.measured
+            .extend(entries.filter_map(|(at, entry)| match entry.look.latency {
+                RowLatency::MeasuredOf(player) => Some(MeasuredRow { player, at }),
+                RowLatency::Fixed(_) => None,
+            }));
+        self.measured.sort_unstable();
     }
 }
 
@@ -84,6 +106,7 @@ impl TabTable {
 
     pub fn commit(&mut self) {
         self.held.entries.clone_from(&self.wanted.entries);
+        self.held.measured.clone_from(&self.wanted.measured);
     }
 
     pub fn compute(&mut self, content: &TabContent, scratch: &mut TabScratch) {

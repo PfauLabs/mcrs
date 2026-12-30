@@ -13,13 +13,19 @@ use crate::option_toggle::OptionToggle;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::WidgetTooltip;
-use mcrs_minecraft_gui_menu::option_caption;
-use mcrs_minecraft_gui_menu::widgets_of;
+use mcrs_minecraft_gui_menu::{option_caption, widgets_of};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_scene::WHITE;
 
 pub(crate) const FOV_EFFECTS: WidgetId = WidgetId(3);
 pub(crate) const CONTROLS: WidgetId = WidgetId(4);
+pub(crate) const HIGH_CONTRAST_BLOCK_OUTLINE: WidgetId = WidgetId(5);
+
+const TOGGLES: [OptionToggle; 1] = [OptionToggle::new(
+    HIGH_CONTRAST_BLOCK_OUTLINE,
+    "options.accessibility.high_contrast_block_outline",
+    |options| &mut options.high_contrast_block_outline,
+)];
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
@@ -30,7 +36,7 @@ pub(crate) fn accessibility_settings_screen(
     language: &ClientLanguage,
     font: &Font,
     options: &ClientOptions,
-) -> Option<[Widget; 5]> {
+) -> Option<[Widget; 6]> {
     let [title, done] = option_sub_screen(
         screen,
         language,
@@ -54,17 +60,35 @@ pub(crate) fn accessibility_settings_screen(
         WidgetKind::Button,
     )])?;
     let [fov_effects] = list.option_row([fov_effects])?;
-    Some([title, list.into_widget(), controls, fov_effects, done])
+    let [high_contrast] = list.option_row(TOGGLES.map(|toggle| {
+        let mut button = toggle.button(language, options);
+        button.tooltip = Some(TooltipDelay::default());
+        button
+    }))?;
+    Some([
+        title,
+        list.into_widget(),
+        controls,
+        fov_effects,
+        high_contrast,
+        done,
+    ])
 }
 
-pub(crate) fn fov_effects_tooltip(language: &ClientLanguage) -> WidgetTooltip {
-    WidgetTooltip {
-        widget: FOV_EFFECTS,
-        text: vec![Span::new(
-            language.get("options.fovEffectScale.tooltip"),
-            WHITE,
-        )],
-    }
+fn tooltips(language: &ClientLanguage) -> Vec<WidgetTooltip> {
+    [
+        (FOV_EFFECTS, "options.fovEffectScale.tooltip"),
+        (
+            HIGH_CONTRAST_BLOCK_OUTLINE,
+            "options.accessibility.high_contrast_block_outline.tooltip",
+        ),
+    ]
+    .into_iter()
+    .map(|(widget, key)| WidgetTooltip {
+        widget,
+        text: vec![Span::new(language.get(key), WHITE)],
+    })
+    .collect()
 }
 
 fn fov_effects_caption(language: &ClientLanguage, scale: f32) -> String {
@@ -87,20 +111,18 @@ fn fov_effects_caption(language: &ClientLanguage, scale: f32) -> String {
 
 impl OptionScreen for AccessibilitySettingsScreen {
     const DONE: WidgetId = option_sub_screen::DONE;
-    const TOGGLES: &'static [OptionToggle] = &[];
+    const TOGGLES: &'static [OptionToggle] = &TOGGLES;
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {
         let widgets =
             accessibility_settings_screen(extent, layout.language, layout.font, layout.options)?;
         let mut menu = Menu::new(widgets_of(extent, input, widgets)?);
-        menu.tooltips = vec![fov_effects_tooltip(layout.language)];
+        menu.tooltips = tooltips(layout.language);
         Some(menu)
     }
 
     fn write_option(options: &mut ClientOptions, widget: &Widget, _input: OptionInput) {
-        if widget.id() == FOV_EFFECTS
-            && let Some(WidgetValue::Number(position)) = widget.value()
-        {
+        if let (FOV_EFFECTS, Some(WidgetValue::Number(position))) = (widget.id(), widget.value()) {
             options.fov_effect_scale = (position * position) as f32;
         }
     }

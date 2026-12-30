@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::VariantId;
+use mcrs_minecraft_entity_value::VariantId;
 
 use crate::frame_queries::VariantEntry;
 

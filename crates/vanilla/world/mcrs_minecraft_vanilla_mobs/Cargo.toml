@@ -1,0 +1,74 @@
+[package]
+name = "mcrs_minecraft_vanilla_mobs"
+description = "The vanilla mobs: one plugin for each of the pig, cow, sheep, chicken and wolf that gives it its mind and path costs, their goal lists and their first looks"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+glam = { workspace = true, features = ["nostd-libm"] }
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_mob_ai.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_goals.workspace = true
+mcrs_minecraft_mob_ai.workspace = true
+mcrs_minecraft_mob_view.workspace = true
+mcrs_minecraft_pathfind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_vanilla_mob_goals.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_protocol_field = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_goals = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_mob_navigation.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_health.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_physics.workspace = true
+mcrs_minecraft_engine_physics_fixtures.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_entity_attribute.workspace = true
+mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_mob_effect_key.workspace = true
+mcrs_minecraft_mob_fixtures.workspace = true
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_random.workspace = true
+bytes.workspace = true
+mcrs_engine_tile_delta.workspace = true
+mcrs_minecraft_debug_value = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_debug.workspace = true
+mcrs_minecraft_engine_entity_motion_replication.workspace = true
+mcrs_minecraft_engine_mob_debug.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_wire.workspace = true
+libm.workspace = true
+mcrs_voxel.workspace = true
+mcrs_minecraft_mob_control = { workspace = true, features = ["bevy"] }

@@ -121,6 +121,25 @@ submit: the transform from block space to text space for each sign family, side 
 position of each line, the colours and the light for each dye, and the style of each code point. The
 font is a stub, so the file pins no glyph metrics.
 
+## Biome tint
+
+`dumpBiomeTint` writes `biome_tint.json`: the tint colours that the client computes, with no server
+and no window. The colour code, the colormaps, the options, the biomes and the chunk storage of the
+client are those of the game. Only the level is synthetic: its chunks hold the biomes that the task
+puts in them. `recapture biome_tint` runs it. `docs/spec/biome-tint.md` (TINT-EXP-01) states the cases.
+
+- `radius`: the default and the accepted values of the option.
+- `blocks`: for each tinted block state, one list for each tint index. A list has the colour in
+  `minecraft:plains`, the colour in `minecraft:cherry_grove`, and the colour of a block at `y` = 64
+  in a world with `minecraft:plains` below `y` = 64 and `minecraft:cherry_grove` from there. The
+  fluid of a block has its own tint, so `water` is white here.
+- `biomes`: the grass, the foliage, the dry foliage and the water of each biome at the column (0, 0).
+- `swamp_noise`: the noise and the grass of `minecraft:swamp` on a grid and at single columns. `D` is
+  the dark grass and `L` is the light grass.
+- `worlds`: a row with `biome` states a world: its first biome, the borders at which the biome
+  changes, and the chunks that the client holds. Each row after it has a radius and the colours of a
+  line of columns along `x`, from `first_x`, at `z` and at the `y` of the row.
+
 ## Client frames
 
 The subproject `client-capture` is a client mod. It runs each scene of `tools/scenes/` in the
@@ -157,6 +176,20 @@ The scenes of `tools/scenes-still-entities/` use these steps. They are the exper
 `docs/spec/still-entity-data.md`. The files in `docs/spec/fixtures/still-entity-data/` are a compact
 form of the output, with one entry, packet or entity in each line. The frames are cut and have 64 colours. The fixture
 `client_frames` does not run these scenes.
+
+These scene steps change what the client draws, and write the tint colour of each face that the
+client puts in the mesh of a section:
+
+- `{"options": {"biomeBlendRadius": "7"}}` changes options in the options file and loads the file. The keys and the values are those of the file.
+- `{"resource_packs": ["red_grass"]}` copies the packs from the directory `packs` of the scene directory, selects exactly these packs and reloads the resources. An empty list removes them.
+- `{"press_debug_key": "key.debug.reloadChunk"}` presses the key binding while the key `key.debug.modifier` is down.
+- `{"send_chunk": [1, 1], "biome": "minecraft:plains"}` puts one biome in each block of a chunk and sends the whole chunk to the client. `{"forget_chunk": [1, 1]}` makes the client remove a chunk.
+- `{"observe_tints": "<name>", "blocks": [[x, y, z], [x0, y0, z0, x1, y1, z1]]}` waits for the meshes and adds an observation to `<scene>.tints.json`. `radius` is the value of the option. `view_overlay` is the colour of the image over the view of a camera in water. `compiled_again` tells if the client made each mesh again after the last observation. A block row has the position, the block state and the faces. A face entry has the source (`block`, `fluid` or `fluid_overlay`, a fluid face with the overlay texture), the tint index, the directions of the faces, and the colour as `AARRGGBB`.
+- `{"observe_first_images": "<name>"}` adds the number of sections that the client drew, and how many of them the client drew for the first time without the eight chunks around them.
+
+The scenes of `tools/scenes-biome-tint/` use these steps. They are the experiments of
+`docs/spec/biome-tint.md`. The directory `docs/spec/fixtures/biome-tint/` holds their `tints.json`
+files. The fixture `client_frames` does not run these scenes.
 
 The game window is created hidden and stays hidden: a mixin cancels the call that shows it, and the frames render to an offscreen target. The fixture `client_frames` copies the output to
 `crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames/`.

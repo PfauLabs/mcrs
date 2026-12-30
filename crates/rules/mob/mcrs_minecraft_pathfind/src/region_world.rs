@@ -1,4 +1,4 @@
-use crate::{SearchRegion, SearchScratch};
+use crate::SearchRegion;
 use mcrs_minecraft_collision_world::{
     CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
 };
@@ -7,7 +7,7 @@ use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
 pub(crate) struct RegionWorld<'a, 'w, W: CollisionWorld + 'w> {
     pub(crate) world: &'w W,
     pub(crate) region: &'a SearchRegion,
-    pub(crate) scratch: &'a SearchScratch<W::Section<'w>>,
+    pub(crate) sections: &'a SectionCache<W::Section<'w>>,
 }
 enum SectionValue<'a, S> {
     Borrowed(&'a S),
@@ -48,15 +48,8 @@ impl<'w, W: CollisionWorld> CollisionWorld for RegionWorld<'_, 'w, W> {
         if !self.region.contains_section(at) {
             return SectionLookup::Unloaded;
         }
-        let cached = self
-            .scratch
-            .paths
-            .sections
-            .iter()
-            .flatten()
-            .find(|(pos, _)| *pos == at);
-        let value = match cached {
-            Some((_, SectionLookup::Loaded(section))) => SectionValue::Borrowed(section),
+        let value = match self.sections.get(at) {
+            Some(SectionLookup::Loaded(section)) => SectionValue::Borrowed(section),
             Some(_) => return SectionLookup::Unloaded,
             None => match self.world.section(at) {
                 SectionLookup::Loaded(section) => SectionValue::Owned(section),
@@ -71,5 +64,57 @@ impl<'w, W: CollisionWorld> CollisionWorld for RegionWorld<'_, 'w, W> {
     }
     fn border(&self) -> Option<&WorldBorder> {
         self.world.border()
+    }
+}
+
+const SLOTS: usize = 64;
+
+pub struct SectionCache<S> {
+    sections: [Option<(SectionPos, SectionLookup<S>)>; SLOTS],
+    next: usize,
+    last: usize,
+}
+
+impl<S> Default for SectionCache<S> {
+    fn default() -> Self {
+        Self {
+            sections: core::array::from_fn(|_| None),
+            next: 0,
+            last: 0,
+        }
+    }
+}
+
+impl<S> SectionCache<S> {
+    pub(crate) fn load<'w, W>(&mut self, world: &'w W, at: SectionPos) -> &SectionLookup<S>
+    where
+        W: CollisionWorld<Section<'w> = S>,
+    {
+        let holds =
+            |entry: &Option<(SectionPos, _)>| entry.as_ref().is_some_and(|(pos, _)| *pos == at);
+        if !self.sections.get(self.last).is_some_and(holds) {
+            self.last = if let Some(slot) = self.sections.iter().position(holds) {
+                slot
+            } else {
+                let slot = self.next;
+                self.next = (slot + 1) % SLOTS;
+                if let Some(entry) = self.sections.get_mut(slot) {
+                    *entry = Some((at, world.section(at)));
+                }
+                slot
+            };
+        }
+        match self.sections.get(self.last) {
+            Some(Some((_, section))) => section,
+            _ => &SectionLookup::Unloaded,
+        }
+    }
+
+    pub(crate) fn get(&self, at: SectionPos) -> Option<&SectionLookup<S>> {
+        self.sections
+            .iter()
+            .flatten()
+            .find(|(pos, _)| *pos == at)
+            .map(|(_, section)| section)
     }
 }

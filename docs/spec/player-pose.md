@@ -272,7 +272,8 @@ the same tick sees the new values. A change of the pose never moves the player (
 **POSE-SRV-011** (`source_suggested`, semantic, confidence: medium). The local client selects its
 own pose (POSE-CLI-001). When it selects a different pose, the server keeps its own pose. Each
 check of the server that reads the box or the eye height of the player uses the pose of the server.
-The server sends its pose to the own player as a normal entity data entry (POSE-NET-003). It sends
+The reference sends its pose to the own player as a normal entity data entry. A server of mcrs
+does not (CK-SET-003 of `client-knowledge.md`). It sends
 no other correction of the pose.
 
 ## 2. Synchronization
@@ -312,9 +313,14 @@ MVC-PKT-031). CK-SET-003 of `client-knowledge.md` overrides this for index 6 of 
 viewer that starts to track the player receives the current value of each entry that is not at its
 default value (TRK-SPN-001).
 
-Design: after a `login` and after a change of dimension, the server sends the own player its shared
-flags, air supply, pose and health again, also at their default values. The client keeps its entity
-data across a change of dimension (DIM-CHG-004). Thus an entry that is not sent keeps its old value.
+Design: after a `login`, a respawn and a change of dimension, the server sends the own player its
+shared flags, air supply, health, main arm and skin parts again. It sends them one time, also at
+their default values. The client keeps its entity data across a change of dimension (DIM-CHG-004).
+Thus an entry that is not sent keeps its old value.
+
+Design: the own player can receive an entry again with the same value. The entries of
+SKP-NET-002 and the health (index 9) can repeat. The health repeats, for example, when only the
+absorption changes. The client shows no difference.
 
 **POSE-NET-004** (`source_suggested`, unspecified, confidence: medium). A pose that the selection
 gives in a tick reaches the viewers in the tracker update of the next server tick. A shift key

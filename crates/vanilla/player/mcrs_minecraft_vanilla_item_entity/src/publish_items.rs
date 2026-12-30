@@ -4,6 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::Added;
 use bevy_ecs::query::Changed;
+use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Populated;
@@ -12,13 +13,17 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::Ref;
 use mcrs_engine_tile_delta::EntityEvent;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -61,18 +66,23 @@ pub(crate) fn takes_pending(takes: Res<Takes>, released: Res<Released>) -> bool 
 
 pub(crate) fn publish_takes(
     mut picked: MessageReader<PickedUp>,
-    collectors: Query<&ItemCollector>,
+    collectors: Query<(Has<Player>, Option<&Owner>, Option<&ItemCollector>)>,
     mut takes: ResMut<Takes>,
     mut released: ResMut<Released>,
     mut events: ResMut<TileEvents>,
 ) {
     takes.0.clear();
     takes.0.extend(picked.read().filter_map(|pickup| {
-        let collector = collectors.get(pickup.collector).ok()?;
+        let (is_player, owner, collector) = collectors.get(pickup.collector).ok()?;
+        let collector = if is_player {
+            EntityId(player_network_id(owner?.0).cast_unsigned())
+        } else {
+            collector?.id
+        };
         Some(Take {
             item: pickup.item,
             signal: MobSignal::Taken {
-                collector: collector.id,
+                collector,
                 amount: i32::from(pickup.count),
             },
         })
@@ -90,7 +100,7 @@ pub(crate) fn publish_takes(
 }
 
 pub(crate) fn correct_spawn_counts(
-    mut spawning: Populated<(&Count, &mut Appearance), Added<MotionId>>,
+    mut spawning: Populated<(&Count, &mut Appearance), Added<Appearance>>,
 ) {
     for (&count, mut appearance) in &mut spawning {
         if let SpawnLook::Item(stack) = &mut appearance.bypass_change_detection().look
@@ -103,17 +113,19 @@ pub(crate) fn correct_spawn_counts(
 }
 
 pub(crate) fn publish_stacks(
-    items: Populated<(Entity, Ref<MotionId>, &PublishedTile), Changed<Count>>,
+    items: Populated<(Entity, &MotionId, Ref<Appearance>, &PublishedTile), Changed<Count>>,
     mut stacks: Stacks,
     mut bytes: Local<Vec<u8>>,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
+    form: Option<Res<SetForm>>,
     takes: Res<Takes>,
     mut events: ResMut<TileEvents>,
 ) {
-    let names = RegistryNames::new(&registries, &table);
-    for (stack, id, published) in &items {
-        if id.is_added() {
+    let names = RegistryNames::new(&registries, &table)
+        .in_form(form.as_deref().copied().unwrap_or_default());
+    for (stack, id, appearance, published) in &items {
+        if appearance.is_added() {
             continue;
         }
         let Some(tile) = published.tile() else {

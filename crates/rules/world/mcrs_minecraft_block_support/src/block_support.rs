@@ -116,17 +116,6 @@ impl fmt::Display for SupportIssue {
 }
 
 impl BlockSupport {
-    #[must_use]
-    pub fn inert(definitions: &BlockDefinitions) -> Self {
-        Self {
-            subjects: StateTable::default(),
-            programs: Vec::new(),
-            sets: Box::default(),
-            air: definitions.default_state_of(Block::Air.id()),
-            void_air: definitions.default_state_of(Block::VoidAir.id()),
-        }
-    }
-
     pub fn bake(
         definitions: &BlockDefinitions,
         registries: &Registries,

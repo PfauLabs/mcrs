@@ -1,9 +1,10 @@
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::{LiquidSettings, OceanTemperature};
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
@@ -17,7 +18,7 @@ use mcrs_minecraft_worldgen_structure::piece::OceanRuinPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
 use mcrs_minecraft_worldgen_template_place::{
     ChainKind, CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, compile_chain, drowned,
-    place_positional, state,
+    own_random, place_positional, state,
 };
 use mcrs_voxel::BlockPos;
 
@@ -117,6 +118,7 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
     };
     let posed = PosedTemplate {
         template,
+        jigsaws: &manifest.jigsaws,
         position,
         rotation: piece.rotation,
         mirror: Mirror::None,
@@ -155,7 +157,7 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
                     mcrs_minecraft_loot::loot_table_keys::CHESTS_UNDERWATER_RUIN_SMALL
                 };
                 let seed = site.rng.next_java_long();
-                site.add_block_entity(GeneratedBlockEntity::chest(pos, loot.to_string(), seed));
+                site.add_block_entity(TypedBlockEntity::chest(pos, loot.to_string(), seed));
             }
             "drowned" => {
                 let biome = site.biome(pos);
@@ -165,7 +167,8 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
                     moon_brightness: 1.0,
                 };
                 let frequent = config.frequent_drowned.contains(usize::from(biome));
-                spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, site.rng));
+                let mut own = WorldgenRandom::over(own_random(site.rng, "drowned", *pos));
+                spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, &mut own));
                 let world = site.states;
                 let fill = if pos.y > site.volume.extent().sea_level {
                     world.air

@@ -20,7 +20,7 @@ pub use command_tree_packets::CommandTreePackets;
 pub use default_game_mode::DefaultGameMode;
 pub use dim_inbox_drain::DimInboxDrain;
 pub use game_profile::{GameProfile, OnlineMode, player_display_name};
-pub use hidden_by::{Hidden, HiddenBody, HiddenBy, RowReasons, RowSight, Sees, Unlisted};
+pub use hidden_by::{Hidden, HiddenBy, HiddenEntity, RowReasons, RowSight, Sees, Unlisted};
 pub use inbound::{
     InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerLeft,
     OutboundPlayerReleased,
@@ -28,7 +28,8 @@ pub use inbound::{
 pub use ops::{DefaultOpLevel, EditOps, OPS_FILE, OpList, OpListEntry, OpListError, WorldHost};
 pub use persisted_registry::{
     CaptureCause, PersistScope, PersistedAppExt, PersistedError, PersistedForm,
-    PersistedRegistrationError, PersistedRegistry, PersistedSnapshot,
+    PersistedRegistrationError, PersistedRegistry, PersistedSnapshot, decode_persisted,
+    encode_persisted,
 };
 pub use player_entered_world::PlayerEnteredWorld;
 pub use server_edit::{

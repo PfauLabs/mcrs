@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_query::ColliderSource;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Probe;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::SourcedCollider;
@@ -121,7 +121,7 @@ fn step_up_takes_the_lowest_height_that_gains_distance() {
     world.set(BlockPos::new(1, 1, 0), blocks.carpet);
     world.set(BlockPos::new(2, 1, 0), blocks.snow[1]);
     let position = DVec3::new(0.5, 1.0, 0.5);
-    let bounds = Aabb::of_body(position, 0.6, 1.95);
+    let bounds = Aabb::of_entity(position, 0.6, 1.95);
     let probe = Probe {
         entity: TestFixture::query_entity(position),
         bounds,
@@ -129,7 +129,7 @@ fn step_up_takes_the_lowest_height_that_gains_distance() {
         step_height: 0.6,
         on_ground: true,
     };
-    let view = View::new(&world, &NoBodies, &tables);
+    let view = View::new(&world, &NoEntities, &tables);
     let resolved = resolve(view, &probe, &mut Scratch::new());
     assert_eq!(
         resolved.displacement,
@@ -217,7 +217,7 @@ fn feet_of_the_old_position_select_the_scaffolding_shape() {
         max_z: 1.5,
     }));
     let query = unit_box([0.2, 0.5, 0.2], [0.8, 1.5, 0.8]);
-    let view = View::new(&world, &NoBodies, &tables);
+    let view = View::new(&world, &NoEntities, &tables);
     let inside = TestFixture::query_entity(DVec3::new(0.5, 0.5, 0.5));
     let mut found = Vec::new();
     query_colliders(
@@ -284,7 +284,7 @@ fn border_stops_a_box_at_the_rounded_edge() {
         max_z: 4.5,
     }));
     let position = DVec3::new(4.0, 0.0, 0.0);
-    let bounds = Aabb::of_body(position, 0.6, 1.8);
+    let bounds = Aabb::of_entity(position, 0.6, 1.8);
     let probe = Probe {
         entity: TestFixture::query_entity(position),
         bounds,
@@ -292,7 +292,7 @@ fn border_stops_a_box_at_the_rounded_edge() {
         step_height: 0.0,
         on_ground: false,
     };
-    let view = View::new(&world, &NoBodies, &tables);
+    let view = View::new(&world, &NoEntities, &tables);
     let resolved = resolve(view, &probe, &mut Scratch::new());
     assert_eq!(resolved.displacement.x, 5.0 - bounds.max.x);
 }
@@ -303,7 +303,7 @@ fn colliders_of(
     query: Aabb,
     variant: QueryVariant,
 ) -> Vec<SourcedCollider> {
-    let view = View::new(world, &NoBodies, tables);
+    let view = View::new(world, &NoEntities, tables);
     let mut found = Vec::new();
     let entity = TestFixture::query_entity(query.min);
     query_colliders(view, &entity, query, None, variant, &mut found);

@@ -1,4 +1,3 @@
-use crate::data::saved_data;
 use bevy_app::App;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
@@ -24,13 +23,14 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_dimension::LevelRandom;
+use mcrs_minecraft_engine_loot::LootHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::LootContext;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
-    CommandLootHost, DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaCommands,
-    VanillaContext, VanillaNode, VanillaNodesExt, select, unloaded,
+    DeadPlayers, DimensionView, EntityView, SelectionBuffers, VanillaCommands, VanillaContext,
+    VanillaNode, VanillaNodesExt, select, unloaded,
 };
 
 const TARGETS: EntityArgument = EntityArgument::ENTITIES;
@@ -247,6 +247,7 @@ struct ExecuteView<'w, 's> {
     context: VanillaContext<'w, 's>,
     dimension: DimensionView<'w, 's>,
     random: Option<ResMut<'w, LevelRandom>>,
+    loot: LootHost<'w, 's>,
     found: Local<'s, SelectionBuffers>,
 }
 
@@ -261,7 +262,7 @@ impl ExecuteView<'_, '_> {
         let state = &invocation.source;
         let source = context.source(state)?;
         let at = |pos: Coordinates| {
-            block_floor(pos.position(source.position, source.anchor_position(), source.look()))
+            block_floor(pos.position(source.position, source.anchor_position(), source.look))
         };
         match test {
             Test::Entity(entities) => self.found.with(|out| {
@@ -288,10 +289,9 @@ impl ExecuteView<'_, '_> {
                     .mob
                     .map(|mob| mob.entity)
                     .or_else(|| context.targets().players.get(state.player?)?.entity);
-                let host = CommandLootHost::new(&self.dimension, context.lookup());
                 let random = self.random.as_mut().ok_or_else(CommandFailure::failed)?;
                 checker
-                    .test_predicate(value, &loot, &host, &mut random.0)
+                    .test_predicate(value, &loot, &self.loot.view(None), &mut random.0)
                     .map(Outcome::Boolean)
                     .map_err(|_| CommandFailure::failed())
             }
@@ -325,7 +325,7 @@ impl ExecuteView<'_, '_> {
                     && predicate.test(entry, state)
                     && predicate.test_data(|| {
                         let entry = self.dimension.block_entity(pos)?;
-                        saved_data(entry).ok()
+                        Some(entry.saved_with_components())
                     });
                 Ok(Outcome::Boolean(passes))
             }
@@ -352,7 +352,10 @@ fn fork_source(
                     position: target.position(),
                     ..*state
                 },
-                Each::RotatedAs => state.with_look(target.look()),
+                Each::RotatedAs => SourceState {
+                    look: target.look(),
+                    ..*state
+                },
                 Each::Facing(anchor) => facing_target(anchor, state, from, target),
             });
         }
@@ -368,7 +371,7 @@ fn change_source(
     let source = context.source(&call.invocation.source)?;
     let state = call.invocation.source.clone();
     let from = source.anchor_position();
-    let at = |pos: Coordinates| pos.position(source.position, from, source.look());
+    let at = |pos: Coordinates| pos.position(source.position, from, source.look);
     Ok(Modified::One(match call.input {
         Change::Positioned(pos) => SourceState {
             position: at(pos),
@@ -376,8 +379,14 @@ fn change_source(
             ..state
         },
         Change::PositionedOver(heightmap) => positioned_over(&dimension, heightmap, state)?,
-        Change::Rotated(rotation) => state.with_look(rotation.resolve(source.look())),
-        Change::Facing(pos) => state.with_look(rotation_toward(from, at(pos))),
+        Change::Rotated(rotation) => SourceState {
+            look: rotation.resolve(source.look),
+            ..state
+        },
+        Change::Facing(pos) => SourceState {
+            look: rotation_toward(from, at(pos)),
+            ..state
+        },
         Change::Align(axes) => SourceState {
             position: align(axes, state.position),
             ..state
@@ -489,9 +498,9 @@ fn at_target(targets: &CommandTargets, state: &SourceState, target: EntityView<'
     SourceState {
         dimension: target.dimension_label(targets, state.dimension),
         position: target.position(),
+        look: target.look(),
         ..*state
     }
-    .with_look(target.look())
 }
 
 fn facing_target(
@@ -501,5 +510,8 @@ fn facing_target(
     target: EntityView<'_>,
 ) -> SourceState {
     let to = mcrs_minecraft_command::anchored(anchor, target.position(), target.eye_height());
-    state.with_look(rotation_toward(from, to))
+    SourceState {
+        look: rotation_toward(from, to),
+        ..*state
+    }
 }

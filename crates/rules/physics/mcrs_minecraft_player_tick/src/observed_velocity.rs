@@ -1,13 +1,13 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::EFFECT_OFFSET;
 use mcrs_minecraft_collision_world::state_at;
-use mcrs_minecraft_entity_tick::body_offset_block;
+use mcrs_minecraft_entity_tick::entity_offset_block;
 use mcrs_minecraft_entity_tick::speed_factor;
 use mcrs_minecraft_entity_tick::travel;
 use mcrs_minecraft_entity_tick::travel::modifier;
@@ -40,7 +40,7 @@ impl VelocityCandidates {
 }
 
 #[must_use]
-pub fn observed_velocity<W: CollisionWorld, B: BodyView>(
+pub fn observed_velocity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     start: &PlayerState,
     observation: &Observation,
@@ -96,7 +96,7 @@ pub fn observed_velocity<W: CollisionWorld, B: BodyView>(
         };
         y * vertical_drag
     };
-    let effect = body_offset_block(view.world, table, &end, EFFECT_OFFSET);
+    let effect = entity_offset_block(view.world, table, &end, EFFECT_OFFSET);
     let slime = flags.on_ground
         && table
             .state(state_at(view.world, effect))

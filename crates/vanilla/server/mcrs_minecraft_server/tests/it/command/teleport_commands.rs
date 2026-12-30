@@ -1,15 +1,27 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{Query, ResMut};
 use bevy_math::DVec3;
 use mcrs_command::Limits;
-use mcrs_minecraft_core::{LookAnchor, RelativeFlags};
+use mcrs_minecraft_core::{Look, LookAnchor, RelativeFlags};
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_player_state::EntityTeleported;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_motion_state::{FallDistance, OnGround, Transform, Velocity};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundAcceptTeleportation, ServerboundChatCommand,
+};
+use serde_json::{Value, json};
 
 use mcrs_minecraft_protocol_clientbound::clientbound::LookAtEntity;
 
 use crate::host_app::{self, PlayServer};
+use crate::mob::mob_loot::{self, Observing};
+use crate::mob::summon_keys::rows_of;
 use crate::support::{chats, player_display_name};
 
 use crate::command::commands::{
@@ -66,7 +78,6 @@ fn teleport_ids(packets: &[PacketPayload]) -> Vec<i32> {
 }
 
 fn accept_teleports(server: &mut PlayServer, dim: Entity, anchor: Entity, ids: &[i32]) {
-    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAcceptTeleportation;
     let at = transform_in(server, dim, anchor).translation;
     for &id in ids {
         server.queue(
@@ -367,4 +378,141 @@ fn an_entity_gives_dimension_position_and_rotation(server: &mut PlayServer) {
         (rotation.yaw() - yaw).abs() < 1e-3 && rotation.pitch().abs() < 1e-3,
         "{rotation:?}"
     );
+}
+
+fn command_of(row: &Value, index: usize) -> &str {
+    row["commands"][index].as_str().expect("a command")
+}
+
+fn angles(value: &Value) -> Look {
+    let [yaw, pitch] = serde_json::from_value(value.clone()).expect("two angles");
+    Look { yaw, pitch }
+}
+
+#[derive(Resource, Default)]
+struct Teleported(Vec<Value>);
+
+fn record_teleport(
+    teleported: On<EntityTeleported>,
+    moved: Query<(&Transform, &Velocity, &FallDistance, &OnGround)>,
+    mut states: ResMut<Teleported>,
+) {
+    let Ok((transform, velocity, fallen, on_ground)) = moved.get(teleported.entity) else {
+        return;
+    };
+    let look = Look::from(transform.rotation);
+    states.0.push(json!({
+        "Rotation": [look.yaw, look.pitch],
+        "Motion": velocity.0.to_array(),
+        "fall_distance": fallen.0,
+        "OnGround": i8::from(on_ground.0),
+        "Pos": transform.translation.to_array(),
+    }));
+}
+
+#[test]
+fn a_teleport_gives_the_recorded_state_of_each_pig() {
+    const LAUNCHED: &str = "Motion:[1d,-2d,3d],fall_distance:7.5d,";
+    let (mut server, operator) = mob_loot::start(Observing::Nothing);
+    command(&mut server, operator, "tp @s 8 64 8 0 0");
+    server.world().init_resource::<Teleported>();
+    server.world().add_observer(record_teleport);
+    let rows = rows_of("command");
+    let runnable = rows.iter().filter(|row| {
+        command_of(row, 0).starts_with("summon pig ") && command_of(row, 1).starts_with("tp ")
+    });
+    let mut count = 0;
+    for (row, number) in runnable.zip(100..) {
+        let summon = command_of(row, 0);
+        let teleport = command_of(row, 1);
+        let launched = summon.contains(LAUNCHED);
+        let key = Uuid::from_u128(number);
+        let summon =
+            summon
+                .replace(LAUNCHED, "")
+                .replacen('{', &format!("{{UUID:[I;0,0,0,{number}],"), 1);
+        command(&mut server, operator, &summon);
+        server.ticks(operator, 2);
+        let world = server.world();
+        let pig = world
+            .query::<(Entity, &EntityUuid)>()
+            .iter(world)
+            .find_map(|(entity, uuid)| (uuid.0 == key).then_some(entity))
+            .expect("the pig is summoned");
+        if launched {
+            world
+                .entity_mut(pig)
+                .insert((Velocity(DVec3::new(1.0, -2.0, 3.0)), FallDistance(7.5)));
+        }
+        command(
+            &mut server,
+            operator,
+            &teleport.replace("@e[tag=t]", &key.to_string()),
+        );
+
+        let states = std::mem::take(&mut server.world().resource_mut::<Teleported>().0);
+        let [states] = states.as_slice() else {
+            panic!("{teleport}: {states:?}");
+        };
+        for (name, expected) in row["values"].as_object().expect("the values") {
+            assert_eq!(states[name], *expected, "CMD-TP-005: {name}: {teleport}");
+        }
+        count += 1;
+    }
+    assert_eq!(count, 13);
+}
+
+#[test]
+fn a_teleport_sends_the_recorded_rotation_to_a_player_and_stores_the_accepted_one() {
+    let (mut server, operator) = mob_loot::start(Observing::Nothing);
+    command(&mut server, operator, "tp @s 8 64 8 0 0");
+    let (probe, _) = server.join(Uuid::from_u128(19), "Probe");
+    let rows = rows_of("player_command");
+    let runnable = rows
+        .iter()
+        .filter(|row| command_of(row, 0).starts_with("tp "));
+    let mut count = 0;
+    for row in runnable {
+        let line = command_of(row, 0);
+        server.queue(
+            operator,
+            &ServerboundChatCommand {
+                command: Bounded(line),
+            },
+        );
+        let packets = server.ticks(probe, 2);
+        let sent = packets
+            .iter()
+            .find_map(|packet| match packet {
+                PacketPayload::PlayerPosition(position) => Some(position),
+                _ => None,
+            })
+            .expect("the player is moved");
+        let expected = &row["player_position"];
+        assert_eq!(
+            json!({
+                "yaw": sent.look.yaw,
+                "pitch": sent.look.pitch,
+                "relative_flags": sent.flags.bits(),
+            }),
+            *expected,
+            "CMD-TP-005: {line}"
+        );
+        server.send(
+            probe,
+            &ServerboundAcceptTeleportation {
+                teleport_id: sent.teleport_id,
+                position: DVec3::new(8.5, -60.0, 8.5).into(),
+                look: angles(&row["client"]),
+            },
+        );
+        let held = transform(&mut server, probe).rotation;
+        assert_eq!(
+            Look::from(held),
+            angles(&row["server_after_accept"]),
+            "CMD-TP-005: {line}"
+        );
+        count += 1;
+    }
+    assert_eq!(count, 8);
 }

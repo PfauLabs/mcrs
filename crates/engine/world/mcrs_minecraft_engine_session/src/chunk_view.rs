@@ -1,65 +1,57 @@
 use bevy_ecs::prelude::Component;
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_minecraft_core::MaxViewDistance;
+use mcrs_voxel::ColumnPos;
 
-#[derive(Component, Debug, Clone, Copy)]
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlayerViewDistance {
-    pub distance: u8,
-    pub vert_distance: u8,
+    distance: u8,
 }
 
-impl Default for PlayerViewDistance {
-    fn default() -> Self {
+impl PlayerViewDistance {
+    #[must_use]
+    pub fn new(requested: u8, limit: MaxViewDistance) -> Self {
         Self {
-            distance: 12,
-            vert_distance: 8,
+            distance: requested
+                .min(limit.columns())
+                .max(MaxViewDistance::MIN.columns()),
         }
+    }
+
+    #[must_use]
+    pub const fn distance(self) -> u8 {
+        self.distance
     }
 }
 
 pub const VIEW_MARGIN: u8 = 1;
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[component(storage = "SparseSet")]
 pub struct SentChunkView(pub Option<ChunkTrackingView>);
 
 #[derive(Debug, PartialEq, Eq, Hash, Copy, Clone)]
 pub struct ChunkTrackingView {
-    pub center: SectionPos,
+    pub center: ColumnPos,
     pub distance: u8,
-    pub vert_distance: u8,
-    pub min_section_y: i32,
-    pub max_section_y: i32,
+    pub section_rows: u32,
 }
 
 impl Default for ChunkTrackingView {
     fn default() -> Self {
         Self {
-            center: SectionPos::new(0, 0, 0),
+            center: ColumnPos::new(0, 0),
             distance: 12,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: u32::MAX,
         }
     }
 }
 
 impl ChunkTrackingView {
-    pub fn new(center: SectionPos, distance: u8, vert_distance: u8) -> Self {
-        Self::with_y_bounds(center, distance, vert_distance, i32::MIN, i32::MAX)
-    }
-
-    pub fn with_y_bounds(
-        center: SectionPos,
-        distance: u8,
-        vert_distance: u8,
-        min_section_y: i32,
-        max_section_y: i32,
-    ) -> Self {
+    pub fn new(center: ColumnPos, distance: u8, section_rows: u32) -> Self {
         Self {
             center,
             distance,
-            vert_distance,
-            min_section_y,
-            max_section_y,
+            section_rows,
         }
     }
 
@@ -81,17 +73,6 @@ impl ChunkTrackingView {
         let reach = i64::from(self.distance) + i64::from(slack);
         i64::from(column.x.abs_diff(self.center.x)) <= reach
             && i64::from(column.z.abs_diff(self.center.z)) <= reach
-    }
-
-    pub fn contains(&self, pos: &SectionPos) -> bool {
-        let dy = pos.y.saturating_sub(self.center.y).unsigned_abs();
-        let dx = pos.x.saturating_sub(self.center.x).unsigned_abs();
-        let dz = pos.z.saturating_sub(self.center.z).unsigned_abs();
-        pos.y >= self.min_section_y
-            && pos.y <= self.max_section_y
-            && dy <= u32::from(self.vert_distance)
-            && dx <= u32::from(self.distance)
-            && dz <= u32::from(self.distance)
     }
 
     pub fn each_column(&self, mut f: impl FnMut(ColumnPos)) {
@@ -137,20 +118,8 @@ mod contains_column_tests {
     use super::*;
 
     #[test]
-    fn a_vertical_step_keeps_every_column_the_view_already_held() {
-        let view = ChunkTrackingView::new(SectionPos::new(0, 4, 0), 12, 8);
-        let stepped = ChunkTrackingView::new(SectionPos::new(0, 5, 0), 12, 8);
-
-        let evicted = SectionPos::new(3, -4, 7);
-        assert!(view.contains(&evicted));
-        assert!(!stepped.contains(&evicted));
-
-        assert!(stepped.reaches(ColumnPos::new(evicted.x, evicted.z), 0));
-    }
-
-    #[test]
     fn a_column_outside_the_horizontal_reach_is_gone() {
-        let view = ChunkTrackingView::new(SectionPos::new(0, 4, 0), 12, 8);
+        let view = ChunkTrackingView::new(ColumnPos::new(0, 0), 12, 1);
         assert!(view.reaches(ColumnPos::new(12, -12), 0));
         assert!(!view.reaches(ColumnPos::new(13, 0), 0));
         assert!(!view.reaches(ColumnPos::new(0, -13), 0));

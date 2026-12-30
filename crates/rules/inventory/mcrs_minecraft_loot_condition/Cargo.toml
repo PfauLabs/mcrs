@@ -12,9 +12,9 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_loot_condition_file.workspace = true
 glam.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
-mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_enchantment_key.workspace = true
 mcrs_minecraft_environment_attribute.workspace = true
@@ -35,4 +35,3 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_voxel.workspace = true
-serde.workspace = true

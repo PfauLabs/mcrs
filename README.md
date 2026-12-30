@@ -45,20 +45,23 @@ this repository. mcrs starts with the engine.
 
 - **The ECS is the engine.** World state is components and resources; behaviour
   is systems, each one transformation over every entity that has the data it
-  names. Bevy's scheduler runs systems in parallel when their data access does
-  not overlap, and a system can split its entities across threads. Nobody
-  writes a lock for that. The goal is mcrs code with no `Arc`, no `Mutex` and no
-  trait object on the hot path; this is WIP, see
+  names. Dimensions tick at the same time, and a system with much work splits
+  its entities across threads. Inside one dimension, systems run one after the
+  other; with `MCRS_DIMENSION_EXECUTOR=multi`, Bevy's scheduler runs systems
+  with separate data at the same time. Nobody writes a lock for that.
+  The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the
+  hot path; this is WIP, see
   [#566](https://github.com/PfauLabs/mcrs/issues/566).
 - **Parallel by what the work touches.** Java server forks move one job at a
   time off the main thread and sell it as a feature: async pathfinding, async
   entity tracking, parallel world ticking, sometimes as a paid jar. Folia goes
   further and cuts the world into regions, but a crowded spot still ends up on
-  one thread. mcrs looks at what each piece of work reads and writes. A mob
-  farm and the redstone that drives it sit in the same chunks, yet mob AI and
-  redstone run in parallel, and so do two farms at opposite ends of a base.
-  Work that really interacts stays together and runs in order, and the result
-  is the same on any number of threads.
+  one thread. mcrs looks at what each piece of work reads and writes. The
+  design target: a mob farm and the redstone that drives it sit in the same
+  chunks, yet mob AI and redstone can run at the same time, and so can two
+  farms at opposite ends of a base. Redstone does not exist yet.
+  Work that really interacts stays together and runs in order, and the goal
+  is the same result on any number of threads.
 - **Work is proportional to change.** A resting entity and an untouched section
   cost nothing.
 - **Specified before it is built.** Each domain is written from a
@@ -153,7 +156,7 @@ cargo run --release -p mcrs_minecraft_client --example block_viewer --features p
 
 ```bash
 cargo nextest run -p <crate>        # one crate
-cargo run -p xtask -- test          # changed crates and their dependents, before a push
+cargo clippy -p <crate> --all-targets -- -D warnings
 cargo nextest run --profile full    # plus the exhaustive sweeps
 ```
 

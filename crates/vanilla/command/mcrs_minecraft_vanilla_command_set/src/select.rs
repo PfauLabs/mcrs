@@ -1,4 +1,4 @@
-use crate::{BodyView, EntityView, VanillaContext};
+use crate::{EntitySnapshot, EntityView, VanillaContext};
 use mcrs_minecraft_command::ErrorText;
 use mcrs_minecraft_command_argument_vanilla::{Selector, SelectorKind, Target};
 use mcrs_minecraft_command_context::{CommandFailure, PlayerEntry};
@@ -57,14 +57,14 @@ impl<'c> Selection<'c> {
     pub fn players(&self) -> impl Iterator<Item = &'c PlayerEntry> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(player) => Some(*player),
-            EntityView::Body { .. } => None,
+            EntityView::NonPlayer { .. } => None,
         })
     }
 
-    pub fn bodies(&self) -> impl Iterator<Item = BodyView<'c>> + '_ {
+    pub fn snapshots(&self) -> impl Iterator<Item = EntitySnapshot<'c>> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(_) => None,
-            EntityView::Body { view, .. } => Some(*view),
+            EntityView::NonPlayer { view, .. } => Some(*view),
         })
     }
 }
@@ -101,8 +101,8 @@ pub fn select<'c>(
         (Some(session), _) => targets.players.get(session).map(EntityView::Player),
         (None, Some(mob)) => context
             .lookup()
-            .body(mob)
-            .map(|view| EntityView::Body { view, dimension }),
+            .snapshot(mob)
+            .map(|view| EntityView::NonPlayer { view, dimension }),
         (None, None) => None,
     }
     .filter(|me| dead.admits(me));
@@ -115,8 +115,8 @@ pub fn select<'c>(
             candidates.extend(
                 context
                     .lookup()
-                    .body_by_uuid(uuid.as_u128())
-                    .map(|view| EntityView::Body { view, dimension }),
+                    .snapshot_by_uuid(uuid.as_u128())
+                    .map(|view| EntityView::NonPlayer { view, dimension }),
             );
         }
         Target::Name(_) => {
@@ -128,8 +128,8 @@ pub fn select<'c>(
                 candidates.extend(
                     context
                         .lookup()
-                        .bodies()
-                        .map(|view| EntityView::Body { view, dimension }),
+                        .snapshots()
+                        .map(|view| EntityView::NonPlayer { view, dimension }),
                 );
             }
         }
@@ -210,13 +210,13 @@ pub fn targets_or_self<'c>(
         let session = state.player;
         let player = session.and_then(|session| context.targets().players.get(session));
         out.found.extend(player.map(EntityView::Player));
-        if let Some(view) = state.mob.and_then(|mob| context.lookup().body(mob)) {
+        if let Some(view) = state.mob.and_then(|mob| context.lookup().snapshot(mob)) {
             let dimension = context
                 .targets()
                 .dimensions
                 .index_of(state.dimension)
                 .unwrap_or_default();
-            out.found.push(EntityView::Body { view, dimension });
+            out.found.push(EntityView::NonPlayer { view, dimension });
             return Ok(());
         }
         needs.require(session, player)?;
@@ -236,8 +236,8 @@ pub fn targets_or_self<'c>(
 mod tests {
     use super::*;
     use bevy_math::DVec3;
-    use mcrs_minecraft_engine_entity::{Rotation, Transform};
     use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_motion_state::{Rotation, Transform};
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::uuid::Uuid;
 

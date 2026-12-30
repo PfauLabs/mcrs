@@ -6,10 +6,14 @@ use crate::sprite::{GuiSprite, Scaling};
 use crate::stitch_request::{StitchRequest, StitchRequests};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
-use bevy::math::{IRect, IVec2, UVec2};
+use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
 use mcrs_minecraft_font::{CELL, COLUMNS, Font, MISSING_GLYPH_SIZE, ROWS, missing_glyph_pixels};
-use mcrs_minecraft_resource_pack::{ImageSheet, PackFiles, RgbaImage};
+use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation, rl};
+use mcrs_minecraft_resource_pack::{ImageSheet, RgbaImage};
+use mcrs_minecraft_resource_set::atlas_notice::AtlasNotice;
+use mcrs_minecraft_resource_set::atlas_sources::{AtlasSources, AtlasSprite, SpriteMetadata};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use std::collections::HashMap;
 use wgpu_types::{Extent3d, TextureDimension, TextureFormat};
 
@@ -19,6 +23,7 @@ pub struct GuiImageHandles {
     glint: Handle<Image>,
 }
 
+const GUI_ATLAS: ResourceLocation<'static> = rl!("minecraft:gui");
 const GLINT: &str = "misc/enchanted_glint_item";
 pub const BLANK: &str = "blank";
 pub(crate) const MISSING: &str = "missing";
@@ -38,7 +43,7 @@ enum Packed {
 }
 
 pub fn load_gui_atlas(
-    pack: &PackFiles,
+    pack: &ResourceSet,
     font: &Font,
     requests: &StitchRequests,
     limit: u32,
@@ -105,30 +110,22 @@ fn glint_image(glint: Option<RgbaImage>) -> Image {
 }
 
 pub fn build_gui_atlas(
-    pack: &PackFiles,
+    pack: &ResourceSet,
     font: &Font,
     requests: &StitchRequests,
     limit: u32,
 ) -> GuiAtlasParts {
-    let mut loading = Loading {
-        pack,
-        limit,
-        images: essentials(),
-        lacking: Vec::new(),
-    };
+    let mut loading = Loading::new(pack, limit);
     for id in GuiTextureId::ALL {
-        let image = loading.read(id.name(), &format!("minecraft/{}", id.name()));
-        loading.keep(id.name(), image);
+        loading.texture(id.name(), &format!("minecraft/{}", id.name()));
     }
     let sprite_scalings = GuiSpriteId::ALL.map(|id| (id, loading.sprite(id.name())));
     let glint = loading.read(GLINT, &format!("minecraft/textures/{GLINT}.png"));
     for request in requests.iter() {
-        match request {
-            StitchRequest::Sprite { region } => {
-                loading.sprite(region);
-            }
-            StitchRequest::Background { region, extent } => loading.background(region, extent),
-        }
+        loading.request(request);
+    }
+    for notice in &loading.notices {
+        warn!("{notice}");
     }
     let Loading {
         mut images,
@@ -249,15 +246,41 @@ fn essentials() -> Vec<(Packed, RgbaImage)> {
 }
 
 struct Loading<'a> {
-    pack: &'a PackFiles,
+    pack: &'a ResourceSet,
+    atlas: AtlasSources,
+    notices: Vec<AtlasNotice>,
     limit: u32,
     images: Vec<(Packed, RgbaImage)>,
     lacking: Vec<&'static str>,
 }
 
-impl Loading<'_> {
+impl<'a> Loading<'a> {
+    fn new(pack: &'a ResourceSet, limit: u32) -> Self {
+        let mut notices = Vec::new();
+        let atlas = AtlasSources::load(pack, GUI_ATLAS, &mut notices);
+        Self {
+            pack,
+            atlas,
+            notices,
+            limit,
+            images: essentials(),
+            lacking: Vec::new(),
+        }
+    }
+
+    fn request(&mut self, request: StitchRequest) {
+        match request {
+            StitchRequest::Sprite { region } => {
+                self.sprite(region);
+            }
+            StitchRequest::Background { region } => {
+                self.texture(region, &format!("minecraft/{region}"));
+            }
+        }
+    }
+
     fn read(&self, name: &str, path: &str) -> Option<RgbaImage> {
-        let image = self.pack.image_within(path, self.limit);
+        let image = self.pack.files().image_within(path, self.limit);
         image
             .inspect_err(|error| error!("GUI image minecraft:{name}: {error}"))
             .ok()
@@ -270,34 +293,37 @@ impl Loading<'_> {
         }
     }
 
+    fn texture(&mut self, name: &'static str, path: &str) {
+        let image = self.read(name, path);
+        self.keep(name, image);
+    }
+
     fn sprite(&mut self, name: &'static str) -> Option<Scaling> {
-        let path = StitchRequest::Sprite { region: name }.texture_path();
-        let metadata = self.pack.metadata(&path);
-        let scaling = Scaling::read(metadata.map(|file| file.bytes.as_slice()))
-            .inspect_err(|error| {
-                let pack = metadata.map_or("", |file| self.pack.pack_id(file));
-                error!(
-                    "GUI image minecraft:{name}: the metadata of {path} in the pack {pack}: {error}"
-                );
-            })
-            .ok();
-        let image = scaling.and_then(|_| self.read(name, &path));
-        let scaling = scaling.filter(|_| image.is_some());
+        let (image, scaling) = self.read_sprite(name).unzip();
         self.keep(name, image);
         scaling
     }
 
-    fn background(&mut self, name: &'static str, extent: UVec2) {
-        let path = StitchRequest::Background {
-            region: name,
-            extent,
-        }
-        .texture_path();
-        let image = self.read(name, &path).map_or_else(
-            || RgbaImage::missing().resized(extent.x, extent.y),
-            |image| image.canvas(extent.x, extent.y),
-        );
-        self.keep(name, Some(image));
+    fn read_sprite(&mut self, name: &str) -> Option<(RgbaImage, Scaling)> {
+        let location = ResourceLocation::new(DEFAULT_NAMESPACE, name)
+            .inspect_err(|error| error!("GUI image minecraft:{name}: {error}"))
+            .ok()?;
+        let AtlasSprite { image, metadata } = self
+            .atlas
+            .sprite(self.pack, location, self.limit, &mut self.notices)
+            .inspect_err(|error| error!("GUI image minecraft:{name}: {error}"))
+            .ok()?;
+        let Some(SpriteMetadata { path, pack, bytes }) = metadata else {
+            return Some((image, Scaling::Stretch));
+        };
+        let scaling = Scaling::read(bytes)
+            .inspect_err(|error| {
+                error!(
+                    "GUI image minecraft:{name}: the metadata of {path} in the pack {pack}: {error}"
+                );
+            })
+            .ok()?;
+        Some((image, scaling))
     }
 }
 
@@ -306,12 +332,11 @@ mod tests {
     use super::*;
     use crate::inflate_zip;
     use mcrs_minecraft_font::FontOptions;
-    use mcrs_minecraft_resource::ResourceLocation;
-    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use mcrs_minecraft_resource_set::vanilla_source::resource_files;
     use std::sync::LazyLock;
 
-    const GUI_FOLDERS: [&str; 4] = [
+    const GUI_FOLDERS: [&str; 5] = [
+        "minecraft/atlases/",
         "minecraft/font/",
         "minecraft/textures/font/",
         "minecraft/textures/gui/",
@@ -357,9 +382,9 @@ mod tests {
             requests
         };
         let GuiAtlasParts { layout: core, .. } =
-            build_gui_atlas(pack.files(), font, &requests(&["hud/heart/full"]), limit);
+            build_gui_atlas(&pack, font, &requests(&["hud/heart/full"]), limit);
         let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
-            pack.files(),
+            &pack,
             font,
             &requests(&["oversized", "hud/heart/full"]),
             limit,
@@ -375,7 +400,7 @@ mod tests {
     fn every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite() {
         let font = &*FONT;
         let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
-            ResourceSet::corpus().unwrap().files(),
+            ResourceSet::corpus().unwrap(),
             font,
             &StitchRequests::default(),
             2048,
@@ -393,12 +418,8 @@ mod tests {
                 .cloned(),
         )
         .unwrap();
-        let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
-            without_button.files(),
-            font,
-            &StitchRequests::default(),
-            2048,
-        );
+        let GuiAtlasParts { layout: atlas, .. } =
+            build_gui_atlas(&without_button, font, &StitchRequests::default(), 2048);
         assert_eq!(atlas.sprite(GuiSpriteId::Button), atlas.missing);
         assert_ne!(atlas.sprite(GuiSpriteId::ButtonHighlighted), atlas.missing);
     }
@@ -410,29 +431,16 @@ mod tests {
         let mut requests = StitchRequests::default();
         requests.extend(StitchRequest::background(
             ResourceLocation::new("minecraft", "textures/gui/container/inventory.png").unwrap(),
-            UVec2::new(176, 166),
         ));
         requests.extend(["hud/hotbar", "hud/crosshair"]);
-        let pixels = |parts: &GuiAtlasParts, region: &str| {
-            let rect = parts.layout.region(region);
-            let stride = parts.layout.width as usize;
-            let data = parts.atlas.data.as_ref().unwrap().as_chunks::<4>().0;
-            let rows = rect.min.y as usize..rect.max.y as usize;
-            RgbaImage {
-                rgba: rows
-                    .flat_map(|y| {
-                        let columns = rect.min.x as usize..rect.max.x as usize;
-                        data[y * stride..][columns].as_flattened().to_vec()
-                    })
-                    .collect(),
-                width: rect.width() as u32,
-                height: rect.height() as u32,
-            }
-        };
-        let regions = ["hud/hotbar", "container/inventory", "hud/crosshair"];
+        let regions = [
+            "hud/hotbar",
+            "textures/gui/container/inventory.png",
+            "hud/crosshair",
+        ];
         let shown = |parts: &GuiAtlasParts| {
             (
-                regions.map(|region| pixels(parts, region)),
+                regions.map(|region| region_pixels(parts, region)),
                 parts.glint.data.clone(),
                 parts.glint.sampler.clone(),
             )
@@ -441,7 +449,7 @@ mod tests {
             let kept = GUI_FILES.iter().filter(|(kept, _)| kept != path).cloned();
             let file = file.map(|bytes| (path.to_owned(), bytes.to_vec()));
             let pack = ResourceSet::from_files(kept.chain(file)).unwrap();
-            build_gui_atlas(pack.files(), &FONT, &requests, 2048)
+            build_gui_atlas(&pack, &FONT, &requests, 2048)
         };
         let whole = shown(&build("", None));
         let missing = RgbaImage::missing();
@@ -459,7 +467,7 @@ mod tests {
         ] {
             let mut expected = whole.clone();
             match path {
-                INVENTORY => expected.0[1] = missing.resized(176, 166),
+                INVENTORY => expected.0[1] = missing.clone(),
                 GLINT_PATH => {
                     expected.1 = Some(missing.rgba.clone());
                     if let ImageSampler::Descriptor(sampler) = &mut expected.2 {
@@ -478,5 +486,175 @@ mod tests {
         a_requested_sprite_wider_than_the_limit_is_missing_and_the_core_atlas_is_kept();
         every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite();
         a_defective_gui_image_changes_only_its_own_element();
+    }
+
+    fn region_pixels(parts: &GuiAtlasParts, region: &str) -> RgbaImage {
+        let rect = parts.layout.region(region);
+        let stride = parts.layout.width as usize;
+        let data = parts.atlas.data.as_ref().unwrap().as_chunks::<4>().0;
+        let rows = rect.min.y as usize..rect.max.y as usize;
+        RgbaImage {
+            rgba: rows
+                .flat_map(|y| {
+                    let columns = rect.min.x as usize..rect.max.x as usize;
+                    data[y * stride..][columns].as_flattened().to_vec()
+                })
+                .collect(),
+            width: rect.width() as u32,
+            height: rect.height() as u32,
+        }
+    }
+
+    fn shipped_gui_bytes(target: &str) -> Vec<u8> {
+        GUI_FILES
+            .iter()
+            .find(|(path, _)| path == target)
+            .map(|(_, bytes)| bytes.clone())
+            .unwrap()
+    }
+
+    fn gui_overlay_pack() -> (
+        mcrs_minecraft_resource_pack::PackContents,
+        mcrs_minecraft_resource_pack::PackContents,
+        [RgbaImage; 4],
+    ) {
+        use mcrs_minecraft_resource_pack::PackContents;
+
+        let heart = shipped_gui_bytes("minecraft/textures/gui/sprites/hud/heart/full.png");
+        let food = shipped_gui_bytes("minecraft/textures/gui/sprites/hud/food_full.png");
+        let panorama = shipped_gui_bytes("minecraft/textures/gui/title/background/panorama_0.png");
+        let vanilla_inv = shipped_gui_bytes("minecraft/textures/gui/container/inventory.png");
+        let images = [
+            RgbaImage::decode_png(&heart).unwrap(),
+            RgbaImage::decode_png(&food).unwrap(),
+            RgbaImage::decode_png(&panorama).unwrap(),
+            RgbaImage::decode_png(&vanilla_inv).unwrap(),
+        ];
+        let broken = PackContents {
+            id: "broken".to_owned(),
+            files: vec![(
+                "assets/minecraft/atlases/gui.json".to_owned(),
+                br#"{"sources":[{"type":"no"}]}"#.to_vec(),
+            )],
+        };
+        let overlay = PackContents {
+            id: "overlay".to_owned(),
+            files: vec![
+                (
+                    "assets/minecraft/atlases/gui.json".to_owned(),
+                    br#"{"sources":[{"type":"single","resource":"gui/sprites/custom_cross","sprite":"hud/crosshair"},{"type":"single","resource":"gui/sprites/custom_cross","sprite":"icon/language"},{"type":"filter","pattern":{"path":"^hud/hotbar$"}},{"type":"unstitch","resource":"gui/sheet","divisor_x":9,"divisor_y":9,"regions":[{"sprite":"unstitched/tile","x":1,"y":2,"width":4,"height":3},{"sprite":"icon/accessibility","x":0,"y":0,"width":5,"height":5}]}]}"#.to_vec(),
+                ),
+                (
+                    "assets/minecraft/textures/gui/sprites/custom_cross.png".to_owned(),
+                    heart,
+                ),
+                (
+                    "assets/minecraft/textures/gui/sprites/custom_cross.png.mcmeta".to_owned(),
+                    br#"{"gui":{"scaling":{"type":"nine_slice","width":9,"height":9,"border":2}}}"#
+                        .to_vec(),
+                ),
+                ("assets/minecraft/textures/gui/sheet.png".to_owned(), food),
+                (
+                    "assets/minecraft/textures/gui/sheet.png.mcmeta".to_owned(),
+                    br#"{"gui":{"scaling":{"type":"tile","width":9,"height":9}}}"#.to_vec(),
+                ),
+                (
+                    "assets/minecraft/textures/gui/container/inventory.png".to_owned(),
+                    panorama,
+                ),
+                (
+                    "assets/minecraft/textures/gui/container/gamemode_switcher.png".to_owned(),
+                    vanilla_inv,
+                ),
+            ],
+        };
+        (broken, overlay, images)
+    }
+
+    #[test]
+    fn build_gui_atlas_honours_gui_json_and_packs_full_scaled_backgrounds() {
+        use crate::sprite::Border;
+        use mcrs_minecraft_resource_pack::{PackFiles, StackedFiles};
+
+        let (broken, overlay, [heart_img, food_img, panorama_img, vanilla_inv_img]) =
+            gui_overlay_pack();
+        assert_eq!((panorama_img.width, panorama_img.height), (1024, 1024));
+        assert_eq!((vanilla_inv_img.width, vanilla_inv_img.height), (256, 256));
+        let base: Vec<(String, Vec<u8>)> = GUI_FILES
+            .iter()
+            .map(|(path, bytes)| (format!("assets/{path}"), bytes.clone()))
+            .collect();
+        let mut requests = StitchRequests::default();
+        requests.extend(StitchRequest::sprite(rl!("minecraft:unstitched/tile")));
+        requests.extend(StitchRequest::background(rl!(
+            "minecraft:textures/gui/container/inventory.png"
+        )));
+        requests.extend(StitchRequest::background(rl!(
+            "minecraft:textures/gui/container/gamemode_switcher.png"
+        )));
+        requests.extend(["hud/hotbar", "hud/hotbar_selection", "hud/crosshair"]);
+
+        let StackedFiles {
+            files: broken_files,
+            diagnostics,
+        } = PackFiles::from_packs(base.clone(), vec![broken.clone()]);
+        assert_eq!(diagnostics, []);
+        let broken_parts =
+            build_gui_atlas(&ResourceSet::from(broken_files), &FONT, &requests, 2048);
+        let missing = broken_parts.layout.region(MISSING);
+        assert_ne!(broken_parts.layout.find_region("hud/hotbar"), Some(missing));
+        assert_ne!(
+            broken_parts.layout.find_region("hud/crosshair"),
+            Some(missing)
+        );
+
+        let StackedFiles { files, diagnostics } =
+            PackFiles::from_packs(base, vec![broken, overlay]);
+        assert_eq!(diagnostics, []);
+        let parts = build_gui_atlas(&ResourceSet::from(files), &FONT, &requests, 2048);
+        let missing = parts.layout.region(MISSING);
+        assert_eq!(region_pixels(&parts, "hud/crosshair"), heart_img);
+        assert_eq!(region_pixels(&parts, "icon/language"), heart_img);
+        assert_eq!(
+            parts.layout.sprite(GuiSpriteId::IconLanguage).scaling(),
+            Scaling::NineSlice {
+                size: IVec2::new(9, 9),
+                border: Border::splat(2),
+                stretch_inner: false,
+            }
+        );
+        assert_eq!(
+            parts
+                .layout
+                .sprite(GuiSpriteId::IconAccessibility)
+                .scaling(),
+            Scaling::Stretch
+        );
+        assert_eq!(parts.layout.find_region("hud/hotbar"), Some(missing));
+        assert_ne!(
+            parts.layout.find_region("hud/hotbar_selection"),
+            Some(missing)
+        );
+        let food_rows = food_img.rgba.as_chunks::<4>().0;
+        let expected_tile = RgbaImage {
+            rgba: (2..5)
+                .flat_map(|y| {
+                    food_rows[y * food_img.width as usize + 1..][..4]
+                        .as_flattened()
+                        .to_vec()
+                })
+                .collect(),
+            width: 4,
+            height: 3,
+        };
+        assert_eq!(region_pixels(&parts, "unstitched/tile"), expected_tile);
+        assert_eq!(
+            region_pixels(&parts, "textures/gui/container/inventory.png"),
+            panorama_img
+        );
+        assert_eq!(
+            region_pixels(&parts, "textures/gui/container/gamemode_switcher.png"),
+            vanilla_inv_img
+        );
     }
 }

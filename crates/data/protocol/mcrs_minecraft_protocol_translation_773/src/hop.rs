@@ -3,22 +3,25 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v773::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_rules::EntityDataRules;
 use mcrs_minecraft_protocol_translation_rules::block_entity_data_counted;
 use mcrs_minecraft_protocol_translation_rules::{
-    HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click, creative_slot_packet,
-    explode, level_particles, map_particle,
+    ChunkRules, HookRow, Hooks, Hop, award_stats_round_trip, commands, container_click,
+    creative_slot_packet, explode, level_particles, map_particle,
 };
 
-use crate::saved::{self, HOVERS};
+use crate::body;
 use crate::state::State;
-use crate::{chunk, clientbound, configuration, entity, stack};
+use crate::{clientbound, configuration, entity, stack};
+
+const CHUNK: ChunkRules = ChunkRules {
+    saved: Some(body::saved),
+    ..ChunkRules::KEPT
+};
 
 pub static HOP: Hop<State> = Hop {
     protocol: PROTOCOL_1_21_9,
     session: &[
-        source::ADD_ENTITY,
-        source::REMOVE_ENTITIES,
-        source::SET_ENTITY_DATA,
         source::OPEN_SCREEN,
         source::MOUNT_SCREEN_OPEN,
         source::CONTAINER_CLOSE,
@@ -27,8 +30,18 @@ pub static HOP: Hop<State> = Hop {
         source::CONTAINER_SET_SLOT,
         source::SET_TIME,
     ],
-    hovers: &HOVERS,
+    entities: &[
+        source::ADD_ENTITY,
+        source::REMOVE_ENTITIES,
+        source::SET_ENTITY_DATA,
+    ],
     stacks: &stack::RULES,
+    chunk: CHUNK,
+    quarts: None,
+    entity_data: EntityDataRules {
+        index: entity::data_index,
+        holds: |_| false,
+    },
     down: Hooks {
         phases: &[],
         packets: DOWN,
@@ -64,15 +77,14 @@ const DOWN: &[HookRow<State>] = &[
     HookRow::play(source::CONTAINER_SET_CONTENT, entity::container),
     HookRow::play(source::CONTAINER_SET_DATA, entity::container),
     HookRow::play(source::CONTAINER_SET_SLOT, entity::container),
-    HookRow::play(source::LEVEL_CHUNK_WITH_LIGHT, chunk::level_chunk),
     HookRow::play(source::BLOCK_ENTITY_DATA, |c, f| {
-        block_entity_data_counted(c, f, |tag| saved::keys(&saved::HOVERS, tag))
+        block_entity_data_counted(c, f, body::saved)
     }),
     HookRow::play(source::ADD_ENTITY, entity::add_entity_packet),
     HookRow::play(source::SET_ENTITY_DATA, entity::entity_data),
     HookRow::play(source::REMOVE_ENTITIES, entity::remove_entities),
     HookRow::play(source::SET_TIME, entity::set_time),
-    HookRow::play(source::ENTITY_EVENT, entity::entity_event),
+    HookRow::play_packet_only(source::ENTITY_EVENT, &[], entity::entity_event),
     HookRow::play(source::EXPLODE, |c, f| {
         explode(c, f, clientbound::explosion)
     }),

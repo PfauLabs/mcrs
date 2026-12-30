@@ -3,15 +3,15 @@ use core::num::NonZeroI64;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_data_value::DataValueRef;
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape_codec::{BlockPredicateFile, ItemPredicateFile};
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
 };
@@ -22,6 +22,11 @@ use mcrs_minecraft_loot_condition::{
     FloatBinary, FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary,
     NamedEntries, NumberRange, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
 };
+use mcrs_minecraft_loot_condition_file::{
+    ConditionFile, ConditionShape, DispatchCaseFile, EntityTarget, FloatProviderFile,
+    IntProviderFile, KeyedFile, ProviderForm, RangeFile, ScoreTargetFile, SetFile, TagName,
+    TypedFloat, TypedInt, TypedScoreTarget,
+};
 use mcrs_minecraft_predicate::{
     BakedEntityPredicate, DamageSourcePredicate, EntityPredicate, PredicateIssue,
 };
@@ -30,18 +35,12 @@ use mcrs_minecraft_resource::{
     Registered, RegistryValue, ResourceLocation, ResourceLocationBuf, TagKey,
 };
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_value_provider::WeightedDistribution;
 
-use crate::condition_file::{
-    ConditionFile, ConditionShape, DispatchCaseFile, DistributionFile, FloatProviderFile,
-    IntProviderFile, KeyedFile, RangeFile, ScoreTargetFile, SetFile, TagName, TypedFloat, TypedInt,
-    TypedScoreTarget,
-};
 use crate::condition_problem::{ConditionProblem, ConditionRejection};
 use crate::dependency::Dependency;
-use crate::entity_target::EntityTarget;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::member_kind::MemberKind;
-use crate::provider_form::ProviderForm;
 
 pub(crate) const CHAIN_LIMIT: usize = 64;
 
@@ -177,11 +176,11 @@ impl<'a> ConditionBaker<'a> {
                 enchantment: self.enchantment(enchantment.as_location()),
                 chances: chances.0.clone().into_boxed_slice(),
             },
-            ConditionShape::MatchBlock(predicate) => self.match_block(predicate.as_ref()),
+            ConditionShape::MatchBlock(predicate) => self.match_block(predicate),
             ConditionShape::MatchTool { predicate } => {
                 match predicate
                     .as_ref()
-                    .map(|predicate| self.tool_predicate(predicate.as_ref()))
+                    .map(|predicate| self.tool_predicate(predicate))
                 {
                     None => Condition::MatchTool(None),
                     Some(None) => Condition::Never,
@@ -254,8 +253,7 @@ impl<'a> ConditionBaker<'a> {
                     self.tag_members::<LootCondition>(tag, ConditionProblem::UnknownPredicate)?;
                 Some(members.into_iter().map(|key| self.predicate(key)).collect())
             }
-            SetFile::Many(terms) => Some(terms.iter().map(|term| self.test(term)).collect()),
-            SetFile::One(term) => Some(Box::new([self.test(term)])),
+            SetFile::List(terms) => Some(terms.0.iter().map(|term| self.test(term)).collect()),
         }
     }
 
@@ -267,8 +265,8 @@ impl<'a> ConditionBaker<'a> {
         .unwrap_or(Condition::Never)
     }
 
-    fn match_block(&mut self, saved: DataValueRef<'_>) -> Condition {
-        let baked = BakedBlockPredicate::read(saved, self.names, self.registries, self.definitions);
+    fn match_block(&mut self, file: &BlockPredicateFile) -> Condition {
+        let baked = BakedBlockPredicate::read(file, self.names, self.registries, self.definitions);
         let Some(predicate) = self.baked(baked) else {
             return Condition::Never;
         };
@@ -285,14 +283,14 @@ impl<'a> ConditionBaker<'a> {
 
     pub fn item_predicate(
         &mut self,
-        saved: DataValueRef<'_>,
+        file: &ItemPredicateFile,
     ) -> Reported<Option<BakedItemPredicate>> {
-        let predicate = self.tool_predicate(saved);
+        let predicate = self.tool_predicate(file);
         self.finish(predicate)
     }
 
-    fn tool_predicate(&mut self, saved: DataValueRef<'_>) -> Option<BakedItemPredicate> {
-        let baked = BakedItemPredicate::read(saved, self.names, self.registries);
+    fn tool_predicate(&mut self, file: &ItemPredicateFile) -> Option<BakedItemPredicate> {
+        let baked = BakedItemPredicate::read(file, self.names, self.registries);
         self.baked(baked)
     }
 
@@ -315,7 +313,7 @@ impl<'a> ConditionBaker<'a> {
         match predicate.map(|predicate| self.entity_predicate(predicate)) {
             Some(None) => Condition::Never,
             predicate => Condition::EntityProperties {
-                target: entity.param(),
+                target: context_param(entity),
                 predicate: predicate.flatten().map(Box::new),
             },
         }
@@ -414,7 +412,7 @@ impl<'a> ConditionBaker<'a> {
         scores: &KeyedFile<String, RangeFile<IntProviderFile>>,
     ) -> Condition {
         Condition::EntityScores {
-            target: entity.param(),
+            target: context_param(entity),
             scores: scores
                 .0
                 .iter()
@@ -550,7 +548,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn int_node(&mut self, file: &IntProviderFile) -> IntProvider {
         match &file.0 {
-            ProviderForm::Constant(value) => IntProvider::Constant(*value),
+            ProviderForm::Constant(value) => IntProvider::Constant(value.0),
             ProviderForm::Key(key) => self.named_int(key),
             ProviderForm::Inline(typed) => self.typed_int(typed),
         }
@@ -659,7 +657,7 @@ impl<'a> ConditionBaker<'a> {
                 default: self.int_or_zero("default", default.as_ref()),
             },
             TypedInt::WeightedList { distribution } => IntProvider::WeightedList {
-                total: distribution.total,
+                total: distribution.total(),
                 entries: self.weighted(distribution, Self::int_at),
             },
             TypedInt::EnvironmentAttribute { attribute } => IntProvider::Environment(*attribute),
@@ -669,7 +667,7 @@ impl<'a> ConditionBaker<'a> {
                 fallback,
             } => IntProvider::Storage {
                 storage: storage.clone(),
-                path: path.clone(),
+                path: path.parsed().clone(),
                 fallback: self.int_or_zero("fallback", fallback.as_ref()),
             },
             TypedInt::Binomial { n, p } => {
@@ -698,7 +696,7 @@ impl<'a> ConditionBaker<'a> {
             )
         };
         match typed {
-            TypedFloat::Constant { value } => FloatProvider::Constant(value.0),
+            TypedFloat::Constant { value } => FloatProvider::Constant(*value),
             TypedFloat::Abs { input } => unary(self, FloatUnary::Abs, input),
             TypedFloat::Negate { input } => unary(self, FloatUnary::Negate, input),
             TypedFloat::Floor { input } => unary(self, FloatUnary::Floor, input),
@@ -741,7 +739,7 @@ impl<'a> ConditionBaker<'a> {
                 default: self.float_or_zero("default", default.as_ref()),
             },
             TypedFloat::WeightedList { distribution } => FloatProvider::WeightedList {
-                total: distribution.total,
+                total: distribution.total(),
                 entries: self.weighted(distribution, Self::float_at),
             },
             TypedFloat::EnvironmentAttribute { attribute } => {
@@ -753,7 +751,7 @@ impl<'a> ConditionBaker<'a> {
                 fallback,
             } => FloatProvider::Storage {
                 storage: storage.clone(),
-                path: path.clone(),
+                path: path.parsed().clone(),
                 fallback: self.float_or_zero("fallback", fallback.as_ref()),
             },
             TypedFloat::EnchantmentLevel { amount } => {
@@ -779,15 +777,14 @@ impl<'a> ConditionBaker<'a> {
 
     fn weighted<P, N>(
         &mut self,
-        distribution: &DistributionFile<P>,
+        distribution: &WeightedDistribution<P>,
         bake: fn(&mut Self, &str, &P) -> Box<N>,
     ) -> Box<[WeightedEntry<N>]> {
         distribution
-            .entries
-            .iter()
+            .entries()
             .enumerate()
             .map(|(number, entry)| WeightedEntry {
-                weight: entry.weight,
+                weight: entry.weight.0,
                 data: *bake(self, &format!("distribution[{number}].data"), &entry.data),
             })
             .collect()
@@ -802,13 +799,13 @@ impl<'a> ConditionBaker<'a> {
             SetFile::Tag(tag) => self
                 .tag_members::<ContextIntProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_int(key)).collect()),
-            SetFile::Many(list) => Some(
-                list.iter()
+            SetFile::List(list) => Some(
+                list.0
+                    .iter()
                     .enumerate()
                     .map(|(number, file)| *self.int_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            SetFile::One(file) => Some(Box::new([*self.int_at("inputs", file)]) as Box<[_]>),
         };
         match self.non_empty(inputs) {
             Some(inputs) => IntProvider::Aggregate(op, inputs),
@@ -825,13 +822,13 @@ impl<'a> ConditionBaker<'a> {
             SetFile::Tag(tag) => self
                 .tag_members::<ContextFloatProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_float(key)).collect()),
-            SetFile::Many(list) => Some(
-                list.iter()
+            SetFile::List(list) => Some(
+                list.0
+                    .iter()
                     .enumerate()
                     .map(|(number, file)| *self.float_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            SetFile::One(file) => Some(Box::new([*self.float_at("inputs", file)]) as Box<[_]>),
         };
         match self.non_empty(inputs) {
             Some(inputs) => FloatProvider::Aggregate(op, inputs),
@@ -936,11 +933,22 @@ impl<'a> ConditionBaker<'a> {
     }
 }
 
+const fn context_param(target: EntityTarget) -> ContextParam {
+    match target {
+        EntityTarget::This => ContextParam::ThisEntity,
+        EntityTarget::Attacker => ContextParam::AttackingEntity,
+        EntityTarget::DirectAttacker => ContextParam::DirectAttackingEntity,
+        EntityTarget::AttackingPlayer => ContextParam::LastDamagePlayer,
+        EntityTarget::TargetEntity => ContextParam::TargetEntity,
+        EntityTarget::InteractingEntity => ContextParam::InteractingEntity,
+    }
+}
+
 fn score_target(target: &ScoreTargetFile) -> ScoreTarget {
     match target {
         ScoreTargetFile::Bare(target)
         | ScoreTargetFile::Typed(TypedScoreTarget::Context { target }) => {
-            ScoreTarget::Entity(target.param())
+            ScoreTarget::Entity(context_param(*target))
         }
         ScoreTargetFile::Typed(TypedScoreTarget::Fixed { name }) => {
             ScoreTarget::Name(name.as_str().into())

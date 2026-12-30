@@ -1,10 +1,12 @@
+use std::ops::RangeInclusive;
+
 use mcrs_minecraft_numeric::{Itself, OnEqual, SortKey, SortValue, SortedVec};
 use mcrs_minecraft_random_tick::{
     PRECIPITATION_TILE, RandomHit, RandomPick, RandomTickTable, SectionStreams, TickingSectionMut,
     draw_random_picks,
 };
 use mcrs_minecraft_volume::SectionBlocksMut;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::indexed_section::{IndexedSection, SectionTicks};
 
@@ -146,18 +148,58 @@ impl BlockTile {
         }
     }
 
-    pub(crate) fn set_random_ticked(&mut self, pos: SectionPos, random_ticked: bool) {
-        let Ok(slot) = self.slot(pos) else {
-            return;
-        };
-        let Some(ticks) = self.sections.value_mut(slot) else {
-            return;
-        };
-        ticks.random_ticked = random_ticked;
-        if ticks.is_listed() {
-            self.list(slot);
+    pub(crate) fn set_random_ticked(
+        &mut self,
+        column: ColumnPos,
+        sections: RangeInclusive<i32>,
+        random_ticked: bool,
+    ) {
+        let lowest = SectionPos::new(column.x, *sections.start(), column.z);
+        let (Ok(first) | Err(first)) = self.slot(lowest);
+        let column = column_in_tile(lowest);
+        let end = self
+            .columns
+            .get(column + 1)
+            .map_or(first, |&end| usize::from(end));
+        for slot in first..end {
+            if self
+                .sections
+                .get(slot)
+                .is_none_or(|section| section.pos.y > *sections.end())
+            {
+                break;
+            }
+            let Some(ticks) = self.sections.value_mut(slot) else {
+                break;
+            };
+            ticks.random_ticked = random_ticked;
+            if ticks.is_listed() {
+                self.list(slot);
+            }
         }
-        self.mark_random_ticked_columns();
+        self.mark_random_ticked_column(column);
+    }
+
+    fn mark_random_ticked_column(&mut self, column: usize) {
+        let start = self
+            .columns
+            .get(column)
+            .map_or(0, |&start| usize::from(start));
+        let end = self
+            .columns
+            .get(column + 1)
+            .map_or(start, |&end| usize::from(end));
+        let random_ticked = self
+            .sections
+            .get(start..end)
+            .unwrap_or_default()
+            .iter()
+            .any(|section| section.ticks.random_ticked);
+        if random_ticked {
+            self.random_ticked_columns |= 1 << column;
+        } else {
+            self.random_ticked_columns &= !(1 << column);
+        }
     }
 
     #[cfg(test)]

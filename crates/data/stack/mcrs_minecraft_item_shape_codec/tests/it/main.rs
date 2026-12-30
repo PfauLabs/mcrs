@@ -1,6 +1,8 @@
 #![cfg(test)]
 
+mod absent_fields;
 mod book_and_numbers;
+mod names;
 mod samples;
 mod saved_read;
 mod wire_read;

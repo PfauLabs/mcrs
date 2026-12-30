@@ -1,13 +1,13 @@
 use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use mcrs_voxel::BlockPos;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::location_view::LocationView;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct LightPredicate {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "MinMaxBounds::is_any")]
     light: MinMaxBounds<i32>,
 }
 

@@ -220,12 +220,12 @@ fn disjoint_jobs_publish_in_any_order() {
                 let pos = BlockPos::new(x, y, z);
                 assert_eq!(
                     in_one_pass.block_light(pos),
-                    concurrent.world.light_at(pos, LightLayer::Block).get(),
+                    light_at(&concurrent.world, pos, LightLayer::Block).get(),
                     "block light at {pos:?}"
                 );
                 assert_eq!(
                     in_one_pass.sky_light(pos),
-                    concurrent.world.light_at(pos, LightLayer::Sky).get(),
+                    light_at(&concurrent.world, pos, LightLayer::Sky).get(),
                     "sky light at {pos:?}"
                 );
             }
@@ -284,12 +284,12 @@ fn batching_reaches_the_same_answer_as_one_pass(columns: i32) {
                 let pos = BlockPos::new(x, y, z);
                 assert_eq!(
                     in_one_pass.block_light(pos),
-                    in_batches.world.light_at(pos, LightLayer::Block).get(),
+                    light_at(&in_batches.world, pos, LightLayer::Block).get(),
                     "block light at {pos:?} after {passes} passes"
                 );
                 assert_eq!(
                     in_one_pass.sky_light(pos),
-                    in_batches.world.light_at(pos, LightLayer::Sky).get(),
+                    light_at(&in_batches.world, pos, LightLayer::Sky).get(),
                     "sky light at {pos:?} after {passes} passes"
                 );
             }
@@ -384,7 +384,7 @@ fn loading_and_editing_a_column_in_one_batch_stays_inside_the_world() {
         "the working area stayed bounded, not stretched to the sky-floor sentinel: {}",
         stats.area_cells
     );
-    assert_eq!(world.light_at(pos, LightLayer::Block).get(), 14);
+    assert_eq!(light_at(&world, pos, LightLayer::Block).get(), 14);
 }
 
 #[test]

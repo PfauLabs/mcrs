@@ -2,7 +2,7 @@ pub mod active_resource_set;
 pub mod anim;
 pub mod atlas;
 pub mod atlas_notice;
-mod atlas_sources;
+pub mod atlas_sources;
 pub mod bake_error;
 pub mod block_entity_error;
 pub mod block_entity_model;

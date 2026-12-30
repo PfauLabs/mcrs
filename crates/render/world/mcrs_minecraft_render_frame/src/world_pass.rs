@@ -12,7 +12,6 @@ pub enum WorldPass {
     OpaqueSecond,
     Entities,
     Lighting,
-    Overlay,
     Forward,
 }
 
@@ -26,7 +25,6 @@ impl WorldPass {
             Self::OpaqueSecond,
             Self::Entities,
             Self::Lighting,
-            Self::Overlay,
             Self::Forward,
         )
             .chain()

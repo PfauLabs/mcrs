@@ -1,5 +1,5 @@
 use hmac::{Hmac, KeyInit, Mac};
-use mcrs_minecraft_profile::{MAX_PROPERTIES, Property, check_properties};
+use mcrs_minecraft_profile::{MAX_PROPERTIES, ProfileProperties, Property};
 use mcrs_minecraft_protocol::login::CustomQuery;
 use mcrs_minecraft_protocol::login::ServerboundCustomQueryAnswer;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -85,7 +85,7 @@ fn read_player(r: &mut &[u8]) -> Option<ForwardedPlayer> {
     let id = Uuid::decode(r).ok()?;
     let name = Bounded::<&str, 16>::decode(r).ok()?.0.to_owned();
     let properties = Bounded::<Vec<Property>, MAX_PROPERTIES>::decode(r).ok()?.0;
-    check_properties(&properties).ok()?;
+    let properties = ProfileProperties::encode(&properties).ok()?;
     Some(ForwardedPlayer {
         address,
         name,
@@ -165,11 +165,12 @@ mod tests {
             name: "Steve".to_owned(),
             identity: ForwardedIdentity {
                 id: "00112233-4455-6677-8899-aabbccddeeff".parse().unwrap(),
-                properties: vec![Property {
+                properties: ProfileProperties::encode(&[Property {
                     name: "textures".to_owned(),
                     value: "e30=".to_owned(),
                     signature: None,
-                }],
+                }])
+                .unwrap(),
             },
         };
         for (signature, data) in [
@@ -192,13 +193,13 @@ mod tests {
         let payload = signed(KEY, &player(&name, 16, [64, 32767, 1024]));
         let player = check(FORWARDING_QUERY_ID, Some(&payload)).unwrap();
         assert_eq!(player.name, name);
-        assert_eq!(player.identity.properties.len(), 16);
-        let property = &player.identity.properties[15];
+        assert_eq!(player.identity.properties.iter().count(), 16);
+        let property = player.identity.properties.iter().last().unwrap();
         assert_eq!(
             (
                 property.name.len(),
                 property.value.len(),
-                property.signature.as_deref().map(str::len)
+                property.signature.map(str::len)
             ),
             (64, 32767, Some(1024))
         );

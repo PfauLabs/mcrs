@@ -206,12 +206,8 @@ impl GeneratedEntity {
     }
 }
 
-fn own_random(rng: &WorldgenRandom, id: &str, pos: DVec3) -> XoroshiroRandom {
-    rng.source().clone().fork_hash(id).fork_at(IVec3::new(
-        pos.x.floor() as i32,
-        pos.y.floor() as i32,
-        pos.z.floor() as i32,
-    ))
+pub fn own_random(rng: &WorldgenRandom, name: &str, at: IVec3) -> XoroshiroRandom {
+    rng.source().clone().fork_hash(name).fork_at(at)
 }
 
 fn uuid(own: &mut XoroshiroRandom) -> [i32; 4] {
@@ -231,7 +227,7 @@ fn placed(
     kind: GeneratedKind,
     rng: &WorldgenRandom,
 ) -> GeneratedEntity {
-    let mut own = own_random(rng, kind.kind().as_static_str(), pos);
+    let mut own = own_random(rng, kind.kind().as_static_str(), pos.floor().as_ivec3());
     GeneratedEntity {
         pos: pos.to_array(),
         rotation,
@@ -325,7 +321,7 @@ pub fn allays(at: BlockPos, rng: &mut WorldgenRandom) -> Vec<GeneratedEntity> {
 pub fn shulker(at: BlockPos, rng: &WorldgenRandom) -> GeneratedEntity {
     let pos = bottom_centre(at);
     let kind = GeneratedKind::Shulker { left_handed: false };
-    let mut own = own_random(rng, kind.kind().as_static_str(), pos);
+    let mut own = own_random(rng, kind.kind().as_static_str(), pos.floor().as_ivec3());
     let uuid = uuid(&mut own);
     let yaw = own.next_f32() * std::f32::consts::TAU;
     GeneratedEntity {
@@ -620,16 +616,16 @@ mod tests {
     }
 
     fn tables() -> VariantTables {
-        let dir = mcrs_minecraft_worldgen_fixtures::vanilla_dir().join("cat_variant");
+        use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
+
         let cats: Vec<(ResourceLocationBuf, Vec<SpawnSelector<Named>>)> =
-            mcrs_minecraft_worldgen_fixtures::json_files(&dir)
+            vanilla_files("cat_variant", ".json")
                 .into_iter()
                 .map(|path| {
-                    let name = path.file_stem().unwrap().to_str().unwrap().to_owned();
-                    let variant: Variant =
-                        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+                    let name = std::path::Path::new(&path).file_stem().unwrap();
+                    let variant: Variant = serde_json::from_slice(&vanilla_file(&path)).unwrap();
                     (
-                        ResourceLocationBuf::minecraft(&name).unwrap(),
+                        ResourceLocationBuf::minecraft(name.to_str().unwrap()).unwrap(),
                         variant.spawn_conditions,
                     )
                 })

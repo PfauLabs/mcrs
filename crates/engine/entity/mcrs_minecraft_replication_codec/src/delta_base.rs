@@ -1,94 +1,47 @@
 use bytes::BytesMut;
 use glam::DVec3;
-use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundEntityPositionSync, ClientboundRotateHead, DeltaStep, PositionPath, VecDelta,
+    ClientboundEntityPositionSync, ClientboundRotateHead, PositionPath, VecDelta,
 };
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_field::position_delta;
 
-use crate::move_choice::{Contact, Due, KEYFRAME_INTERVAL_TICKS, MoveChoice, Resync};
+use crate::move_choice::{Contact, Due, MoveChoice, Resync};
 use mcrs_minecraft_replication::Pose;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Waypoint {
-    pub(crate) ticks: u32,
+pub(crate) struct DeltaBase {
     pub(crate) position: DVec3,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Path<'a> {
-    Linear(DVec3),
-    Stepped(&'a [Waypoint]),
-}
-
-impl Path<'_> {
-    fn end(&self) -> Option<DVec3> {
-        match self {
-            Self::Linear(position) => Some(*position),
-            Self::Stepped(waypoints) => waypoints.last().map(|waypoint| waypoint.position),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DeltaBase {
-    pub position: DVec3,
-    pub look: Look,
-    pub yaw: ByteAngle,
-    pub pitch: ByteAngle,
-    keyframe_tick: u64,
+    pub(crate) yaw: ByteAngle,
+    pub(crate) pitch: ByteAngle,
 }
 
 impl DeltaBase {
-    pub fn new(pose: &Pose, tick: u64) -> Self {
+    pub(crate) fn new(pose: &Pose) -> Self {
         Self {
             position: pose.position,
-            look: pose.look,
             yaw: ByteAngle::from_degrees(pose.look.yaw),
             pitch: ByteAngle::from_degrees(pose.look.pitch),
-            keyframe_tick: tick,
         }
     }
 
     pub(crate) fn advance(
         &mut self,
         id: VarInt,
-        path: Path<'_>,
-        look: Look,
-        tick: u64,
+        pose: &Pose,
+        resync: Resync,
         bytes: &mut BytesMut,
     ) -> Result<()> {
-        let Some(end) = path.end() else {
-            return Ok(());
-        };
-        let pose = Pose {
-            position: end,
-            look,
-        };
-        let resync = if tick.wrapping_sub(self.keyframe_tick) >= KEYFRAME_INTERVAL_TICKS {
-            Resync::Due
-        } else {
-            Resync::NotDue
-        };
-        let delta = match path {
-            Path::Linear(position) => {
-                position_delta::encode(self.position, position).map(VecDelta::Linear)
-            }
-            Path::Stepped(waypoints) => stepped_delta(self.position, waypoints),
-        };
-        let mut next = Self::new(&pose, self.keyframe_tick);
+        let next = Self::new(pose);
+        let delta = position_delta::encode(self.position, next.position);
         let due = Due {
-            position: delta.as_ref().is_none_or(|delta| match delta {
-                VecDelta::Linear(delta) => *delta != [0; 3],
-                VecDelta::Stepped { steps, .. } => !steps.is_empty(),
-            }),
+            position: delta != Some([0; 3]),
             rotation: (next.yaw, next.pitch) != (self.yaw, self.pitch),
         };
-        match MoveChoice::choose(resync, due, || delta) {
-            MoveChoice::Sync => return self.sync(id, &pose, tick, bytes),
-            MoveChoice::Still => next.look = self.look,
+        match MoveChoice::choose(resync, due, || delta.map(VecDelta::Linear)) {
+            MoveChoice::Sync => write_sync(id, pose, bytes)?,
+            MoveChoice::Still => {}
             MoveChoice::Relative(relative) => all_or_nothing(bytes, |bytes| {
                 relative.write(id, next.yaw, next.pitch, Contact::OnGround, bytes)?;
                 self.write_head(id, next.yaw, bytes)
@@ -96,41 +49,6 @@ impl DeltaBase {
         }
         *self = next;
         Ok(())
-    }
-
-    pub(crate) fn sync(
-        &mut self,
-        id: VarInt,
-        pose: &Pose,
-        tick: u64,
-        bytes: &mut BytesMut,
-    ) -> Result<()> {
-        let next = Self::new(pose, tick);
-        write_record(
-            bytes,
-            &ClientboundEntityPositionSync {
-                entity_id: id,
-                position: PositionPath::Linear(next.position),
-                look: pose.look,
-                head_yaw: pose.look.yaw,
-                on_ground: true,
-            },
-        )?;
-        *self = next;
-        Ok(())
-    }
-
-    pub(crate) fn keyframe(&self, id: VarInt, bytes: &mut BytesMut) -> Result<()> {
-        write_record(
-            bytes,
-            &ClientboundEntityPositionSync {
-                entity_id: id,
-                position: PositionPath::Linear(self.position),
-                look: self.look,
-                head_yaw: self.look.yaw,
-                on_ground: true,
-            },
-        )
     }
 
     fn write_head(&self, id: VarInt, head_yaw: ByteAngle, bytes: &mut BytesMut) -> Result<()> {
@@ -147,6 +65,19 @@ impl DeltaBase {
     }
 }
 
+fn write_sync(id: VarInt, pose: &Pose, bytes: &mut BytesMut) -> Result<()> {
+    write_record(
+        bytes,
+        &ClientboundEntityPositionSync {
+            entity_id: id,
+            position: PositionPath::Linear(pose.position),
+            look: pose.look,
+            head_yaw: pose.look.yaw,
+            on_ground: true,
+        },
+    )
+}
+
 pub(crate) fn all_or_nothing(
     bytes: &mut BytesMut,
     write: impl FnOnce(&mut BytesMut) -> Result<()>,
@@ -159,33 +90,11 @@ pub(crate) fn all_or_nothing(
     written
 }
 
-fn stepped_delta(from: DVec3, waypoints: &[Waypoint]) -> Option<VecDelta> {
-    let mut steps = Vec::with_capacity(waypoints.len());
-    let mut at = from;
-    let mut waited = 0u32;
-    for waypoint in waypoints {
-        waited = waited.saturating_add(waypoint.ticks);
-        let delta = position_delta::encode(at, waypoint.position)?;
-        if delta == [0; 3] {
-            continue;
-        }
-        steps.push(DeltaStep {
-            ticks: VarInt(i32::try_from(waited).unwrap_or(i32::MAX)),
-            delta,
-        });
-        at = waypoint.position;
-        waited = 0;
-    }
-    Some(VecDelta::Stepped {
-        steps,
-        start_immediately: false,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use bytes::Bytes;
+    use mcrs_minecraft_core::Look;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundMoveEntityPos, ClientboundMoveEntityRot,
     };
@@ -208,23 +117,17 @@ mod tests {
         })
     }
 
-    fn advance(base: &mut DeltaBase, pose: &Pose, tick: u64) -> Result<Bytes> {
+    fn advance(base: &mut DeltaBase, pose: &Pose, resync: Resync) -> Result<Bytes> {
         let mut bytes = BytesMut::new();
-        base.advance(
-            VarInt(3),
-            Path::Linear(pose.position),
-            pose.look,
-            tick,
-            &mut bytes,
-        )?;
+        base.advance(VarInt(3), pose, resync, &mut bytes)?;
         Ok(bytes.freeze())
     }
 
     #[test]
     fn small_steps_are_relative_and_a_long_jump_is_absolute() -> Result<()> {
-        let mut base = DeltaBase::new(&at(0.0, 0.0), 0);
+        let mut base = DeltaBase::new(&at(0.0, 0.0));
 
-        let walked = advance(&mut base, &at(0.5, 0.0), 1)?;
+        let walked = advance(&mut base, &at(0.5, 0.0), Resync::NotDue)?;
         let expected = record(&ClientboundMoveEntityPos {
             entity_id: VarInt(3),
             delta: VecDelta::Linear([2048, 0, 0]),
@@ -235,17 +138,17 @@ mod tests {
             "a small step without a turn is one relative move"
         );
 
-        let jumped = advance(&mut base, &at(20.0, 0.0), 2)?;
+        let jumped = advance(&mut base, &at(20.0, 0.0), Resync::NotDue)?;
         assert_eq!(jumped, sync(VarInt(3), 20.0)?);
-        assert!(advance(&mut base, &at(20.0, 0.0), 3)?.is_empty());
+        assert!(advance(&mut base, &at(20.0, 0.0), Resync::NotDue)?.is_empty());
         Ok(())
     }
 
     #[test]
-    fn a_due_keyframe_is_absolute_even_for_a_small_step() -> Result<()> {
-        let mut base = DeltaBase::new(&at(0.0, 0.0), 0);
+    fn a_due_sync_is_absolute_even_for_a_small_step() -> Result<()> {
+        let mut base = DeltaBase::new(&at(0.0, 0.0));
 
-        let moved = advance(&mut base, &at(0.5, 0.0), KEYFRAME_INTERVAL_TICKS)?;
+        let moved = advance(&mut base, &at(0.5, 0.0), Resync::Due)?;
 
         assert_eq!(moved, sync(VarInt(3), 0.5)?);
         Ok(())
@@ -253,10 +156,10 @@ mod tests {
 
     #[test]
     fn a_turn_sends_the_look_in_degrees_and_the_head() -> Result<()> {
-        let mut base = DeltaBase::new(&at(0.0, 0.0), 0);
+        let mut base = DeltaBase::new(&at(0.0, 0.0));
         let angle = ByteAngle::from_degrees(90.0);
 
-        let turned = advance(&mut base, &at(0.0, 90.0), 1)?;
+        let turned = advance(&mut base, &at(0.0, 90.0), Resync::NotDue)?;
 
         let rotate = record(&ClientboundMoveEntityRot {
             entity_id: VarInt(3),
@@ -269,58 +172,6 @@ mod tests {
             y_head_rot: angle,
         })?;
         assert_eq!(turned, [rotate, head].concat());
-        Ok(())
-    }
-
-    #[test]
-    fn a_path_sends_the_steps_that_move_with_the_ticks_they_waited() -> Result<()> {
-        let mut base = DeltaBase::new(&at(0.0, 0.0), 0);
-        let waypoints = [
-            Waypoint {
-                ticks: 4,
-                position: DVec3::new(0.0, 64.0, 0.0),
-            },
-            Waypoint {
-                ticks: 3,
-                position: DVec3::new(1.0, 64.0, 0.0),
-            },
-            Waypoint {
-                ticks: 3,
-                position: DVec3::new(2.5, 64.0, 0.0),
-            },
-        ];
-        let mut bytes = BytesMut::new();
-
-        base.advance(
-            VarInt(3),
-            Path::Stepped(&waypoints),
-            Look::default(),
-            10,
-            &mut bytes,
-        )?;
-
-        let expected = record(&ClientboundMoveEntityPos {
-            entity_id: VarInt(3),
-            delta: VecDelta::Stepped {
-                steps: vec![
-                    DeltaStep {
-                        ticks: VarInt(7),
-                        delta: [4096, 0, 0],
-                    },
-                    DeltaStep {
-                        ticks: VarInt(3),
-                        delta: [6144, 0, 0],
-                    },
-                ],
-                start_immediately: false,
-            },
-            on_ground: true,
-        })?;
-        assert_eq!(
-            bytes.freeze(),
-            expected,
-            "the step that stands still waits in the ticks of the next one"
-        );
         Ok(())
     }
 }

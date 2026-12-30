@@ -1,16 +1,12 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::CheckOnly;
-use mcrs_minecraft_item_shape::Cut;
-use mcrs_minecraft_item_shape::IdForm;
-use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::Fate;
 use mcrs_minecraft_item_shape::NodeId;
-use mcrs_minecraft_item_shape::Patch;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
-use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::Direction;
@@ -18,15 +14,20 @@ use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::HopSink;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Component, Count, MissingComponent, RecipeRules, RemovalCut, StackForm,
-    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude,
+    AdvancementPosition, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
+    StackSplice, Stacks, TagForm, mapped_component, no_prelude,
 };
 
 use crate::body;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &body::NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -38,7 +39,6 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Template,
     advancement: AdvancementPosition::InDisplay,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| body::HOVERS.text(e, field),
 };
 
 pub(crate) fn down(
@@ -53,26 +53,25 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice::new(core))
+    hop_patch(core, input, level, Cases)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Special {
     Attributes,
     BlockEntity,
-    EntityNbt,
-    Holder,
 }
+
+struct Cases;
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
-    taken: Option<&'a [u8]>,
+    cases: &'s mut Cases,
 }
 
-impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
-        Self { core, taken: None }
+impl<'c, 'a, 'e> Splice<'_, 'c, 'a, 'e> {
+    fn sink(&mut self) -> HopSink<'_, 'c, 'a, 'e, Cases> {
+        HopSink::new(self.core, self.cases)
     }
 
     fn hop(&self) -> Direction {
@@ -88,17 +87,6 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         match (self.hop(), key) {
             (Direction::Down, DataComponentType::AttributeModifiers) => Some(Special::Attributes),
             (_, DataComponentType::BlockEntityData) => Some(Special::BlockEntity),
-            (
-                Direction::Down,
-                DataComponentType::EntityData | DataComponentType::BucketEntityData,
-            ) => Some(Special::EntityNbt),
-            (
-                Direction::Down,
-                DataComponentType::UseRemainder
-                | DataComponentType::ChargedProjectiles
-                | DataComponentType::BundleContents
-                | DataComponentType::Container,
-            ) => Some(Special::Holder),
             _ => None,
         }
     }
@@ -132,10 +120,10 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 .and_then(|id| attributes.get(id))
                 .is_some();
             if known {
-                walk.value(*item, input, inner, self)?;
+                walk.nested(*item, input, inner, &mut self.sink())?;
                 kept = kept.saturating_add(1);
             } else {
-                walk.value(*item, input, inner, &mut CheckOnly)?;
+                walk.nested(*item, input, inner, &mut CheckOnly)?;
                 self.core.remove(start, input)?;
                 self.core.count(1);
             }
@@ -149,10 +137,11 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     fn block_entity(
         &mut self,
         walk: WireCheck<'_>,
+        component: ComponentType,
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let types = self.required(self.core.remaps().block_entity_type)?;
         let mut peek = *input;
         let id = VarInt::decode(&mut peek)
@@ -163,88 +152,48 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .and_then(|id| types.get(id))
             .is_some();
         if known {
-            return match self.hop() {
-                Direction::Down => {
-                    self.core
-                        .rewrite_nbt(walk, root, input, level, body::compound_keys)
-                }
-                Direction::Up => walk.value(root, input, level, self),
+            let Some(rows) = self.core.nbt_component(component) else {
+                return Err(self.core.fail(TranslateError::Internal));
             };
+            return self.core.convert_nbt(rows, walk, root, input, level);
         }
-        let Some(start) = self.taken else {
-            return Err(self.core.fail(TranslateError::Internal));
-        };
-        walk.value(root, input, level, &mut CheckOnly)?;
-        self.core.discard(start, input)
+        walk.nested(root, input, level, &mut CheckOnly)?;
+        Ok(Fate::Removed)
     }
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        let (source, target) = match self.core.component(raw, token)? {
-            Component::Mapped { source, target } => (source, target),
-            Component::Skip(patch) => return Ok(patch),
-        };
-        self.taken = None;
-        let taken = u16::try_from(source)
-            .ok()
-            .is_some_and(|id| self.special(ComponentType(id)) == Some(Special::BlockEntity));
-        if taken {
-            self.taken = Some(token.at);
-        }
-        self.core.retarget(source, target, token)?;
-        Ok(Patch::Keep(raw))
-    }
-
-    fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some()
-    }
-
-    fn value(
-        &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        match self.special(component) {
-            Some(Special::Attributes) => self.attributes(walk, root, input, level),
-            Some(Special::BlockEntity) => self.block_entity(walk, root, input, level),
-            Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            Some(Special::EntityNbt) => {
-                self.core
-                    .rewrite_nbt(walk, root, input, level, body::compound_keys)
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Option<Fate>, ShapeError> {
+        let ComponentAt {
+            walk,
+            component,
+            root,
+            input,
+            level,
+        } = at;
+        let mut splice = Splice { core, cases: self };
+        match splice.special(component) {
+            Some(Special::Attributes) => {
+                splice.attributes(walk, root, input, level)?;
+                Ok(Some(Fate::Kept))
             }
-            None => walk.value(root, input, level, self),
+            Some(Special::BlockEntity) => splice
+                .block_entity(walk, component, root, input, level)
+                .map(Some),
+            None => Ok(None),
         }
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+    fn saved(
+        &mut self,
+        core: &mut StackSplice<'_, 'a, '_>,
+        node: NodeId,
+        nbt: Token<'a>,
+    ) -> Result<Fate, ShapeError> {
+        core.saved_nbt_down(node, nbt)
     }
 }

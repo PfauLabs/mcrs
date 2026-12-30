@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_item_shape"
-description = "The shape of each item component type as data, and the check of a wire value by its shape"
+description = "The shape of each item component type as data for the native protocol and each older one, and the check of a wire value by its shape"
 version.workspace = true
 edition.workspace = true
 

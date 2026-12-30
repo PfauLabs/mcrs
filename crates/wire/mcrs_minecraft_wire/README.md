@@ -12,3 +12,6 @@ can match on, and `Error::context` gives the fields that led to the error.
 
 Optional features add the codecs of foreign types: `glam` for the vectors,
 `uuid` for `Uuid`, and `serde` for the serde traits on `Bounded`, `VarInt` and `VarLong`.
+
+The feature `voxel` adds the codecs of the voxel positions, and `BlockStateNumber`,
+the block state id as a packet carries it.

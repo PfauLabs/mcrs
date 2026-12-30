@@ -6,7 +6,7 @@ use serde::{Deserialize, forward_to_deserialize_any};
 
 use crate::number_tag::NumberTag;
 
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{
     Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
 };
@@ -16,6 +16,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub fn from_tag<'de, T: Deserialize<'de>>(tag: NbtTag) -> Result<T> {
     let _binary = mcrs_minecraft_nbt::BinaryReadGuard::enter();
     T::deserialize(TagDeserializer(tag))
+}
+
+pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de NbtCompound) -> Result<T> {
+    let _binary = mcrs_minecraft_nbt::BinaryReadGuard::enter();
+    T::deserialize(TagDeserializer(compound))
 }
 
 #[derive(Debug)]
@@ -174,6 +179,40 @@ impl<'de> de::Deserializer<'de> for TagDeserializer {
     }
 }
 
+impl<'de> de::Deserializer<'de> for TagDeserializer<&'de NbtCompound> {
+    type Error = Error;
+
+    forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf unit
+        unit_struct seq tuple tuple_struct map struct enum identifier ignored_any
+    }
+
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        visitor.visit_map(MapDeserializer::new(
+            self.0
+                .child_tags
+                .iter()
+                .map(|(key, tag)| (key.as_str(), TagDeserializer(tag))),
+        ))
+    }
+
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        visitor.visit_some(self)
+    }
+
+    fn deserialize_newtype_struct<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value> {
+        visitor.visit_newtype_struct(self)
+    }
+
+    fn is_human_readable(&self) -> bool {
+        false
+    }
+}
+
 impl<'de> de::Deserializer<'de> for TagDeserializer<&'de NbtTag> {
     type Error = Error;
 
@@ -225,11 +264,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<&'de NbtTag> {
             NbtTag::List(v) => {
                 visitor.visit_seq(SeqDeserializer::new(v.iter().map(TagDeserializer)))
             }
-            NbtTag::Compound(v) => visitor.visit_map(MapDeserializer::new(
-                v.child_tags
-                    .iter()
-                    .map(|(key, tag)| (key.as_str(), TagDeserializer(tag))),
-            )),
+            NbtTag::Compound(v) => TagDeserializer(v).deserialize_any(visitor),
             number => NumberTag::of(number)
                 .ok_or_else(end_is_no_value)?
                 .deserialize_any(visitor),
@@ -455,7 +490,7 @@ mod test {
         assert_eq!(from_tag::<u16>(NbtTag::Short(-1)).unwrap(), u16::MAX);
         assert_eq!(from_tag::<u32>(NbtTag::Int(-1)).unwrap(), u32::MAX);
         assert_eq!(from_tag::<u64>(NbtTag::Long(-1)).unwrap(), u64::MAX);
-        assert!(from_tag::<u32>(NbtTag::Double(1.0)).is_err());
+        assert_eq!(from_tag::<u32>(NbtTag::Double(1.0)).unwrap(), 1);
     }
 
     #[test]
@@ -473,26 +508,30 @@ mod test {
 
     #[test]
     fn an_int_is_read_from_every_numeric_tag() {
-        let int = |tag| from_tag::<i32>(tag).unwrap();
-        assert_eq!(int(NbtTag::Byte(-7)), -7);
-        assert_eq!(int(NbtTag::Short(-300)), -300);
-        assert_eq!(int(NbtTag::Int(i32::MIN)), i32::MIN);
-        assert_eq!(int(NbtTag::Long((1 << 32) + 5)), 5);
-        assert_eq!(int(NbtTag::Long(1 << 31)), i32::MIN);
-        assert_eq!(int(NbtTag::Long(-1)), -1);
-        assert_eq!(int(NbtTag::Double(2.9)), 2);
-        assert_eq!(int(NbtTag::Double(-0.5)), -1);
-        assert_eq!(int(NbtTag::Double(1e10)), i32::MAX);
-        assert_eq!(int(NbtTag::Double(-1e10)), i32::MIN);
-        assert_eq!(int(NbtTag::Double(f64::NAN)), 0);
-        assert_eq!(int(NbtTag::Double(f64::INFINITY)), i32::MAX);
-        assert_eq!(int(NbtTag::Double(f64::NEG_INFINITY)), i32::MIN);
-        assert_eq!(int(NbtTag::Float(2.9)), 2);
-        assert_eq!(int(NbtTag::Float(-0.5)), -1);
-        assert_eq!(int(NbtTag::Float(3e9)), i32::MAX);
-        assert_eq!(int(NbtTag::Float(-3e9)), i32::MIN);
-        assert_eq!(int(NbtTag::Float(f32::NAN)), 0);
-        assert_eq!(int(NbtTag::Float(f32::INFINITY)), i32::MAX);
-        assert_eq!(int(NbtTag::Float(f32::NEG_INFINITY)), i32::MIN);
+        let int = |tag| from_tag::<i32>(tag).ok();
+        for (tag, expected) in [
+            (NbtTag::Byte(-7), Some(-7)),
+            (NbtTag::Short(-300), Some(-300)),
+            (NbtTag::Int(i32::MIN), Some(i32::MIN)),
+            (NbtTag::Long(-1), Some(-1)),
+            (NbtTag::Long((1 << 32) + 5), None),
+            (NbtTag::Long(1 << 31), None),
+            (NbtTag::Double(2.9), Some(2)),
+            (NbtTag::Double(-0.5), Some(0)),
+            (NbtTag::Double(1e10), None),
+            (NbtTag::Double(-1e10), None),
+            (NbtTag::Double(f64::NAN), None),
+            (NbtTag::Double(f64::INFINITY), None),
+            (NbtTag::Double(f64::NEG_INFINITY), None),
+            (NbtTag::Float(2.9), Some(2)),
+            (NbtTag::Float(-0.5), Some(0)),
+            (NbtTag::Float(3e9), None),
+            (NbtTag::Float(-3e9), None),
+            (NbtTag::Float(f32::NAN), None),
+            (NbtTag::Float(f32::INFINITY), None),
+            (NbtTag::Float(f32::NEG_INFINITY), None),
+        ] {
+            assert_eq!(int(tag.clone()), expected, "{tag:?}");
+        }
     }
 }

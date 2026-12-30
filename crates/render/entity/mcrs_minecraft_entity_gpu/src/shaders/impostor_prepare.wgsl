@@ -58,7 +58,8 @@ fn prepare(@builtin(global_invocation_id) id: vec3<u32>) {
     let state = states[slot];
     let current = slot_ticks[slot].current;
     var previous = current;
-    if (slot_ticks[slot].tick == u32(i32(frame.tick) - state.clock_offset)) {
+    let whole_age = entity_age(state);
+    if (slot_ticks[slot].tick == u32(whole_age)) {
         previous = slot_ticks[slot].previous;
     }
     let pt = select(frame.partial_tick, 1.0, (state.flags & STATE_STOPPED) != 0u);
@@ -90,7 +91,6 @@ fn prepare(@builtin(global_invocation_id) id: vec3<u32>) {
             bounds = vec4<f32>(min(bounds.x, rect.x), max(bounds.y, rect.y), min(bounds.z, rect.z), max(bounds.w, rect.w));
         }
     }
-    let whole_age = i32(frame.tick) - state.clock_offset;
     let overlay = entity_overlay(state, whole_age, false);
     let light = entity_light(state);
     draw.origin_yaw = vec4<f32>(position, body_yaw);

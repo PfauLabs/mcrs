@@ -7,7 +7,7 @@ The experiments of `docs/spec/difficulty.md`. Run them from this directory.
     MINECRAFT_EULA=true ./run.sh OUT
 
 The script starts the 26.4 server three times with the scripted clients of
-`../translation-776/bot.py`.
+`../bot.py`.
 
 1. A new world with no `difficulty` line in `server.properties`. `Obs` is not an operator. It
    sends `change_difficulty` (hard) and `lock_difficulty` (false), through `actions-obs.txt`.

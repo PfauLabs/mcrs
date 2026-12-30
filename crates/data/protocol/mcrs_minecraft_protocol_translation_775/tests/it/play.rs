@@ -106,7 +106,7 @@ fn lost(dropped: u64, degraded: u64) -> Counters {
 fn session() -> (HopContext, SessionState) {
     let schema = |protocol| Schema::of(protocol).unwrap();
     let hop = HopContext::new(schema(776), schema(775)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(776), schema(775)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     state.player = Some(PLAYER);
     (hop, state)
 }
@@ -506,7 +506,12 @@ fn style(entity_id: &str) -> NbtTag {
 fn item(id: &str, components: &[&str]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for key in components {
-        compound.put(key, NbtTag::Compound(NbtCompound::new()));
+        let value = if *key == "minecraft:rarity" {
+            NbtTag::from("rare")
+        } else {
+            NbtTag::Compound(NbtCompound::new())
+        };
+        compound.put(key, value);
     }
     hovered(
         "show_item",

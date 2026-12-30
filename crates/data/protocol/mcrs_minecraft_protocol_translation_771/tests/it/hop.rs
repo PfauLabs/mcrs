@@ -13,15 +13,14 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as t
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::configuration_clientbound as configuration;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772::play_clientbound as source;
 use mcrs_minecraft_protocol_field::{ENTITY_DATA_772, EntityDataValue, IdValue};
-use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as older;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v772::configuration_serverbound as newer;
 use mcrs_minecraft_protocol_translation_771::HOP;
 use mcrs_minecraft_protocol_translation_core::EXPLOSION_CENTER_BYTES;
 use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Frame, HopContext, Phase, Records, Schema, SessionState, Settings,
 };
-use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
+use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_resource::ResourceLocation;
 
 const MUSIC_DISC: &[u8] = b"minecraft:music_disc.lava_chicken";
@@ -55,7 +54,7 @@ impl Run {
     fn new() -> Self {
         Self {
             hop: HopContext::new(schema(772), schema(771)).unwrap(),
-            session: SessionState::new(Settings::default(), schema(772), schema(771)).unwrap(),
+            session: SessionState::new(Settings::default()),
             edits: Edits::default(),
             rebuilt: Vec::new(),
         }
@@ -63,7 +62,7 @@ impl Run {
 
     fn down(&mut self, phase: Phase, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
         let mut buf = Vec::new();
-        let translated = rules::down(
+        let translated = translate_hop_down(
             &HOP,
             &mut Ctx::new(
                 &self.hop,
@@ -80,27 +79,6 @@ impl Run {
         )
         .unwrap();
         assert_eq!(translated, Translated::Written);
-        records(&buf)
-    }
-
-    fn up(&mut self, phase: Phase, id: i32, body: &[u8]) -> Vec<(i32, Vec<u8>)> {
-        let mut buf = Vec::new();
-        rules::up(
-            &HOP,
-            &mut Ctx::new(
-                &self.hop,
-                &mut self.session,
-                &mut (),
-                Records {
-                    buf: &mut buf,
-                    edits: &mut self.edits,
-                },
-                &mut self.rebuilt,
-            ),
-            phase,
-            Frame { id, body },
-        )
-        .unwrap();
         records(&buf)
     }
 }
@@ -243,22 +221,6 @@ fn a_block_entity_with_the_new_disc_names_the_disc_13() {
     assert!(!contains(body, b"lava_chicken"));
 }
 
-#[test]
-fn an_answer_of_known_packs_goes_up_as_an_empty_list() {
-    let pack = [string("minecraft"), string("core"), string("1.21.6")].concat();
-    for count in [0_usize, 1, 64] {
-        let mut run = Run::new();
-        let body = [var_int(i32::try_from(count).unwrap()), pack.repeat(count)].concat();
-        let sent = run.up(Phase::Configuration, older::SELECT_KNOWN_PACKS, &body);
-        assert_eq!(
-            sent,
-            vec![(newer::SELECT_KNOWN_PACKS, var_int(0))],
-            "{count}"
-        );
-        assert_eq!(run.session.counters.pruned, u64::try_from(count).unwrap());
-    }
-}
-
 const NEW_DISC: &str = "minecraft:music_disc_lava_chicken";
 const DISC_13: &str = "minecraft:music_disc_13";
 const LEVEL_PARTICLES_HEAD: usize = 46;
@@ -367,6 +329,40 @@ fn a_jukebox_song_of_the_new_sound_takes_the_direct_sound() {
             packet(NbtTag::Compound(direct))
         )]
     );
+}
+
+#[test]
+fn a_stack_of_the_new_disc_takes_the_disc_13_with_a_flagged_song_holder() {
+    let mut run = Run::new();
+    let mut song = NbtCompound::new();
+    song.put_string("sound_event", "minecraft:music_disc.13".to_string());
+    let mut songs = Vec::new();
+    ClientboundRegistryData {
+        registry: ResourceLocation::new_static("minecraft:jukebox_song").unwrap(),
+        entries: vec![Entry {
+            id: ResourceLocation::new_static("minecraft:lava_chicken").unwrap(),
+            data: Some(Cow::Owned(NbtTag::Compound(song))),
+        }],
+    }
+    .encode(&mut songs)
+    .unwrap();
+    run.down(Phase::Configuration, configuration::REGISTRY_DATA, &songs);
+    let disc = [1, newer_id("minecraft:item", NEW_DISC), 0, 0].map(var_int);
+    let sent = run.down(Phase::Game, source::SET_CURSOR_ITEM, &disc.concat());
+    let component = |key| var_int(newer_id("minecraft:data_component_type", key));
+    let want = [
+        var_int(1),
+        var_int(newer_id("minecraft:item", DISC_13)),
+        var_int(2),
+        var_int(0),
+        component("minecraft:rarity"),
+        var_int(2),
+        component("minecraft:jukebox_playable"),
+        vec![1],
+        var_int(1),
+    ]
+    .concat();
+    assert_eq!(sent, [(target::SET_CURSOR_ITEM, want)]);
 }
 
 #[test]

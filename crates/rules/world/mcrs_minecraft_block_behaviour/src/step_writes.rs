@@ -9,4 +9,6 @@ pub trait StepWrites {
         flags: BlockUpdateFlags,
         limit: u16,
     ) -> bool;
+
+    fn start_fall(&mut self, pos: BlockPos, state: BlockStateId);
 }

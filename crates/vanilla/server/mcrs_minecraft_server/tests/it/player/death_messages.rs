@@ -28,12 +28,10 @@ fn death_packets(packets: &[PacketPayload]) -> Vec<Sent> {
     packets
         .iter()
         .filter_map(|packet| match packet {
-            PacketPayload::PlayerCombatKill(kill) => {
-                Some(Sent::Kill(kill.message.to_text().unwrap()))
-            }
-            PacketPayload::SystemChat(chat) => Some(Sent::Chat {
-                content: chat.content.to_text().unwrap(),
-                overlay: chat.overlay,
+            PacketPayload::PlayerCombatKill { message, .. } => Some(Sent::Kill(message.clone())),
+            PacketPayload::SystemChat { content, overlay } => Some(Sent::Chat {
+                content: content.clone(),
+                overlay: *overlay,
             }),
             _ => None,
         })

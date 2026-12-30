@@ -8,8 +8,6 @@ use crate::column_damage::RegionDamage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CopyFailure {
-    #[error("no quarantine directory is set")]
-    NoDirectory,
     #[error("{}", io::Error::from_raw_os_error(*.0))]
     Os(i32),
     #[error("{0}")]

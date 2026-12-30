@@ -5,7 +5,7 @@ use mcrs_minecraft_client_player::RespawnScreen;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::player_killed::PlayerKilled;
 use mcrs_minecraft_client_world::request_respawn::RequestRespawn;
-use mcrs_minecraft_engine_damage::{DamageSet, Health};
+use mcrs_minecraft_engine_health::{Health, HealthSet};
 use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems};
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::close_top_screen;
@@ -27,8 +27,6 @@ pub struct DeathScreenPlugin;
 impl Plugin for DeathScreenPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<PlayerKilled>()
-            .add_message::<RequestRespawn>()
-            .add_message::<LeaveRequest>()
             .add_observer(despawn_without_entry::<DeathScreen>)
             .add_systems(
                 PreUpdate,
@@ -56,7 +54,7 @@ impl Plugin for DeathScreenPlugin {
                     ),
                 )
                     .chain()
-                    .after(DamageSet::FrameRequests)
+                    .after(HealthSet::FrameRequests)
                     .before(close_top_screen),
             )
             .add_systems(
@@ -183,7 +181,7 @@ mod tests {
     use super::*;
     use crate::in_world_test_app::{Stacked, add_backdrop, backdrop_quads, in_world_app, stacked};
     use crate::pause_screen::PauseScreen;
-    use mcrs_minecraft_engine_damage::{
+    use mcrs_minecraft_engine_health::{
         HealthRequest, HealthRequestPlugin, InitialHealth, spawn_health,
     };
     use mcrs_minecraft_gui_fixtures::gui_test_app::{caption, click, drained, tap_escape};

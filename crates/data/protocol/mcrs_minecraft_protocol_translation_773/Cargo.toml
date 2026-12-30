@@ -22,7 +22,6 @@ mcrs_minecraft_nbt_serde.workspace = true
 serde.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
-mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_layout.workspace = true
@@ -33,6 +32,8 @@ mcrs_minecraft_protocol_translation_rules.workspace = true
 mcrs_minecraft_resource.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_protocol_translation_fixtures.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_protocol_translation = { workspace = true, features = ["oldest-774"] }
 mcrs_minecraft_snbt.workspace = true
 serde_json.workspace = true

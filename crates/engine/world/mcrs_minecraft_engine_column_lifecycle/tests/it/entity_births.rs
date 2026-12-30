@@ -21,6 +21,7 @@ const SUMMONS: [BirthSource; 2] = [
 
 fn world() -> World {
     let mut world = World::new();
+    world.init_resource::<BirthSequences>();
     world.insert_resource(BirthClock(9));
     world.insert_resource(WorldSeed(5));
     let location = ResourceLocationBuf::read("minecraft:overworld").expect("a valid key");
@@ -34,11 +35,10 @@ fn world() -> World {
 fn summon(world: &mut World, summons: &[BirthSource]) -> Vec<EntityUuid> {
     let summons = summons.to_vec();
     world
-        .run_system_once(move |births: EntityBirths| {
-            let mut sequences = BirthSequences::default();
+        .run_system_once(move |mut births: EntityBirths| {
             summons
                 .iter()
-                .map(|source| births.born(source, sequences.next(births.tick(), source)))
+                .map(|source| births.born(source))
                 .collect::<Vec<EntityUuid>>()
         })
         .expect("the system runs")
@@ -48,4 +48,13 @@ fn summon(world: &mut World, summons: &[BirthSource]) -> Vec<EntityUuid> {
 fn cmp_013_two_summons_of_one_tick_get_two_uuids() {
     let uuids = summon(&mut world(), &SUMMONS);
     assert_ne!(uuids[0], uuids[1], "two spawn points give two UUIDs");
+}
+
+#[test]
+fn cmp_024_two_systems_that_name_one_source_in_one_tick_get_two_uuids() {
+    let mut world = world();
+    let block = [BirthSource::Block(BlockPos::new(4, 64, 4))];
+    let first = summon(&mut world, &block);
+    let second = summon(&mut world, &block);
+    assert_ne!(first, second, "one source has one sequence of births");
 }

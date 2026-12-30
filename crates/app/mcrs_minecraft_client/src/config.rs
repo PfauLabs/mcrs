@@ -27,6 +27,7 @@ use mcrs_minecraft_gui_session::StartOptions;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_mesh_format::DrawKind;
+use mcrs_minecraft_motion_state::Rotation;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_network::join::AccessToken;
 #[cfg(not(target_family = "wasm"))]
@@ -88,7 +89,7 @@ const MESH_IN_FLIGHT: usize = 128;
 #[cfg(target_family = "wasm")]
 const MESH_PER_FRAME: usize = 32;
 
-pub const MAX_VIEW_DISTANCE: u8 = *VIEW_DISTANCE_RANGE.end();
+const MAX_VIEW_DISTANCE: u8 = *VIEW_DISTANCE_RANGE.end();
 
 #[derive(Resource, Clone, Default)]
 pub struct Knobs {
@@ -451,8 +452,9 @@ impl Knobs {
             .or_else(|| reject(name, spec, expected))
     }
 
-    pub fn look_override(&self) -> Option<(f32, f32)> {
+    pub fn look_override(&self) -> Option<Rotation> {
         self.pair("LOOK", ',', "expected <yaw>,<pitch> in degrees")
+            .map(|(yaw, pitch)| Rotation::new(yaw, pitch))
     }
 
     pub fn position_override(&self) -> Option<bevy::math::DVec3> {
@@ -534,7 +536,6 @@ impl Knobs {
             sections: limits.sections,
             upload_time: UPLOAD_TIME,
             sprites: SpriteBudget {
-                tint_size: [limits.tint_span; 2],
                 upload: self.upload_budget(),
             },
         });
@@ -691,7 +692,14 @@ pub struct TerrainLimits {
     pub arena_scale: usize,
     pub groups: usize,
     pub sections: usize,
-    pub tint_span: std::num::NonZero<u32>,
+}
+
+impl TerrainLimits {
+    pub const NATIVE: Self = Self {
+        arena_scale: 4,
+        groups: 1 << 23,
+        sections: 1 << 19,
+    };
 }
 
 #[cfg(test)]

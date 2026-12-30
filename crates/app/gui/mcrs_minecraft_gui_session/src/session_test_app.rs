@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_gui_fixtures::gui_test_app::menu_app;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
@@ -7,6 +8,7 @@ use mcrs_minecraft_gui_screen::ScreenStack;
 use crate::disconnected_screen::DisconnectedScreen;
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::message_screen::{MessageScreen, ScreenMessage};
+use crate::reconfiguring_screen::ReconfiguringScreen;
 use crate::session_screens_plugin::SessionScreensPlugin;
 use crate::title_plugin::TitlePlugin;
 use crate::title_screen::TitleScreen;
@@ -15,6 +17,7 @@ use crate::title_screen::TitleScreen;
 pub(crate) enum Stacked {
     Title,
     LevelLoading,
+    Reconfiguring,
     Disconnected,
     Message(ScreenMessage),
     Other,
@@ -22,7 +25,8 @@ pub(crate) enum Stacked {
 
 pub(crate) fn session_app() -> App {
     let mut app = menu_app();
-    app.add_plugins((MenuDrawPlugin, TitlePlugin, SessionScreensPlugin));
+    app.add_plugins((MenuDrawPlugin, TitlePlugin, SessionScreensPlugin))
+        .add_message::<LeaveRequest>();
     app.world_mut().spawn(LocalPlayer);
     app.update();
     app
@@ -38,6 +42,8 @@ pub(crate) fn stacked(app: &App) -> Vec<Stacked> {
             Stacked::Title
         } else if entity.contains::<LevelLoadingScreen>() {
             Stacked::LevelLoading
+        } else if entity.contains::<ReconfiguringScreen>() {
+            Stacked::Reconfiguring
         } else if entity.contains::<DisconnectedScreen>() {
             Stacked::Disconnected
         } else {

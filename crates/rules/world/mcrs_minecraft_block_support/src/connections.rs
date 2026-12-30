@@ -3,19 +3,22 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, ShapeId};
 use mcrs_minecraft_block::placement_filter::FaceTest;
 use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, PlaceRequest, Placement, StepBlocks, StepSchedule, WriteRefusal,
+    BlockBehaviour, OtherPart, PlaceRequest, Placement, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites, WorldKinds, WriteRefusal,
 };
 use mcrs_minecraft_block_key::{block_keys::Block, block_tag_keys as tags};
 use mcrs_minecraft_core::{Axis, Direction, direction::DirectionSet};
+use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::TagKey;
-use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_volume::Unavailable;
 use mcrs_voxel::{BlockPos, BlockStateId, StateTable};
 use std::collections::BTreeMap;
 
 use crate::block_support::BlockSupport;
 use crate::face_test::{self, Rect};
+use crate::parts::BlockParts;
 use crate::placing::{BlockPlacing, Spot};
 
 const LID_REGIONS: [Rect; 5] = [
@@ -152,9 +155,53 @@ pub struct SupportAndConnections {
     pub support: BlockSupport,
     pub connections: BlockConnections,
     pub placing: BlockPlacing,
+    pub parts: BlockParts,
+    pub gravity: GravityStates,
 }
 
-impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
+const FALL_DELAY: i32 = 2;
+
+impl SupportAndConnections {
+    fn schedule_fall<W: StepSchedule<WorldKinds>>(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
+        if let Some(block) = self.gravity.gravity_block(state) {
+            world.schedule_block_tick(at, block, FALL_DELAY, TickUrgency::Normal);
+        }
+    }
+}
+
+impl BlockBehaviour<WorldKinds> for SupportAndConnections {
+    fn block_tick<
+        W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+    >(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
+        if world
+            .state(at + Direction::Down.normal())
+            .is_ok_and(|below| self.gravity.falls(state, below))
+        {
+            world.start_fall(at, state);
+        }
+    }
+
+    fn placed<W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>>(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        new: BlockStateId,
+        _old: BlockStateId,
+        _moved_by_piston: bool,
+    ) {
+        self.schedule_fall(world, at, new);
+    }
+
     fn place(
         &self,
         request: &PlaceRequest,
@@ -175,12 +222,10 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         if !placing.replaceable(replaced, held, Spot::Adjacent) {
             return Err(WriteRefusal::NotPlaceable);
         }
-        let state = placing
-            .placed_state(held, request, replaced)
-            .ok_or(WriteRefusal::NotPlaceable)?;
+        let placement = placing.placement(held, request, target, replaced, &mut read)?;
         let state = self
             .connections
-            .adapt(state, target, PropertySet::EMPTY, &mut read)
+            .adapt(placement.state, target, PropertySet::EMPTY, &mut read)
             .map_err(unloaded)?;
         let stays = self
             .support
@@ -189,10 +234,19 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
             })
             .map_err(unloaded)?;
         if stays {
-            Ok(Placement { target, state })
+            Ok(Placement { state, ..placement })
         } else {
             Err(WriteRefusal::Unsupported)
         }
+    }
+
+    fn other_part(
+        &self,
+        at: BlockPos,
+        state: BlockStateId,
+        read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Option<OtherPart> {
+        self.parts.other(at, state, read)
     }
 
     fn adapt_state(
@@ -205,7 +259,7 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         self.connections.adapt(state, at, listed, read)
     }
 
-    fn update_shape<W: StepBlocks + StepSchedule<K>>(
+    fn update_shape<W: StepBlocks + StepSchedule<WorldKinds>>(
         &self,
         world: &mut W,
         at: BlockPos,
@@ -214,6 +268,7 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         neighbour: BlockPos,
         neighbour_state: BlockStateId,
     ) -> BlockStateId {
+        self.schedule_fall(world, at, state);
         let next = self
             .support
             .update_shape(world, at, state, from, neighbour, neighbour_state);
@@ -235,17 +290,6 @@ pub struct BlockConnections {
     subjects: StateTable<Option<StateSubject>>,
     kits: Vec<Kit>,
     tables: Box<[Box<[i32]>]>,
-}
-
-impl SupportAndConnections {
-    #[must_use]
-    pub fn inert(definitions: &BlockDefinitions) -> Self {
-        Self {
-            support: BlockSupport::inert(definitions),
-            connections: BlockConnections::default(),
-            placing: BlockPlacing::bake(definitions),
-        }
-    }
 }
 
 impl BlockConnections {

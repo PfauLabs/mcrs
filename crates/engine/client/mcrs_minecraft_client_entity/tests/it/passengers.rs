@@ -1,24 +1,33 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::With;
 use bevy_ecs::relationship::RelationshipTarget;
 use glam::DVec3;
-use mcrs_minecraft_client_player::LocalMotion;
+use mcrs_minecraft_client_player::{ClientPlayerPlugin, LocalPlayerAvatar};
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
+use mcrs_minecraft_client_session_fixtures::{login, spawn_info};
 use mcrs_minecraft_core::{Look, RelativeFlags};
-use mcrs_minecraft_engine_entity::{Passengers, Riding, Transform, Velocity};
+use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
+use mcrs_minecraft_engine_entity::{Passengers, Riding};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
-use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_entity_visual::{ClientEntity, Living};
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::{Transform, Velocity};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundRemoveEntities, ClientboundSetPassengers, ClientboundTeleportEntity,
+    ClientboundRemoveEntities, ClientboundRespawn, ClientboundSetPassengers,
+    ClientboundTeleportEntity,
 };
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::{Client, add_entity};
 
 const OWN: i32 = 7;
 
-fn set_passengers(vehicle: i32, passengers: &[i32]) -> ClientboundSetPassengers {
+pub(crate) fn set_passengers(vehicle: i32, passengers: &[i32]) -> ClientboundSetPassengers {
     ClientboundSetPassengers {
         vehicle: VarInt(vehicle),
         passengers: passengers.iter().copied().map(VarInt).collect(),
@@ -162,20 +171,18 @@ fn an_accepted_passenger_stands_and_a_skipped_entity_keeps_its_pose() {
         client
             .app
             .world_mut()
-            .get_mut::<SyncedData>(entity)
-            .expect("a client entity has data")
-            .pose = Pose::Sleeping;
+            .entity_mut(entity)
+            .insert(Pose::Sleeping);
     }
     client.receive(set_passengers(1, &[2, 99]));
     let poses: Vec<Pose> = [2, 3]
         .map(|id| {
             let entity = client.entity(id).expect("the entity was added");
-            client
+            *client
                 .app
                 .world()
-                .get::<SyncedData>(entity)
-                .expect("a client entity has data")
-                .pose
+                .get::<Pose>(entity)
+                .expect("a pig has a pose")
         })
         .into();
     assert_eq!(poses, [Pose::Standing, Pose::Sleeping]);
@@ -202,12 +209,7 @@ fn local_player_client(vehicle: i32) -> (Client, Entity) {
     let player = client
         .app
         .world_mut()
-        .spawn((
-            LocalPlayer,
-            Transform::IDENTITY,
-            Velocity(DVec3::ZERO),
-            LocalMotion(PlayerState::default()),
-        ))
+        .spawn((LocalPlayer, Transform::IDENTITY, Velocity(DVec3::ZERO)))
         .id();
     client.join(JoinedGame {
         player_id: OWN,
@@ -324,11 +326,89 @@ fn a_passenger_ticks_after_its_vehicle_and_takes_its_seat() {
         client.receive(add_entity(2, EntityType::Pig, DVec3::ZERO, 0.0, 0.0));
         client.receive(set_passengers(1, &[2]));
         client.tick();
-        let position = client.inputs(2, |inputs| inputs.motion.current.position);
+        let position = client.inputs(2, |inputs| inputs.transform.translation);
         assert!(
             (position - case.expected).abs().max_element() < 1e-9,
             "{}: {position}",
             case.name
         );
+    }
+}
+
+#[test]
+fn a_respawn_keeps_the_entities_of_its_dimension_and_ends_the_rides_with_the_player() {
+    for (dimension, kept) in [(OVERWORLD, true), (THE_NETHER, false)] {
+        let mut client = Client::new();
+        client
+            .app
+            .add_plugins(ClientPlayerPlugin)
+            .insert_resource(CurrentRegistries::new(test_registries().clone()));
+        let login = login(GameMode::Survival).unwrap();
+        let own = login.player_id;
+        client.receive(login);
+        let player = client
+            .app
+            .world_mut()
+            .query_filtered::<Entity, With<LocalPlayer>>()
+            .single(client.app.world())
+            .unwrap();
+        for id in [1, 3, 4] {
+            client.receive(add_entity(id, EntityType::Pig, DVec3::ZERO, 0.0, 0.0));
+        }
+        client.receive(set_passengers(1, &[own, 3]));
+        client.receive(set_passengers(own, &[4]));
+        let before = [1, 3, 4].map(|id| client.entity(id).unwrap());
+        let [vehicle, beside, on_player] = before;
+        let rides = |client: &Client| {
+            [player, beside, on_player]
+                .map(|entity| client.app.world().get::<Riding>(entity).copied())
+        };
+        assert_eq!(
+            rides(&client),
+            [
+                Some(Riding(vehicle)),
+                Some(Riding(vehicle)),
+                Some(Riding(player))
+            ]
+        );
+
+        client.receive(ClientboundRespawn {
+            player_spawn_info: PlayerSpawnInfo {
+                dimension: dimension.into(),
+                ..spawn_info(GameMode::Survival).unwrap()
+            },
+            data_to_keep: KeptPlayerData::new(),
+        });
+
+        assert_eq!(
+            (
+                [1, 3, 4].map(|id| client.entity(id)),
+                before.map(|entity| client.app.world().get_entity(entity).is_ok()),
+                rides(&client),
+            ),
+            (
+                before.map(|entity| kept.then_some(entity)),
+                [kept; 3],
+                [None, kept.then_some(Riding(vehicle)), None],
+            ),
+            "a respawn in {dimension}"
+        );
+    }
+}
+
+#[test]
+fn a_vehicle_carries_the_local_player_until_its_death_ends() {
+    for (death_time, carried) in [(19, true), (20, false)] {
+        let (mut client, player) = local_player_client(1);
+        client.app.world_mut().spawn((
+            LocalPlayerAvatar,
+            Living {
+                death_time,
+                ..Living::default()
+            },
+        ));
+        client.tick();
+        let place = landing(&client, player).0;
+        assert_eq!(place != DVec3::ZERO, carried, "death time {death_time}");
     }
 }

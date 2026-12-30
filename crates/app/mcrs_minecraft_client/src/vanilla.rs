@@ -11,7 +11,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use mcrs_engine_link::{Stage, Step, TaskEnd, TaskId, TaskOutcome};
 use mcrs_minecraft_client_jar::{
-    self as client_jar, Files, PinnedGroup, PinnedLayer, Stepped, is_resource,
+    self as client_jar, PinnedGroup, PinnedLayer, Stepped, is_resource,
 };
 
 use mcrs_minecraft_font::{ClientLanguage, Font, FontError, FontOptions, ImageSource, Span};
@@ -21,6 +21,7 @@ use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_resource_set::active_resource_set::{ActiveResourceSet, load_on_enter};
 use mcrs_minecraft_resource_set::resource_set::{ResourcePack, ResourceSet};
 use mcrs_minecraft_resource_set::vanilla_source::fill;
+use mcrs_zip::Files;
 
 const BAR_WIDTH: f32 = 400.0;
 const TEXT_SCALE: f32 = 2.0;
@@ -769,14 +770,6 @@ impl Rate {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "copies the text of a progress line into an owned span only on a frame where the text changes"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn draw_progress(
     loading: Res<Loading>,
     font: Option<Res<LoadingFont>>,

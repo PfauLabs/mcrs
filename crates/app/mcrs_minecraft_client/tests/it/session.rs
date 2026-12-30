@@ -6,8 +6,8 @@ use mcrs_minecraft_client_camera::PlayerCamera;
 use mcrs_minecraft_client_column::{Column, Columns, Dimension};
 use mcrs_minecraft_client_column_cache::{Arrivals, ColumnCachePlugin, ColumnStore};
 use mcrs_minecraft_client_player::ClientPlayerPlugin;
-use mcrs_minecraft_client_session::{CurrentDimension, LocalPlayer};
-use mcrs_minecraft_client_session_fixtures::{clock_time, receive, set_time};
+use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, LevelChunksLoad, LocalPlayer};
+use mcrs_minecraft_client_session_fixtures::{air_section, clock_time, receive, set_time};
 use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -20,7 +20,7 @@ use mcrs_minecraft_game_registries::jukebox_song::JukeboxSong;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::{EntryRef, NameLookup, NameTable, ValueView, Values};
+use mcrs_minecraft_item_shape::{EntryRef, ValueView, Values};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_protocol::ConnectionState;
@@ -62,7 +62,7 @@ fn reversed(registry: &'static str) -> impl FnOnce(&mut Received) {
 
 fn disc_song(table: &ItemTable) -> u16 {
     let disc = table
-        .id(NameTable::Item, rl!("minecraft:music_disc_13"))
+        .id(rl!("minecraft:music_disc_13"))
         .expect("the item corpus holds the first music disc");
     let template = ItemTemplate::new(Kind(disc), Count::ONE);
     let stack = StackWithTable::of_template(&template, table);
@@ -111,7 +111,7 @@ fn markers_by_clock(app: &App) -> BTreeMap<String, usize> {
         .collect()
 }
 
-fn set_connection_state(app: &mut App, connection: Entity, state: ConnectionState) {
+pub(crate) fn set_connection_state(app: &mut App, connection: Entity, state: ConnectionState) {
     *app.world_mut()
         .get_mut::<ConnectionState>(connection)
         .unwrap() = state;
@@ -139,7 +139,7 @@ fn receive_respawn(
 fn column(extent: ColumnLayout) -> Column {
     Column::unlit(
         extent.min_section_y(),
-        vec![None; extent.sections().get() as usize],
+        vec![air_section(0); extent.sections().get() as usize],
     )
 }
 
@@ -200,6 +200,13 @@ fn entering_configuration_clears_the_play_world() {
     );
     assert!(before.2.values().any(|count| *count > 0) && before.3 > 0);
     assert_eq!(app.world().resource::<ColumnStore>().len(), 2);
+    app.world_mut().entity_mut(connection).insert((
+        JoinedGame {
+            player_id: 0,
+            dimensions: Vec::new(),
+        },
+        LevelChunksLoad::Started,
+    ));
 
     set_connection_state(&mut app, connection, ConnectionState::Configuration);
 
@@ -212,6 +219,8 @@ fn entering_configuration_clears_the_play_world() {
     assert!(world.get_resource::<ClockTimeMarkers>().is_none());
     assert!(world.resource::<WorldClocks>().is_empty());
     assert!(world.get::<CurrentDimension>(connection).is_none());
+    assert!(world.get::<JoinedGame>(connection).is_none());
+    assert!(world.get::<LevelChunksLoad>(connection).is_none());
 
     let changed = world.resource_ref::<ColumnStore>().last_changed();
     set_connection_state(&mut app, connection, ConnectionState::Configuration);
@@ -500,10 +509,10 @@ fn a_respawn_resets_the_underwater_vision_timer() {
     use bevy::math::DVec3;
     use mcrs_minecraft_block::definition::Blocks;
     use mcrs_minecraft_client_camera::{CameraPlugin, UnderwaterVisionTicks};
-    use mcrs_minecraft_client_column::Section;
+    use mcrs_minecraft_client_column::StoredBlocks;
     use mcrs_minecraft_client_player::Sprint;
     use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
-    use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+    use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
     let mut app = boot(|app| {
         app.init_resource::<ButtonInput<KeyCode>>()
@@ -537,11 +546,8 @@ fn a_respawn_resets_the_underwater_vision_timer() {
     let ticks = |app: &App| app.world().get::<UnderwaterVisionTicks>(player).copied();
 
     for dimension in ["minecraft:overworld", "minecraft:the_nether"] {
-        let mut section = Section::air();
-        section.blocks.fill(water);
-        section.states = vec![water];
-        let mut sections = vec![None; OVERWORLD_EXTENT.sections().get() as usize];
-        sections[4] = Some(section);
+        let mut sections = vec![air_section(0); OVERWORLD_EXTENT.sections().get() as usize];
+        sections[4].blocks = Some(StoredBlocks::filled(water));
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.enter(overworld());
         store.insert(

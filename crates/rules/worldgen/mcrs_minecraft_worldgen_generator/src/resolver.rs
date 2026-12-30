@@ -550,6 +550,7 @@ impl<'a> Resolver<'a> {
             air: self.default_state_of(Block::Air.id()),
             cave_air: self.default_state_of(Block::CaveAir.id()),
             void_air: self.default_state_of(Block::VoidAir.id()),
+            structure_void: self.default_state_of(Block::StructureVoid.id()),
             water: self.default_state_of(Block::Water.id()),
             lava: self.default_state_of(Block::Lava.id()),
             air_states: self.flag_mask(BlockStateFlags::IS_AIR),
@@ -578,7 +579,11 @@ impl<'a> Resolver<'a> {
                 &block(Block::ChippedAnvil)?,
                 &block(Block::DamagedAnvil)?,
             ]),
-            has_block_entity: self.flag_mask(BlockStateFlags::HAS_BLOCK_ENTITY),
+            block_entity_of_state: self
+                .blocks
+                .states()
+                .map(|id| self.blocks.state(id).block_entity)
+                .collect(),
             block_of_state: self
                 .blocks
                 .states()

@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::collections::BTreeMap;
 
 use crate::driver::down;
@@ -83,7 +84,7 @@ pub fn records(file: &str) -> Vec<Record> {
 fn translated() -> Vec<Record> {
     let schema = |protocol| Schema::of(protocol).unwrap();
     let hop = HopContext::new(schema(776), schema(775)).unwrap();
-    let mut state = SessionState::new(Settings::default(), schema(776), schema(775)).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut records = Vec::new();
     for Record { phase, id, body } in capture(776) {
         let mut buf = Vec::new();
@@ -116,22 +117,6 @@ fn bodies(records: &[Record], id: i32) -> Vec<&[u8]> {
         .filter(|record| record.phase == Phase::Configuration && record.id == id)
         .map(|record| record.body.as_slice())
         .collect()
-}
-
-pub fn sorted(tag: NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(mut compound) => {
-            compound.child_tags = compound
-                .child_tags
-                .into_iter()
-                .map(|(name, child)| (name, sorted(child)))
-                .collect();
-            compound.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(compound)
-        }
-        NbtTag::List(list) => NbtTag::List(list.into_iter().map(sorted).collect()),
-        other => other,
-    }
 }
 
 type Registries = Vec<(String, BTreeMap<String, NbtTag>)>;

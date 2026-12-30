@@ -5,7 +5,7 @@ use mcrs_minecraft_collision_shape::{Aabb, PathType};
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_path::PathStatus;
 use mcrs_minecraft_pathfind::{
-    GroundEvaluator, MalusTable, MobFlags, MobInputs, PathSearch, SearchLimits, SearchRegion,
+    GroundEvaluator, MalusTable, MobInputs, PathFlags, PathSearch, SearchLimits, SearchRegion,
     SearchScratch,
 };
 use mcrs_minecraft_physics_fixtures::TestFixture;
@@ -154,23 +154,23 @@ fn generate_mob(random: &mut XoroshiroRandom) -> MobInputs {
     let position = DVec3::new(0.5, y, 0.5);
     let mut mob = MobInputs::new(
         TestFixture::query_entity(position),
-        Aabb::of_body(position, width, height),
+        Aabb::of_entity(position, width, height),
         width,
         height,
     );
     mob.on_ground = on_ground;
-    let mut flags = MobFlags::default();
+    let mut flags = PathFlags::default();
     for flag in [
-        MobFlags::OPEN_DOORS,
-        MobFlags::FLOAT,
-        MobFlags::WALK_OVER_FENCES,
+        PathFlags::CLOSED_DOORS,
+        PathFlags::WATER_SURFACE,
+        PathFlags::WALK_OVER_FENCES,
     ] {
         if chance(random, 1, 4) {
             flags = flags.union(flag);
         }
     }
     if chance(random, 1, 8) {
-        flags = flags.without(MobFlags::PASS_DOORS);
+        flags = flags.without(PathFlags::PASS_DOORS);
     }
     mob.path.flags = flags;
     mob.in_floatable_fluid = chance(random, 1, 4);
@@ -281,7 +281,6 @@ fn sweep(seeds: Range<u64>) -> Sweep {
         let (popped, written) = match GroundEvaluator::new(
             &generated.world,
             &SPECIAL.tables,
-            &SPECIAL.types,
             &generated.mob,
             &region,
             &mut scratch,
@@ -303,7 +302,7 @@ fn sweep(seeds: Range<u64>) -> Sweep {
         let outcome = match (written, path.status) {
             (false, _) => Outcome::Empty,
             (true, PathStatus::Reached) => Outcome::Reached,
-            (true, PathStatus::Partial) => Outcome::Partial,
+            (true, PathStatus::NoWay | PathStatus::SearchLimit) => Outcome::Partial,
         };
         match outcome {
             Outcome::Empty => result.counts.empty += 1,

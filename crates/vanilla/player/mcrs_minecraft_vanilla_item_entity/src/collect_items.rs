@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
+use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::In;
@@ -14,17 +15,24 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_player_state::PlayerShape;
+use mcrs_minecraft_engine_session::Owner as PlayerOwner;
 use mcrs_minecraft_engine_slot_gate::GateQuery;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::SlotChanged;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_player::INVENTORY_SLOTS;
 use mcrs_minecraft_inventory_player::Slot;
 use mcrs_minecraft_inventory_player::Stacking;
@@ -34,6 +42,7 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::Collect;
 use crate::ItemCollector;
@@ -46,41 +55,84 @@ use crate::step_items::Stepped;
 #[derive(Resource, Debug, Default)]
 pub(crate) struct Claimed(Vec<Entity>);
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Collector {
+    uuid: u128,
+    entity: Entity,
+    reach: Aabb,
+    mode: Collect,
+}
+
+type PlayerParts = (
+    Entity,
+    &'static EntityUuid,
+    &'static Transform,
+    PlayerShape,
+    Option<&'static PlayerGameMode>,
+    Option<&'static Health>,
+);
+
+fn player_mode(game_mode: Option<&PlayerGameMode>, health: Option<&Health>) -> Option<Collect> {
+    if !health.is_none_or(Health::has_health) {
+        return None;
+    }
+    match game_mode.map_or(GameMode::Survival, |mode| mode.0) {
+        GameMode::Survival | GameMode::Adventure => Some(Collect::Survival),
+        GameMode::Creative => Some(Collect::Creative),
+        GameMode::Spectator => None,
+    }
+}
+
 pub(crate) fn collect_items(
     mut commands: Commands,
     stepped: Res<Stepped>,
-    items: Query<(&ItemEntity, Option<&Owner>)>,
-    collectors: Query<(Entity, &ItemCollector)>,
+    items: Query<(&ItemEntity, &Transform, Option<&Owner>)>,
+    players: Query<PlayerParts, (With<Player>, With<PlayerOwner>)>,
+    others: Query<(Entity, &ItemCollector), Without<Player>>,
     mut claimed: ResMut<Claimed>,
-    mut sorted: Local<Vec<(u128, Entity, Aabb)>>,
+    mut sorted: Local<Vec<Collector>>,
 ) {
     claimed.0.clear();
     sorted.clear();
-    sorted.extend(collectors.iter().map(|(entity, collector)| {
-        (
-            collector.uuid,
-            entity,
-            pickup_box(collector.bounds, collector.vehicle),
-        )
+    sorted.extend(players.iter().filter_map(
+        |(entity, uuid, transform, shape, game_mode, health)| {
+            Some(Collector {
+                uuid: uuid.as_u128(),
+                entity,
+                reach: pickup_box(shape.bounds(transform.translation), None),
+                mode: player_mode(game_mode, health)?,
+            })
+        },
+    ));
+    sorted.extend(others.iter().map(|(entity, collector)| Collector {
+        uuid: collector.uuid,
+        entity,
+        reach: pickup_box(collector.bounds, collector.vehicle),
+        mode: collector.mode,
     }));
-    sorted.sort_unstable_by_key(|(uuid, entity, _)| (*uuid, *entity));
+    sorted.sort_unstable_by_key(|collector| (collector.uuid, collector.entity));
     for stepped in &stepped.0 {
-        let Ok((item, owner)) = items.get(stepped.stack) else {
+        let Ok((item, transform, owner)) = items.get(stepped.stack) else {
             continue;
         };
-        let bounds = Aabb::of_body(stepped.position, ITEM_SIZE, ITEM_SIZE);
+        let bounds = Aabb::of_entity(transform.translation, ITEM_SIZE, ITEM_SIZE);
         let owner = owner.map(|owner| owner.0);
-        for &(uuid, collector, reach) in &sorted {
-            if item.can_be_picked_up_by(owner, uuid) && reach.intersects(&bounds) {
+        for &collector in &sorted {
+            if item.can_be_picked_up_by(owner, collector.uuid)
+                && collector.reach.intersects(&bounds)
+            {
                 let stack = stepped.stack;
                 commands.queue(move |world: &mut World| {
-                    if world.resource::<Claimed>().0.contains(&stack) {
+                    if world.get_entity(stack).is_err()
+                        || world.resource::<Claimed>().0.contains(&stack)
+                    {
                         return;
                     }
                     let offer = Offer {
                         stack,
-                        collector,
-                        refused: refused_slots(world, stack, collector),
+                        collector: collector.entity,
+                        mode: collector.mode,
+                        refused: refused_slots(world, stack, collector.entity),
                     };
                     if let Err(error) = world.run_system_cached_with(pick_up, offer) {
                         tracing::error!(%error, "the pickup of an item entity did not run");
@@ -95,6 +147,7 @@ pub(crate) fn collect_items(
 struct Offer {
     stack: Entity,
     collector: Entity,
+    mode: Collect,
     refused: u64,
 }
 
@@ -128,7 +181,7 @@ fn refused_slots(world: &World, stack: Entity, collector: Entity) -> u64 {
 fn pick_up(
     In(offer): In<Offer>,
     mut commands: Commands,
-    collectors: Query<(&Slots, Option<&Selected>, &ItemCollector)>,
+    collectors: Query<(&Slots, Option<&Selected>)>,
     dropped: Query<&MotionId, With<Dropped>>,
     mut stacks: ParamSet<(Stacks, Query<&mut Count>)>,
     mut picked: MessageWriter<PickedUp>,
@@ -138,7 +191,7 @@ fn pick_up(
     if claimed.0.contains(&offer.stack) {
         return;
     }
-    let (Ok((slots, selected, collector)), Ok(id)) =
+    let (Ok((slots, selected)), Ok(id)) =
         (collectors.get(offer.collector), dropped.get(offer.stack))
     else {
         return;
@@ -174,7 +227,7 @@ fn pick_up(
         slot,
         |index, moved| merges.push((index, moved)),
     );
-    let stays = match collector.mode {
+    let stays = match offer.mode {
         Collect::Survival => end.rest,
         Collect::Creative => 0,
     };
@@ -208,7 +261,7 @@ fn pick_up(
                 stacks.p1(),
                 offer.stack,
                 rest,
-                collector.mode,
+                offer.mode,
             );
         }
         (None, Some(rest)) => {
@@ -217,7 +270,7 @@ fn pick_up(
                 counts.reborrow(),
                 offer.stack,
                 rest,
-                collector.mode,
+                offer.mode,
             );
         }
         (None, None) => {

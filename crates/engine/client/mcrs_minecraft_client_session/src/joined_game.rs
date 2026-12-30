@@ -1,3 +1,4 @@
+use crate::session::LevelChunksLoad;
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
@@ -28,6 +29,15 @@ pub struct JoinSettings {
     pub hardcore: bool,
     pub show_death_screen: bool,
     pub spawn: PlayerSpawnInfo,
+}
+
+#[derive(Bundle)]
+pub(crate) struct PlayPhase {
+    joined: JoinedGame,
+    settings: JoinSettings,
+    dimension: CurrentDimension,
+    weather: WeatherLevel,
+    chunks: LevelChunksLoad,
 }
 
 impl CurrentDimension {
@@ -89,19 +99,20 @@ fn on_login(
         );
         return;
     }
-    commands.entity(event.entity).insert((
-        JoinedGame {
+    commands.entity(event.entity).insert(PlayPhase {
+        joined: JoinedGame {
             player_id: login.player_id,
             dimensions: login.dimensions,
         },
-        CurrentDimension::of(&login.player_spawn_info),
-        WeatherLevel::default(),
-        JoinSettings {
+        dimension: CurrentDimension::of(&login.player_spawn_info),
+        weather: WeatherLevel::default(),
+        chunks: LevelChunksLoad::default(),
+        settings: JoinSettings {
             hardcore: login.hardcore,
             show_death_screen: login.show_death_screen,
             spawn: login.player_spawn_info,
         },
-    ));
+    });
 }
 
 fn on_respawn(

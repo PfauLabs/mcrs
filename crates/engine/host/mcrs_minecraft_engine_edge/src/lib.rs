@@ -2,12 +2,14 @@
 
 mod backlog;
 mod batch_pacing;
+mod column_packing;
 mod column_views;
 mod departure_routing;
 mod dim_lifecycle;
 mod dim_outputs;
 mod edge_stats;
 mod entity_replication;
+mod link_window;
 mod muxer_link;
 mod muxer_plugin;
 mod muxer_stage;

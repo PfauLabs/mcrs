@@ -1,4 +1,4 @@
-"""Prints the player list packets of a capture of ../translation-776/bot.py.
+"""Prints the player list packets of a capture of ../bot.py.
 
 usage: python3 -I report.py PACKETS_JSON CAP
 

@@ -38,10 +38,12 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:hopper",
         "container": {
           "slot_count": 5
         }
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "item_specific_speeds": [
           {

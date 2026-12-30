@@ -146,30 +146,9 @@ The order of the enchantments in step 4 is unspecified (kind: unspecified). The 
 take them in the order of the component. The order changes the result only when two enchantments of
 the tool have this effect. A parity test uses a tool with at most one such enchantment.
 
-**BDR-XP-003** (`source_suggested`, semantic, confidence medium). A value effect changes an input `v`
-at a level `L` as this table states. Each field is a level-based value at `L` (LOOT-NUM-021 of
-`loot-conditions.md`). Each step is in f32, unless the row states otherwise.
-
-| Type | Result | Draws |
-|------|--------|-------|
-| `add` | `v + value` | none |
-| `multiply` | `v × factor` | none |
-| `set` | `value` | none |
-| `exponential` | the f32 narrow of the f64 product of `v` and the f64 power `base` to `exponent`. Each operand is the f64 widen of its f32 value. | none |
-| `all_of` | each effect of `effects`, in the order of the list, each on the result of the one before | the draws of each effect, in that order |
-| `remove_binomial` | `v − k`, with `k` as below | below |
-
-For `remove_binomial`, let `n` be `v` and `p` the value of `chance`. Calculate `k` as follows:
-
-- When `n ≤ 128`, or `n × p < 20`, or `n × (1 − p) < 20`: take one `F` for each integer `i` with
-  `0 ≤ i < n`. `k` is the number of draws with `F < p`. For `n ≤ 0`, take no draw, and `k` is 0.
-- Otherwise: let `m = floor(n × p)` and `s = sqrt(n × p × (1 − p))`. The products are in f32, and
-  `floor`, `sqrt` and the steps below are in f64. Let `G` be one draw of the standard normal
-  distribution. `k` is `m + G × s`, rounded to the nearest integer, with a half rounded toward
-  positive infinity. Then limit `k` to the range from 0 to `n` converted to an i32 toward zero.
-
-`G` is not a kind of LOOT-RND-006. A parity test compares only the distribution of `k`. This rule
-states the value effects of `minecraft:block_experience` only.
+**BDR-XP-003** (`source_suggested`, semantic, confidence medium). ENCH-VAL-001 and ENCH-VAL-002 of
+`enchantment-effects.md` state the result and the draws of each value effect. The value effects of
+`minecraft:block_experience` have no other rule.
 
 ## 2. Explosions
 

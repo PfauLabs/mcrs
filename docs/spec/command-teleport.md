@@ -6,7 +6,8 @@
 
 This document states the tree of `teleport` and its alias `tp`, and how each form computes the
 destination. It also states the packets that a player receives after a move, and the messages.
-It does not prescribe an architecture.
+It states the state of an entity that is not a player after a move. It does not prescribe an
+architecture.
 
 ## 0. Conventions
 
@@ -98,17 +99,18 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   2. (kind: wire) Each relative flag of the position and the rotation selects a relative
      value. A relative value is the destination value minus the current value of the victim.
      Each other value is absolute.
-     The yaw and the pitch to apply are wrapped to `[−180, 180)`. The wrap occurs first.
-     The final pitch of the victim is clamped to `[−90, 90]`. Without the pitch flag, the final
-     pitch is the pitch to apply, then clamped. With the pitch flag, the final pitch is the
-     current pitch plus the pitch to apply, then clamped. `player_position` carries the
-     wrapped values, not the clamped values. The client clamps the pitch in the same way.
+     The yaw and the pitch to apply are wrapped to `[−180, 180)` (`entity-physics.md`,
+     PHY-ROT-001). The wrap occurs first. PHY-ROT-004 then gives the final yaw and the final pitch.
+     It adds a relative value to the yaw or the pitch that the victim holds, and it clamps only the
+     pitch. The server does not wrap the final yaw again. `player_position` carries the wrapped
+     values, not the final values. The client computes PHY-ROT-004 in the same way.
   3. The victim moves:
-     - A player that sleeps wakes up first. A player that spectates through another entity gets
-       its own camera back.
+     - A victim that sleeps in a bed wakes up first (CMD-TP-020). A player that spectates
+       through another entity gets its own camera back.
      - The victim leaves its vehicle.
-     - The passengers of a victim that is not a player move with it. In another dimension,
-       they mount the victim again after the move.
+     - The passengers of a victim that is not a player move with it (CMD-TP-017). In another
+       dimension, they mount the victim again after the move (`dimension-change.md`,
+       DIM-CHG-009).
   4. If the move fails, steps 5 to 7 do not occur for this victim. A move fails when the
      victim is removed, or when the game cannot create the victim in the other dimension.
   5. If there is a facing target, the victim turns to face it (CMD-TP-011). A player also
@@ -116,7 +118,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
      A mob also gets the flag "look override" (`mob-goals.md`, GOAL-CTL-010).
   6. Unless the victim is a living entity that glides with elytra, its vertical velocity
      becomes 0, and it is on the ground.
-  7. A mob stops its path.
+  7. A mob stops its path. This is a stop of `pathfinding.md`, PATH-ORD-001.
+- CMD-TP-024 states what each step keeps and resets.
 - **Postconditions for a player in the same dimension** (kind: wire, except the head yaw):
   - The player receives `player_position` with a new teleport id and the values of step 2.
   - The packet has a velocity of zero and the relative set of CMD-TP-006.
@@ -125,11 +128,14 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   `dimension-change.md`, DIM-CHG-001 to DIM-CHG-008, states. `player_position` of
   DIM-CHG-003, step 5, carries the values of step 2 and the relative set of CMD-TP-006. The
   head yaw of the player becomes its final yaw. CMD-TP-013 states the values.
+- **Postconditions for an entity that is not a player, in the same dimension:** CMD-TP-016 to
+  CMD-TP-018 state them.
 - **Postconditions for an entity that is not a player, in another dimension:** a new entity
   replaces the victim (`dimension-change.md`, DIM-CHG-009). Steps 5 to 7 apply to the new
-  entity (CMD-TP-008).
+  entity (CMD-TP-008). CMD-TP-019 states its state.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as an operator
+Provenance: `source_suggested`. Kind: semantic. The wake of a victim that is not a player is
+`design`, kind deviation (CMD-TP-020). Confidence: medium. Experiment: as an operator
 at `0.5 64 0.5`, run `tp ~1 ~ ~`, and capture `player_position`. Its x is 1.0 with the flag for
 x set, and its y and z are 0.0 with their flags set. Then run `tp @s ~ ~ ~ 0 270`. The pitch in
 `player_position` is −90.0, and the player looks straight up. Then run `tp @s ~ ~ ~ 0 100`. The
@@ -200,16 +206,22 @@ and read `1.500000`, `2.000000` and `3.500000` in the message.
   - The facing target is a position:
     - `facing <facingLocation>`: the resolved `facingLocation`.
     - `facing entity <facingEntity> [<facingAnchor>]`: the position of `facingEntity`. With
-      the anchor `eyes`, add the eye height of `facingEntity` to y.
+      the anchor `eyes`, add the eye height of `facingEntity` to y. This applies to each type
+      of entity.
+  - The eye height of an entity is that of its current dimensions. These follow its type, its
+    pose and its age. A living entity also has the `scale` attribute (`entity-physics.md`,
+    PHY-BOX-003).
   - The victim looks from its own anchor that the source anchor names. With `feet`, this is
     the position of the victim. With `eyes`, add the eye height of the victim to y.
   - Let `(dx, dy, dz)` be the facing target minus the anchor of the victim, and
     `h = √(dx² + dz²)`. In degrees:
     - the pitch of the victim is `−atan2(dy, h)`, wrapped to `[−180, 180)`;
     - the yaw of the victim is `atan2(dz, dx) − 90`, wrapped to `[−180, 180)`;
-    - the head yaw of the victim is its yaw.
-- **Postconditions:** the server sends this rotation to the player in no packet. The client
-  computes it from `player_look_at` (CMD-TP-012).
+    - the head yaw of a living victim is its yaw;
+    - the body yaw of a living victim is its yaw.
+- **Postconditions:** the server sends this rotation to a player victim in no packet. The client
+  computes it from `player_look_at` (CMD-TP-012). CMD-TP-018 states how viewers get the
+  rotation of a victim that is not a player.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as an operator at
 `0.5 64 0.5` with yaw 30, run `tp @s ~ ~ ~ facing 0.5 64 10.5`. Capture `player_position`: its
@@ -256,8 +268,9 @@ is 0, at entity is true, its entity id is the id of the cow, and its to anchor i
     source, not to the victim.
   - The relative set has no flag of x, y or z (CMD-TP-006). Thus `player_position` carries the
     absolute position of the destination.
-  - The relative set keeps the velocity flags of the relative axes. The victim keeps its
-    velocity on those axes, and its velocity on the other axes becomes 0.
+  - The relative set keeps the velocity flags of the relative axes. A player keeps its
+    velocity on those axes, and its velocity on the other axes becomes 0. CMD-TP-016 states
+    the velocity of an entity that is not a player.
   - The rotation follows CMD-TP-005, step 2, with the yaw and the pitch of the victim. Without
     `<rotation>`, the victim keeps its rotation.
   - A facing target in the form `facing entity` is the position of `facingEntity` in its own
@@ -338,6 +351,154 @@ Overworld, run `execute in minecraft:the_end run tp @s 0 25000000 0`. The reply 
 
 ---
 
+### CMD-TP-016: State of an entity that is not a player after a move
+
+- **Inputs:** a victim that is not a player, after step 3 of CMD-TP-005.
+- **Behavior:**
+  - **Velocity:** on the x axis and the z axis, the victim keeps its velocity when the
+    coordinate of that axis is relative (`~` or `^`). Otherwise, the velocity on that axis
+    becomes 0. The vertical velocity follows step 6 of CMD-TP-005. A victim that glides keeps
+    its vertical velocity only when the y coordinate is relative. Otherwise, it becomes 0.
+  - The server does not rotate the velocity, also when the yaw or the pitch changes. The
+    `<destination>` forms have no relative coordinate, thus the velocity becomes 0.
+  - (kind: unspecified) The velocity of a victim that a player controls.
+  - **Rotation:** the yaw and the pitch are the final values of CMD-TP-005, step 2. Without
+    `<rotation>`, `facing` and `<destination>`, the victim keeps the rotation that it has
+    after step 3.
+  - **Head yaw:** the head yaw of a living victim becomes its final yaw. This applies also
+    when the command does not change the yaw.
+  - **Body yaw:** without `facing`, the move does not set the body yaw. The body rotation
+    (`mob-goals.md`, GOAL-CTL-006) does not count the move as movement of the mob.
+    With `facing`, CMD-TP-011 applies.
+  - **Fall distance:** the victim keeps its fall distance. The move itself adds nothing to it
+    and subtracts nothing from it. Thus a victim that fell can take that fall damage when it
+    next lands (`entity-physics.md`, PHY-FALL-001).
+  - **On-ground flag:** step 6 of CMD-TP-005 sets it to true, also in the air. The flag of a
+    victim that glides does not change. The next physics step of the victim computes the flag
+    again.
+  - **Path:** step 7 of CMD-TP-005 stops the path. A goal or a brain can start a new path in
+    a later tick.
+  - The move changes no other state. For example, the victim keeps its goals, its target and
+    its brain (`mob-brain.md`, BRAIN-VAN-008).
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: run
+`tick freeze`. Then run
+`summon pig 0.5 100 0.5 {Motion:[0.5,-1.0,0.5],Rotation:[30f,0f],fall_distance:10.0d}`. Then run
+`execute positioned 0.5 100 0.5 run tp @e[type=pig] ~ ~ 5.5`, and read the entity data. `Motion`
+is `[0.5, 0.0, 0.0]`, `Rotation` is `[30.0, 0.0]`, `fall_distance` is 10.0 and `OnGround` is 1.
+
+### CMD-TP-017: Vehicle and passengers of an entity that is not a player
+
+- **Inputs:** a victim that is not a player, which has a vehicle or passengers. The destination
+  is in the dimension of the victim.
+- **Behavior:**
+  - A victim that is a passenger leaves its vehicle. The command does not move the vehicle,
+    and it does not stop the path of the vehicle. The victim goes to the position of
+    CMD-TP-004, also when a coordinate is relative (CMD-TP-021).
+  - Each passenger of the victim, direct or indirect, stays on its vehicle.
+  - Each passenger goes to the destination plus its offset to the victim. It keeps its yaw
+    difference and its pitch difference to the victim.
+  - The velocity of a passenger follows its own velocity and the relative axes, as CMD-TP-016
+    states. The head yaw of a living passenger becomes its yaw.
+  - Steps 5 to 7 of CMD-TP-005 do not apply to a passenger. Thus a passenger does not turn to
+    a facing target.
+- **Postconditions** (kind: wire): a player that is a passenger receives these packets:
+  1. `player_position` with a new teleport id, for its own move;
+  2. `teleport_entity` for the victim.
+- A player that controls the victim gets in `teleport_entity` the values and the relative set
+  of the move of the victim. Each other player that is a passenger gets the new values of the
+  victim and an empty relative set.
+
+Provenance: `source_suggested`. Kind: semantic, except the packets, which are wire. The
+position of a victim that leaves its vehicle is `design`, kind deviation (CMD-TP-021).
+Confidence: medium. Experiment: summon a pig with a chicken as its passenger. Run
+`tp @e[type=pig] ~ ~5 ~`. The chicken still rides the pig. Then let a player ride the pig, and
+run the same command. That client receives `player_position` and then `teleport_entity`.
+
+### CMD-TP-018: What viewers receive after a move in the same dimension
+
+- **Inputs:** a victim that is not a player, moved inside its dimension.
+- **Behavior:**
+  - This item applies to a type that the client simulates (`entity-tracking.md`, section 7.1).
+    It also applies to a type with no update interval (TRK-TYPE-001). Each viewer that is not a
+    passenger of the victim receives `teleport_entity` at once. The packet has the new
+    position, velocity, yaw, pitch and on-ground flag, and an empty relative set
+    (`client-entities.md`, CENTS-MOVE-004).
+  - It is unspecified whether these values are those before or after steps 5 and 6 of
+    CMD-TP-005.
+  - Each other type: the command sends no packet of its own to the viewers. The next update of
+    the tracker sends the new state (`entity-tracking.md`, TRK-UPD-001 to TRK-UPD-004).
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: with a second
+player as a viewer, run `tp` on an item and then on a pig, each 20 blocks away. Capture the
+packets. The item has a `teleport_entity`. The pig has an `entity_position_sync` and no
+`teleport_entity`.
+
+### CMD-TP-019: State of an entity that is not a player in another dimension
+
+- **Behavior:**
+  - The new entity of `dimension-change.md`, DIM-CHG-009, keeps the state that a save of the
+    victim holds. Examples are health, effects, attributes, equipment, fire, air, fall
+    distance, custom name and tags.
+  - It loses the state that a save does not hold, for example its path, its goals and its
+    target. A brain loads as `mob-brain.md`, BRAIN-VAN-008, states.
+  - Position, velocity and rotation follow CMD-TP-016, from the values of the victim. The
+    on-ground flag follows step 6 of CMD-TP-005.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: run
+`summon pig 0 64 0 {NoAI:1b,Invulnerable:1b,Health:5f,fall_distance:7.0d}`. Then run
+`execute in minecraft:the_nether run tp @e[type=pig] 0 64 0`. In the Nether, the pig has the
+health 5 and the fall distance 7.
+
+### CMD-TP-024: What a move keeps and resets
+
+- **Inputs:** one victim whose move does not fail, in its own dimension.
+- **Behavior:** the server does these steps in this order. The first column gives the step of
+  CMD-TP-005 that a step belongs to.
+
+| Step of CMD-TP-005 | A player | An entity that is not a player |
+|--------------------|----------|--------------------------------|
+| 3 | wakes up, takes its own camera back, leaves its vehicle | wakes up, leaves its vehicle |
+| 3 | gets the position, the final yaw and pitch, and the velocity of the relative set, all at once | the same |
+| 3 | the head yaw becomes the final yaw | the same, for a living entity |
+| 3 | the server sends `player_position` and waits for its accept (`teleport-confirmation.md`) | the viewers get the packets of CMD-TP-018 |
+| 5 | with a facing target: the yaw and the pitch of CMD-TP-011, then the packet `player_look_at` | with a facing target: the yaw and the pitch of CMD-TP-011 |
+| 6 | the vertical velocity on the server becomes 0, then the on-ground flag becomes true | the same |
+| 7 | nothing | a mob stops its path |
+
+- **Postconditions:** the table states the values after step 7. "Kept" means the value before the
+  command.
+
+| Value | A player | An entity that is not a player |
+|-------|----------|--------------------------------|
+| velocity on x and z | kept on a relative axis, else 0; the client does the same with its own velocity | kept on a relative axis, else 0 |
+| vertical velocity | 0 on the server, or as step 3 gives it when the player glides; on the client, kept when y is relative, else 0 | 0, or as step 3 gives it when the victim glides |
+| yaw and pitch | the final values, or the values of CMD-TP-011 | the same |
+| head yaw | equal to the yaw | the same, for a living entity |
+| body yaw | kept; with a facing target, equal to the yaw | the same, for a living entity |
+| fall distance | kept | kept |
+| on-ground flag | true; kept when the player glides. The next move packet sets it again | true; kept when the victim glides. The next physics step sets it again |
+| path | none | stopped |
+| the count of server ticks in the air (`movement-checks.md`, MVC-VAN-014) | starts again at 0 | none |
+
+- The command resets no fall distance. A player that falls 20 blocks and then moves with `tp` to a
+  place above the ground takes the damage of the full fall when it lands
+  (`entity-physics.md`, PHY-FALL-001 and PHY-FALL-003).
+- No packet tells the client of step 6. Thus the vertical velocity of a player can be different on
+  the two sides until its next move packet.
+- In another dimension, CMD-TP-013 and `dimension-change.md` state the packets of a player. The
+  second table applies also there. CMD-TP-019 states the state of an entity that is not a player.
+
+Provenance: `source_suggested_black_box_confirmed` for the velocity, the yaw, the pitch, the fall
+distance and the on-ground flag of an entity that is not a player: the array `command` of
+`docs/spec/fixtures/entity-rotation.json`, from experiment PHY-E2 of `entity-physics.md`.
+`source_suggested` for the other values. Kind: semantic, except the packets, which are wire.
+Confidence: high for the confirmed values, medium for the others. Experiment: let a player fall from
+y 100 to y 90, and then run `tp @s ~ 80 ~`. The player takes the fall damage of the full distance when
+it lands. Read `fall_distance` directly after the command: it is the value before the command.
+
+---
+
 ## Intentional deviations
 
 ### CMD-TP-008: Steps after a move to another dimension
@@ -374,5 +535,52 @@ Overworld, run `execute in minecraft:the_end run tp @s 0 25000000 0`. The reply 
   occurs only for a removed victim, or for a victim that the game cannot create in the other
   dimension.
 - **Test:** a differential test with a failed move does not compare the result or the message.
+
+### CMD-TP-020: A victim that sleeps wakes up
+
+- **Rule:** CMD-TP-005, step 3, for a victim that is not a player.
+- **Reference:** the game does not wake the victim. The victim moves with its sleep pose. A
+  villager that is now away from its bed stops its sleep in a later tick. The stop of the
+  sleep puts it next to the bed again, which cancels the move.
+- **Reason:** the player who runs the command expects the victim to stay at the destination.
+  A player victim already wakes up first.
+- **Visible to the client:** yes. A sleeping villager that the command moves returns to its
+  bed in the reference.
+- **Bug reference:** none.
+- **Test:** a differential test does not move an entity that sleeps and is not a player.
+
+### CMD-TP-021: Position of a victim that leaves its vehicle
+
+- **Rule:** CMD-TP-017, for a victim that is a passenger.
+- **Reference:** the game computes each relative coordinate from the seat of a living
+  passenger. The passenger then dismounts to a place next to the vehicle. The game applies
+  the relative value from that place. Thus the passenger misses the destination by the
+  distance between the seat and that place.
+- **Reason:** the command states a destination, and the seat has no relation to it.
+- **Visible to the client:** yes. A chicken that leaves a pig arrives near the destination of
+  `~ ~ ~`, and not at it.
+- **Bug reference:** none.
+- **Test:** a differential test does not compare the position of a passenger victim on a
+  relative axis.
+
+### CMD-TP-022: State that mcrs does not have
+
+- **Rule:** CMD-TP-005, steps 3, 5 and 6, CMD-TP-017 and CMD-TP-020, for a victim that is not
+  a player.
+- **mcrs:** an entity that is not a player has no vehicle, no passenger, no sleep, no glide and
+  no flag "look override". The command does nothing for these.
+- **Reason:** mcrs does not have these systems yet.
+- **Visible to the client:** yes. A mob that turns with `facing` can turn away in its next tick.
+- **Test:** a differential test does not compare the rotation of a mob after its next tick.
+
+### CMD-TP-023: An entity that is not a player stays in its dimension
+
+- **Rule:** CMD-TP-005 and CMD-TP-019, for a victim that is not a player in another dimension.
+- **mcrs:** if the destination is not in the dimension of the victim, the command fails before
+  it moves any victim. The failure is a plain text message.
+- **Reason:** mcrs cannot move such an entity to another dimension yet.
+- **Visible to the client:** yes.
+- **Test:** a differential test does not move an entity that is not a player to another
+  dimension.
 
 ---

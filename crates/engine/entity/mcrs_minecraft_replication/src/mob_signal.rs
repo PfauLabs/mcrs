@@ -1,14 +1,17 @@
 use bytes::Bytes;
 use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSetEntityMotion,
-    ClientboundSwingAnimation, ClientboundTakeItemEntity,
+    ClientboundSwingAnimation, ClientboundTakeItemEntity, ClientboundTeleportEntity,
 };
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::encode::record;
 use crate::player_data::Recipients;
@@ -18,7 +21,7 @@ use crate::wire_id::wire_id;
 #[non_exhaustive]
 pub enum MobSignal {
     Hurt {
-        damage_type: u32,
+        damage_type: Id<DamageType>,
     },
     Died,
     Removed,
@@ -35,6 +38,12 @@ pub enum MobSignal {
     Motion {
         velocity: DVec3,
     },
+    Teleported {
+        position: DVec3,
+        velocity: DVec3,
+        look: Look,
+        on_ground: bool,
+    },
 }
 
 impl MobSignal {
@@ -46,7 +55,8 @@ impl MobSignal {
             | Self::Removed
             | Self::Taken { .. }
             | Self::Swing { .. }
-            | Self::Motion { .. } => Recipients::Observers,
+            | Self::Motion { .. }
+            | Self::Teleported { .. } => Recipients::Observers,
         }
     }
 
@@ -64,19 +74,13 @@ impl MobSignal {
             })
         };
         let packet = match self {
-            Self::Hurt { damage_type } => {
-                let Ok(damage_type) = i32::try_from(damage_type) else {
-                    tracing::warn!("the damage type {damage_type} of a hit has no id on the wire");
-                    return Ok(None);
-                };
-                record(&ClientboundDamageEvent {
-                    entity_id,
-                    damage_type: VarInt(damage_type),
-                    cause_entity_id: VarInt(0),
-                    direct_entity_id: VarInt(0),
-                    source_position: None,
-                })?
-            }
+            Self::Hurt { damage_type } => record(&ClientboundDamageEvent {
+                entity_id,
+                damage_type: VarInt(i32::from(damage_type.number())),
+                cause_entity_id: VarInt(0),
+                direct_entity_id: VarInt(0),
+                source_position: None,
+            })?,
             Self::Died => event(ClientboundEntityEvent::DIED)?,
             Self::Removed => event(ClientboundEntityEvent::REMOVED)?,
             Self::Drown => event(ClientboundEntityEvent::DROWN)?,
@@ -98,6 +102,19 @@ impl MobSignal {
             Self::Motion { velocity } => record(&ClientboundSetEntityMotion {
                 entity_id,
                 velocity: LpVec3(velocity),
+            })?,
+            Self::Teleported {
+                position,
+                velocity,
+                look,
+                on_ground,
+            } => record(&ClientboundTeleportEntity {
+                entity_id,
+                position,
+                velocity,
+                look,
+                relatives: RelativeFlags::empty(),
+                on_ground,
             })?,
         };
         Ok(Some(packet))

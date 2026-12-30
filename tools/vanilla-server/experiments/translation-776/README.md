@@ -16,7 +16,7 @@ of a file. A bot or a vanilla client joins the server and the session is recorde
 - `OUT_DIR`: the output directory. The server runs in `OUT_DIR/server`.
 - `ACTIONS`: an optional actions file.
 
-`run.sh` gives each argument after `OUT_DIR` to `bot.py`. The bot stops with the exit code 2 for an
+`run.sh` gives each argument after `OUT_DIR` to `../bot.py`. The bot stops with the exit code 2 for an
 argument that it does not know. When the session ends before `BOT_SECONDS`, or before the bot sent each
 action, the bot says so and the exit code of `run.sh` is 1. An experiment that expects a disconnect
 ends this way. With `CLIENT_INPUT`, no bot runs, and `run.sh` refuses these arguments.

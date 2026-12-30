@@ -1,19 +1,19 @@
 use std::time::{Duration, Instant};
 
+use crate::support::write_block;
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, Messages};
+use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{ResMut, Resource};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, ColumnVersion, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{LOADING_RINGS, SimulationDistance};
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_edge::{ColumnViews, MuxerLink};
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_section::{ColumnIndex, SectionStage};
 use mcrs_minecraft_engine_session::{PlayerSession, SentChunkView};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::chunk::LightData;
@@ -34,7 +34,7 @@ const PATIENCE: Duration = Duration::from_secs(120);
 
 fn server() -> (App, Entity) {
     let mut app = WorldServer {
-        worlds: mcrs_engine_link::Placement::Thread,
+        worlds: mcrs_minecraft_engine_world::WorldPlacement::Thread,
         ..WorldServer::default()
     }
     .start();
@@ -101,13 +101,7 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
     );
     let world = dimension_world(&mut app, label);
     assert_ne!(block_at(world, dimension, pos), Some(glowstone));
-    world
-        .resource_mut::<Messages<BlockSetRequest>>()
-        .write(BlockSetRequest {
-            flags: BlockUpdateFlags::all(),
-            recursion_left: BlockSetRequest::RECURSION_LIMIT,
-            ..BlockSetRequest::set(dimension, pos, glowstone)
-        });
+    write_block(world, pos, glowstone, BlockUpdateFlags::all());
     tick_until(&mut app, label, "the block was placed", |world| {
         block_at(world, dimension, pos) == Some(glowstone)
     });

@@ -7,6 +7,7 @@ pub struct BackgroundPart {
     pub texture: ResourceLocation<'static>,
     pub source: TextureRect,
     pub destination: GuiPoint,
+    pub sheet: SheetSize,
 }
 
 impl BackgroundPart {
@@ -15,11 +16,13 @@ impl BackgroundPart {
         texture: ResourceLocation<'static>,
         source: TextureRect,
         destination: GuiPoint,
+        sheet: SheetSize,
     ) -> Self {
         Self {
             texture,
             source,
             destination,
+            sheet,
         }
     }
 }
@@ -42,5 +45,21 @@ impl TextureRect {
             width,
             height,
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct SheetSize {
+    pub width: i32,
+    pub height: i32,
+}
+
+impl SheetSize {
+    pub const CONTAINER: Self = Self::new(256, 256);
+
+    #[must_use]
+    pub const fn new(width: i32, height: i32) -> Self {
+        Self { width, height }
     }
 }

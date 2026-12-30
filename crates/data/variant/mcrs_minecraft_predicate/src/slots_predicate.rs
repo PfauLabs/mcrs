@@ -1,12 +1,14 @@
 use core::str::FromStr;
 
 use mcrs_minecraft_codec::unique_entries;
-use mcrs_minecraft_data_value::DataValue;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_shape::NameIds;
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::Registries;
 use serde::de::Error as _;
-use serde::{Deserialize, Deserializer};
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::entity_view::EntityView;
 use crate::predicate_issue::PredicateIssue;
@@ -17,8 +19,9 @@ pub(crate) struct SlotsPredicate(Vec<SlotPredicate>);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotPredicate {
+    name: String,
     range: SlotRange,
-    item: DataValue,
+    item: ItemPredicateFile,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,20 +32,30 @@ pub(crate) struct BakedSlotTest {
 
 impl<'de> Deserialize<'de> for SlotsPredicate {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let entries: Vec<(String, DataValue)> = unique_entries(d)?;
+        let entries: Vec<(String, ItemPredicateFile)> = unique_entries(d)?;
         let mut slots = Vec::with_capacity(entries.len());
         for (name, item) in entries {
             let range = name.parse().map_err(|UnknownSlotRange| {
                 D::Error::custom(format_args!("unknown slot range {name}"))
             })?;
-            slots.push(SlotPredicate { range, item });
+            slots.push(SlotPredicate { name, range, item });
         }
         Ok(SlotsPredicate(slots))
     }
 }
 
+impl Serialize for SlotsPredicate {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for slot in &self.0 {
+            map.serialize_entry(&slot.name, &slot.item)?;
+        }
+        map.end()
+    }
+}
+
 impl SlotsPredicate {
-    pub(crate) fn bake<L: NameLookup>(
+    pub(crate) fn bake<L: NameIds>(
         &self,
         registries: &Registries,
         names: &L,
@@ -52,7 +65,7 @@ impl SlotsPredicate {
             .map(|slot| {
                 Ok(BakedSlotTest {
                     range: slot.range,
-                    item: BakedItemPredicate::read(slot.item.as_ref(), names, registries)?,
+                    item: BakedItemPredicate::read(&slot.item, names, registries)?,
                 })
             })
             .collect()
@@ -136,39 +149,39 @@ const SINGLE: [SingleName; 12] = [
     },
     SingleName {
         name: "weapon",
-        slot: 98,
+        slot: EquipmentSlot::MainHand.number(),
     },
     SingleName {
         name: "weapon.mainhand",
-        slot: 98,
+        slot: EquipmentSlot::MainHand.number(),
     },
     SingleName {
         name: "weapon.offhand",
-        slot: 99,
+        slot: EquipmentSlot::OffHand.number(),
     },
     SingleName {
         name: "armor.feet",
-        slot: 100,
+        slot: EquipmentSlot::Feet.number(),
     },
     SingleName {
         name: "armor.legs",
-        slot: 101,
+        slot: EquipmentSlot::Legs.number(),
     },
     SingleName {
         name: "armor.chest",
-        slot: 102,
+        slot: EquipmentSlot::Chest.number(),
     },
     SingleName {
         name: "armor.head",
-        slot: 103,
+        slot: EquipmentSlot::Head.number(),
     },
     SingleName {
         name: "armor.body",
-        slot: 105,
+        slot: EquipmentSlot::Body.number(),
     },
     SingleName {
         name: "saddle",
-        slot: 106,
+        slot: EquipmentSlot::Saddle.number(),
     },
     SingleName {
         name: "horse.chest",
@@ -180,7 +193,13 @@ const SINGLE: [SingleName; 12] = [
     },
 ];
 
-const ARMOR: [u16; 5] = [100, 101, 102, 103, 105];
+const ARMOR: [u16; 5] = [
+    EquipmentSlot::Feet.number(),
+    EquipmentSlot::Legs.number(),
+    EquipmentSlot::Chest.number(),
+    EquipmentSlot::Head.number(),
+    EquipmentSlot::Body.number(),
+];
 
 impl SlotRange {
     fn any_slot(self, test: impl FnMut(u16) -> bool) -> bool {
@@ -199,7 +218,12 @@ impl FromStr for SlotRange {
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         match text {
-            "weapon.*" => return Ok(SlotRange::Run { first: 98, len: 2 }),
+            "weapon.*" => {
+                return Ok(SlotRange::Run {
+                    first: EquipmentSlot::MainHand.number(),
+                    len: 2,
+                });
+            }
             "armor.*" => return Ok(SlotRange::Armor),
             _ => {}
         }

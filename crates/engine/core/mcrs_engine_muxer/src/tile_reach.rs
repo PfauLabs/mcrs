@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use crate::planner::Point;
 use crate::view::View;
 use mcrs_minecraft_entity_key::TileKey;
 
@@ -9,6 +8,12 @@ pub(crate) const MAX_RANGE: u32 = 1536;
 const KEEP_MARGIN: f64 = 1.0;
 
 pub(crate) const RETRACK_STEP: f64 = 0.5;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Point {
+    pub(crate) x: f64,
+    pub(crate) z: f64,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct TileReach {
@@ -91,17 +96,11 @@ pub(crate) fn region(
         let last = ((value + limit) / width).floor() as i32;
         first..=last
     };
-    let layers = i32::from(view.radius.y);
-    let first_y = view.center.y.saturating_sub(layers);
-    let last_y = view.center.y.saturating_add(layers);
     for x in span(point.x) {
         for z in span(point.z) {
             let reach = TileReach::new(point, TileKey::new(x, 0, z), width);
-            if reach.near > limit {
-                continue;
-            }
-            for y in first_y..=last_y {
-                tiles.insert(TileKey::new(x, y, z), reach);
+            if reach.near <= limit {
+                tiles.insert(TileKey::new(x, view.center.y, z), reach);
             }
         }
     }

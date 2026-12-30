@@ -1,19 +1,16 @@
-use bevy_app::AppExit;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
-use bevy_tasks::AsyncComputeTaskPool;
-use mcrs_engine_link::{Link, Placement};
-use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests, claim_generation};
-use mcrs_minecraft_engine_world::DimensionBuild;
-use mcrs_voxel::SectionPos;
-use tracing::error;
+use mcrs_engine_link::Link;
+use mcrs_minecraft_engine_cells::GenerationClaim;
+use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests};
+use mcrs_minecraft_engine_world::StageHosts;
 
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::GenerationStage;
-use crate::plan_dimensions::DimensionPlans;
+use crate::plan_dimensions::NoisePlan;
 
 #[derive(Component)]
 pub struct WorldGeneration {
@@ -29,54 +26,27 @@ impl WorldGeneration {
 #[derive(Resource, Clone, Copy)]
 pub(crate) struct ReleasableColumns(pub(crate) usize);
 
-pub(crate) fn build_world_generation(
-    host: &mut World,
-    label: Entity,
-    build: &DimensionBuild<'_>,
-    _cell: &World,
-) {
-    let Some(worldgen) = host
-        .get_resource::<DimensionPlans>()
-        .and_then(|plans| plans.0.get(build.dimension.location()))
-        .cloned()
+pub(crate) fn attach(host: &mut World, label: Entity, dimension: &mut World) {
+    let Some(NoisePlan {
+        pool,
+        worldgen,
+        rows,
+        report_as,
+    }) = dimension.remove_resource::<NoisePlan>()
     else {
         return;
     };
-    let first = build.type_config.min_y >> SectionPos::BITS;
-    let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
-    let rows = first..first.saturating_add(count);
-    let releasable = host.get_resource::<ReleasableColumns>().copied();
-    let Ok(mut entity) = host.get_entity_mut(label) else {
-        return;
-    };
-    if let Err(claimed) = claim_generation(&mut entity) {
-        error!(dimension = %build.dimension.location(), "{claimed}");
-        host.write_message(AppExit::error());
-        return;
-    }
-    let Some(pool) = AsyncComputeTaskPool::try_get() else {
-        error!(dimension = %build.dimension.location(), "the async compute pool is not set up, so the dimension does not generate");
-        host.write_message(AppExit::error());
-        return;
-    };
     let mut stage = GenerationStage::new(pool, rows);
-    if let Some(bound) = releasable {
+    if let Some(bound) = host.get_resource::<ReleasableColumns>() {
         stage.bound_releasable(bound.0);
     }
-    stage.report_as(build.dimension.location().to_string());
-    let mut link = Link::new(stage, Placement::Thread);
+    stage.report_as(report_as);
+    let mut link = Link::new(stage, StageHosts::of(host).cells);
     link.send(GenerationInput::Context(Box::new(worldgen)));
-    entity.insert(WorldGeneration { link });
+    host.entity_mut(label)
+        .insert((GenerationClaim, WorldGeneration { link }));
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the view list and the centre list allocate only when they change, as they move into the generation link"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn request_world_columns(
     mut generation: Query<(&mut WorldGeneration, &mut ColumnRequests)>,
 ) {

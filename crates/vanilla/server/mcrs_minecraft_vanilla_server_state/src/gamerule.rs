@@ -80,17 +80,9 @@ fn result_of(rule: GameRule, value: i32) -> i32 {
     }
 }
 
-fn current_value(rules: Option<Res<GameRules>>, rule: GameRule) -> i32 {
-    rules.map_or_else(|| GameRules::default().get(rule), |rules| rules.get(rule))
-}
-
-fn query(
-    call: Call<Queried>,
-    rules: Option<Res<GameRules>>,
-    mut output: CommandOutput,
-) -> CommandResult {
+fn query(call: Call<Queried>, rules: Res<GameRules>, mut output: CommandOutput) -> CommandResult {
     let Queried(rule) = call.input;
-    let value = current_value(rules, rule);
+    let value = rules.get(rule);
     output.success(
         call.invocation,
         Text::translate(
@@ -107,7 +99,7 @@ fn query(
 
 fn set(
     call: Call<Assigned>,
-    rules: Option<Res<GameRules>>,
+    rules: Res<GameRules>,
     mut output: CommandOutput,
     mut changes: ResMut<EffectQueue<ServerEdit>>,
 ) -> CommandResult {
@@ -116,7 +108,7 @@ fn set(
         TranslateArg::Text(short_name(rule).into_text()),
         TranslateArg::Text(value_text(rule, value).into_text()),
     ];
-    if current_value(rules, rule) == value {
+    if rules.get(rule) == value {
         return Err(CommandFailure::translate("commands.gamerule.not_set", args));
     }
     output.effect(&mut changes, ServerEdit::GameRule { rule, value });

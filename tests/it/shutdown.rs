@@ -8,7 +8,7 @@ use mcrs_minecraft_client_session::{
     ChunkCacheCenter, ChunkCacheRadius, CurrentDimension, JoinedGame,
 };
 use mcrs_minecraft_engine_channel::ShutdownRequest;
-use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin};
+use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin, WorldFolder};
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries, Registries};
@@ -166,7 +166,7 @@ fn a_joined_client_holds_the_session_and_a_shutdown_request_saves_and_stops_the_
     let mut server = App::new();
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.worlds = DimensionWorldsPlugin {
-        world: Some(world.clone()),
+        world: Some(WorldFolder::Save(world.clone())),
         ..Default::default()
     };
     server.add_plugins(plugins);

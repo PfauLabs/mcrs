@@ -18,6 +18,7 @@ pub fn client_options(options: &BTreeMap<String, String>) -> Result<ClientOption
                 );
             }
             "gamma" => client.brightness = number(key, value)?,
+            "highContrastBlockOutline" => client.high_contrast_block_outline = switch(key, value)?,
             "bobView" | "entityShadows" | "vignette" | "improvedTransparency" => {
                 absent(key, value, "false")?;
             }

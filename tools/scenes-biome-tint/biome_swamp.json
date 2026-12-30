@@ -1,0 +1,90 @@
+{
+ "name": "biome_swamp",
+ "description": "Grass and water across a vertical border of plains and swamp.",
+ "resolution": [
+  320,
+  180
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "chunkSectionFadeInTime": "0.0"
+ },
+ "script": [
+  {
+   "commands": [
+    "time set 6000",
+    "weather clear",
+    "tick freeze"
+   ]
+  },
+  {
+   "command": "fillbiome 0 -64 0 31 -49 47 minecraft:swamp"
+  },
+  {
+   "commands": [
+    "fill -2 -60 16 2 -60 16 minecraft:grass_block strict",
+    "fill -2 -60 20 2 -60 20 minecraft:water strict"
+   ]
+  },
+  {
+   "camera": {
+    "position": [
+     0.0,
+     -51.0,
+     4.0
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "observe_tints": "radius_2",
+   "blocks": [
+    [
+     -2,
+     -60,
+     16,
+     2,
+     -60,
+     16
+    ],
+    [
+     -2,
+     -60,
+     20,
+     2,
+     -60,
+     20
+    ]
+   ]
+  },
+  {
+   "options": {
+    "biomeBlendRadius": "0"
+   }
+  },
+  {
+   "observe_tints": "radius_0",
+   "blocks": [
+    [
+     -2,
+     -60,
+     16,
+     2,
+     -60,
+     16
+    ]
+   ]
+  }
+ ]
+}

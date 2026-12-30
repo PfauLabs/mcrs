@@ -4,9 +4,7 @@ use std::sync::Mutex;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_login::HasJoinedCall;
-use mcrs_minecraft_engine_login::login::{
-    LoginSettings, NetworkCompressionThreshold, ServicesKeysSource,
-};
+use mcrs_minecraft_engine_login::login::{LoginSettings, ServicesKeysSource};
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::WorldHost;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
@@ -17,11 +15,11 @@ use mcrs_minecraft_network::join::{
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::Upstream;
-use mcrs_minecraft_profile::offline_player_uuid;
-use mcrs_minecraft_protocol::PROTOCOL_26_3;
+use mcrs_minecraft_profile::{ProfileProperties, offline_player_uuid};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{CompressionThreshold, PROTOCOL_26_3};
 use mcrs_minecraft_session::{
     HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, SessionCall, VerifiedProfile,
 };
@@ -68,7 +66,7 @@ fn fake_has_joined(_session: &SessionCall, request: &HasJoinedRequest<'_>) -> Ha
     if joined {
         HasJoinedClass::Verified(VerifiedProfile {
             id: ACCOUNT_ID,
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         })
     } else {
         HasJoinedClass::NotVerified
@@ -77,7 +75,7 @@ fn fake_has_joined(_session: &SessionCall, request: &HasJoinedRequest<'_>) -> Ha
 
 fn online_server() -> ServerNetworkPlugin {
     ServerNetworkPlugin {
-        compression_threshold: NetworkCompressionThreshold(0),
+        compression_threshold: CompressionThreshold(0),
         login_mode: LoginMode::Online,
         login: LoginSettings {
             prevent_proxy_connections: true,

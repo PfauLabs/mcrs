@@ -6,25 +6,27 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_damage::HurtTimerCountPlugin;
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::HurtTimerCountPlugin;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player_flow::load_player;
 use mcrs_minecraft_engine_player_flow::write_player;
-use mcrs_minecraft_engine_player_state::PlayerFileState;
+use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerFileState, PlayerFood};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::PlayerDat;
@@ -330,24 +332,6 @@ fn vanilla_player() -> NbtCompound {
     compound_of(entries)
 }
 
-fn sorted(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => {
-            let mut entries: Vec<(String, NbtTag)> = compound
-                .child_tags
-                .iter()
-                .map(|(key, value)| (key.clone(), sorted(value)))
-                .collect();
-            entries.sort_by(|a, b| a.0.cmp(&b.0));
-            NbtTag::Compound(NbtCompound {
-                child_tags: entries,
-            })
-        }
-        NbtTag::List(items) => NbtTag::List(items.iter().map(sorted).collect()),
-        other => other.clone(),
-    }
-}
-
 fn write_file(dir: &std::path::Path, root: NbtCompound) {
     write_player_dat(
         dir,
@@ -376,7 +360,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     load_player(app.world_mut(), player);
     let world = app.world();
     assert!(world.get::<UnreadablePlayerDat>(player).is_none());
-    assert_eq!(world.get::<PlayerFileState>(player).unwrap().score, 12);
+    assert_eq!(world.get::<CarriedFileState>(player).unwrap().score, 12);
     assert_eq!(world.get::<Selected>(player), Some(&Selected(0)));
     assert_eq!(world.get::<Slots>(player).unwrap().occupied().count(), 5);
     assert_eq!(world.get::<EnderItems>(player).unwrap().0.len(), 1);
@@ -385,8 +369,8 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
 
     assert_eq!(
-        sorted(&NbtTag::Compound(rewritten.root)),
-        sorted(&NbtTag::Compound(written))
+        sorted(NbtTag::Compound(rewritten.root)),
+        sorted(NbtTag::Compound(written))
     );
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -419,8 +403,10 @@ fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
     let world = app.world();
     assert!(world.get::<UnreadablePlayerDat>(player).is_none());
     assert_eq!(world.get::<Transform>(player), Some(&arrival));
-    let state = world.get::<PlayerFileState>(player).unwrap();
-    assert_eq!(state.food_level, 20);
+    assert_eq!(
+        world.get::<PlayerFood>(player),
+        Some(&PlayerFood::default())
+    );
     assert_eq!(world.get::<Air>(player), Some(&Air::new(300)));
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -436,7 +422,7 @@ fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
     load_player(app.world_mut(), player);
     assert_eq!(
         app.world()
-            .get::<PlayerFileState>(player)
+            .get::<CarriedFileState>(player)
             .unwrap()
             .team
             .as_deref(),

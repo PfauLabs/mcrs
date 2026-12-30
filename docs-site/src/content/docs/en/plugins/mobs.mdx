@@ -1,0 +1,347 @@
+---
+title: Drive a mob
+description: Give one mob a goal, send it to a block or to an entity, read how the walk ends, choose its mind, and see its path and goals in a vanilla client.
+sidebar:
+  order: 16
+kind: how-to
+audience: [jvm, rust]
+stability: changing
+tracking: [228, 231]
+sources:
+  - crates/rules/mob/mcrs_minecraft_goals/src/goal_spec.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob/src/targets.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/teleport.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/path_query.rs
+  - examples/pets/src/scout_plugin.rs
+  - examples/pets/src/pets_plugin.rs
+  - examples/pets/src/main.rs
+  - examples/pets/src/pasture_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/path_order_request.rs
+  - examples/pets/src/unafraid_mind.rs
+  - examples/pets/src/nap_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/alert_mobs.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/anger_mobs.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/block_goal_world.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/idle_goals.rs
+  - crates/rules/mob/mcrs_minecraft_mob_control/src/navigation.rs
+  - crates/rules/mob/mcrs_minecraft_mob_control/src/path_walk.rs
+  - crates/rules/mob/mcrs_minecraft_pathfind/src/path_flags.rs
+  - crates/rules/mob/mcrs_minecraft_mob_view/src/intent.rs
+  - crates/rules/mob/mcrs_minecraft_mob_view/src/mob_view.rs
+  - crates/rules/mob/mcrs_minecraft_goals/src/mob_goals.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/mob_navigation_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/mob_set.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/src/search_queue.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_goal_app.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mind_commands.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_plugin.rs
+  - crates/data/entity/mcrs_minecraft_debug_value/src/debug_path.rs
+  - crates/data/entity/mcrs_minecraft_debug_value/src/debug_goal.rs
+  - crates/engine/core/mcrs_minecraft_engine_debug/src/publish_values.rs
+  - crates/engine/core/mcrs_minecraft_engine_debug/src/debug_listeners.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_debug/src/mob_debug_plugin.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/goal_names.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs
+  - docs/spec/mob-goals.md
+  - docs/spec/pathfinding.md
+  - docs/spec/debug-views.md
+verified:
+  snapshot: "26.4"
+  commit: 989e76a92d
+  date: 2026-12-26
+---
+
+import Example from '~/components/Example.astro';
+import Status from '~/components/Status.astro';
+
+This page is for a plugin that sends a mob to a place, follows a player with it, stops it, or changes how one mob behaves.
+
+A mob that walks to a target has the component `Navigation`. It belongs to the mob and not to its AI, so each system of the dimension world can use it.[^1203] The minds of the vanilla animals use the same component.
+
+The code on this page comes from the example server [`examples/pets`](https://github.com/PfauLabs/mcrs/tree/main/examples/pets) and from the repository tests. Run the example with `cargo run -p mcrs_minecraft_pets -- 25565`. Four pigs stand in front of the spawn point. One follows the nearest player when that player is more than 4 blocks away, and watches for zombies. One does not stroll. One is unchanged. One has a mind of the plugin and does not panic.
+
+## Give a goal to one mob
+
+A goal is one behaviour that competes with the other goals of a mob. A plugin adds its own goal beside the goals of the mind. The mind is the part that runs the vanilla goals.
+
+1. Register the goal once with `add_mob_goal`, in a dimension plugin. The call names a component. A mob that gets the component gets the goal, and a mob that loses the component loses it.
+2. In a system of `MobSet::Order`, say each time whether the goal wants to run: `MobGoals::want`.
+3. While the goal runs, give it an order with `MobGoals::go`.
+
+A goal has a name (`GoalKey`), a list, a priority and control flags. The list is `GoalList::Action` for a behaviour and `GoalList::Target` for a goal that chooses an attack target. Two goals cannot have one name, and a mob holds at most 32 goals. The server reports both errors in the log.
+
+<Example file="examples/pets/src/pets_plugin.rs" from="const FOLLOW_PLAYER" to="const FOLLOW_PRIORITY" title="The name and the priority" />
+
+<Example file="examples/pets/src/pets_plugin.rs" from="impl Plugin for DimensionPetsPlugin {" title="The registration and the schedule" />
+
+<Example file="examples/pets/src/pets_plugin.rs" from="struct Pet {" title="The component that carries the goal" />
+
+<Example file="examples/pets/src/pets_plugin.rs" from="fn follow_player(" title="The system that does the work of the goal" />
+
+<Example file="examples/pets/src/pets_plugin.rs" from="fn follow(" title="One step of the goal" />
+
+The wish of a new goal is false. It stays as you set it, also while another goal interrupts yours. The goal starts at the next full evaluation of the mob, 1 or 2 ticks after the wish. `go` returns `None` until the goal runs, and the order of the mob does not change. When the goal stops or leaves the mob, its order is taken away. Set the wish back to false when the work is done. `MobGoals::is_running(key)` tells whether the goal runs.
+
+A mob without a mind also runs the goals of plugins.
+
+## Priorities and control flags
+
+The flags say what a goal controls: `move`, `look`, `target`, or nothing. In each list, one flag has one running goal at a time.
+
+- A smaller priority number wins. A goal takes a flag from a running goal only when its number is smaller.
+- At the same priority, the goals of the mind come first, then the goals of plugins in the order of their registration.
+- A goal with no flag runs beside the others and interrupts nothing.
+- While your goal runs with `move`, the mind gives no order and stops no walk. While it runs with `look`, the mind sets no look target.
+
+The panic of a pig has the priority 1 and its stroll has 6. The pet goal above has 3: a hit pig panics, and no stroll starts while the pig follows you.
+
+## Remove a goal of the mind
+
+`remove_goal` takes one goal of the mind from one mob. `restore_goal` gives it back. Both are commands of `MindCommandsExt`. These names are public in `mcrs_minecraft_vanilla_mob_goals`:
+
+| Name | Goal |
+|---|---|
+| `PANIC` | Runs away after damage |
+| `STROLL` | Walks to a random place |
+| `LOOK_AT_PLAYER` | Looks at a player |
+| `LOOK_AROUND` | Looks around |
+| `HURT_BY_TARGET` | Wolf: takes the last attacker as its target |
+| `ANGRY_PLAYER_TARGET` | Wolf: takes a player that it is angry at as its target |
+| `PREY_TARGET` | Wolf: hunts sheep, rabbits and foxes |
+| `SKELETON_TARGET` | Wolf: hunts skeletons |
+| `RESET_UNIVERSAL_ANGER` | Wolf: renews the universal anger after a hit of a player |
+
+<Example file="examples/pets/src/pets_plugin.rs" from="fn spawn_pigs(" title="The pigs and their roles" />
+
+The removal acts at the next full evaluation: a goal that runs stops, and it does not start again. It also holds after a change of the mind. A save does not keep it. A goal of a plugin goes away with its component, not with `remove_goal`.
+
+## Use the idle goals in your mind
+
+The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind.
+
+<Example file="examples/pets/src/unafraid_mind.rs" from="const GOALS" title="The goals of the mind" />
+
+<Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="The mind passes each call to IdleGoals" />
+
+## Find and hold a target
+
+The attack target of a mob is the component `AttackTarget`. Queue `AttackTargetRequest` to change it. An observer of `AttackTargetChange` can refuse the change. The cause of a change by a goal is `TargetCause::HurtBy` for revenge and `TargetCause::Nearest` for a hunt. It is the same when the goal stops and clears its target.
+
+`AttackTarget` comes from `mcrs_minecraft_engine_mob`, and `AttackTarget::get()` gives the UUID of the target. A mob without a target has no such component. A request of a plugin has the cause `TargetCause::Plugin`. Its field `expected` takes `ExpectedTarget::Any`, or `ExpectedTarget::Stored(old)` to change the target only while the mob still holds `old`. A request for an entity that is not a `Mob` does nothing.
+
+`MobTargets` is a system parameter of the dimension world. `nearest(mob, types, range, accepts)` gives the nearest entity that the vanilla target goals would take: it can be attacked, and the mob sees it within the range. Your condition `accepts(entity, candidate)` gets each entity that can be attacked within the range, also one that the mob does not see. The search tests the line of sight after your condition. Thus only the returned entity is sure to be visible.
+
+A search costs a pass over the near entities. You choose the rate of your searches. The pet below searches each 10th tick, and the wish of its goal stays between two searches.
+
+To keep a target against the goals of the mind, register a goal of the target list with the control `target`, and call `goals.want_target(KEY, Some(target))`. The server takes the target when the goal starts and when you change it, with the cause `TargetCause::Plugin`. It clears the target when the goal stops, but not a target that another writer set. It also clears a target that another writer set when it is the same entity that your goal wants, as the target goals of the vanilla mobs do. `want` and `want_target` write one value, and the last call wins. A change of the target is a clear and then a new request, so a refused change leaves no target. `want_target(KEY, None)` ends the wish. When an observer refuses the change, or another writer replaces the target, the goal stops and the server drops the wish for that target. You can wish again. A wish for another target stays. `want_target` does nothing for a goal of the action list or a goal without `target`.
+
+<Example file="examples/pets/src/pets_plugin.rs" from="fn watch_zombies(" title="A pet watches for zombies" />
+
+## Alert the mobs near a mob
+
+The message `TargetAlert { mob, attacker, range }` tells the mobs of the same type near `mob` about `attacker`. Each of them that has no valid target takes the attacker. The alert reaches `range` blocks to each side and 10 blocks up and down. It has an effect only while `mob` holds `attacker` as its target.
+
+An alert applies in `MobSet::Alert`. While the ticks run, an alert that you write before that set takes effect in the same tick. A later alert takes effect in the next tick. The set does not run while the ticks are frozen or the game is paused. An alert that you write then can be lost.
+
+## Calm a mob
+
+`commands.entity(mob).calm()` removes the anger and the memory of the last attacker, and asks for no attack target. The cause of the change is `TargetCause::Plugin`. An observer can refuse this change. Then a mob whose mind states an anger duration (`MobAi::anger`) gets angry again. A mob of another mind has no anger, and only keeps its target.
+
+## Universal anger
+
+Turn on the game rule `minecraft:universal_anger`. Then a wolf that a player hurts gets angry at every player, not only at that one, and so do the wolves near it. The server drops the old attack target for this with the cause `TargetCause::Anger`.
+
+## A direct order or a goal
+
+Any system can call `Navigation::go` without a goal. Such a direct order has no priority, and no flag blocks it. It replaces the path also of a panic. A later order of the mind takes it away.
+
+- Use `Navigation::go` for one walk, when you accept that the walk can be lost.
+- Use a goal with the flag `move` when your plugin must drive the mob for longer.
+
+## Send a mob and read the result
+
+| Method | What it does |
+|---|---|
+| `Navigation::go(order)` | Gives the mob an order and returns its `OrderId`. It replaces the order that the mob has |
+| `Navigation::stop()` | Ends the order and the path |
+| `Navigation::progress(id)` | `Running`, `Arrived`, `Unreachable(reason)`, `Stuck` or `Dropped` for that order |
+| `Navigation::order()` | The id and the order that the mob follows now |
+| `PathWalk::path()` | The path that the mob walks along now |
+
+The progress is `Running` from the call of `go`. `Dropped` means that another order or a stop took the order away, or that its result is no longer kept. A mob keeps one result, that of the last order that ended. A system that reads the progress in each tick always sees the result.
+
+`PathOrder::to(target)` makes an order with the reach 1, the speed 1.0 and the search length of the attribute `follow_range`. The target is `PathTarget::Block` or `PathTarget::Entity`. Set the fields `reach`, `speed_modifier` and `length` when you need other values. A larger `length` finds longer ways around an obstacle and costs more.
+
+Three rules help here:
+
+- **Do not order in each tick after a failure.** Each search takes a part of the node budget of the tick, `PathBudget`, and the other mobs wait. The pet above rests for 20 ticks.
+- **`Arrived` is about the ground below the target.** Measure the distance yourself before an attack.
+- **A failure is not always final.** `Unreachable(NoWay)` proves that there is no way while the blocks stay as they are, but only when the search met no column that is not loaded. The progress does not tell whether it met one, so you can order again after more columns load. `Unreachable(SearchLimit)` proves nothing about the way. Order again when the mob came nearer to the target; else give a larger `length` or give up.
+
+## Ask for a path without a walk
+
+Spawn an entity with `PathQuery { mob, order }` in the dimension world of the mob. The mob does not move, and its order stays. The server puts `PathAnswer` on the same entity, so read it in an observer of `On<Add<PathAnswer>>`, then despawn the entity.
+
+<Example file="examples/pets/src/scout_plugin.rs" from="fn ask_way_home(" title="Ask for the way to the spawn point" />
+
+The answer holds the path that a walk would follow. `path.status` says whether it reaches the target. When there is no path, the answer holds a `PathFailure`, such as `NoNavigation` for a mob that does not exist or cannot walk.
+
+A query searches with the node budget that the walks of the tick leave, so it can wait. When the walks leave a part of the budget, the oldest query runs, even if it needs more. A query has no time limit: it waits while the mob cannot start a path, for example in mid-air, and while the ticks do not run. A mob without AI can be asked too: its query does not wait for the ground. To ask again, remove `PathAnswer` from the query, or spawn a new query.
+
+## Refuse or change an order
+
+`PathOrderRequest { mob, order, cancelled }` asks about each new order that needs a search, whether a mind, a goal or a plugin gave it. An observer changes two fields: `order` and `cancelled`. A write to `mob` has no effect. A changed `order` takes the place of the given one under the same `OrderId`: this is how to redirect a walk. When `cancelled` is set, the change does not count. A refused order starts no search: the mob also stops its earlier walk, and the progress of the order is `Unreachable(Refused)`. A goal reacts as after a failed search. The server does not remember the refusal, so the next order asks again.
+
+A stop, a repeat of the order that the mob holds and a new search of an accepted order do not ask. The server asks after `MobSet::Override`, in the order of the mob UUIDs. Give orders in `MobSet::Order` or `MobSet::Override`: an order that is written after the check is not checked. Do not redirect with `Navigation::go` in the observer. An order that the observer itself gives is not checked, and it gets a new `OrderId`.
+
+<Example file="examples/pets/src/pasture_plugin.rs" from="pub(crate) fn pasture_plugin(" title="A far walk goes to the spawn point instead" />
+
+## Teleport an entity
+
+To move an entity, queue the command `EntityTeleportRequest` of `mcrs_minecraft_engine_player_state`. The same command moves a player, see [Teleport a player](/docs/en/plugins/players/#teleport-a-player). Do not write `Transform` alone: the command also sets the velocity, the ground flag and the head of the entity, stops the navigation and tells the viewers.
+
+```rust
+let place = Transform {
+    translation: DVec3::new(8.5, 70.0, 8.5),
+    rotation: Rotation::new(90.0, 0.0),
+};
+commands.queue(EntityTeleportRequest {
+    velocity: TeleportVelocity::Set(DVec3::ZERO),
+    body_yaw: TeleportBodyYaw::FollowRotation,
+    ..EntityTeleportRequest::to(mob, place)
+});
+```
+
+`EntityTeleportRequest::to` alone keeps the velocity and the yaw of the body. The command returns the new `Place`: the dimension and the `Transform`. It returns `Err(TeleportRefusal::NoMotion)` for an entity without motion and `Err(TeleportRefusal::NoEntity)` for an entity that does not exist. A position outside the world returns `Err(TeleportRefusal::OutOfWorld)`. A rotation or a velocity that is not finite returns `Err(TeleportRefusal::NotFinite)`. A mob cannot change dimension: another dimension returns `Err(TeleportRefusal::OtherDimension)`. A queued command logs a refusal as a warning.
+
+An observer of `EntityTeleportChange` changes two fields: `to` and `cancelled`. A write to `entity` or `from` has no effect. The command checks the destination after the observers, so a destination outside the world or a rotation that is not finite moves nothing. What an observer queued also applies before the move: if an observer despawns the entity, the command returns `Err(TeleportRefusal::NoEntity)`.
+
+```rust
+app.add_observer(|mut change: On<EntityTeleportChange>| {
+    change.event_mut().to.transform.translation.y = 100.0;
+});
+```
+
+To cancel the teleport, set `change.event_mut().cancelled = true`. The command then returns `Err(TeleportRefusal::Cancelled)`, which a queued command logs at debug level only.
+
+After each completed teleport the server triggers `EntityTeleported`. It holds the entity and `from`, the place that the entity left, and the components of the entity already have their new values.
+
+## Change the attack target of a mob
+
+Each change of `AttackTarget` triggers `AttackTargetChange`. An observer changes two fields: `to` and `cancelled`. A write to `mob`, `from` or `cause` has no effect. `None` in `to` clears the target.
+
+```rust
+app.add_observer(move |mut change: On<AttackTargetChange>| {
+    if change.to == Some(protected) { change.event_mut().to = Some(decoy); }
+});
+```
+
+A goal that asked for a different target stops and keeps your target. A new target that does not exist, is dead or cannot be attacked is cleared like any other.
+
+The server also clears a target that the mob can no longer attack, such as a dead entity, a creative or spectator player, or any player in peaceful. That change has the cause `TargetCause::Lost`.
+
+No mob attacks its target yet. Of the vanilla mobs, only the wild wolf chooses one, and the server cannot summon a wolf yet.[^pr1594]
+
+## Choose the phase of your system
+
+The tick of the mobs runs in `TickSet::Decide`, after the packets of the players and before the motion pass. It has five sets, in this order. No set runs while the ticks are frozen or the game is paused:
+
+| Set | What runs there |
+|---|---|
+| `MobSet::Think` | The minds and the selection of goals. The minds give their orders |
+| `MobSet::Alert` | The engine applies the alerts and the universal anger |
+| `MobSet::Order` | Your systems that write wishes and send or stop mobs. An order here replaces the order of a mind of the same tick |
+| `MobSet::Override` | Your systems that must have the last word, for example to stop the mob of another plugin |
+| `MobSet::Walk` | The engine follows the paths and searches new ones |
+
+A plugin can also drive a mob without the navigation: write the component `Steering` from a system in `MobSet::Order`, or in `MobSet::Override` for the last word. The input fades before `MobSet::Think`, so the mob moves with your exact values in the same tick. Do this only for a mob without a `Navigation`. `MobSet::Walk` writes the `Steering` of each mob that has one, also when the mob has no order.
+
+When two plugins order one mob in one tick, the last order holds, and the others leave no trace. This plugin stops each mob that has its component, whatever the others order:
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs" from="impl Plugin for HaltPlugin" to="fn halt(" title="A plugin that stops the mobs of other plugins" />
+
+## Choose the mind of one mob
+
+Each vanilla mob has its own plugin in `mcrs_minecraft_vanilla_mobs`, such as `PigPlugin`. It gives a new mob its default mind and its path costs. `mcrs_minecraft_server` adds the plugins as the group `VanillaMobsPlugins`, so you can disable or replace one. `VanillaMobsPlugins::disable_in` disables all of them in a plugin group builder. To give another default mind to a vanilla mob, disable its plugin and add a `KindMindPlugin`. The app panics on a second `KindMindPlugin` for one kind. A path cost table that your plugin gives a mob when it appears wins over the table of its kind. `MobAiPlugin::<A>::default()` runs the mind type `A`. `MobAi::PANIC_CAUSES` of that type names the damage types that make its mobs panic. These lines give every pig your mind:
+
+```rust
+let server = MinecraftServerPlugins::default().build().disable::<PigPlugin>();
+let pig = KindMindPlugin::<kind::Pig, _>::new(MyMind::default, MalusTable::default);
+app.add_plugins((server, pig));
+```
+
+Three commands of `MindCommandsExt` choose for one mob:
+
+| Command | Result |
+|---|---|
+| `commands.entity(mob).set_mind(mind)` | The mob gets this mind. Its `MobAiPlugin` must be in the dimension world |
+| `commands.entity(mob).set_default_mind(mind)` | The mob gets this mind if it has no explicit or default mind. A mob without AI gets it too and does not think until the AI returns. Use it only for a kind without a `KindMindPlugin`. For a vanilla mob, disable its plugin or use `set_mind` |
+| `commands.entity(mob).clear_mind()` | The mob has no mind, but it has a `Navigation` for your systems |
+
+An explicit choice wins over the default mind, whichever comes first, and the last explicit choice holds. A change of the mind ends the goals of the old mind and takes away its order. An order from another source stays, and so do the goals of plugins and the removed goals.
+
+A mob gets a `Navigation` with its mind or with its first goal of a plugin. To make a mob with neither walk, call `clear_mind()` or insert the component. Only an entity of a living type can walk, such as a mob that you spawn with `Mob` and its `EntityType`. Any other entity loses the component in the next tick, its orders with it, and the log names the missing part. Remove the component to take the walk away: the mob stands still, and its goals wait. A mob without AI does not think or walk, whatever you give it, and its order stays `Running` until the AI returns.
+
+The path costs are also a value of the mob: insert a `MalusTable` to let a mob cross water or to keep it away from fire.
+
+The component `PathFlags` of `mcrs_minecraft_pathfind` says which ways the path of one mob accepts. A mob without it has `PathFlags::default()`, which is `PASS_DOORS`.
+
+| Flag | The path of the mob |
+|---|---|
+| `PASS_DOORS` | Goes through an open door. Without the flag, an open door blocks |
+| `CLOSED_DOORS` | Goes through a closed wooden door, together with `PASS_DOORS`. The mob does not open the door: it walks against it unless your plugin opens it |
+| `WATER_SURFACE` | Stays on the surface of water, not on the bottom. The mob does not stay afloat by itself: your plugin must hold it up |
+| `WALK_OVER_FENCES` | Accepts a node on top of a fence. From level ground, the mob also needs a step height of 1.5 or more |
+
+```rust
+commands.entity(mob).insert(PathFlags::default().without(PathFlags::PASS_DOORS));
+```
+
+The next search reads the new flags. The walk along a path also reads `WATER_SURFACE`, in each tick. A change does not start a search, and a new order for the same target can keep the old path. To search at once, call `Navigation::stop`, and give the order in a later tick.
+
+The search is for mobs that walk. Mobs that swim or fly and doors that a mob opens are not implemented.[^231]
+
+## Drops of a mob
+
+`MobLootPlugin` of the vanilla server rolls a loot table when a mob dies. By default the table is `<namespace>:entities/<kind>`. To choose another table for one mob, insert the component `DeathLootTable` of `mcrs_minecraft_vanilla_mob_loot` on the mob. A mob without this component uses the default. Its field `table` is `DeathTable::OfKind` for the table of the kind, `DeathTable::Table(id)` for a table of your choice, or `DeathTable::Nothing` for no drops. Its field `seed` makes the roll repeat: `Some(seed)`, a `NonZeroI64`, gives the same stacks each time while the table and the facts that it reads, such as the weapon of the attacker, stay the same. `None` gives a new roll. `/summon` sets the same component from `DeathLootTable` and `DeathLootTableSeed`. A table that does not exist gives no drops. A seed that is not a number counts as no seed.
+
+Before the stacks of a death reach the world, the server triggers the event `MobDeathDrops` of `mcrs_minecraft_vanilla_mob_loot` on the mob. Its field `stacks` is the same list as in the [drops event of a block](/docs/en/plugins/blocks/#react-to-a-broken-block), with the same rules. For no drops, call `retain(|_| false)` on it.
+
+To roll a loot table in your own system, take the system parameter `LootHost` of `mcrs_minecraft_engine_loot` in a dimension world. It reads the blocks, weather, clocks and entities that the conditions of a table ask about. `view` gives that reader, for example for a predicate check. Call `roll` with a `LootRoll`: the table, the `LootContext`, the random stream (`LootStream::Keyed` or `LootStream::Seeded`) and `placed`, which gives one entity another position for this roll, such as the position of a death. The app needs `LootBakePlugin`, which the vanilla server adds. Without it, a system that takes `LootHost` cannot run.
+
+## Turn the AI of a mob off and on
+
+The component `NoAi` of `mcrs_minecraft_engine_entity_data` states that the AI of one mob is off. Insert `NoAi(true)` to turn the AI off, and `NoAi(false)` to turn it on. `/summon` with `NoAI:1b` inserts `NoAi(true)`, so you can also wake such a mob.
+
+<Example file="examples/pets/src/nap_plugin.rs" from="fn nap(" title="A pig naps or wakes each 200 ticks" />
+
+The mob keeps its mind, its goals, its path order and its attack target, and goes on with them later. A mob without AI does not fall: it hangs in the air until the AI returns. Pushes and knockback add up in its velocity, and act then.
+
+## See what a mob does
+
+A vanilla client has debug screens for the path and the goals of a mob. The server sends the data only when debug views are on, and only to operators.[^1218]
+
+1. Turn debug views on. For the `mcrs` server, set `MCRS_DEBUG_VIEWS=on`. In your own server, add `MobDebugPlugin`. The pets example already has it.
+2. Make the player an operator.
+3. Start a vanilla client of the same version. In the JVM arguments of the launcher, add `-DMC_DEBUG_ENABLED`, then `-DMC_DEBUG_PATHFINDING` for paths and `-DMC_DEBUG_GOAL_SELECTOR` for goals.
+
+For a path, the client draws a box at the target and at each node, with the next node in red. Smaller boxes show the nodes that the search examined. A path that a mob found before anyone asked for paths has no such boxes. The path goes away when the walk ends.
+
+For goals, the client writes the name of each goal above the mob. A goal that runs is green. The names are those you use in code, such as `minecraft:stroll` or `pets:follow_player`.
+
+A client of an older version gets nothing.
+
+A plugin that moves an entity without the navigation can show a path or goals too. Put the component `PathRoute` or `DebugGoals` on the entity in the dimension world, and change the component when the path or the goals change. The app needs `DebugViewsPlugin`, which `MobDebugPlugin` adds.
+
+- `PathCountdown` comes with `PathRoute`. It is a separate component, so a new countdown does not send the whole path again.
+- You can insert the component before any player sees the entity.
+- To take the value away, remove the component, or leave the list of nodes or goals empty.
+- A write from a system of `DebugSet::Write` goes out in the same tick. The run conditions `hears_paths` and `hears_goals` are true while an operator asks for that type, so you can skip the work.
+- `MobDebugPlugin` writes the path of each mob with `Navigation` and the goals of each mob with `MobGoals`. It replaces your value there.
+- A value for a player has no effect.
+
+[^1203]: <Status issue={1203} /> Asks where the navigation of a mob lives.
+[^231]: <Status issue={231} /> Tracks the path search of the mobs.
+[^pr1594]: <Status pr={1594} state="works" /> Adds the attack target of a mob, its request and its change event.
+[^1218]: <Status issue={1218} /> The specification of the debug view of mob paths.

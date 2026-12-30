@@ -19,7 +19,7 @@ pub use entries::{Entries, Tooltip};
 pub use history::History;
 pub use key::{Key, TabDirection};
 pub use log::{ChatLines, ChatLog, Line, Tag, fade, fades_between};
-pub use overlay::Overlay;
+pub use overlay::overlay_alpha;
 pub use suggestion_menu::LIST_ROWS;
 pub use title::{ShownTitle, TitleShow, TitleTimes};
 pub use unsent_draft::{UnsentDraft, keeps_draft};

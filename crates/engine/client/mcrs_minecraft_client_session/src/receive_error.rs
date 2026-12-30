@@ -1,5 +1,6 @@
 use std::fmt;
 
+use mcrs_minecraft_engine_registries::ItemLoadError;
 use mcrs_minecraft_game_registries::DeclarationError;
 use mcrs_minecraft_registries::Diagnostics;
 
@@ -7,6 +8,7 @@ use mcrs_minecraft_registries::Diagnostics;
 pub enum ReceiveError {
     Declarations(DeclarationError),
     Registries(Diagnostics),
+    Items(ItemLoadError),
 }
 
 impl fmt::Display for ReceiveError {
@@ -15,6 +17,9 @@ impl fmt::Display for ReceiveError {
             ReceiveError::Declarations(error) => error.fmt(f),
             ReceiveError::Registries(diagnostics) => {
                 write!(f, "registry load failed:\n{diagnostics}")
+            }
+            ReceiveError::Items(error) => {
+                write!(f, "the items do not fit the registries: {error}")
             }
         }
     }

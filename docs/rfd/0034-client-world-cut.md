@@ -129,7 +129,7 @@ The author searched `crates/` for a second type of each name below. The search i
 |---|---|---|
 | `Abilities` | shared fact | `game_mode` owns it. `abilities.rs` holds only the packet observers. |
 | `FoodLevel`, `HardcoreMode`, `RespawnScreen`, `PermissionLevel` | fact that the server sends | No second type found. The server has no component for them to share. |
-| `LocalMotion` | prediction state | It wraps `PlayerState` of `player_motion_state`. |
+| `LocalMotion` | prediction state | It holds the kernel state of `player_motion_state` that no component holds. |
 | `LastSentMovement`, `LastSentInput`, `LastSentHotbarSlot` | last-sent value | Client only. |
 | `MovementInput`, `AttackInput`, `ScriptedInput`, `Screen`, `GuiTick` | interface state | Client only. |
 | `Fuse`, `ItemEntityStack` | fact that the server sends | No second type of these names found. |
@@ -413,7 +413,7 @@ the exact list in its pull request.
 |---|---|---|
 | `client_column` | `SectionLight`, `SectionLightChange`, `LightCheck`, `SectionSlot`, `OPEN_SKY`, `Section::air`, `column_bounds`, the macro `column_volume`, and the methods `arrives_unlit`, `relight`, `light_row`, `block_state`, `set_block_state`, `holds_section`, `has_sign`, `set_sign`, `remove_sign`, `section_light`, `set_section_light` and `light` of `Column` | `client_world`, then `client_column_cache` |
 | `inventory_client` | `LocalInventory`, `StackNames`, `clear_first_slot`, `leave_container_menu` | `inventory_predict` |
-| `client_player` | the methods of `LoadProgress`, `LastSentMovement` and `LastSentInput`; `MovePacket`; `write_motion_inputs`; `capture_previous_position` | `client_local_player` |
+| `client_player` | the methods of `LoadProgress`, `LastSentMovement` and `LastSentInput`; `MovePacket`; `capture_previous_position` | `client_local_player` |
 | `client_world` | `LastSentHotbarSlot` stays private. `server_text` is public: `player_killed` and `client_chat` read it. | none |
 
 No type property moves to a user crate. No free function replaces a method.
@@ -615,6 +615,10 @@ answer it.
 `client_column`. Only the tests of `client_world` read them, and no item becomes public only for a
 test. The fixture of `client_world` builds each value through the public API of `Column` and
 `Section`.
+
+2026-12-25: the decision on `Section::air` is superseded, and the item no longer exists. It gave a
+section of air the biome 0, although the server sends the biomes of each section. `Column` now
+holds each section with its biomes. Only the blocks of a section can be absent.
 
 2026-12-10: open question 2 is answered by RFD 49, `docs/rfd/0049-client-entity-cut.md`. The
 author of RFD 49 measured the candidate of section "`client_entity`: no cut". The half that moves

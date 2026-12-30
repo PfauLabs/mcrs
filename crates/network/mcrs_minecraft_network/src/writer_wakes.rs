@@ -30,6 +30,10 @@ impl WriterWakes {
         self.signals.push(Arc::clone(signal));
     }
 
+    pub fn absorb(&mut self, other: &mut Self) {
+        self.signals.append(&mut other.signals);
+    }
+
     pub fn wake_all(&mut self) {
         if self.signals.is_empty() {
             return;

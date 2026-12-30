@@ -6,12 +6,12 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::PatchEntry;
@@ -68,7 +68,6 @@ use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
 use crate::common::without;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_item_stack_fixtures::same;
 
 const NO_PROTOTYPES: &[Prototype] = &[];
 const AIR: u16 = 0;
@@ -76,11 +75,13 @@ pub(super) const STONE: u16 = 1;
 
 struct ItemsOnly;
 
-impl NameLookup for ItemsOnly {
+impl NameIds for ItemsOnly {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         (table == NameTable::Item).then(|| IndexedNames.id(table, name))?
     }
+}
 
+impl IdNames for ItemsOnly {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         (table == NameTable::Item).then(|| IndexedNames.name(table, id))?
     }
@@ -744,7 +745,7 @@ fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: us
     assert_eq!(hex(written_header), hex(expected_header), "{kind}");
     assert_eq!(written_tree.len(), expected_tree.len(), "{kind}");
     assert!(
-        same(&tree(written_tree), &tree(expected_tree)),
+        tree(written_tree).eq_unordered(&tree(expected_tree)),
         "{kind}: wrote {}, expected {}",
         hex(written_tree),
         hex(expected_tree)
@@ -1047,7 +1048,7 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
             assert!(
                 written
                     .get("components")
-                    .is_some_and(|written| same(written, &NbtTag::Compound(patch))),
+                    .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
                 "{component}"
             );
             checked += 1;
@@ -1096,7 +1097,7 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
         assert!(
             written
                 .get("components")
-                .is_some_and(|written| same(written, &NbtTag::Compound(patch))),
+                .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
             "{case}"
         );
     }
@@ -1543,7 +1544,7 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
         .get("minecraft:block_state")
         .expect("the block state is saved");
     assert!(
-        same(state, &NbtTag::Compound(saved(r#"{a:"2"}"#))),
+        state.eq_unordered(&NbtTag::Compound(saved(r#"{a:"2"}"#))),
         "{state:?}"
     );
 }

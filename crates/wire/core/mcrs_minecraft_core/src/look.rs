@@ -22,6 +22,38 @@ impl Look {
             ..self
         }
     }
+
+    #[must_use]
+    pub fn remainder_yaw(self) -> Self {
+        Self {
+            yaw: self.yaw % 360.0,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn remainder_pitch(self) -> Self {
+        Self {
+            pitch: self.pitch % 360.0,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn finite_or(self, held: Self) -> Self {
+        let angle = |sent: f32, held| if sent.is_finite() { sent } else { held };
+        Self {
+            yaw: angle(self.yaw, held.yaw),
+            pitch: angle(self.pitch, held.pitch),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Encode, Decode)]
+pub enum LookAnchor {
+    #[default]
+    Feet,
+    Eyes,
 }
 
 bitflags::bitflags! {
@@ -83,7 +115,7 @@ impl RelativeFlags {
             yaw: kept.yaw + sent.yaw,
             pitch: kept.pitch + sent.pitch,
         };
-        self.select_look(moved, sent).limit_pitch()
+        self.select_look(moved, sent)
     }
 
     fn select(self, axes: [Self; 3], relative: DVec3, absolute: DVec3) -> DVec3 {

@@ -9,8 +9,8 @@ use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, Sess
 
 use crate::dim_inputs::DimInputs;
 use crate::session::HostAnchorRef;
-use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
+use mcrs_minecraft_engine_channel::{OnlinePlayers, ToDim};
+use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Leave};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
 
 #[derive(Component, Debug)]
@@ -21,6 +21,7 @@ pub struct Departing {
 }
 
 #[derive(Component, Debug)]
+#[component(storage = "SparseSet")]
 pub struct LeaveUnreported;
 
 #[cfg_attr(
@@ -79,11 +80,31 @@ fn report_leave(
     }
 }
 
+fn record_online_player(
+    join: On<Join>,
+    connections: Query<&HostAnchorRef>,
+    sessions: Query<(&Session, &GameProfile)>,
+    mut online: ResMut<OnlinePlayers>,
+) {
+    if let Ok(&HostAnchorRef(anchor)) = connections.get(join.entity)
+        && let Ok((&Session(session), profile)) = sessions.get(anchor)
+    {
+        online.insert(profile.id, profile.username.clone(), session);
+    }
+}
+
+fn forget_online_player(leave: On<Leave>, mut online: ResMut<OnlinePlayers>) {
+    online.remove(leave.profile.id, &leave.profile.username);
+}
+
 pub struct DisconnectProtocolPlugin;
 
 impl Plugin for DisconnectProtocolPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SessionAnchors>();
+        app.init_resource::<OnlinePlayers>();
+        app.add_observer(record_online_player);
+        app.add_observer(forget_online_player);
         app.add_observer(on_player_disconnect);
         app.add_observer(report_leave);
     }

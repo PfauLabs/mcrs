@@ -15,6 +15,12 @@ impl<T> Default for CompactList<T> {
     }
 }
 
+impl<T> AsRef<[T]> for CompactList<T> {
+    fn as_ref(&self) -> &[T] {
+        &self.0
+    }
+}
+
 impl<T: Resolve> Resolve for CompactList<T> {
     type Named = CompactList<T::Named>;
 
@@ -22,7 +28,7 @@ impl<T: Resolve> Resolve for CompactList<T> {
         Vec::resolve(named.0, ctx).map(CompactList)
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         self.0.name(names).map(CompactList)
     }
 }

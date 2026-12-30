@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 mcrs_voxel.workspace = true
+mcrs_minecraft_biome.workspace = true
+mcrs_minecraft_client_options.workspace = true
 mcrs_minecraft_mesh_block.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
 glam = { workspace = true, features = ["std"] }
@@ -20,5 +22,6 @@ mcrs_minecraft_volume.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_wire.workspace = true
 serde.workspace = true
 serde_json.workspace = true

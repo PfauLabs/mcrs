@@ -1,0 +1,1091 @@
+JOIN
+op Bot
+WAIT 1
+WAIT 0.1
+say case 0
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[custom_data={a:1b}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 1
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[max_stack_size=16] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 2
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[max_damage=100] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 3
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[damage=3] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 4
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[unbreakable={}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 5
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[use_effects={can_sprint:true,interact_vibrations:false,speed_multiplier:0.5}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 6
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[custom_name={text:"N",color:"red"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 7
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[minimum_attack_charge=0.25] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 8
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[damage_type="minecraft:lava"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 9
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[damage_type="minecraft:fall"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 10
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[damage_type="minecraft:not_a_type"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 11
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[item_name="n"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 12
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[item_model="minecraft:stone"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 13
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[lore=["a","b"]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 14
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[rarity="uncommon"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 15
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[enchantments={"minecraft:unbreaking":3,"minecraft:sharpness":5}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 16
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_place_on={blocks:"minecraft:stone"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 17
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_place_on={blocks:["minecraft:stone","minecraft:dirt"],state:{age:{min:"1",max:"3"}},nbt:"{a:1b}"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 18
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={blocks:"#minecraft:logs",components:{"minecraft:max_stack_size":16}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 19
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={blocks:"#minecraft:logs",components:{"minecraft:damage_type":"minecraft:lava"}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 20
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={blocks:"#minecraft:logs",components:{"minecraft:jukebox_playable":"minecraft:pigstep"}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 21
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={blocks:"#minecraft:logs",components:{"minecraft:chicken/variant":"minecraft:cold"}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 22
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:damage":{damage:3}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 23
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:enchantments":[{enchantments:"minecraft:sharpness",levels:{min:2}}]}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 24
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:stored_enchantments":[{enchantments:["minecraft:mending"]}]}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 25
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:potion_contents":"minecraft:swiftness"}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 26
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:custom_data":"{x:1b}"}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 27
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:container":{items:{size:1}}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 28
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:bundle_contents":{items:{size:1}}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 29
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:firework_explosion":{shape:"star"}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 30
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:fireworks":{flight_duration:1}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 31
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:writable_book_content":{pages:{size:1}}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 32
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:written_book_content":{author:"A"}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 33
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:attribute_modifiers":{modifiers:{contains:[{attribute:"minecraft:armor"}]}}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 34
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:trim":{material:"minecraft:gold",pattern:["minecraft:coast","minecraft:dune"]}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 35
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[can_break={predicates:{"minecraft:jukebox_playable":{song:"minecraft:pigstep"}}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 36
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[attribute_modifiers=[{type:"minecraft:armor",id:"m:a",amount:2.5d,operation:"add_value",slot:"hand",display:{type:"override",value:"x"}}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 37
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[custom_model_data={floats:[1f],flags:[true],strings:["a"],colors:[255]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 38
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[tooltip_display={hide_tooltip:true,hidden_components:["minecraft:lore"]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 39
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[repair_cost=7] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 40
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[enchantment_glint_override=false] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 41
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[intangible_projectile={}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 42
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[food={nutrition:4,saturation:1.5f,can_always_eat:true}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 43
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[consumable={consume_seconds:2.5f,animation:"drink",sound:{sound_id:"m:sip",range:8f},on_consume_effects:[{type:"minecraft:apply_effects",effects:[{id:"minecraft:speed",duration:20}],probability:0.5f},{type:"minecraft:remove_effects",effects:["minecraft:poison"]},{type:"minecraft:clear_all_effects"},{type:"minecraft:teleport_randomly",diameter:4f},{type:"minecraft:play_sound",sound:"minecraft:block.bell.use"}]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 44
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[use_remainder={id:"minecraft:apple",count:3}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 45
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[use_remainder={id:"minecraft:apple",count:3,components:{"minecraft:damage_type":"minecraft:lava"}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 46
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[use_cooldown={seconds:2.5f,cooldown_group:"m:g"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 47
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[damage_resistant={types:"#minecraft:is_fire"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 48
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[tool={rules:[{blocks:"#minecraft:mineable/pickaxe",speed:6f,correct_for_drops:true},{blocks:["minecraft:stone"]}],default_mining_speed:2f,damage_per_block:2}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 49
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[weapon={item_damage_per_attack:3,disable_blocking_for_seconds:5f}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 50
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[attack_range={min_reach:2f,max_reach:4.5f,hitbox_margin:0.125f,mob_factor:0.5f}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 51
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[enchantable={value:15}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 52
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[equippable={slot:"offhand",equip_sound:{sound_id:"m:s",range:3.5f},asset_id:"m:a",allowed_entities:["minecraft:zombie"],shearing_sound:"minecraft:block.bell.use"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 53
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[repairable={items:"#minecraft:planks"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 54
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[repairable={items:["minecraft:stone"]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 55
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[glider={}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 56
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[tooltip_style="m:s"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 57
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[death_protection={death_effects:[{type:"minecraft:apply_effects",effects:[{id:"minecraft:speed",duration:20}]}]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 58
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[blocks_attacks={block_delay_seconds:0.25f,damage_reductions:[{type:"minecraft:lava",base:1f,factor:0.5f},{type:"#minecraft:is_fire",base:1f,factor:0.5f}],block_sound:"minecraft:block.bell.use",disabled_sound:"minecraft:block.bell.use"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 59
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[blocks_attacks={bypassed_by:"#minecraft:bypasses_shield"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 60
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[piercing_weapon={sound:"minecraft:entity.item.break",hit_sound:{sound_id:"m:h",range:4f}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 61
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[kinetic_weapon={delay_ticks:2,damage_conditions:{max_duration_ticks:20,min_speed:1.5f},sound:"minecraft:entity.item.break",hit_sound:"minecraft:entity.item.break"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 62
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[swing_animation={type:"stab",duration:10}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 63
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[stored_enchantments={"minecraft:sharpness":2}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 64
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[dyed_color=16711680] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 65
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[map_color=255] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 66
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[map_id=4] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 67
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[map_decorations={a:{type:"minecraft:target_x",x:0d,z:0d,rotation:0f}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 68
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[charged_projectiles=[{id:"minecraft:arrow",count:1}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 69
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[charged_projectiles=[{id:"minecraft:arrow",count:1,components:{"minecraft:damage_type":"minecraft:lava"}}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 70
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[bundle_contents=[{id:"minecraft:apple",count:2,components:{"minecraft:damage_type":"minecraft:lava"}}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 71
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[potion_contents={potion:"minecraft:night_vision",custom_color:255,custom_effects:[{id:"minecraft:speed",duration:200}],custom_name:"x"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 72
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[potion_duration_scale=1.5f] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 73
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[suspicious_stew_effects=[{id:"minecraft:speed",duration:200}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 74
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[writable_book_content={pages:["hello"]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 75
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[written_book_content={title:"T",author:"A",pages:["p"]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 76
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[trim={material:"minecraft:iron",pattern:"minecraft:coast"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 77
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[trim={material:{asset_name:"m",description:"d"},pattern:{asset_id:"m:p",description:"d",decal:true}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 78
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[debug_stick_state={"minecraft:oak_log":"axis"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 79
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[entity_data={id:"minecraft:pig",NoAI:1b}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 80
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[bucket_entity_data={Health:3f}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 81
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[block_entity_data={id:"minecraft:mob_spawner",Delay:20s}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 82
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[instrument="minecraft:ponder_goat_horn"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 83
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[instrument="minecraft:not_a_horn"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 84
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[instrument={sound_event:"minecraft:item.goat_horn.sound.0",use_duration:7f,range:256f,description:"d"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 85
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[provides_trim_material="minecraft:iron"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 86
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[provides_trim_material="minecraft:not_a_material"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 87
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[ominous_bottle_amplifier=3] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 88
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[jukebox_playable="minecraft:pigstep"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 89
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[jukebox_playable="minecraft:not_a_song"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 90
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[jukebox_playable={sound_event:"minecraft:block.bell.use",description:"d",length_in_seconds:3f,comparator_output:4}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 91
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[provides_banner_patterns="#minecraft:pattern_item/flower"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 92
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[recipes=["minecraft:stone"]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 93
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[lodestone_tracker={target:{dimension:"minecraft:overworld",pos:[1,-2,3]},tracked:false}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 94
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[firework_explosion={shape:"star",colors:[255],fade_colors:[1],has_trail:true}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 95
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[fireworks={flight_duration:3,explosions:[{shape:"burst",colors:[1]}]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 96
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[profile={name:"Steve",id:[I;1,2,3,4],properties:[{name:"a",value:"1"}]}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 97
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[note_block_sound="minecraft:block.bell.use"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 98
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[banner_patterns=[{pattern:"minecraft:creeper",color:"red"},{pattern:{asset_id:"m:x",translation_key:"k"},color:"light_blue"}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 99
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[base_color="light_blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 100
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[pot_decorations=["minecraft:brick","minecraft:skull_pottery_sherd"]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 101
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[container=[{slot:1,item:{id:"minecraft:apple",count:2,components:{"minecraft:damage_type":"minecraft:lava"}}}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 102
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[block_state={facing:"north"}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 103
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[bees=[{entity_data:{id:"minecraft:bee"},ticks_in_hive:1,min_ticks_in_hive:2400}]] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 104
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[lock={items:["minecraft:stone"],components:{"minecraft:damage_type":"minecraft:lava"}}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 105
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[container_loot={loot_table:"minecraft:chests/simple_dungeon",seed:1L}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 106
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[break_sound={sound_id:"m:c",range:12.5f}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 107
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[break_sound="minecraft:block.bell.use"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 108
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[villager/variant="minecraft:snow"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 109
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[wolf/variant="minecraft:snowy"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 110
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[wolf/sound_variant="minecraft:cute"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 111
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[wolf/collar="light_blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 112
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[fox/variant="snow"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 113
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[salmon/size="large"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 114
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[parrot/variant="gray"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 115
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[tropical_fish/pattern="clayfish"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 116
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[tropical_fish/base_color="light_blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 117
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[tropical_fish/pattern_color="light_blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 118
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[mooshroom/variant="brown"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 119
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[rabbit/variant="evil"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 120
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[pig/variant="minecraft:warm"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 121
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[cow/variant="minecraft:warm"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 122
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[chicken/variant="minecraft:cold"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 123
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[chicken/variant="minecraft:not_a_variant"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 124
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[zombie_nautilus/variant="minecraft:warm"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 125
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[zombie_nautilus/variant="minecraft:not_a_variant"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 126
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[frog/variant="minecraft:warm"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 127
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[horse/variant="dark_brown"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 128
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[painting/variant="minecraft:kebab"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 129
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[painting/variant={asset_id:"m:p",width:1,height:1}] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 130
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[llama/variant="gray"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 131
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[axolotl/variant="blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 132
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[cat/variant="minecraft:jellie"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 133
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[cat/collar="light_blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 134
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[sheep/color="light_blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot
+WAIT 0.1
+say case 135
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[shulker/color="light_blue"] 1
+WAIT 0.1
+data get entity Bot Inventory
+WAIT 0.1
+clear Bot

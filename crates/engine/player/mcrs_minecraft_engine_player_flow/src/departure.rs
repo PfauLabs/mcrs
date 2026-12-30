@@ -1,10 +1,11 @@
 use bevy_ecs::message::Message;
 use bevy_ecs::world::{EntityRef, EntityWorldMut, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::error;
@@ -15,7 +16,8 @@ use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_swing::PlayerSwing;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, HiddenBy, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
+    CaptureCause, GameProfile, HiddenBy, PersistedRegistry, PersistedSnapshot, PlayerFlying,
+    PlayerOpLevel,
 };
 use mcrs_minecraft_engine_tab_list::TabLook;
 
@@ -36,6 +38,7 @@ pub enum PlayerTransfer {
 
 #[derive(Clone, Debug)]
 pub struct CarriedPlayer {
+    profile: Option<GameProfile>,
     snapshot: PersistedSnapshot,
     swing: Option<PlayerSwing>,
     hidden_by: HiddenBy,
@@ -67,6 +70,7 @@ impl CarriedPlayer {
     ) -> Result<Self, DimensionChangeError> {
         Self::check(player.as_readonly())?;
         let id = player.id();
+        let profile = player.get::<GameProfile>().cloned();
         let swing = player.get::<PlayerSwing>().copied();
         let hidden_by = player.get::<HiddenBy>().cloned().unwrap_or_default();
         let tab_look = TabLook::of(player.as_readonly());
@@ -82,6 +86,7 @@ impl CarriedPlayer {
             })
         })?;
         Ok(Self {
+            profile,
             snapshot,
             swing,
             hidden_by,
@@ -96,8 +101,8 @@ impl CarriedPlayer {
 
     pub(crate) fn uuid(&self) -> EntityUuid {
         EntityUuid(
-            self.snapshot
-                .profile()
+            self.profile
+                .as_ref()
                 .map_or(Uuid::nil(), |profile| profile.id),
         )
     }
@@ -105,6 +110,9 @@ impl CarriedPlayer {
     pub(crate) fn insert_into(self, world: &mut World, player: bevy_ecs::entity::Entity) {
         let mut snapshot = self.snapshot;
         persistence::forget_placement(&mut snapshot);
+        if let Some(profile) = self.profile {
+            world.entity_mut(player).insert(profile);
+        }
         if self.unreadable {
             world.entity_mut(player).insert(UnreadablePlayerDat);
         }
@@ -140,9 +148,7 @@ mod tests {
     use bevy_ecs::prelude::Commands;
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_dimension::{Dimension, WorldSave};
-    use mcrs_minecraft_engine_shared::{
-        GameProfile, Hidden, PersistScope, PersistedAppExt, Unlisted,
-    };
+    use mcrs_minecraft_engine_shared::{Hidden, PersistScope, PersistedAppExt, Unlisted};
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_save::{player_dat_path, read_player_dat};
@@ -229,7 +235,7 @@ mod tests {
                 world.entity(player).contains::<Hidden<Crowd>>(),
                 world.entity(player).contains::<Hidden<Vanish>>(),
                 world.entity(player).contains::<Unlisted<Vanish>>(),
-                hidden_by.hides_body(),
+                hidden_by.hides_entity(),
                 hidden_by.hides_row(),
             ]
         }

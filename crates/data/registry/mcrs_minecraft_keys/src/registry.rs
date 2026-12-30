@@ -9,7 +9,6 @@ pub const CREATIVE_MODE_TAB: ResourceLocation<'static> = rl!("minecraft:creative
 pub const DEBUG_SUBSCRIPTION: ResourceLocation<'static> = rl!("minecraft:debug_subscription");
 pub const DISPENSE_BEHAVIOR_TYPE: ResourceLocation<'static> =
     rl!("minecraft:dispense_behavior_type");
-pub const GAME_EVENT: ResourceLocation<'static> = rl!("minecraft:game_event");
 pub const INCOMING_RPC_METHODS: ResourceLocation<'static> = rl!("minecraft:incoming_rpc_methods");
 pub const MEMORY_MODULE_TYPE: ResourceLocation<'static> = rl!("minecraft:memory_module_type");
 pub const NUMBER_FORMAT_TYPE: ResourceLocation<'static> = rl!("minecraft:number_format_type");

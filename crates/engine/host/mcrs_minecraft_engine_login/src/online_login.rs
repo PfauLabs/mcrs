@@ -14,10 +14,11 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, PreGameTask, ServerSideConnection, TickWake,
+    ConnectionBuffers, ServerSideConnection, TickWake, WakingTask,
 };
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_key_exchange::{
     EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, StreamKeyPair, X25519_SERVER_ID,
     X25519Exchange, X25519LoginError,
@@ -103,7 +104,7 @@ pub(crate) struct KeyTask {
     name: String,
 }
 
-type KeyWork = PreGameTask<Result<EstablishedKeys, KeyFailure>>;
+type KeyWork = WakingTask<Result<EstablishedKeys, KeyFailure>>;
 
 #[derive(EntityEvent)]
 pub(crate) struct KeyTaskFinished {
@@ -231,7 +232,8 @@ fn start_key_task(
         con.kick(
             commands.entity(connection),
             DisconnectCause::Internal,
-            reason,
+            &reason,
+            &NoNames,
         );
         return;
     };
@@ -252,7 +254,8 @@ fn unexpected_packet(
     con.kick(
         commands.entity(connection),
         DisconnectCause::UnexpectedPacket,
-        reason,
+        &reason,
+        &NoNames,
     );
 }
 
@@ -274,7 +277,7 @@ pub(crate) fn handle_key_packet(
     };
     let client_key = packet.client_key.0.to_vec();
     let signature = packet.signature;
-    let work = PreGameTask::spawn(&wake, move || {
+    let work = WakingTask::spawn(wake.pre_game_waker(), move || {
         exchange
             .finish(&client_key, &signature)
             .map_err(KeyFailure::X25519)
@@ -306,7 +309,7 @@ pub(crate) fn handle_key_packet_26_3(
         secret: packet.shared_secret.to_vec(),
         challenge: packet.verify_token.to_vec(),
     };
-    let work = PreGameTask::spawn(&wake, move || {
+    let work = WakingTask::spawn(wake.pre_game_waker(), move || {
         exchange
             .finish(&rsa, &mut rand::rng(), &encrypted)
             .map_err(KeyFailure::Rsa)
@@ -356,7 +359,8 @@ pub(crate) fn complete_key_exchange(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::KeyExchange,
-                internal_exception(KEY_EXCHANGE_FAILED),
+                &internal_exception(KEY_EXCHANGE_FAILED),
+                &NoNames,
             );
             return;
         }
@@ -437,7 +441,8 @@ pub(crate) fn complete_has_joined_call(
                 con.kick(
                     commands.entity(connection),
                     DisconnectCause::NotVerified,
-                    reason,
+                    &reason,
+                    &NoNames,
                 );
                 return;
             }
@@ -447,7 +452,8 @@ pub(crate) fn complete_has_joined_call(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::SessionServerUnavailable,
-                authservers_down_reason(),
+                &authservers_down_reason(),
+                &NoNames,
             );
             return;
         }
@@ -456,7 +462,8 @@ pub(crate) fn complete_has_joined_call(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::NotVerified,
-                unverified_reason(),
+                &unverified_reason(),
+                &NoNames,
             );
             return;
         }
@@ -470,9 +477,9 @@ pub(crate) fn complete_has_joined_call(
         .write_packet(&ClientboundApplyOptions {
             options: OptionFlags::new().with_cipher(true),
         });
-    con.raw.send_written();
     con.raw
         .switch_cipher_inbound_after(ServerboundOptionsApplied::ID, keys.inbound.clone());
+    con.raw.send_written();
     commands
         .entity(connection)
         .try_insert(AwaitingOptionsApplied(Some(Release { profile, keys })));
@@ -516,6 +523,7 @@ mod tests {
     use super::*;
     use crate::has_joined_stage::HasJoinedCall;
     use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
+    use mcrs_minecraft_profile::ProfileProperties;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);
@@ -533,7 +541,7 @@ mod tests {
     fn verified() -> HasJoinedClass {
         HasJoinedClass::Verified(VerifiedProfile {
             id: Uuid::nil(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         })
     }
 

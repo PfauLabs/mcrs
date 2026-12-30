@@ -10,7 +10,8 @@ use mcrs_minecraft_tab_list::{Look, Packet, PlayerRow, RowEntry, RowLatency, Tab
 use mcrs_minecraft_text::{RawText, Text};
 
 use crate::tab_nodes::{ListId, Views};
-use crate::tab_texts::{Frame, HeldLook, TabTexts};
+use crate::tab_texts::{Frame, HeldLook, TabTexts, encoded};
+use mcrs_minecraft_item_shape::{IdNames, NameIds, NoNames};
 
 #[derive(Debug)]
 pub struct NewTabPlayer {
@@ -19,6 +20,7 @@ pub struct NewTabPlayer {
     pub profile: ListedProfile,
     pub username: String,
     pub hat: bool,
+    pub latency: i32,
     pub dimension: Entity,
     pub session_list: Option<Entity>,
     pub report: OutboundTabPlayer,
@@ -30,15 +32,16 @@ pub(crate) struct TabPlayer {
     pub(crate) session: PlayerSession,
     pub(crate) connection: Entity,
     pub(crate) profile: ListedProfile,
-    pub(crate) username: Text,
     pub(crate) plain_name: RawText<'static>,
     pub(crate) name_place: usize,
     pub(crate) state: RowState,
+    pub(crate) shown_latency: i32,
     pub(crate) sight: RowSight,
     pub(crate) look: HeldLook,
     pub(crate) views: Views,
     pub(crate) list: Option<ListId>,
     pub(crate) client: ClientTab,
+    pub(crate) left: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,10 +57,58 @@ pub(crate) struct ClientTab {
     pub(crate) frame: Frame,
     pub(crate) viewer: TabViewer,
     pub(crate) sight_changed: bool,
+    pub(crate) greeted: bool,
 }
 
 impl TabPlayer {
-    pub(crate) fn row(&self, child: Option<&HeldLook>, texts: &mut TabTexts) -> PlayerRow {
+    pub(crate) fn new(
+        joiner: NewTabPlayer,
+        texts: &mut TabTexts,
+        names: &(impl NameIds + IdNames),
+    ) -> Option<Self> {
+        let NewTabPlayer {
+            uuid,
+            connection,
+            profile,
+            username,
+            hat,
+            latency,
+            dimension,
+            session_list,
+            report,
+        } = joiner;
+        let plain_name = encoded(&Text::text(username), &NoNames, &mut Vec::new())?;
+        Some(Self {
+            uuid,
+            session: report.session,
+            connection,
+            profile,
+            plain_name,
+            name_place: 0,
+            state: RowState {
+                game_mode: report.game_mode,
+                hat,
+            },
+            shown_latency: latency,
+            sight: report.sight,
+            look: texts.hold(&report.look, names),
+            views: Views {
+                dimension,
+                in_dimension: report.views,
+                of_session: session_list,
+            },
+            list: None,
+            client: ClientTab::default(),
+            left: false,
+        })
+    }
+
+    pub(crate) fn row(
+        &self,
+        child: Option<&HeldLook>,
+        texts: &mut TabTexts,
+        names: &(impl NameIds + IdNames),
+    ) -> PlayerRow {
         let ping = child.and_then(HeldLook::ping).or_else(|| self.look.ping());
         let skin = child.and_then(HeldLook::skin).or_else(|| self.look.skin());
         let game_mode = child.and_then(HeldLook::game_mode);
@@ -74,21 +125,13 @@ impl TabPlayer {
             order: self.order(child),
             hidden: self.is_hidden(),
             look: Look {
-                name: texts.player_name(child, &self.look, &self.username),
+                name: texts.player_name(child, &self.look, &self.plain_name, names),
                 skin,
                 latency: ping.map_or(RowLatency::MeasuredOf(self.uuid), RowLatency::Fixed),
                 game_mode,
                 hat: self.state.hat,
             },
         }
-    }
-
-    pub(crate) fn is_before(&self, username: &Text, uuid: Uuid) -> bool {
-        let [name, other] = [&self.username, username].map(|name| {
-            let name = name.collapse_to_string().unwrap_or_default();
-            name.chars().flat_map(char::to_lowercase)
-        });
-        name.cmp(other).then(self.uuid.cmp(&uuid)).is_lt()
     }
 
     pub(crate) fn is_hidden(&self) -> bool {
@@ -102,6 +145,10 @@ impl TabPlayer {
     pub(crate) fn follows_its_list_at(&self, players: &[Uuid]) -> bool {
         let client = &self.client.viewer;
         self.sight.sees.is_empty() && players.iter().all(|uuid| client.follows_table_at(uuid))
+    }
+
+    pub(crate) fn follows_its_list(&self) -> bool {
+        self.sight.sees.is_empty() && !self.is_hidden() && self.client.viewer.follows_table()
     }
 
     pub(crate) fn unlisted_game_mode(&self, target: &PacketTarget) -> GameMode {

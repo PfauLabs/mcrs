@@ -95,6 +95,7 @@ impl DirtyPages {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Freshness {
     Carried,
+    Posed,
     Fresh,
 }
 
@@ -180,18 +181,16 @@ impl SlotArena {
         record: TickRecord,
         freshness: Freshness,
     ) -> bool {
-        let fresh = freshness == Freshness::Fresh;
         let Some(held) = self.ticks.get_mut(slot as usize) else {
             return false;
         };
-        if *held == record && !fresh {
+        if *held == record && freshness != Freshness::Fresh {
             return false;
         }
         *held = record;
-        let tick = if fresh {
-            tick | SCATTER_FRESH
-        } else {
-            tick & !SCATTER_FRESH
+        let tick = match freshness {
+            Freshness::Carried => tick & !SCATTER_FRESH,
+            Freshness::Posed | Freshness::Fresh => tick | SCATTER_FRESH,
         };
         let entry = ScatterEntry { slot, tick, record };
         match self.pending_index.get_mut(slot as usize) {

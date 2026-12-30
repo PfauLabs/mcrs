@@ -9,10 +9,12 @@ use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_network::join::{Configuration, VanillaPack, client_information};
+use mcrs_minecraft_network::join::{
+    Configuration, ConfigurationStep, VanillaPack, client_information,
+};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::{FORWARDING_CHANNEL, ForwardingSecret};
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
@@ -27,7 +29,6 @@ use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, RawBytes, VarInt};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -46,12 +47,13 @@ pub(crate) const FORWARDED_PAYLOAD: [u8; 83] = [
     0x30, 0x3d, 0x00,
 ];
 
-pub(crate) fn forwarded_properties() -> Vec<Property> {
-    vec![Property {
+pub(crate) fn forwarded_properties() -> ProfileProperties {
+    ProfileProperties::encode(&[Property {
         name: "textures".to_owned(),
         value: "e30=".to_owned(),
         signature: None,
-    }]
+    }])
+    .unwrap()
 }
 
 #[test]
@@ -61,12 +63,7 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
     plugins.network.announce_on_lan = false;
     plugins.network.login_mode = LoginMode::Velocity(ForwardingSecret::new(SECRET).unwrap());
     let mut app = App::new();
-    app.add_plugins(
-        plugins
-            .build()
-            .disable::<WorldGenPlugin>()
-            .disable::<LightingPlugin>(),
-    );
+    app.add_plugins(plugins.build().disable::<LightingPlugin>());
     let (joined_send, joined_recv) = std::sync::mpsc::channel();
     app.add_systems(
         Update,
@@ -111,7 +108,10 @@ fn fwd_use_003_a_proxy_logs_a_player_in_under_the_forwarded_profile_and_address(
         (login_finished.0, login_finished.1.as_str()),
         (FORWARDED_ID, "Steve")
     );
-    assert_eq!(login_finished.2, forwarded_properties());
+    assert_eq!(
+        ProfileProperties::encode(&login_finished.2).unwrap(),
+        forwarded_properties()
+    );
     assert_eq!(
         (profile.id, profile.username.as_str()),
         (FORWARDED_ID, "Steve")
@@ -178,12 +178,14 @@ async fn fakeproxy(
     let mut configuration = Configuration::default();
     loop {
         let (id, body) = io.recv_frame().await.unwrap();
-        let finished = configuration
+        let step = configuration
             .read(id, &body, VanillaPack::Absent, &mut io)
             .unwrap();
         io.flush().await.unwrap();
-        if finished.is_some() {
-            break;
+        match step {
+            ConfigurationStep::Pending => {}
+            ConfigurationStep::Finished(_) => break,
+            ConfigurationStep::Refused(reason) => panic!("the server refused: {reason:?}"),
         }
     }
     io.send_packet(&ServerboundFinishConfiguration)

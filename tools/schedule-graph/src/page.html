@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Schedule graph</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 380px; font: 13px Helvetica, Arial, sans-serif; color: #222; background: #fff; }
+header { grid-column: 1 / 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #ccc; }
+button, select, input { font: inherit; padding: 4px 8px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
+button.on { background: #222; color: #fff; }
+.key { padding: 2px 6px; border-radius: 3px; border: 1px solid #0002; }
+#view { overflow: hidden; position: relative; cursor: grab; min-width: 0; min-height: 0; }
+#stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+aside { overflow: auto; border-left: 1px solid #ccc; padding: 10px 12px; min-height: 0; overflow-wrap: anywhere; }
+aside h3 { margin: 14px 0 4px; font-size: 13px; }
+aside ul { margin: 0; padding: 0; list-style: none; }
+aside li { padding: 2px 0; }
+aside li a { cursor: pointer; border-bottom: 1px dotted #888; }
+aside small { color: #666; }
+.chip { display: inline-block; width: 10px; height: 10px; border: 1px solid #0004; margin-right: 4px; }
+svg g[id^="n-"], svg g[id^="a_n-"] { cursor: pointer; }
+svg .dim { opacity: 0.18; }
+svg .picked polygon, svg .picked path { stroke: #000 !important; stroke-width: 5 !important; }
+svg .before polygon, svg .before path { stroke: #1f6feb !important; stroke-width: 4 !important; }
+svg .behind polygon, svg .behind path { stroke: #8250df !important; stroke-width: 4 !important; }
+svg .hazard polygon, svg .hazard path { stroke: #e36209 !important; stroke-width: 4 !important; }
+svg .free polygon, svg .free path { stroke: #1a7f37 !important; stroke-width: 4 !important; }
+svg .found polygon, svg .found path { stroke: #ff00aa !important; stroke-width: 6 !important; }
+svg g.edge.lit path, svg g.edge.lit polygon { stroke: #000; stroke-width: 2; }
+svg g.edge.lit polygon { fill: #000; }
+</style>
+</head>
+<body>
+<header>
+<select id="schedule"></select>
+<span id="tabs"></span>
+<input id="search" type="search" placeholder="search a system name">
+<button id="largest">Largest parallel group</button>
+<button id="fit">Fit</button>
+<span class="key" style="border-color:#1f6feb">runs before</span>
+<span class="key" style="border-color:#8250df">runs after</span>
+<span class="key" style="border-color:#e36209">no order, and one queues commands: what the other sees can depend on timing</span>
+<span class="key" style="border-color:#1a7f37">can run at the same time</span>
+<span class="key" style="background:#d62728;color:#fff">sync point</span>
+</header>
+<div id="view"><div id="stage"></div></div>
+<aside id="side"></aside>
+<script>
+"use strict";
+const data = __DATA__;
+const $ = id => document.getElementById(id);
+const view = $("view"), stage = $("stage"), side = $("side");
+let schedule, graph, picked = null, scale = 1, x = 0, y = 0;
+
+function element(tag, text, parent) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+function transform() {
+  stage.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+}
+
+function size() {
+  const svg = stage.querySelector("svg");
+  return [svg.width.baseVal.value, svg.height.baseVal.value];
+}
+
+function fit() {
+  const [width, height] = size();
+  const byWidth = Math.min(view.clientWidth / width, 1.2);
+  scale = graph.name === "overview" ? Math.min(byWidth, view.clientHeight / height) : byWidth;
+  x = (view.clientWidth - width * scale) / 2;
+  y = 0;
+  transform();
+}
+
+function shape(index) {
+  return stage.querySelector(`[id="n-${schedule.index}-${index}"], [id="a_n-${schedule.index}-${index}"]`);
+}
+
+function reach(start, forward) {
+  const seen = new Set(), pending = [start];
+  while (pending.length) {
+    for (const next of (forward ? schedule.next : schedule.previous)[pending.pop()]) {
+      if (!seen.has(next)) {
+        seen.add(next);
+        pending.push(next);
+      }
+    }
+  }
+  return seen;
+}
+
+function relations(index) {
+  const before = reach(index, false), behind = reach(index, true);
+  const hazard = new Set(schedule.hazards_of[index]);
+  const picked = schedule.systems[index];
+  const free = new Set();
+  schedule.systems.forEach((system, other) => {
+    if (other !== index && system.phase === picked.phase && !before.has(other) && !behind.has(other) && !system.exclusive && !picked.exclusive) free.add(other);
+  });
+  return { before, behind, hazard, free };
+}
+
+function clearMarks() {
+  stage.querySelectorAll(".dim, .picked, .before, .behind, .hazard, .free, .found, .lit")
+    .forEach(node => node.classList.remove("dim", "picked", "before", "behind", "hazard", "free", "found", "lit"));
+}
+
+function mark(classes) {
+  clearMarks();
+  for (const index of graph.members) {
+    const node = shape(index);
+    if (node) node.classList.add(classes(index));
+  }
+}
+
+function listed(title, indices, note) {
+  element("h3", `${title} (${indices.length})`, side);
+  const list = element("ul", undefined, side);
+  for (const index of indices) {
+    const system = schedule.systems[index];
+    const item = element("li", undefined, list);
+    const chip = element("span", undefined, item);
+    chip.className = "chip";
+    chip.style.background = schedule.colors[system.krate];
+    const link = element("a", system.label, item);
+    link.title = system.name;
+    link.onclick = () => pick(index, true);
+    if (note) element("small", " " + note(index), item);
+  }
+}
+
+function pick(index, centre) {
+  const system = schedule.systems[index];
+  if (!graph.members.includes(index)) show(system.phase);
+  if (!graph.members.includes(index)) show("overview");
+  picked = index;
+  const { before, behind, hazard, free } = relations(index);
+  mark(other => other === index ? "picked" : before.has(other) ? "before" : behind.has(other) ? "behind" : hazard.has(other) ? "hazard" : free.has(other) ? "free" : "dim");
+  for (const from of [index, ...before, ...behind]) {
+    for (const to of schedule.next[from]) {
+      if ((before.has(from) && (before.has(to) || to === index)) || ((from === index || behind.has(from)) && behind.has(to))) {
+        stage.querySelector(`[id="e-${schedule.index}-${from}-${to}"]`)?.classList.add("lit");
+      }
+    }
+  }
+  side.textContent = "";
+  element("h3", system.label, side);
+  element("div", system.name, side);
+  element("small", `${system.krate}, ${system.phase}${system.exclusive ? ", exclusive" : ""}, ${system.conditions} run conditions`, side);
+  listed("Can run at the same time", [...free]);
+  listed("No order, and one queues commands", [...hazard]);
+  listed("Runs directly after", schedule.previous[index]);
+  listed("Runs directly before", schedule.next[index]);
+  if (centre) centreOn(index);
+}
+
+function centreOn(index) {
+  const node = shape(index);
+  if (!node) return;
+  scale = Math.max(scale, 0.8);
+  transform();
+  const at = node.getBoundingClientRect(), frame = view.getBoundingClientRect();
+  x += frame.left + frame.width / 2 - at.left - at.width / 2;
+  y += frame.top + frame.height / 2 - at.top - at.height / 2;
+  transform();
+}
+
+function summary() {
+  picked = null;
+  clearMarks();
+  side.textContent = "";
+  element("h3", `${schedule.name}: ${graph.name}`, side);
+  const sync = graph.members.filter(index => schedule.systems[index].sync).length;
+  element("div", `${graph.members.length - sync} systems, ${sync} sync points`, side);
+  element("small", graph.name === "overview"
+    ? "Each column is a phase, or the place between two phases. A numbered row holds the systems at one depth of the order. Click a system."
+    : "Arrows are the order after transitive reduction. A thick green border marks one largest group that can run at the same time. A double border marks an exclusive system. Click a system.", side);
+  const members = new Set(graph.members);
+  const pairs = schedule.hazards.filter(([a, b]) => members.has(a) && members.has(b));
+  if (graph.largest.length) listed("Largest group that can run at the same time", graph.largest);
+  element("h3", `No order, and one queues commands (${pairs.length})`, side);
+  const list = element("ul", undefined, side);
+  for (const [a, b] of pairs) {
+    const item = element("li", undefined, list);
+    const first = element("a", schedule.systems[a].label, item);
+    first.onclick = () => pick(a, true);
+    element("span", " / ", item);
+    const second = element("a", schedule.systems[b].label, item);
+    second.onclick = () => pick(b, true);
+  }
+  listed("Exclusive systems", graph.members.filter(index => schedule.systems[index].exclusive && !schedule.systems[index].sync));
+  element("h3", "Crates", side);
+  const crates = element("ul", undefined, side);
+  for (const name of new Set(graph.members.map(index => schedule.systems[index].krate))) {
+    const item = element("li", undefined, crates);
+    const chip = element("span", undefined, item);
+    chip.className = "chip";
+    chip.style.background = schedule.colors[name];
+    element("span", name, item);
+  }
+}
+
+function show(name) {
+  const next = schedule.graphs.find(candidate => candidate.name === name);
+  if (!next) return;
+  graph = next;
+  stage.innerHTML = graph.svg;
+  $("largest").disabled = !graph.largest.length;
+  for (const link of stage.querySelectorAll("a")) {
+    link.removeAttribute("xlink:href");
+    link.removeAttribute("href");
+  }
+  for (const button of $("tabs").children) button.classList.toggle("on", button.textContent === name);
+  fit();
+  summary();
+}
+
+function choose(index) {
+  schedule = data[index];
+  if (schedule.index === undefined) {
+    schedule.index = index;
+    schedule.next = schedule.systems.map(() => []);
+    schedule.previous = schedule.systems.map(() => []);
+    schedule.hazards_of = schedule.systems.map(() => []);
+    for (const [from, to] of schedule.edges) {
+      schedule.next[from].push(to);
+      schedule.previous[to].push(from);
+    }
+    for (const [a, b] of schedule.hazards) {
+      schedule.hazards_of[a].push(b);
+      schedule.hazards_of[b].push(a);
+    }
+  }
+  $("tabs").textContent = "";
+  for (const candidate of schedule.graphs) {
+    element("button", candidate.name, $("tabs")).onclick = () => show(candidate.name);
+  }
+  if (schedule.graphs.length) show(schedule.graphs[0].name);
+}
+
+data.forEach((entry, index) => element("option", `${entry.name} (${entry.systems.length})`, $("schedule")).value = index);
+$("schedule").onchange = event => choose(Number(event.target.value));
+$("fit").onclick = fit;
+$("largest").onclick = () => {
+  if (!graph.largest.length) return;
+  summary();
+  const group = new Set(graph.largest);
+  mark(index => group.has(index) ? "free" : "dim");
+};
+$("search").oninput = event => {
+  const text = event.target.value.toLowerCase();
+  if (!text) return summary();
+  const found = new Set(graph.members.filter(index => schedule.systems[index].name.toLowerCase().includes(text) || schedule.systems[index].label.toLowerCase().includes(text)));
+  mark(index => found.has(index) ? "found" : "dim");
+  side.textContent = "";
+  listed("Found in this graph", [...found]);
+};
+
+let drag = null, moved = false;
+view.addEventListener("wheel", event => {
+  event.preventDefault();
+  const frame = view.getBoundingClientRect();
+  const px = event.clientX - frame.left, py = event.clientY - frame.top;
+  const factor = Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0015));
+  const next = Math.min(Math.max(scale * factor, 0.03), 5);
+  x = px - (px - x) * next / scale;
+  y = py - (py - y) * next / scale;
+  scale = next;
+  transform();
+}, { passive: false });
+view.addEventListener("mousedown", event => {
+  drag = [event.clientX - x, event.clientY - y, event.clientX, event.clientY];
+  moved = false;
+  event.preventDefault();
+});
+window.addEventListener("mousemove", event => {
+  if (!drag) return;
+  if (Math.hypot(event.clientX - drag[2], event.clientY - drag[3]) > 4) moved = true;
+  x = event.clientX - drag[0];
+  y = event.clientY - drag[1];
+  transform();
+});
+window.addEventListener("mouseup", () => drag = null);
+view.addEventListener("click", event => {
+  event.preventDefault();
+  if (moved) return;
+  const node = event.target.closest('g[id^="n-"], g[id^="a_n-"]');
+  if (node) pick(Number(node.id.split("-").pop()), false);
+  else summary();
+});
+
+choose(0);
+const asked = new URLSearchParams(location.hash.slice(1));
+if (asked.get("graph")) show(asked.get("graph"));
+if (asked.get("pick")) pick(schedule.systems.findIndex(system => system.label === asked.get("pick")), true);
+</script>
+</body>
+</html>

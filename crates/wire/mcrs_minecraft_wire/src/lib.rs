@@ -37,6 +37,8 @@ mod wire_id;
 use std::io::Write;
 
 pub use bounded::Bounded;
+#[cfg(feature = "voxel")]
+pub use codec::BlockStateNumber;
 pub use error::{Context, Error, ErrorKind, Result};
 #[cfg(feature = "resource")]
 pub use from_wire::{BlockStates, FromWire, WireNames};

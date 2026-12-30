@@ -3,6 +3,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::VarLong;
+use mcrs_minecraft_protocol::frame::Subjects;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol_field::entity::METADATA_END;
 use mcrs_minecraft_protocol_field::{EntityDataTable, EntityDataValue, IdValue};
@@ -13,8 +14,9 @@ use mcrs_minecraft_protocol_translation_core::{
     TranslateError,
 };
 
+use crate::stack::StackRules;
 use crate::stack::{StackWalk, Stacks};
-use crate::text::Hovers;
+use crate::text::NbtRules;
 use crate::{Ctx, Handled};
 
 pub struct AddedEntity {
@@ -92,20 +94,42 @@ pub fn entity_type(
     session: &SessionState,
     entity: i32,
 ) -> Result<Option<EntityType>, TranslateError> {
-    if session.player == Some(entity) {
-        return Ok(Some(EntityType::Player));
+    let kind = native_type(session, entity);
+    kind.map(|kind| hop_type(hop, kind)).transpose()
+}
+
+#[must_use]
+pub fn native_type(session: &SessionState, entity: i32) -> Option<u32> {
+    let player = Some(EntityType::Player as u32);
+    match session.subjects {
+        Subjects::Players => player,
+        Subjects::Any if session.player == Some(entity) => player,
+        Subjects::Any => session.entities.get(entity),
+        Subjects::Introduced => session.recent.entity_type(entity),
     }
-    let Some(kind) = session.entities.get(&entity) else {
-        return Ok(None);
-    };
-    let source = hop.spawned_type.map(*kind)?;
+}
+
+pub fn hop_type(hop: &HopContext, kind: u32) -> Result<EntityType, TranslateError> {
+    let source = hop.spawned_type.map(kind)?;
     let key = match hop.down.from.entity_types {
         Some(order) => order.key(source),
         None => u16::try_from(source)
             .ok()
             .and_then(EntityType::from_protocol_id),
     };
-    key.map(Some).ok_or(TranslateError::Internal)
+    key.ok_or(TranslateError::Internal)
+}
+
+pub struct EntityDataRules<S: 'static> {
+    pub index: fn(EntityType, u8) -> Option<u8>,
+    pub holds: fn(&S) -> bool,
+}
+
+impl<S> EntityDataRules<S> {
+    pub const KEPT: Self = Self {
+        index: |_, index| Some(index),
+        holds: |_| false,
+    };
 }
 
 pub struct EntityRef {
@@ -240,7 +264,7 @@ pub fn filter_entity_data(
 
 #[derive(Clone, Copy)]
 pub struct Walks {
-    pub stack: StackWalk,
+    pub rules: &'static StackRules,
     pub particle: StackWalk,
 }
 
@@ -248,7 +272,6 @@ pub fn map_entity_value(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     serializer: i32,
-    hovers: &Hovers,
     walks: Walks,
 ) -> Result<u64, TranslateError> {
     let down = stacks.remaps();
@@ -256,9 +279,9 @@ pub fn map_entity_value(
         e,
         &down.from.entity_data,
         serializer,
-        hovers,
+        walks.rules.nbt,
         |e, value| match value {
-            IdValue::Stack => (walks.stack)(stacks, e),
+            IdValue::Stack => walks.rules.down(stacks, e),
             IdValue::Profile => {
                 let mut rest = e.rest();
                 let profile = down.from.profile().ok_or(MALFORMED)?;
@@ -286,7 +309,7 @@ fn entity_value<'a>(
     e: &mut Editor<'a, '_>,
     table: &EntityDataTable,
     serializer: i32,
-    hovers: &Hovers,
+    nbt_rules: &NbtRules,
     mut ids: impl FnMut(&mut Editor<'a, '_>, IdValue) -> Result<(), TranslateError>,
 ) -> Result<u64, TranslateError> {
     match table.value(serializer).ok_or(MALFORMED)? {
@@ -306,17 +329,17 @@ fn entity_value<'a>(
         EntityDataValue::String => e.read::<&[u8]>().map(drop),
         EntityDataValue::Text => {
             let text = e.read::<WireNbt>()?;
-            return hovers.text(e, &text);
+            return nbt_rules.text(e, &text);
         }
-        EntityDataValue::OptionalText => return hovers.optional_text(e),
+        EntityDataValue::OptionalText => return nbt_rules.optional_text(e),
         EntityDataValue::Compound => e.read::<WireNbt>().map(drop),
         EntityDataValue::InlinePaintingVariant => {
             if e.read::<VarInt>()?.value().0 == 0 {
                 e.read::<VarInt>()?;
                 e.read::<VarInt>()?;
                 e.read::<&[u8]>()?;
-                let title = hovers.optional_text(e)?;
-                return Ok(title.saturating_add(hovers.optional_text(e)?));
+                let title = nbt_rules.optional_text(e)?;
+                return Ok(title.saturating_add(nbt_rules.optional_text(e)?));
             }
             Ok(())
         }

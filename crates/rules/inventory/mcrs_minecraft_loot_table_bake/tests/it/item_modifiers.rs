@@ -9,7 +9,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_equipment::{
     AttributeModifier, AttributeModifiers, ModifierDisplay, SlotGroup,
 };
-use mcrs_minecraft_item_shape::{Holds, NoNames};
+use mcrs_minecraft_item_shape::{Holds, NoNames, TextTape};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
@@ -24,6 +24,7 @@ use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{
     IssueOwner, LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
@@ -229,11 +230,30 @@ fn shaped_value_decode_cases() -> Vec<(String, bool)> {
             true,
         ),
         (
+            r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
+             "pages": [{"text": "a",
+                        "hover_event": {"action": "show_item", "id": "minecraft:stone"}}]}"#
+                .to_owned(),
+            true,
+        ),
+        (
             r#"{"type": "minecraft:set_custom_data", "tag": "{a: 1b}"}"#.to_owned(),
             true,
         ),
         (
             r#"{"type": "minecraft:set_custom_data", "tag": 7}"#.to_owned(),
+            false,
+        ),
+        (
+            r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
+             "pages": [{"text": "a", "bold": true}]}"#
+                .to_owned(),
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
+             "pages": [{"text": "a", "bold": 1}]}"#
+                .to_owned(),
             false,
         ),
     ]
@@ -454,7 +474,7 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
                 (
                     "n:block_looting",
                     IssueOwner::Table,
-                    "pools[0].entries[0].modifier"
+                    "pools[0].entries[0].modifier[0]"
                 ),
                 LootProblem::ParamNotAllowed(ParamNotAllowed {
                     param: ContextParam::AttackingEntity,
@@ -462,7 +482,11 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
                 })
             ),
             (
-                ("n:fill", IssueOwner::ItemModifier, ".entries[0].value"),
+                (
+                    "n:fill",
+                    IssueOwner::ItemModifier,
+                    "[0].entries[0].value[0]"
+                ),
                 LootProblem::Cycle(vec![name("n:filled"), name("n:fill")])
             ),
             (
@@ -470,11 +494,11 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
                 LootProblem::Cycle(vec![name("n:loop_a"), name("n:loop_b")])
             ),
             (
-                ("n:over/62", IssueOwner::ItemModifier, ""),
+                ("n:over/62", IssueOwner::ItemModifier, "[0]"),
                 LootProblem::TooDeep
             ),
             (
-                ("n:refill", IssueOwner::ItemModifier, ".modifier"),
+                ("n:refill", IssueOwner::ItemModifier, "[0].modifier[0]"),
                 LootProblem::UnknownModifier("n:nowhere".to_owned())
             ),
         ]
@@ -632,6 +656,28 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     );
     assert_eq!(random, expected);
     assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
+
+    let hover: NbtTag = serde_json::from_str(
+        r#"{"text": "a", "hover_event": {"action": "show_item", "id": "minecraft:stick"}}"#,
+    )
+    .expect("a text parses");
+    let mut text = Vec::new();
+    TextTape::record(&hover, &mut text).expect("a text records");
+    let mut shown = modifiers[0];
+    shown.display = ModifierDisplay::Override(TextTape::binary(&text));
+    let written = sword
+        .clone()
+        .set_typed(AttributeModifiers::new(&[shown]), &NoNames, &items)
+        .expect("a display override with a hover stays");
+    let view = StackWithTable::new(&written, &items);
+    let held: AttributeModifiers<'_> = Holds::get(&view).expect("the written modifiers");
+    assert!(
+        matches!(
+            held.iter().next().map(|modifier| modifier.display),
+            Some(ModifierDisplay::Override(_))
+        ),
+        "a display override with a hover stays"
+    );
 }
 
 fn reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier() {
@@ -649,7 +695,7 @@ fn reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier(
     let enchantments = ComponentType(DataComponentType::Enchantments.id().number());
     let bad = |name, error| {
         (
-            (name, IssueOwner::ItemModifier, ""),
+            (name, IssueOwner::ItemModifier, "[0]"),
             LootProblem::BadComponentValue(error),
         )
     };

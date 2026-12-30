@@ -1,15 +1,14 @@
 use crate::mock_connection;
-use crate::support::known_packs;
+use crate::support::selected_packs;
 use bevy_app::{App, AppExit};
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_datapack::{VANILLA_PACK, VANILLA_ROOT};
+use mcrs_minecraft_datapack::{PackStorage, VANILLA_PACK, VANILLA_ROOT};
 use mcrs_minecraft_engine_connection::{PreGamePass, ServerSideConnection};
 use mcrs_minecraft_engine_login::configuration::{
     ConfigurationStatePlugin, KnownPackOffer, known_pack_offer, negotiated, offered_pack,
 };
-use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -17,7 +16,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
-use mcrs_minecraft_protocol::{Decode, Encode, Packet};
+use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, Packet};
 use mcrs_minecraft_registries::{
     ClientPacks, CurrentRegistries, NetworkSnapshot, Origin, Registries,
 };
@@ -165,7 +164,7 @@ fn a_pack_replacing_a_shipped_damage_type_is_what_the_server_uses_and_sends() {
 
 pub(crate) struct ShippedPack {
     pub(crate) id: String,
-    pub(crate) namespaces: Vec<(String, PathBuf)>,
+    pub(crate) namespaces: Vec<(String, PackStorage)>,
 }
 
 pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
@@ -174,9 +173,9 @@ pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
         id: VANILLA_PACK.to_owned(),
         namespaces: vec![(
             VANILLA_ROOT.to_owned(),
-            mcrs_minecraft_client_jar::vanilla_dir()
+            mcrs_minecraft_client_jar::installed_vanilla()
                 .expect("the vanilla data pack is installed")
-                .to_owned(),
+                .clone(),
         )],
     }];
     let mut local: Vec<_> = std::fs::read_dir(assets.join("mcrs/datapacks"))
@@ -190,9 +189,12 @@ pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.is_dir())
-            .map(|path| (path.file_name().unwrap().to_str().unwrap().to_owned(), path))
+            .map(|path| {
+                let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+                (name, PackStorage::Directory(path))
+            })
             .collect();
-        namespaces.sort();
+        namespaces.sort_by(|(a, _), (b, _)| a.cmp(b));
         packs.push(ShippedPack {
             id: format!("file/{}", root.file_name().unwrap().to_str().unwrap()),
             namespaces,
@@ -201,23 +203,19 @@ pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
     packs
 }
 
-pub(crate) fn json_files(directory: &Path) -> Vec<String> {
+pub(crate) fn json_files(root: &PackStorage, directory: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let mut pending = vec![directory.to_path_buf()];
+    let mut pending = vec![directory.to_owned()];
     while let Some(next) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(&next) else {
+        let Ok(entries) = root.list(&next) else {
             continue;
         };
         for entry in entries {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
+            let path = format!("{next}/{}", entry.name);
+            if entry.directory {
                 pending.push(path);
-            } else if path
-                .extension()
-                .is_some_and(|extension| extension == "json")
-            {
-                let relative = path.strip_prefix(directory).unwrap();
-                found.push(relative.to_str().unwrap().replace('\\', "/"));
+            } else if path.ends_with(".json") {
+                found.push(path[directory.len() + 1..].to_owned());
             }
         }
     }
@@ -238,7 +236,7 @@ fn shipped_entries(registry: &str) -> Vec<(String, String)> {
     }
     for pack in shipped_packs() {
         for (namespace, root) in &pack.namespaces {
-            for file in json_files(&root.join(directory)) {
+            for file in json_files(root, directory) {
                 entries.insert((file, namespace.clone()), pack.id.clone());
             }
         }
@@ -361,13 +359,8 @@ fn an_entry_of_a_negotiated_pack_is_sent_without_its_data() {
 
 #[test]
 fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
-    let offer = known_pack_offer(true, &known_packs());
+    let offer = known_pack_offer(true, &selected_packs());
     let exactly: Vec<KnownPack> = offer.iter().map(offered_pack).collect();
-    let core = |version| KnownPack {
-        namespace: "minecraft",
-        id: "core",
-        version,
-    };
     let cases: [(&[_], Vec<KnownPack>, ClientPacks); 6] = [
         (&offer, exactly.clone(), ClientPacks::Known),
         (
@@ -375,7 +368,7 @@ fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
             exactly.iter().cloned().chain([OTHER_PACK]).collect(),
             ClientPacks::Unknown,
         ),
-        (&offer, vec![core("0")], ClientPacks::Unknown),
+        (&offer, vec![KnownPack::core("0")], ClientPacks::Unknown),
         (&offer, Vec::new(), ClientPacks::Unknown),
         (&offer, vec![OTHER_PACK], ClientPacks::Unknown),
         (&[], Vec::new(), ClientPacks::Unknown),
@@ -391,17 +384,10 @@ fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
 
 #[test]
 fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
-    let offered = known_pack_offer(true, &known_packs());
+    let offered = known_pack_offer(true, &selected_packs());
     let offered: Vec<KnownPack> = offered.iter().map(offered_pack).collect();
-    assert_eq!(
-        offered,
-        [KnownPack {
-            namespace: "minecraft",
-            id: "core",
-            version: VERSION.id,
-        }]
-    );
-    assert!(known_pack_offer(false, &known_packs()).is_empty());
+    assert_eq!(offered, [KnownPack::core(VERSION.id)]);
+    assert!(known_pack_offer(false, &selected_packs()).is_empty());
 
     let mut app = crate::host_app::make_host_app();
     app.insert_resource(KnownPackOffer(true))
@@ -423,7 +409,7 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
 
     app.world_mut().insert_resource(KnownPackOffer(false));
     let mut reply = Vec::new();
-    let offered = known_pack_offer(true, &known_packs());
+    let offered = known_pack_offer(true, &selected_packs());
     ServerboundSelectKnownPacks {
         known_packs: offered.iter().map(offered_pack).collect(),
     }
@@ -466,7 +452,7 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
     let mut app = crate::host_app::make_host_app();
     app.add_plugins(ConfigurationStatePlugin);
     app.finish();
-    let offer = known_pack_offer(true, &known_packs());
+    let offer = known_pack_offer(true, &selected_packs());
     let replies: [Vec<KnownPack>; 3] = [
         offer.iter().map(offered_pack).collect(),
         offer.iter().map(offered_pack).collect(),
@@ -546,7 +532,7 @@ fn a_registry_too_large_for_a_frame_stops_the_server_before_the_first_tick() {
     });
     let mut app = crate::host_app::make_host_app();
     app.insert_resource(CurrentRegistries::new(registries))
-        .insert_resource(NetworkCompressionThreshold(-1))
+        .insert_resource(CompressionThreshold(-1))
         .add_plugins(ConfigurationStatePlugin);
     app.finish();
     assert_eq!(app.should_exit(), Some(AppExit::error()));

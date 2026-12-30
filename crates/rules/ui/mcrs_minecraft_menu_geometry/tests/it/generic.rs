@@ -3,6 +3,7 @@ use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_geometry::BackgroundPart;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
+use mcrs_minecraft_menu_geometry::SheetSize;
 use mcrs_minecraft_menu_geometry::TextureRect;
 use mcrs_minecraft_menu_geometry::TitlePosition;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
@@ -183,6 +184,7 @@ fn the_background_and_the_labels_follow_the_menu_type() {
             rl!("minecraft:textures/gui/container/dispenser.png"),
             TextureRect::new(0, 0, 176, 166),
             point(0, 0),
+            SheetSize::new(256, 256),
         )]
     );
     let labels = dispenser.labels().unwrap();

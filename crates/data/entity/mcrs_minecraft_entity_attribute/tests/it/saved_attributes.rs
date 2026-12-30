@@ -5,6 +5,7 @@ use mcrs_minecraft_entity_attribute::{
     SavedAttributes, SavedModifier,
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 const BASES: AttributeBases = AttributeBases::new(
@@ -44,22 +45,6 @@ fn instances(edits: &[(Attribute, InstanceEdit)]) -> AttributeInstances {
         let _ = instances.apply(*attribute, edit);
     }
     instances
-}
-
-fn sorted(tag: NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(mut compound) => {
-            compound
-                .child_tags
-                .sort_by(|left, right| left.0.cmp(&right.0));
-            for (_, child) in &mut compound.child_tags {
-                *child = sorted(child.clone());
-            }
-            NbtTag::Compound(compound)
-        }
-        NbtTag::List(list) => NbtTag::List(list.into_iter().map(sorted).collect()),
-        other => other,
-    }
 }
 
 fn snbt(text: &str) -> NbtTag {

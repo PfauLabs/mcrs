@@ -8,7 +8,6 @@ use bevy_ecs::system::IntoSystem;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::EntityWorldMut;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
@@ -28,6 +27,7 @@ use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::restore_holders;
@@ -139,7 +139,8 @@ fn apply_hand_action(
         source: requests.source,
         serial: purpose.serial(),
     };
-    let held_count = (slots.get(usize::from(selected.0)))
+    let held_count = slots
+        .selected(*selected)
         .and_then(|stack| counts.get(stack).ok())
         .map(|count| count.get());
     let Some(request) = action.request(player, slots, *selected, held_count, id) else {

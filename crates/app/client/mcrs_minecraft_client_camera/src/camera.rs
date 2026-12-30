@@ -13,18 +13,19 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_player::{
-    LocalMotion, LocalPlayerBody, LocalPlayerTick, PreviousPosition, Sprint, local_dimensions,
+    LocalMotion, LocalPlayerAvatar, LocalPlayerTick, Sprint, local_dimensions,
 };
 use mcrs_minecraft_client_session::{
     ChunkCacheRadius, LocalPlayer, RequestedViewDistance, look_direction,
 };
 use mcrs_minecraft_client_world::EyeInWaterSystems;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity_visual::{Living, SyncedData};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::{Living, TickRun};
 use mcrs_minecraft_fog::CameraMedium;
 use mcrs_minecraft_game_mode::AbilitySpeeds;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_numeric::{Ticked, lerp};
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_minecraft_render_terrain::RenderDistance;
@@ -210,9 +211,8 @@ fn field_of_view(
 }
 
 #[must_use]
-fn death_time(body: &Query<(&Living, &SyncedData), With<LocalPlayerBody>>) -> Option<u32> {
-    let (living, data) = body.single().ok()?;
-    data.is_dying().then_some(living.death_time)
+fn death_time(living: &Living, health: ShownHealth) -> Option<u32> {
+    health.is_dying().then_some(living.death_time)
 }
 
 #[must_use]
@@ -289,7 +289,7 @@ fn follow_render_distance(
 }
 
 fn flies(motion: Option<&LocalMotion>) -> bool {
-    motion.is_some_and(|motion| motion.0.flight0)
+    motion.is_some_and(|motion| motion.flight0)
 }
 
 fn walking_speed(speeds: Option<&AbilitySpeeds>) -> f32 {
@@ -339,7 +339,7 @@ fn tick_camera(
     mut filters: Single<&mut CameraFilters, With<PlayerCamera>>,
 ) {
     let (motion, speeds, attributes, &sprint) = *player;
-    let eye = local_dimensions(motion).eye_height;
+    let eye = local_dimensions(motion, attributes).eye_height;
     let flight = Motion {
         flying: flies(motion),
         movement_speed: movement_speed(attributes, sprint),
@@ -354,7 +354,7 @@ fn place_camera(
     player: Single<
         (
             &PhysicsTransform,
-            &PreviousPosition,
+            &mcrs_minecraft_entity_visual::Motion,
             Option<&LocalMotion>,
             Option<&AbilitySpeeds>,
             &Sprint,
@@ -364,7 +364,7 @@ fn place_camera(
         With<LocalPlayer>,
     >,
     third_person: ThirdPerson,
-    body: Query<(&Living, &SyncedData), With<LocalPlayerBody>>,
+    avatar: Option<Single<(&Living, &ShownHealth, &TickRun), With<LocalPlayerAvatar>>>,
     camera: Single<
         (
             &mut CameraFilters,
@@ -376,7 +376,7 @@ fn place_camera(
     >,
     origin: Option<ResMut<CameraOrigin>>,
 ) {
-    let (current, previous, motion, speeds, &sprint, attributes, mut body_transform) =
+    let (current, previous, motion, speeds, &sprint, attributes, mut player_transform) =
         player.into_inner();
     let (mut filters, mut camera, mut projection, &previous_medium) = camera.into_inner();
     let flight = Motion {
@@ -384,18 +384,25 @@ fn place_camera(
         movement_speed: movement_speed(attributes, sprint),
     };
     let filters = *filters.get_or_settle(
-        local_dimensions(motion).eye_height,
+        local_dimensions(motion, attributes).eye_height,
         target_zoom(flight, walking_speed(speeds), options.effect_scale),
     );
-    let partial_tick = time.overstep_fraction();
+    let (death_time, death_ended, run) = avatar.map_or((None, false, TickRun::Ticks), |avatar| {
+        let (living, &health, &run) = avatar.into_inner();
+        (death_time(living, health), living.death_ended(), run)
+    });
+    let partial_tick = run.partial_tick(time.overstep_fraction());
 
-    let frame_position = previous.lerp(current.translation, time.overstep_fraction_f64());
+    let frame_position = previous.previous.translation.lerp(
+        current.translation,
+        run.partial_tick(time.overstep_fraction_f64()),
+    );
     let eye = frame_position + DVec3::Y * f64::from(filters.eye.at(partial_tick));
     let fov_degrees = field_of_view(
         *options,
         filters.zoom,
         partial_tick,
-        death_time(&body),
+        death_time,
         previous_medium,
     );
     let mode = third_person.mode();
@@ -418,13 +425,17 @@ fn place_camera(
         eye - direction * f64::from(distance)
     };
     let placed = Transform {
-        translation: position.as_vec3(),
+        translation: if death_ended {
+            camera.translation
+        } else {
+            position.as_vec3()
+        },
         rotation: orientation(yaw, pitch),
         ..Transform::IDENTITY
     };
     camera.set_if_neq(placed);
-    body_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
-    if let Some(mut origin) = origin {
+    player_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
+    if !death_ended && let Some(mut origin) = origin {
         origin.set_if_neq(CameraOrigin::of(position));
     }
 
@@ -465,8 +476,10 @@ fn detect_camera_medium(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_engine_entity::Rotation;
-    use mcrs_minecraft_player_motion_state::PlayerState;
+    use mcrs_minecraft_attribute_key::{AttributeBases, TypeBase};
+    use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_entity_attribute::AttributeInstances;
+    use mcrs_minecraft_motion_state::Rotation;
     use mcrs_minecraft_pose::Pose;
 
     #[test]
@@ -485,11 +498,11 @@ mod tests {
         assert!((start - 1.1).abs() < 1e-6, "flying alone is {start}");
         let target = target_zoom(sprinting, walking_speed, options.effect_scale);
         let mut filters = ViewFilters {
-            eye: Ticked::new(local_dimensions(None).eye_height),
+            eye: Ticked::new(local_dimensions(None, None).eye_height),
             zoom: Ticked::new(start),
         };
         for expected in [82.775, 85.6625, 87.10625, 87.828125, 88.18906] {
-            filters.tick(local_dimensions(None).eye_height, target);
+            filters.tick(local_dimensions(None, None).eye_height, target);
             let fov = f32::from(options.fov) * filters.zoom.current;
             assert!((fov - expected).abs() < 1e-4, "{fov} != {expected}");
         }
@@ -520,18 +533,30 @@ mod tests {
 
     #[test]
     fn the_eye_filter_moves_half_of_the_way_to_the_eye_height_of_a_crouch() {
-        let mut state = PlayerState::default();
-        let standing = local_dimensions(Some(&LocalMotion(state))).eye_height;
-        state.pose = Pose::Crouching;
-        let crouching = local_dimensions(Some(&LocalMotion(state))).eye_height;
+        let mut motion = LocalMotion::default();
+        let standing = local_dimensions(Some(&motion), None).eye_height;
+        motion.pose = Pose::Crouching;
+        let crouching = local_dimensions(Some(&motion), None).eye_height;
         let mut eye = Ticked::new(standing);
         for expected in [0.175, 0.0875, 0.04375] {
             approach(&mut eye, crouching);
             let step = eye.previous - eye.current;
             assert!((step - expected).abs() < 1e-5, "{step} != {expected}");
         }
-        state.attributes.scale = 2.0;
-        assert_eq!(local_dimensions(Some(&LocalMotion(state))).eye_height, 2.54);
+        let mut world = World::new();
+        let player = world.spawn_empty().id();
+        const DOUBLED: &[TypeBase] = &[TypeBase {
+            attribute: Attribute::Scale,
+            base: 2.0,
+        }];
+        let bases = AttributeBases::new(&[], DOUBLED);
+        spawn_attributes(
+            world.commands().entity(player),
+            AttributeInstances::new(bases),
+        );
+        world.flush();
+        let attributes = world.get::<Attributes>(player);
+        assert_eq!(local_dimensions(Some(&motion), attributes).eye_height, 2.54);
     }
 
     #[test]

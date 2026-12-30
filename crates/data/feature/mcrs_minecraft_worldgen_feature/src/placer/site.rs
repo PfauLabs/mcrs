@@ -1,7 +1,7 @@
 use mcrs_minecraft_block::StateMask;
 use std::ops::Range;
 
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -52,8 +52,15 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         }
     }
 
-    pub fn add_block_entity(&mut self, entity: GeneratedBlockEntity) {
+    pub fn add_block_entity(&mut self, entity: TypedBlockEntity) {
         let at = entity.position();
+        match SavedBlockEntity::from_typed(entity) {
+            Ok(entity) => self.place_block_entity(at, entity),
+            Err(_) => self.denied.record(at),
+        }
+    }
+
+    pub fn place_block_entity(&mut self, at: BlockPos, entity: SavedBlockEntity) {
         if self.volume.reach(at) == Reach::OutsideExtent {
             return;
         }

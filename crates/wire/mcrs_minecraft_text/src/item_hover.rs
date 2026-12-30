@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::int_value;
+use mcrs_minecraft_codec::cut_int_value;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -11,7 +11,7 @@ pub struct ItemHover {
     pub id: ResourceLocationBuf,
     #[serde(
         default = "one",
-        deserialize_with = "int_value",
+        deserialize_with = "cut_int_value",
         skip_serializing_if = "is_one"
     )]
     pub count: i32,

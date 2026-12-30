@@ -6,7 +6,6 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_item_commit::CommitPlugin;
 use mcrs_minecraft_engine_item_commit::RequestDrop;
 use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
-use mcrs_minecraft_engine_player_swing::SwingPlayer;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 
@@ -36,7 +35,6 @@ impl Plugin for VanillaInventoryPlugin {
             }
         };
         app.insert_resource(InventoryRequests { source });
-        app.add_message::<SwingPlayer>();
         app.configure_sets(
             FixedUpdate,
             InventorySet::Drops

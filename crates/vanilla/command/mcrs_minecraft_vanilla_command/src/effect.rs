@@ -139,7 +139,7 @@ fn give_tree(node: VanillaNode<GivePath>) {
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, edit: EffectEdit) {
-    worlds.world_mut().write_message(edit);
+    edit.apply(worlds.world_mut());
 }
 
 fn is_instant(kind: MobEffect) -> bool {
@@ -201,7 +201,7 @@ fn living(view: EntityView<'_>) -> Option<Living> {
             entity,
             entity_type: EntityType::Player,
         }),
-        EntityView::Body { view, .. } => view.mob.is_some().then_some(Living {
+        EntityView::NonPlayer { view, .. } => view.mob.then_some(Living {
             entity: view.entity,
             entity_type: view.entity_type,
         }),

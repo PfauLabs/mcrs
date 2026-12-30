@@ -1,8 +1,8 @@
-use crate::DimensionPlans;
+use crate::NoiseWorldgenPlugin;
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::{GenerationStage, InFlightStage, fill_group_span, top_of_ladder};
-use crate::plan_dimensions::{DimensionStructures, build_dimension_plans};
-use bevy_app::{App, TaskPoolPlugin, Update};
+use crate::plan_dimensions::{NoisePlan, plan};
+use bevy_app::{App, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
 use bevy_math::IVec3;
 use bevy_tasks::{TaskPool, TaskPoolBuilder, block_on};
@@ -11,18 +11,20 @@ use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_assets::packs::{PackLayering, PackRoots, register_pack_sources};
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
+use mcrs_minecraft_client_jar::installed_vanilla;
+use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_dimensions::DimensionGenerators;
+use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_session::ChunkTrackingView;
+use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -30,15 +32,13 @@ use mcrs_minecraft_registry_fixtures::{blocks, test_registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
-use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
-use mcrs_minecraft_worldgen_generator::world_tables::{
-    StructureSource, freeze_dimension_structures,
-};
+use mcrs_minecraft_worldgen_generator::world_tables::WorldStructures;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
@@ -55,7 +55,7 @@ use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use mcrs_minecraft_worldgen_staging::{ColumnBlocks, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -667,11 +667,9 @@ fn a_column_that_left_every_view_is_abandoned() {
     want(&mut link, stale);
     link.send(GenerationInput::Views {
         views: vec![ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(0, 0, 0),
+            center: ColumnPos::new(0, 0),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         }],
         coverage: Vec::new(),
     });
@@ -695,11 +693,9 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     stage.receive(GenerationInput::Views {
         views: vec![ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(100, 0, 100),
+            center: ColumnPos::new(100, 100),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         }],
         coverage: Vec::new(),
     });
@@ -749,11 +745,9 @@ fn a_fill_that_finishes_outside_every_view_stays_staged_only_within_the_bound_of
 
         stage.receive(GenerationInput::Views {
             views: vec![ChunkTrackingView {
-                center: mcrs_voxel::SectionPos::new(100, 0, 100),
+                center: ColumnPos::new(100, 100),
                 distance: 2,
-                vert_distance: 8,
-                min_section_y: i32::MIN,
-                max_section_y: i32::MAX,
+                section_rows: 1,
             }],
             coverage,
         });
@@ -778,11 +772,9 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
         stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         let col = ColumnPos::new(0, 0);
         let view = |center: i32| ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(center, 0, center),
+            center: ColumnPos::new(center, center),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         };
         stage.receive(view_want(col));
         stage.receive(GenerationInput::Want {
@@ -867,11 +859,9 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
         let col = ColumnPos::new(i32::MAX / 16, 0);
         stage.receive(GenerationInput::Views {
             views: vec![ChunkTrackingView {
-                center: mcrs_voxel::SectionPos::new(col.x + 1, 0, col.z - 3),
+                center: ColumnPos::new(col.x + 1, col.z - 3),
                 distance: 8,
-                vert_distance: 8,
-                min_section_y: i32::MIN,
-                max_section_y: i32::MAX,
+                section_rows: 1,
             }],
             coverage: Vec::new(),
         });
@@ -983,11 +973,9 @@ fn a_stage_that_covers_nothing_is_empty_after_the_answer_of_a_column_whose_view_
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let view = |x: i32| {
         vec![ChunkTrackingView {
-            center: mcrs_voxel::SectionPos::new(x, 0, dim.centre.z),
+            center: ColumnPos::new(x, dim.centre.z),
             distance: 2,
-            vert_distance: 8,
-            min_section_y: i32::MIN,
-            max_section_y: i32::MAX,
+            section_rows: 1,
         }]
     };
     let col = dim.centre;
@@ -1108,7 +1096,7 @@ fn the_staged_columns_near_a_view_outlive_the_bound_until_the_view_leaves() {
     let mut end = InlineEnd::new();
     let near = dim.centre;
     let far = ColumnPos::new(near.x + 1_000, near.z);
-    let view = ChunkTrackingView::new(SectionPos::new(near.x, 0, near.z), 1, 1);
+    let view = ChunkTrackingView::new(near, 1, 1);
     let see = |views| GenerationInput::Views {
         views,
         coverage: Vec::new(),
@@ -1374,33 +1362,19 @@ fn normal_dimensions() -> Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)> {
     bake(&normal.dimensions, registries).unwrap()
 }
 
-fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> DimensionPlans {
+fn normal_plans(
+    structures: impl Fn(&str) -> StructureGeneration,
+) -> BTreeMap<ResourceLocationBuf, DimensionWorldgen> {
     let registries = test_registries();
-    let mut list = normal_dimensions();
-    for (key, entry) in &mut list {
-        entry.structures = structures(key.as_str());
-    }
-    let sources: Vec<_> = list
-        .iter()
-        .filter_map(|(key, entry)| match &entry.generator {
-            ChunkGenerator::Noise(generator) => Some(StructureSource {
-                dimension: key.location(),
-                biomes: &generator.biome_source,
-                structures: entry.structures,
-            }),
-            _ => None,
-        })
-        .collect();
-    let tables =
-        freeze_dimension_structures(registries, blocks(), &sources, &template_files).unwrap();
+    let world_structures = WorldStructures::freeze(registries, blocks(), &template_files).unwrap();
     let mut app = App::new();
     register_pack_sources(
         &mut app,
         &PackRoots {
             assets: String::new(),
-            vanilla: vanilla_dir().to_owned(),
+            vanilla: installed_vanilla().unwrap().clone(),
         },
-        PackLayering {
+        &PackLayering {
             local_packs: Vec::new(),
             builtin: mcrs_minecraft_worldgen_builtin::asset,
         },
@@ -1408,24 +1382,42 @@ fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> DimensionPl
     app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
         .insert_resource(CurrentRegistries::new(registries.clone()))
         .insert_resource(Blocks(Arc::clone(&blocks().0)))
-        .insert_resource(WorldSeed(7))
-        .insert_resource(DimensionStructures(tables))
-        .insert_resource(DimensionList::new(
-            list.iter()
-                .map(|(key, entry)| (key.clone(), entry.dimension_type)),
-        ))
-        .insert_resource(DimensionGenerators(
-            list.into_iter().map(|(_, entry)| entry).collect(),
-        ))
-        .add_plugins(HeightmapPredicatesPlugin)
-        .add_systems(Update, build_dimension_plans);
-    app.update();
-    app.world_mut().remove_resource().unwrap()
+        .insert_resource(Baked::new(world_structures))
+        .add_plugins((HeightmapPredicatesPlugin, NoiseWorldgenPlugin::default()));
+    app.finish();
+    normal_dimensions()
+        .into_iter()
+        .map(|(key, entry)| {
+            let config = registries
+                .registry::<DimensionTypeFile>()
+                .and_then(|types| types.get(entry.dimension_type))
+                .map(DimensionTypeConfig::of)
+                .unwrap();
+            let recipe = DimensionRecipe {
+                dimension_type: entry.dimension_type,
+                generator: entry.generator,
+                seed: 7,
+                structures: structures(key.as_str()),
+            };
+            let build = DimensionBuild {
+                dimension: &key,
+                type_config: config,
+                has_sky_light: false,
+            };
+            plan(&recipe, &build, app.world_mut()).unwrap();
+            let worldgen = app
+                .world_mut()
+                .remove_resource::<NoisePlan>()
+                .unwrap()
+                .worldgen;
+            (key.location().clone(), worldgen)
+        })
+        .collect()
 }
 
 #[test]
 fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
-    let plans = normal_plans(|_| StructureGeneration::On).0;
+    let plans = normal_plans(|_| StructureGeneration::On);
     let mut buffers = BiomeBuffers::default();
     let mut checked = 0;
     for (key, entry) in &normal_dimensions() {
@@ -1450,29 +1442,38 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
         checked += 1;
     }
     assert_eq!(checked, 3, "the normal preset has three noise dimensions");
+    let block_of = |name: &str| {
+        let router = &plans[&ResourceLocationBuf::read(name).unwrap()]
+            .terrain
+            .terrain
+            .router;
+        (router.default_block_state, router.default_fluid_state)
+    };
+    assert_ne!(
+        block_of("minecraft:overworld"),
+        block_of("minecraft:the_nether"),
+        "the overworld and the nether were given the same terrain block and fluid"
+    );
 }
 
 #[test]
 fn the_nether_places_the_same_structures_when_the_other_dimensions_place_none() {
     let nether = ResourceLocationBuf::read("minecraft:the_nether").unwrap();
     let bastion = ResourceLocationBuf::read("minecraft:bastion_remnant").unwrap();
-    let every = normal_plans(|_| StructureGeneration::On)
-        .0
-        .remove(&nether)
-        .unwrap();
-    let mut others_off = normal_plans(|key| {
+    let every = normal_plans(|_| StructureGeneration::On)[&nether].clone();
+    let others_off = normal_plans(|key| {
         if key == nether.as_str() {
             StructureGeneration::On
         } else {
             StructureGeneration::Off
         }
-    })
-    .0;
-    let alone = others_off.remove(&nether).unwrap();
+    });
+    let alone = others_off[&nether].clone();
     assert!(
         others_off
-            .values()
-            .all(|plan| plan.decoration.structures.live.is_empty())
+            .iter()
+            .filter(|(dimension, _)| **dimension != nether)
+            .all(|(_, plan)| plan.decoration.structures.live.is_empty())
     );
 
     let index = &every.structures;
@@ -1569,11 +1570,9 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
     let distance = 2;
     let origin = dim.centre;
     let view = |x: i32| ChunkTrackingView {
-        center: mcrs_voxel::SectionPos::new(origin.x + x, 0, origin.z),
+        center: ColumnPos::new(origin.x + x, origin.z),
         distance: distance as u8,
-        vert_distance: 8,
-        min_section_y: i32::MIN,
-        max_section_y: i32::MAX,
+        section_rows: 1,
     };
     let in_view = |x: i32| {
         (x - distance..=x + distance).flat_map(move |cx| {
@@ -1616,8 +1615,8 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static Ta
                         }
                         cave_spider_spawner |= stored.block_entities.iter().any(|entity| {
                             matches!(
-                                entity,
-                                GeneratedBlockEntity::MobSpawner { spawn_data: Some(data), .. }
+                                TypedBlockEntity::from_compound(entity.saved()),
+                                Ok(TypedBlockEntity::MobSpawner { spawn_data: Some(data), .. })
                                     if data.entity.get_string("id") == Some("minecraft:cave_spider")
                             )
                         });
@@ -1893,11 +1892,9 @@ impl<'a> RandomWants<'a> {
                 let centre = self.column_within(5);
                 self.stage.receive(GenerationInput::Views {
                     views: vec![ChunkTrackingView {
-                        center: mcrs_voxel::SectionPos::new(centre.x, 0, centre.z),
+                        center: ColumnPos::new(centre.x, centre.z),
                         distance: 1,
-                        vert_distance: 8,
-                        min_section_y: i32::MIN,
-                        max_section_y: i32::MAX,
+                        section_rows: 1,
                     }],
                     coverage: Vec::new(),
                 });

@@ -5,12 +5,8 @@ use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::TimeArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
-use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
-use mcrs_minecraft_engine_tick::{
-    PaceEdit, SprintReport, TICK_SAMPLES, TickPace, TickState, TickTiming,
-};
+use mcrs_minecraft_engine_tick::{PaceEdit, TICK_SAMPLES, TickState, TickTiming};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
@@ -128,17 +124,6 @@ pub(crate) fn query_messages(pace: TickState, timing: TickTiming) -> [Text; 3] {
     [Text::translate(status, vec![]), rate, percentiles]
 }
 
-fn report_message(report: SprintReport, pace: TickState) -> Text {
-    let target_millis = pace.target_nanos() as f64 / 1.0e6;
-    Text::translate_args(
-        "commands.tick.sprint.report",
-        vec![
-            report.ticks_per_second().into(),
-            TranslateArg::Text(format!("{:.2}", report.millis_per_tick(target_millis)).into_text()),
-        ],
-    )
-}
-
 struct Change {
     edit: ServerEdit,
     message: Text,
@@ -248,25 +233,10 @@ fn change(
     Ok(change.result)
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
-pub(crate) fn sprint_reported(pace: Option<Res<TickPace>>) -> bool {
-    pace.is_some_and(|pace| pace.has_report())
-}
-
-pub(crate) fn report_sprint(
-    mut pace: ResMut<TickPace>,
-    mut packets: MessageWriter<OutboundPlayerPacket>,
-) {
-    let Some(report) = pace.take_report() else {
-        return;
-    };
-    let message = report_message(report, pace.state());
-    packets.write_batch(system_message(PlayerSession::SERVER, &message));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_engine_tick::TickPace;
 
     fn texts(values: &[&str]) -> Vec<mcrs_minecraft_text::TranslateArg> {
         values
@@ -299,21 +269,6 @@ mod tests {
         assert_eq!(
             percentiles,
             Text::translate_args("commands.tick.query.percentiles", expected)
-        );
-    }
-
-    #[test]
-    fn the_report_truncates_the_ticks_per_second_and_rounds_the_milliseconds() {
-        let pace = TickPace::new(20).state();
-        let report = SprintReport {
-            ticks: 200,
-            nanos: 1_234_567_890,
-        };
-        let mut expected = vec![162.into()];
-        expected.extend(texts(&["6.17"]));
-        assert_eq!(
-            report_message(report, pace),
-            Text::translate_args("commands.tick.sprint.report", expected)
         );
     }
 }

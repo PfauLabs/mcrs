@@ -1,7 +1,8 @@
+use crate::block_commands_ext::BlockCommandsExt;
+use crate::block_turn::{BlockBreak, BlockTurn};
 use crate::break_session::{ActiveDig, BreakSession, Crack, DelayedBreak};
-use crate::dig_rate::{dig_rate, harvests};
+use crate::dig_rate::dig_rate;
 use crate::diggers::Diggers;
-use crate::pending_writes::BlockWrites;
 use crate::use_item_on_request::UseItemOnRequest;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
@@ -9,46 +10,42 @@ use bevy_ecs::message::{Message, MessageReader, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Local, Query, Res, ResMut};
-use bevy_math::{DVec3, IVec3};
+use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block::block_schema::PropertyValue;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks, FluidState};
+use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks};
 use mcrs_minecraft_block_break::{Dig, Finish};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_core::{BlockStateNumber, Direction};
-use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, DisconnectCause, OutboundPlayerPacket,
     PacketPayload, disconnect, to,
 };
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player_state::ClientOnGround;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_section::{DimensionView, WorldView};
+use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockDestruction, ClientboundBlockUpdate, ClientboundLevelEvent,
 };
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_simulation::{Broken, BrokenPart};
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_volume::{Unavailable, Volume};
+use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 use rustc_hash::FxHashMap;
-use smallvec::SmallVec;
 
 const BREAK_EVENT: i32 = 2001;
-const HIGHEST_STAYING_LEVEL: i32 = 8;
 pub(crate) const DESTRUCTION_NONE: i8 = -1;
 
 #[derive(Message, EntityEvent, Clone, Copy, Debug)]
@@ -165,44 +162,15 @@ pub fn block_state(pos: BlockPos, state: BlockStateId) -> PacketPayload {
     })
 }
 
-struct OtherPart {
-    pos: BlockPos,
-    hit_is_main: bool,
-}
-
-fn other_part(blocks: &BlockDefinitions, state: BlockStateId, pos: BlockPos) -> Option<OtherPart> {
-    let entry = blocks.owner(state)?;
-    let text = |property: &str| match entry.value_of(state, property) {
-        Some(PropertyValue::Str(value)) => Some(value.as_ref()),
-        _ => None,
-    };
-    let facing = || {
-        Direction::ALL
-            .into_iter()
-            .find(|direction| Some(direction.name()) == text("facing"))
-            .map(|direction| direction.normal())
-    };
-    let (pos, hit_is_main) = match (text("half"), text("part")) {
-        (Some("upper"), _) => (pos - IVec3::Y, true),
-        (Some("lower"), _) => (pos + IVec3::Y, false),
-        (_, Some("foot")) => (pos + facing()?, true),
-        (_, Some("head")) => (pos - facing()?, false),
-        _ => return None,
-    };
-    Some(OtherPart { pos, hit_is_main })
-}
-
-fn paired_part(
-    block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
+pub fn block_or_void(
+    view: &impl BlockVolume,
     blocks: &BlockDefinitions,
-    hit: BlockStateId,
     pos: BlockPos,
-) -> Option<(OtherPart, BlockStateId)> {
-    let other = other_part(blocks, hit, pos)?;
-    let state = block_at(other.pos)?;
-    let answers = other_part(blocks, state, other.pos)?.pos == pos;
-    let same = blocks.block_index(state) == blocks.block_index(hit);
-    (answers && same).then_some((other, state))
+) -> Result<BlockStateId, Unavailable> {
+    match view.block(pos) {
+        Err(Unavailable::Outside) => Ok(blocks.default_state_of(Block::VoidAir.id())),
+        read => read,
+    }
 }
 
 pub(crate) fn level_event(effect: i32, pos: BlockPos, effect_data: i32) -> PacketPayload {
@@ -218,111 +186,30 @@ fn break_event(pos: BlockPos, state: BlockStateId) -> PacketPayload {
     level_event(BREAK_EVENT, pos, i32::from(state.number()))
 }
 
-fn state_after_break(blocks: &BlockDefinitions, old: BlockStateId) -> Option<BlockStateId> {
-    let owner = blocks.block_index(old);
-    if owner == Some(Block::Water.id()) || owner == Some(Block::Lava.id()) {
-        let entry = blocks.owner(old)?;
-        return match entry.value_of(old, FluidState::LEVEL) {
-            Some(PropertyValue::Int(level)) if *level > HIGHEST_STAYING_LEVEL => entry.with(
-                old,
-                FluidState::LEVEL,
-                &PropertyValue::Int(HIGHEST_STAYING_LEVEL),
-            ),
-            _ => None,
-        };
-    }
-    Some(match blocks.state(old).fluid {
-        Some(fluid) if fluid.fluid == Fluid::Water.id() => {
-            blocks.default_state_of(Block::Water.id())
-        }
-        _ => BlockStateId::AIR,
-    })
-}
-
-pub(crate) struct Hit {
-    pub(crate) pos: BlockPos,
-    pub(crate) state: BlockStateId,
-    pub(crate) breaker: PlayerSession,
-    pub(crate) dimension: Entity,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct Replaced {
-    pub pos: BlockPos,
-    pub old: BlockStateId,
-    pub new: BlockStateId,
-}
-
-pub(crate) fn break_block(
-    definitions: &BlockDefinitions,
-    view: &DimensionView<'_>,
-    hit: &Hit,
+pub(crate) fn send_break_events(
+    broken: &Broken,
+    breaker: Option<PlayerSession>,
     packets: &mut MessageWriter<OutboundPlayerPacket>,
     changes: &mut MessageWriter<ColumnChange>,
-    blocks: &mut BlockWrites,
-) -> SmallVec<[Replaced; 2]> {
-    let mut replaced = SmallVec::new();
-    let hit_part = (hit.pos, hit.state);
-    let mut events: SmallVec<[(BlockPos, BlockStateId); 3]> = SmallVec::new();
-    events.push(hit_part);
-    let mut changed: SmallVec<[(BlockPos, BlockStateId); 2]> = SmallVec::new();
-    changed.push(hit_part);
-
-    if let Some((other, other_state)) = paired_part(
-        |pos| blocks.block(view, pos).ok(),
-        definitions,
-        hit.state,
-        hit.pos,
-    ) {
-        events.push((other.pos, other_state));
-        let at = usize::from(!other.hit_is_main);
-        changed.insert(at, (other.pos, other_state));
-        if other.hit_is_main {
-            events.push(hit_part);
-        }
-        let main = if other.hit_is_main {
-            hit_part
-        } else {
-            (other.pos, other_state)
-        };
-        packets.write(to(hit.breaker, break_event(main.0, main.1)));
+) {
+    let event = |part: &BrokenPart| break_event(part.pos, part.state);
+    let mut observe = |part: &BrokenPart| {
+        changes.write(observed(part.pos, event(part), breaker));
+    };
+    observe(&broken.hit);
+    let Some(other) = &broken.other else {
+        return;
+    };
+    observe(other);
+    let main = if broken.hit_is_main {
+        observe(&broken.hit);
+        &broken.hit
+    } else {
+        other
+    };
+    if let Some(breaker) = breaker {
+        packets.write(to(breaker, event(main)));
     }
-
-    for (pos, state) in events {
-        changes.write(observed(pos, break_event(pos, state), Some(hit.breaker)));
-    }
-    for (pos, state) in changed {
-        if let Some(new_state) = state_after_break(definitions, state) {
-            replaced.push(Replaced {
-                pos,
-                old: state,
-                new: new_state,
-            });
-            blocks.write(BlockSetRequest::set(hit.dimension, pos, new_state));
-        }
-    }
-    replaced
-}
-
-pub(crate) fn harvest(
-    definitions: &BlockDefinitions,
-    hit: &Hit,
-    replaced: &[Replaced],
-    player: Entity,
-) -> Option<BlockBroken> {
-    let left = replaced.iter().find(|part| part.pos == hit.pos)?.new;
-    let other = replaced
-        .iter()
-        .find(|part| part.pos != hit.pos)
-        .map(|part| (part.pos, part.old));
-    Some(BlockBroken {
-        at: hit.pos,
-        state: hit.state,
-        left,
-        other,
-        harvests: harvests(definitions, hit.state),
-        breaker: player,
-    })
 }
 
 #[expect(
@@ -334,33 +221,32 @@ pub(crate) fn break_requested_block(
     mut players: Query<(
         &Owner,
         &PlayerGameMode,
-        PlayerBody,
+        PlayerShape,
         &InDimension,
         &Transform,
-        &ClientOnGround,
+        &OnGround,
         &mut BreakSession,
     )>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
-    mut blocks: BlockWrites,
-    mut broken_blocks: MessageWriter<BlockBroken>,
     mut diggers: ResMut<Diggers>,
+    mut commands: Commands,
 ) {
     let Some(definitions) = definitions else {
         return;
     };
     let request = requested.event();
-    let Ok((&Owner(session), mode, body, dimension, transform, &on_ground, mut digging)) =
+    let Ok((&Owner(session), mode, shape, dimension, transform, &on_ground, mut digging)) =
         players.get_mut(request.entity)
     else {
         return;
     };
     let pos = request.block_pos;
-    let dimensions = body.dimensions();
+    let dimensions = shape.dimensions();
     let eye = dimensions.eye(transform.translation);
-    let limit = reach(body.attributes.map(Attributes::instances));
+    let limit = reach(shape.attributes.map(Attributes::instances));
     if !limit.is_some_and(|limit| in_reach(eye, pos, limit)) {
         let aborts = request.action == PlayerAction::AbortDestroyBlock;
         if mode.0 == GameMode::Survival && aborts && digging.dig.is_some() {
@@ -371,9 +257,10 @@ pub(crate) fn break_requested_block(
     let Some(view) = world.get(dimension.0) else {
         return;
     };
-    let void_air = definitions.default_state_of(Block::VoidAir.id());
     if pos.y > view.bounds().max.y {
-        packets.write(to(session, block_state(pos, void_air)));
+        if let Ok(state) = block_or_void(&view, &definitions, pos) {
+            packets.write(to(session, block_state(pos, state)));
+        }
         return;
     }
     match (mode.0, request.action) {
@@ -392,10 +279,9 @@ pub(crate) fn break_requested_block(
         _ => return,
     }
 
-    let (old_state, inside) = match blocks.block(&view, pos) {
-        Ok(state) => (state, true),
-        Err(Unavailable::Outside) => (void_air, false),
-        Err(error @ (Unavailable::Unloaded | Unavailable::Foreign)) => {
+    let old_state = match block_or_void(&view, &definitions, pos) {
+        Ok(state) => state,
+        Err(error) => {
             tracing::debug!(?pos, "dig request on an unavailable block: {error}");
             return;
         }
@@ -422,7 +308,7 @@ pub(crate) fn break_requested_block(
             if request.action == PlayerAction::StartDestroyBlock {
                 if air || rate < 1.0 {
                     if let Some(replaced) = digging.dig
-                        && let Ok(state) = blocks.block(&view, replaced.crack.pos)
+                        && let Ok(state) = view.block(replaced.crack.pos)
                     {
                         packets.write(to(session, block_state(replaced.crack.pos, state)));
                     }
@@ -464,27 +350,12 @@ pub(crate) fn break_requested_block(
             }
         }
     }
-    if !inside {
-        changes.write(observed(pos, break_event(pos, old_state), Some(session)));
-        return;
-    }
-    let hit = Hit {
+    commands.apply_blocks(BlockTurn::Break(BlockBreak {
         pos,
-        state: old_state,
-        breaker: session,
-        dimension: dimension.0,
-    };
-    let replaced = break_block(
-        &definitions,
-        &view,
-        &hit,
-        &mut packets,
-        &mut changes,
-        &mut blocks,
-    );
-    if mode.0 == GameMode::Survival {
-        broken_blocks.write_batch(harvest(&definitions, &hit, &replaced, request.entity));
-    }
+        breaker: Some(request.entity),
+        drops: mode.0 == GameMode::Survival,
+        expected: None,
+    }));
 }
 
 pub(crate) fn handle_player_action(

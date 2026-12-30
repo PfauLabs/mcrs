@@ -78,7 +78,7 @@ The other platforms do not give a model to copy:
    A plugin removes only its own reason. `Sees<R>` travels with the player as `Hidden<R>` does. A player
    always sees itself. A `TabPlayer` of a hidden player has no row for the other viewers, also with a
    `TabName`. `Unlisted<R>` hides only the
-   row, and `HiddenBody<R>` hides only the body.
+   row, and `HiddenEntity<R>` hides only the entity.
 9. **A plugin registers nothing.** The engine writes the hooks of these components. The hooks keep
    one private component of the engine on the player: for each reason its `TypeId` and two `fn`
    pointers that insert and remove the typed component. The set goes to the next dimension as a
@@ -90,6 +90,10 @@ The other platforms do not give a model to copy:
 11. **The host sends the difference.** It computes the wanted table of a list, applies `OnlyFor`,
     `Hidden` and the header for each viewer, compares the result with what the client holds, and sends
     only the changes. Viewers of one list share the encoded packets.
+
+    The joiners of one output of a dimension enter in one step. A step for each joiner computes,
+    compares and sends the list once for each of them. The other viewers get all joiners in one
+    update. Joiners that follow the same list unchanged share the packets of one greeting.
 12. **One UUID has one row, and the entry of a player tells the truth.** A client holds the entry of
     each online player that is not hidden from it, listed or not. That entry carries the skin and the
     game mode that the client uses for the body and for itself. The first place of a player in a table
@@ -154,7 +158,8 @@ fn hide(joined: On<Add<Player>>, mut commands: Commands) {
 
 - The client draws 80 rows (CPL-FILL-001). It gives no sign for the others.
 - Each row has a latency icon, a blank row too. In online mode each row also has a head. Only a signed skin
-  of one colour hides the head, so `TabSkin` takes a signed property.
+  of one colour hides the head, so `TabSkin` takes the encoded properties of
+  a profile, with the signature.
 - All columns have the width of the longest name. The engine does not cut a name.
 
 - The bodies follow `Hidden` and `Sees` for each viewer only after step 3 of RFD 57. Before it, a

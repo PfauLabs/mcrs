@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension as DimensionKey, DimensionType};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundGameEvent, ClientboundRespawn};
@@ -15,10 +16,10 @@ pub fn respawn_packet(
     game_mode: GameMode,
     kept: KeptPlayerData,
 ) -> PacketPayload {
-    PacketPayload::Respawn(ClientboundRespawn {
+    PacketPayload::Respawn(Box::new(ClientboundRespawn {
         player_spawn_info: PlayerSpawnInfo::new(dimension_type, dimension, game_mode),
         data_to_keep: kept,
-    })
+    }))
 }
 
 #[must_use]

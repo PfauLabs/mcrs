@@ -147,21 +147,6 @@ struct Settling {
     timings: Option<Task<()>>,
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        reason = "watches the scene settle on each frame until the capture, and only when the capture knob is set"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates the timing table only on the timeout and on the one frame that captures the scene"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 fn capture_scene(
     mut commands: Commands,
     capture: Res<SceneCapture>,

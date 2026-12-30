@@ -2,10 +2,13 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -13,11 +16,12 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
+use crate::mob::mob_replication::mob_entities;
 use crate::support::{chats, stone_items};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
-fn start() -> PlayServer {
+pub(crate) fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(stone_items());
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -27,16 +31,20 @@ fn start() -> PlayServer {
     PlayServer::start(app, &[(OPERATOR, 2)], 0)
 }
 
-fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
+pub(crate) fn reply_to(server: &mut PlayServer, operator: Entity, line: &str) -> Text<Named> {
     let replies = server.send(
         operator,
         &ServerboundChatCommand {
             command: Bounded(line),
         },
     );
-    let reply = chats(&replies)
+    chats(&replies)
         .pop()
-        .unwrap_or_else(|| panic!("{line} replies"));
+        .unwrap_or_else(|| panic!("{line} replies"))
+}
+
+pub(crate) fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
+    let reply = reply_to(server, operator, line);
     let TextContent::Translate { translate, .. } = &crate::support::unwrapped(&reply).content
     else {
         panic!("a translated reply: {reply:?}");
@@ -47,9 +55,9 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
 fn items(server: &mut PlayServer) -> Vec<(DVec3, u8)> {
     let world = server.world();
     world
-        .query::<(&Dropped, &Count)>()
+        .query_filtered::<(&Transform, &Count), With<Dropped>>()
         .iter(world)
-        .map(|(dropped, count)| (dropped.pos, count.get()))
+        .map(|(placed, count)| (placed.translation, count.get()))
         .collect()
 }
 
@@ -63,6 +71,58 @@ fn summoned_items_need_a_stack_match_selectors_and_fall() {
     a_summoned_item_without_its_stack_or_with_an_unknown_key_fails(&mut server, operator);
     an_entity_selector_finds_a_summoned_item_and_kill_removes_it(&mut server, operator);
     ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(&mut server, operator);
+}
+
+#[test]
+fn a_taken_uuid_makes_no_entity() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+
+    for line in [
+        "summon minecraft:pig 4 64 4 {UUID:[I;0,0,0,1]}",
+        r#"summon minecraft:item 4 70 4 {UUID:[I;0,0,0,1],Item:{id:"minecraft:stone",count:1}}"#,
+    ] {
+        assert_eq!(
+            run(&mut server, operator, line),
+            "commands.summon.failed.uuid",
+            "the UUID of an online player: {line}"
+        );
+    }
+
+    let item = |uuid: u8, count: u8| {
+        format!(
+            r#"summon minecraft:item 4 70 4 {{UUID:[I;0,0,0,{uuid}],Item:{{id:"minecraft:stone",count:{count}}}}}"#
+        )
+    };
+    let pig = "summon minecraft:pig 4 64 4 {UUID:[I;0,0,0,3]}".to_owned();
+    for line in [item(2, 2), item(2, 3), pig.clone(), pig, item(3, 4)] {
+        server.queue(
+            operator,
+            &ServerboundChatCommand {
+                command: Bounded(&line),
+            },
+        );
+    }
+    server.ticks(operator, 2);
+
+    assert_eq!(
+        mob_entities(&mut server).len(),
+        1,
+        "the mob of the third UUID"
+    );
+    let world = server.world();
+    let counts: Vec<u8> = world
+        .query::<&Count>()
+        .iter(world)
+        .map(|count| count.get())
+        .collect();
+    assert_eq!(
+        counts,
+        [2],
+        "the player holds its UUID, the first of two summons wins, and the mob is first"
+    );
 }
 
 fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(

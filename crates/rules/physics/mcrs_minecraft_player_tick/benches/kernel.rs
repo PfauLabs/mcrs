@@ -9,14 +9,14 @@ use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
 use glam::DVec3;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::push_entity;
-use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Probe;
+use mcrs_minecraft_collision_query::PushRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::push_entity;
 use mcrs_minecraft_collision_query::resolve;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::CollisionTable;
@@ -42,7 +42,7 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_physics_fixtures::ListedBodies;
+use mcrs_minecraft_physics_fixtures::ListedEntities;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::item_row;
@@ -117,7 +117,7 @@ impl CollisionWorld for DenseWorld {
 fn probe(position: DVec3, displacement: DVec3, on_ground: bool) -> Probe {
     Probe {
         entity: TestFixture::query_entity(position),
-        bounds: Aabb::of_body(position, 0.6, 1.95),
+        bounds: Aabb::of_entity(position, 0.6, 1.95),
         displacement,
         step_height: 0.6,
         on_ground,
@@ -137,7 +137,7 @@ fn bench_resolve(c: &mut Criterion) {
             BlockStateId::AIR
         }
     });
-    let view = View::new(&world, &NoBodies, &tables);
+    let view = View::new(&world, &NoEntities, &tables);
     let mut scratch = Scratch::new();
     let top = f64::from(floor + 1);
     let cases = [
@@ -186,7 +186,7 @@ fn bench_entities(c: &mut Criterion) {
             BlockStateId::AIR
         }
     });
-    let view = View::new(&world, &NoBodies, &tables);
+    let view = View::new(&world, &NoEntities, &tables);
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
     let key = EntityUuid::from_u128(0);
@@ -283,7 +283,7 @@ fn bench_player(c: &mut Criterion) {
             BlockStateId::AIR
         }
     });
-    let view = View::new(&world, &NoBodies, &tables);
+    let view = View::new(&world, &NoEntities, &tables);
     let mut scratch = Scratch::new();
     let mut actions = Vec::new();
     let mut state = PlayerState::new(DVec3::new(30.5, f64::from(floor + 1), 30.5));
@@ -328,7 +328,7 @@ fn bench_player(c: &mut Criterion) {
 fn bench_push(c: &mut Criterion) {
     let mut scratch = Scratch::new();
     for count in [3_u32, 24] {
-        let rows: Vec<GridRow> = (0..=count)
+        let rows: Vec<PushRow> = (0..=count)
             .map(|index| {
                 TestFixture::mob(
                     index,
@@ -337,7 +337,7 @@ fn bench_push(c: &mut Criterion) {
                 )
             })
             .collect();
-        let bodies = ListedBodies {
+        let colliders = ListedEntities {
             colliders: Vec::new(),
             rows: rows.clone(),
         };
@@ -351,7 +351,7 @@ fn bench_push(c: &mut Criterion) {
             b.iter(|| {
                 let mut velocity = DVec3::ZERO;
                 push_entity(
-                    &bodies,
+                    &colliders,
                     black_box(&of),
                     &rules,
                     &stream,

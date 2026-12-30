@@ -11,10 +11,12 @@ use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, CommandTree, NodeArgument, Parser, PluginArgument, SetGraph,
 };
 use mcrs_minecraft_command_effects::{
-    CommandOutbox, CommandTreeBuilder, FrozenCommands, HandlerDefinitions, Handlers,
+    CommandMessages, CommandOutbox, CommandTreeBuilder, FrozenCommands, HandlerDefinitions,
+    Handlers,
 };
 use mcrs_minecraft_engine_channel::{CommandHandoff, CommandWaits};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
 use mcrs_minecraft_engine_player_state::PlayerMotionSet;
@@ -109,6 +111,7 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         for argument in plugin_arguments(self.tree.graph()) {
             if !(argument.is_installed)(app.world(), argument.index) {
                 tracing::error!("a dimension misses the value of an argument type of a plugin");
@@ -120,6 +123,7 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.insert_resource(Handlers::new(self.definitions.clone()));
         app.init_resource::<CommandTargets>();
         app.init_resource::<CommandOutbox>();
+        app.init_resource::<CommandMessages>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
         app.init_resource::<Waiting>();

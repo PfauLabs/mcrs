@@ -3,28 +3,15 @@ use bevy_ecs::message::Messages;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
-use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobIndex;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 
 pub fn scene() -> TestScene {
-    let mut scene = TestScene::empty(Tables::new(TestBlocks::new().table));
-    let ids = EntityIdRange::starting_at(100).expect("the range fits");
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<CellEntityIds>()
-        .add(ids);
-    scene
+    TestScene::empty(Tables::new(TestBlocks::new().table))
 }
 
 pub fn spawn_pig(scene: &mut TestScene, uuid: u128) -> Entity {
@@ -32,20 +19,9 @@ pub fn spawn_pig(scene: &mut TestScene, uuid: u128) -> Entity {
 }
 
 pub fn spawn(scene: &mut TestScene, entity_type: EntityType, uuid: u128) -> Entity {
-    scene.app.world_mut().write_message(MobSpawnRequest {
-        entity_type,
-        position: DVec3::new(0.5, 64.0, 0.5),
-        uuid,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
-    tick(scene);
-    scene
-        .app
-        .world()
-        .resource::<MobIndex>()
-        .get(EntityUuid::from_u128(uuid))
-        .expect("the mob is spawned")
+    let mob = scene.spawn_mob(uuid, entity_type, DVec3::new(0.5, 64.0, 0.5));
+    drain(scene);
+    mob
 }
 
 pub fn edit(
@@ -63,6 +39,10 @@ pub fn edit(
 
 pub fn tick(scene: &mut TestScene) -> Vec<AttributeChanged> {
     scene.step();
+    drain(scene)
+}
+
+fn drain(scene: &mut TestScene) -> Vec<AttributeChanged> {
     scene
         .app
         .world_mut()

@@ -13,6 +13,7 @@ mod entity {
 }
 mod session {
     mod chat_wire;
+    mod debug_views;
     mod display_packets;
     mod experience_packets;
     mod inventory_packets;

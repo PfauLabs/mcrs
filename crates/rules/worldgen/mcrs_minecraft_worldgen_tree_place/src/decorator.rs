@@ -14,7 +14,7 @@ use crate::provider::StateProvider;
 use crate::tree_tables::TreeTables;
 #[cfg(test)]
 use mcrs_minecraft_block_entity::BEE_MIN_TICKS_IN_HIVE;
-use mcrs_minecraft_block_entity::{BeeOccupant, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::{BeeOccupant, TypedBlockEntity};
 use mcrs_minecraft_random::shuffle;
 
 const HIVE_SIDES: [Direction; 3] = [Direction::East, Direction::South, Direction::West];
@@ -538,7 +538,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         let bees = (0..occupants)
             .map(|_| BeeOccupant::bee(self.site.rng.next_i32_bound(599)))
             .collect();
-        self.site.add_block_entity(GeneratedBlockEntity::Beehive {
+        self.site.add_block_entity(TypedBlockEntity::Beehive {
             x: hive.x,
             y: hive.y,
             z: hive.z,
@@ -714,7 +714,7 @@ mod tests {
 
     struct Placed {
         volume: BoxRegion,
-        block_entities: Vec<GeneratedBlockEntity>,
+        block_entities: Vec<TypedBlockEntity>,
     }
 
     fn decorator(json: &str, provider: Option<StateProvider>) -> CompiledTreeDecorator {
@@ -775,7 +775,10 @@ mod tests {
         let mut replay = rng();
         expected(&mut replay);
         assert_eq!(actual, replay, "draw sequence");
-        let block_entities = std::mem::take(&mut volume.block_entities);
+        let block_entities = std::mem::take(&mut volume.block_entities)
+            .iter()
+            .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
+            .collect();
         Placed {
             volume,
             block_entities,
@@ -848,7 +851,7 @@ mod tests {
             },
         );
 
-        let [GeneratedBlockEntity::Beehive { x, y, z, bees }] = &placed.block_entities[..] else {
+        let [TypedBlockEntity::Beehive { x, y, z, bees }] = &placed.block_entities[..] else {
             panic!("one hive, got {:?}", placed.block_entities);
         };
         assert_eq!(bees.len() as i32, expected_bees);

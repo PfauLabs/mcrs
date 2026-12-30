@@ -21,10 +21,23 @@ all hops share, live once.
 - **Generated data decides, not a hand list.** A list of keys, registries or sounds that only one
   side has comes from the generated tables (`data_registries`, key orders, source-only rows). A
   hand-written list that the generated data can derive is a defect. A protocol number written
-  as a floor or a start in the generator is a defect too; derive it from the schemas.
+  as a floor or a start in the generator is a defect too; derive it from the schemas. If a version
+  has no table, generate the table. Do not add a branch to a walk.
 - **A lossy step reports its loss.** A function that maps a value and can degrade it counts the
-  degradation through `Stacks` or returns it. A function that returns `()` after a lossy
-  conversion hides the loss from the counters.
+  degradation through `Stacks` or returns it. A value conversion of an NBT rule returns its loss
+  or `Refused`. It does not report a change: the editor compares the bytes. A function that returns
+  `()` after a lossy conversion hides the loss from the counters.
+- **A reaction of a hop to NBT is data of its `NbtRules` table.** A value row converts one
+  component, predicate or sound. A field row runs on a compound that holds a key or a string
+  that it names. A rule of one registry body can be a plain function of the hop, which runs before
+  the shared walk. A hop does not walk a saved value to find its rows. No list repeats what a row
+  matches.
+- **`NbtRules::reacts` asks the same table as the walk.** The filter skips the decode of a value
+  that no rule can change. It can say yes too often. It must not say no for a value that the walk
+  changes.
+- **The walk owns a refusal.** It serves both directions. It removes a refused value with its
+  smallest holder and counts 1. A conversion does not choose what to remove.
+- **A new release adds rows and tables.** It does not add an NBT walk.
 - **A hop never takes from the client a value that the server sent.** The client can change its state
   before it answers. When an up hop needs such a value, it gets it as a fact of the reader copy
   (RFD 59, "Facts between the copies of a transform").

@@ -11,7 +11,9 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, Records, Remaps, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::Ctx;
 use mcrs_minecraft_protocol_translation_rules::Handled;
-use mcrs_minecraft_protocol_translation_rules::{container_click_with, entry_count};
+use mcrs_minecraft_protocol_translation_rules::{
+    can_hold_unsafe_value, container_click_with, entry_count,
+};
 
 use crate::renames;
 use crate::state::{State, TeleportAnswer};
@@ -193,20 +195,9 @@ fn never_component(remaps: &Remaps, id: i32) -> bool {
         return false;
     };
     id == MAP_COLOR_776
-        || matches!(
-            remaps
-                .from
-                .data_component_types
-                .and_then(|order| order.key(id)),
-            Some(
-                DataComponentType::Trim
-                    | DataComponentType::ProvidesTrimMaterial
-                    | DataComponentType::Instrument
-                    | DataComponentType::BlockEntityData
-                    | DataComponentType::EntityData
-                    | DataComponentType::BucketEntityData
-            )
-        )
+        || remaps.from.data_component_types.key(id).is_some_and(|key| {
+            key != DataComponentType::PotDecorations && can_hold_unsafe_value(key)
+        })
 }
 
 fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
@@ -214,7 +205,7 @@ fn component(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
         return remaps
             .to
             .data_component_types
-            .and_then(|order| order.id(newer))
+            .id(newer)
             .and_then(|id| i32::try_from(id).ok())
             .ok_or(TranslateError::Internal);
     }

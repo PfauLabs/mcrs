@@ -14,14 +14,6 @@ global-timeout = "5m"
 filter = 'all()'
 setup = 'fetch-client-jar'
 
-[profile.ci]
-default-filter = "not test(/(^|::)(exhaustive|gpu|online|vanilla_server)::/)"
-fail-fast = false
-
-[[profile.ci.scripts]]
-filter = 'all()'
-setup = 'fetch-client-jar'
-
 [profile.ci-hosted]
 default-filter = "not test(/(^|::)(exhaustive|gpu|online|vanilla_server)::/)"
 fail-fast = false

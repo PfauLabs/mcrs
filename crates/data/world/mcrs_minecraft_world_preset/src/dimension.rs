@@ -5,6 +5,7 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::chunk_generator::ChunkGenerator;
+use crate::dimension_recipe::DimensionRecipe;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
@@ -20,18 +21,38 @@ pub struct DimensionEntry<M: Refs = Resolved> {
     pub structures: StructureGeneration,
 }
 
+impl DimensionEntry {
+    #[must_use]
+    pub fn recipe(&self, seed: i64) -> DimensionRecipe {
+        DimensionRecipe {
+            dimension_type: self.dimension_type,
+            generator: self.generator.clone(),
+            seed,
+            structures: self.structures,
+        }
+    }
+}
+
 impl mcrs_minecraft_resource::RegistryValue for DimensionEntry {
     type Registry = DimensionKey;
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+#[serde(rename_all = "snake_case")]
 pub enum StructureGeneration {
     #[default]
     On,
     Off,
 }
 
-pub type Dimensions = BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionEntry>;
+impl From<bool> for StructureGeneration {
+    fn from(generates: bool) -> Self {
+        if generates { Self::On } else { Self::Off }
+    }
+}
+
+pub type DimensionEntries = BTreeMap<ResourceKeyBuf<DimensionKey>, DimensionEntry>;
 
 const LEADING: [ResourceKey<'static, DimensionKey>; 3] = [
     mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD,
@@ -67,7 +88,7 @@ impl fmt::Display for DimensionBakeError {
 impl core::error::Error for DimensionBakeError {}
 
 pub fn bake(
-    base: &Dimensions,
+    base: &DimensionEntries,
     registries: &Registries,
 ) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let baked = merge(base, registries)?;
@@ -81,7 +102,7 @@ pub fn bake(
 }
 
 pub fn bake_list(
-    base: &Dimensions,
+    base: &DimensionEntries,
     registries: &Registries,
 ) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let baked = merge(base, registries)?;
@@ -92,7 +113,7 @@ pub fn bake_list(
 }
 
 fn merge(
-    base: &Dimensions,
+    base: &DimensionEntries,
     registries: &Registries,
 ) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let registry = registries

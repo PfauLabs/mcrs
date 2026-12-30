@@ -1,4 +1,4 @@
-use crate::PalettedContainer::{Heterogeneous, Homogeneous};
+use crate::PalettedContainer::Homogeneous;
 use crate::section::{Biomes, Blocks};
 use crate::{AbstractCube, PalettedContainer, SectionKind};
 use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
@@ -39,13 +39,6 @@ impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> VoxelPalette
         self.0.get(x, y, z)
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "the lower and upper bound of the box on each axis, then the value to fill it with"
-        )
-    )]
     pub fn fill_box(
         &mut self,
         x0: usize,
@@ -60,14 +53,7 @@ impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> VoxelPalette
     }
 
     pub fn for_each_distinct<F: FnMut(V)>(&self, mut f: F) {
-        match &self.0 {
-            Homogeneous(value) => f(*value),
-            Heterogeneous(data) => {
-                for entry in data.entries() {
-                    f(entry.value);
-                }
-            }
-        }
+        self.0.for_each_counted(|value, _| f(value));
     }
 }
 
@@ -145,6 +131,17 @@ impl std::ops::Deref for VoxelId {
 
 pub type BlockPalette = VoxelPalette<VoxelId, { SectionPos::SIZE }>;
 pub type BiomePalette = VoxelPalette<u8, { SectionPos::SIZE }>;
+
+pub fn section_states(
+    blocks: &BlockPalette,
+    state_count: usize,
+) -> VoxelPalette<BlockStateId, { SectionPos::SIZE }> {
+    VoxelPalette(
+        blocks
+            .0
+            .map(|voxel| BlockStateId::checked(voxel.0, state_count).unwrap_or(BlockStateId::AIR)),
+    )
+}
 
 const _: () = assert!(BlockPalette::SIZE == 1 << Blocks::AXIS_BITS);
 const _: () = assert!(BiomePalette::SIZE == 1 << Biomes::AXIS_BITS);

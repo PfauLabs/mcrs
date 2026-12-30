@@ -14,7 +14,7 @@ use mcrs_minecraft_vanilla_command_set::{
     targets_or_self,
 };
 
-use crate::damage::damage_type_id;
+use crate::damage::named_damage_type;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RemoveEntity {
@@ -68,7 +68,7 @@ fn kill_victims(
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
     let Victims { targets: selector } = call.input;
-    let damage_type = damage_type_id(&context, rl!("minecraft:generic_kill"))?;
+    let damage_type = named_damage_type(&context, rl!("minecraft:generic_kill"))?;
     let hit = Hit::new(f32::MAX, DamageSource::of(damage_type));
     found.with(|targets| {
         targets_or_self(
@@ -93,7 +93,7 @@ fn kill_victims(
                 }
                 continue;
             };
-            if let EntityView::Body { view, .. } = victim
+            if let EntityView::NonPlayer { view, .. } = victim
                 && (view.still || view.health.is_none())
             {
                 output.effect(

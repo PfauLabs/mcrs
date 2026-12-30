@@ -1,0 +1,102 @@
+{
+ "name": "biome_presets",
+ "description": "The radius of each graphics preset.",
+ "resolution": [
+  320,
+  180
+ ],
+ "world": {
+  "type": "flat_default",
+  "seed": "1",
+  "generate_structures": false,
+  "game_rules": {
+   "advance_time": false,
+   "advance_weather": false,
+   "spawn_mobs": false
+  }
+ },
+ "options": {
+  "renderDistance": "5",
+  "chunkSectionFadeInTime": "0.0"
+ },
+ "script": [
+  {
+   "commands": [
+    "time set 6000",
+    "weather clear",
+    "tick freeze"
+   ]
+  },
+  {
+   "command": "fillbiome 0 -64 0 31 -49 47 minecraft:cherry_grove"
+  },
+  {
+   "command": "fill -3 -60 16 2 -60 16 minecraft:grass_block strict"
+  },
+  {
+   "camera": {
+    "position": [
+     0.0,
+     -51.0,
+     4.0
+    ],
+    "yaw": 0.0,
+    "pitch": 35.0
+   }
+  },
+  {
+   "options": {
+    "graphicsPreset": "\"fast\""
+   }
+  },
+  {
+   "observe_tints": "fast",
+   "blocks": [
+    [
+     -3,
+     -60,
+     16,
+     2,
+     -60,
+     16
+    ]
+   ]
+  },
+  {
+   "options": {
+    "graphicsPreset": "\"fancy\""
+   }
+  },
+  {
+   "observe_tints": "fancy",
+   "blocks": [
+    [
+     -3,
+     -60,
+     16,
+     2,
+     -60,
+     16
+    ]
+   ]
+  },
+  {
+   "options": {
+    "graphicsPreset": "\"fabulous\""
+   }
+  },
+  {
+   "observe_tints": "fabulous",
+   "blocks": [
+    [
+     -3,
+     -60,
+     16,
+     2,
+     -60,
+     16
+    ]
+   ]
+  }
+ ]
+}

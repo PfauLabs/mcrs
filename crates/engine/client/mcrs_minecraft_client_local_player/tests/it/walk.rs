@@ -5,10 +5,11 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
 use mcrs_minecraft_client_session_fixtures::{FLOOR_TOP, OWN_PLAYER, TestSession, login, receive};
-use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
+use mcrs_minecraft_entity_visual::Motion;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::{OnGround, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -40,10 +41,7 @@ fn walked(input: MovementInput, base: f64) -> Option<f64> {
         })
         .ok()?;
     session.ticks(MovementInput::EMPTY, 3);
-    assert!(
-        session.component::<LocalMotion>()?.0.body.flags.on_ground,
-        "the player stands"
-    );
+    assert!(session.component::<OnGround>()?.0, "the player stands");
     let start = session.position()?;
     session.ticks(input, 20);
     let end = session.position()?;
@@ -165,7 +163,7 @@ fn a_flying_creative_player_holds_its_height_where_a_survival_player_falls() {
         .unwrap();
     creative.ticks(MovementInput::EMPTY, 10);
     assert_eq!(creative.position().unwrap(), above);
-    assert!(creative.component::<LocalMotion>().unwrap().0.flight0);
+    assert!(creative.component::<LocalMotion>().unwrap().flight0);
 
     let mut survival = logged_in(above, GameMode::Survival).unwrap();
     survival.ticks(MovementInput::EMPTY, 10);
@@ -174,15 +172,17 @@ fn a_flying_creative_player_holds_its_height_where_a_survival_player_falls() {
         "{}",
         survival.position().unwrap()
     );
-    assert!(!survival.component::<LocalMotion>().unwrap().0.flight0);
+    assert!(!survival.component::<LocalMotion>().unwrap().flight0);
 }
 
 mod wire {
     use super::*;
     use mcrs_minecraft_client_fixtures::Server;
-    use mcrs_minecraft_client_player::PreviousPosition;
+    use mcrs_minecraft_client_player::{LastSentMovement, LocalPlayerAvatar};
     use mcrs_minecraft_client_session_fixtures::{Joined, joined, take_column};
     use mcrs_minecraft_core::{Look, RelativeFlags};
+    use mcrs_minecraft_entity_visual::Living;
+    use mcrs_minecraft_motion_state::Rotation;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -191,7 +191,8 @@ mod wire {
     use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
-        ServerboundPlayerAbilities, ServerboundPlayerInput, ServerboundPlayerLoaded,
+        ServerboundMovePlayerPosRot, ServerboundPlayerAbilities, ServerboundPlayerInput,
+        ServerboundPlayerLoaded,
     };
     use mcrs_voxel::ColumnPos;
 
@@ -229,6 +230,69 @@ mod wire {
     }
 
     #[test]
+    fn a_player_whose_death_ended_sends_only_the_ends_of_the_ticks() {
+        for (death_time, moves) in [(19, 3), (20, 0)] {
+            let above = DVec3::new(8.5, FLOOR_TOP + 10.0, 2.5);
+            let session = session(above);
+            let player = session.player;
+            let Joined {
+                mut app,
+                mut server,
+                connection,
+            } = joined(session.app).unwrap();
+            receive(&mut app, connection, &login(GameMode::Survival).unwrap()).unwrap();
+            receive(&mut app, connection, &LEVEL_CHUNKS_LOAD_START).unwrap();
+            app.world_mut().run_schedule(FixedUpdate);
+            app.world_mut()
+                .get_mut::<LastSentMovement>(player)
+                .unwrap()
+                .place(DVec3::ZERO, Rotation::default());
+            app.world_mut().spawn((
+                LocalPlayerAvatar,
+                Living {
+                    death_time,
+                    ..Living::default()
+                },
+            ));
+            let before = app
+                .world()
+                .get::<PhysicsTransform>(player)
+                .unwrap()
+                .translation;
+            app.insert_resource(MovementInput {
+                shift: true,
+                ..MovementInput::EMPTY
+            });
+            for _ in 0..3 {
+                app.world_mut().run_schedule(FixedUpdate);
+            }
+            app.update();
+            let after = app
+                .world()
+                .get::<PhysicsTransform>(player)
+                .unwrap()
+                .translation;
+            assert_eq!(before != after, moves > 0, "death time {death_time}");
+            let sent = frames_before_tick_ends(
+                &mut server,
+                4,
+                &[
+                    ServerboundMovePlayerPos::ID,
+                    ServerboundMovePlayerPosRot::ID,
+                    ServerboundPlayerInput::ID,
+                ],
+            )
+            .unwrap();
+            let sent = sent.iter().filter(|frame| frame.tick_end > 0).count();
+            assert_eq!(
+                sent,
+                moves + usize::from(moves > 0),
+                "death time {death_time}"
+            );
+        }
+    }
+
+    #[test]
     fn a_held_shift_key_goes_to_the_server_once_and_crouches_the_local_player() {
         let session = session(DVec3::new(8.5, FLOOR_TOP, 2.5));
         let player = session.player;
@@ -247,7 +311,7 @@ mod wire {
             app.world_mut().run_schedule(FixedUpdate);
         }
         app.update();
-        let pose = app.world().get::<LocalMotion>(player).unwrap().0.pose;
+        let pose = app.world().get::<LocalMotion>(player).unwrap().pose;
         assert_eq!(pose, Pose::Crouching);
 
         assert_eq!(
@@ -337,12 +401,13 @@ mod wire {
         receive(&mut app, connection, &login(GameMode::Creative).unwrap()).unwrap();
         receive(&mut app, connection, &LEVEL_CHUNKS_LOAD_START).unwrap();
         app.world_mut().run_schedule(FixedUpdate);
-        let mut motion = app.world_mut().get_mut::<LocalMotion>(player).unwrap();
-        motion.0.body.position.y = FLOOR_TOP + 0.3;
-        motion.0.body.velocity.y = -1.0;
-        motion.0.body.flags.on_ground = false;
-        motion.0.jump0 = false;
-        motion.0.jump_timer = 5;
+        let mut entity = app.world_mut().entity_mut(player);
+        entity.get_mut::<PhysicsTransform>().unwrap().translation.y = FLOOR_TOP + 0.3;
+        entity.get_mut::<Velocity>().unwrap().0.y = -1.0;
+        entity.get_mut::<OnGround>().unwrap().0 = false;
+        let mut motion = entity.get_mut::<LocalMotion>().unwrap();
+        motion.jump0 = false;
+        motion.jump_timer = 5;
         app.insert_resource(MovementInput {
             jump: true,
             ..MovementInput::EMPTY
@@ -350,7 +415,7 @@ mod wire {
         app.world_mut().run_schedule(FixedUpdate);
         app.update();
 
-        assert!(!app.world().get::<LocalMotion>(player).unwrap().0.flight0);
+        assert!(!app.world().get::<LocalMotion>(player).unwrap().flight0);
         assert_eq!(
             frames_before_tick_ends(&mut server, 2, &[ServerboundPlayerAbilities::ID]).unwrap(),
             [[2_u8], [0]].map(|body| SentFrame {
@@ -440,15 +505,7 @@ mod wire {
             app.world_mut().run_schedule(FixedUpdate);
         }
         assert_eq!(position(&app), start, "the player stands on the floor");
-        assert!(
-            app.world()
-                .get::<LocalMotion>(player)
-                .unwrap()
-                .0
-                .body
-                .flags
-                .on_ground
-        );
+        assert!(app.world().get::<OnGround>(player).unwrap().0);
     }
 
     #[test]
@@ -482,8 +539,7 @@ mod wire {
         while ticks < 40 {
             app.world_mut().run_schedule(FixedUpdate);
             ticks += 1;
-            let motion = app.world().get::<LocalMotion>(player).unwrap().0;
-            if motion.body.flags.on_ground {
+            if app.world().get::<OnGround>(player).unwrap().0 {
                 break;
             }
         }
@@ -543,7 +599,11 @@ mod wire {
             "the teleport lands in the frame of its packet"
         );
         assert_eq!(
-            **app.world().get::<PreviousPosition>(player).unwrap(),
+            app.world()
+                .get::<Motion>(player)
+                .unwrap()
+                .previous
+                .translation,
             target,
             "the frame draws the player at the teleport target"
         );
@@ -587,7 +647,7 @@ mod wire {
             let world = app.world();
             (
                 world.get::<PhysicsTransform>(player).unwrap().translation,
-                **world.get::<PreviousPosition>(player).unwrap(),
+                world.get::<Motion>(player).unwrap().previous.translation,
             )
         };
 

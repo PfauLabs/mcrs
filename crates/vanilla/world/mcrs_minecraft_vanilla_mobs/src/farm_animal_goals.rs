@@ -1,0 +1,165 @@
+use core::hash::Hash;
+use core::hash::Hasher;
+use glam::DVec3;
+use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_goals::GoalList;
+use mcrs_minecraft_goals::Goals;
+use mcrs_minecraft_goals::KeyedGoal;
+use mcrs_minecraft_goals::MobGoals;
+use mcrs_minecraft_mob_ai::AiRules;
+use mcrs_minecraft_mob_ai::AiScratch;
+use mcrs_minecraft_mob_ai::GoalWorld;
+use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_ai::PlayerRows;
+use mcrs_minecraft_mob_ai::TargetCandidates;
+use mcrs_minecraft_mob_ai::Turn;
+use mcrs_minecraft_mob_view::ControlFlags;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::Panic;
+use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_pathfind::MalusTable;
+use mcrs_minecraft_resource::TagKey;
+use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
+use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
+use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
+use mcrs_minecraft_vanilla_mob_goals::PANIC as PANIC_GOAL;
+use mcrs_minecraft_vanilla_mob_goals::panic_destination;
+use mcrs_minecraft_vanilla_mob_goals::panic_record_fresh;
+use mcrs_minecraft_vanilla_mob_goals::walk_to;
+
+pub(crate) const LAND_ANIMAL: [(PathType, f32); 2] =
+    [(PathType::Fire, -1.0), (PathType::FireInNeighbor, 16.0)];
+
+pub(crate) fn land_animal_path_costs() -> MalusTable {
+    MalusTable::new(LAND_ANIMAL)
+}
+
+const FARM_ANIMAL_GOALS: [KeyedGoal; 4] = [
+    KeyedGoal::new(PANIC_GOAL, GoalList::Action, 1, ControlFlags::MOVE),
+    IdleGoal::Stroll.keyed(6),
+    IdleGoal::LookAtPlayer.keyed(7),
+    IdleGoal::LookAround.keyed(8),
+];
+
+const PANIC: usize = 0;
+const IDLE: usize = 1;
+
+const LOOK_RANGE: f64 = 6.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FarmAnimalGoals {
+    pub panic_speed: f32,
+    idle: IdleGoals,
+}
+
+impl FarmAnimalGoals {
+    #[must_use]
+    pub fn new(panic_speed: f32) -> Self {
+        Self {
+            panic_speed,
+            idle: IdleGoals::default(),
+        }
+    }
+}
+
+impl Hash for FarmAnimalGoals {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.panic_speed.to_bits().hash(state);
+        self.idle.hash(state);
+    }
+}
+
+impl MobAi for FarmAnimalGoals {
+    const PANIC_CAUSES: Option<TagKey<'static, DamageType>> = Some(PANIC_CAUSES);
+
+    fn rules(&self) -> &'static AiRules {
+        &IDLE_RULES
+    }
+
+    fn goals(&self) -> &'static [KeyedGoal] {
+        &FARM_ANIMAL_GOALS
+    }
+
+    fn evaluate<W, P>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        goals: &mut MobGoals,
+        intents: &mut Intents,
+        _: &mut AiScratch,
+    ) where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        let mut mind = FarmAnimalTurn {
+            panic_speed: self.panic_speed,
+            turn,
+            idle: &mut self.idle,
+            intents,
+            destination: None,
+        };
+        goals.evaluate(&mut mind, turn.view.disabled);
+        intents.panic = Some(if goals.is_running(PANIC_GOAL) {
+            Panic::Panicking
+        } else {
+            Panic::Calm
+        });
+    }
+}
+
+struct FarmAnimalTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
+    turn: &'t Turn<'a, W, P>,
+    idle: &'s mut IdleGoals,
+    intents: &'s mut Intents,
+    destination: Option<DVec3>,
+    panic_speed: f32,
+}
+
+fn idle_goal(goal: usize) -> Option<IdleGoal> {
+    goal.checked_sub(IDLE).and_then(IdleGoal::at)
+}
+
+impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_, '_, '_, W, P> {
+    fn can_start(&mut self, goal: usize) -> bool {
+        let turn = self.turn;
+        if goal == PANIC {
+            self.destination = panic_record_fresh(turn.view, turn.tick)
+                .then(|| panic_destination(turn))
+                .flatten();
+            return self.destination.is_some();
+        }
+        idle_goal(goal).is_some_and(|idle| self.idle.can_start(idle, turn, LOOK_RANGE))
+    }
+
+    fn can_continue(&mut self, goal: usize) -> bool {
+        let turn = self.turn;
+        if goal == PANIC {
+            return turn.view.path == Progress::Running;
+        }
+        idle_goal(goal).is_some_and(|idle| self.idle.can_continue(idle, turn, LOOK_RANGE))
+    }
+
+    fn start(&mut self, goal: usize) {
+        let turn = self.turn;
+        if goal == PANIC {
+            if let Some(destination) = self.destination.take() {
+                walk_to(self.intents, destination, self.panic_speed);
+            }
+        } else if let Some(idle) = idle_goal(goal) {
+            self.idle.start(idle, turn, self.intents);
+        }
+    }
+
+    fn stop(&mut self, goal: usize) {
+        if let Some(idle) = idle_goal(goal) {
+            self.idle.stop(idle, self.intents);
+        }
+    }
+
+    fn tick(&mut self, goal: usize) {
+        if let Some(idle) = idle_goal(goal) {
+            self.idle.tick(idle, self.turn, self.intents);
+        }
+    }
+}

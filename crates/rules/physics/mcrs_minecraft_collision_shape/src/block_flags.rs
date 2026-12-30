@@ -27,5 +27,7 @@ bitflags::bitflags! {
         const GRASS_BLOCK = 1 << 23;
         const DOOR = 1 << 24;
         const LIQUID_BLOCK = 1 << 25;
+        const AIR = 1 << 26;
+        const CAULDRON = 1 << 27;
     }
 }

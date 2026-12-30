@@ -5,6 +5,7 @@ use serde::de;
 use serde::de::DeserializeSeed;
 use serde::de::Visitor;
 
+use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 
 pub(crate) struct NumberSeed;
@@ -13,11 +14,14 @@ impl<'de> DeserializeSeed<'de> for NumberSeed {
     type Value = Scalar<'static>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_any(self)
+        let numbers = NumberSource::of(deserializer.is_human_readable());
+        deserializer.deserialize_any(NumberVisitor(numbers))
     }
 }
 
-impl Visitor<'_> for NumberSeed {
+struct NumberVisitor(NumberSource);
+
+impl Visitor<'_> for NumberVisitor {
     type Value = Scalar<'static>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -25,14 +29,14 @@ impl Visitor<'_> for NumberSeed {
     }
 
     fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
-        Ok(Scalar::Int(value))
+        Ok(self.0.signed(value))
     }
 
     fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
-        Ok(Scalar::Int(value.cast_signed()))
+        Ok(self.0.unsigned(value))
     }
 
     fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
-        Ok(Scalar::Float(value))
+        Ok(self.0.fractional(value))
     }
 }

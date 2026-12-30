@@ -1,9 +1,11 @@
 use bevy_app::App;
 use bevy_app::Plugin;
+use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 
 use crate::container_close::container_close;
+use crate::leave_world::leave_world;
 use crate::open_screen::open_screen;
-use crate::respawn::respawn;
 use crate::slot_packets::container_set_content;
 use crate::slot_packets::container_set_slot;
 use crate::slot_packets::set_cursor_item;
@@ -19,7 +21,8 @@ impl Plugin for InventoryClientPlugin {
             .add_observer(container_set_slot)
             .add_observer(set_cursor_item)
             .add_observer(set_player_inventory)
-            .add_observer(respawn)
+            .add_observer(leave_world::<ClientboundRespawn>)
+            .add_observer(leave_world::<ClientboundStartConfiguration>)
             .add_observer(container_close);
     }
 }

@@ -5,14 +5,14 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_session::{PlayerSession, SessionAnchors, SessionPlacement};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_views::DimColumns;
 use crate::departure_routing;
 use crate::muxer_link::{self, Answers};
 use crate::tab_list_plugin;
 use mcrs_minecraft_engine_bridge::{Departing, DimInputs, LeaveUnreported};
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{ClientOutput, CommandHandoff, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::TickWake;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
@@ -21,9 +21,8 @@ use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 #[derive(Resource, Default)]
 struct Buffers {
     delivered: Vec<DimDelivered>,
-    lists: ListBuffers,
     left: Vec<PlayerSession>,
-    saved: Vec<PlayerSession>,
+    saved: FxHashSet<PlayerSession>,
     waiting: FxHashMap<PlayerSession, Entity>,
     orders: Vec<OrderedPlayer>,
     handoffs: Vec<CommandHandoff>,
@@ -39,7 +38,6 @@ pub fn receive_dim_outputs(world: &mut World) {
     let mut buffers = mem::take(&mut *world.get_resource_or_init::<Buffers>());
     let Buffers {
         delivered,
-        lists,
         left,
         saved,
         waiting,
@@ -52,6 +50,7 @@ pub fn receive_dim_outputs(world: &mut World) {
     let departs = delivered
         .iter()
         .any(|delivered| !delivered.departures.is_empty());
+    let mut lists = ListBuffers::default();
     muxer_link::deliver_answers(
         world,
         if departs {
@@ -94,7 +93,7 @@ pub fn receive_dim_outputs(world: &mut World) {
         orders.extend(ordered);
         handoffs.extend(handed_off);
         tab_list_plugin::change_nodes(world, dim, tab.nodes);
-        deliver_client_packets(world, dim, packets, &tab.players, lists);
+        deliver_client_packets(world, dim, packets, &tab.players, &mut lists);
         left.extend(departed);
         saved.extend(released);
         muxer_link::publish(world, dim, tiles);
@@ -128,6 +127,15 @@ fn deliver_client_packets(
 ) {
     tab_list_plugin::change_players(world, dim, reports, &mut lists.packets);
     let joined = tab_list_plugin::joined(&packets);
+    tab_list_plugin::join(
+        world,
+        dim,
+        &joined,
+        reports,
+        &mut lists.own,
+        &mut lists.packets,
+    );
+    let mut own = lists.own.drain(..).peekable();
     let mut packets = packets.into_iter().enumerate().peekable();
     for joiner in &joined {
         world.write_message_batch(iter::from_fn(|| {
@@ -135,18 +143,12 @@ fn deliver_client_packets(
                 .next_if(|&(at, _)| at <= joiner.at)
                 .map(|(_, packet)| packet)
         }));
-        tab_list_plugin::join(
-            world,
-            dim,
-            joiner,
-            reports,
-            &mut lists.own,
-            &mut lists.packets,
-        );
-        if !lists.own.is_empty() {
-            world.write_message_batch(lists.own.drain(..));
-        }
+        let joiner = PacketTarget::SinglePlayer(joiner.session);
+        world.write_message_batch(iter::from_fn(|| {
+            own.next_if(|packet| packet.target == joiner)
+        }));
     }
+    drop(own);
     if packets.peek().is_some() {
         world.write_message_batch(packets.map(|(_, packet)| packet));
     }
@@ -218,4 +220,87 @@ pub fn forget_departures(world: &mut World, matches: impl Fn(&Departing) -> bool
         world.despawn(entity);
     }
     world.get_resource_or_init::<TickWake>().wake_pre_game();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_ecs::message::MessageRegistry;
+    use mcrs_minecraft_engine_channel::DimClosed;
+    use mcrs_minecraft_engine_connection::Woken;
+    use mcrs_minecraft_engine_shared::GameProfile;
+    use mcrs_minecraft_profile::ProfileProperties;
+    use mcrs_minecraft_protocol::uuid::Uuid;
+
+    fn depart(world: &mut World, dim: Entity, session: u32) {
+        world.spawn(Departing {
+            dim,
+            session: PlayerSession(session),
+            profile: GameProfile {
+                id: Uuid::nil(),
+                username: String::new(),
+                properties: ProfileProperties::default(),
+            },
+        });
+    }
+
+    fn departing(world: &mut World) -> Vec<u32> {
+        let mut sessions: Vec<u32> = world
+            .query::<&Departing>()
+            .iter(world)
+            .map(|departing| departing.session.0)
+            .collect();
+        sessions.sort_unstable();
+        sessions
+    }
+
+    fn release(world: &mut World, dim: Entity, sessions: &[u32]) {
+        world.write_message(DimDelivered {
+            dim,
+            client: ClientOutput {
+                released: sessions.iter().copied().map(PlayerSession).collect(),
+                ..ClientOutput::default()
+            },
+            departures: Vec::new(),
+        });
+        receive_dim_outputs(world);
+    }
+
+    #[test]
+    fn a_mass_release_forgets_exactly_the_saved_departures() {
+        let mut world = World::new();
+        MessageRegistry::register_message::<DimDelivered>(&mut world);
+        let dim = world.spawn_empty().id();
+        for session in 0..8 {
+            depart(&mut world, dim, session);
+        }
+
+        release(&mut world, dim, &[6, 0, 3, 5, 3, 99]);
+
+        assert_eq!(departing(&mut world), [1, 2, 4, 7]);
+
+        depart(&mut world, dim, 8);
+        release(&mut world, dim, &[2]);
+
+        assert_eq!(departing(&mut world), [1, 4, 7, 8]);
+    }
+
+    #[test]
+    fn a_closed_dimension_ends_its_own_departures_and_wakes_the_waiting_logins() {
+        let mut world = World::new();
+        MessageRegistry::register_message::<DimClosed>(&mut world);
+        let [closed, open] = [(); 2].map(|()| world.spawn_empty().id());
+        depart(&mut world, closed, 1);
+        depart(&mut world, open, 2);
+
+        world.write_message(DimClosed { dim: closed });
+        crate::dim_lifecycle::receive_dim_lifecycle(&mut world);
+
+        assert_eq!(departing(&mut world), [2]);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        assert_eq!(
+            world.resource::<TickWake>().wait(deadline),
+            Some(Woken::PreGame)
+        );
+    }
 }

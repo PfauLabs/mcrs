@@ -18,4 +18,5 @@ mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true

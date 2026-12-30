@@ -5,26 +5,23 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Commands, Query};
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_bridge::{
-    DisconnectProtocolPlugin, OutboundQueue, SessionConnection, dispatch_encode,
-};
+use mcrs_minecraft_engine_bridge::{SessionConnection, bridge_outbound, dispatch_encode};
 use mcrs_minecraft_engine_bus::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, announce_to, system_message, to,
 };
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_entity::{
-    ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
-};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::{GameProfile, HiddenBody, Unlisted, player_display_name};
+use mcrs_minecraft_engine_shared::{GameProfile, HiddenEntity, Unlisted, player_display_name};
 use mcrs_minecraft_engine_tab_list::{TabFooter, TabHeader, TabName, TabOrder, TabPing, TabPrefix};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_network::join::client_information;
 use mcrs_minecraft_protocol::client_information::{ClientInformation, DisplayedSkinParts};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Packet};
+use mcrs_minecraft_protocol::{ConnectionState, Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundRemoveEntities,
@@ -67,8 +64,8 @@ fn seen(packets: Vec<PacketPayload>) -> Vec<Seen> {
     let mut out = Vec::new();
     for packet in packets {
         match &packet {
-            PacketPayload::SystemChat(chat) => {
-                out.push(Seen::Message(chat.content.to_text().unwrap()));
+            PacketPayload::SystemChat { content, .. } => {
+                out.push(Seen::Message(content.clone()));
             }
             PacketPayload::PlayerInfo(_) => {
                 for (id, body) in host_app::player_info(std::slice::from_ref(&packet)) {
@@ -101,10 +98,12 @@ fn replicated_packet(id: i32, body: &[u8]) -> Option<Seen> {
 fn received(session: PlayerSession, packets: Vec<OutboundPlayerPacket>) -> Vec<Seen> {
     let mut bridge = mock_connection::build_bridge_world();
     let (connection, mut outgoing) = mock_connection::spawn_mock_connection(&mut bridge);
-    let mut queue = bridge.get_mut::<OutboundQueue>(connection).unwrap();
+    bridge.entity_mut(connection).insert(ConnectionState::Game);
+    mock_connection::register_session(&mut bridge, session, connection);
     for packet in sent_to(session, packets) {
-        queue.push(to(session, packet));
+        bridge.write_message(to(session, packet));
     }
+    mock_connection::run_system(&mut bridge, bridge_outbound);
     mock_connection::run_system(&mut bridge, dispatch_encode);
     mock_connection::received_frames(&mut outgoing)
         .iter()
@@ -191,12 +190,7 @@ impl Lobby {
     fn start_with(setup: impl FnOnce(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         setup(&mut app);
-        app.add_plugins((
-            ChatPlugin,
-            DisconnectProtocolPlugin,
-            JoinAnnouncerPlugin,
-            LeaveAnnouncerPlugin,
-        ));
+        app.add_plugins((ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin));
         let mut server = PlayServer::start_in(
             app,
             &[
@@ -248,14 +242,7 @@ impl Lobby {
         let player = self.server.player(anchor);
         let world = self.server.world();
         let transform = *world.get::<Transform>(player).unwrap();
-        world
-            .resource_mut::<Messages<ChangeDimensionRequest>>()
-            .write(ChangeDimensionRequest {
-                player,
-                to: "minecraft:the_end".parse().unwrap(),
-                transform,
-                cause: DimensionChangeCause::Travel,
-            });
+        host_app::travel(world, player, "minecraft:the_end", transform);
     }
 
     pub(super) fn disconnect(&mut self, anchor: Entity) -> Vec<OutboundPlayerPacket> {
@@ -323,7 +310,7 @@ fn a_departure_reaches_every_dimension_and_removes_the_entity_and_the_entry_once
             .server
             .world_in(end)
             .resource_mut::<Messages<OutboundPlayerPacket>>()
-            .write_batch(system_message(receiver, &last_line));
+            .write(system_message(receiver, &last_line));
     }
     let packets = lobby.disconnect(joiner);
     let line = || Seen::Message(last_line.clone());
@@ -471,7 +458,7 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
         .server
         .world()
         .entity_mut(player)
-        .insert(HiddenBody(Crowd));
+        .insert(HiddenEntity(Crowd));
     let hidden = lobby.server.ticks_all(3);
     assert_eq!(received(near, hidden), [Seen::EntitiesRemoved]);
 
@@ -479,7 +466,7 @@ fn a_relisted_player_has_its_entry_before_its_chat_and_its_spawn() {
         .server
         .world()
         .entity_mut(player)
-        .remove::<(HiddenBody<Crowd>, Unlisted<Crowd>)>();
+        .remove::<(HiddenEntity<Crowd>, Unlisted<Crowd>)>();
     lobby.server.queue(anchor, &line("hello"));
     let packets = lobby.server.ticks_all(3);
     let received = received(near, packets);
@@ -497,7 +484,7 @@ fn a_hidden_listed_player_stays_in_the_list() {
         .server
         .world()
         .entity_mut(near)
-        .insert(HiddenBody(Crowd));
+        .insert(HiddenEntity(Crowd));
     let far = lobby.session(lobby.far);
     let packets = lobby.server.ticks_all(3);
     assert_eq!(received(far, packets), []);
@@ -528,6 +515,9 @@ fn an_update_of_an_unlisted_player_goes_to_its_own_client_and_its_removal_to_all
     assert!(own.contains(&Seen::GameMode(NEAR, GameMode::Spectator)));
     assert!(own.contains(&Seen::Hat(NEAR, true)));
 
+    for anchor in [lobby.far, lobby.near] {
+        lobby.server.measure(anchor, 30);
+    }
     let packets = lobby.server.ticks_all(600);
     assert_eq!(
         received(far, packets.clone()),
@@ -610,7 +600,7 @@ fn chat_to_all_after_login(mut packets: ResMut<Messages<OutboundPlayerPacket>>) 
         .iter_current_update_messages()
         .any(|packet| matches!(packet.data, PacketPayload::PlayerLogin(_)));
     if logged_in {
-        packets.write(announce_to(PacketTarget::AllPlayers, &Text::text("to all")).unwrap());
+        packets.write(announce_to(PacketTarget::AllPlayers, &Text::text("to all")));
     }
 }
 
@@ -817,12 +807,19 @@ fn a_look_of_an_unlisted_player_reaches_the_others_only_with_its_new_entry() {
     assert_eq!(rows(far, &packets), []);
     assert_eq!(rows(near, &packets), [(PING | NAME, vec![shown.clone()])]);
 
+    for anchor in [lobby.far, lobby.near] {
+        lobby.server.measure(anchor, 30);
+    }
     let packets = lobby.server.ticks_all(600);
+    let measured = Row {
+        ping: 30,
+        ..vanilla_row(FAR)
+    };
     for session in [far, near] {
         assert_eq!(
             rows(session, &packets),
-            [(PING, vec![vanilla_row(FAR)])],
-            "the period repeats only a measured ping"
+            [(PING, vec![measured.clone()])],
+            "the period sends only a measured ping"
         );
     }
 

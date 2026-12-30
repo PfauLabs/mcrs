@@ -5,14 +5,13 @@ use bevy::prelude::*;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
 use mcrs_minecraft_entity_library::pose_from_name;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{Baby, ShownHealth, VariantId};
 use mcrs_minecraft_entity_view::{RecordedClip, RecordedClips};
-use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, Placement, SyncedData, VariantId,
-};
+use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion};
 use mcrs_minecraft_item::definition::Items;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_numeric::Ticked;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -150,7 +149,8 @@ pub fn place_recorded_entities(
             continue;
         };
         let position = bevy::math::DVec3::from_array(row.position);
-        let placement = Placement::new(position, row.body_yaw, row.head_pitch);
+        let transform = PhysicsTransform::from_translation(position)
+            .with_rotation(Rotation::new(row.body_yaw, row.head_pitch));
         let mut living = Living::new(row.head_yaw);
         living.body_yaw = row.body_yaw;
         living.previous_body_yaw = row.body_yaw;
@@ -158,21 +158,19 @@ pub fn place_recorded_entities(
         living.walk.speed = Ticked::new(row.walk_speed);
         living.hurt_time = row.hurt_time;
         living.death_time = row.death_time;
-        let mut data = SyncedData {
-            baby: row.baby,
-            pose: pose_from_name(&row.pose).unwrap_or_else(|| {
-                warn!(pose = row.pose, "the scene record names an unknown pose");
-                Pose::Standing
-            }),
-            variant: row
-                .variant
-                .as_deref()
-                .and_then(|name| variant(kind, name, registries)),
-            ..SyncedData::default()
+        let pose = pose_from_name(&row.pose).unwrap_or_else(|| {
+            warn!(pose = row.pose, "the scene record names an unknown pose");
+            Pose::Standing
+        });
+        let health = if row.death_time > 0 {
+            ShownHealth(0.0)
+        } else {
+            ShownHealth::default()
         };
-        if row.death_time > 0 {
-            data.health = 0.0;
-        }
+        let variant = row
+            .variant
+            .as_deref()
+            .and_then(|name| variant(kind, name, registries));
         let mut equipment = Equipment::default();
         if row.saddled
             && let Some(saddle) = items.and_then(|items| items.id_of("minecraft:saddle"))
@@ -192,20 +190,25 @@ pub fn place_recorded_entities(
                 })
             })
             .collect();
-        commands.spawn((
+        let mut entity = commands.spawn((
             RecordedEntity,
             ClientEntity {
                 network_id: -1 - index as i32,
                 uuid: row.id,
-                kind,
             },
-            Motion::new(placement, position),
+            kind,
+            (transform, Motion::new(transform, position)),
             Age::new(row.age),
             living,
-            data,
+            pose,
+            Baby(row.baby),
+            health,
             equipment,
             RecordedClips(clips),
         ));
+        if let Some(variant) = variant {
+            entity.insert(variant);
+        }
     }
 }
 
@@ -278,17 +281,17 @@ mod tests {
         let mut app = place("walk");
         let mut rows = app
             .world_mut()
-            .query::<(&ClientEntity, &Age, &Living, &SyncedData)>();
-        let (entity, age, living, data) = rows.single(app.world()).unwrap();
-        assert_eq!(entity.kind, EntityType::Pig);
+            .query::<(&EntityType, &Age, &Living, &Pose, &Baby, &ShownHealth)>();
+        let (kind, age, living, pose, baby, health) = rows.single(app.world()).unwrap();
+        assert_eq!(*kind, EntityType::Pig);
         assert_eq!(age.get(), 7);
         assert_eq!(living.body_yaw, 90.0);
         assert_eq!(living.walk.position, 3.0);
         assert_eq!(living.walk.speed.current, 0.5);
         assert_eq!((living.hurt_time, living.death_time), (4, 2));
-        assert_eq!(data.pose, Pose::Sleeping);
-        assert!(data.baby);
-        assert_eq!(data.health, 0.0);
+        assert_eq!(*pose, Pose::Sleeping);
+        assert!(baby.0);
+        assert_eq!(health.0, 0.0);
     }
 
     #[test]

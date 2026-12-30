@@ -12,8 +12,8 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_text::Text;
@@ -235,8 +235,7 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
             }
         };
         let message: Text = failure.text();
-        if let Some(packet) = system_message(self.output, &message) {
-            self.world.write_message(packet);
-        }
+        self.world
+            .write_message(system_message(self.output, &message));
     }
 }

@@ -137,23 +137,10 @@ these two conditions are true:
 
 In each other case the take filter permits.
 
-The stack has an enchantment with the effect when each of these conditions is true:
-
-1. The effective `minecraft:enchantments` component of the stack (`item-stack.md`, STK-PAT-002 and
-   STK-SHP-015) has an entry for an enchantment.
-2. The `effects` map of that enchantment has the key `minecraft:prevent_armor_change`. The
-   enchantment is the entry of the registry `minecraft:enchantment` that the server loaded
-   (`registry-fields.md`, REG-FLD-122 and REG-FLD-351).
-
-These statements also apply:
-
-- The level of the entry has no effect.
-- The value of the effect is `{}`, and it has no condition. The field `slots` of the enchantment
-  has no effect.
-- The component `minecraft:stored_enchantments` has no effect. Thus an enchanted book in an armour
-  slot does not lock the slot.
-- In the vanilla data pack, only `minecraft:binding_curse` has this effect. A data pack can add the
-  effect to another enchantment, or remove it.
+ENCH-MRK-001 of `enchantment-effects.md` states when a stack has an enchantment with the effect. The
+component `minecraft:stored_enchantments` does not count. Thus an enchanted book in an armour slot
+does not lock the slot. In the vanilla data pack, only `minecraft:binding_curse` has this effect. A
+data pack can add the effect to another enchantment, or remove it.
 
 **INV-SLT-005** (`design`, semantic). The off-hand slot has no take filter and no place filter.
 It accepts each stack in each edition, and no configuration changes this. Reason: decision of the
@@ -533,6 +520,23 @@ not have. A packet with each other slot number changes no client view.
 Reason: a refusal has the path of each other change (INV-SYN-004), and the client must not keep a
 stack that the server does not hold. A denial of the request of INV-CRE-004 has the same result
 (ITX-JAV-022). See deviation D3.
+
+**INV-CRE-007** (`source_suggested`, semantic; `design` for the order; confidence high). A
+`set_creative_mode_slot` packet whose stack does not decode closes the connection. `compression.md`,
+FRAME-009, states the disconnect packet. The server changes no slot. It sends no packet for the slot,
+and INV-CRE-006 does not apply.
+
+The stack does not decode in the cases of STK-NET-003, STK-NET-009 and STK-NET-010, and when a
+text of a component is not valid (`text-component.md`, TXT-NBT-007). An example is a text with an
+inline dialog that is not valid (`dialog.md`, DLG-WIRE-007).
+
+The decode comes before the checks of INV-CRE-003. Thus the result is the same for a player with no
+infinite materials. Reason: a refusal needs the stack of the packet for the client view
+(INV-CRE-006), and the budget of `nbt-quota.md`, NBQ-UNIT-001, also applies at the decode. See
+deviation D12.
+
+Experiment: `translation-nbt.md`, TRN-EXP-003, shows the close for a creative player. To confirm
+the reference of D12, send the same stack as a player in survival mode.
 
 ## 6. The state id and the client view
 
@@ -931,6 +935,18 @@ selected slot that the file holds. The server sends them as INV-SEL-003 and INV-
 - **Bug reference**: none.
 - **Test**: a differential test compares the last stack of each entry after these actions, not the
   packets.
+
+**D12.**
+
+- **Rule**: INV-CRE-007.
+- **Reference**: when the player has no infinite materials, the server ignores the packet and does
+  not decode its stack. A stack that does not decode thus does not close the connection.
+- **Reason**: INV-CRE-006 needs the stack of the packet, also for a player who left creative mode
+  while the packet travels.
+- **Visible to the client**: only for a client that sends a stack that does not decode. The vanilla
+  client sends no such stack in survival mode.
+- **Bug reference**: none.
+- **Test**: a differential test sends a stack that does not decode only as a player in creative mode.
 
 ## 11. Unresolved
 

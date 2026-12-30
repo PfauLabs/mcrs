@@ -11,7 +11,10 @@ use mcrs_minecraft_engine_inventory_menu::{MenuTitle, Menus};
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
+use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_menu_geometry::MenuGeometry;
+use mcrs_minecraft_menu_key::menu_keys::MenuType;
 
 use crate::click_state::{
     ClickOutputs, ClickState, FrameEnd, Gestures, INVENTORY, LocalStacks, OpenMenu, PendingInput,
@@ -22,12 +25,11 @@ use crate::container_screen::{close_menu_screen, follow_open_menu, place_contain
 use crate::gesture_input::{GestureInput, MenuStacksView};
 use crate::hover::NoGrid;
 use crate::item_tooltip_plugin::ItemTooltipPlugin;
-use crate::menu_background::container_backgrounds;
 use crate::menu_item_tooltip::tooltip_sources_changed;
 use crate::menu_screen::{RECIPE_BOOK_SPRITES, slot_sprites};
 use crate::menu_screen_kind::ContainerScreen;
 use crate::menu_screen_kind::{self, MenuScreenKind, MenuScreenMarkers, MenuScreens};
-use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
@@ -110,6 +112,16 @@ impl Plugin for InventoryClicksPlugin {
             );
         app.world_mut().spawn(ContainerLayer);
     }
+}
+
+fn container_backgrounds() -> impl Iterator<Item = StitchRequest> {
+    MenuType::ALL
+        .iter()
+        .filter_map(|kind| MenuLayout::of(*kind))
+        .chain([MenuLayout::INVENTORY])
+        .filter_map(|layout| MenuGeometry::of_layout(&layout))
+        .flat_map(|geometry| geometry.background())
+        .filter_map(|part| StitchRequest::background(part.texture))
 }
 
 fn restart_on_open(

@@ -26,6 +26,7 @@ use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_menu_draw::draw_edit_box_part;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::Tooltip;
+use mcrs_minecraft_gui_primitives::draw_background;
 use mcrs_minecraft_gui_primitives::draw_str;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -192,7 +193,10 @@ fn creative_screen(
     for other in geometry.tabs().filter(|picture| picture.tab != tab) {
         out.push(local_sprite(top_left, other.area, other.sprite.path()));
     }
-    menu_screen::background(frame.atlas, top_left, kind.background(), &mut out);
+    let background = kind.background();
+    if let Some(region) = frame.atlas.find_background(background.texture) {
+        draw_background(region, top_left, background, &mut out);
+    }
     if let Some(placement) = frame.figure {
         out.push(GuiQuad::Figure {
             rect: placement.rect,

@@ -12,18 +12,18 @@ enum Place {
 }
 
 #[derive(Clone, Copy)]
-struct Tag {
+struct Tag<'a> {
     key: &'static str,
-    location: &'static str,
+    location: &'a str,
     place: Place,
 }
 
-impl Tag {
+impl<'a> Tag<'a> {
     fn begin<S: Serializer>(
         self,
         serializer: S,
         length: Option<usize>,
-    ) -> Result<TaggedFields<S::SerializeMap>, S::Error> {
+    ) -> Result<TaggedFields<'a, S::SerializeMap>, S::Error> {
         let length = length
             .map(|length| {
                 length
@@ -39,16 +39,16 @@ impl Tag {
     }
 }
 
-struct Tagging<S> {
+struct Tagging<'a, S> {
     serializer: S,
-    tag: Tag,
+    tag: Tag<'a>,
 }
 
 #[doc(hidden)]
 pub fn write<S, B>(
     serializer: S,
     key: &'static str,
-    location: &'static str,
+    location: &str,
     body: &B,
 ) -> Result<S::Ok, S::Error>
 where
@@ -68,7 +68,7 @@ where
 pub fn write_tag_last<S, B>(
     serializer: S,
     key: &'static str,
-    location: &'static str,
+    location: &str,
     body: &B,
 ) -> Result<S::Ok, S::Error>
 where
@@ -84,17 +84,17 @@ where
     body.serialize(Tagging { serializer, tag })
 }
 
-struct Payload<S> {
+struct Payload<'a, S> {
     serializer: S,
-    tag: Tag,
+    tag: Tag<'a>,
 }
 
-struct TaggedFields<M> {
+struct TaggedFields<'a, M> {
     map: M,
-    tag: Tag,
+    tag: Tag<'a>,
 }
 
-impl<M: SerializeMap> TaggedFields<M> {
+impl<M: SerializeMap> TaggedFields<'_, M> {
     fn finish(mut self) -> Result<M::Ok, M::Error> {
         if let Place::Last = self.tag.place {
             self.map.serialize_entry(self.tag.key, self.tag.location)?;
@@ -103,7 +103,7 @@ impl<M: SerializeMap> TaggedFields<M> {
     }
 }
 
-impl<M: SerializeMap> SerializeMap for TaggedFields<M> {
+impl<M: SerializeMap> SerializeMap for TaggedFields<'_, M> {
     type Ok = M::Ok;
     type Error = M::Error;
 
@@ -120,7 +120,7 @@ impl<M: SerializeMap> SerializeMap for TaggedFields<M> {
     }
 }
 
-impl<M: SerializeMap> SerializeStruct for TaggedFields<M> {
+impl<M: SerializeMap> SerializeStruct for TaggedFields<'_, M> {
     type Ok = M::Ok;
     type Error = M::Error;
 
@@ -137,7 +137,7 @@ impl<M: SerializeMap> SerializeStruct for TaggedFields<M> {
     }
 }
 
-impl<M: SerializeMap> SerializeStructVariant for TaggedFields<M> {
+impl<M: SerializeMap> SerializeStructVariant for TaggedFields<'_, M> {
     type Ok = M::Ok;
     type Error = M::Error;
 
@@ -257,12 +257,12 @@ macro_rules! refuse_scalars {
     };
 }
 
-impl<S: Serializer> Serializer for Tagging<S> {
+impl<'a, S: Serializer> Serializer for Tagging<'a, S> {
     type Ok = S::Ok;
     type Error = S::Error;
     type SerializeMap = Impossible<S::Ok, S::Error>;
     type SerializeStruct = Impossible<S::Ok, S::Error>;
-    type SerializeStructVariant = TaggedFields<S::SerializeMap>;
+    type SerializeStructVariant = TaggedFields<'a, S::SerializeMap>;
 
     refuse_scalars!();
 
@@ -327,11 +327,11 @@ impl<S: Serializer> Serializer for Tagging<S> {
     }
 }
 
-impl<S: Serializer> Serializer for Payload<S> {
+impl<'a, S: Serializer> Serializer for Payload<'a, S> {
     type Ok = S::Ok;
     type Error = S::Error;
-    type SerializeMap = TaggedFields<S::SerializeMap>;
-    type SerializeStruct = TaggedFields<S::SerializeMap>;
+    type SerializeMap = TaggedFields<'a, S::SerializeMap>;
+    type SerializeStruct = TaggedFields<'a, S::SerializeMap>;
     type SerializeStructVariant = Impossible<S::Ok, S::Error>;
 
     refuse_scalars!();

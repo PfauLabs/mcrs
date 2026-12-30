@@ -2,7 +2,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_text::Text;
 
 use crate::tab_changes::TabPlayerChanges;
@@ -26,7 +26,7 @@ pub struct TabPing(pub i32);
 
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 #[component(immutable, storage = "SparseSet", on_insert = note, on_remove = note)]
-pub struct TabSkin(pub Property);
+pub struct TabSkin(pub ProfileProperties);
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 #[component(immutable, storage = "SparseSet", on_insert = note, on_remove = note)]

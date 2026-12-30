@@ -2,8 +2,9 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::login_clientbound::LOGIN_DISCONNECT;
 use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_registry_fixtures::sorted;
 
-use crate::run::{Run, chat, creative_value, encoded, sorted, tag, var};
+use crate::run::{Run, chat, creative_value, encoded, tag, var};
 
 struct Case {
     newer: String,
@@ -138,8 +139,26 @@ fn a_text_of_a_creative_stack_gets_the_newer_events() {
         removed("suggest_command", "a§b"),
         removed("open_url", "file:/a"),
         removed("open_file", "/a"),
+        Case {
+            newer: r#"{"text": "t"}"#.to_string(),
+            older: r#"{"text": "t", "hoverEvent": {"action": "show_entity", "contents": {
+                "type": "minecraft:cow"
+            }}}"#
+                .to_string(),
+            lost: 1,
+        },
         click(&page(1), &older_page("0")),
         click(&page(1), &older_page("x")),
+        case(
+            r#"{"text": "t", "hover_event": {
+                "action": "show_entity", "id": "minecraft:splash_potion",
+                "uuid": "00000000-0000-0001-0000-000000000002"
+            }}"#,
+            r#"{"text": "t", "hoverEvent": {"action": "show_entity", "contents": {
+                "type": "potion",
+                "id": "00000000-0000-0001-0000-000000000002"
+            }}}"#,
+        ),
         case(
             r#"{"text": "t", "hover_event": {
                 "action": "show_entity", "id": "minecraft:splash_potion",

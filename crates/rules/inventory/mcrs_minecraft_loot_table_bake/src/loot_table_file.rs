@@ -1,26 +1,26 @@
-use mcrs_minecraft_data_value::DataValue;
+use mcrs_minecraft_codec::at_most;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, ItemPredicateFile};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
-use mcrs_minecraft_loot_condition_bake::{
-    ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
+use mcrs_minecraft_loot_condition_file::{
+    ConditionFile, EntityTarget, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 
-use crate::element_file::ElementFile;
-use crate::list_operation::{self, ListOperation, StandaloneList};
+use crate::list_operation::{ListOperation, StandaloneList};
 use crate::modifier_parts::{
     AttributeFile, BonusFormula, ColorFile, ContentsComponent, ContextTarget, CopyOperationFile,
-    CopySource, EntityTarget, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget,
-    NbtSourceFile, StewEffectFile,
+    CopySource, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget, NbtSourceFile,
+    StewEffectFile,
 };
-use crate::shaped_value::{
-    BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile, WrittenPageFile,
-};
+use crate::shaped_value::{BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile};
+use mcrs_minecraft_codec::Holder;
+use mcrs_minecraft_item_shape_codec::WrittenPageFile;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct LootTableFile {
@@ -89,7 +89,7 @@ pub enum EntryKind {
     },
     #[serde(rename = "minecraft:loot_table", alias = "loot_table")]
     LootTable {
-        value: SetFile<ElementFile<LootTableFile>>,
+        value: SetFile<Holder<LootTableFile>>,
         #[serde(default)]
         expand: bool,
     },
@@ -130,7 +130,7 @@ pub enum SlotSourceFile {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
-pub struct ModifierFile(pub SetFile<ElementFile<ModifierObject>>);
+pub struct ModifierFile(pub SetFile<Holder<ModifierObject>>);
 
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]
@@ -180,7 +180,7 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_custom_data", alias = "set_custom_data")]
     SetCustomData { tag: CustomDataFile },
     #[serde(rename = "minecraft:set_components", alias = "set_components")]
-    SetComponents { components: NbtCompound },
+    SetComponents { components: ComponentPatchFile },
     #[serde(rename = "minecraft:furnace_smelt", alias = "furnace_smelt")]
     FurnaceSmelt {
         #[serde(default = "yes")]
@@ -220,7 +220,7 @@ pub enum ModifierKind {
         destination: SetFile<ResourceLocationBuf>,
         decoration: Option<ResourceLocationBuf>,
         #[serde(default = "two")]
-        zoom: u8,
+        zoom: i8,
         #[serde(default = "fifty")]
         search_radius: i32,
         #[serde(default = "yes")]
@@ -245,7 +245,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:filtered", alias = "filtered")]
     Filtered {
-        item_filter: DataValue,
+        item_filter: ItemPredicateFile,
         on_pass: Option<Box<ModifierFile>>,
         on_fail: Option<Box<ModifierFile>>,
     },
@@ -269,7 +269,7 @@ pub enum ModifierKind {
     Discard,
     #[serde(rename = "minecraft:set_lore", alias = "set_lore")]
     SetLore {
-        #[serde(deserialize_with = "list_operation::at_most::<_, _, 256>")]
+        #[serde(deserialize_with = "at_most::<_, _, _, 256>")]
         lore: Vec<Text<Named>>,
         entity: Option<EntityTarget>,
         #[serde(flatten)]
@@ -345,7 +345,7 @@ pub enum ModifierKind {
         alias = "set_writable_book_pages"
     )]
     SetWritableBookPages {
-        #[serde(deserialize_with = "list_operation::at_most::<_, _, 100>")]
+        #[serde(deserialize_with = "at_most::<_, _, _, 100>")]
         pages: Vec<WritablePageFile>,
         #[serde(flatten)]
         operation: ListOperation,
@@ -373,7 +373,7 @@ fn yes() -> bool {
     true
 }
 
-fn two() -> u8 {
+fn two() -> i8 {
     2
 }
 

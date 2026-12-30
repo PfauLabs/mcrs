@@ -2,32 +2,30 @@ use crate::mock_connection;
 
 use bevy_app::{App, Update};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_state::prelude::NextState;
-use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{
     HostAnchorRef, OutboundQueue, bridge_outbound, dispatch_encode,
 };
 use mcrs_minecraft_engine_connection::InboundPacketRate;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_login::{ConfigurationStep, LoginState};
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn build_join_host_app() -> App {
     let mut app = crate::host_app::make_host_app();
-    app.insert_resource(crate::support::dimension_list_with_extra());
 
     app.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
     app.init_resource::<mcrs_minecraft_engine_bridge::BridgeFrames>();
+    app.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_message::<InboundPlayerSpawn>();
 
     app.add_systems(Update, (bridge_outbound, dispatch_encode).chain());
@@ -56,7 +54,7 @@ fn e2e_join_releases_joining_world() {
         GameProfile {
             id: Uuid::new_v4(),
             username: "e2e_join_test".into(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         },
         LoginState::Accepted,
     ));
@@ -70,20 +68,11 @@ fn e2e_join_releases_joining_world() {
         .expect("HostAnchorRef present after login")
         .0;
 
-    app.world_mut()
-        .resource_mut::<NextState<AppState>>()
-        .set(AppState::Playing);
-    app.update();
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
-        .0
-        .push(DimSpawnRequest {
-            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
-            dimension_type: crate::support::dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-        });
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::drive_to_playing(&mut app);
+    crate::host_app::materialise_sub_apps(
+        &mut app,
+        &[("minecraft:overworld", "minecraft:overworld")],
+    );
 
     crate::host_app::start_preparation(&mut app, connection_entity);
     for _ in 0..3 {

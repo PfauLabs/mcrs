@@ -30,8 +30,7 @@ impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
             });
         Ok(Source {
             position: state.position,
-            yaw: state.yaw,
-            pitch: state.pitch,
+            look: state.look,
             anchor: state.anchor,
             eye_height: Some(f64::from(eye_height)),
             dimension,

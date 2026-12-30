@@ -8,6 +8,7 @@ use mcrs_minecraft_biome::overworld_preset::{nether_parameter_list, overworld_pa
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_random::fnv1a;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
@@ -227,11 +228,7 @@ fn block_key(keys: &mut HashMap<u16, u64>, state: VoxelId) -> Checked<u64> {
     let block = corpus()
         .owner(id)
         .or_fault("a state of the corpus has an owner")?;
-    let name = block
-        .identifier
-        .as_str()
-        .bytes()
-        .fold(FNV_OFFSET, |hash, byte| mix(hash, u64::from(byte)));
+    let name = fnv1a(block.identifier.as_str().as_bytes());
     let key = mix(name, u64::from(id.number() - block.base_state_id.number()));
     keys.insert(state.0, key);
     Ok(key)

@@ -20,14 +20,14 @@ architecture can make. It does not prescribe the code.
 - **Tick**, **entity**, **living entity**, **position**, **velocity**, **box**, **dimensions**,
   **on-ground flag**, **server-simulated entity**: as `entity-physics.md`, section 0.1, defines
   them.
-- **Viewer**, **subject**, **tile**, **tier**, **delta base**, **spawn bundle**: as `replication.md`,
+- **Viewer**, **subject**, **tile**, **delta base**, **spawn bundle**: as `replication.md`,
   section 1, defines them.
 - **Mob**: a server-simulated living entity that is not a player and not an armor stand, for
   example a zombified piglin.
 - **Entity type**: an entry of the registry `minecraft:entity_type`.
 - **Type data**: the values that an entity type gives to each entity of the type (section 1).
-- **Network id**: the id of an entity on the wire. A player keeps the id of its session. Another
-  entity gets an even id (`replication.md`, section 7.2).
+- **Network id**: the integer that names an entity on the wire (TRK-ID-001). It names the entity
+  only inside its dimension. A player keeps one network id in all dimensions (TRK-ID-003).
 - **Tracker**: the state that the server keeps for one subject to send it to viewers. A subject
   has one tracker. All viewers of the subject share it.
 - **Tracker tick**: one run of the tracker of a subject. The tracker counts its ticks from 0. The
@@ -48,7 +48,6 @@ architecture can make. It does not prescribe the code.
 - **Default value**: the value that an entity data entry has when the entity is made.
 - **Dirty entry**: an entity data entry that changed after the tracker last sent it.
 - **Syncable attribute**: an attribute that the server sends to the client.
-- **Spawn request**: a request of a system to add a mob to a world (TRK-LIFE-002).
 - **First spawn setup**: the random setup of a new mob of the type, for example its equipment
   (section 3.1).
 - **Hook**: a rule whose input no system of G1 produces. G1 does not implement a hook; the system
@@ -68,6 +67,7 @@ states its kind as `docs/spec/README.md` defines the kinds.
 |--------|---------|
 | `TRK-TYPE` | type data |
 | `TRK-LIFE` | the life cycle of a mob |
+| `TRK-ID` | the network ids |
 | `TRK-SUM` | the `summon` command |
 | `TRK-RNG` | the selection of the viewers |
 | `TRK-SPN` | the spawn bundle |
@@ -84,6 +84,7 @@ This document states:
 
 - a mob in the rows of the entity pass, its type data and its attributes;
 - the add of a mob by the `summon` command, and the add and the removal of a mob by another system;
+- the network ids of all entities, players included;
 - the `summon` command with the forms that section 3 lists;
 - the replication of each entity that is not a player: tracking range, spawn bundle, entity data
   of the base entries, of the zombified piglin and of the four farm animals of `mob-animals.md`,
@@ -98,7 +99,7 @@ These subjects are out of scope:
 | Subject | Reason |
 |---------|--------|
 | The first spawn setup of a type (equipment, baby, left hand, random attribute bonuses) | `natural-spawning.md` states it for natural spawns and for `summon`. TRK-DEV-001 records the gap until then. `mob-animals.md`, ANIM-SPAWN-001, states it for the four farm animals. |
-| Keys of the `nbt` argument of `summon` | Out of scope. TRK-DEV-002 records the rejection. |
+| A key of the `nbt` argument of `summon` that no rule of TRK-SUM-003 allows | No step needs it. TRK-DEV-002 records the rejection. |
 | Health changes, damage, death and the death animation | `entity-damage.md`. TRK-LIFE-004 states only the removal. |
 | AI, goals, look control and head turns of a mob | `mob-goals.md`. This document sends the rotations that the row holds. |
 | Save and load of mobs, and the removal of a mob when its column unloads | Out of scope. A row in a section that is not loaded does not tick. |
@@ -107,7 +108,7 @@ These subjects are out of scope:
 | The acceleration power of an accelerated projectile, and the projectiles that are not in TRK-TYPE-005 (shulker bullet, fishing bobber, firework rocket, eye of ender) | No step needs them. TRK-UPD-014 has the hook. |
 | Passengers, leashes, minecarts on rails, item frames | No mob of the farm uses them. Their packets have hooks in TRK-SPN-001 and TRK-UPD-002. |
 | Teams and the team colour of a name | No team exists in the server. |
-| The kill of a mob by a command, and mobs as targets of a selector | `command-kill.md` states `kill`. A kill of a mob is a hit and a death (`entity-damage.md`), not a removal request (TRK-LIFE-004). `argument-entity.md`, ARG-ENT-013, states how a selector finds mobs. In G1 an entity selector (`@e`, `@n`) finds only players. |
+| The kill of a mob by a command, and mobs as targets of a selector | `command-kill.md` states `kill`. A kill of a mob is a hit and a death (`entity-damage.md`), not a removal request (TRK-LIFE-004). `argument-entity.md`, ARG-ENT-013, states how a selector finds mobs. |
 | The move of a mob by `tp` | `command-teleport.md` states it. |
 | The difficulty of a world | The server has no difficulty state. TRK-DEV-003 records the peaceful check of `summon`. |
 | The on-ground flag of the moves of a player subject | `replication.md` owns the player codec. Section 12, U4, records the gap. |
@@ -124,7 +125,7 @@ data:
 | dimensions | width, height and eye height of the `standing` pose; fixed or scalable |
 | client tracking range | in columns; 0 means that the server never tracks the type |
 | update interval | in tracker ticks; "none" means no periodic update |
-| summonable | false for a type that `summon` must not make |
+| summonable | false for a type that `summon` must not make (TRK-SUM-009) |
 | tracks velocity | true when each update compares the velocity (TRK-UPD-007) |
 | default attributes | the base value of each attribute that an entity of the type has |
 | entity data layout | the entries of section 6, by the chain of the type |
@@ -224,7 +225,7 @@ when TRK-UPD-014 sends the position and the rotation at each update.
 | `minecraft:llama_spit` (82) | in brackets | the type artefact | 4 | 10 | no | no | no |
 | `minecraft:fireball` (53), `minecraft:small_fireball` (123), `minecraft:dragon_fireball` (38), `minecraft:wither_skull` (153), `minecraft:wind_charge` (149), `minecraft:breeze_wind_charge` (18) | in brackets | the type artefact | 4 | 10 | yes | no | no |
 
-Each type of the table is summonable (TRK-SUM-002). The last row is the class "accelerated
+Each type of the table is summonable (TRK-SUM-009). The last row is the class "accelerated
 projectile" of TRK-UPD-014. None of these types is living,
 so each one has the linear path (TRK-UPD-005) and never sends `rotate_head`: its head yaw stays 0.
 The entity data of the four first types follows the base entries (indices 0 to 7):
@@ -251,7 +252,7 @@ pass of its dimension world. The row has:
   with the base of the type (PHY-STP-001), not a value of the category;
 - the living state with the default attributes of TRK-TYPE-003;
 - the UUID of PHY-CMP-013, which is also its order key;
-- a network id from the ids of the dimension world;
+- a network id from the ids of the dimension world (TRK-ID-001);
 - the yaw of `Living`, as raw f32 degrees.
 
 The cold state of the mob holds only its entity type. In G1 each entity data value of a mob is a
@@ -263,27 +264,30 @@ head yaw of a mob are 0 and have no storage; `mob-goals.md` adds them with the l
 walker tick of PHY-ORD-002 moves the mob in each tick. Until `mob-goals.md` gives the mob an AI, the mob has no
 steering: its input vector is zero and it does not jump.
 
-**TRK-LIFE-002** (`source_suggested`, semantic, confidence: medium). A spawn request has the
-type, the position, the rotation, the velocity, the UUID and the entity data
-values that differ from the defaults. These systems make spawn requests:
+**TRK-LIFE-002** (`source_suggested`, semantic, confidence: medium). A system that adds an entity
+gives its type and its position. It can also give a UUID, a rotation, a velocity and entity data
+values. TRK-LIFE-003 states the values of a mob without them. PHY-CMP-013 states the UUID of an
+entity that gets none. These rules apply:
 
-- the `summon` command (section 3), with the birth source of the kind `command` and the command
-  sequence of PHY-CMP-013. The source key is the block of the spawn point, then the block of the
-  command source. The sequence numbers the summons of that pair in the tick, from 0. A summon
-  without a `UUID` key computes a new UUID from the world seed, the dimension key, the birth clock,
-  this source key and this sequence when it runs (PHY-CMP-013). Thus
-  the success message of TRK-SUM-004 has the UUID, and the spawn request carries it;
-- natural spawning (`natural-spawning.md`), with the birth source of the kind `spawn`;
-- any later system that adds a mob, with the birth source that PHY-CMP-013 gives it.
+- The first `add_entity` and its bundle already have all these values. No viewer sees the entity
+  with a default value first.
+- Two entities that one tick makes get their network ids in the order of the commands that made
+  them. A viewer that starts to see both in that tick receives their spawn bundles in the same
+  order. The type and the UUID of an entity have no effect on the order. A command here is each
+  request to add an entity: a run of `summon`, or the work of a system in the tick.
+- The success message of TRK-SUM-004 has the UUID of the new entity.
+- An entity that a command makes takes its first tick in the same server tick.
 
-The life cycle of `DomainInput` applies the spawn requests of the tick in the order of their
-UUIDs (`physics-architecture.md`, section 3.7). The command effects apply in `DomainInput` before
-the life cycle, so the new row ticks first in the `Simulate` of the same tick.
+The order of two entities that two independent systems make in one tick is unspecified.
 
-**TRK-LIFE-003** (`black_box_confirmed`, semantic, confidence: high). A new mob of a spawn request
-without a rotation has the yaw 0, the pitch 0 and the head yaw 0. Its velocity is zero. TRK-E1
-shows these values in `add_entity` for a summoned zombified piglin, with and without the first
-spawn setup.
+For `summon`, the source key of PHY-CMP-013 is the block of the spawn point, then the block of the
+command source. The sequence numbers the summons of that pair in the tick, from 0.
+
+**TRK-LIFE-003** (`black_box_confirmed`, semantic, confidence: high). A new mob without a given
+rotation has the yaw 0, the pitch 0, the head yaw 0 and the body yaw 0. A new mob without a given
+velocity has the velocity 0. A given rotation goes into the mob by PHY-ROT-003, and the head yaw and
+the body yaw become its yaw (PHY-ROT-006). TRK-E1 shows these values in `add_entity` for a summoned
+zombified piglin, with and without the first spawn setup.
 
 **TRK-LIFE-004** (`source_suggested`, semantic, confidence: medium). Hook. A removal request
 names a row and the reason "discarded" (a despawn of `natural-spawning.md`). The life cycle of
@@ -295,6 +299,97 @@ sends `remove_entities` in the same tick (DMG-DTH-003). No system of G1 makes a 
 **TRK-LIFE-005** (`source_suggested`, semantic, confidence: high). A mob row in a section that is
 not loaded does not tick, as PHY-ORD-002 and the pass state now. The row stays until a removal
 request names it.
+
+### 2.1 Network ids
+
+**TRK-ID-001** (`design`, semantic, confidence: high). A network id is a positive signed 32-bit
+integer. The value 0 names no entity. These conditions apply at each moment:
+
+- Two entities in one dimension have different network ids.
+- The network id of a player differs from the network id of each other entity in all dimensions.
+  The player takes its network id into each dimension (TRK-ID-003).
+- Two entities that are not players can have the same network id when they are in two dimensions.
+
+The network id of a player is odd. The network id of each other entity is even. TRK-LIFE-002 states
+the order in which the entities of one tick get their network ids. The numbers themselves are
+unspecified. A dimension can start its sequence again, and it can give the network id of a removed
+entity to a new entity. A viewer then receives the removal before the spawn bundle.
+
+The reason is that a client has the entities of one dimension at a time. TRK-DEV-008 and
+TRK-DEV-009 record the differences from the reference.
+
+**TRK-ID-002** (`source_suggested_black_box_confirmed` for the command `teleport`,
+`source_suggested` for a portal; semantic, confidence: medium). An entity that is not a player gets a
+new network id when it changes dimension. It keeps its UUID (`dimension-change.md`, DIM-CHG-009).
+A portal and the command `teleport` give the same result. The rule applies to each type, for
+example a mob, an item and a falling block. It also applies to a passenger that is not a player.
+The clients receive these packets:
+
+- Each viewer in the old dimension receives `remove_entities` with the old network id
+  (TRK-REM-001).
+- Each viewer in the new dimension receives the spawn bundle (TRK-SPN-001). Its `add_entity` has the
+  new network id and the same UUID.
+
+No packet connects the old network id with the new one. A player that follows the entity sees a new
+client entity with the same UUID. An entity that comes back to its first dimension does not get its
+first network id back. The new network id can be the same number as the old one only by chance
+(TRK-DEV-008).
+
+Experiment DIM-CHG-E1 of `dimension-change.md`, part 3, shows the new network id and the same UUID
+for a pig that the command moves. Experiment for a portal: put one probe client near an `end_portal`
+block in the Overworld and one in the End. Let a pig, an item and a falling block go into the
+portal. Compare the network id and the UUID of each `add_entity` in the two dimensions.
+
+**TRK-ID-003** (`source_suggested_black_box_confirmed` for a dimension change, `source_suggested`
+for a respawn; client agreement, confidence: medium). A player keeps the network id of its `login`
+packet until it disconnects. The network id stays the same after each of these events:
+
+- a dimension change (`dimension-change.md`, DIM-CHG-001), by a portal or by a command;
+- a respawn after a death, in the same dimension or in another one (`player-death.md`, PLD-RST-001);
+- a respawn after the end credits.
+
+The packet `respawn` has no network id. The client of the player gives the network id of its old
+local player to the new one. Thus a server that changes the network id breaks each later packet
+about that player.
+
+The clients receive these packets:
+
+- The client of the player receives `respawn`. Each later packet about the player has the network
+  id of `login`.
+- Each viewer that saw the player receives `remove_entities` with that network id
+  (DIM-CHG-006, PLD-NET-005).
+- Each viewer in the new dimension receives the spawn bundle with the same network id.
+- A viewer that sees a respawn in its own dimension receives the removal first, then the spawn
+  bundle (PLD-NET-005).
+
+Experiment DIM-CHG-E1, part 1, shows the network id after a dimension change. Experiment for a
+respawn: kill a probe client and let it respawn in the same dimension, then in another one. Compare
+the network id of its `login`, of its `entity_event` after `respawn`, and of the `add_entity` that a
+second client receives.
+
+**TRK-ID-004** (`source_suggested`, semantic, confidence: medium). A network id of an entity that is
+not a player must not act on an entity of another dimension. These rules give this result for a
+player that changes dimension:
+
+- After the first spawn bundle of the new dimension, the server must not send a packet that names an
+  entity of the old dimension. DIM-CHG-007 permits a late `remove_entities` before that bundle.
+- A packet can name a second entity, for example the causing entity of `damage_event` or the owner
+  in `add_entity`. When that entity is not a player and is in another dimension, the field must
+  have its value for "no entity".
+- A serverbound packet can name an entity of the old dimension, for example `attack` or
+  `interact`. The client sent such a packet before it read `respawn`. The packet must have no
+  effect on an entity of the new dimension that is not a player.
+
+The accept of a teleport separates the two dimensions (`teleport-confirmation.md`). The client
+sends the accept of a `player_position` that follows `respawn` only after it read `respawn`. Thus
+each serverbound network id before that accept belongs to the old dimension. The use of the accept is
+`design`. The same rule applies to a respawn in another dimension.
+
+A server that breaks this rule can hit or open the wrong entity. An `attack` on an item then
+disconnects the player (`player-attack.md`, ATK-PKT-004).
+
+Experiment: let a probe client attack a pig in the tick in which a command moves the client to the
+Nether. Send the `attack` before the accept. No entity in the Nether gets a hit.
 
 ## 3. The `summon` command
 
@@ -325,50 +420,136 @@ for `<entity>`.
    fail with `commands.summon.failed.peaceful`. G1 skips this step (TRK-DEV-003).
 4. Let `setup` be true when the `<nbt>` node is absent, and false when it is present. Check the
    compound with TRK-SUM-003.
-5. Compute the UUID (TRK-LIFE-002). Make a spawn request of `type` at `pos` in
-   the source dimension, with no rotation. When `setup` is true, the mob also gets the first spawn
-   setup of its type.
-6. If an entity with the same UUID exists in the dimension, fail with
-   `commands.summon.failed.uuid`. A new UUID of PHY-CMP-013 cannot collide in practice, so G1 does not
-   implement this step.
+5. The UUID is the value of the key `UUID`, or a new UUID (PHY-CMP-013). If an entity with the same
+   UUID exists in the dimension, fail with `commands.summon.failed.uuid`. When the compound also has
+   a key that TRK-SUM-003 does not allow, the choice between the two messages is free.
+6. Make the entity of `type` at `pos` in the source dimension, with the values of the keys of the
+   compound. The rotation comes only from the key `Rotation`, and the velocity only from the key
+   `Motion`. When `setup` is true, the mob also gets the first spawn setup of its type.
 7. Send the success message of TRK-SUM-004. The result is 1.
 
-When `type` is not a mob, step 5 makes the entity of the category of the type. G1 makes only the
-types of TRK-TYPE-002 and TRK-TYPE-005 that are summonable; another type fails with `commands.summon.failed`
-(TRK-DEV-005). CMD-EX-022 uses steps 1
-to 6 with `pos` from the source and `setup` true.
+When `type` is not a mob, step 6 makes the entity of the category of the type. TRK-SUM-009 states
+the types that `summon` makes. A summonable type that this server does not make fails in step 4 with
+`commands.summon.failed` (TRK-DEV-005). CMD-EX-022 uses steps 1 to 6 with `pos` from the source and
+`setup` true.
+
+**TRK-SUM-009** (`source_suggested_black_box_confirmed`, semantic, confidence: high). Two types are
+not summonable: `minecraft:player` and `minecraft:fishing_bobber`. Each other type of the registry
+`minecraft:entity_type` is summonable. No file of the data pack, no report and no artefact holds this
+field. Thus an implementation states the two types.
+
+A type is a mob when its default attributes (ATR-BASE-003) hold `follow_range`. The fixture
+`attributes.json` (key `default_attributes`) shows this. The three living types without that attribute
+are `player`, `armor_stand` and `mannequin`. A type without default attributes is not a living type.
+
+The experiment TRK-E10 shows the two failures, and a success for `cat`, `wolf`, `frog`,
+`zombified_piglin` and `warden`.
 
 **TRK-SUM-003** (`source_suggested`, semantic, confidence: medium). The compound of `<nbt>` can
-hold no key, except the keys of TRK-SUM-005 for the types that it names, and the keys that the
-specification of a type of TRK-TYPE-005 allows (for example FBK-DAT-004 of `falling-block.md`). A
-compound with another
-key fails with `commands.summon.failed`. TRK-DEV-002 records this. The empty compound `{}` makes the
-mob without the first spawn setup. A compound with a key also makes the mob without the first spawn
-setup.
+hold only these keys:
 
-**TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). For the
-types `pig`, `cow`, `sheep` and `chicken`, the compound of `<nbt>` can hold these keys. The values
-have the meaning of `mob-animals.md`, ANIM-SAVE-002.
+- for each mob: `UUID`, `OnGround`, `CustomName` and `Tags`, with the tags of SAVE-PLAYER-001
+  (`persistence.md`), and `NoAI`, `Motion`, `Rotation` and `PersistenceRequired`, with the values of
+  TRK-SUM-005, and `DeathLootTable` and `DeathLootTableSeed`, with the values of TRK-SUM-010;
+- for a type that the column "Types" of TRK-SUM-005 names: the key of that row;
+- for a type of TRK-TYPE-005: only the keys that its specification lists (FBK-DAT-004 of
+  `falling-block.md`, IEN-DAT-006 of `item-entity.md`). The keys of a mob do not apply to such a
+  type by themselves.
 
-| Key | Tag | Types | Effect |
-|-----|-----|-------|--------|
-| `NoAI` | byte | each | the mob flag "no AI" (index 15, bit 0) |
-| `Rotation` | list of two f32: yaw, pitch | each | the yaw, the body yaw and the head yaw take the first value; the pitch takes the second |
-| `PersistenceRequired` | byte | each | ANIM-SAVE-001 |
-| `Age` | int | each | the age; a negative value makes a baby |
-| `AgeLocked` | byte | each | the age lock |
-| `InLove` | int | each | the love time |
-| `variant` | string, an identifier | `pig`, `cow`, `chicken` | the variant |
-| `sound_variant` | string, an identifier | `pig`, `cow`, `chicken` | the sound variant |
-| `Color` | byte, from 0 to 15 | `sheep` | the wool colour |
-| `Sheared` | byte | `sheep` | the sheared state |
-| `EggLayTime` | int | `chicken` | the egg timer |
-| `equipment` | compound with only the key `saddle`, whose value is `{id:"minecraft:saddle"}` | `pig` | the saddle, with the default drop chance |
+A `UUID` with a wrong value counts as absent. A compound with another key fails with
+`commands.summon.failed`. TRK-DEV-002 records this. A compound makes the mob without the first spawn
+setup, also when it is empty.
 
-A value with the wrong tag, or an identifier that is not in its registry, does not change the
-default, as in the reference. A spawn request then carries the entity data values that differ from
-the defaults (TRK-LIFE-002). ANIM-E1 to ANIM-E8 of `mob-animals.md` use these keys on a vanilla
-server.
+**TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The compound of
+`<nbt>` can hold these keys. "Mob" is each mob type of TRK-SUM-009. "Ageable" is `pig`, `cow`,
+`sheep`, `chicken`, `cat` and `wolf`. A frog is not ageable: its save has no `Age` and no `AgeLocked`.
+Each key is optional, and the keys do not depend on each other. `mob-animals.md` (ANIM) states each
+animal value.
+
+| Key | Types | Value | Sets | Without the key, or with a wrong value |
+|-----|-------|-------|------|------------------------------------------|
+| `NoAI` | mob | a Boolean | the mob flag "no AI" (entry 15, bit 0, TRK-DATA-010) | false |
+| `Motion` | mob | a list of three numbers | the velocity, by the row of `Motion` of SAVE-PLAYER-002 (`persistence.md`) | the velocity 0 |
+| `Rotation` | mob | a list of two numbers: yaw, pitch | the rotation of the mob, by the rows of `Rotation` of SAVE-PLAYER-002 (`persistence.md`). The head yaw and the body yaw become the yaw | yaw 0, pitch 0 |
+| `PersistenceRequired` | mob | a Boolean | the save field of ANIM-SAVE-001. TRK-SUM-007 states its effects | false |
+| `Age` | ageable | an i32. Each value is allowed | the age (ANIM-AGE-001). Less than 0 makes a baby | 0, an adult |
+| `AgeLocked` | ageable | a Boolean | the age lock (ANIM-AGE-002) | false |
+| `InLove` | ageable | an i32. Each value is allowed. 0 or less is not in love | the love time (ANIM-LOVE-002). The love cause stays empty | 0 |
+| `variant` | `pig`, `cow`, `chicken` | a string: an identifier of the variant registry of the type | the variant (ANIM-VAR-001) | `minecraft:temperate` |
+| `sound_variant` | `pig`, `cow`, `chicken` | a string: an identifier of the sound variant registry of the type | the sound variant | `minecraft:classic` |
+| `Color` | `sheep` | an i8 from 0 to 15, the colour id | the wool colour | 0, `white` |
+| `Sheared` | `sheep` | a Boolean | the sheared state | false |
+| `EggLayTime` | `chicken` | an i32. Each value is allowed | the egg timer (ANIM-TICK-001) | the random timer that the chicken gets when the server creates it |
+| `equipment` | `pig` | a compound with the key `saddle`. Its value is a saved stack (STK-SAV-001) of `minecraft:saddle` | the saddle slot. The drop chance stays 0.085 | an empty slot |
+
+These facts apply to the values:
+
+- TRK-SUM-008 converts each number and each Boolean.
+- An identifier without a namespace has the namespace `minecraft`. A string that is not an identifier,
+  and an identifier that is not in its registry, are wrong values.
+- A `Color` out of the range from 0 to 15 is a wrong value.
+- `equipment` is a wrong value when it is not a compound. `saddle` is a wrong value when it is not a
+  valid saved stack, for example without `id` or with an unknown item. A stack without `count` has
+  the count 1, and so has a stack with a wrong `count` (STK-CNT-006). A count from 2 to 99 stays.
+- A key of `equipment` that is not `saddle` is a key that no rule allows. So is a valid stack of an
+  item that is not `minecraft:saddle`. The command fails (TRK-SUM-003, TRK-DEV-002).
+- A wrong value never makes the command fail. The mob gets the value of the last column.
+
+The compound skips the first spawn setup, also when it is empty. Thus the last column gives the value
+of each key that is absent. The setup never runs for the other values: a `summon pig ~ ~ ~ {Age:0}`
+always makes a `minecraft:temperate` pig that is an adult and right handed, with no bonus on
+`follow_range` (ANIM-SPAWN-001).
+
+The position of the mob is `<pos>` of the command. The reference applies `Motion` to each entity
+type, also to a mob with `NoAI:1b`. For example, `Motion:[20d,0.3d,0d]` gives the velocity
+`(0, 0.3, 0)`, and `Motion:[10d,-10d,0d]` gives `(10, −10, 0)`. `Motion:[1d,1d]` and `Motion:"x"`
+give the velocity 0, and the command succeeds. The first `add_entity` and its bundle already have
+the values of the keys (TRK-LIFE-002).
+
+The array `summon_key` of `docs/spec/fixtures/entity-rotation.json` gives a result for each key, for
+the wrong tags and for the values out of range (TRK-E9). ANIM-E1 to ANIM-E8 of `mob-animals.md` use
+these keys on a vanilla server.
+
+**TRK-SUM-008** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A key whose value
+is a number accepts each numeric tag: byte, short, int, long, float and double. The type of the key
+converts the tag:
+
+| Type of the key | From an integer tag | From a float or a double tag |
+|-----------------|---------------------|------------------------------|
+| i64 | the value | the floor, limited to the range of i64. A NaN gives 0 |
+| i32 | the low 32 bits, as a signed value | the floor, limited to the range of i32. A NaN gives 0 |
+| i16 | the low 16 bits, as a signed value | the floor, limited to the range of i16. A NaN gives 0 |
+| i8 | the low 8 bits, as a signed value | the floor, limited to the range of i8. A NaN gives 0 |
+| Boolean | true when the i8 is not 0 | true when the i8 is not 0 |
+| f32 | the nearest f32 | the nearest f32 |
+
+A tag that is not a number, for example a string or a list, is a wrong value. For example, `Age:2.9d`
+gives 2, `Age:3000000000L` gives −1294967296, `Color:270` gives 14, `NoAI:2` gives true, `NoAI:256`
+gives false and `Age:"5"` gives the default 0. The floor rounds a negative fraction down: `Age:-2.5d`
+gives −3, `AgeLocked:-0.5d` gives true and `AgeLocked:0.5d` gives false. `Age:1e300d` gives
+2147483647. The result for a NaN comes from the reference alone. No text of a command gives a NaN.
+
+**TRK-SUM-010** (`source_suggested_black_box_confirmed`, semantic, confidence: high). Two keys select
+the loot of the death of a mob. The keys do not depend on each other.
+
+| Key | Value | Sets | Without the key, or with a wrong value |
+|-----|-------|------|------------------------------------------|
+| `DeathLootTable` | a string: an identifier | the loot table that replaces the table of the type at the death | the table of the type |
+| `DeathLootTableSeed` | an i64 (TRK-SUM-008). 0 is no seed | the seed of the evaluation of that table, or of the table of the type (LOOT-RND-004 of `loot.md`) | 0 |
+
+- An identifier without a namespace has the namespace `minecraft`. A string that is not an identifier,
+  and a tag that is not a string, are wrong values of `DeathLootTable`.
+- An identifier that names no loot table is not a wrong value. The command succeeds, and the mob drops
+  nothing from a loot table.
+- The seed is the floor of a fraction, not the part before the point. `7.9d` gives 7, `-7.9d` gives
+  −8 and `-0.5d` gives −1. `0.5d` gives 0, thus no seed. `1e300d` gives the largest i64.
+- A tag that is not a number is a wrong value of `DeathLootTableSeed`. The seed is then 0.
+- A wrong value never makes the command fail.
+
+For example, `summon pig` with `DeathLootTable:"minecraft:entities/cow"` and `DeathLootTableSeed:7L`
+drops 1 leather and 3 raw beef at each death by `damage`. The seed `7.9d` gives the same stacks.
+
+The array `summon_loot` of `docs/spec/fixtures/entity-rotation.json` holds the results (TRK-E10).
 
 **TRK-SUM-007** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A mob of
 `summon` has the idle time 0 (`mob-goals.md`, GOAL-STR-004). No key of TRK-SUM-005 sets the idle
@@ -380,6 +561,10 @@ of the key `PersistenceRequired:1b` on a farm animal:
   these steps without the key either (`mob-animals.md`, ANIM-SAVE-001).
 - The goals, the idle time, the entity data, the spawn bundle and the tracking do not change. The
   AI work in each tick does not change.
+
+For a mob that is not an animal, for example a zombified piglin, the skipped removal steps are a
+visible effect. A warden with the key also does not dig into the ground to leave. These two effects
+have the provenance `source_suggested` and the confidence medium.
 
 Thus a pig with `PersistenceRequired:1b` stops its strolls after AI step 99 when no non-spectator
 player is near, as a pig without the key does. A benchmark summons each pig with the compound `{}`.
@@ -395,6 +580,10 @@ broadcast flag set. The display name of a mob without a custom name is:
 - with the hover event `show_entity`: the type, the UUID and the same translatable text as the
   name;
 - with the insertion: the UUID in its text form with hyphens.
+
+FBK-DAT-005 of `falling-block.md` states the display name of a falling block, and IEN-DAT-006 of
+`item-entity.md` states that of an item entity. The hover event and the insertion stay as in the
+list.
 
 Experiment: as an operator, run `summon minecraft:zombified_piglin ~ ~ ~ {}` and capture the
 `system_chat` packet. Compare its text with the list above.
@@ -418,7 +607,8 @@ sequence of many summons, for example 50,000 runs of `summon pig x y z` from the
   the summons.
 - Each run sends its own success message (TRK-SUM-004) and has the result 1. From the console,
   the message goes to the server log and to the operators (`commands-packet.md`, CMDP-EXEC-004).
-- The runs of one tick apply in the order of their command sequence (TRK-LIFE-002).
+- The entities of one tick get their network ids and their spawn bundles in the order of the runs
+  (TRK-LIFE-002).
 
 Experiment: on a superflat world, run `summon pig 10 -60 10` from the console. Run
 `data get entity @n[type=pig] Pos` and `data get entity @n[type=pig] Rotation`. The values are
@@ -459,14 +649,14 @@ when a player moves to another section or joins. A server can check the conditio
 time. These are valid choices:
 
 - The server pairs at the granularity of tiles (REPL §7.2). A subject whose tile has a nearest
-  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`,
-  except when the cap or the budget of REPL §7.4 stops it.
-- The server must end a pairing when the nearest point of the tile of the subject is more than
-  `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL §7.4.
+  point at `R` or less from the viewer can pair. The server must pair each subject inside `R`.
+- The server must end a pairing at the granularity of tiles when the nearest point of the tile of
+  the subject is more than `R + 8` blocks from the viewer. The 8 blocks are the hysteresis of REPL
+  §7.4.
 
 Thus a client can see a subject up to one tile diagonal and 8 blocks farther than `R`. A vanilla
 client draws such a subject as any other entity. G1 does not implement this rule; it uses the
-square of TRK-DEV-004.
+ranges of TRK-DEV-004.
 
 **TRK-RNG-004** (`source_suggested_black_box_confirmed`, client agreement, confidence: medium).
 The spawn bundle of a subject goes to a viewer only after the column of the subject reached that
@@ -654,6 +844,24 @@ is a VarInt: 0 for no block state, else the block state id.
 optional block state (15) that is not 0 and is out of the block state registry is not a decode error.
 The client reads it as air and stays connected.
 
+**TRK-DATA-010** (`source_suggested_black_box_confirmed`, wire, confidence: high). Observer: the
+vanilla client. Bit 0 of the entry 15 of a mob is the "no AI" flag. When the flag changes, the
+server sends the entry 15 in `set_entity_data` (TRK-DATA-005). These rules apply:
+
+- The value is the whole byte. Bit 1 (left handed) and bit 2 (aggressive) keep their values.
+- The server sends the entry also when the new byte is 0, the default value.
+- A write that leaves the byte at its value sends nothing.
+- A viewer that pairs later gets the entry in the spawn bundle when the byte is not 0 (TRK-SPN-001).
+
+The loss of the AI does not clear bit 2. A mob that was aggressive stays aggressive on the client
+until its AI returns and a goal clears the bit (`mob-goals.md`, GOAL-FRM-013). The client does not
+move a server-simulated mob in a different way because of bit 0.
+
+Experiment: TRK-E8. The entry 15 of a left-handed zombie in attack goes from 6 to 7, and back to 6.
+A client that joins while the zombie has no AI gets 7. The entry of a pig goes from 0 to 1, and back
+to 0. A write of the same value sends nothing. The last sentence about the movement on the client
+comes from the reference alone.
+
 ## 7. Updates
 
 **TRK-UPD-001** (`source_suggested_black_box_confirmed`, wire, confidence: high). Let `c` be the
@@ -767,9 +975,9 @@ The packet has the head yaw of the subject at the end of the tick, so the packed
 packet equals the current packed head yaw. A subject that is not living has the head yaw 0.0.
 
 **TRK-UPD-009** (`source_suggested`, semantic, confidence: medium). A living subject that is not a
-player has one tracker, which all viewers share at every tier. The updates of section 7 go to each
-viewer that holds the subject, in the tick of the update. The tiers of `replication.md` §7.4 and
-its keyframes do not apply to such a subject. Section 7.1 states the subjects that the client
+player has one tracker, which all viewers share. The updates of section 7 go to each
+viewer that holds the subject, in the tick of the update. The update interval of a player in
+`replication.md` §7.3 does not apply to such a subject. Section 7.1 states the subjects that the client
 simulates, with the deviation TRK-DEV-006. The reason is TRK-CLI-001: the
 client plays all steps of a path in the update interval, so a slower rate makes the mob move in
 jumps.
@@ -832,7 +1040,7 @@ the subject when the tracker starts. A subject that `summon` makes has the flag 
 update on a block is `entity_position_sync`.
 
 **TRK-UPD-016** (`source_suggested_black_box_confirmed`, deviation, confidence: high). A subject
-of TRK-TYPE-005 whose state did not change sends nothing, at each tier (TRK-DEV-006). At an update,
+of TRK-TYPE-005 whose state did not change sends nothing (TRK-DEV-006). At an update,
 the tracker sends no move packet when all these are true:
 
 - `P` equals `B` on each axis in f64;
@@ -998,21 +1206,63 @@ an entity that its own player controls.
 
 ### TRK-DEV-001: No first spawn setup
 
-- **Rule:** TRK-SUM-002, step 5.
+- **Rule:** TRK-SUM-002, step 6.
 - **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type: for a
   zombified piglin a golden sword or a golden spear, the chance of a baby and of the left hand,
-  and random attribute bonuses.
+  and random attribute bonuses. For a cat, a wolf and a frog, the setup selects the variant for the
+  biome. For a cat and a wolf, it also selects a random sound variant.
 - **Visible to the client:** yes. Until `natural-spawning.md` lands, a summoned zombified piglin
-  holds nothing, is never a baby and is never left handed.
+  holds nothing, is never a baby and is never left handed. A cat, a wolf and a frog have the variant
+  of a summon with `{}`: `black`, `pale` and `temperate`. The sound variant is `classic`.
 
 ### TRK-DEV-002: Keys of the `nbt` argument
 
 - **Rule:** TRK-SUM-003.
 - **Reference:** the reference loads each key of the compound into the new entity, and ignores an
   unknown key.
-- **This server:** the keys of TRK-SUM-005 load into a farm animal. Each other key fails.
+- **This server:** the keys of TRK-SUM-003 load into an entity, except the keys of TRK-DEV-010. Each
+  other key fails. In the compound `equipment`, only the key `saddle` with the item
+  `minecraft:saddle` loads.
+- **Reason:** a command must not make an entity that differs from its text without a message.
 - **Visible to the client:** yes. A command with a key fails with `commands.summon.failed`, and no
   entity appears. The server never gives a different meaning to a key.
+- **Bug reference:** none.
+- **Test:** a differential test does not summon with a key that this server rejects.
+
+### TRK-DEV-010: Keys of a value that the server does not have
+
+- **Rule:** TRK-SUM-005, the keys `Age`, `InLove`, `EggLayTime` and `equipment`.
+- **Reference:** each key sets its value.
+- **This server:** the command fails with `commands.summon.failed`, also when the value is the default
+  or a wrong value. No entity appears. A key becomes valid together with the component that it sets:
+
+  | Key | Component |
+  |-----|-----------|
+  | `Age` | the age (ANIM-AGE-001) |
+  | `InLove` | the love time (ANIM-LOVE-002) |
+  | `EggLayTime` | the egg timer (ANIM-TICK-001) |
+  | `equipment` | the saddle slot |
+
+- **Reason:** the server has none of these components. A command must not make an entity that differs
+  from its text without a message.
+- **Visible to the client:** yes. The operator reads the failure.
+- **Bug reference:** none.
+- **Test:** a differential test does not use a key of the table before its component exists.
+
+### TRK-DEV-011: `PersistenceRequired` has no effect
+
+- **Rule:** TRK-SUM-005, the key `PersistenceRequired`, and TRK-SUM-007.
+- **Reference:** the save holds the value, and a mob with the value true skips the removal steps 3 and
+  4 of AIT-VAN-020. A warden with the value true does not dig into the ground.
+- **This server:** the command accepts the key with each value and does not keep the value.
+- **Reason:** the server does not save a mob, does not do the removal steps, and has no dig of a
+  warden. Thus each mob behaves as a mob with the value true. The key becomes effective together with
+  the first of these three behaviours.
+- **Visible to the client:** no, except for a read of the saved data: `data get` and the selector
+  option `nbt` do not find the key.
+- **Bug reference:** none.
+- **Test:** a differential test does not read the key, and does not wait for the removal of a mob
+  without it.
 
 ### TRK-DEV-003: No peaceful check
 
@@ -1022,27 +1272,44 @@ an entity that its own player controls.
 - **Visible to the client:** yes, only in the difficulty `peaceful`. The server has no difficulty
   state, so `summon` of a zombified piglin always makes it. The step comes back with the difficulty.
 
-### TRK-DEV-004: Pairing by a square of tiles
+### TRK-DEV-004: Pairing by distance
 
 - **Rule:** TRK-RNG-002 to TRK-RNG-004.
+- **Provenance:** `design`, an owner decision of 2026-12-25.
 - **Reference:** a viewer sees a subject at a horizontal distance of `R` or less, with `R` of
   TRK-RNG-001, and only after its client has the column of the subject.
-- **G1:** `VIEW_RADIUS` is 4 tiles on X and Z (`physics-architecture.md` §15, question 57). A viewer
-  holds each subject of each tile at a tile distance of 4 or less from its own tile, subject to the
-  cap and the budget of REPL §7.4. The server does not use the view distance of the viewer, the
-  range of the type or the column of the subject.
-- **Visible to the client:** yes. A tile is 32 blocks, so each subject inside 128 blocks pairs,
-  which is `R` of a zombified piglin at a view distance of 8 or more. A subject up to 160 blocks
-  away on each axis (226 blocks on the diagonal) can also pair. A client with a view distance of
-  less than 8 sees mobs in columns that it does not have (U2).
+- **G1, players:** a viewer sees a player at a horizontal distance of 128 blocks or less, and keeps
+  it up to 136 blocks. Each player has the update interval of 2 ticks. The server has no limit of shown
+  players.
+- **G1, other subjects:** a viewer holds a subject inside the range of its type (REPL §7.4,
+  "Subjects with a tracking range").
+- **G1, all subjects:** the server does not use the view distance of the viewer or the column of the
+  subject.
+- **Visible to the client:** yes. When the product of the viewers and the players that are not hidden
+  is more than 128 × 128, a new player can appear up to 10 ticks late. A client with a view distance
+  of less than 8 sees subjects in columns that it does not have (U2).
 
 ### TRK-DEV-005: Only the types of the type table
 
-- **Rule:** TRK-SUM-002, the paragraph after step 7.
+- **Rule:** TRK-SUM-002 and TRK-SUM-009.
 - **Reference:** `summon` makes each summonable type.
-- **Visible to the client:** yes. `summon` of a type outside TRK-TYPE-002 and TRK-TYPE-005 fails with
-  `commands.summon.failed`, and no entity appears. Each later type table removes the failure for
-  its types.
+- **This server:** `summon` makes exactly these types:
+
+  | Class | Types | Property |
+  |-------|-------|----------|
+  | mob | `pig`, `cow`, `sheep`, `chicken`, `cat`, `wolf`, `frog`, `zombified_piglin`, `warden` | the server has the type data (TRK-TYPE-001) of the type, and the type is a mob (TRK-SUM-009) |
+  | not a mob | `item`, `falling_block` | none; a rule states the state after a summon (IEN-SPN of `item-entity.md`, FBK-DAT-004 of `falling-block.md`) |
+
+  The property gives the first row, so an implementation derives it and keeps no list. A new mob
+  type joins with its type data. No data gives the second row: a type joins it with the rule that
+  states its keys and its start values.
+- **Reason:** a type without type data has no correct tracking, box or attributes. For the other types
+  of TRK-TYPE-005 (`tnt`, `experience_orb` and the projectiles), no rule states the state after a
+  summon.
+- **Visible to the client:** yes. `summon` of another summonable type fails with
+  `commands.summon.failed`, and no entity appears.
+- **Bug reference:** none.
+- **Test:** a differential test summons only the types of the table.
 
 ### TRK-DEV-006: A subject at rest sends nothing
 
@@ -1069,12 +1336,48 @@ an entity that its own player controls.
 - **Reference:** each update sends `update_attributes` before `rotate_head`, as TRK-UPD-002 orders.
 - **This server:** for a player subject, `update_attributes` comes after the `rotate_head` of the
   same tick. A mob subject follows TRK-UPD-002 as written.
-- **Reason:** the move and the head turn of a player subject go out together in the update of its
-  distance tier. That update does not occur in each tick. A change of an attribute instance goes
-  to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
-  to the next update of the tier.
+- **Reason:** the move and the head turn of a player subject go out together in its update.
+  That update does not occur in each tick. A change of an attribute instance goes to each viewer in the tick of the change. The order of TRK-UPD-002 delays the attribute entries
+  to the next update of the player.
 - **Visible to the client:** no. The two packets change independent state of the client, so the
   result on the client is the same.
+
+### TRK-DEV-008: Network ids of one dimension
+
+- **Rule:** TRK-ID-001, TRK-ID-002 and TRK-ID-004.
+- **Reference:** all entities of the server, players included, take the next number of one 32-bit
+  sequence. Thus two entities in two dimensions have different network ids until the sequence starts
+  again. After that, only the entities of one dimension are sure to have different network ids. An
+  entity that changes dimension gets a number that differs from its old one. A packet can name an
+  owner or a causing entity that is in another dimension.
+- **Reason:** a client has the entities of one dimension at a time. A network id that is unique in
+  one dimension is sufficient for it. The network id of a player stays unique in all dimensions, also
+  after the reference would start its sequence again.
+- **Visible to the client:** no, while the server obeys TRK-ID-004. The vanilla client finds
+  no entity for the network id of another dimension, so "no entity" gives the same result. A person who
+  compares the packets of two clients in two dimensions can see one network id for two entities.
+- **Bug reference:** `none`.
+- **Test:** a differential test compares network ids only inside one dimension. It pairs the entities
+  of two dimensions by their UUID.
+
+### TRK-DEV-009: Even network ids
+
+- **Rule:** TRK-ID-001.
+- **Reference:** the network ids of entities that are not players are even or odd, as the sequence
+  gives them.
+- **Reason:** the odd network ids are free for the players, so a player never meets its own network
+  id in another dimension.
+- **Visible to the client:** yes, in two cases:
+  - The passengers fill all seats of a boat, and one of them is an animal. The client turns the
+    animal by 90 degrees from the yaw of the boat for an even network id, and by 270 degrees for an
+    odd one. Thus each animal looks to the right side of the boat. In the reference, some animals look
+    to the left side.
+  - The merge group of an experience orb is its network id modulo 40 (`experience.md`, XP-SPN-002).
+    Only 20 of the 40 groups occur. Thus two orbs of one value have equal groups two times as often
+    (XP-MRG-001). The experience points do not change.
+- **Bug reference:** `none`.
+- **Test:** a differential test ignores the side of an animal in a full boat. XP-MRG-001 already
+  excludes the selection of the orbs that merge.
 
 ### Known vanilla quirks
 
@@ -1095,6 +1398,11 @@ an entity that its own player controls.
 - **U4**: the player codec writes the on-ground flag `true` in each move of a player subject. The
   accepted state of a player has the flag, but no rule
   states yet whether a change of the flag of a player forces `entity_position_sync`.
+- **U5**: the client gives the eight parts of an ender dragon the eight network ids after that of the
+  dragon. An `attack` on a part names such an id. No rule states yet how these ids stay different
+  from the odd ids of the players and the even ids of the other entities (TRK-ID-001). The type
+  tables have no ender dragon (TRK-DEV-005).
+- **U6**: the results of TRK-E11 have no recording in the repository.
 
 ## 13. Experiments
 
@@ -1108,3 +1416,7 @@ entity packets. The rules cite them as provenance.
 - TRK-E5: delay the column and summon in it. It gives the pairing delay of a waiting column.
 - TRK-E6: summon a piglin that falls in a farm chamber. It gives the fall path of a piglin.
 - TRK-E7: log items, falling blocks, TNT, orbs and projectiles. It gives the tracker of the types that the client simulates.
+- TRK-E8: join a client near a zombie that attacks a villager, and near a pig. Run `data merge` on each with `NoAI:1b`, then with `NoAI:0b`. It gives the "no AI" flag of the entry 15. Recording: the case `entity_data` of `tools/vanilla-server/experiments/mob-without-ai/recording.json`.
+- TRK-E9: summon a farm animal with one key of TRK-SUM-005 and read the key with `data get entity`. Do it for a correct value, each other numeric tag, a wrong tag and a value out of range. Recording: the array `summon_key` of `docs/spec/fixtures/entity-rotation.json`.
+- TRK-E10: summon a pig with each form of `DeathLootTable` and `DeathLootTableSeed`, read the key, and kill the pig with `damage`. Read the dropped stacks. Summon with fractions and with numbers out of range. Summon a cat, a wolf, a frog, a zombified piglin and a warden, and read their keys. Summon a player and a fishing bobber. Recording: the arrays `summon_loot`, `summon_number` and `summon_type` of `docs/spec/fixtures/entity-rotation.json`.
+- TRK-E11: freeze the ticks. Summon a pig, a zombified piglin, a warden, a TNT, an experience orb, an arrow and an armor stand without `Motion`, then with each value of `Motion` that TRK-SUM-005 names. Read `Motion` with `data get entity` before and after one `tick step 1`. Summon two entities with one `UUID`: the second command gives `commands.summon.failed.uuid`.

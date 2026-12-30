@@ -2,7 +2,7 @@ use fixedbitset::FixedBitSet;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_id::Id;
@@ -40,7 +40,7 @@ enum DimensionTest {
 }
 
 impl BakedLocationPredicate {
-    pub fn bake<L: NameLookup>(
+    pub fn bake<L: NameIds>(
         predicate: &LocationPredicate,
         names: &L,
         registries: &Registries,
@@ -79,7 +79,7 @@ impl BakedLocationPredicate {
         let block = predicate
             .block
             .as_ref()
-            .map(|block| BakedBlockPredicate::read(block.as_ref(), names, registries, definitions))
+            .map(|block| BakedBlockPredicate::read(block, names, registries, definitions))
             .transpose()?;
         let fluid = predicate
             .fluid

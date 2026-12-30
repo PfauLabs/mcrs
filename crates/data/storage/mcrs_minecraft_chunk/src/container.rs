@@ -339,13 +339,6 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "the lower and upper bound of the box on each axis, then the value to fill it with"
-        )
-    )]
     pub fn fill_box(
         &mut self,
         x0: usize,
@@ -422,6 +415,17 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
                     .for_each(|value| {
                         f(*value);
                     });
+            }
+        }
+    }
+
+    pub fn for_each_counted(&self, mut f: impl FnMut(V, u16)) {
+        match self {
+            Self::Homogeneous(value) => f(*value, Self::VOLUME as u16),
+            Self::Heterogeneous(data) => {
+                for entry in data.entries() {
+                    f(entry.value, entry.count.get());
+                }
             }
         }
     }

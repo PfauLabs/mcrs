@@ -1,6 +1,8 @@
+use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::Res;
+use bevy_ecs::system::{Res, ResMut};
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_engine_health::LifeReset;
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::DamageRequest;
@@ -136,6 +138,10 @@ impl PendingHits {
         self.requests.clear();
         self.members.clear();
     }
+}
+
+pub(crate) fn drop_hits_of_old_life(reset: On<LifeReset>, mut pending: ResMut<PendingHits>) {
+    pending.retain(|request| request.target.entity != reset.player);
 }
 
 pub(crate) fn has_pending_hits(pending: Res<PendingHits>) -> bool {
