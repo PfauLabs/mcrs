@@ -1,4 +1,4 @@
-# RFD 86: Dimensions and generators of a plugin
+# RFD 89: Dimensions and generators of a plugin
 
 - Authors: andreypfau
 - State: committed
@@ -142,19 +142,24 @@ of the host and in a system of a dimension. An order from a dimension crosses in
 |---|---|---|
 | `create(key, template)` | a new dimension is open | a key that is open or saved |
 | `open(key)` | the saved dimension is open | a key with no recipe; an evicted dimension |
-| `open_or_create(key, template)` | the dimension is open | another storage than the saved one; an evicted dimension |
-| `save(key)` | the changes are on the disk | a dimension with no write right |
-| `evict(key)` | no player is inside, and no player can enter | the dimension of the world spawn |
-| `close(key)` | the dimension is saved and closed | players inside; the dimension of the world spawn |
-| `delete(key)` | the dimension is closed and its files are gone | the same, and a key with no `dimension.dat` |
+| `open_or_create(key, template)` | the dimension is open | another storage than that of the open or saved dimension; an evicted dimension |
+| `save(key)` | the changes are on the disk | a dimension that is not open or has no write right |
+| `evict(key)` | no player is inside, and no player can enter | a dimension that is not open; the dimension of the world spawn; a server with no world spawn (`NoWorldSpawn`) |
+| `close(key)` | the dimension is saved and closed | a dimension that is not open; players inside; the dimension of the world spawn |
+| `delete(key)` | the dimension is closed and its files are gone | players inside; the dimension of the world spawn; a key with no `dimension.dat`; a data folder that holds a different dimension; a read-only world |
 
 `open` and `open_or_create` succeed when the dimension is already open. Thus two visitors of one
-island need no special code.
+island need no special code. For an open dimension, `open_or_create` compares the storage only. It does
+not compare the recipes.
 
-The host has one queue. Dimensions tick in parallel, so the host sorts the orders of one tick by the key
-of the calling dimension, and then by the order of the calls. Orders of the host come first. Thus the
-result does not depend on the threads. When the calling dimension closes before the answer, the answer
-is dropped.
+The host has one ordered list of calls for all dimensions. A call of the host joins the list at the end
+of the frame. A call of a dimension joins it when the host takes the output of that dimension.
+Dimensions tick in parallel, so the host sorts the calls that arrive together by the key of the calling
+dimension, and then by the order of the calls. Thus the result does not depend on the threads. When the
+calling dimension closes before the answer, the answer is dropped.
+
+A call starts only when no earlier call for its key is left. Calls for different keys run at the same
+time. When two calls ask for one folder, the earlier call gets it.
 
 `evict` closes the door first: a player who travels or joins to the dimension goes to the world spawn. Then
 the dimension moves its own players with `ChangeDimensionRequest`. The door stays closed until the
@@ -162,6 +167,13 @@ dimension closes. `open` and `open_or_create` answer the error `Evicted` until t
 enter between `evict` and `close`. `close` with no `evict` counts a player who arrives as a player inside.
 
 `set_autosave(key, ..)` and `set_open_at_start(key, ..)` change the two live settings later.
+`set_autosave` needs an open dimension. `set_open_at_start` also accepts a closed dimension that has a
+`dimension.dat`. It refuses a dimension of a pack, of the server list or of `world_gen_settings.dat`
+(`NoFileToOpenAtStart`), and a world with no write right.
+
+The field `dimensions` of `DimensionWorldsPlugin` gives the list of the server plugin as
+`DimensionTemplate` values. Each dimension of this list opens at the start, with the autosave setting of
+its template. The list refuses a storage other than `World`, and a template that states a seed.
 
 `template(preset, dimension)` gives the template of a dimension of a world preset. A plugin changes a
 field of it, for example the seed, and passes it to `create`.
@@ -319,14 +331,27 @@ app.add_generator::<PlotGrid>();
   `ChunkGenerator`. Settings that do not serialize give an error in the answer. A template needs only the
   type name and the serialized settings. Thus the engine does not link a world generation crate.
 - `plan` runs once for each open, on the compute pool. It receives the seed, the height of the dimension,
-  the blocks and the registries. It turns names into ids and returns a typed error.
+  the blocks, the heightmap predicates and the registries. It turns names into ids and returns a typed
+  error.
 - `column` runs on the pool for each column. The engine lends the `ColumnDraft` and uses it again. A
-  write outside the height makes the column fail, and the log names its position.
+  write outside the column makes the column fail, and the log names its position. A generator whose
+  columns are all equal makes one column in `plan` and copies it. A column that has a copy and a write
+  fails.
 
 `column` sees only its own column. A generator that needs neighbours or its own scheduler uses the lower
 door, `add_generator_type`. It takes a row of `fn` pointers for one type id: read the settings, build
 the plan, attach the state. The noise generator uses this door, and `add_generator` fills the same row. Both
 doors end in one table, so the engine has one path for vanilla and for plugins.
+
+`add_generator_type` also adds the plugin that routes the column requests and delivers the columns.
+Thus no host adds a plugin for generation. No dimension has its own asset server. A generator reads
+files through the asset server of the host, and the noise plugin keeps a clone of it in its tables.
+`PlanInputs` gives no asset server.
+
+The columns of a generator of `add_generator` are generated in the order of the requests. Each dimension
+runs at most two tasks for each thread of the pool. A task stops after it has used 4 ms, but it always
+makes at least one column. No column has a priority by distance to a player. The maintainer accepted
+this.
 
 The table needs no erased type. `add_generator::<G>` compiles the functions and the systems for `G`. Its
 build function makes the plan of `G` in the background. When the dimension lands, the plan moves to the host
@@ -335,7 +360,9 @@ of a plugin is an open set, so the engine keeps the type id and the text of it.
 
 `ChunkGenerator` keeps the typed variants `Noise`, `Flat` and `Debug`. It gets one open variant, with
 a type id and a `DataValue` (RFD 78). The engine selects a row by the id and never matches a
-variant. The `plan` of the row is the typed reader that the codec rule demands. Two rows with one id
+variant. The `read` of the row is the typed reader that the codec rule demands. The `Flat` variant
+holds typed `FlatSettings`, so a preset or a save with an unknown block fails when it loads. An unknown
+biome becomes plains, with an error in the log. Two rows with one id
 stop the start in `Plugin::finish`. An unknown type in the namespace `minecraft` stays a load error.
 
 A known consequence: the vanilla game cannot open a save whose `world_gen_settings.dat` names the type
@@ -353,7 +380,8 @@ The start list and each call go through the same steps:
 2. **Collect.** The host takes what the build needs.
 3. **Build.** The pool makes the plan and the dimension.
 4. **Write.** A successful build of a created dimension writes its recipe. Bad settings thus leave no file.
-5. **Land.** The dimension joins the server, and the row attaches the generator.
+5. **Land.** The dimension joins the server, and the row attaches the generator. The world spawn
+   dimension is decided over the start list only.
 6. **Answer.** The answer goes to the world of the call.
 
 For a new world, the server writes `world_gen_settings.dat` and then `level.dat`, after each dimension of
@@ -368,9 +396,9 @@ dimension of air. Air is a flat generator with no layer, and somebody wrote it. 
 `BlockSupport` move to `Plugin::finish`, and so do the heightmap predicates that `TerrainTables` needs.
 
 `StructuresPlugin` still makes the structure tables, and a server without it has no structures. It makes
-them one time, for all structures of the registries. An error in one structure fails only a dimension
-that can place it. A plan compiles only the elements that its biomes can place. Today a plan compiles
-each element of the table, and the table holds the structures of the start list only. `WorldTables` is
+them one time in `Plugin::finish`, for all structures of the registries, when the noise plugin is added. An error in one structure fails only a dimension
+that can place it. A plan compiles only the elements that its biomes can place. Before this RFD, a plan compiled
+each element of the table, and the table held the structures of the start list only. `WorldTables` is
 cheap, so each build makes its own.
 
 ### Failures
@@ -401,6 +429,7 @@ A pack file that does not decode for another reason, such as a missing field, st
 | `ColumnGenerator`, `PlanInputs`, `ColumnDraft` | `mcrs_minecraft_worldgen_column`, new | 4, rules |
 | `Dimensions`, `DimensionTemplate`, `DimensionStorage`, `DimensionAnswer` | `mcrs_minecraft_engine_dimensions` | 5 |
 | `add_generator`, `add_generator_type` | `mcrs_minecraft_engine_generation` | 5 |
+| `GeneratorType`, `GeneratorTypes` | `mcrs_minecraft_engine_dimensions` | 5 |
 
 The flat generator implements `ColumnGenerator`, so the trait has a production user from its first
 commit. The alias `Dimensions` of `mcrs_minecraft_world_preset` becomes `DimensionEntries`. The skeleton
@@ -416,7 +445,7 @@ commit can change this table.
 | Pocket dimension | yes | `create`, with `Memory` when nothing stays |
 | Vanilla beside a plugin | yes | one row for each type |
 | Data pack only | yes | a dimension file, also with the type of a plugin |
-| Terrain from a height map or a schematic | yes | the settings name the file, and the plan holds its data |
+| Terrain from a height map or a schematic | yes | the settings name the file, and the plan reads it and holds its data |
 | An island for each player | yes | `open_or_create`, and `close` when it is empty |
 | Arenas from one map | yes | `ReadOnly`; then `evict`, `close`, `create` |
 | Resource dimension with a new seed | yes | `evict`, `close`, `delete`, `create` |
@@ -475,6 +504,7 @@ commit can change this table.
   a recipe: `dimension.dat` and the list of the server plugin.
 - **`persistence.md`:** the two new files, the locks of a named folder, and the moment of the first write in
   SAVE-NEW-003.
+- **RFD 84:** this RFD removes `DimensionAssetsPlugin`.
 
 ## Objections
 
@@ -506,8 +536,8 @@ A second pass read the changed text. It found these points, and the text now ans
 
 ## Open questions
 
-1. **Can the structure tables be made in `Plugin::finish`?** They read templates through the asset server.
-   The skeleton answers it. Their size for all structures of the registries is not measured either.
+None. `Plugin::finish` of `StructuresPlugin` makes the structure tables. Their size for all structures of
+the registries is not measured.
 
 ## What would reopen this
 
@@ -516,3 +546,5 @@ A second pass read the changed text. It found these points, and the text now ans
 - Several plugins need the columns next to their own. Then `column` is too small.
 - A plugin needs its own blocks after a vanilla column, and features in a pack cannot give them.
 - Operators do not see that a dimension stayed closed. Then the log line is not enough.
+- A measurement shows a slow generator whose columns near a player arrive too late. Then the order of the
+  columns needs a priority by distance.
