@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 
-static ENGLISH: LazyLock<Language> =
+pub(crate) static ENGLISH: LazyLock<Language> =
     LazyLock::new(|| english(&ClientJar::Installed, &Progress::default()).unwrap());
 
 const QUIET: Duration = Duration::from_millis(250);
