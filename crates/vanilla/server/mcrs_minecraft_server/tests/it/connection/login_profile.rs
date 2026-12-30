@@ -785,7 +785,6 @@ fn a_refusal_at_the_entry_reaches_a_client_without_the_tag_as_the_members() {
     let (tagged, members) = support::sand_as_tag_and_as_members();
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     app.insert_resource(SetForm::Members);
     app.insert_resource(CurrentRegistries::new(test_registries().clone()));
     app.insert_resource(test_item_table());

@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_dimension::{
     DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
 use mcrs_minecraft_engine_dimensions::{ListedRecipe, RecipeSource, StartList};
+use mcrs_minecraft_engine_server::DimensionAssetsPlugin;
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_save::StartDimensions;
@@ -24,7 +25,7 @@ fn host_spawning(dimensions: &DimensionEntries) -> App {
     app.init_resource::<PlayerSessionCounter>();
     app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_message::<InboundPlayerSpawn>();
-    app.add_plugins(NoiseWorldgenPlugin::default());
+    app.add_plugins((DimensionAssetsPlugin, NoiseWorldgenPlugin::default()));
     let listed = support::baked(dimensions, test_registries())
         .into_iter()
         .map(|(key, entry)| {

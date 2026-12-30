@@ -89,14 +89,13 @@ pub fn add_assets(app: &mut App) {
             .expect("the vanilla data pack is installed")
             .clone(),
     };
-    mcrs_minecraft_assets::packs::register_pack_sources(
-        app,
-        &roots,
-        mcrs_minecraft_assets::packs::PackLayering {
-            local_packs: vec!["mcrs".to_owned(), "beta".to_owned()],
-            builtin: mcrs_minecraft_worldgen_builtin::asset,
-        },
-    );
+    let layering = mcrs_minecraft_assets::packs::PackLayering {
+        local_packs: vec!["mcrs".to_owned(), "beta".to_owned()],
+        builtin: mcrs_minecraft_worldgen_builtin::asset,
+    };
+    mcrs_minecraft_assets::packs::register_pack_sources(app, &roots, layering.clone());
+    app.insert_resource(roots.clone());
+    app.insert_resource(layering);
     app.add_plugins(AssetPlugin {
         watch_for_changes_override: Some(false),
         file_path: roots.assets,

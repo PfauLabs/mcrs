@@ -973,7 +973,7 @@ fn a_join_and_a_respawn_leave_the_columns_of_a_player_live_only_with_the_live_co
         assert_eq!(
             (at, holds(&mut server)),
             (
-                arrival.position,
+                DVec3::new(0.5, -63.0, 0.5),
                 Holds {
                     tickets: usize::from(live),
                     spawn_loaded: live

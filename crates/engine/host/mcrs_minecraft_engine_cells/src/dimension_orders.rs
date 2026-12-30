@@ -109,12 +109,10 @@ pub(crate) struct DimensionHost<'w, 's> {
     settings: Query<'w, 's, (&'static DimensionStorage, &'static Autosave)>,
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn orders_wait(called: Res<CalledOrders>, orders: Res<DimensionOrders>) -> bool {
     !called.arrived.is_empty() || !called.held.is_empty() || !orders.0.is_empty()
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn orders_run(running: Res<RunningOrders>) -> bool {
     running
         .orders
@@ -122,7 +120,6 @@ pub(crate) fn orders_run(running: Res<RunningOrders>) -> bool {
         .any(|running| !matches!(running.step, OrderStep::Opening(_)))
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn openings_ended(openings: Res<Openings>) -> bool {
     openings.any_ended()
 }
@@ -562,7 +559,6 @@ pub(crate) fn open_listed_dimensions(
     );
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn deleted_folder_waits(
     deleted: Res<DeletedFolder>,
     first_start: Option<Res<FirstStart>>,
