@@ -4,7 +4,7 @@ use mcrs_minecraft_datapack::{
     AvailablePack, Features, PackContent, PackDiagnostic, PackIndex, PackSelection, PackType,
     StackMode, VANILLA_PACK, pack_stack,
 };
-use mcrs_minecraft_lang::EN_US;
+use mcrs_minecraft_lang::{DEPRECATED_LANGUAGE, EN_US};
 
 use crate::pack_error::PackError;
 use crate::png_error::PngError;
@@ -12,7 +12,6 @@ use crate::rgba_image::RgbaImage;
 
 const PACK_METADATA: &str = "pack.mcmeta";
 const TEXTURE_METADATA: &str = ".mcmeta";
-pub const DEPRECATED_LANGUAGE: &str = "minecraft/lang/deprecated.json";
 const UNFILTERED: [&str; 2] = [EN_US, DEPRECATED_LANGUAGE];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
