@@ -110,9 +110,13 @@ plugin only for `--control`.
 - `command` writes to the console of the server through a FIFO in the run directory, on
   Windows through a message pipe that the server process holds. The console gets the whole line or
   nothing: a full pipe is an error, not a wait. On Unix a line longer than `PIPE_BUF` (512 bytes on
-  macOS, 4096 on Linux) is an error too. `command` returns the console answers that appear within
-  `window_ms` (2000) after each command. An empty reply means that no answer appeared in that time.
-  The server can still answer later, and the answer is then in the log or in the next reply.
+  macOS, 4096 on Linux) is an error too.
+- Before the first line, `command` waits for `server_ready`, at most 120 s. The wait ends with an
+  error when the time ends or the server exits.
+- `command` returns, as `reply`, the console answers that appear within `window_ms` (2000) after
+  each command. When no answer appears in that time, the result has `no_reply` in place of `reply`.
+  The console does not mark the end of a command. Thus `no_reply` does not show that the command
+  has no output. The server can answer later, and the answer is then in the log or in the next reply.
 - `stop` sends `SIGTERM`, on Windows `CTRL_BREAK`, and ends the process after 60 s.
   A process that does not take the signal ends at once, and the reply gives the cause.
   `id=all` stops the handles at the same time. A handle that still runs makes the call an error.
