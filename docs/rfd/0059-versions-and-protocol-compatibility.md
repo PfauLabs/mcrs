@@ -441,7 +441,9 @@ copy decode and keep its own registry names.
   core makes one `ReaderFacts`. Each fact is an optional field of that value, and only a changed
   fact is present. Thus a teleport does not send the registry keys again. The registry keys are a
   `Baked` value, so all sessions of one version read one copy.
-- **Trait change.** `FrameTransform` gets the type `InboundFact` and two methods with default bodies:
+- **Trait change.** `FrameTransform` gets the type `InboundFact` and three methods with default bodies:
+  - `sends_inbound_facts(&self) -> bool`. A transform that sends facts returns `true`. The default
+    returns `false`. The connection then drops the sender of facts at the end of the login.
   - `take_inbound_fact(&mut self) -> Option<Self::InboundFact>`. The queue copy returns the facts
     when their version changed since the last call. The default returns `None`.
   - `apply_inbound_fact(&mut self, fact: Self::InboundFact)`. The reader copy moves the facts into
@@ -450,8 +452,8 @@ copy decode and keep its own registry names.
   `Identity` has the fact `()`. It and the variant `Native` keep the default methods.
 - **Send.** After each call that runs `outbound`, the connection calls `take_inbound_fact`. It sends
   the result as a new `InboundSwitch` variant on the sender that it holds.
-- **Apply.** The reader task applies each switch before it decodes the next frame. For a fact, it
-  calls `apply_inbound_fact`.
+- **Apply.** The reader task applies the switches at the start of each read. While it holds, it also
+  applies them before each frame. For a fact, it calls `apply_inbound_fact`.
 
 Order guarantee: the connection sends the fact at the append of the packet that changes it. The
 writer frames that packet later. So the reader has the fact before each frame that the client sends
