@@ -14,11 +14,10 @@ use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::{DimensionChangeError, is_own_dimension};
 use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
-use crate::pending_spawn_search::PendingSpawnSearch;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
 use crate::player_order::{DepartureRequest, DepartureRequests};
-use mcrs_minecraft_engine_player_state::{Arrival, ArrivalSpot, TeleportSync};
+use mcrs_minecraft_engine_player_state::{Arrival, TeleportSync};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
@@ -153,9 +152,6 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
     let arrived = place(world, session, arrival.transform, carried)?;
     if let Some(mut teleport) = world.get_mut::<TeleportSync>(arrived) {
         teleport.arrived();
-    }
-    if arrival.spot == ArrivalSpot::WorldSpawn {
-        world.entity_mut(arrived).insert(PendingSpawnSearch);
     }
     take_over_write(world, write);
     world.write_message(EnterLevel {

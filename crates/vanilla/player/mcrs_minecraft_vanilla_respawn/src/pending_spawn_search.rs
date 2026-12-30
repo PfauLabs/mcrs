@@ -1,18 +1,30 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
+use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTicket, HotTicket};
-use mcrs_minecraft_engine_player_flow::{PendingSpawnSearch, TeleportOrdered};
-use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest};
+use mcrs_minecraft_engine_player_flow::{EnterLevel, TeleportOrdered};
+use mcrs_minecraft_engine_player_state::{Arrival, ArrivalSpot, PlayerRequest};
 
 use crate::prepare_joins::hold_spawn;
 use crate::spawn_site::{ArrivedSpawn, SpawnSite};
 
+#[derive(Component, Clone, Copy, Debug, Default)]
+#[component(storage = "SparseSet")]
+pub(crate) struct PendingSpawnSearch;
+
 #[derive(Component, Debug)]
 pub(crate) struct SearchedSpawn;
+
+pub(crate) fn search_for_arrivals(mut entries: MessageReader<EnterLevel>, mut commands: Commands) {
+    for entry in entries.read() {
+        if entry.arrival.spot == ArrivalSpot::WorldSpawn {
+            commands.entity(entry.player).try_insert(PendingSpawnSearch);
+        }
+    }
+}
 
 pub(crate) fn cancel_spawn_search(ordered: On<TeleportOrdered>, mut commands: Commands) {
     if let Ok(mut player) = commands.get_entity(ordered.player) {
