@@ -1202,10 +1202,18 @@ optional list `heights` of 16 floats.
 
 Block entities: a compound in `block_entities` has the string `id`, the ints `x`, `y` and `z`
 (absolute block coordinates), the optional compound `components`, the byte `keepPacked`, and the
-keys of its block entity type. The value of `keepPacked` has no effect on the reader. The writer
-writes `keepPacked` with the value 0 for each block entity in the world.
+keys of its block entity type.
 
-The reader keeps the whole compound as written. A numeric key reads by REG-FLD-012, except the keys
+`keepPacked` is a key of the save file only. It is not a part of the data of a block entity in the
+world. The rules for a valid entry and for a kept entry, which this rule defines below, are:
+
+- **Valid entry:** the reader drops `keepPacked`, and its value has no effect. A read of the block
+  data does not show the key, for example with `/data get block` (`command-data.md`, CMD-DATA-003).
+  The writer writes `keepPacked` with the value 0 for each block entity in the world.
+- **Kept entry:** the reader keeps `keepPacked` with the other keys, and the writer writes the value
+  that the entry had. An entry without the key stays without it.
+
+The reader keeps each other key of the compound as written. A numeric key reads by REG-FLD-012, except the keys
 of BES-KEY-003 (SAVE-DEV-021). This applies also to `x`, `y` and `z`, and the writer writes them as
 ints. No compound of the list fails the column or quarantines the region.
 
@@ -1259,9 +1267,10 @@ column are typed.
 Provenance: `source_suggested` for the layout of the column and its sections.
 `black_box_confirmed` for the block entities: `record.jsonl` in
 `tools/vanilla-server/experiments/block-entity-invalid/` for the number types and for an entry of
-another column, and `entries.jsonl` in the same directory for the keys of an entry and for two valid
-entries. `design` for the kept entry, for `keepPacked` in the reader, and for an invalid value that
-stays in the save (SAVE-DEV-022). Reason: an entry that does not decode must
+another column, and `entries.jsonl` in the same directory for the keys of an entry, for two valid
+entries, and for `keepPacked` of a valid entry (the cases `valid` and `keepPacked 1`). `design` for
+the kept entry, for `keepPacked` with no effect on two entries of one position, and for an invalid
+value that stays in the save (SAVE-DEV-022). Reason: an entry that does not decode must
 not cost the other blocks of the column, and the owner of the save can repair a compound that stays
 in the file. Kind: file format. Confidence: high.
 
