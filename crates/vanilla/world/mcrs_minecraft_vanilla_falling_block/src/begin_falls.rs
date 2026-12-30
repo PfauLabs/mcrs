@@ -9,12 +9,12 @@ use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 
-use crate::FallingBlockSpawnRequest;
+use crate::Falling;
 use crate::PendingFall;
-use crate::spawn_requested::make_falling_block;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Beginning {
@@ -65,15 +65,15 @@ fn begin(
         return;
     }
     commands.apply_blocks(BlockTurn::set(pos, start.leftover));
-    let mut fall = commands.entity(entity);
-    fall.remove::<PendingFall>();
-    make_falling_block(
-        fall,
-        &FallingBlockSpawnRequest {
-            falling_block,
-            position: start.position,
-            age: 0,
-            key: births.born(&BirthSource::Block(pos)),
+    commands.entity(entity).remove::<PendingFall>().insert((
+        births.born(&BirthSource::Block(pos)),
+        Transform {
+            translation: start.position,
+            ..Transform::IDENTITY
         },
-    );
+        Falling {
+            fall: falling_block,
+            start_age: 0,
+        },
+    ));
 }

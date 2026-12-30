@@ -26,7 +26,7 @@ use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion::{
-    BodyStart, Gait, Kinematics, moves_as_living, orientation_state, spawn_server_entity,
+    BodyStart, Gait, Kinematics, moves_as_living, orientation_state,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health, type_max_health};
@@ -39,7 +39,7 @@ use mcrs_minecraft_motion_state::{
 };
 use mcrs_minecraft_random::WorldSeed;
 
-use crate::moving_entity::{mob_start, moving_state, rest_of};
+use crate::moving_entity::{mob_start, moving_state, rest_of, spawn_server_entity};
 use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_section::{

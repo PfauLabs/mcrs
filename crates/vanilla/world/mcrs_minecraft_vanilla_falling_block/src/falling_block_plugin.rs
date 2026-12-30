@@ -27,18 +27,17 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::Falling;
-use crate::FallingBlockSpawnRequest;
 use crate::Landed;
 use crate::PendingFall;
 use crate::apply_landings::apply_landings;
 use crate::begin_falls::begin_falls;
 use crate::begin_ticks::begin_ticks;
+use crate::complete_falling_block::complete_falling_block;
 use crate::decide_falls::decide_falls;
 use crate::fall_request::propose_falls;
 use crate::falling_block_rules::FallingBlockBakeError;
 use crate::falling_block_rules::FallingBlockRules;
 use crate::falling_block_rules::bake_rules;
-use crate::spawn_requested::spawn_requested;
 
 #[derive(Clone, Copy)]
 pub(crate) struct FallingBlockDimensionPlugin;
@@ -103,7 +102,7 @@ impl Plugin for FallingBlockDimensionPlugin {
         app.init_resource::<GameRules>();
         app.add_message::<FallRequest>()
             .add_message::<ColumnChange>()
-            .add_message::<FallingBlockSpawnRequest>()
+            .add_observer(complete_falling_block)
             .configure_sets(
                 FixedUpdate,
                 (
@@ -129,13 +128,6 @@ impl Plugin for FallingBlockDimensionPlugin {
                     .chain()
                     .in_set(TickSet::WorldWrite)
                     .after_ignore_deferred(BlockSimulationSet)
-                    .run_if(resource_exists::<Baked<FallingBlockRules>>),
-            )
-            .add_systems(
-                FixedUpdate,
-                spawn_requested
-                    .in_set(TickSet::Decide)
-                    .run_if(on_message::<FallingBlockSpawnRequest>)
                     .run_if(resource_exists::<Baked<FallingBlockRules>>),
             )
             .add_systems(

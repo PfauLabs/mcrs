@@ -27,7 +27,6 @@ pub use entity_motion::insert_missing_motion;
 pub use entity_motion::insert_motion;
 pub use entity_motion::orientation_state;
 pub use entity_motion::remove_transform_and_motion;
-pub use entity_motion::spawn_server_entity;
 pub use expired::Expired;
 pub use expired::Expiry;
 pub use expired::ExpiryCause;

@@ -5,9 +5,7 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::Mut;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -286,17 +284,6 @@ impl BodyStart {
             no_gravity: false,
         }
     }
-}
-
-pub fn spawn_server_entity(
-    mut entity: EntityCommands,
-    key: EntityUuid,
-    entity_type: EntityType,
-    start: BodyStart,
-) {
-    insert_motion(entity.reborrow(), entity_type, start);
-    entity.insert((key, entity_type));
-    insert_kind(entity, entity_type);
 }
 
 pub fn insert_motion(mut entity: EntityCommands, entity_type: EntityType, start: BodyStart) {

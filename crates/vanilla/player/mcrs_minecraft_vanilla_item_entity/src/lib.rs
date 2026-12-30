@@ -9,7 +9,6 @@ mod picked_up;
 mod publish_items;
 mod release_motion;
 mod spawn_motions;
-mod spawn_requested;
 mod step_items;
 mod wire_stack;
 

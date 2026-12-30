@@ -15,7 +15,6 @@ use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_minecraft_vanilla_item_launch::LaunchSequence;
 
 use crate::PickedUp;
@@ -36,7 +35,6 @@ use crate::publish_items::takes_pending;
 use crate::release_motion::forget_item_values;
 use crate::release_motion::release_motion;
 use crate::spawn_motions::spawn_motions;
-use crate::spawn_requested::spawn_requested;
 use crate::step_items::Stepped;
 use crate::step_items::age_items;
 use crate::step_items::any_stepped;
@@ -62,7 +60,6 @@ impl Plugin for ItemEntityPlugin {
             .init_resource::<MergePairs>()
             .init_resource::<LaunchSequence>()
             .add_message::<PickedUp>()
-            .add_message::<ItemSpawnRequest>()
             .configure_sets(
                 FixedUpdate,
                 ItemEntitySet
@@ -85,12 +82,9 @@ impl Plugin for ItemEntityPlugin {
             .add_message::<BlockDropsRolled>()
             .add_systems(
                 FixedUpdate,
-                (
-                    release_block_drops.run_if(on_message::<BlockDropsRolled>),
-                    spawn_requested.run_if(on_message::<ItemSpawnRequest>),
-                )
-                    .chain_ignore_deferred()
-                    .in_set(TickSet::Decide),
+                release_block_drops
+                    .in_set(TickSet::Decide)
+                    .run_if(on_message::<BlockDropsRolled>),
             )
             .add_systems(
                 FixedUpdate,

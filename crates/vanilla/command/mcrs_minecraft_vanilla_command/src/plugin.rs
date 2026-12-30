@@ -1,5 +1,4 @@
 use crate::forceload::ForcedColumns;
-use crate::summon::SummonOrder;
 use crate::{
     attribute, damage, data, effect, environment_attribute, execute, fill, forceload, gamemode,
     kill, summon, teleport,
@@ -17,8 +16,6 @@ impl Plugin for VanillaCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(teleport::apply)
             .add_command_effect(gamemode::apply)
-            .add_command_effect(summon::apply_item)
-            .add_command_effect(summon::apply_falling_block)
             .add_command_effect(damage::apply)
             .add_command_effect(kill::apply_elsewhere)
             .add_command_effect(kill::apply)
@@ -55,6 +52,5 @@ impl Plugin for CommandStatePlugin {
             app.add_plugins(DamagePlugin);
         }
         app.init_resource::<ForcedColumns>();
-        app.init_resource::<SummonOrder>();
     }
 }

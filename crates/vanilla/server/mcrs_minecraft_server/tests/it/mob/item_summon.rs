@@ -3,13 +3,8 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -19,7 +14,7 @@ use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin}
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
+use mcrs_minecraft_vanilla_mob_loot::DeathLootTable;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -98,32 +93,20 @@ fn a_taken_uuid_makes_no_entity() {
         );
     }
 
-    let request = |uuid: u128, count: u8| ItemSpawnRequest {
-        stack: ItemStack::new(
-            Kind(Item::Stone.id().number()),
-            Count::new(count).expect("a count above 0"),
-        ),
-        position: DVec3::new(4.5, 70.0, 4.5),
-        key: EntityUuid::from_u128(uuid),
-        values: ItemEntity::default(),
-        owner: None,
-        thrower: None,
+    let item = |uuid: u8, count: u8| {
+        format!(
+            r#"summon minecraft:item 4 70 4 {{UUID:[I;0,0,0,{uuid}],Item:{{id:"minecraft:stone",count:{count}}}}}"#
+        )
     };
-    let world = server.world();
-    world.write_message(request(OPERATOR.as_u128(), 1));
-    world.write_message(request(2, 2));
-    world.write_message(request(2, 3));
-    world.commands().spawn((
-        Mob,
-        EntityType::Pig,
-        EntityUuid::from_u128(3),
-        Transform {
-            translation: DVec3::new(4.5, 64.0, 4.5),
-            ..Transform::IDENTITY
-        },
-    ));
-    world.flush();
-    world.write_message(request(3, 4));
+    let pig = "summon minecraft:pig 4 64 4 {UUID:[I;0,0,0,3]}".to_owned();
+    for line in [item(2, 2), item(2, 3), pig.clone(), pig, item(3, 4)] {
+        server.queue(
+            operator,
+            &ServerboundChatCommand {
+                command: Bounded(&line),
+            },
+        );
+    }
     server.ticks(operator, 2);
 
     assert_eq!(
@@ -140,8 +123,27 @@ fn a_taken_uuid_makes_no_entity() {
     assert_eq!(
         counts,
         [2],
-        "the player holds its UUID, the first of two requests wins, and the mob is first"
+        "the player holds its UUID, the first of two summons wins, and the mob is first"
     );
+}
+
+#[test]
+fn without_the_loot_plugin_a_summoned_pig_has_no_loot_component() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+
+    let reply = run(&mut server, operator, "summon minecraft:pig 4 64 4");
+    server.ticks(operator, 2);
+
+    assert_eq!(reply, "commands.summon.success");
+    let world = server.world();
+    let loot: Vec<bool> = world
+        .query_filtered::<Has<DeathLootTable>, With<Mob>>()
+        .iter(world)
+        .collect();
+    assert_eq!(loot, [false]);
 }
 
 fn ien_spn_001_a_summoned_item_falls_onto_the_floor_with_its_stack(

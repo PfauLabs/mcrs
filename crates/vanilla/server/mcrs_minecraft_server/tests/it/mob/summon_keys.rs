@@ -7,9 +7,10 @@ use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, Tags};
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_motion_state::{Age, BodyRotation, Transform};
+use mcrs_minecraft_motion_state::{Age, BodyRotation, Transform, Velocity};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MobLooks};
 use mcrs_minecraft_registries::{CurrentRegistries, Named, Registries};
 use mcrs_minecraft_resource::Registered;
@@ -343,11 +344,63 @@ fn each_key_of_a_falling_block_sets_its_value_or_the_default(
     );
 }
 
+fn each_kind_of_entity_reads_the_common_keys(server: &mut PlayServer, operator: Entity) {
+    let after_two_ticks = 0.98_f64.powi(TICKS_OF_A_COMMAND);
+    for ((kind, keys, speed), uuid) in [
+        ("pig", "NoAI:1b", 0.0),
+        ("falling_block", "Motion:[1d,0d,-11d]", after_two_ticks),
+        ("falling_block", "Motion:[1d,2d]", 0.0),
+        (
+            "item",
+            r#"Item:{id:"stone",count:1},Motion:[1d,0d,-11d]"#,
+            after_two_ticks,
+        ),
+    ]
+    .into_iter()
+    .zip(2000..)
+    {
+        let line = format!(
+            r#"summon {kind} 8 100 8 {{UUID:[I;0,0,0,{uuid}],{keys},Rotation:[90f,10f],OnGround:0b,CustomName:"Bob",Tags:["a","b"]}}"#
+        );
+        let reply = reply_to(server, operator, &line);
+        let TextContent::Translate {
+            translate, with, ..
+        } = &unwrapped(&reply).content
+        else {
+            panic!("a translated reply: {reply:?}");
+        };
+        assert_eq!(translate, "commands.summon.success", "{line}");
+        let [TranslateArg::Text(name)] = with.as_slice() else {
+            panic!("one name: {reply:?}");
+        };
+        let bob = Text::<Named>::text("Bob");
+        assert_eq!(name.content, bob.content, "{line}");
+
+        let world = server.world_in(server.dim);
+        let entity = (world.resource::<EntityIndex>())
+            .get(EntityUuid::from_u128(uuid))
+            .unwrap_or_else(|| panic!("no entity for {line}"));
+        let (placed, velocity, tags, custom_name) = world
+            .entity(entity)
+            .get_components::<(&Transform, &Velocity, &Tags, &CustomName)>()
+            .expect("the components of the common keys");
+        let rotation = placed.rotation;
+        assert_eq!((rotation.yaw(), rotation.pitch()), (90.0, 10.0), "{line}");
+        assert!((velocity.0.x - speed).abs() < 1e-6, "{velocity:?} {line}");
+        assert_eq!(velocity.0.z, 0.0, "{line}");
+        assert_eq!(*tags, Tags(vec!["a".into(), "b".into()]), "{line}");
+        assert_eq!(*custom_name, CustomName(Some(bob)), "{line}");
+    }
+    run(server, operator, "kill @e[tag=a]");
+}
+
 #[test]
 fn trk_sum_005_each_key_sets_its_value_or_the_default() {
     let (mut server, operator) = start(Observing::Nothing);
     a_death_drops_what_the_loot_keys_select(&mut server, operator);
     each_key_of_a_falling_block_sets_its_value_or_the_default(&mut server, operator);
+
+    each_kind_of_entity_reads_the_common_keys(&mut server, operator);
 
     for ((command, expected), uuid) in value_rows().into_iter().chain(rotation_rows()).zip(2..) {
         let line = command.replacen('{', &format!("{{UUID:[I;0,0,0,{uuid}],"), 1);
@@ -383,8 +436,7 @@ fn trk_sum_005_each_key_sets_its_value_or_the_default() {
         "summon zombified_piglin 8 -60 8 {AgeLocked:1b}",
         "summon pig 8 -60 8 {Glowing:1b}",
         "summon falling_block 8 100 8 {Glowing:1b}",
-        "summon falling_block 8 100 8 {Rotation:[90f,0f]}",
-        "summon falling_block 8 100 8 {Motion:[0d,1d,0d]}",
+        "summon pig 8 -60 8 {Motion:[0d,1d,0d]}",
     ] {
         assert_eq!(
             run(&mut server, operator, line),
