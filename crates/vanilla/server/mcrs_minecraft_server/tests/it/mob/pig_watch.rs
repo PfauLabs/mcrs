@@ -58,6 +58,14 @@ impl MobAi for PigWatch {
             damage: turn.view.damage,
         });
     }
+
+    fn tick<W, P>(&mut self, turn: &Turn<'_, W, P>, goals: &mut MobGoals, intents: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+        self.goals.tick(turn, goals, intents);
+    }
 }
 
 #[derive(Clone)]

@@ -22,6 +22,8 @@ pub const WATCHDOG: &str = "--watchdog";
 
 const LOG: &str = "log.txt";
 
+const STOP_REQUESTED: &str = "stop_requested";
+
 const STOP_GRACE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,7 +183,28 @@ impl Handle {
         if !self.alive() {
             return Ok("had exited".to_owned());
         }
-        let asked = self.process.ask_to_stop();
+        let marker = self.dir().join(STOP_REQUESTED);
+        let asked = match File::create_new(&marker) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+            _ => self.process.ask_to_stop(),
+        };
+        let unremoved = match &asked {
+            Err(error) => remove_if_present(&marker)
+                .map_err(|removal| format!("no stop request: {error}; {removal}"))
+                .err(),
+            Ok(()) => None,
+        };
+        let ended = self.wait_or_kill(asked);
+        let Some(unremoved) = unremoved else {
+            return ended;
+        };
+        Err(McpError::Stop(match ended {
+            Ok(outcome) => format!("{outcome}; {unremoved}"),
+            Err(error) => format!("{error}; {unremoved}"),
+        }))
+    }
+
+    fn wait_or_kill(&self, asked: std::io::Result<()>) -> Result<String, McpError> {
         if asked.is_ok() && wait_until_dead(self, STOP_GRACE) {
             return Ok("stopped".to_owned());
         }

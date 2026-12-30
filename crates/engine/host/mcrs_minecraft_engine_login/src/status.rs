@@ -6,29 +6,26 @@ use bevy_ecs::entity::{Entity, EntityHashMap};
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Resource, resource_changed};
-use bevy_ecs::query::{Changed, With};
+use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::Populated;
+use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_connection::{ServerSideConnection, StatusPublisher};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network_server::StatusPlayers;
-use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 pub struct StatusPlugin;
 
 impl Plugin for StatusPlugin {
     fn build(&self, app: &mut App) {
+        app.add_observer(on_join_handle);
         app.add_observer(on_disconnect_handle);
         app.add_systems(
             Update,
-            (
-                on_connection_state_change_handle,
-                publish_status_players
-                    .run_if(resource_changed::<OnlinePlayers>)
-                    .before(mcrs_minecraft_engine_connection::NetworkSet::RefreshStatus),
-            )
-                .chain(),
+            publish_status_players
+                .run_if(resource_changed::<OnlinePlayers>)
+                .before(mcrs_minecraft_engine_connection::NetworkSet::RefreshStatus),
         );
         app.init_resource::<OnlinePlayers>();
     }
@@ -74,17 +71,15 @@ fn on_disconnect_handle(
     players.leave(trigger.event().entity);
 }
 
-fn on_connection_state_change_handle(
-    query: Populated<
-        (Entity, &ConnectionState, &GameProfile),
-        (Changed<ConnectionState>, With<ServerSideConnection>),
-    >,
+fn on_join_handle(
+    join: On<Join>,
+    connections: Query<&GameProfile, With<ServerSideConnection>>,
     mut players: ResMut<OnlinePlayers>,
 ) {
-    for (entity, state, profile) in query.iter() {
-        if *state == ConnectionState::Game && !players.join_numbers.contains_key(&entity) {
-            players.join(entity, profile);
-        }
+    if !players.join_numbers.contains_key(&join.entity)
+        && let Ok(profile) = connections.get(join.entity)
+    {
+        players.join(join.entity, profile);
     }
 }
 
@@ -104,13 +99,12 @@ mod tests {
 
     fn connect(app: &mut App, number: u128) -> Entity {
         let (raw, _outgoing, _inbound) = RawConnection::new_for_test_full(16);
-        app.world_mut()
-            .spawn((
-                ServerSideConnection { raw: Box::new(raw) },
-                ConnectionState::Game,
-                profile(number),
-            ))
-            .id()
+        let entity = app
+            .world_mut()
+            .spawn((ServerSideConnection { raw: Box::new(raw) }, profile(number)))
+            .id();
+        app.world_mut().trigger(Join { entity });
+        entity
     }
 
     fn listed(app: &App) -> Vec<(Uuid, String)> {
@@ -128,8 +122,8 @@ mod tests {
     fn a_mass_leave_with_joins_keeps_the_others_in_join_order() {
         let mut app = App::new();
         app.init_resource::<OnlinePlayers>()
-            .add_observer(on_disconnect_handle)
-            .add_systems(Update, on_connection_state_change_handle);
+            .add_observer(on_join_handle)
+            .add_observer(on_disconnect_handle);
         let joined: Vec<Entity> = (0..8)
             .map(|number| {
                 let entity = connect(&mut app, number);

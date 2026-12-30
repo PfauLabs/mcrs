@@ -1,4 +1,5 @@
 use core::ops::RangeInclusive;
+use mcrs_minecraft_motion_state::FluidContact;
 
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -92,6 +93,7 @@ fn found(seen: &[Seen]) -> Option<u128> {
         position: DVec3::ZERO,
         eye_height: 0.8,
         flags: MobFlags::ALIVE,
+        fluid: FluidContact::default(),
         idle_time: 0,
         damage: None,
         disabled: ControlFlags::NONE,

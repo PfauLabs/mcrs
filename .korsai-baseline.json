@@ -1858,11 +1858,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_item_tooltip::append_tooltip_parts::item_name",
-      "fingerprint": "75532e2444539078"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_light_color::layout::MAX_LANES",
       "fingerprint": "57632edfeb2c5ca7"
     },

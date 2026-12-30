@@ -795,10 +795,9 @@ fn execute_as_sorted_entities_forks_players_and_mobs_in_one_order() {
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
-    for (offset, name) in [(2, "near"), (10, "far")] {
-        let line = format!(
-            "execute at @s run summon minecraft:pig ~{offset} ~ ~ {{CustomName:\"{name}\"}}"
-        );
+    for (offset, name) in [(2, r#""near""#), (10, r#"{text:"far"}"#)] {
+        let line =
+            format!("execute at @s run summon minecraft:pig ~{offset} ~ ~ {{CustomName:{name}}}");
         let (key, _) = run(&mut server, operator, &mut viewer, &line);
         assert_eq!(key, "commands.summon.success", "{line}");
     }
@@ -1236,7 +1235,7 @@ fn assert_a_player_that_joins_dead_is_hidden(server: &mut PlayServer, watcher: P
     dat.root.put("Health", NbtTag::Float(0.0));
     dat.root.put("DeathTime", NbtTag::Short(40));
     let registry = server.app.world().resource::<PersistedRegistry>();
-    let file = PersistedSnapshot::from_dat(&dat, registry, Path::new("player.dat")).unwrap();
+    let file = PersistedSnapshot::from_dat(dat, registry, Path::new("player.dat")).unwrap();
     let arrival = Arrival {
         uuid: Uuid::from_u128(4),
         name: "dead",

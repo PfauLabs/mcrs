@@ -9,9 +9,7 @@ use mcrs_minecraft_client_session::{
     insert_entity_form,
 };
 use mcrs_minecraft_engine_entity::{Passengers, Riding};
-use mcrs_minecraft_engine_entity_data::{
-    ReceivedData, ReceivedEntity, ReceivedTarget, insert_kind,
-};
+use mcrs_minecraft_engine_entity_data::{ReceivedData, ReceivedEntity, ReceivedTarget};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
@@ -21,7 +19,8 @@ use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
-use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::kind::insert_kind;
+use mcrs_minecraft_entity_kind::{has_kind, is_living};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{EntityScale, ShownHealth};
 use mcrs_minecraft_entity_visual::{
@@ -161,7 +160,7 @@ fn on_add_entity(
     if kind == EntityType::Player {
         spawned.insert((PlayerPoseTicks::default(), VelocityApproach::default()));
     }
-    if LivingKind::of(kind).is_some() {
+    if is_living(kind) {
         let head_yaw = match kind {
             EntityType::ArmorStand => packet.yaw,
             _ => packet.head_yaw,
@@ -173,7 +172,7 @@ fn on_add_entity(
     } else if !has_kind(kind) {
         tracing::debug!(
             kind = kind.as_static_str(),
-            "the entity type has no type data; the entity does not tick as a living entity"
+            "the entity type has no kind; the entity gets no kind component"
         );
     }
     let spawned = spawned.id();

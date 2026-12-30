@@ -79,6 +79,7 @@ pub(crate) struct DimensionFacts {
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
+    pub(crate) has_fast_lava: bool,
     pub(crate) has_ceiling: bool,
     pub(crate) generator: GeneratorType,
 }
@@ -92,6 +93,8 @@ impl DimensionFacts {
             .and_then(|types| types.get(Id::checked(dimension_type.number(), types.len())?))
             .ok_or_else(|| unknown_dimension_type(request))?;
         let (dimension_type, environment) = file.split();
+        let environment =
+            DimensionEnvironment::of(&request.dimension, &dimension_type, &environment);
         let type_config = DimensionTypeConfig::of(file);
         Ok(Self {
             dimension: request.dimension.clone(),
@@ -103,12 +106,8 @@ impl DimensionFacts {
                 .layout()
                 .ok_or_else(|| not_built("the dimension type gives no column extent"))?,
             has_sky: dimension_type.has_skylight,
-            has_weather: DimensionEnvironment::of(
-                &request.dimension,
-                &dimension_type,
-                &environment,
-            )
-            .can_have_weather,
+            has_weather: environment.can_have_weather,
+            has_fast_lava: environment.has_fast_lava(),
             has_ceiling: dimension_type.has_ceiling,
             generator: generator_row(host, &request.recipe.generator)?,
         })
@@ -119,6 +118,7 @@ impl DimensionFacts {
             dimension: &self.dimension,
             type_config: self.type_config,
             has_sky_light: self.has_sky,
+            has_fast_lava: self.has_fast_lava,
         }
     }
 }

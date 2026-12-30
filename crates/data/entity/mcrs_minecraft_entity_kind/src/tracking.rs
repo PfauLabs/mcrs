@@ -2,6 +2,9 @@ use core::num::NonZero;
 
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
+use crate::by_type::by_type;
+use crate::entity_type_table::{TRACKING_RANGES, UPDATE_INTERVALS};
+
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrackingRange(pub u32);
@@ -9,12 +12,9 @@ pub struct TrackingRange(pub u32);
 impl TrackingRange {
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Self {
-        match entity_type {
-            EntityType::Item | EntityType::ExperienceOrb => Self(6),
-            EntityType::Cat | EntityType::ZombifiedPiglin => Self(8),
-            EntityType::Warden => Self(16),
-            EntityType::Player => Self(32),
-            _ => Self(10),
+        match by_type(&TRACKING_RANGES, entity_type) {
+            Some(columns) => Self(columns),
+            None => Self(0),
         }
     }
 }
@@ -40,17 +40,9 @@ impl UpdateInterval {
 
     #[must_use]
     pub const fn of(entity_type: EntityType) -> Self {
-        match entity_type {
-            EntityType::TextDisplay | EntityType::BlockDisplay | EntityType::ItemDisplay => {
-                Self::ticks(1)
-            }
-            EntityType::ItemFrame | EntityType::GlowItemFrame => Self::Never,
-            EntityType::Player => Self::ticks(2),
-            EntityType::Tnt => Self::ticks(10),
-            EntityType::Item | EntityType::FallingBlock | EntityType::ExperienceOrb => {
-                Self::ticks(20)
-            }
-            _ => Self::ticks(3),
+        match by_type(&UPDATE_INTERVALS, entity_type) {
+            Some(ticks) => Self::ticks(ticks),
+            None => Self::Never,
         }
     }
 }

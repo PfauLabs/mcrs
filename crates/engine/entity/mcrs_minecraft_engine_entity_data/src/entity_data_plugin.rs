@@ -1,5 +1,5 @@
 use bevy_app::{App, Plugin};
-use mcrs_minecraft_entity_kind::HeadLimits;
+use mcrs_minecraft_entity_kind::is_mob;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible};
 use mcrs_minecraft_mob_ai::Anger;
@@ -17,7 +17,7 @@ use crate::display_values::{
 };
 use crate::interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 use crate::item_frame_values::{Front, ItemRotation};
-use crate::mob_values::{LeftHanded, NoAi};
+use crate::mob_values::{Climbing, LeftHanded, NoAi};
 use crate::shared_values::Glowing;
 use crate::text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
@@ -93,11 +93,13 @@ impl Plugin for EntityDataPlugin {
         let mobs: Vec<EntityType> = EntityType::ALL
             .iter()
             .copied()
-            .filter(|&kind| HeadLimits::of(kind).is_some())
+            .filter(|&kind| is_mob(kind))
             .collect();
         app.entity_data(&mobs)
             .bit::<NoAi>(index::MOB_FLAGS)
             .bit::<LeftHanded>(index::MOB_FLAGS);
+        app.entity_data(&[EntityType::Spider, EntityType::CaveSpider])
+            .bit::<Climbing>(index::CLIMB_FLAGS);
         app.entity_data(&[EntityType::Wolf])
             .entry::<Anger>(index::WOLF_ANGER_END);
     }

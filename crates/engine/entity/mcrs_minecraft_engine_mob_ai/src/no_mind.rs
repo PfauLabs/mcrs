@@ -33,4 +33,11 @@ impl MobAi for NoMind {
         P: PlayerRows + ?Sized,
     {
     }
+
+    fn tick<W, P>(&mut self, _: &Turn<'_, W, P>, _: &mut MobGoals, _: &mut Intents)
+    where
+        W: GoalWorld + TargetCandidates + ?Sized,
+        P: PlayerRows + ?Sized,
+    {
+    }
 }

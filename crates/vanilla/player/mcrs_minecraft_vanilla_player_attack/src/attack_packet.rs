@@ -8,7 +8,6 @@ use bevy_ecs::{
 use glam::DVec3;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_damage::{PendingHits, damage_type_id};
@@ -29,7 +28,7 @@ use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_motion_state::{FallDistance, OnGround, Transform};
+use mcrs_minecraft_motion_state::{FallDistance, FluidContact, OnGround, Transform};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAttack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
@@ -72,6 +71,7 @@ pub(crate) struct Motion {
     on_ground: &'static OnGround,
     last_move: &'static LastMove,
     fall_distance: &'static FallDistance,
+    fluid: Option<&'static FluidContact>,
     dimension: &'static InDimension,
     effects: Option<&'static ActiveEffects>,
 }
@@ -81,11 +81,12 @@ impl MotionItem<'_, '_> {
         !self.on_ground.0 && self.fall_distance.0 > 0.0
     }
 
-    fn allows_critical(&self, surroundings: &Surroundings, position: DVec3, bounds: Aabb) -> bool {
+    fn allows_critical(&self, surroundings: &Surroundings, position: DVec3) -> bool {
         let blinded = self
             .effects
             .is_some_and(|effects| effects.contains(MobEffect::Blindness));
-        self.falls() && !blinded && !surroundings.hold(self.dimension.0, position, bounds)
+        let in_water = self.fluid.is_some_and(FluidContact::in_water);
+        self.falls() && !blinded && !in_water && !surroundings.climbable(self.dimension.0, position)
     }
 }
 
@@ -252,7 +253,7 @@ pub(crate) fn on_attack(
         sprinting.0,
         &motion,
         attributes,
-        || target.living && motion.allows_critical(&surroundings, at, shape.bounds(at)),
+        || target.living && motion.allows_critical(&surroundings, at),
         || is_sword(registries, held.kind(stacks.as_ref())),
     );
     let primary = pending.push(

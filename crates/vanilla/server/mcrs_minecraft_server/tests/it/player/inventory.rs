@@ -121,7 +121,7 @@ fn file(inventory: &[Placed]) -> PlayerDat {
 
 fn join(server: &mut PlayServer, uuid: Uuid, dat: &PlayerDat) -> Entity {
     let registry = server.app.world().resource::<PersistedRegistry>();
-    let file = PersistedSnapshot::from_dat(dat, registry, Path::new("player.dat")).unwrap();
+    let file = PersistedSnapshot::from_dat(dat.clone(), registry, Path::new("player.dat")).unwrap();
     let arrival = Arrival {
         uuid,
         name: "holder",

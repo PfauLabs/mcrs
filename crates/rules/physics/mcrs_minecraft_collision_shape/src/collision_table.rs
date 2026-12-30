@@ -25,6 +25,7 @@ pub struct StateCollision {
     pub inside_shape: InsideShape,
     pub motion: BlockMotion,
     pub path: PathType,
+    pub fluid_amount: u8,
 }
 
 const _: () = assert!(size_of::<StateCollision>() == 44);
@@ -37,6 +38,7 @@ impl StateCollision {
         inside_shape: InsideShape::FullCube,
         motion: BlockMotion::DEFAULT,
         path: PathType::Open,
+        fluid_amount: 0,
     };
 
     #[must_use]
@@ -45,6 +47,13 @@ impl StateCollision {
             || self
                 .flags
                 .intersects(BlockFlags::INSIDE_ACTION | BlockFlags::FALL_DAMAGE_RESETTING)
+    }
+
+    #[must_use]
+    pub fn holds_fluid_of(&self, other: &Self) -> bool {
+        let fluid = BlockFlags::FLUID | BlockFlags::WATER;
+        self.flags.contains(BlockFlags::FLUID)
+            && (self.flags ^ other.flags) & fluid == BlockFlags::empty()
     }
 
     #[must_use]
@@ -78,6 +87,7 @@ impl StateCollision {
                 self.motion.bounce.to_bits(),
             ],
             path: self.path,
+            fluid_amount: self.fluid_amount,
         }
     }
 }
@@ -90,6 +100,7 @@ pub(crate) struct StateKey {
     inside_shape: (u8, u32, u32),
     motion: [u32; 4],
     path: PathType,
+    fluid_amount: u8,
 }
 
 #[derive(Clone, Debug, PartialEq)]

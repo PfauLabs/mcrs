@@ -11,6 +11,7 @@ use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalRefusal;
 use mcrs_minecraft_goals::GoalSpec;
+use mcrs_minecraft_goals::GoalTicks;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_control::Navigation;
@@ -44,7 +45,11 @@ impl MobGoalAppExt for App {
         if !self.is_plugin_added::<MobAiPlugin<NoMind>>() {
             self.add_plugins(MobAiPlugin::<NoMind>::default());
         }
-        let goal = KeyedGoal { key, spec };
+        let goal = KeyedGoal {
+            key,
+            spec,
+            ticks: GoalTicks::InEvaluations,
+        };
         self.add_observer(move |insert: On<Insert<G>>, mut commands: Commands| {
             commands
                 .entity(insert.event().entity)
