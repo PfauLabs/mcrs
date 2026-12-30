@@ -2,6 +2,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_connection::{PlayConnection, PlayConnectionItem};
 use mcrs_minecraft_client_session::JoinedGame;
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, AttributeEditPlugin, Attributes};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -136,7 +137,10 @@ fn on_player_position(
         connection.write_packet(&ServerboundAcceptTeleportation {
             teleport_id: packet.teleport_id,
             position: transform.translation.into(),
-            look: transform.rotation.into(),
+            look: Look {
+                yaw: transform.rotation.yaw(),
+                pitch: transform.rotation.pitch(),
+            },
         });
     }
     last_sent.place(transform.translation, transform.rotation);
@@ -184,7 +188,10 @@ fn send_movement(
         .with_horizontal_collision(body_flags.horizontal_collision);
     if let Some(packet) = last_sent.tick(transform.translation, transform.rotation) {
         let position = transform.translation.into();
-        let look = transform.rotation.into();
+        let look = Look {
+            yaw: transform.rotation.yaw(),
+            pitch: transform.rotation.pitch(),
+        };
         match packet {
             MovePacket::PosRot => connection.write_packet(&ServerboundMovePlayerPosRot {
                 position,

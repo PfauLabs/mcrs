@@ -56,7 +56,10 @@ impl EntityView<'_> {
 
     pub fn look(&self) -> Look {
         match self {
-            Self::Player(player) => player.transform.rotation.into(),
+            Self::Player(player) => Look {
+                yaw: player.transform.rotation.yaw(),
+                pitch: player.transform.rotation.pitch(),
+            },
             Self::NonPlayer { view, .. } => view.look(),
         }
     }

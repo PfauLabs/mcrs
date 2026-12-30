@@ -597,7 +597,10 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Plac
     let moved = teleported(
         current.translation,
         velocity,
-        current.rotation.into(),
+        Look {
+            yaw: current.rotation.yaw(),
+            pitch: current.rotation.pitch(),
+        },
         &step,
     );
     let mut rotation = Rotation::new(moved.look.yaw, moved.look.pitch);

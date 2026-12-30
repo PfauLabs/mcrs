@@ -30,15 +30,14 @@ impl SourceState {
         level: CommandLevel,
         transform: &Transform,
     ) -> Self {
-        let Look { yaw, pitch } = transform.rotation.into();
         Self {
             level,
             player: Some(player),
             mob: None,
             dimension,
             position: transform.translation,
-            yaw,
-            pitch,
+            yaw: transform.rotation.yaw(),
+            pitch: transform.rotation.pitch(),
             anchor: LookAnchor::Feet,
         }
     }

@@ -6,6 +6,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::EntityTeleported;
@@ -149,7 +150,10 @@ pub(crate) fn take_mob_news(
             signal: MobSignal::Teleported {
                 position: transform.translation,
                 velocity: velocity.0,
-                look: transform.rotation.into(),
+                look: Look {
+                    yaw: transform.rotation.yaw(),
+                    pitch: transform.rotation.pitch(),
+                },
                 on_ground: on_ground.0,
             },
         });

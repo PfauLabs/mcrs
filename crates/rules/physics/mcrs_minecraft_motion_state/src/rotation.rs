@@ -1,5 +1,3 @@
-use mcrs_minecraft_core::Look;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rotation {
     yaw: f32,
@@ -37,15 +35,6 @@ impl Rotation {
     }
 }
 
-impl From<Rotation> for Look {
-    fn from(rotation: Rotation) -> Self {
-        Self {
-            yaw: rotation.yaw,
-            pitch: rotation.pitch,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -62,10 +51,9 @@ mod tests {
     }
 
     #[test]
-    fn a_yaw_of_720_survives_a_round_trip() {
+    fn a_yaw_of_more_than_a_turn_stays_raw() {
         let rotation = Rotation::new(720.0, 0.0).turn(-0.5, 0.0);
         assert_eq!(rotation.yaw(), 719.5, "PHY-NUM-005: the yaw is raw");
-        let look: Look = rotation.into();
-        assert_eq!(Rotation::new(look.yaw, look.pitch), rotation);
+        assert_eq!(Rotation::new(rotation.yaw(), rotation.pitch()), rotation);
     }
 }

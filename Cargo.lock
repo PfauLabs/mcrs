@@ -10816,7 +10816,6 @@ dependencies = [
  "glam",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_collision_shape",
- "mcrs_minecraft_core",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_pose",
  "mcrs_voxel",

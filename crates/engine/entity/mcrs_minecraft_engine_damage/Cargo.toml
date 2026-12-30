@@ -26,7 +26,6 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
@@ -37,9 +36,9 @@ tracing.workspace = true
 mcrs_minecraft_engine_health.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
-mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
