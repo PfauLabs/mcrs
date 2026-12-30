@@ -1,24 +1,39 @@
 use std::ops::Range;
 
+use crate::entry::{Packed, inflate};
 use crate::{Directory, Entry, ZipError};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TreeFile {
-    entry: Entry,
-    extent: Range<u64>,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Row {
+    name_end: u32,
+    start: u32,
+    len: u32,
+    compressed: u32,
+    size: u32,
+    crc32: u32,
+    method: u16,
 }
 
-impl TreeFile {
-    pub(crate) fn path(&self) -> &str {
-        &self.entry.name
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TreeFile<'a> {
+    path: &'a str,
+    row: &'a Row,
+}
 
+impl TreeFile<'_> {
     pub fn extent(&self) -> Range<u64> {
-        self.extent.clone()
+        let start = u64::from(self.row.start);
+        start..start.saturating_add(u64::from(self.row.len))
     }
 
     pub fn inflate(&self, extent: &[u8]) -> Result<Vec<u8>, ZipError> {
-        self.entry.inflate(extent)
+        let packed = Packed {
+            method: self.row.method,
+            crc32: self.row.crc32,
+            compressed: u64::from(self.row.compressed),
+            size: u64::from(self.row.size),
+        };
+        inflate(self.path, packed, extent)
     }
 }
 
@@ -30,7 +45,8 @@ pub enum TreeChild<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ZipTree {
-    files: Vec<TreeFile>,
+    names: String,
+    files: Vec<Row>,
 }
 
 impl ZipTree {
@@ -48,7 +64,8 @@ impl ZipTree {
     }
 
     fn of(directory: &Directory, placed: &[(&Entry, &str)]) -> Result<Self, ZipError> {
-        let mut files = Vec::with_capacity(placed.len());
+        let mut rows = Vec::with_capacity(placed.len());
+        let mut names_len = 0u32;
         for &(entry, path) in placed {
             let name = || entry.name.clone();
             if !is_plain(path) {
@@ -58,33 +75,57 @@ impl ZipTree {
             if extent.end > directory.start() || extent.is_empty() {
                 return Err(ZipError::EntryPastEnd { name: name() });
             }
-            let entry = Entry {
-                name: path.to_owned(),
-                ..entry.clone()
+            let narrow = |value: u64| {
+                u32::try_from(value).map_err(|_| ZipError::EntryPastEnd { name: name() })
             };
-            files.push(TreeFile { entry, extent });
+            let row = Row {
+                name_end: 0,
+                start: narrow(extent.start)?,
+                len: narrow(extent.end.saturating_sub(extent.start))?,
+                compressed: narrow(entry.compressed)?,
+                size: narrow(entry.size)?,
+                crc32: entry.crc32,
+                method: entry.method,
+            };
+            names_len = u32::try_from(path.len())
+                .ok()
+                .and_then(|len| names_len.checked_add(len))
+                .ok_or_else(|| ZipError::EntryPastEnd { name: name() })?;
+            rows.push((path, row));
         }
-        files.sort_unstable_by(|a, b| a.path().cmp(b.path()));
-        if let Some(pair) = files.windows(2).find_map(|pair| match pair {
-            [a, b] if a.path() == b.path() => Some(a.path().to_owned()),
+        rows.sort_unstable_by_key(|&(path, _)| path);
+        if let Some(pair) = rows.windows(2).find_map(|pair| match pair {
+            [(a, _), (b, _)] if a == b => Some((*a).to_owned()),
             _ => None,
         }) {
             return Err(ZipError::Duplicate { name: pair });
         }
-        let tree = Self { files };
-        match tree.files.iter().find(|file| tree.holds(file.path())) {
-            Some(file) => Err(ZipError::FileIsDirectory {
-                name: file.path().to_owned(),
+        let mut names = String::with_capacity(names_len as usize);
+        let files = rows
+            .into_iter()
+            .map(|(path, mut row)| {
+                names.push_str(path);
+                row.name_end = names.len() as u32;
+                row
+            })
+            .collect::<Vec<_>>();
+        let tree = Self { names, files };
+        match (0..tree.files.len())
+            .map(|at| tree.path(at))
+            .find(|path| tree.holds(path))
+        {
+            Some(path) => Err(ZipError::FileIsDirectory {
+                name: path.to_owned(),
             }),
             None => Ok(tree),
         }
     }
 
-    pub fn file(&self, path: &str) -> Option<&TreeFile> {
-        self.files
-            .binary_search_by(|file| file.path().cmp(path))
-            .ok()
-            .and_then(|at| self.files.get(at))
+    pub fn file(&self, path: &str) -> Option<TreeFile<'_>> {
+        let at = self.partition_point(0..self.files.len(), |held| held < path);
+        let held = self.path(at);
+        let row = self.files.get(at)?;
+        (held == path).then_some(TreeFile { path: held, row })
     }
 
     pub fn children<'a>(
@@ -92,26 +133,28 @@ impl ZipTree {
         directory: &str,
     ) -> Option<impl Iterator<Item = TreeChild<'a>> + use<'a>> {
         let mut rest = self.below(directory);
-        let prefix = rest.first().and_then(|file| {
-            file.path()
-                .len()
-                .checked_sub(below_directory(file.path(), directory)?.len())
-        })?;
+        if rest.is_empty() {
+            return None;
+        }
+        let first = self.path(rest.start);
+        let prefix = first
+            .len()
+            .checked_sub(below_directory(first, directory)?.len())?;
         Some(std::iter::from_fn(move || {
-            let (first, after) = rest.split_first()?;
-            let below = first.path().get(prefix..)?;
+            if rest.is_empty() {
+                return None;
+            }
+            let below = self.path(rest.start).get(prefix..)?;
             match below.split_once('/') {
                 None => {
-                    rest = after;
+                    rest.start = rest.start.saturating_add(1);
                     Some(TreeChild::File(below))
                 }
                 Some((name, _)) => {
-                    let end = rest.partition_point(|file| {
-                        file.path()
-                            .get(prefix..)
+                    rest.start = self.partition_point(rest.clone(), |path| {
+                        path.get(prefix..)
                             .is_some_and(|path| below_directory(path, name).is_some())
                     });
-                    rest = rest.get(end..)?;
                     Some(TreeChild::Directory(name))
                 }
             }
@@ -122,20 +165,41 @@ impl ZipTree {
         !self.below(directory).is_empty()
     }
 
-    fn below(&self, directory: &str) -> &[TreeFile] {
-        let is_below = |file: &TreeFile| below_directory(file.path(), directory).is_some();
+    fn path(&self, at: usize) -> &str {
+        let end_of = |at: usize| self.files.get(at).map(|row| row.name_end as usize);
+        let start = at.checked_sub(1).and_then(end_of).unwrap_or_default();
+        end_of(at)
+            .and_then(|end| self.names.get(start..end))
+            .unwrap_or_default()
+    }
+
+    fn partition_point(&self, within: Range<usize>, before: impl Fn(&str) -> bool) -> usize {
+        let Range { mut start, mut end } = within;
+        while start < end {
+            let middle = usize::midpoint(start, end);
+            if before(self.path(middle)) {
+                start = middle.saturating_add(1);
+            } else {
+                end = middle;
+            }
+        }
+        start
+    }
+
+    fn below(&self, directory: &str) -> Range<usize> {
+        let count = self.files.len();
         let start = if directory.is_empty() {
             0
         } else {
-            self.files.partition_point(|file| {
-                file.path()
-                    .bytes()
+            self.partition_point(0..count, |path| {
+                path.bytes()
                     .lt(directory.bytes().chain(std::iter::once(b'/')))
             })
         };
-        let from = self.files.get(start..).unwrap_or_default();
-        from.get(..from.partition_point(is_below))
-            .unwrap_or_default()
+        let end = self.partition_point(start..count, |path| {
+            below_directory(path, directory).is_some()
+        });
+        start..end
     }
 }
 
