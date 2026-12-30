@@ -1,6 +1,4 @@
 use bevy_ecs::prelude::*;
-use glam::DVec3;
-use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_entity::{Passengers, Riding};
@@ -138,28 +136,13 @@ pub(crate) fn stop_passengers(
 }
 
 pub(crate) fn stop_local_passenger(
-    player: Single<(&mut LocalMotion, &mut Velocity), (With<LocalPlayer>, With<Riding>)>,
+    mut velocity: Single<&mut Velocity, (With<LocalPlayer>, With<Riding>)>,
 ) {
-    let (mut motion, mut velocity) = player.into_inner();
-    if motion.0.body.velocity != DVec3::ZERO {
-        motion.0.body.velocity = DVec3::ZERO;
-    }
-    if velocity.0 != DVec3::ZERO {
-        velocity.0 = DVec3::ZERO;
-    }
+    velocity.set_if_neq(Velocity::default());
 }
 
 pub(crate) fn seat_local_player(
-    player: Single<
-        (
-            Entity,
-            &Riding,
-            EntityFormQuery,
-            &mut LocalMotion,
-            &mut Transform,
-        ),
-        With<LocalPlayer>,
-    >,
+    player: Single<(Entity, &Riding, EntityFormQuery, &mut Transform), With<LocalPlayer>>,
     vehicles: Query<
         (
             &EntityType,
@@ -173,7 +156,7 @@ pub(crate) fn seat_local_player(
     >,
     game_time: Option<Res<GameTime>>,
 ) {
-    let (id, riding, form, mut motion, mut transform) = player.into_inner();
+    let (id, riding, form, mut transform) = player.into_inner();
     let Ok((&vehicle_kind, vehicle_form, ticks, living, vehicle_transform, passengers)) =
         vehicles.get(riding.0)
     else {
@@ -203,9 +186,6 @@ pub(crate) fn seat_local_player(
         walk: None,
     };
     let seat = seat.position(rider, slot);
-    if motion.0.body.position != seat {
-        motion.0.body.position = seat;
-    }
     if transform.translation != seat {
         transform.translation = seat;
     }

@@ -1,5 +1,8 @@
 use crate::admission_request::request_entry;
-use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
+use crate::join_sources::{
+    EntrySnapshot, PlayerFileRead, PreparedJoin, finish_reads, place_joins, send_entries,
+    start_reads,
+};
 use crate::registry_records::RegistryRecords;
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
 use bevy_app::{App, AppExit, Plugin, Update};
@@ -373,7 +376,10 @@ fn refuse_configuration_ack(
 fn prepare_joins() -> ScheduleConfigs<ScheduleSystem> {
     (
         send_registries.run_if(any_waits_for_registries),
-        request_joins,
+        finish_reads.run_if(any_with_component::<PlayerFileRead>),
+        start_reads.run_if(
+            any_with_component::<ConfigurationStep>.or_else(any_with_component::<PreparedJoin>),
+        ),
         place_joins,
         finish_prepared_joins.run_if(on_message::<JoinPrepared>),
     )

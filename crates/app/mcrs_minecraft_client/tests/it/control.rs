@@ -60,7 +60,6 @@ impl Controller {
                 return serde_json::from_slice(&reply).unwrap();
             }
             app.update();
-            app.world_mut().run_schedule(FixedUpdate);
             let mut chunk = [0; 4096];
             if let Ok(read) = self.stream.read(&mut chunk) {
                 self.received.extend_from_slice(chunk.get(..read).unwrap());
@@ -151,7 +150,8 @@ fn join_with_control(address: &str) -> LocalWorld {
         ))
         .insert_resource(Control::bind(&plugin_address).unwrap())
         .init_resource::<Damaged>()
-        .add_systems(Update, record_damage);
+        .add_systems(Update, record_damage)
+        .add_systems(Last, |world: &mut World| world.run_schedule(FixedUpdate));
     })
 }
 
@@ -163,6 +163,7 @@ fn build_pig_arena(app: &mut App) -> (Entity, i32) {
             .holds(ColumnPos::from(DVec3::ZERO))
     });
     for command in [
+        "fill -1 2 -1 1 2 3 minecraft:stone",
         "fill -1 -2 -1 1 -2 3 minecraft:stone",
         "fill -1 -1 -1 1 1 3 minecraft:air",
         "summon minecraft:pig 0.5 -1 2.5 {NoAI:1b}",

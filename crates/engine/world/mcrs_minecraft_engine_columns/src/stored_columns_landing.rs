@@ -624,7 +624,7 @@ pub(crate) mod tests {
 
     #[test]
     fn column_facts_live_once_on_the_column_and_survive_the_snapshot() {
-        use crate::column_snapshot::ColumnSnapshots;
+        use crate::column_snapshot::SavedColumns;
         use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
         use mcrs_minecraft_block_entity::TypedBlockEntity;
         use mcrs_voxel::BlockPos;
@@ -659,7 +659,7 @@ pub(crate) mod tests {
         assert_eq!(world.query::<&ColumnStructures>().iter(&world).count(), 1);
         assert_eq!(world.query::<&ColumnRecord>().iter(&world).count(), 1);
         let snapshot = world
-            .run_system_once(move |snapshots: ColumnSnapshots| snapshots.take(column))
+            .run_system_once(move |snapshots: SavedColumns| snapshots.take(column))
             .unwrap()
             .expect("the column is whole");
         assert_eq!(snapshot.structures, expected_structures);
@@ -672,7 +672,7 @@ pub(crate) mod tests {
     #[test]
     fn a_landed_column_keeps_its_saved_light_until_a_block_changes() {
         use crate::cold_columns::mark_changed_sections;
-        use crate::column_snapshot::ColumnSnapshots;
+        use crate::column_snapshot::SavedColumns;
         use mcrs_minecraft_chunk::{LightStorage, SkyLight};
         use mcrs_minecraft_engine_block_update::BlockPlaced;
         use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -690,7 +690,7 @@ pub(crate) mod tests {
 
         let saved = |world: &mut World| {
             let column = world
-                .run_system_once(move |snapshots: ColumnSnapshots| snapshots.take_saved(column))
+                .run_system_once(move |snapshots: SavedColumns| snapshots.take(column))
                 .unwrap()
                 .expect("the column is whole");
             let sky: Vec<_> = column.sections.into_iter().map(|s| s.sky_light).collect();

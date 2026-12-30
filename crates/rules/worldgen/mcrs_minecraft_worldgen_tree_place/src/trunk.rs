@@ -236,12 +236,12 @@ impl<'a> TreeContext<'a> {
     }
 
     pub(crate) fn place_below_trunk_block<W: WorldGenVolume>(
-        &self,
+        &mut self,
         site: &mut Site<'_, W>,
         pos: BlockPos,
     ) {
         if let Some(state) = self.below_trunk_provider.optional_state(site, pos) {
-            site.set(pos, state);
+            self.set_log(site, pos, state);
         }
     }
 }
@@ -419,6 +419,11 @@ impl Trunk {
                 let width = trunk_width.0.sample(site.rng);
                 let north_west = origin - IVec3::new(1, 0, 1) * ((width - 1) / 2);
                 let south_east = origin + IVec3::new(1, 0, 1) * (width / 2);
+                for z in north_west.z..=south_east.z {
+                    for x in north_west.x..=south_east.x {
+                        cx.place_below_trunk_block(site, BlockPos::new(x, origin.y - 1, z));
+                    }
+                }
                 for y in 0..tree_height {
                     for z in north_west.z..=south_east.z {
                         for x in north_west.x..=south_east.x {
@@ -1384,7 +1389,11 @@ mod tests {
                 trunk.place_trunk(cx, site, 4, origin);
                 attachments.clone_from(&cx.buffers.attachments);
             });
-            assert_eq!(pin.writes, (width * width * 4) as usize, "width {width}");
+            assert_eq!(
+                pin.writes,
+                (width * width * (4 + 1)) as usize,
+                "width {width}"
+            );
             assert_eq!(
                 attachments,
                 vec![FoliageAttachment::new(
@@ -1481,8 +1490,8 @@ mod tests {
     const TRUNK_PINS: &[(&str, usize, u64, i64, i64)] = &[
         (
             "straight",
-            4,
-            0x2642b079ecac3c45,
+            5,
+            0xe1e676b22b37128c,
             -7542733517267348717,
             8419651034261488620,
         ),

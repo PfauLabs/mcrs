@@ -6,7 +6,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, Query, ResMut, System};
 use bytes::BytesMut;
-use mcrs_minecraft_core::MainArm;
+use mcrs_minecraft_core::{MainArm, VERSION};
 use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
 };
@@ -19,8 +19,8 @@ use mcrs_minecraft_engine_channel::{DimClosed, JoinPose, JoinPrepared, ShutdownR
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Login, LoginRefusal};
-use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
-use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection, TickWake, Woken};
+use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave};
 use mcrs_minecraft_engine_edge::{forget_departures, receive_dim_lifecycle};
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
@@ -37,6 +37,7 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
@@ -66,13 +67,16 @@ use mcrs_minecraft_protocol::{
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_save::{PlayerDat, write_player_dat};
 use mcrs_minecraft_text::{Color, IntoText, ItemHover, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 use mcrs_minecraft_vanilla_chat::{
     JoinAnnouncement, JoinAnnouncerPlugin, LeaveAnnouncement, LeaveAnnouncerPlugin,
 };
 use smallvec::SmallVec;
+use std::path::Path;
 use std::slice;
+use std::time::{Duration, Instant};
 
 use crate::host_app::session_of;
 use crate::mock_connection;
@@ -785,6 +789,74 @@ fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused
         })
         .collect();
     assert_eq!(spawned, [playing], "only the first client enters the world");
+}
+
+fn save_health(save: &Path, id: Uuid, health: f32) {
+    let mut root = NbtCompound::new();
+    root.put_float("Health", health);
+    let dat = PlayerDat::new(VERSION.world_version, root);
+    write_player_dat(save, id, &dat).unwrap();
+}
+
+fn finish_file_read(app: &mut App) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let woken = app.world().resource::<TickWake>().wait(deadline);
+    assert_eq!(woken, Some(Woken::PreGame), "the player file is not read");
+    app.update();
+}
+
+fn spawned_health(app: &App, dim: Entity, session: PlayerSession) -> Option<f32> {
+    app.world()
+        .resource::<DimInputs>()
+        .control(dim)
+        .iter()
+        .find_map(|message| match message {
+            ToDim::Spawn(spawn) if spawn.session == session => Some(&spawn.snapshot),
+            _ => None,
+        })?
+        .get("Health")?
+        .extract_float()
+}
+
+#[test]
+fn login_join_004_a_session_enters_with_the_file_that_a_session_before_it_saved() {
+    let save = std::env::temp_dir().join(format!("mcrs-login-reread-{}", Uuid::new_v4()));
+    save_health(&save, STEVE, 5.0);
+    let mut app = server(None);
+    app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
+    app.insert_resource(WorldSave(save.clone()));
+    let dim = dimension(&mut app);
+    let [first, second] = [(); 2].map(|()| {
+        let client = finish_configuration(&mut app, dim, "Steve", STEVE);
+        finish_file_read(&mut app);
+        client
+    });
+    let [first_session, second_session] =
+        [&first, &second].map(|client| session_of(&app, anchor(&app, client)).unwrap());
+
+    send(&mut app, &first, &ServerboundFinishConfiguration);
+    app.update();
+    assert_eq!(spawned_health(&app, dim, first_session), Some(5.0));
+
+    app.world_mut().despawn(first.connection);
+    app.update();
+    save_health(&save, STEVE, 9.0);
+    forget_departures(app.world_mut(), |departing| {
+        departing.session == first_session
+    });
+    while app
+        .world()
+        .resource::<TickWake>()
+        .wait(Instant::now() + Duration::from_millis(20))
+        .is_some()
+    {}
+    send(&mut app, &second, &ServerboundFinishConfiguration);
+    app.update();
+    finish_file_read(&mut app);
+
+    let entered = spawned_health(&app, dim, second_session);
+    let _ = std::fs::remove_dir_all(save);
+    assert_eq!(entered, Some(9.0));
 }
 
 #[test]

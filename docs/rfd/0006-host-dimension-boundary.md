@@ -550,6 +550,35 @@ A codec for one dimension only is not possible: a player that leaves that dimens
 a key that the next dimension does not know. A feature that needs such a codec, or a plugin that
 must add a codec while the server runs, would reopen this decision.
 
+## Read of the player file
+
+2026-12-30. This section adds one determination. The host read the player file two times for each
+join, and each read stopped the tick of the host. The first read gives the dimension and the pose
+for the spawn preparation. The second read gave the data for the entry, because LOGIN-JOIN-004 of
+`docs/spec/login.md` refuses stale data. Two sessions of one player can be in the configuration
+phase together. When one session enters, leaves and saves, the data that the other session read
+before is stale.
+
+The host now reads the file in a pool task and keeps the data on the session. The pass before the
+game state takes the result. The session waits in the configuration phase until then.
+
+One read is sufficient while no other session of the player enters the world:
+
+- A session starts only when no other session of the player is in the world or waits for its save.
+- A session of the player can write the file only after the host lets it enter the world.
+- At each entry, the host marks the other sessions of the same player with `OutdatedPlayerFile`.
+
+A marked session drops its data when the host lets it enter, and it reads the file again in a
+task. No other session of the player can enter during that read, and the save of the earlier
+session is complete. The dimension gets the player when the data arrives. The pose of the spawn
+preparation does not change.
+
+These options were rejected:
+
+- **A second read for each join.** Almost no join needs it.
+- **A read only at the entry.** The spawn preparation needs the dimension and the pose before it.
+- **A new read as soon as another session enters.** That session can still change the file.
+
 ## Baked tables
 
 2026-12-25. This section adds one determination. A server opens and closes many dimensions while

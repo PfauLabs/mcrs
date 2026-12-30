@@ -54,8 +54,8 @@ jobs:
 
       - name: install korsai
         env:
-          VERSION: 0.13.0
-          SHA256: bd7835952e27107e00d446c310126f3b04a7abcf5b4759bf5566f4867332be1e
+          VERSION: 0.25.1
+          SHA256: c2fdefcbeea179a9a9d3808a8c820b502026c876197edd976cc573c221eb40a5
         run: |
           name="korsai-${VERSION}-x86_64-unknown-linux-gnu"
           cd "${RUNNER_TEMP}"
