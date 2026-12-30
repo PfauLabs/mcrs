@@ -189,6 +189,37 @@ fn plain_body_cases() -> Vec<BodyCase> {
     ]
 }
 
+fn attribute_body_cases() -> Vec<BodyCase> {
+    vec![
+        BodyCase {
+            name: "dimension type with a source-only attribute",
+            registry: "minecraft:dimension_type",
+            input: compound(vec![(
+                "attributes",
+                compound(vec![
+                    ("minecraft:visual/fog_color", string("#112233")),
+                    ("minecraft:gameplay/straw_bed_rule", NbtTag::Byte(1)),
+                ]),
+            )]),
+            present: vec![("attributes.minecraft:visual/fog_color", string("#112233"))],
+            absent: vec!["attributes.minecraft:gameplay/straw_bed_rule"],
+        },
+        BodyCase {
+            name: "timeline with a source-only track",
+            registry: "minecraft:timeline",
+            input: compound(vec![(
+                "tracks",
+                compound(vec![
+                    ("minecraft:visual/fog_color", string("#112233")),
+                    ("minecraft:gameplay/straw_bed_rule", NbtTag::Byte(1)),
+                ]),
+            )]),
+            present: vec![("tracks.minecraft:visual/fog_color", string("#112233"))],
+            absent: vec!["tracks.minecraft:gameplay/straw_bed_rule"],
+        },
+    ]
+}
+
 fn condition_body_case() -> BodyCase {
     BodyCase {
         name: "enchantment condition fields and damage source tags",
@@ -447,6 +478,7 @@ fn substitute_key_body_cases() -> Vec<BodyCase> {
 
 fn body_cases() -> Vec<BodyCase> {
     let mut cases = plain_body_cases();
+    cases.extend(attribute_body_cases());
     cases.push(condition_body_case());
     cases.extend(enchantment_body_cases());
     cases.extend(key_body_cases());

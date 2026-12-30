@@ -1,7 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -11,8 +10,8 @@ use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Direction, Frame, Records, SessionState, put_raw};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{
-    AddedTag, Ctx, Handled, Outcome, RegistryEntry, child_mut, drop_source_only_tracks,
-    retain_counted,
+    AddedTag, Ctx, Handled, Outcome, RegistryEntry, child_mut, drop_source_only_attributes,
+    drop_source_only_tracks,
 };
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, no_before, translate_registry};
 use mcrs_minecraft_resource::rl;
@@ -162,7 +161,7 @@ pub(crate) fn registry_data(c: &mut Ctx<'_, State>, body: &[u8]) -> Result<(), T
 
 fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
     c.session
-        .count_pruned(drop_source_only_attributes(entry.tag));
+        .count_pruned(drop_source_only_attributes(NBT_RULES.layouts, entry.tag));
     c.session.count_pruned(drop_source_only_tracks(
         NBT_RULES.layouts,
         entry.registry,
@@ -200,18 +199,6 @@ fn held_registry(packet: &[u8]) -> Option<&str> {
     let mut input = packet;
     VarInt::decode(&mut input).ok()?;
     <&str>::decode(&mut input).ok()
-}
-
-fn drop_source_only_attributes(body: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(body) = body else {
-        return 0;
-    };
-    let Some(NbtTag::Compound(attributes)) = child_mut(body, "attributes") else {
-        return 0;
-    };
-    retain_counted(&mut attributes.child_tags, |(name, _)| {
-        !source_only_attribute(name)
-    })
 }
 
 pub(crate) fn transfer(
@@ -258,14 +245,4 @@ fn fill_fields(compound: &mut NbtCompound, fields: &[&str]) {
             compound.put_string(field, EMPTY_SOUND.to_string());
         }
     }
-}
-
-fn source_only_attribute(name: &str) -> bool {
-    let Some(older) = NBT_RULES
-        .layouts
-        .and_then(|pair| pair.older.environment_attributes)
-    else {
-        return false;
-    };
-    EnvironmentAttribute::read(name).is_some_and(|key| older.id(key).is_none())
 }

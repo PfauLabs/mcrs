@@ -8,17 +8,16 @@ use mcrs_minecraft_text::field_name::COMPONENTS;
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
     BLOCK_STATE_FIELDS, FieldRule, KeyPreference, KeySubstitute, ListSounds, NbtRules, Place,
-    Reach, Refused, SoundIdKey, SoundRule, TypedData, ValueRule, child_mut, retain_counted,
-    same_key,
+    Reach, Refused, SoundIdKey, SoundRule, TypedData, ValueRule, child_mut,
+    drop_source_only_attributes, drop_source_only_tracks, same_key,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 use crate::renames;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair};
+use mcrs_minecraft_protocol_layout::LayoutPair;
 
 pub(crate) const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
 pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
@@ -167,11 +166,15 @@ pub(crate) struct Removed {
 }
 
 pub(crate) fn down(registry: &str, body: &mut NbtTag) -> Removed {
-    let mut removed = Removed::default();
+    let mut removed = Removed {
+        degraded: 0,
+        pruned: drop_source_only_attributes(NBT_RULES.layouts, body)
+            .saturating_add(drop_source_only_tracks(NBT_RULES.layouts, registry, body)),
+    };
     match registry {
         TRIM_MATERIAL => trim_material(body),
         INSTRUMENT => removed.degraded = instrument(body),
-        BIOME => removed.pruned = biome(body),
+        BIOME => biome(body),
         ENCHANTMENT => enchantment(body),
         _ => {}
     }
@@ -243,16 +246,13 @@ fn instrument(body: &mut NbtTag) -> u64 {
     }
 }
 
-fn biome(body: &mut NbtTag) -> u64 {
+fn biome(body: &mut NbtTag) {
     let NbtTag::Compound(root) = body else {
-        return 0;
+        return;
     };
     let Some(NbtTag::Compound(attributes)) = child_mut(root, "attributes") else {
-        return 0;
+        return;
     };
-    let pruned = retain_counted(&mut attributes.child_tags, |(name, _)| {
-        !source_only_attribute(name)
-    });
     for (_, value) in &mut attributes.child_tags {
         let NbtTag::Compound(modifier) = value else {
             continue;
@@ -264,7 +264,6 @@ fn biome(body: &mut NbtTag) -> u64 {
             *value = argument;
         }
     }
-    pruned
 }
 
 fn enchantment(tag: &mut NbtTag) {
@@ -498,10 +497,6 @@ fn consume_effects(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
         }
     }
     Ok(lost)
-}
-
-fn source_only_attribute(name: &str) -> bool {
-    source_only_in(NBT_RULES.layouts, KeyTable::EnvironmentAttribute, name)
 }
 
 pub(crate) fn sherd_stacks(tag: &mut NbtTag) {
