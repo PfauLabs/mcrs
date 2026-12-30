@@ -1,21 +1,33 @@
-use std::fmt::Write as _;
-use std::path::Path;
-
+use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::observer::On;
 use bevy_ecs::prelude::With;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::{Commands, Query, Res};
 use bevy_math::DVec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_cells::DimensionExecutor;
-use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension, DimensionLabel};
 use mcrs_minecraft_engine_edge::TileDeltaLog;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_health::{Died, RespawnRequest, Revived};
+use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts};
+use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_section::SectionIndex;
+use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_network::Instant;
+use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
@@ -38,10 +50,75 @@ use crate::world::world_server::{
 const PLATFORM_Y: i32 = 116;
 const TICKS: usize = 260;
 const KILL_BOB: usize = 115;
+const KILL_CAT: usize = 200;
+const KILL_ANN: usize = 215;
 const TORCH: BlockPos = BlockPos::new(10, 117, 9);
 const SAND_START: BlockPos = BlockPos::new(3, 122, 3);
 const SAND_REST: BlockPos = BlockPos::new(3, PLATFORM_Y + 1, 3);
 const NAMES: [&str; 3] = ["ann", "bob", "cat"];
+
+#[derive(Clone)]
+struct InstantRespawnPlugin;
+
+impl Plugin for InstantRespawnPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_observer(give_kit)
+            .add_systems(FixedUpdate, respawn_cat_at_death.in_set(DamageSet::Report));
+    }
+}
+
+fn respawn_cat_at_death(
+    mut deaths: MessageReader<Died>,
+    players: Query<(&GameProfile, &Transform)>,
+    dimension: Res<DimensionLabel>,
+    mut requests: MessageWriter<RespawnRequest>,
+) {
+    for death in deaths.read() {
+        let Ok((profile, transform)) = players.get(death.target) else {
+            continue;
+        };
+        if profile.username == "cat" {
+            requests.write(RespawnRequest {
+                player: death.target,
+                dimension: dimension.0,
+                transform: transform.with_translation(transform.translation + DVec3::X * 8.0),
+            });
+        }
+    }
+}
+
+fn give_kit(revived: On<Revived>, players: Query<&GameProfile>, mut commands: Commands) {
+    if players
+        .get(revived.player)
+        .is_ok_and(|profile| profile.username == "cat")
+    {
+        commands
+            .entity(revived.player)
+            .give(one_of(Item::IronSword));
+    }
+}
+
+fn one_of(item: Item) -> ItemStack {
+    ItemStack::new(Kind(item.id().number()), Count::ONE)
+}
+
+fn open_chest_with_a_stack_on_the_cursor(server: &mut PlayServer, anchor: Entity) {
+    let player = server.player(anchor);
+    let world = server.world();
+    let cursor = world
+        .get::<PlayerHolders>(player)
+        .expect("a player has holders")
+        .cursor;
+    let chest = world.spawn(Slots::new(27)).id();
+    let mut commands = world.commands();
+    commands.entity(cursor).give(one_of(Item::Feather));
+    commands.entity(player).open_menu(
+        MenuLayout::of(MenuType::Generic9x3).expect("a chest has a layout"),
+        MenuParts::new([chest, player]).expect("a menu takes two parts"),
+        MenuButtons::default(),
+    );
+    world.flush();
+}
 
 struct Players {
     anchors: [Entity; 3],
@@ -201,6 +278,15 @@ impl Stage {
                 self.arrived,
             ),
             180 => run(server, ann, "tp @s 17.5 117 16.5"),
+            190 => {
+                let cat = server.player(cat);
+                let world = server.world();
+                world.commands().entity(cat).give(one_of(Item::IronIngot));
+                world.flush();
+            }
+            KILL_CAT => run(server, cat, "kill @s"),
+            210 => open_chest_with_a_stack_on_the_cursor(server, ann),
+            KILL_ANN => run(server, ann, "kill @s"),
             _ => {}
         }
     }
@@ -214,7 +300,11 @@ struct Evidence {
     mob_was_angry: bool,
     bob_respawns: usize,
     bob_kills: usize,
+    ann_held_before_death: Vec<StackValue>,
+    ann_closed_menus: usize,
     ann_held: Vec<StackValue>,
+    cat_held_before_death: Vec<StackValue>,
+    cat_held: Vec<StackValue>,
     bob_held_before_death: Vec<StackValue>,
     on_the_ground: Vec<Item>,
 }
@@ -240,6 +330,9 @@ fn record(executor: DimensionExecutor) -> Record {
         executor,
         blocks: BlockRules::Vanilla,
         default_op_level: 2,
+        extend: |app| {
+            app.add_dimension_plugin(InstantRespawnPlugin);
+        },
         ..WorldServer::default()
     }
     .start();
@@ -261,10 +354,16 @@ fn record(executor: DimensionExecutor) -> Record {
     let mut bob_respawns = 0;
     let mut bob_kills = 0;
     let mut mob_was_angry = false;
-    let mut bob_held_before_death = Vec::new();
+    let mut ann_closed_menus = 0;
+    let mut held_before_death: [Vec<StackValue>; 3] = Default::default();
     for at in 0..TICKS {
-        if at == KILL_BOB {
-            bob_held_before_death = held(&mut server, players.anchors[1]);
+        for (dies_at, (anchor, before)) in [KILL_ANN, KILL_BOB, KILL_CAT]
+            .into_iter()
+            .zip(players.anchors.into_iter().zip(&mut held_before_death))
+        {
+            if at == dies_at {
+                *before = held(&mut server, anchor);
+            }
         }
         stage.script(&mut server, &players, at);
         let packets = lockstep_tick(&mut server.app, label);
@@ -279,6 +378,7 @@ fn record(executor: DimensionExecutor) -> Record {
                 match (&data, name) {
                     (PacketPayload::Respawn(_), "bob") => bob_respawns += 1,
                     (PacketPayload::PlayerCombatKill { .. }, "bob") => bob_kills += 1,
+                    (PacketPayload::ContainerClose(_), "ann") => ann_closed_menus += 1,
                     _ => {}
                 }
                 lines.push(format!("tick {at} {name}: {data:?}"));
@@ -300,6 +400,11 @@ fn record(executor: DimensionExecutor) -> Record {
         .into_iter()
         .map(|stack| stack.item)
         .collect();
+    let [
+        ann_held_before_death,
+        bob_held_before_death,
+        cat_held_before_death,
+    ] = held_before_death;
     let evidence = Evidence {
         torch: block(&mut server, TORCH),
         sand_start: block(&mut server, SAND_START),
@@ -307,7 +412,11 @@ fn record(executor: DimensionExecutor) -> Record {
         mob_was_angry,
         bob_respawns,
         bob_kills,
+        ann_held_before_death,
+        ann_closed_menus,
         ann_held: held(&mut server, players.anchors[0]),
+        cat_held_before_death,
+        cat_held: held(&mut server, players.anchors[2]),
         bob_held_before_death,
         on_the_ground,
     };
@@ -348,15 +457,32 @@ fn expected_evidence() -> Evidence {
         mob_was_angry: true,
         bob_respawns: 1,
         bob_kills: 1,
-        ann_held: vec![StackValue {
+        ann_held_before_death: vec![StackValue {
             item: Item::Stone,
             count: 5,
+        }],
+        ann_closed_menus: 1,
+        ann_held: Vec::new(),
+        cat_held_before_death: vec![StackValue {
+            item: Item::IronIngot,
+            count: 1,
+        }],
+        cat_held: vec![StackValue {
+            item: Item::IronSword,
+            count: 1,
         }],
         bob_held_before_death: vec![StackValue {
             item: Item::Dirt,
             count: 4,
         }],
-        on_the_ground: vec![Item::Dirt, Item::Torch, Item::Porkchop],
+        on_the_ground: vec![
+            Item::Stone,
+            Item::Dirt,
+            Item::Torch,
+            Item::IronIngot,
+            Item::Feather,
+            Item::Porkchop,
+        ],
     }
 }
 
@@ -371,16 +497,4 @@ fn the_packets_and_tile_events_of_a_tick_do_not_depend_on_the_executor() {
     let multi = record(DimensionExecutor::Multi);
     assert_same(&single.lines, &multi.lines);
     assert_eq!(single.evidence, multi.evidence);
-}
-
-#[test]
-#[ignore = "writes the record, to compare it with the record of another commit"]
-fn write_the_tick_record() {
-    let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("tick_record.txt");
-    let mut text = String::new();
-    for line in record(DimensionExecutor::Single).lines {
-        writeln!(text, "{line}").expect("a string takes a line");
-    }
-    std::fs::write(&path, text).expect("the record is written");
-    println!("the record is in {}", path.display());
 }

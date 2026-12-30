@@ -45,6 +45,7 @@ pub struct WorldServer {
     pub worlds: WorldPlacement,
     pub executor: DimensionExecutor,
     pub world: Option<WorldFolder>,
+    pub extend: fn(&mut App),
 }
 
 impl Default for WorldServer {
@@ -55,6 +56,7 @@ impl Default for WorldServer {
             worlds: WorldPlacement::Inline,
             executor: DimensionExecutor::default(),
             world: None,
+            extend: |_| {},
         }
     }
 }
@@ -82,6 +84,7 @@ impl WorldServer {
                 app.add_plugins(plugins);
             }
         }
+        (self.extend)(&mut app);
         app.finish();
         app.cleanup();
         crate::support::update_until_playing(&mut app);
