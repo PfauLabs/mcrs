@@ -1,10 +1,10 @@
 use bevy::ecs::system::SystemParam;
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_block::chest::Chest;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags, Blocks};
 use mcrs_minecraft_client_column_cache::{ClientSectionsPlugin, ColumnStore};
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_engine_section::{LargestEntity, SectionSearch};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::Sitting;
@@ -19,10 +19,6 @@ const PORTALS: [&str; 3] = [
     "minecraft:end_portal",
     "minecraft:end_gateway",
 ];
-const FACING: &str = "facing";
-const TYPE: &str = "type";
-const LEFT: &str = "left";
-const RIGHT: &str = "right";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum SpectatorBlock {
@@ -36,7 +32,7 @@ pub(crate) enum SpectatorBlock {
 pub(crate) struct OtherHalf {
     dx: i32,
     dz: i32,
-    state: BlockStateId,
+    states: [BlockStateId; 2],
 }
 
 #[derive(Resource, Debug, Default)]
@@ -134,7 +130,7 @@ impl SpectatorBlocks {
                 !blocked(pos)
                     && !other.is_some_and(|half| {
                         let at = pos.offset(half.dx, 0, half.dz);
-                        block_at(at) == half.state && blocked(at)
+                        half.states.contains(&block_at(at)) && blocked(at)
                     })
             }
         }
@@ -177,24 +173,17 @@ fn lid_blocked(
         || sitting_cat_above(pos)
 }
 
-fn other_half(entry: &BlockEntry, state: BlockStateId) -> Option<OtherHalf> {
-    let facing = Direction::HORIZONTAL.into_iter().find(|direction| {
-        entry
-            .value_of(state, FACING)
-            .is_some_and(|v| v.renders_to(direction.name()))
-    })?;
-    let (other, toward) = if entry.value_of(state, TYPE)?.renders_to(LEFT) {
-        (RIGHT, Rotation::Clockwise90.rotate(facing))
-    } else if entry.value_of(state, TYPE)?.renders_to(RIGHT) {
-        (LEFT, Rotation::Clockwise90.rotate(facing).opposite())
-    } else {
-        return None;
-    };
-    let step = toward.normal();
+fn other_half(entry: &BlockEntry, state: BlockStateId, chest: Chest) -> Option<OtherHalf> {
+    let step = chest.partner_direction()?.normal();
+    let other = entry.with_text(state, "type", chest.kind.other().name())?;
     Some(OtherHalf {
         dx: step.x,
         dz: step.z,
-        state: entry.with_text(state, TYPE, other)?,
+        states: ["false", "true"].map(|water| {
+            entry
+                .with_text(other, "waterlogged", water)
+                .unwrap_or(other)
+        }),
     })
 }
 
@@ -209,13 +198,9 @@ fn state_role(
         .flags
         .contains(BlockStateFlags::OPENS_MENU)
     {
-        if [LEFT, RIGHT]
-            .into_iter()
-            .all(|half| entry.with_text(state, TYPE, half).is_some())
-        {
-            SpectatorBlock::Chest(other_half(entry, state))
-        } else {
-            SpectatorBlock::Target
+        match Chest::of(entry, state) {
+            Some(chest) => SpectatorBlock::Chest(other_half(entry, state, chest)),
+            None => SpectatorBlock::Target,
         }
     } else if portal {
         SpectatorBlock::Target
@@ -279,7 +264,25 @@ mod tests {
                 );
             }
         }
+        let wet = block_state(
+            "minecraft:chest",
+            &[
+                ("facing", "north"),
+                ("type", "right"),
+                ("waterlogged", "true"),
+            ],
+        );
         let lone = half("north", "left");
+        let block_at = |pos: BlockPos| match (pos.x, pos.y) {
+            (0, 0) => lone,
+            (1, 0) => wet,
+            (1, 1) => stone,
+            _ => air,
+        };
+        assert!(
+            !table.is_target(definitions, at, block_at, |_| false),
+            "water has no effect on the other half"
+        );
         let wrong_facing = half("south", "right");
         let block_at = |pos: BlockPos| match (pos.x, pos.y) {
             (0, 0) => lone,

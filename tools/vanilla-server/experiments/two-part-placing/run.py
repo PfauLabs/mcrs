@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """usage: MINECRAFT_EULA=true python3 -I run.py [OUT]"""
+import contextlib
 import importlib.util
 import json
 import os
@@ -150,8 +151,9 @@ def hinge(entry):
     return hinges.pop() if both and len(hinges) == 1 else entry
 
 
-def run(jar, cases):
-    with tempfile.TemporaryDirectory(prefix="two-part-placing-") as work:
+@contextlib.contextmanager
+def frozen_world(jar, prefix):
+    with tempfile.TemporaryDirectory(prefix=prefix) as work:
         work = Path(work)
         (work / "eula.txt").write_text("eula=true\n")
         (work / "server.properties").write_text(
@@ -180,17 +182,22 @@ pause-when-empty-seconds=-1
             server.ask("tp placer 3.5 -60 3.5 0 0", r"Teleported")
             server.ask("tick freeze", r"frozen")
             time.sleep(5)
-            recording, sequence = {}, 0
-            for case in cases:
-                looks = {}
-                for look in case.get("looks", LOOKS):
-                    sequence += 1
-                    entry = run_case(server, placer, case, look, sequence)
-                    looks[look] = entry if "cells" in case else hinge(entry)
-                recording[case["name"]] = looks
-            return recording
+            yield server, placer
         finally:
             server.stop()
+
+
+def run(jar, cases):
+    recording, sequence = {}, 0
+    with frozen_world(jar, "two-part-placing-") as (server, placer):
+        for case in cases:
+            looks = {}
+            for look in case.get("looks", LOOKS):
+                sequence += 1
+                entry = run_case(server, placer, case, look, sequence)
+                looks[look] = entry if "cells" in case else hinge(entry)
+            recording[case["name"]] = looks
+    return recording
 
 
 def main():

@@ -1,4 +1,5 @@
 use mcrs_minecraft_block::block_schema::PropertyValue;
+use mcrs_minecraft_block::chest::{Chest, ChestType};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
 use mcrs_minecraft_block_behaviour::{PlaceRequest, PlacedCell, Placement, WriteRefusal};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -7,6 +8,8 @@ use mcrs_minecraft_core::{Axis, Direction, Rotation};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::Unavailable;
 use mcrs_voxel::{BlockPos, BlockStateId, StateTable};
+
+use crate::chests::{Chests, Row};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
@@ -245,6 +248,7 @@ impl BlockPlacing {
         request: &PlaceRequest,
         target: BlockPos,
         replaced: BlockStateId,
+        chests: &Chests,
         mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
     ) -> Result<Placement, WriteRefusal> {
         let invalid = WriteRefusal::NotPlaceable;
@@ -271,9 +275,14 @@ impl BlockPlacing {
         let at = |offset| self.placed.get(row.first + offset).copied().ok_or(invalid);
         let (direction, width, hinge) = match row.parts {
             Parts::Single => {
+                let state = at(choice)?;
+                let state = match chests.row(state) {
+                    Some(row) => join_chest(chests, row, request, target, read)?.unwrap_or(state),
+                    None => state,
+                };
                 return Ok(Placement {
                     target,
-                    state: at(choice)?,
+                    state,
                     additional: None,
                 });
             }
@@ -339,6 +348,51 @@ impl BlockPlacing {
             _ => false,
         })
     }
+}
+
+fn join_chest(
+    chests: &Chests,
+    held: Row,
+    request: &PlaceRequest,
+    target: BlockPos,
+    mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+) -> Result<Option<BlockStateId>, WriteRefusal> {
+    let mut single_at = |direction: Direction| -> Result<_, WriteRefusal> {
+        let state = read(target + direction.normal())?;
+        Ok(chests.row(state).filter(|other| {
+            other.chest.kind == ChestType::Single
+                && chests.merged(held.block, other.block).is_some()
+        }))
+    };
+    let joined = if request.sneaking {
+        if request.face.is_vertical() {
+            None
+        } else {
+            let toward = request.face.opposite();
+            single_at(toward)?
+                .filter(|other| other.chest.facing.axis() != request.face.axis())
+                .and_then(|other| Some((other, pointing(other.chest.facing, toward)?)))
+        }
+    } else {
+        let facing = held.chest.facing;
+        let clockwise = Rotation::Clockwise90.rotate(facing);
+        let [left, right] = [single_at(clockwise)?, single_at(clockwise.opposite())?]
+            .map(|other| other.filter(|other| other.chest.facing == facing));
+        left.and_then(|other| Some((other, pointing(facing, clockwise)?)))
+            .or_else(|| {
+                right.and_then(|other| Some((other, pointing(facing, clockwise.opposite())?)))
+            })
+    };
+    Ok(joined.and_then(|(other, chest)| {
+        chests.state_in(held, chests.merged(held.block, other.block)?, chest)
+    }))
+}
+
+fn pointing(facing: Direction, toward: Direction) -> Option<Chest> {
+    ChestType::ALL
+        .into_iter()
+        .map(|kind| Chest { facing, kind })
+        .find(|chest| chest.partner_direction() == Some(toward))
 }
 
 #[must_use]

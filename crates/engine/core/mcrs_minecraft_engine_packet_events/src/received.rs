@@ -1,6 +1,7 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::event::EntityEvent;
+use bevy_ecs::event::{EntityEvent, Event};
 use bevy_ecs::prelude::Commands;
+use bevy_ecs::world::World;
 use bytes::Bytes;
 use mcrs_minecraft_protocol::table::{Row, Visit};
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -56,6 +57,7 @@ impl<R: Row> std::fmt::Debug for Received<R> {
 pub struct Trigger {
     name: &'static str,
     raise: fn(&mut Commands, Entity, Bytes),
+    observed: fn(&World) -> bool,
 }
 
 impl Trigger {
@@ -65,12 +67,28 @@ impl Trigger {
             raise: |commands, entity, data| {
                 commands.trigger(Received::<R>::new(entity, data));
             },
+            observed: is_observed_event::<Received<R>>,
         }
     }
 
     pub fn raise(self, mut commands: Commands, entity: Entity, data: Bytes) {
         (self.raise)(&mut commands, entity, data);
     }
+
+    pub(crate) fn is_observed(self, world: &World) -> bool {
+        (self.observed)(world)
+    }
+}
+
+fn is_observed_event<E: Event>(world: &World) -> bool {
+    world
+        .event_key::<E>()
+        .and_then(|key| world.observers().try_get_observers(key))
+        .is_some_and(|observers| {
+            !observers.global_observers().is_empty()
+                || !observers.component_observers().is_empty()
+                || !observers.entity_observers().is_empty()
+        })
 }
 
 impl std::fmt::Debug for Trigger {

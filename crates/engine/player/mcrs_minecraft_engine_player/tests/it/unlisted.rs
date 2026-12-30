@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
+use glam::DVec3;
 use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent};
 use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
@@ -15,11 +16,13 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_value::{PlayerSprinting, ShiftKey};
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_replication::{Listing, PlayerData, PlayerProfile, ReplicationData};
+use mcrs_minecraft_replication::{
+    Listing, PlayerData, PlayerProfile, Pose as PublishedPose, ReplicationData,
+};
 
 #[derive(Default)]
 struct Vanish;
@@ -153,6 +156,35 @@ fn a_player_that_joins_unlisted_spawns_unlisted() {
         (alice(), vec![event(id, EntityEvent::Hide)])
     );
     assert_eq!(listings(&mut app), [Listing::Unlisted]);
+}
+
+#[test]
+fn a_hidden_player_publishes_its_exact_pose_before_it_is_shown() {
+    let (mut app, dimension) = test_app();
+    let player = spawn_player(&mut app, dimension, 1);
+    let (id, ..) = joined(&mut app).unwrap();
+    app.world_mut()
+        .entity_mut(player)
+        .insert(HiddenEntity(Vanish));
+    assert_eq!(run_events(&mut app), vec![event(id, EntityEvent::Hide)]);
+
+    let moved = Transform::from_translation(DVec3::new(0.3, 0.0, 0.0))
+        .with_rotation(Rotation::new(90.0, 10.0));
+    *app.world_mut().get_mut::<Transform>(player).unwrap() = moved;
+    assert_eq!(run_events(&mut app), Vec::new());
+
+    app.world_mut()
+        .entity_mut(player)
+        .remove::<HiddenEntity<Vanish>>();
+    let pose = PublishedPose {
+        position: moved.translation,
+        look: moved.rotation.into(),
+    };
+    let exact = EntityEvent::Move(PlayerData::Pose(pose).into());
+    assert_eq!(
+        run_events(&mut app),
+        vec![event(id, exact), event(id, EntityEvent::Show)]
+    );
 }
 
 #[test]

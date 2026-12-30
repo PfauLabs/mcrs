@@ -66,6 +66,10 @@ impl CrowdGrid {
         self.homes.len()
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.homes.is_empty()
+    }
+
     pub(crate) fn position(&self, subject: EntityId) -> Option<[f64; 3]> {
         self.homes.get(&subject).map(|home| home.position)
     }
