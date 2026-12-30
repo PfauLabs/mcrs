@@ -138,15 +138,15 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
   data is then the end tag.
 - **Limits:** the server must not write entry data past the limits of BES-NET-002.
 - **Kept entry:** the block of a kept entry (`persistence.md`, SAVE-CHUNK-001) can be a block with a
-  block entity type. The server must then write a chunk entry with the type of that block and the
-  end tag. The client shows the block with default values. Without a chunk entry, the vanilla client
-  does not draw the image of the block entity, for example of a skull or a sign. For each other kept
-  entry, the server writes no chunk entry. A kept entry gives no `block_entity_data`.
+  block entity type. When no other entry gives that block a block entity, the server must write a
+  chunk entry with the type of that block and the end tag. Thus the client gets the bytes of a block
+  that has a block entity with no data. For each other kept entry, the server writes no chunk entry.
+  A kept entry gives no `block_entity_data`. Section 5 records the reference.
 
-Provenance: `source_suggested_black_box_confirmed`; `design` for the kept entry, with
-`source_suggested` for the client without a chunk entry. Kind: wire, unspecified for the order of
-the chunk entries. Confidence: high, medium for the kept entry. Experiment E1 agrees for
-`minecraft:chest` and `minecraft:mob_spawner`. Experiment E2 agrees for the end tag of
+Provenance: `source_suggested_black_box_confirmed`; `design` for the kept entry. Kind: wire,
+unspecified for the order of the chunk entries, deviation for the kept entry. Confidence: high.
+Experiment E1 agrees for `minecraft:chest` and `minecraft:mob_spawner`. Experiment E2 agrees for the
+end tag of
 `minecraft:creaking_heart`, `minecraft:conduit` and `minecraft:brushable_block` with no data.
 
 ---
@@ -553,7 +553,7 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
 | `minecraft:sign`, `minecraft:hanging_sign` | `front_text`, `back_text` | a side text: `messages`, `filtered_messages`, `color` and `has_glowing_text` (STK-SHP-071). Each message is a text |
 | `minecraft:mob_spawner` | `SpawnData` | spawn data |
 | `minecraft:trial_spawner` | `spawn_data` | spawn data |
-| `minecraft:piston` | `blockState` | a block state: the string or the compound of a palette entry of `block_states` (SAVE-CHUNK-001) |
+| `minecraft:piston` | `blockState` | a block state: the string or the compound of a palette entry of `block_states` (SAVE-CHUNK-001). The bullet Block state states each other value |
 | `minecraft:beacon`, `minecraft:banner` | `CustomName` | a text |
 | `minecraft:skull` | `custom_name` | a text |
 | `minecraft:skull` | `profile` | the saved form of `minecraft:profile` (STK-SHP-023) |
@@ -601,10 +601,28 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
   a `display_item` with such an id is absent from the client data.
 - **Unknown property:** a key of `properties` that is not a property of the block is an unknown
   key.
+- **Block state:** the table states the `blockState` that the server reads from each saved value.
+  The client data has the string for the default state of a block. For each other state, it has the
+  compound with `id` and with each property of the block. No value of `blockState` makes a kept
+  entry.
+
+  | Saved `blockState` | Block state |
+  |--------------------|-------------|
+  | the string is the id of a block | the default state of that block |
+  | the compound has the `id` of a block, and `properties` is absent or is not a compound | the default state of that block |
+  | a property is absent, has a value that is not valid, or is not a String | that property has its value of the default state, and each other property stays |
+  | the compound has an unknown property | the property has no effect, and each other property stays |
+  | the id names no block, or is not a valid name | `minecraft:air` |
+  | the string has properties, for example `"minecraft:oak_stairs[facing=east]"` | `minecraft:air` |
+  | the compound has no `id`, or an `id` that is not a String | `minecraft:air` |
+  | the value is absent, or is not a String and not a compound | `minecraft:air` |
+
+  An id with no namespace has the namespace `minecraft`.
 - **Invalid value:** the server must not send a value that is not valid for its form. The key then
   counts as a key that the saved data does not have (BES-KEY-003). In these cases, only a part of the
   value is absent, and the other parts stay:
   - an element of a list that is not valid;
+  - a property of `blockState` that is not valid;
   - a stack of `sherds` that is not valid;
   - a limit of `custom_spawn_rules`, or `equipment`, that is not valid;
   - an entry of a component patch that is not valid (STK-SAV-006);
@@ -633,6 +651,11 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
   `Items:[{Slot:0b,id:"minecraft:apple",count:1,secret:1,components:{"minecraft:custom_data":{a:1}}}]`.
   The client data has
   `Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"minecraft:custom_data":{a:1}}}]`.
+- **Example:** the saved data of a piston has
+  `blockState:{id:"minecraft:oak_stairs",properties:{facing:"up",half:"top",secret:"x"}}`. The
+  client data has the `id` and
+  `properties:{facing:"north",half:"top",shape:"straight",waterlogged:"false"}`. The next save has
+  the saved value without a change.
 - **Example:** a message of a sign is
   `{text:"t",bold:1b,click_event:{action:"show_dialog",dialog:{type:"mcrs:secret"}}}`.
   The client data has `{text:"t",bold:1b}`. The next save has the full message.
@@ -643,7 +666,8 @@ Private data, Save, Depth of nested events and Dialog that does not decode; `sou
 BES-KEY-002, for `minecraft:hanging_sign`, and for the components `minecraft:bucket_entity_data`,
 `minecraft:entity_data` and `minecraft:block_entity_data`. Kind: wire, deviation for the save.
 Confidence: high, medium for the `source_suggested` parts. Experiment E6 agrees for each other row
-of the table.
+of the table of the forms. Experiment E10 agrees for each row of the table of the block states
+(`tools/vanilla-server/experiments/block-entity-invalid/entries.jsonl`).
 
 ### BES-KEY-007: Slots of `Items`
 
@@ -682,7 +706,7 @@ high. Experiment E9 agrees for each other row, with `setblock` and with a save f
 Use a vanilla server of the game version of `assets/minecraft/version.json`. For E1, set
 `network-compression-threshold=-1` and connect one scripted client. For E2 and E3, the script
 starts the server, the frame tee of `tools/mcrs_minecraft_client_recorder` and the vanilla client.
-For E5, E6 and E9, the script starts the server and a scripted client.
+For E5, E6, E9 and E10, the script starts the server and a scripted client.
 
 | Experiment | Steps | Rule |
 |------------|-------|------|
@@ -695,8 +719,23 @@ For E5, E6 and E9, the script starts the server and a scripted client.
 | E7 | Put a relay between the vanilla server and the vanilla client. In a chunk entry and in a `block_entity_data` packet, replace the `CustomName` of a `minecraft:banner`, one line of a sign and one of two stacks of a campfire. For each text, use a text with a hover event of an unknown item, and then the map `{bold:1b}`. For the stack, use an unknown item. Expected: the session stays in each case. The sign shows each line for the first text, and four empty lines for the second value. The campfire shows the other stack. | BES-NET-006 |
 | E8 | This experiment did not run. Do the steps of E2 with these 23 types: `minecraft:trapped_chest`, `minecraft:ender_chest`, `minecraft:jukebox`, `minecraft:dispenser`, `minecraft:dropper`, `minecraft:brewing_stand`, `minecraft:enchanting_table`, `minecraft:end_portal`, `minecraft:daylight_detector`, `minecraft:hopper`, `minecraft:comparator`, `minecraft:shulker_box`, `minecraft:smoker`, `minecraft:blast_furnace`, `minecraft:lectern`, `minecraft:bell`, `minecraft:beehive`, `minecraft:sculk_sensor`, `minecraft:calibrated_sculk_sensor`, `minecraft:sculk_catalyst`, `minecraft:sculk_shrieker`, `minecraft:chiseled_bookshelf` and `minecraft:crafter`. Give each container a stack, a `CustomName` and a `lock`. Give a second container of each type of CTL-HLD-001 a `LootTable` and a `LootTableSeed`. Expected: the entry data of each type is the end tag, and no type gets a `block_entity_data`. | BES-KEY-001, BES-NET-005 |
 | E9 | Run `tools/vanilla-server/experiments/block-entity-invalid/slots.py` with the path of an output file. It places a campfire, a shelf and a chest for each list of `Slot` tags with `setblock`. Then it stops the server, writes the same lists into the region file and starts the server again. A row of the output holds the slots and the counts of the client data and of the next save. Result: `slots.jsonl` in the same directory. The two sources give the same result. The next save of the game is equal to the client data. A chest holds the same stacks as the other two blocks, in the slots 0 to 26. The entry data of the chest is the end tag. | BES-KEY-007, STK-SAV-010 |
+| E10 | Run `tools/vanilla-server/experiments/block-entity-invalid/entries.py`, which `persistence.md` states in its experiment E9. Result: `entries.jsonl` in the same directory. The client data and the next save of the vanilla server have the same `blockState`. A block with only an entry of an unknown `id` has no chunk entry. | BES-KEY-006, BES-NET-003 |
 
 ## 5. Intentional deviations
+
+### Chunk entry of a kept entry
+
+- **Rule:** BES-NET-003.
+- **Reference:** the vanilla server writes no chunk entry for a block whose saved entry gives no
+  block entity. Example: a skull whose entry has an unknown `id`. The run of experiment E10 shows
+  it.
+- **Reason:** the client then has one state for a block with a block entity type. The next chunk
+  packet of the vanilla server can have the chunk entry, because a read of the block data makes a
+  new block entity.
+- **Visible to the client:** yes, only for an entry that a tool, a data pack or another version
+  wrote.
+- **Bug reference:** none.
+- **Test:** a differential test does not use such an entry.
 
 ### Keys that the client does not use
 
