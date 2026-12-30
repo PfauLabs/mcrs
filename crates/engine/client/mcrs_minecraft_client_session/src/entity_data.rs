@@ -1,7 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
+use mcrs_minecraft_engine_entity_data::{EntityDataAppExt, ReceivedTarget};
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_entity_kind::Tame;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{FrozenTicks, Sitting};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
@@ -10,6 +14,7 @@ use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::WireLookup;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity_data_index as index;
 use mcrs_minecraft_registries::{CurrentRegistries, Named};
 
 pub struct EntityDataPlugin;
@@ -17,7 +22,32 @@ pub struct EntityDataPlugin;
 impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(on_set_entity_data);
+        app.received_data(EntityType::ALL)
+            .entry(index::TICKS_FROZEN, |value, entity| {
+                if let MetaDataValue::VarInt(ticks) = value
+                    && entity.target() == ReceivedTarget::Own
+                {
+                    entity.set(FrozenTicks(ticks.0));
+                }
+            });
+        app.received_data(&kinds_that(|kind| Tame::of(kind).is_some()))
+            .entry(index::TAME_FLAGS, |value, entity| {
+                if let MetaDataValue::Byte(flags) = value {
+                    let sitting = flags.cast_unsigned() & index::TAME_FLAG_SITTING != 0;
+                    entity.set(Sitting(sitting));
+                }
+            });
     }
+}
+
+fn kinds_that(holds: impl Fn(EntityType) -> bool) -> Vec<EntityType> {
+    let kinds = EntityType::ALL.iter().copied();
+    kinds.filter(|&kind| holds(kind)).collect()
+}
+
+#[must_use]
+pub fn initial_entity_data() -> impl Bundle {
+    FrozenTicks::default()
 }
 
 #[derive(EntityEvent, Debug)]

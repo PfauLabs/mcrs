@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_entity_value"
+description = "The values of an entity that the server sends and the client holds: the name and its visibility, invisibility, sneaking, sprinting, sitting, the shown health and the freeze time"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+mcrs_minecraft_item.workspace = true
+mcrs_minecraft_registries.workspace = true
+serde = { workspace = true, features = ["derive"] }
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]

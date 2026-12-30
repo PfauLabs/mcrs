@@ -10,11 +10,12 @@ use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::{AttackTarget, Mob};
-use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerSprinting};
+use mcrs_minecraft_engine_player_state::CarriedFileState;
 use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
@@ -147,14 +148,7 @@ impl EntityView for LootView<'_, '_, '_> {
     }
 
     fn is_sprinting(&self, entity: Entity) -> Option<bool> {
-        Some(
-            self.facts
-                .entities
-                .get(entity)
-                .ok()?
-                .sprinting?
-                .is_sprinting(),
-        )
+        Some(self.facts.entities.get(entity).ok()?.sprinting?.0)
     }
 
     fn is_living(&self, entity: Entity) -> Option<bool> {

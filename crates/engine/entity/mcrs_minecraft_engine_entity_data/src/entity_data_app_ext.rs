@@ -3,14 +3,21 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::entry_table::{Arrival, BitsSource, EntryTable, RowPart, ValueSource};
 use crate::entry_value::{BitsValue, EntryValue, EntryView};
+use crate::received_data::{ReadEntry, ReceivedData};
 
 pub trait EntityDataAppExt {
     fn entity_data<'a>(&'a mut self, kinds: &'a [EntityType]) -> EntityDataRows<'a>;
+
+    fn received_data<'a>(&'a mut self, kinds: &'a [EntityType]) -> ReceivedDataRows<'a>;
 }
 
 impl EntityDataAppExt for App {
     fn entity_data<'a>(&'a mut self, kinds: &'a [EntityType]) -> EntityDataRows<'a> {
         EntityDataRows { app: self, kinds }
+    }
+
+    fn received_data<'a>(&'a mut self, kinds: &'a [EntityType]) -> ReceivedDataRows<'a> {
+        ReceivedDataRows { app: self, kinds }
     }
 }
 
@@ -52,6 +59,21 @@ impl EntityDataRows<'_> {
         let mut table = self.app.world_mut().get_resource_or_init::<EntryTable>();
         for &kind in self.kinds {
             table.bind(kind, index, part);
+        }
+        self
+    }
+}
+
+pub struct ReceivedDataRows<'a> {
+    app: &'a mut App,
+    kinds: &'a [EntityType],
+}
+
+impl ReceivedDataRows<'_> {
+    pub fn entry(self, index: u8, read: ReadEntry) -> Self {
+        let mut table = self.app.world_mut().get_resource_or_init::<ReceivedData>();
+        for &kind in self.kinds {
+            table.bind(kind, index, read);
         }
         self
     }

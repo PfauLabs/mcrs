@@ -22,7 +22,7 @@ use crate::count_timers::{
 use crate::health_request::{ClampCursor, apply_health_requests, clamp_health};
 use crate::revived::{fill_air, fill_health};
 use crate::shown_health::{
-    DeathPose, ShownAir, ShownHealth, hide_death, hide_removed_health, show_death,
+    DeathPose, HealthEntry, ShownAir, hide_death, hide_removed_health, show_death,
     show_inserted_health,
 };
 use crate::spawn_health::give_start_health;
@@ -152,7 +152,7 @@ fn add_shown_health(app: &mut App) {
         .filter(|&kind| LivingKind::of(kind).is_some())
         .collect();
     app.entity_data(&living)
-        .entry::<ShownHealth>(index::HEALTH)
+        .entry::<HealthEntry>(index::HEALTH)
         .over::<DeathPose>(index::POSE);
     app.entity_data(&[EntityType::Player])
         .entry::<ShownAir>(index::AIR_SUPPLY);

@@ -6,6 +6,7 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::Sitting;
 use mcrs_minecraft_entity_visual::{Motion, SyncedData};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -56,12 +57,19 @@ fn index_spectator_blocks(blocks: Res<Blocks>, mut table: ResMut<SpectatorBlocks
     *table = SpectatorBlocks::of(&blocks.0);
 }
 
+type Cats = (
+    &'static EntityType,
+    &'static SyncedData,
+    &'static Motion,
+    &'static Sitting,
+);
+
 #[derive(SystemParam)]
 pub struct SpectatorTargets<'w, 's> {
     table: Res<'w, SpectatorBlocks>,
     blocks: Option<Res<'w, Blocks>>,
     store: Option<Res<'w, ColumnStore>>,
-    cats: Query<'w, 's, (&'static EntityType, &'static SyncedData, &'static Motion)>,
+    cats: Query<'w, 's, Cats>,
 }
 
 impl SpectatorTargets<'_, '_> {
@@ -126,15 +134,12 @@ impl SpectatorBlocks {
     }
 }
 
-fn sitting_cat_in_box_above(
-    cats: &Query<(&EntityType, &SyncedData, &Motion)>,
-    pos: BlockPos,
-) -> bool {
+fn sitting_cat_in_box_above(cats: &Query<Cats>, pos: BlockPos) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter().any(|(&kind, data, motion)| {
+    cats.iter().any(|(&kind, data, motion, sitting)| {
         kind == EntityType::Cat
-            && data.is_sitting()
+            && sitting.0
             && data.dimensions(kind).is_some_and(|size| {
                 Aabb::of_entity(motion.current.position, size.width, size.height)
                     .intersects(&lid_box)
@@ -388,16 +393,12 @@ mod tests {
                     uuid: mcrs_minecraft_protocol::uuid::Uuid::from_u128(1),
                 },
                 EntityType::Cat,
-                SyncedData {
-                    tame_flags: u8::from(sitting),
-                    ..SyncedData::default()
-                },
+                SyncedData::default(),
+                Sitting(sitting),
                 Motion::new(Placement::new(position, 0.0, 0.0), DVec3::ZERO),
             ));
             let found = world
-                .run_system_once(move |cats: Query<(&EntityType, &SyncedData, &Motion)>| {
-                    sitting_cat_in_box_above(&cats, lid)
-                })
+                .run_system_once(move |cats: Query<Cats>| sitting_cat_in_box_above(&cats, lid))
                 .unwrap();
             assert_eq!(found, expected, "{name}");
         }

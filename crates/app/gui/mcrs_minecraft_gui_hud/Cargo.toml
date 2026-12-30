@@ -33,6 +33,7 @@ mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_experience = { workspace = true, features = ["bevy"] }

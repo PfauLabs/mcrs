@@ -2,7 +2,8 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_health::LifeReset;
-use mcrs_minecraft_engine_player_state::{FireTicks, FrozenTicks, PlayerFood, PortalCooldown};
+use mcrs_minecraft_engine_player_state::{FireTicks, PlayerFood, PortalCooldown};
+use mcrs_minecraft_entity_value::FrozenTicks;
 
 pub(crate) fn reset_file_state(
     reset: On<LifeReset>,

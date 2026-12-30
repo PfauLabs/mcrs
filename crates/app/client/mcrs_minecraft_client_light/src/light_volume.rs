@@ -229,6 +229,13 @@ fn dirtied_section(at: SectionPos, scope: &Scope) -> impl Iterator<Item = IVec3>
     })
 }
 
+fn reset(extent: ColumnLayout) -> VolumeCommand {
+    VolumeCommand::Reset {
+        min_section_y: extent.min_section_y(),
+        sections: extent.sections().get(),
+    }
+}
+
 impl LightVolumeFeed {
     pub fn idle(&self) -> bool {
         self.to_build.is_empty() && self.building.is_empty() && self.dirty.is_empty()
@@ -236,6 +243,15 @@ impl LightVolumeFeed {
 
     fn clear(&mut self) {
         *self = Self::default();
+    }
+
+    fn stop(&mut self, queue: &VolumeQueue) {
+        if let Some(extent) = self.extent
+            && queue.radius() > 0
+        {
+            queue.push(reset(extent));
+        }
+        self.clear();
     }
 
     fn start(
@@ -251,10 +267,7 @@ impl LightVolumeFeed {
         self.generation = generation;
         self.extent = Some(scope.extent);
         self.camera = column_of(scope.camera);
-        queue.push(VolumeCommand::Reset {
-            min_section_y: scope.extent.min_section_y(),
-            sections: scope.extent.sections().get(),
-        });
+        queue.push(reset(scope.extent));
         let mut resident: Vec<ColumnPos> = store.resident().map(|(at, _)| at).collect();
         resident.sort_unstable_by_key(|&at| scope.columns_from_camera(at));
         for at in resident {
@@ -593,7 +606,7 @@ fn feed_light_volume(
         (colours, blocks, store.extent(), radius)
     else {
         if feed.active {
-            feed.clear();
+            feed.stop(&queue);
         }
         return;
     };
@@ -1094,6 +1107,7 @@ mod tests {
         a_departed_column_evicts_every_brick_it_built();
         moving_the_camera_evicts_what_leaves_and_builds_what_enters_the_radius();
         switching_off_and_on_resets_and_rescans_without_replaying_old_changes();
+        a_disconnect_resets_the_volume_and_a_rejoin_builds_it_again();
         a_new_extent_resets_the_volume();
         reloaded_colours_rebuild_and_recolour_the_radius();
     }
@@ -1201,6 +1215,23 @@ mod tests {
             .collect();
         assert_eq!(bricks(&back), rows_of(&[kept, new], -1..=3));
         assert_eq!(built.len(), bricks(&back).len(), "each brick is built once");
+    }
+
+    fn a_disconnect_resets_the_volume_and_a_rejoin_builds_it_again() {
+        let mut app = app(1);
+        let at = ColumnPos::new(0, 0);
+        store(&mut app).insert(at, column_lit());
+        assert_eq!(bricks(&settle(&mut app)), rows_of(&[at], -1..=3));
+
+        store(&mut app).clear();
+        assert_eq!(settle(&mut app), [Sent::Reset(0, 4)]);
+        assert_eq!(settle(&mut app), [], "one disconnect resets once");
+
+        store(&mut app).enter(EXTENT);
+        store(&mut app).insert(at, column_lit());
+        let back = settle(&mut app);
+        assert_eq!(back[0], Sent::Reset(0, 4));
+        assert_eq!(bricks(&back), rows_of(&[at], -1..=3));
     }
 
     fn a_new_extent_resets_the_volume() {

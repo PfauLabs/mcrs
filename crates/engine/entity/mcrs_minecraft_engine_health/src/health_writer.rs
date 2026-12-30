@@ -46,11 +46,12 @@ mod tests {
     use bevy_app::App;
     use bevy_ecs::system::RunSystemOnce;
     use mcrs_minecraft_damage::HealthState;
+    use mcrs_minecraft_entity_value::ShownHealth;
 
     use super::*;
     use crate::HealthPlugin;
     use crate::health::{Dying, Health};
-    use crate::shown_health::{DeathPose, ShownHealth};
+    use crate::shown_health::DeathPose;
 
     #[test]
     fn the_last_of_several_writes_of_one_system_decides_what_viewers_see() {

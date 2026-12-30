@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_mob_attributes::{
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::OnGround;
@@ -37,8 +38,8 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
     CarriedFileState, ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, FireTicks,
-    FrozenTicks, Ints, ListedGameMode, PlayerAppearance, PlayerFood, PlayerSprinting,
-    PortalCooldown, SavedTransform, SentAbilities, ShiftKey, TeleportSync, state_keys,
+    Ints, ListedGameMode, PlayerAppearance, PlayerFood, PortalCooldown, SavedTransform,
+    SentAbilities, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,

@@ -20,10 +20,10 @@ use mcrs_minecraft_core::LightLevel;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, EntityBirths};
 use mcrs_minecraft_engine_entity_data::{
-    Billboard, Brightness, CustomName, DisplayScale, DisplayText, EntityDataAppExt, EntryData,
-    EntryValue, Front, InteractionHeight, InteractionWidth, InterpolationDuration,
-    InterpolationStart, ItemDisplayContext, ItemRotation, NameVisible, NoBasePlate, RightArmPose,
-    ShowArms, ShownBlock, ShownItem, TextShadow, Translation,
+    Billboard, Brightness, DisplayScale, DisplayText, EntityDataAppExt, EntryData, EntryValue,
+    Front, InteractionHeight, InteractionWidth, InterpolationDuration, InterpolationStart,
+    ItemDisplayContext, ItemRotation, NoBasePlate, RightArmPose, ShowArms, ShownBlock, ShownItem,
+    TextShadow, Translation,
 };
 use mcrs_minecraft_engine_entity_motion::still_entity;
 use mcrs_minecraft_engine_session::Owner;
@@ -34,6 +34,7 @@ use mcrs_minecraft_entity_kind::kind::{
     ArmorStand, BlockDisplay, Interaction, ItemDisplay, ItemFrame, Pig, TextDisplay,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, NameVisible};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};

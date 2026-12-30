@@ -68,6 +68,8 @@ pub const SHARED_FLAG_SPRINT: u8 = 1 << 3;
 pub const SHARED_FLAG_INVISIBLE: u8 = 1 << 5;
 pub const SHARED_FLAG_GLOWING: u8 = 1 << 6;
 
+pub const TAME_FLAG_SITTING: u8 = 1 << 0;
+
 pub const ITEM_DISPLAY_CONTEXT_773: u8 = 24;
 pub const COPPER_GOLEM_WEATHERING_773: u8 = 16;
 pub const MANNEQUIN_PROFILE_773: u8 = 17;

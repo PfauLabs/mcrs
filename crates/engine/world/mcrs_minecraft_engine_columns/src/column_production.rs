@@ -98,16 +98,24 @@ impl ColumnProduction {
         self.views.iter().copied().eq(views)
     }
 
-    pub fn want(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
+    #[must_use]
+    pub fn want(&mut self, column: ColumnPos, store: &ColumnStoreLink) -> bool {
+        if !self.is_reached(column, 0) {
+            return false;
+        }
         self.failed.remove(&column);
         self.due.push(column);
         self.wanted
             .entry(column)
             .or_insert_with(|| Wanted::new(Delivery::Version, store.last_written(column)))
             .delivery = Delivery::Version;
+        true
     }
 
     fn relight(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
+        if !self.is_reached(column, 0) {
+            return;
+        }
         self.due.push(column);
         self.wanted
             .entry(column)
@@ -151,7 +159,7 @@ impl ColumnProduction {
     fn arrive(&mut self, column: ColumnPos, stored: StoredColumn, source: Source, lights: Lights) {
         self.fetching.remove(&column);
         self.recheck_ring(column);
-        if lights == Lights::Yes && self.views.iter().any(|view| view.reaches(column, 1)) {
+        if lights == Lights::Yes && self.is_viewed(column) {
             for (y, section) in (stored.min_section_y..).zip(&stored.sections) {
                 self.light_edits.push(ColdLightEdit::Load {
                     pos: SectionPos::new(column.x, y, column.z),
@@ -188,7 +196,11 @@ impl ColumnProduction {
     }
 
     pub(crate) fn is_viewed(&self, column: ColumnPos) -> bool {
-        self.views.iter().any(|view| view.reaches(column, 1))
+        self.is_reached(column, 1)
+    }
+
+    fn is_reached(&self, column: ColumnPos, slack: i32) -> bool {
+        self.views.iter().any(|view| view.reaches(column, slack))
     }
 
     pub(crate) fn screen(
@@ -649,7 +661,7 @@ mod tests {
         let mut production = ColumnProduction::default();
         let mut views = vec![view(40, 0, 2)];
         production.screen(&mut views, None, &mut store);
-        production.want(column, &store);
+        assert!(production.want(column, &store));
         let mut pending = Vec::new();
         let loading = ColumnLoading::bounded(0..=0);
         production.move_wanted(Some(&loading), &mut store, Lights::No, &mut pending);
@@ -692,7 +704,7 @@ mod tests {
             store.generate_through_world();
             let mut production = ColumnProduction::default();
             production.screen(&mut vec![view(0, 0, 2)], None, &mut store);
-            production.want(column, &store);
+            assert!(production.want(column, &store));
             let mut loading = ColumnLoading::bounded(0..=0);
             let mut pending = Vec::new();
             production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
@@ -746,6 +758,32 @@ mod tests {
                 (delivered, delivered),
                 "the lit generated column is put and sent only while no dimension holds it, {while_unlit:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_block_change_relights_only_the_columns_that_a_view_reaches() {
+        let changed = ColumnPos::new(2, 0);
+        for (viewed, relit) in [
+            (view(0, 0, 3), vec![1, 2, 3]),
+            (view(0, 0, 2), vec![1, 2]),
+            (view(40, 0, 2), vec![]),
+        ] {
+            let mut store = ColumnStoreLink::default();
+            let mut production = ColumnProduction::default();
+            production.screen(&mut vec![viewed], None, &mut store);
+            production.note_block_changes(
+                [BlockChange {
+                    pos: BlockPos::new(changed.x << 4, 0, 0),
+                    state: BlockStateId::AIR,
+                }],
+                |near| near.z == 0,
+                &store,
+                Lights::Yes,
+            );
+            let mut wanted: Vec<i32> = production.wanted.keys().map(|near| near.x).collect();
+            wanted.sort_unstable();
+            assert_eq!(wanted, relit, "{viewed:?}");
         }
     }
 
