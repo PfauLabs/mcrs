@@ -36,6 +36,7 @@ sources:
   - pr:1106
   - pr:1394
   - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/drowning_plugin.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/fire_plugin.rs
   - pr:1089
   - crates/engine/host/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/spawn_position.rs
@@ -228,7 +229,7 @@ The group exposes these members separately:
 | `PlayerSwingBroadcastPlugin` | every arm swing and the swing state of a player | leave out `VanillaSwingPlugin` too, and send your own packets |
 | `VanillaSwingPlugin` | punch and piercing-weapon stab inputs | trigger `SwingPlayer`; accepted placements and hand drops have their own producers |
 | `VanillaPlayerAttackPlugin` | attack packets becoming damage and knockback | supply your own attack policy[^pr1106] |
-| `VanillaEnvironmentDamagePlugin` | the air supply of a player and drowning damage | push your own hit in `DamageSet::PlayerCollect`[^pr1394] |
+| `VanillaEnvironmentDamagePlugin` | the air supply of a player, drowning damage, and burning, fire and lava damage | push your own hit in `DamageSet::PlayerCollect`[^pr1394] |
 
 Player vitals remain in `VanillaEntityAttributesPlugin`, which installs `PlayerDeathPlugin` alongside the attribute plugins. Replacing the respawn policy keeps health, death packets and the engine's restore mechanism.[^pr1082] Death drops and messages are independent members.[^pr1084] Swing requests use the engine cooldown and observer replication even when your own system triggers them.[^pr1064]
 

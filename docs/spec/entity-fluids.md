@@ -154,8 +154,8 @@ Provenance: `source_suggested`. Kind: client agreement, and deviation for a chun
 
 - **Inputs:** the path of the entity in this tick; the fluid cells along it.
 - **Behavior:** the test applies in the block effects step, after the entity moves. The entity has
-  path contact with a fluid when its box touches a cell of that fluid at any point of the path. The
-  cell counts from its bottom to its surface. The path has the parts of PHY-GRV-014. An
+  path contact with a fluid when its box touches a cell of that fluid in a cell that the walk of
+  FLD-DET-005 visits. The cell counts from its bottom to its surface. The path has the parts of PHY-GRV-014. An
   overlap of `1.0E-7` or less is no contact.
 - **Postconditions:**
   - Path contact and "in a fluid" are two tests. An entity can fall 3 blocks in one tick through
@@ -163,6 +163,20 @@ Provenance: `source_suggested`. Kind: client agreement, and deviation for a chun
   - The ignition by lava and the extinguish by water use path contact (ENV-FIR-006, ENV-FIR-007).
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
+
+### FLD-DET-005: The walk
+
+- **Inputs:** the position at the start of the segment; the current position; the box of the entity.
+- **Behavior:** the walk serves each contact block and each fluid.
+  1. The segment is straight. A mob has its move of this tick. For a player, a fluid uses one
+     accepted move, and a contact block uses the accepted moves of this tick (FLD-DEV-002).
+  2. The cells of the start box have the count 0. Each cell boundary that the leading corner of the
+     box crosses adds 1 to the count.
+  3. The walk visits each cell that the box covers at the counts 0 to 15.
+  4. The walk also visits each cell of the end box.
+
+Provenance: `source_suggested`. Kind: client agreement, and deviation for the order (FLD-DEV-002).
+Confidence: medium.
 
 ### FLD-DET-004: Moment of the fluid test
 
@@ -556,3 +570,17 @@ These rules have no result yet:
 - **Bug reference:** none.
 - **Test:** a differential test compares the contact with a fluid only when the chunks near the
   entity are complete.
+
+### FLD-DEV-002: The walk uses one straight segment
+
+- **Rule:** FLD-DET-005.
+- **Reference:** each move is one segment with the axis order of PHY-COL-002. The effects run in
+  the order of the counts.
+- **mcrs:** one straight segment with no axis order. For the contact blocks of a player, the
+  accepted moves of one tick are one segment. The effects do not run in the order of the counts.
+- **Reason:** the contacts of a tick then depend only on the positions at its start and its end. The
+  number of moves that arrive in one tick does not change them.
+- **Visible to the client:** yes, for a move that turns a corner. mcrs can find a contact that the
+  game does not find, and the reverse.
+- **Bug reference:** none.
+- **Test:** a differential test compares only entities with one move on one axis in the tick.

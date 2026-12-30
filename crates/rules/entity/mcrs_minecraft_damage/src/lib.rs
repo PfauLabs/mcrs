@@ -2,7 +2,6 @@
 
 extern crate alloc;
 
-mod air;
 mod damage_source;
 mod damage_tags;
 mod damage_type_rules;
@@ -18,7 +17,6 @@ mod hurt_by;
 mod hurt_timers_state;
 mod knockback;
 
-pub use air::{Air, AirStep, Breath, Lungs};
 pub use damage_source::DamageSource;
 pub use damage_tags::DamageTags;
 pub use damage_type_rules::DamageTypeRules;

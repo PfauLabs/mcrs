@@ -300,10 +300,19 @@ Rules:
   source, also a hit of the base entity tick, writes to `PendingHits`. No source calls `hurt`
   directly.
 - The hits of the base entity tick are the exception to the two apply points. The hits of a player
-  apply in `DamageSet::PlayerApply`. The hits of another entity apply at their step (DMG-ORD-002):
-  that step takes its own requests from the queue and applies them in the order
-  of `Apply`. Later issues of `docs/spec/environment-damage.md` decide the systems of that step and
-  how `Filter` sees its requests.
+  apply in `DamageSet::PlayerApply`. DMG-ORD-002 applies the hits
+  of another entity at their step. `mcrs` does not: these hits go to `PendingHits` in
+  `DamageSet::Collect`, so `Filter` sees them and `Apply` applies them, after the motion pass.
+- `FireDamagePlugin` owns the hits of burning, fire and lava. The resource `BlockContacts` is the
+  request for the block contacts. Without it, no pass collects them. The motion pass gives the
+  contacts of a mob. `touch_player_blocks` gives the contacts of a player, from the path that
+  `AcceptedPath` keeps. The fluid contact of a path is in `FluidContact`. For a player, the handler
+  of a move packet writes it. The plugin runs before `DamageSet::CollectCrowds`. For a player,
+  `burn_players` runs before the air supply and `touch_players` runs after it (ENV-ORD-001).
+- The component `FireTicks` holds the fire ticks. Each player has it. A mob gets it when it starts
+  to burn, and can keep it for one tick after the fire goes out. Thus `FireTicks::is_burning()` is
+  the test for a burning entity, not the presence of the component. `OnFire` is derived from it after the burning hit. A plugin cancels or changes an ignition
+  through the event `Ignition`.
 - A hit builds its `Defence` from the attributes at the time of the hit. The hit comes before
   the effect tick of its step (ENV-ORD-001, EFX-TCK-001), so no later change of the same tick
   reaches it in the reference either.
@@ -347,3 +356,6 @@ Rules:
   maps one component and the save holds three (RFD 58, open question 11). The forms of
   `Attributes` are in `mcrs_minecraft_engine_mob_attributes`, and the save plugin registers them
   before the codec of the health.
+- Fire does not yet go out in rain (ENV-FIR-007 step 2). A cauldron does not yet lose a level when
+  a burning entity touches it. A contact with fire or lava and an ignition do not yet set the frozen
+  ticks to 0 (ENV-FRZ-006).

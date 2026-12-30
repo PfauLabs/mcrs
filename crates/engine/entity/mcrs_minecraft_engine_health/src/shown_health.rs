@@ -4,9 +4,10 @@ use bevy_ecs::lifecycle::{Insert, Remove};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_damage::{Air, HealthState};
+use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_entity_data::{EntryData, EntryView};
 use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 

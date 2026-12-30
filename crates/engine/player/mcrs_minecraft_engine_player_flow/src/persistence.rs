@@ -6,7 +6,6 @@ use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSlice};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::{MaxViewDistance, VERSION};
-use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{
@@ -18,6 +17,7 @@ use mcrs_minecraft_engine_mob_attributes::{
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
+use mcrs_minecraft_environment_damage::{Air, FireTicks};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
@@ -39,8 +39,8 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    CarriedFileState, ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, FireTicks,
-    Ints, ListedGameMode, NanPos, PlayerAppearance, PlayerFood, PortalCooldown, SavedTransform,
+    CarriedFileState, ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, Ints,
+    ListedGameMode, NanPos, PlayerAppearance, PlayerFood, PortalCooldown, SavedTransform,
     SentAbilities, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
@@ -99,7 +99,6 @@ impl Plugin for PlayerPersistencePlugin {
                 state_keys::<PlayerFood>(),
                 PersistScope::Persisted,
             ),
-            app.register_persisted::<FireTicks>(FIRE_KEYS, PersistScope::Persisted),
             app.register_persisted_codec(
                 FROZEN_KEYS,
                 PersistScope::Persisted,
@@ -166,6 +165,7 @@ impl Plugin for PlayerPersistencePlugin {
                 apply_health,
             ),
             app.register_persisted_as::<Air, SavedAir>(AIR_KEYS, PersistScope::Persisted),
+            app.register_persisted_as::<FireTicks, SavedFire>(FIRE_KEYS, PersistScope::Persisted),
             app.register_persisted::<PlayerSprinting>(SPRINTING_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ActiveEffects>(ACTIVE_EFFECTS_KEYS, PersistScope::Persisted),
             app.register_persisted::<ShiftKey>(SHIFT_KEY_KEYS, PersistScope::TravelOnly),
@@ -352,6 +352,20 @@ impl PersistedForm<Air> for SavedAir {
 
     fn into_value(self) -> Result<Air, String> {
         Ok(Air::new(self.0))
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedFire(i16);
+
+impl PersistedForm<FireTicks> for SavedFire {
+    fn from_value(fire: &FireTicks) -> Self {
+        let ticks = fire.ticks().clamp(i16::MIN.into(), i16::MAX.into());
+        Self(ticks as i16)
+    }
+
+    fn into_value(self) -> Result<FireTicks, String> {
+        Ok(FireTicks::new(self.0.into()))
     }
 }
 

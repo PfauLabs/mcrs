@@ -2,7 +2,7 @@ use bevy::math::IVec2;
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::{EyeInWater, GuiTick};
-use mcrs_minecraft_damage::Air;
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::{

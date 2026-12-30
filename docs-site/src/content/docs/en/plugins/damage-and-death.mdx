@@ -76,7 +76,14 @@ sources:
   - pr:1394
   - pr:1425
   - crates/engine/player/mcrs_minecraft_engine_player_flow/src/player_order.rs
-  - crates/rules/entity/mcrs_minecraft_damage/src/air.rs
+  - crates/rules/entity/mcrs_minecraft_environment_damage/src/air.rs
+  - crates/rules/entity/mcrs_minecraft_environment_damage/src/fire_ticks.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/fire_plugin.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/fire.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/ignition.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/gameplay_plugins.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/burning.rs
+  - pr:1657
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_set.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/drowning_plugin.rs
@@ -102,7 +109,7 @@ To deal damage, call `PendingHits::push(target, writer, hit, crowd)` in the targ
 |---|---|---|
 | Client packet attacks and other hits queued before the packet phase | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | in `TickSet::ClientInput`, after the packet handlers, in queue order; packet attacks preserve arrival order |
 | Hits queued after the early batch, including motion hits | `Collect`, `Filter`, `Apply`, `Report` | in `TickSet::WorldWrite`, after `MotionPass`, sorted by target `EntityUuid`, `WriterKey`, sequence and original queue index |
-| The hits of a player's own tick, such as the drowning hit | `PlayerCollect`, `PlayerFilter`, `PlayerApply` | in `TickSet::WorldWrite`, inside `HealthSet::PlayerTick`, after `Apply` and before `Report`; `Report` shows the hits of both runs |
+| The hits of a player's own tick, such as the drowning, burning, fire and lava hits | `PlayerCollect`, `PlayerFilter`, `PlayerApply` | in `TickSet::WorldWrite`, inside `HealthSet::PlayerTick`, after `Apply` and before `Report`; `Report` shows the hits of both runs |
 
 The later batch uses the entity UUID, not a network id or the order in which worker threads finish. Packet attacks apply after all packets of the tick have been handled, so a packet attack can change a mob's motion through knockback in the same tick. Hits applied before simulation have their hurt and damage cooldown counters advanced in that tick; post-motion hits first advance on the next tick.[^pr1078][^pr1106]
 
@@ -113,6 +120,14 @@ The vanilla `/damage` and `/kill` effects push their hits for players and mobs t
 To cancel packet attacks and other hits queued before simulation, put your system in `DamageSet::PacketFilter`. To cancel a command hit, add a system to `DamageSet::PacketFilter` of the `CommandSettle` schedule that edits `CommandHits`. `DamageSet::Filter` handles the later, post-motion batch and does not intercept those packet attacks. The hits of a player's own tick, such as the drowning hit, pass only `DamageSet::PlayerFilter`, so a system that must see every hit joins all three filter sets.[^pr1394] Each hook reads the requests with `requests()` and removes them with `retain()`.
 
 Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Damaged`, and a death also produces `Died`; both players and mobs use the same damage kernel. In `DamageSet::Report`, a dead entity already has `Dying`. In `DamageSet::PlayerCollect` and `DamageSet::PlayerFilter` it can still be missing after a death in `DamageSet::Apply`, so test `Health::has_health` there.
+
+## Fire and lava
+
+`FireDamagePlugin` of `mcrs_minecraft_vanilla_environment_damage` burns players and mobs: it pushes the `on_fire`, `in_fire` and `lava` hits and ignites the entity.[^pr1657] `VanillaEnvironmentDamagePlugin` adds it together with `DrowningPlugin`. To leave fire out, disable that group and add `DrowningPlugin` alone with `add_dimension_plugin`.
+
+The component `FireTicks` holds the fire ticks. Each player has it. A mob gets it when it starts to burn, and can keep it for one tick after the fire goes out, so test `FireTicks::is_burning()`, not the presence of the component. Before an ignition, the plugin triggers the entity event `Ignition` with the field `ticks`. An observer can change `ticks` or set `cancelled`; the hit of the fire or lava stays. The event fires in the dimension world, so add the observer there with a plugin that you pass to `add_dimension_plugin`.
+
+Not done yet: rain does not put a fire out, a cauldron does not lose a level, powder snow stays when a burning entity touches it, and a burning mob drops raw meat.
 
 ## Read health and defence
 
@@ -143,7 +158,7 @@ Before the stacks appear in the world, the plugin triggers the entity event `Mob
 
 Bevy does not define the order of two observers of one event. `MobDeathDrops` comes from `mcrs_minecraft_vanilla_mob_loot`. For another drop policy, disable `VanillaMobLootPlugin` and read `Died`.
 
-The roll gets the dead mob, the death position, the damage source, the attacker and the direct attacker. It gets the last damage player only when the killing hit comes from a player. It reads the items that a player holds and wears, so Looting on the weapon of the killer adds drops.[^pr1606] It does not read the equipment of a mob. The server does not have the fire state, the baby state or the sheep colour of a mob yet, so meat drops raw and a sheep drops no wool. A dead mob drops no experience.
+The roll gets the dead mob, the death position, the damage source, the attacker and the direct attacker. It gets the last damage player only when the killing hit comes from a player. It reads the items that a player holds and wears, so Looting on the weapon of the killer adds drops.[^pr1606] It does not read the equipment of a mob. Meat drops raw, also from a burning mob. The server does not have the baby state or the sheep colour of a mob yet, so a sheep drops no wool. A dead mob drops no experience.
 
 ## Respawn through a request
 
@@ -159,6 +174,7 @@ The vanilla policy currently treats bed and anchor spawn points as missing. Its 
 
 Next: [Keep a player component across restarts and moves](/docs/en/plugins/persisted-components/).
 
+[^pr1657]: <Status pr={1657} state="partial" /> Adds burning, fire and lava damage and the event `Ignition`; rain and cauldron levels are not done.
 [^pr1078]: <Status pr={1078} state="works" /> Adds the sorted damage step, filter and report sets, mob defence and health replication for resting mobs.
 [^pr1082]: <Status pr={1082} state="works" /> Adds player vitals, death packets and replaceable respawn requests, with incomplete resets and spawn-point rules.
 [^pr1084]: <Status pr={1084} state="works" /> Adds vanilla death drops and death messages.

@@ -231,6 +231,7 @@ mcrs_minecraft_resource_id = { path = "crates/base/vocab/mcrs_minecraft_resource
 mcrs_minecraft_experience = { path = "crates/rules/entity/mcrs_minecraft_experience" }
 mcrs_minecraft_attack_cooldown = { path = "crates/rules/entity/mcrs_minecraft_attack_cooldown" }
 mcrs_minecraft_damage = { path = "crates/rules/entity/mcrs_minecraft_damage" }
+mcrs_minecraft_environment_damage = { path = "crates/rules/entity/mcrs_minecraft_environment_damage" }
 mcrs_minecraft_numeric = { path = "crates/base/math/mcrs_minecraft_numeric", default-features = false }
 mcrs_minecraft_trig = { path = "crates/base/math/mcrs_minecraft_trig" }
 mcrs_minecraft_datapack = { path = "crates/data/registry/mcrs_minecraft_datapack" }

@@ -27,7 +27,7 @@ pub use game_mode::{
 };
 pub use level_info::{LevelInfo, LevelState, level_info_packets};
 pub use loaded_client::{LoadedClientPlugin, UnloadedClient};
-pub use movement::{FallDistancePlugin, LastMove, LastMovePlugin, MovementPlugin};
+pub use movement::{AcceptedPath, FallDistancePlugin, LastMove, LastMovePlugin, MovementPlugin};
 pub use network_id::player_network_id;
 pub use own_attributes_set::OwnAttributesSet;
 pub use player_dimensions::{PlayerShape, PlayerShapeItem, player_dimensions, player_scale};
@@ -37,7 +37,7 @@ pub use player_request::{
 };
 pub use player_sprinting::PlayerSprintingPlugin;
 pub use player_state::{
-    CarriedFileState, FireTicks, Ints, PlayerFileState, PlayerFood, PortalCooldown, state_keys,
+    CarriedFileState, Ints, PlayerFileState, PlayerFood, PortalCooldown, state_keys,
 };
 pub use respawn_packet::respawn_packet;
 pub use saved_transform::{NanPos, SavedTransform};

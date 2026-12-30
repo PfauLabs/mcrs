@@ -3,7 +3,6 @@ use crate::fixture::slotted;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
@@ -20,6 +19,7 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;

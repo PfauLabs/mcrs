@@ -1,12 +1,21 @@
-use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, PlayerSprinting, ShiftKey};
+use mcrs_minecraft_entity_value::{
+    CustomName, Invisible, NameVisible, OnFire, PlayerSprinting, ShiftKey,
+};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    SHARED_FLAG_GLOWING, SHARED_FLAG_INVISIBLE, SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT,
+    SHARED_FLAG_GLOWING, SHARED_FLAG_INVISIBLE, SHARED_FLAG_ON_FIRE, SHARED_FLAG_SHIFT,
+    SHARED_FLAG_SPRINT,
 };
 
 use crate::entry_value::{BitsValue, EntryData, EntryValue, flag_value};
 
 flag_value!(Glowing = SHARED_FLAG_GLOWING);
+
+impl BitsValue for OnFire {
+    fn bits(&self) -> u8 {
+        if self.0 { SHARED_FLAG_ON_FIRE } else { 0 }
+    }
+}
 
 impl BitsValue for Invisible {
     fn bits(&self) -> u8 {

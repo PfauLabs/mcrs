@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_entity_kind::is_mob;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible};
+use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, OnFire};
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 
@@ -36,6 +36,7 @@ pub struct EntityDataPlugin;
 impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.entity_data(EntityType::ALL)
+            .bit::<OnFire>(index::SHARED_FLAGS)
             .bit::<Invisible>(index::SHARED_FLAGS)
             .bit::<Glowing>(index::SHARED_FLAGS)
             .entry::<CustomName>(index::CUSTOM_NAME)

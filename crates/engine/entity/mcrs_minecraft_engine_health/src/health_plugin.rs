@@ -4,7 +4,6 @@ use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_data::EntityDataAppExt;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
@@ -14,6 +13,7 @@ use mcrs_minecraft_engine_tick::{
 };
 use mcrs_minecraft_entity_kind::is_living;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 
 use crate::count_timers::{

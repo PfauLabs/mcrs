@@ -3,8 +3,9 @@ use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
-use mcrs_minecraft_damage::{Air, HealthState, HitRecordState, HurtTimersState, max_health};
+use mcrs_minecraft_damage::{HealthState, HitRecordState, HurtTimersState, max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_environment_damage::Air;
 
 use crate::{HealthRequest, HealthSnapshot, HealthWriter};
 

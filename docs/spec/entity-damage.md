@@ -50,7 +50,7 @@ numeric rules and the packets (section 15).
   `AbsorptionAmount`.
 - **Armor value**: the value of the attribute `armor`, rounded down to an integer.
 - **Armor toughness**: the value of the attribute `armor_toughness`, converted to f32.
-- **Fire-immune**: a property of an entity type.
+- **Fire-immune**: a property of an entity (DMG-ATT-004).
 - **Dying state**: the state of a living entity whose health is 0 or that died (section 8).
 - **Death time**: an integer counter of an entity in the dying state. The data name is
   `DeathTime`.
@@ -111,6 +111,9 @@ Section 12 lists the subjects that are out of scope, with the reason for each.
   `assets/minecraft/tags/entity_type/fall_damage_immune.json`. Section 0.6 lists the members that
   this document uses.
 - `assets/mcrs/reports/packets.json`: the packet ids of section 9.
+- The type artefact
+  `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`: the
+  field `fire_immune` of each entity type.
 - The game rules `max_entity_cramming` (default 24), `fall_damage` and `fire_damage`.
 
 ### 0.6 Damage tags of the three types
@@ -149,12 +152,17 @@ own that table. ATR-DEF-001 of that document gives the default when a type has n
 own value. Modifiers of items and effects change the value, as ATR-VAL-001 of `attributes.md`
 states. A mob with no modifier has the base value.
 
-**DMG-ATT-003** (`black_box_confirmed`, semantic, confidence: high). Two properties of the entity
-type make it immune to some damage types (DMG-HIT-001). They are the entity type tag
-`fall_damage_immune` and the fire-immune property.
+**DMG-ATT-003** (`black_box_confirmed`, semantic, confidence: high). Two properties make
+an entity immune to some damage types (DMG-HIT-001). They are the entity type tag
+`fall_damage_immune` and the fire-immune property of DMG-ATT-004.
 
 The zombified piglin is fire-immune and is not in `fall_damage_immune`. Thus magma does not hurt
 it, and a fall does.
+
+**DMG-ATT-004** (`design`, semantic, confidence: high). Each entity has the fire-immune property.
+The entity type gives its value (section 0.5). A library user can set the value of one entity, to
+true or to false. Then that value replaces the value of the type. The other entities of its type do
+not change. Each rule that tests "fire-immune" reads the value of the entity.
 
 ## 2. The damage source
 
@@ -195,13 +203,14 @@ true, the hit is rejected and the procedure stops.
 
    Hook: the saved flag `Invulnerable` and the saved counter `invulnerable_time` make an entity
    invulnerable. Thus a player in creative mode can hit an entity with the flag `Invulnerable`.
-3. The damage type has the tag `is_fire` and the entity type is fire-immune.
+3. The damage type has the tag `is_fire` and the entity is fire-immune (DMG-ATT-004).
 4. The damage type has the tag `is_fall` and the entity type is in `fall_damage_immune`.
 5. For a player, a test of DMG-PLR-001 is true. Two of these tests read the causing entity: the
    game rule `pvp` and the friendly fire of a team (`player-attack.md`, ATK-TGT-004).
 6. The entity is in the dying state (section 8). This includes an entity with the health 0 that
    no hit killed (DMG-DTH-006).
-7. The damage type has the tag `is_fire` and the entity has the effect `fire_resistance`.
+7. The damage type has the tag `is_fire` and the entity has the effect `fire_resistance`. Each
+   amplifier and each remaining duration count.
 
 Provenance: `source_suggested_black_box_confirmed`; step 5 as DMG-PLR-001. Kind: semantic.
 Confidence: high; step 5 as DMG-PLR-001. Experiment for step 2: ATK-E4 of `player-attack.md`;
@@ -1146,7 +1155,6 @@ Kind: semantic. Confidence: medium.
 - **Facts that mcrs does not have yet:**
   - The equipment of a mob.
   - The age and the supporting block of a player. Thus a predicate on them fails for a player.
-  - The fire state. Thus the meat drops raw.
   - The baby state. Thus each mob drops loot as an adult.
   - The colour and the sheared state of a sheep. Thus a sheep drops no wool.
   - The player record of `player-attack.md`, ATK-CRD-001, and its time window. The last damage
@@ -1155,6 +1163,8 @@ Kind: semantic. Confidence: medium.
   - The size of a slime or a magma cube, and the variant of a frog. Thus the conditions on them
     fail.
 - **Other gaps:**
+  - The roll does not apply `furnace_smelt` (LOOT-MOD-017). Thus the meat of a burning mob drops
+    raw.
   - The luck of the last damage player is not an input of the roll.
   - The server does not read a loot table or a loot table seed from the saved data of one mob on
     disk. `/summon` reads `DeathLootTable` and `DeathLootTableSeed`.
@@ -1166,14 +1176,14 @@ Kind: semantic. Confidence: medium.
     that is converted at its death still drops.
 - **Visible to the client:** yes. The stacks of a death can differ.
 - **Bug reference:** none.
-- **Test:** a differential test of loot uses an adult mob that does not burn and that had no
-  earlier hit by a player. It does not compare the wool.
+- **Test:** a differential test of loot uses an adult mob that had no
+  earlier hit by a player. It does not compare the wool. Until the roll applies `furnace_smelt`, it
+  does not compare the drops that this function changes on a burning mob.
 
 ## 14. Unresolved
 
 - **U1.** No artefact gives the hurt sound, the death sound or the fall sounds of each entity type.
   DMG-NET-007 gives the values of the farm. A later document must give the table.
-- **U2.** No artefact gives the fire-immune property. The corpus gives `fall_damage_immune` as a tag.
 - **U3.** Some types have an own hit procedure (section 12). D8 shows `armor_stand`, `squid`,
   `glow_squid` and `ender_dragon` as immune to each type, because their procedures differ.
 - **U4.** The damage tag `cannot_hurt_perching_ender_dragon` has the types `arrow`, `thrown`,

@@ -14,10 +14,12 @@ use mcrs_minecraft_engine_player_state::CarriedFileState;
 use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
+use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{PlayerSprinting, Tags};
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_environment_attribute::AttributeValue;
+use mcrs_minecraft_environment_damage::FireTicks;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_inventory_player::{ArmourSlot, MAIN, OFF_HAND};
@@ -47,6 +49,8 @@ pub(crate) struct Facts {
     fall_distance: Option<&'static FallDistance>,
     pose: Option<&'static Pose>,
     sprinting: Option<&'static PlayerSprinting>,
+    fire: Option<&'static FireTicks>,
+    fire_immune: Option<&'static FireImmune>,
     effects: Option<&'static ActiveEffects>,
     riding: Option<&'static Riding>,
     passengers: Option<&'static Passengers>,
@@ -142,6 +146,14 @@ impl EntityView for LootView<'_, '_, '_> {
             return None;
         }
         Some(facts.velocity?.0)
+    }
+
+    fn is_burning(&self, entity: Entity) -> Option<bool> {
+        let facts = self.facts.entities.get(entity).ok()?;
+        Some(
+            facts.fire.is_some_and(|fire| fire.is_burning())
+                && !FireImmune::of_entity(facts.fire_immune, facts.entity_type),
+        )
     }
 
     fn pose(&self, entity: Entity) -> Option<Pose> {

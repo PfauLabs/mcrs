@@ -7,7 +7,6 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules, InDimension};
 use mcrs_minecraft_engine_host::BirthClockPlugin;
@@ -17,6 +16,7 @@ use mcrs_minecraft_engine_player_state::{FallDistancePlugin, TeleportSync, playe
 use mcrs_minecraft_engine_section::WorldViewMut;
 use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
@@ -45,29 +45,35 @@ use mcrs_voxel::BlockPos;
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, Kill, PlayServer, decoded, health_updates, kills, own_decoded};
 
-const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
+pub(crate) const FEET: DVec3 = DVec3::new(4.5, 64.0, 4.5);
 
 fn fall_distance_plugin(app: &mut App) {
     app.add_plugins(FallDistancePlugin);
 }
 
-struct Arena {
-    server: PlayServer,
-    conn: Entity,
-    player: Entity,
+pub(crate) struct Arena {
+    pub(crate) server: PlayServer,
+    pub(crate) conn: Entity,
+    pub(crate) player: Entity,
 }
 
 impl Arena {
     fn start() -> Self {
+        Self::start_with(|app| {
+            app.add_plugins(VanillaEnvironmentDamagePlugin);
+        })
+    }
+
+    pub(crate) fn start_with(environment: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         app.add_plugins((
             BirthClockPlugin,
             VanillaEntityPhysicsPlugin,
             VanillaEntityAttributesPlugin,
             VanillaDeathMessagesPlugin,
-            VanillaEnvironmentDamagePlugin,
             VanillaRespawnPlugin::default(),
         ));
+        environment(&mut app);
         app.add_dimension_plugin(MobEffectPlugin);
         app.add_dimension_plugin(fall_distance_plugin);
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
@@ -139,11 +145,11 @@ impl Arena {
         self.server.world().get::<Air>(self.player).unwrap().ticks()
     }
 
-    fn tick_packets(&mut self, ticks: usize) -> Vec<PacketPayload> {
+    pub(crate) fn tick_packets(&mut self, ticks: usize) -> Vec<PacketPayload> {
         self.server.ticks(self.conn, ticks)
     }
 
-    fn entity_id(&self) -> i32 {
+    pub(crate) fn entity_id(&self) -> i32 {
         player_network_id(self.server.session_of(self.conn).unwrap())
     }
 
@@ -177,7 +183,7 @@ fn has_drown_event(packets: &[PacketPayload], entity_id: i32) -> bool {
         })
 }
 
-fn has_damage_event(packets: &[PacketPayload], entity_id: i32) -> bool {
+pub(crate) fn has_damage_event(packets: &[PacketPayload], entity_id: i32) -> bool {
     decoded::<ClientboundDamageEvent>(packets)
         .iter()
         .any(|event| event.entity_id.0 == entity_id)

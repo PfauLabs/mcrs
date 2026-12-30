@@ -73,6 +73,9 @@ use crate::ExpiryCause;
 use crate::Gait;
 use crate::NoGravity;
 use crate::Rest;
+use crate::block_contacts::BlockContacts;
+use crate::block_contacts::ContactList;
+use crate::block_contacts::Toucher;
 use crate::entity_motion::KinematicsMut;
 use crate::entity_motion::KinematicsMutItem;
 use crate::living_flags::liveness;
@@ -132,6 +135,7 @@ pub(crate) struct DriftParts<'w, 's> {
     lava_current: Res<'w, LavaCurrent>,
     movers: ResMut<'w, MoverQueues>,
     expired: ResMut<'w, Expired>,
+    contacts: Option<ResMut<'w, BlockContacts>>,
     buffers: Local<'s, Parallel<StepBuffers>>,
     commands: ParallelCommands<'w, 's>,
 }
@@ -260,6 +264,7 @@ impl DriftParts<'_, '_> {
             lava_current,
             movers,
             expired,
+            contacts,
             buffers,
             commands,
         } = self;
@@ -270,6 +275,7 @@ impl DriftParts<'_, '_> {
             lava_current: **lava_current,
             movers: &movers.0,
             expired: &expired.queues,
+            contacts: contacts.as_deref().map(BlockContacts::queues),
             commands,
         };
         (pass, &**buffers)
@@ -278,6 +284,9 @@ impl DriftParts<'_, '_> {
     fn recount(&mut self) {
         self.movers.0.recount();
         self.expired.queues.recount();
+        if let Some(contacts) = &mut self.contacts {
+            contacts.recount();
+        }
     }
 }
 
@@ -288,6 +297,7 @@ struct DriftInput<'a, W> {
     lava_current: LavaCurrent,
     movers: &'a PassQueue<Vec<Entity>>,
     expired: &'a PassQueue<Vec<Expiry>>,
+    contacts: Option<&'a PassQueue<ContactList>>,
     commands: &'a ParallelCommands<'a, 'a>,
 }
 
@@ -641,6 +651,16 @@ fn simulate<W: CollisionWorld>(
         }),
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);
+    if let Some(contacts) = pass.contacts {
+        let toucher = Toucher {
+            entity: at.entity,
+            key: at.key,
+        };
+        let fluid = &lent.state.fluid;
+        if fluid.path_lava || !actions.is_empty() {
+            contacts.scope(|list| list.push(cache, toucher, actions, fluid));
+        }
+    }
     actions.clear();
     if let Some(head_yaw_limit) = at.kind.head_yaw_limit {
         turn(at, lent, head_yaw_limit);

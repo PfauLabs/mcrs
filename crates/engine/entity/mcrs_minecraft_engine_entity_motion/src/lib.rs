@@ -1,3 +1,4 @@
+mod block_contacts;
 mod crowd_candidates;
 mod entity_dimensions;
 mod entity_motion;
@@ -13,6 +14,9 @@ mod push_entities;
 mod rest_wake;
 mod still;
 
+pub use block_contacts::BlockContact;
+pub use block_contacts::BlockContacts;
+pub use block_contacts::Toucher;
 pub use crowd_candidates::CrowdCandidate;
 pub use crowd_candidates::CrowdCandidates;
 pub use entity_dimensions::{entity_bounds, entity_dimensions};

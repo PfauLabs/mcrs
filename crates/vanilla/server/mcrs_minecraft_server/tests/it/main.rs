@@ -80,6 +80,7 @@ mod mob {
     pub(crate) mod summon_keys;
 }
 mod player {
+    mod burning;
     mod death_drops;
     mod death_messages;
     mod drowning;

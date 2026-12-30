@@ -95,6 +95,10 @@ fn order_hits(app: &mut App) {
     );
     app.configure_sets(
         FixedUpdate,
+        DamageSet::CollectCrowds.in_set(DamageSet::Collect),
+    );
+    app.configure_sets(
+        FixedUpdate,
         (
             DamageSet::PlayerCollect,
             DamageSet::PlayerFilter,

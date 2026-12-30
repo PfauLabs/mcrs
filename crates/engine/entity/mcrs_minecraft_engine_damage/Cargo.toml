@@ -30,12 +30,14 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
-mcrs_minecraft_entity_kind.workspace = true
+mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
 tracing.workspace = true
 mcrs_minecraft_engine_health.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_mob_effect_key.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_entity_tick.workspace = true

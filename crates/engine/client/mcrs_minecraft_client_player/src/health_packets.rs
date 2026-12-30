@@ -1,7 +1,7 @@
 use bevy::prelude::*;
-use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_health::HealthRequest;
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_environment_damage::Air;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundSetHealth,
 };

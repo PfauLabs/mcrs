@@ -126,6 +126,7 @@ sources:
   - crates/rules/entity/mcrs_minecraft_entity_visual/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_entity_visual_frame/Cargo.toml
   - crates/data/world/mcrs_minecraft_environment/Cargo.toml
+  - crates/rules/entity/mcrs_minecraft_environment_damage/Cargo.toml
   - crates/data/world/mcrs_minecraft_environment_attribute/Cargo.toml
   - crates/rules/world/mcrs_minecraft_falling_block/Cargo.toml
   - crates/render/shader/mcrs_minecraft_fog/Cargo.toml
@@ -465,6 +466,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_entity_type_key` | The keys of the entity type registry and of its tags |
 | `mcrs_minecraft_entity_value` | The values of an entity that the server sends and the client holds: the name and its visibility, the shared, living and tame flags, the sleeping position, the shown health, the freeze time, the age group, the scale and the variant |
 | `mcrs_minecraft_environment` | Environment timelines and world clocks |
+| `mcrs_minecraft_environment_damage` | The environmental damage of an entity without Bevy: the air supply and the fire ticks |
 | `mcrs_minecraft_environment_attribute` | Environment attributes, their values and their modifiers |
 | `mcrs_minecraft_environment_key` | The keys of the timeline, world clock, activity and environment attribute registries |
 | `mcrs_minecraft_environment_modifier` | The arithmetic of the environment attribute modifiers on plain values: the modifier ids, ranges, numeric reads and colour channels |
@@ -586,7 +588,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_creative_content` | The tab lists and the search list of the creative screen, built from the creative report and the session |
 | `mcrs_minecraft_creative_geometry` | The geometry of the creative inventory screen as data: the window, the tabs, the scroll bar and the entry under the pointer |
 | `mcrs_minecraft_creative_report` | The creative report: the stacks of each items tab of the creative screen and the feature flags of each item |
-| `mcrs_minecraft_damage` | The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record, the air supply |
+| `mcrs_minecraft_damage` | The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record |
 | `mcrs_minecraft_edit_box` | The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws |
 | `mcrs_minecraft_entity_animation` | Entity animation on the CPU: clips, keyframes, the play list of a client entity, its scripts and the bone pose of a frame |
 | `mcrs_minecraft_entity_geometry` | Entity geometry files of the Bedrock format: reading, validating and baking to a static model |
@@ -753,7 +755,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_vanilla_command` | The vanilla commands execute, gamemode, teleport, summon, kill, damage, attribute, effect, data, fill and forceload, and the command effects they write |
 | `mcrs_minecraft_vanilla_command_set` | The vanilla command set and the views of the registries, the mobs and the blocks of a dimension that a vanilla command reads |
 | `mcrs_minecraft_vanilla_death` | Vanilla consequences of the death of a player: the drop of its inventory and of the stacks it holds, and the death message |
-| `mcrs_minecraft_vanilla_environment_damage` | Vanilla environmental damage in dimension worlds: player air supply and drowning |
+| `mcrs_minecraft_vanilla_environment_damage` | Vanilla environmental damage in dimension worlds: player air supply, drowning, fire and lava |
 | `mcrs_minecraft_vanilla_falling_block` | The vanilla falling block: a requested fall moves with the motion pass and lands as a block or an item |
 | `mcrs_minecraft_vanilla_inventory` | The gameplay of the player inventory: the hand actions, the close and the drops |
 | `mcrs_minecraft_vanilla_inventory_persistence` | The persistence of the player inventory: the player file, the ender items, the carried stacks and the close at a departure |

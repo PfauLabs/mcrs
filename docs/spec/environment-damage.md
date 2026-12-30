@@ -72,7 +72,7 @@ confidence, for example `(source_suggested, semantic, confidence: medium)`. The 
   this document uses.
 - The game rules `fire_damage`, `drowning_damage` and `freeze_damage` of
   `assets/mcrs/registry_definition/game_rule.json`. DMG-PLR-001 states what they do.
-- `entity-damage.md`, Appendix A: the fire-immune types.
+- `entity-damage.md`, DMG-ATT-004: the fire-immune property of an entity.
 - `entity-physics.md`: PHY-GRV-014 (the contact test), PHY-RCH-007 (the blocks with an inside
   action), PHY-INP-021 (the blocks that cause suffocation) and PHY-ORD-001, PHY-ORD-002 (the tick).
 - `command-weather.md`: the rain strength.
@@ -147,9 +147,8 @@ The tag `undead` contains the tags `skeletons` and `zombies`, `wither` and `phan
 `zombified_piglin`, `zoglin`, `drowned`, `husk`, `zombie_nautilus` and `frostbite`. Thus each of
 these types is immune to freezing. The item tag
 `freeze_immune_wearables` contains `leather_boots`, `leather_leggings`, `leather_chestplate`,
-`leather_helmet` and `leather_horse_armor`. The fire-immune property is not a tag. It is data of
-the entity type. `entity-damage.md`, Appendix A lists it, and U2 of that document records the
-gap.
+`leather_helmet` and `leather_horse_armor`. The fire-immune property is not a tag.
+`entity-damage.md`, DMG-ATT-004, states it.
 
 ## 2. Fire and lava
 
@@ -160,8 +159,14 @@ A new entity has 0. The save keeps them in the short `Fire`, and a load reads th
 change. A negative value is valid. The player keeps the value `-20` in a save of a player that is
 not burning. The entity data entry 0 (serializer 0, byte) carries the flag `0x01`, the burning
 flag. The flag follows the fire ticks in the base entity tick, as ENV-FIR-002 states. A
-fire-immune entity never has the flag set and never has fire ticks more than 0 after its next base
-entity tick.
+fire-immune entity never has fire ticks more than 0 after its next base entity tick.
+
+A player with the ability `invulnerable` has at most 1 fire tick. Each write of its fire ticks
+keeps the smaller of the new value and 1. This includes an ignition and the decrease of
+ENV-FIR-002. A player in creative or spectator mode has the ability. Such a player shows no flames
+in fire or in lava, because the next base entity tick writes 0 before it sets the flag. A player
+who burns and gets the ability keeps its fire ticks until the next write. The next base entity
+tick writes 1 and keeps the flag. The base entity tick after it writes 0 and clears the flag.
 
 **ENV-FIR-002** (`source_suggested`, semantic, confidence: high). In each base entity tick of an
 entity, in this order:
@@ -173,6 +178,13 @@ entity, in this order:
    - then decrease the fire ticks by 1.
 3. Set the burning flag to true when the fire ticks are more than 0. Else set it to false.
 
+An entity does these steps only in a tick in which it ticks (`entity-physics.md`, PHY-ORD-011). A
+mob does not tick in a frozen game (`command-tick.md`, CMD-TICK-012) or in a column that does not
+tick entities. In such a tick, its fire ticks, its flag and its health do not change. It gets no
+burn hit, no inside action and no rain clear. A player ticks in both cases, so its fire ticks count
+and it takes burn hits. In a frozen game, the same applies to an entity that a player rides and to
+its passengers.
+
 The hit of step 2 uses the fire ticks before the decrease. Thus an entity can ignite for 160
 ticks in the block effects step of tick `T`. It takes a hit in the ticks `T + 1`, `T + 21` and so on.
 It takes eight hits in all. It burns out after 160 base entity ticks. A burning entity in lava
@@ -182,11 +194,16 @@ that step 2 left. Thus a client sees the flag one tick after an ignition.
 **ENV-FIR-003** (`source_suggested`, semantic, confidence: high). To ignite an entity for `n`
 ticks:
 
-1. If the fire ticks are less than `n`, set them to `n`.
-2. Set the frozen ticks to 0 (ENV-FRZ-006).
+1. For a living entity, let `m = ceil(n × b)`, in f64. Here `b` is the value of the attribute
+   `burning_time` (`attributes.md`; default 1, from 0 to 1024). For each other entity, let `m = n`.
+2. If the fire ticks are less than `m`, set them to `m`, with the limit of ENV-FIR-001.
+3. Set the frozen ticks to 0 (ENV-FRZ-006).
 
-Step 2 occurs also when step 1 changes nothing. A fire-immune entity is not ignited by ENV-FIR-004
-and ENV-FIR-006. Ignite for `s` seconds means ignite for `floor(s × 20)` ticks.
+Step 3 occurs also when step 2 changes nothing. A fire-immune entity is not ignited by ENV-FIR-004
+and ENV-FIR-006. Ignite for `s` seconds means ignite for `n = floor(s × 20)` ticks. The attribute
+does not change the increase of ENV-FIR-004 step 2, the decrease of ENV-FIR-002 or a value that a
+save or a command writes. The enchantment `fire_protection` changes the attribute
+(`enchantment-effects.md`).
 
 **ENV-FIR-005** (`source_suggested`, semantic, confidence: medium). The block effects step ends
 with this test. If the entity is not burning, and no ignition raised the fire ticks in this step,
@@ -213,8 +230,13 @@ order:
 3. Do a hit of the type `in_fire` with the amount 1.0 for `fire` and 2.0 for `soul_fire`. A
    fire-immune entity does this step too, and the hit is rejected (DMG-HIT-001 step 3).
 
-The ignition of step 2 sets the fire ticks to at least 160. Thus the random increase is visible
-only when the fire ticks were 160 or more before.
+An entity that touches `fire` and `soul_fire` in one tick takes a hit for each block. The cooldown
+(DMG-HIT-003) accepts the second hit only when its amount is larger than the first amount. Then it
+is a partial hit of the difference. The reductions of section 4 of `entity-damage.md` apply to each
+part separately. Thus the health loss can differ from the loss of one hit of the larger amount.
+
+With `burning_time` 1, the ignition of step 2 sets the fire ticks to at least 160. Thus the random
+increase is visible only when the fire ticks were 160 or more before.
 
 **ENV-FIR-006** (`source_suggested`, semantic, confidence: high). The inside action of lava and of
 `lava_cauldron` acts on each entity that has path contact with lava. It also acts on each entity that passes the
@@ -230,6 +252,8 @@ ignites the entity at once for each entity type, with no grace.
 **ENV-FIR-010** In the block effects step, the effects of the blocks run in this fixed order of
 types. The hit of a type runs right after its effect, and a removed or dead entity stops the
 sequence. mcrs applies these hits after the tick, so a hit never stops the sequence (DMG-DEV-003).
+No inside action of a block, also of the blocks of section 5, acts on a living entity that is in
+the dying state at the start of the step (`entity-damage.md`, DMG-DTH-004).
 
 1. The effect "freeze" of powder snow (ENV-FRZ-002).
 2. The effect "clear the frozen ticks" of fire, lava and `lava_cauldron`.
@@ -239,7 +263,7 @@ sequence. mcrs applies these hits after the tick, so a hit never stops the seque
 
 The order is visible. An entity that stands in fire and in water in one tick takes the `in_fire`
 hit and is extinguished in that tick. Contact blocks of other kinds (section 5) hit at the point
-where their block comes in the walk of the box. Section 13 records the walk as U2.
+where their block comes in the walk of the box (`entity-fluids.md`, FLD-DET-005).
 
 Provenance: `source_suggested`. Kind: deviation (`entity-damage.md`, DMG-DEV-003). Confidence:
 medium.
@@ -278,7 +302,7 @@ and the entity can change that position. U8 records the rule of spawn protection
 **ENV-FIR-008** (`source_suggested`, semantic, confidence: high). Fire resistance and fire
 immunity act at the hit. They do not act at the ignition.
 
-- A fire-immune type is never burning (ENV-FIR-001, ENV-FIR-002). Its box can touch fire and lava
+- A fire-immune entity is never burning (ENV-FIR-001, ENV-FIR-002). Its box can touch fire and lava
   with no ignition. A hit with the tag `is_fire` is rejected (DMG-HIT-001 step 3).
 - An entity with the effect `fire_resistance` is not fire-immune. It ignites, burns, shows the
   burning flag and can be extinguished. Each hit with the tag `is_fire` is rejected
@@ -618,18 +642,12 @@ They give the entity data entry 1 (the air supply) and the entry 9 (the health) 
 
 ## 13. Unresolved
 
-- **U2.** The block effects of one tick can come in several steps along the path of a long move,
-  for example a fast fall. ENV-FIR-010 states the order inside one step. The order between two steps,
-  and the number of steps in one tick, are not specified. PHY-GRV-014 has the same open point as
-  its U7.
 - **U3.** PHY-INP-021 defines the blocks that cause suffocation for the client push-out. ENV-WAL-001
   uses the same definition for the server hit. Both must agree.
 - **U4.** The set of the types that the air rule of ENV-AIR-006 covers comes from the reference.
   No artefact lists it. The mob documents can extend it.
 - **U5.** The maximum air supply of a type is data of the entity type. No artefact gives it. The
   table of ENV-AIR-001 comes from the reference and covers the types in the corpus.
-- **U6.** The fire-immune property has no artefact (U2 of `entity-damage.md`). ENV-FIR-008 uses
-  its Appendix A.
 - **U7.** The age that sets the phase of ENV-FRZ-003 resets at a load. It is not known whether a
   player, a respawn or a change of dimension also resets it.
 - **U8.** The rule of spawn protection can stop a player from clearing `powder_snow` in

@@ -7,6 +7,7 @@ pub enum DamageSet {
     PacketApply,
     PacketReport,
     Collect,
+    CollectCrowds,
     Filter,
     Apply,
     PlayerCollect,

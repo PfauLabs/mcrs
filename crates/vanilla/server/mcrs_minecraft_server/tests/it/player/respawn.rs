@@ -11,7 +11,7 @@ use bevy_ecs::system::{Command, Commands, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
-use mcrs_minecraft_damage::{Air, DamageSource, HealthState, Hit, HurtBy};
+use mcrs_minecraft_damage::{DamageSource, HealthState, Hit, HurtBy};
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END};
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_cells::{ClosedDoor, DimCells};
@@ -26,8 +26,8 @@ use mcrs_minecraft_engine_mob_effect::{
     EffectAction, EffectEdit, EffectEditReview, MobEffectPlugin,
 };
 use mcrs_minecraft_engine_player_state::{
-    Arrival as PlayerArrival, EntityTeleportRequest, EntityTeleported, FireTicks, Place,
-    PlayerFileState, PlayerFood, PortalCooldown, UnloadedClient, player_network_id,
+    Arrival as PlayerArrival, EntityTeleportRequest, EntityTeleported, Place, PlayerFileState,
+    PlayerFood, PortalCooldown, UnloadedClient, player_network_id,
 };
 use mcrs_minecraft_engine_shared::{
     PersistedRegistry, PersistedSnapshot, PlayerFlying, SavedSpawn,
@@ -36,6 +36,7 @@ use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_data_key::damage_type_keys::GENERIC;
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
+use mcrs_minecraft_environment_damage::{Air, FireTicks};
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
@@ -481,7 +482,7 @@ fn pld_rst_002_a_respawn_gives_the_start_values_of_a_new_player() {
                 saturation: 0.0,
                 exhaustion: 1.0,
             },
-            fire: FireTicks(80),
+            fire: FireTicks::new(80),
             frozen: FrozenTicks(90),
             portal_cooldown: PortalCooldown(70),
         },
