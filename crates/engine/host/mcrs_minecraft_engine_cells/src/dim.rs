@@ -66,6 +66,7 @@ pub fn take_dim_outputs(world: &mut World) -> DimOutput {
             dim: label,
             client: mem::take(&mut output.client),
             departures,
+            unobserved: output.unobserved,
         });
         rest.merge(output);
     }

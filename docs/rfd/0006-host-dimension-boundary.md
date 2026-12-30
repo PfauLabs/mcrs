@@ -248,6 +248,13 @@ A dimension holds the packets of a tick in the resource `InboundPackets`, one `V
 drains it and raises `Received<R>` for each packet. A plugin observes `Received<R>` to get a
 packet.
 
+A packet that no observer watches does not enter a tick. The `DimOutput` of a dimension reports
+the packet ids that it saw and that no observer of its world watches. The host keeps one set for
+each dimension and one set for its own world. The bridge drops the part of a packet that its set
+names. The bridge sends a packet id that it does not know. The rate limit, the check of the body
+and the move guard see each packet before the bridge reads the sets. An observer that a plugin
+adds during the run gets its first packet one tick later.
+
 `ToDim` stays a closed enum of the engine. It carries the things that only the engine routes:
 a spawn, a despawn, a transfer, an order, a command and a ticket request. Data of a consumer
 goes through `X` and never through `ToDim`.

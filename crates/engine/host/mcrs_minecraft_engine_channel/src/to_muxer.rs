@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use mcrs_engine_tile_delta::TileDeltas;
+use mcrs_minecraft_engine_packet_events::PacketIds;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_replication::ReplicationData;
 
@@ -28,6 +29,7 @@ pub struct DimDelivered {
     pub dim: Entity,
     pub client: ClientOutput,
     pub departures: Vec<RoutedDeparture>,
+    pub unobserved: PacketIds,
 }
 
 #[derive(Default)]

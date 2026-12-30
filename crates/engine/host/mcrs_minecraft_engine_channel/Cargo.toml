@@ -18,6 +18,7 @@ mcrs_minecraft_command.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true

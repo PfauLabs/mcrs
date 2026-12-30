@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_bridge::{Departing, DimInputs, LeaveUnreported};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget};
 use mcrs_minecraft_engine_channel::{ClientOutput, CommandHandoff, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::TickWake;
+use mcrs_minecraft_engine_packet_events::UnobservedPackets;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_tab_list::OutboundTabPlayer;
 
@@ -77,8 +78,12 @@ pub fn receive_dim_outputs(world: &mut World) {
                 block_acks,
             },
         departures,
+        unobserved,
     } in delivered.drain(..)
     {
+        if let Some(mut inputs) = world.get_resource_mut::<DimInputs>() {
+            inputs.set_unobserved(dim, unobserved);
+        }
         muxer_link::receive(
             world,
             dim,
@@ -116,6 +121,7 @@ pub fn receive_dim_outputs(world: &mut World) {
     world.insert_resource(buffers);
     muxer_link::send(world);
     muxer_link::deliver_answers(world, Answers::Ready);
+    UnobservedPackets::refresh(world);
 }
 
 fn deliver_client_packets(
@@ -228,6 +234,7 @@ mod tests {
     use bevy_ecs::message::MessageRegistry;
     use mcrs_minecraft_engine_channel::DimClosed;
     use mcrs_minecraft_engine_connection::Woken;
+    use mcrs_minecraft_engine_packet_events::PacketIds;
     use mcrs_minecraft_engine_shared::GameProfile;
     use mcrs_minecraft_profile::ProfileProperties;
     use mcrs_minecraft_protocol::uuid::Uuid;
@@ -262,6 +269,7 @@ mod tests {
                 ..ClientOutput::default()
             },
             departures: Vec::new(),
+            unobserved: PacketIds::default(),
         });
         receive_dim_outputs(world);
     }

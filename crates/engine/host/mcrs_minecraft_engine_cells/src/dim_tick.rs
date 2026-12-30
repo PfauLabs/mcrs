@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoverage, ColumnTraceLog, HotTicket, LoadCentres, TraceEvent,
 };
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_packet_events::{PacketIds, UnobservedPackets};
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_profile_key::ServicesKeys;
@@ -112,6 +113,7 @@ pub struct DimOutput {
     pub(crate) oldest_player_write: Option<u64>,
     pub(crate) failed_player_writes: Vec<u64>,
     pub(crate) sample: Option<DimensionSample>,
+    pub(crate) unobserved: PacketIds,
 }
 
 impl DimOutput {
@@ -126,6 +128,7 @@ impl DimOutput {
         self.server_edits.extend(other.server_edits);
         self.shutdown_requests.extend(other.shutdown_requests);
         self.dimension_orders.extend(other.dimension_orders);
+        self.unobserved = other.unobserved;
     }
 }
 
@@ -392,6 +395,7 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     }
     output.sample = take_sample(world, ran_since);
     read_coverage(world, &mut output.coverage);
+    output.unobserved = UnobservedPackets::refresh(world);
     output
 }
 
@@ -421,6 +425,7 @@ pub(crate) fn drain_dim_inbox(
     mut spawns: ResMut<Messages<InboundPlayerSpawn>>,
     mut despawns: ResMut<Messages<InboundPlayerDespawn>>,
     mut serverbound: ResMut<InboundPackets>,
+    mut unobserved: ResMut<UnobservedPackets>,
     mut transfers: ResMut<Messages<PlayerTransfer>>,
     mut orders: ResMut<Messages<OrderedPlayer>>,
     mut handoffs: ResMut<Messages<CommandHandoff>>,
@@ -456,6 +461,9 @@ pub(crate) fn drain_dim_inbox(
                 handoffs.write(*handoff);
             }
         }
+    }
+    for packet in &inbox.serverbound {
+        unobserved.note(packet.id, packet.trigger);
     }
     queue(&mut serverbound.0, mem::take(&mut inbox.serverbound));
 }
