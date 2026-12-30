@@ -2000,6 +2000,8 @@ rows; medium for the others.
      the side `s`, which has its bottom centre at the position. The cube is longer by `P · s` on the
      side opposite to the attach face (index 16). `P` is `0.5 − 0.5 · sin((0.5 + q) · π)`, with `q`
      the peek amount of CENTS-RIDE-009. `P` is 0 for a closed shulker and 1 for a fully open one.
+     The sine is the table sine of `numeric.md`, NUM-TRIG-003. Its angle is the `f32` product
+     `(0.5 + q) · π`, widened to `f64`. The other steps are `f32` steps.
   6. The box and the eye height change as soon as the pose, the baby flag, the scale, the size or
      the attach face changes. The box of a shulker follows `q` in the same tick. The box and the eye
      height of a `polar_bear` use the `t` of the end of the previous tick. The seat of
@@ -2104,6 +2106,20 @@ Provenance: `design`. Reason: the default kind for an accident of the reference.
 - **Bug reference**: none.
 - **Test**: a differential test compares the state after each tick of a stopped entity. It does not
   compare a frame of that entity between two ticks.
+
+### CENTS-DEV-005: The in-water flag of an arrow in the ground
+
+- **Rule**: CENTS-FLAG-002, with the row of the arrows of `entity-fluids.md`, FLD-DET-004.
+- **Reference**: an `arrow`, a `spectral_arrow` and a `trident` in the in-ground state have no fluid
+  test. They keep the flag of their last test.
+- **This client**: such an entity has a fluid test in each tick, also in the in-ground state.
+- **Reason**: the old flag is an accident of the tick order of the reference. A player expects the
+  flag of the water that is around the arrow.
+- **Visible to the client**: no for the vanilla models, which do not read the flag of an arrow. A
+  resource pack that reads `is_in_water` sees a difference only when the water around the arrow
+  changes.
+- **Bug reference**: none.
+- **Test**: a differential test does not change the water around an arrow in the in-ground state.
 
 Provenance: `design`. Reason: the default kind for an accident of the reference.
 

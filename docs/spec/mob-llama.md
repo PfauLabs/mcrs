@@ -670,7 +670,7 @@ the direction and the pitch, confidence: medium). A spit at the target `t` does 
 3. The direction is the unit vector of `(dx, dy + a, dz)`. Add three independent values `0.172275 ×
    (u − v)` to its three parts, with `u` and `v` uniform in `[0, 1)`. Multiply the sum by 1.5. The
    result is the velocity of the spit. Its yaw and pitch follow the velocity.
-4. Add the spit to the world (a spawn request with a new UUID of the kind `entity`).
+4. Add the spit to the world. It gets a new UUID of the kind `entity` (PHY-CMP-013).
 5. Play the spit sound of LLAMA-TYPE-005 at the llama, unless the llama is silent.
 6. Set the spit flag to true (LLAMA-TGT-002).
 
@@ -723,9 +723,9 @@ Thus the quirk is probably an omission, not a design. This server keeps it for c
 
 **LLAMA-SPIT-006** (`design`, semantic, fidelity: exact, confidence: medium). The goal tick of the
 ranged attack is a reflex in each tick (AIT-RFX-003 for an attack). The spit of LLAMA-SPIT-002 is a
-due event of that reflex. The spit is a spawn request with the parent key of the llama. The revenge
-goal and the wolf goal are decisions. The spit flag is own state of the llama: the reflex writes it,
-and the next decision of the revenge goal reads it.
+due event of that reflex. The source key of its UUID is the UUID of the llama (PHY-CMP-013). The
+revenge goal and the wolf goal are decisions. The spit flag is own state of the llama: the reflex
+writes it, and the next decision of the revenge goal reads it.
 
 **LLAMA-SPIT-007** (`source_suggested`, semantic, fidelity: exact, confidence: medium). The order of
 a revenge, for a llama that a survival player hits, with no caravan:

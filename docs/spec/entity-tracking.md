@@ -48,7 +48,6 @@ architecture can make. It does not prescribe the code.
 - **Default value**: the value that an entity data entry has when the entity is made.
 - **Dirty entry**: an entity data entry that changed after the tracker last sent it.
 - **Syncable attribute**: an attribute that the server sends to the client.
-- **Spawn request**: a request of a system to add a mob to a world (TRK-LIFE-002).
 - **First spawn setup**: the random setup of a new mob of the type, for example its equipment
   (section 3.1).
 - **Hook**: a rule whose input no system of G1 produces. G1 does not implement a hook; the system
@@ -265,30 +264,30 @@ head yaw of a mob are 0 and have no storage; `mob-goals.md` adds them with the l
 walker tick of PHY-ORD-002 moves the mob in each tick. Until `mob-goals.md` gives the mob an AI, the mob has no
 steering: its input vector is zero and it does not jump.
 
-**TRK-LIFE-002** (`source_suggested`, semantic, confidence: medium). A spawn request has the
-type, the position, the UUID and the entity data values that differ from the defaults. It can also
-have a rotation and a velocity. TRK-LIFE-003 states the values of a request without them. These
-systems make spawn requests:
+**TRK-LIFE-002** (`source_suggested`, semantic, confidence: medium). A system that adds an entity
+gives its type and its position. It can also give a UUID, a rotation, a velocity and entity data
+values. TRK-LIFE-003 states the values of a mob without them. PHY-CMP-013 states the UUID of an
+entity that gets none. These rules apply:
 
-- the `summon` command (section 3), with the birth source of the kind `command` and the command
-  sequence of PHY-CMP-013. The source key is the block of the spawn point, then the block of the
-  command source. The sequence numbers the summons of that pair in the tick, from 0. A summon
-  without a `UUID` key computes a new UUID from the world seed, the dimension key, the birth clock,
-  this source key and this sequence when it runs (PHY-CMP-013). Thus
-  the success message of TRK-SUM-004 has the UUID, and the spawn request carries it;
-- natural spawning (`natural-spawning.md`), with the birth source of the kind `spawn`;
-- any later system that adds a mob, with the birth source that PHY-CMP-013 gives it.
+- The first `add_entity` and its bundle already have all these values. No viewer sees the entity
+  with a default value first.
+- Two entities that one tick makes get their network ids in the order of the commands that made
+  them. A viewer that starts to see both in that tick receives their spawn bundles in the same
+  order. The type and the UUID of an entity have no effect on the order. A command here is each
+  request to add an entity: a run of `summon`, or the work of a system in the tick.
+- The success message of TRK-SUM-004 has the UUID of the new entity.
+- An entity that a command makes takes its first tick in the same server tick.
 
-The life cycle of `DomainInput` applies the spawn requests of the tick in the order of their
-UUIDs (`physics-architecture.md`, section 3.7). The command effects apply in `DomainInput` before
-the life cycle, so the new row ticks first in the `Simulate` of the same tick.
+The order of two entities that two independent systems make in one tick is unspecified.
 
-**TRK-LIFE-003** (`black_box_confirmed`, semantic, confidence: high). A new mob of a spawn request
-without a rotation has the yaw 0, the pitch 0, the head yaw 0 and the body yaw 0. A new mob of a
-request without a velocity has the velocity zero. The rotation of a request goes into the mob by
-PHY-ROT-003, and the head yaw and the body yaw become its yaw (PHY-ROT-006). TRK-E1
-shows these values in `add_entity` for a summoned zombified piglin, with and without the first
-spawn setup.
+For `summon`, the source key of PHY-CMP-013 is the block of the spawn point, then the block of the
+command source. The sequence numbers the summons of that pair in the tick, from 0.
+
+**TRK-LIFE-003** (`black_box_confirmed`, semantic, confidence: high). A new mob without a given
+rotation has the yaw 0, the pitch 0, the head yaw 0 and the body yaw 0. A new mob without a given
+velocity has the velocity 0. A given rotation goes into the mob by PHY-ROT-003, and the head yaw and
+the body yaw become its yaw (PHY-ROT-006). TRK-E1 shows these values in `add_entity` for a summoned
+zombified piglin, with and without the first spawn setup.
 
 **TRK-LIFE-004** (`source_suggested`, semantic, confidence: medium). Hook. A removal request
 names a row and the reason "discarded" (a despawn of `natural-spawning.md`). The life cycle of
@@ -311,8 +310,9 @@ integer. The value 0 names no entity. These conditions apply at each moment:
   The player takes its network id into each dimension (TRK-ID-003).
 - Two entities that are not players can have the same network id when they are in two dimensions.
 
-The network id of a player is odd. The network id of each other entity is even. The order in which
-a dimension gives its network ids is unspecified. A dimension can give the network id of a removed
+The network id of a player is odd. The network id of each other entity is even. TRK-LIFE-002 states
+the order in which the entities of one tick get their network ids. The numbers themselves are
+unspecified. A dimension can start its sequence again, and it can give the network id of a removed
 entity to a new entity. A viewer then receives the removal before the spawn bundle.
 
 The reason is that a client has the entities of one dimension at a time. TRK-DEV-008 and
@@ -420,17 +420,15 @@ for `<entity>`.
    fail with `commands.summon.failed.peaceful`. G1 skips this step (TRK-DEV-003).
 4. Let `setup` be true when the `<nbt>` node is absent, and false when it is present. Check the
    compound with TRK-SUM-003.
-5. Compute the UUID (TRK-LIFE-002). Make a spawn request of `type` at `pos` in
-   the source dimension, with the values of the keys of the compound. The request has a rotation only
-   when the compound has the key `Rotation` (TRK-SUM-005). It has no velocity, except for a type whose
-   specification allows the key `Motion` (FBK-DAT-004 of `falling-block.md`). When `setup` is true,
-   the mob also gets the first spawn setup of its type.
-6. If an entity with the same UUID exists in the dimension, fail with
-   `commands.summon.failed.uuid`. A new UUID of PHY-CMP-013 cannot collide in practice, so G1 does not
-   implement this step.
+5. The UUID is the value of the key `UUID`, or a new UUID (PHY-CMP-013). If an entity with the same
+   UUID exists in the dimension, fail with `commands.summon.failed.uuid`. When the compound also has
+   a key that TRK-SUM-003 does not allow, the choice between the two messages is free.
+6. Make the entity of `type` at `pos` in the source dimension, with the values of the keys of the
+   compound. The rotation comes only from the key `Rotation`, and the velocity only from the key
+   `Motion`. When `setup` is true, the mob also gets the first spawn setup of its type.
 7. Send the success message of TRK-SUM-004. The result is 1.
 
-When `type` is not a mob, step 5 makes the entity of the category of the type. TRK-SUM-009 states
+When `type` is not a mob, step 6 makes the entity of the category of the type. TRK-SUM-009 states
 the types that `summon` makes. A summonable type that this server does not make fails in step 4 with
 `commands.summon.failed` (TRK-DEV-005). CMD-EX-022 uses steps 1 to 6 with `pos` from the source and
 `setup` true.
@@ -451,11 +449,12 @@ The experiment TRK-E10 shows the two failures, and a success for `cat`, `wolf`, 
 hold only these keys:
 
 - for each mob: `UUID`, `OnGround`, `CustomName` and `Tags`, with the tags of SAVE-PLAYER-001
-  (`persistence.md`), and `NoAI`, `Rotation` and `PersistenceRequired`, with the values of
+  (`persistence.md`), and `NoAI`, `Motion`, `Rotation` and `PersistenceRequired`, with the values of
   TRK-SUM-005, and `DeathLootTable` and `DeathLootTableSeed`, with the values of TRK-SUM-010;
 - for a type that the column "Types" of TRK-SUM-005 names: the key of that row;
-- for a type of TRK-TYPE-005: only the keys that its specification lists (for example FBK-DAT-004 of
-  `falling-block.md`). The keys of a mob do not apply to such a type by themselves.
+- for a type of TRK-TYPE-005: only the keys that its specification lists (FBK-DAT-004 of
+  `falling-block.md`, IEN-DAT-006 of `item-entity.md`). The keys of a mob do not apply to such a
+  type by themselves.
 
 A `UUID` with a wrong value counts as absent. A compound with another key fails with
 `commands.summon.failed`. TRK-DEV-002 records this. A compound makes the mob without the first spawn
@@ -470,6 +469,7 @@ animal value.
 | Key | Types | Value | Sets | Without the key, or with a wrong value |
 |-----|-------|-------|------|------------------------------------------|
 | `NoAI` | mob | a Boolean | the mob flag "no AI" (entry 15, bit 0, TRK-DATA-010) | false |
+| `Motion` | mob | a list of three numbers | the velocity, by the row of `Motion` of SAVE-PLAYER-002 (`persistence.md`) | the velocity 0 |
 | `Rotation` | mob | a list of two numbers: yaw, pitch | the rotation of the mob, by the rows of `Rotation` of SAVE-PLAYER-002 (`persistence.md`). The head yaw and the body yaw become the yaw | yaw 0, pitch 0 |
 | `PersistenceRequired` | mob | a Boolean | the save field of ANIM-SAVE-001. TRK-SUM-007 states its effects | false |
 | `Age` | ageable | an i32. Each value is allowed | the age (ANIM-AGE-001). Less than 0 makes a baby | 0, an adult |
@@ -490,7 +490,7 @@ These facts apply to the values:
 - A `Color` out of the range from 0 to 15 is a wrong value.
 - `equipment` is a wrong value when it is not a compound. `saddle` is a wrong value when it is not a
   valid saved stack, for example without `id` or with an unknown item. A stack without `count` has
-  the count 1. A count of more than 1 stays.
+  the count 1, and so has a stack with a wrong `count` (STK-CNT-006). A count from 2 to 99 stays.
 - A key of `equipment` that is not `saddle` is a key that no rule allows. So is a valid stack of an
   item that is not `minecraft:saddle`. The command fails (TRK-SUM-003, TRK-DEV-002).
 - A wrong value never makes the command fail. The mob gets the value of the last column.
@@ -500,9 +500,11 @@ of each key that is absent. The setup never runs for the other values: a `summon
 always makes a `minecraft:temperate` pig that is an adult and right handed, with no bonus on
 `follow_range` (ANIM-SPAWN-001).
 
-The position of the mob is `<pos>` of the command. The velocity is zero. A spawn request carries the
-entity data values that differ from the defaults (TRK-LIFE-002). The first `add_entity` and its bundle
-already have the values of the keys.
+The position of the mob is `<pos>` of the command. The reference applies `Motion` to each entity
+type, also to a mob with `NoAI:1b`. For example, `Motion:[20d,0.3d,0d]` gives the velocity
+`(0, 0.3, 0)`, and `Motion:[10d,-10d,0d]` gives `(10, −10, 0)`. `Motion:[1d,1d]` and `Motion:"x"`
+give the velocity 0, and the command succeeds. The first `add_entity` and its bundle already have
+the values of the keys (TRK-LIFE-002).
 
 The array `summon_key` of `docs/spec/fixtures/entity-rotation.json` gives a result for each key, for
 the wrong tags and for the values out of range (TRK-E9). ANIM-E1 to ANIM-E8 of `mob-animals.md` use
@@ -516,6 +518,7 @@ converts the tag:
 |-----------------|---------------------|------------------------------|
 | i64 | the value | the floor, limited to the range of i64. A NaN gives 0 |
 | i32 | the low 32 bits, as a signed value | the floor, limited to the range of i32. A NaN gives 0 |
+| i16 | the low 16 bits, as a signed value | the floor, limited to the range of i16. A NaN gives 0 |
 | i8 | the low 8 bits, as a signed value | the floor, limited to the range of i8. A NaN gives 0 |
 | Boolean | true when the i8 is not 0 | true when the i8 is not 0 |
 | f32 | the nearest f32 | the nearest f32 |
@@ -578,8 +581,9 @@ broadcast flag set. The display name of a mob without a custom name is:
   name;
 - with the insertion: the UUID in its text form with hyphens.
 
-FBK-DAT-005 of `falling-block.md` states the display name of a falling block. The hover event and the
-insertion stay as in the list.
+FBK-DAT-005 of `falling-block.md` states the display name of a falling block, and IEN-DAT-006 of
+`item-entity.md` states that of an item entity. The hover event and the insertion stay as in the
+list.
 
 Experiment: as an operator, run `summon minecraft:zombified_piglin ~ ~ ~ {}` and capture the
 `system_chat` packet. Compare its text with the list above.
@@ -603,7 +607,8 @@ sequence of many summons, for example 50,000 runs of `summon pig x y z` from the
   the summons.
 - Each run sends its own success message (TRK-SUM-004) and has the result 1. From the console,
   the message goes to the server log and to the operators (`commands-packet.md`, CMDP-EXEC-004).
-- The runs of one tick apply in the order of their command sequence (TRK-LIFE-002).
+- The entities of one tick get their network ids and their spawn bundles in the order of the runs
+  (TRK-LIFE-002).
 
 Experiment: on a superflat world, run `summon pig 10 -60 10` from the console. Run
 `data get entity @n[type=pig] Pos` and `data get entity @n[type=pig] Rotation`. The values are
@@ -1201,7 +1206,7 @@ an entity that its own player controls.
 
 ### TRK-DEV-001: No first spawn setup
 
-- **Rule:** TRK-SUM-002, step 5.
+- **Rule:** TRK-SUM-002, step 6.
 - **Reference:** `summon` without `<nbt>` gives the mob the first spawn setup of its type: for a
   zombified piglin a golden sword or a golden spear, the chance of a baby and of the left hand,
   and random attribute bonuses. For a cat, a wolf and a frog, the setup selects the variant for the
@@ -1295,9 +1300,9 @@ an entity that its own player controls.
   | mob | `pig`, `cow`, `sheep`, `chicken`, `cat`, `wolf`, `frog`, `zombified_piglin`, `warden` | the server has the type data (TRK-TYPE-001) of the type, and the type is a mob (TRK-SUM-009) |
   | not a mob | `item`, `falling_block` | none; a rule states the state after a summon (IEN-SPN of `item-entity.md`, FBK-DAT-004 of `falling-block.md`) |
 
-  The property gives the first row, so an implementation derives it and keeps no list. The test is the
-  same as the test of a spawn request of a mob. A new mob type joins with its type data. No data gives
-  the second row: each type of it has its own spawn request.
+  The property gives the first row, so an implementation derives it and keeps no list. A new mob
+  type joins with its type data. No data gives the second row: a type joins it with the rule that
+  states its keys and its start values.
 - **Reason:** a type without type data has no correct tracking, box or attributes. For the other types
   of TRK-TYPE-005 (`tnt`, `experience_orb` and the projectiles), no rule states the state after a
   summon.
@@ -1397,6 +1402,7 @@ an entity that its own player controls.
   dragon. An `attack` on a part names such an id. No rule states yet how these ids stay different
   from the odd ids of the players and the even ids of the other entities (TRK-ID-001). The type
   tables have no ender dragon (TRK-DEV-005).
+- **U6**: the results of TRK-E11 have no recording in the repository.
 
 ## 13. Experiments
 
@@ -1413,3 +1419,4 @@ entity packets. The rules cite them as provenance.
 - TRK-E8: join a client near a zombie that attacks a villager, and near a pig. Run `data merge` on each with `NoAI:1b`, then with `NoAI:0b`. It gives the "no AI" flag of the entry 15. Recording: the case `entity_data` of `tools/vanilla-server/experiments/mob-without-ai/recording.json`.
 - TRK-E9: summon a farm animal with one key of TRK-SUM-005 and read the key with `data get entity`. Do it for a correct value, each other numeric tag, a wrong tag and a value out of range. Recording: the array `summon_key` of `docs/spec/fixtures/entity-rotation.json`.
 - TRK-E10: summon a pig with each form of `DeathLootTable` and `DeathLootTableSeed`, read the key, and kill the pig with `damage`. Read the dropped stacks. Summon with fractions and with numbers out of range. Summon a cat, a wolf, a frog, a zombified piglin and a warden, and read their keys. Summon a player and a fishing bobber. Recording: the arrays `summon_loot`, `summon_number` and `summon_type` of `docs/spec/fixtures/entity-rotation.json`.
+- TRK-E11: freeze the ticks. Summon a pig, a zombified piglin, a warden, a TNT, an experience orb, an arrow and an armor stand without `Motion`, then with each value of `Motion` that TRK-SUM-005 names. Read `Motion` with `data get entity` before and after one `tick step 1`. Summon two entities with one `UUID`: the second command gives `commands.summon.failed.uuid`.

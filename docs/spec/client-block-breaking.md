@@ -76,6 +76,7 @@ label `design`.
 | `CBK-SRV` | survival mode |
 | `CBK-DST` | the crack stages of other players |
 | `CBK-LGT` | the light in the client world |
+| `CBK-DEV` | the intentional deviations |
 
 ### 0.4 Packets
 
@@ -861,3 +862,43 @@ and the server. The proxy logs each packet with the time, and it can hold or cha
 | X18 | Let the proxy send 50 `light_update` packets in one burst. Count the frames until the last one shows. | CBK-LGT-007 |
 | X19 | Record the screen at a high frame rate while you break a block next to a torch, with each value of `options.prioritizeChunkUpdates`. Compare the frame of the block with the frame of the light. | CBK-LGT-011, CBK-LGT-012 |
 | X20 | In spectator mode, press the attack input on stone, on the sky and on a pig with the entity id 1. Hold each press for 3 ticks. The input is `tools/vanilla-server/experiments/client-block-breaking/spectator-input.txt`. Each press sends one `spectator_action`. Its value is 0 on stone, 0 on the sky and 2 on the pig. The client sends no `player_action` and no `punch`. | CBK-INP-008 |
+
+## 13. Intentional deviations
+
+### CBK-DEV-001: Block-attached entities are not targets
+
+- **Rule**: CBK-TGT-009, item 1.
+- **Reference**: an item frame, a glow item frame, a painting and a leash knot are entity targets.
+- **This client**: these four types are not candidates.
+- **Reason**: the client does not hold the facing of these entities. The box of an item frame needs
+  the facing (`still-entity-data.md`, SED-FRM-003), and a wrong box gives a wrong target. The types
+  become candidates together with their facing.
+- **Visible to the client**: yes. The ray goes through such an entity to the block or the entity
+  behind it. A player cannot hit it, turn its item or put an item in it.
+- **Bug reference**: none.
+- **Test**: a differential test puts no such entity on the ray.
+
+### CBK-DEV-002: No parts of the ender dragon
+
+- **Rule**: CBK-TGT-009, item 1.
+- **Reference**: the ender dragon itself is not a candidate. Each of its eight parts is a candidate,
+  with its own box and its own network id.
+- **This client**: the ender dragon has no parts, so nothing of it is a candidate.
+- **Reason**: no rule states the boxes of the parts and their network ids (U5 of
+  `entity-tracking.md`).
+- **Visible to the client**: yes. A player cannot hit an ender dragon with a melee attack.
+- **Bug reference**: none.
+- **Test**: a differential test puts no ender dragon on the ray.
+
+### CBK-DEV-003: A spectator can be a target
+
+- **Rule**: CBK-TGT-009, item 1.
+- **Reference**: a player in spectator mode is not a candidate.
+- **This client**: each other player is a candidate, in each game mode.
+- **Reason**: the target test does not read the game mode of another player.
+- **Visible to the client**: yes, only for a viewer in spectator mode, because the server shows a
+  spectator only to such a viewer. The spectator hides the block or the entity behind it from the
+  ray. A press sends `spectator_action` with its network id, and the server refuses it (SPC-ACT-005
+  of `spectator-camera.md`).
+- **Bug reference**: none.
+- **Test**: a differential test puts no spectator on the ray of another spectator.

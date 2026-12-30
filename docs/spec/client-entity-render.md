@@ -691,6 +691,21 @@ position of the first glyph with `−w / 2`.
   its legs or its head, and its outline follows one of 16 × 3 views.
 - **Test:** a screenshot test against the reference uses only entities of at least 12 px.
 
+### CEREN-DEV-004: The light of a marker armor stand
+
+- **Rule:** CEREN-SURF-003, item 6.
+- **Reference:** the light probe of an armor stand with the marker flag is the brightest block that
+  its box without the marker flag touches.
+- **This client:** the light probe is the block of the position, because the eye height is 0. This
+  is the rule of each other entity.
+- **Reason:** one rule for all entities. A second box for one flag has no other use.
+- **Visible to the client:** yes. A marker armor stand with its position in a solid or a dark block
+  is darker than in the reference. An example is a map that puts the position below the floor and
+  shows only the head item.
+- **Bug reference:** none.
+- **Test:** a screenshot test puts a marker armor stand only where all blocks of the box have one
+  light.
+
 ## 9. Unresolved
 
 1. The background width of CEREN-NAME-006, item 2, can use the width `w` rounded up or the exact

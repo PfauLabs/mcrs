@@ -387,7 +387,7 @@ the write. The column "Write" is the rule that then applies.
 | a load of an entity (SAVE-PLAYER-002) | none | PHY-ROT-003, then the yaw becomes `rem` of the yaw | the angle takes its value for a new entity |
 | the load of a player that joins (SAVE-PLAYER-002) | none | PHY-ROT-003 | the angle takes its value for a new entity |
 | a respawn of a player | none | PHY-ROT-003 | cannot occur |
-| the creation of an entity with a rotation from its spawn request | none | PHY-ROT-003 | the angle takes its value for a new entity |
+| the creation of an entity with a given rotation | none | PHY-ROT-003 | the angle takes its value for a new entity |
 | the tick of an entity on the server, for example the look of a mob | none | PHY-ROT-003 | cannot occur |
 | `player_position`, `teleport_entity` and `player_rotation`, on the client | none | PHY-ROT-004 | the entity keeps the angle that it holds |
 | `add_entity` and each other packet that moves an entity, on the client | none | CENTS-ROT-001 and CENTS-ROT-002 of `client-entities.md` | CENTS-ROT-001 of `client-entities.md` |

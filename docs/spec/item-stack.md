@@ -321,7 +321,7 @@ the count field. A cell that names STK-CNT-009 has the result that STK-CNT-009 s
 
 | Format | Count field | 0 or less | `1..99` | Larger than 99 |
 |--------|-------------|-----------|---------|----------------|
-| saved stack, saved stack with slot, optional saved stack | int; an absent field is 1 | an error and no stack (STK-CNT-006) | the count | an error and no stack (STK-CNT-006) |
+| saved stack, saved stack with slot, optional saved stack | int; an absent field is 1 | an error (STK-CNT-006) | the count | an error (STK-CNT-006) |
 | item template, saved form | int; an absent field is 1 | an error (STK-TPL-002) | the count | an error (STK-TPL-002) |
 | wire stack | VarInt | the empty stack | the count | STK-CNT-009 |
 | wire stack that is not empty | VarInt | a decode error | the count | STK-CNT-009 |
@@ -343,11 +343,19 @@ form. The writer reports an error and writes no stack for it.
 99. Reason: the client cannot send that stack back in a `set_creative_mode_slot` packet, and the
 client cannot save it.
 
-**STK-CNT-006** (`source_suggested`, semantic). A count field out of `1..99` in a saved stack gives
-an error with no partial result. The reader of a world file thus gives no stack, also when it
-keeps a partial result for an error of the patch (STK-SAV-006). In a list of saved stacks with
-slot, the reader reports the error and drops that element. It reads the other elements of the
-list. After the read, the slot of the dropped element holds the empty stack.
+**STK-CNT-006** (`source_suggested`, semantic). A count field in a saved stack is an error when it
+is out of `1..99` or is not a number. The partial result is the stack with the count 1. The two
+kinds of reader are those of STK-SAV-006:
+
+- A reader of a world file reports the error and gives the stack with the count 1. In a list of
+  saved stacks with slot, that element keeps its slot, and the reader reads the other elements. The
+  `nbt` of `summon` and the block entity data of `setblock` have the same reader.
+- Each other reader refuses the stack.
+
+Experiment: run `summon item` with `Item:{id:"stone",count:200}`. Run `setblock` with
+`chest{Items:[{Slot:0b,id:"stone",count:200},{Slot:1b,id:"dirt",count:2}]}`. Read both with
+`data get`. The stone has the count 1 in both, and the dirt has the count 2. The counts 0 and `"x"`
+give the same result. Deviation D23 states what the server does.
 
 **STK-CNT-007** (`source_suggested`, semantic). These places reject a stack with a count larger than
 its maximum stack size, or limit the count:
@@ -463,8 +471,9 @@ these cases:
 
 - `id` is absent, or is not an identifier;
 - `id` does not name an item;
-- `id` names air;
-- `count` is out of range (STK-CNT-003).
+- `id` names air.
+
+STK-CNT-006 states the result of a wrong `count`.
 
 The saved stack has no form for the empty stack.
 
@@ -4117,16 +4126,17 @@ row is `source_suggested`.
 
 **D23.**
 
-- **Rule**: STK-SAV-006.
+- **Rule**: STK-SAV-006 and STK-CNT-006.
 - **Reference**: a reader of a world file drops the patch entry that it cannot read and keeps the
-  stack. It drops a stack with an unknown item. The next save writes the file without them.
+  stack. It gives the count 1 to a stack with a wrong count. It drops a stack with an unknown item.
+  The next save writes the file without them.
 - **mcrs**: the reader refuses the stack. An unreadable stack makes the player file unreadable
   (SAVE-PLAYER-001), and no later save writes over that file. A block entity keeps the compound of
   its stack as it is written. Reason: a load must not lose an item of a player with only a line in
   the log.
 - **Visible to the client**: yes. The player joins as a new player, and the log names the file.
 - **Bug reference**: none.
-- **Test**: a differential test uses no saved stack with an unknown name.
+- **Test**: a differential test uses no saved stack with an unknown name or with a wrong count.
 
 ## 10. Unresolved
 
