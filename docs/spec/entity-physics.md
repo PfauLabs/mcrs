@@ -449,8 +449,9 @@ attribute. Let `s = f32(scale)`. When the dimensions are scalable and `s ≠ 1`,
 multiplies the width, the height and the eye height by `s` in f32. Fixed dimensions do not scale.
 
 The `sleeping` pose always has fixed dimensions with the width 0.2F, the height 0.2F and the eye
-height 0.2F. A baby of a living type has the dimensions of its type scaled by 0.5F. This scale
-applies before the scale attribute, unless the type states other baby dimensions.
+height 0.2F. `client-entities.md`, CENTS-RIDE-010, gives the dimensions of a baby of each type.
+CENTS-RIDE-012 of that document gives the order of the pose, the baby, the state and the scale. It
+applies to the server and to the client.
 
 The fixture `player_dimensions.json` agrees with this rule for `minecraft:player` at the scale 2. It
 does not show a baby, another type or a scale that is not a power of 2. Thus the label of this rule

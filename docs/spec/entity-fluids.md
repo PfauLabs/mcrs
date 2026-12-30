@@ -113,7 +113,7 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
   - The box of a `slime`, a `magma_cube` or a `sulfur_cube` has the factor of its size. A larger
     slime thus touches water from a larger distance.
   - The box of a baby, of a pose and of the attribute `scale` counts in the same way
-    (`client-entities.md`, CENTS-RIDE-009 and CENTS-RIDE-010, `entity-physics.md`, PHY-BOX-003).
+    (`client-entities.md`, CENTS-RIDE-012, `entity-physics.md`, PHY-BOX-003).
   - A boat, a raft, a minecart and an arrow have one size in each state. Their box has the dimensions
     of the type.
 

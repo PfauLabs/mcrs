@@ -158,8 +158,29 @@ before the outline shape, the face comes from the second shape. The block positi
 point do not change.
 
 **CBK-TGT-009** (`source_suggested`, semantic). The client also tests the entities along the ray.
-An entity hit that is nearer to the eye position than the block hit gives an entity target. This
-document does not state the entity test.
+An entity hit that is nearer to the eye position than the block hit gives an entity target. The
+entity test has these rules:
+
+1. The candidates are the **aimable entities** (`spectator-camera.md`, section 0.1) of the client
+   world, except the camera entity. An invisible entity is a candidate. A dying entity is a
+   candidate until the client removes it.
+2. The property belongs to the entity type and, for a player and an armor stand, to its state. No
+   file of the data pack and no report gives it, except the tag
+   `#minecraft:redirectable_projectile`. The list of that section is thus the data.
+3. The box is the entity box at the position of the last tick, also when the client tests in a frame
+   (`client-entities.md`, CENTS-RIDE-012). The client makes it larger by the pick radius of
+   `reach.md`, RCH-TGT-002.
+4. The entity hit is the nearest point where the ray enters such a box. When the eye position is
+   in the box of an entity, that entity is the hit, with the distance 0. A `sulfur_cube` with an
+   item in its body slot is an exception: an eye in its box does not hit it.
+5. An entity with the same root vehicle as the camera entity gives no hit, unless the eye position
+   is in its box. Thus a rider does not target its own horse or another rider of it.
+
+When the eye position is in the box of one entity and the ray also enters the box of another one, the
+vanilla client can select either of them. This choice has the kind unspecified.
+
+This rule applies when the active item has no component `minecraft:attack_range`. In the other case,
+`reach.md`, RCH-RNG-002 to RCH-RNG-004 and RCH-CMP-002, states the test.
 
 **CBK-TGT-010** (`source_suggested`, semantic). The target is a miss in each of these cases:
 
@@ -799,8 +820,6 @@ client changes no light, and the meshes of the world become complete.
   and the vanilla server closes the connection. A player cannot reach this value in normal use.
 - **CU2**: a record that outlives its chunk (CBK-PRD-011). The old server state can overwrite a
   newer chunk. This can be a defect of the reference. No experiment shows it yet.
-- **CU3**: the entity test of the ray, and the effect of the component `minecraft:attack_range` on
-  the target. CBK-TGT-009 states only the order of a block hit and an entity hit.
 - **CU6**: a survival hold on a block that comes back after a finish. The server can refuse the
   finish and send the old block again. The vanilla client then adds progress to the old break, and
   later sends the action 3 with no action 0 before it. This can be a defect of the reference.
