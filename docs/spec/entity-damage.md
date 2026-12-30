@@ -1155,7 +1155,6 @@ Kind: semantic. Confidence: medium.
 - **Facts that mcrs does not have yet:**
   - The equipment of a mob.
   - The age and the supporting block of a player. Thus a predicate on them fails for a player.
-  - The fire state. Thus the meat drops raw.
   - The baby state. Thus each mob drops loot as an adult.
   - The colour and the sheared state of a sheep. Thus a sheep drops no wool.
   - The player record of `player-attack.md`, ATK-CRD-001, and its time window. The last damage
@@ -1164,6 +1163,8 @@ Kind: semantic. Confidence: medium.
   - The size of a slime or a magma cube, and the variant of a frog. Thus the conditions on them
     fail.
 - **Other gaps:**
+  - The roll does not apply `furnace_smelt` (LOOT-MOD-017). Thus the meat of a burning mob drops
+    raw.
   - The luck of the last damage player is not an input of the roll.
   - The server does not read a loot table or a loot table seed from the saved data of one mob on
     disk. `/summon` reads `DeathLootTable` and `DeathLootTableSeed`.
@@ -1175,7 +1176,7 @@ Kind: semantic. Confidence: medium.
     that is converted at its death still drops.
 - **Visible to the client:** yes. The stacks of a death can differ.
 - **Bug reference:** none.
-- **Test:** a differential test of loot uses an adult mob that does not burn and that had no
+- **Test:** a differential test of loot uses an adult mob that had no
   earlier hit by a player. It does not compare the wool.
 
 ## 14. Unresolved
