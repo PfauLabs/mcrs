@@ -1,7 +1,7 @@
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_block::plain_fluid_height;
 use mcrs_minecraft_collision_world::{block_at, cells_on_segment, segment_hits};
-use mcrs_minecraft_core::fluid_surface_height;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::after_move::{AfterMove, Ground, Settings, WorldHeight};
@@ -174,11 +174,8 @@ impl Fall {
                 .fluid
                 .filter(|fluid| fluid.source)
                 .is_some_and(|fluid| {
-                    let same_above = state_at(pos + IVec3::Y).is_some_and(|above| {
-                        definitions.state(above).fluid.is_some()
-                            && table.holds_water(above) == table.holds_water(state)
-                    });
-                    let top = f64::from(fluid_surface_height(fluid.level, same_above));
+                    let above = state_at(pos + IVec3::Y).unwrap_or(BlockStateId::AIR);
+                    let top = plain_fluid_height(definitions, fluid, above);
                     segment_hits(relative, delta, DVec3::ZERO, DVec3::new(1.0, top, 1.0))
                 })
         });

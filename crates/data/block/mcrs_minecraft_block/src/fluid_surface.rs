@@ -16,7 +16,8 @@ pub fn fluid_height(defs: &BlockDefinitions, fluid: FluidState, above: BlockStat
     }
 }
 
-fn plain_fluid_height(defs: &BlockDefinitions, fluid: FluidState, above: BlockStateId) -> f64 {
+#[must_use]
+pub fn plain_fluid_height(defs: &BlockDefinitions, fluid: FluidState, above: BlockStateId) -> f64 {
     let same_above = defs
         .state(above)
         .fluid
