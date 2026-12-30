@@ -1,10 +1,11 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_health::{Health, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
+use mcrs_minecraft_engine_tab_list::TabPlayerChanges;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -57,9 +58,11 @@ pub struct GameModePlugin;
 
 impl Plugin for GameModePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<TabPlayerChanges>();
         app.add_observer(change_game_mode)
             .add_observer(handle_change_game_mode)
-            .add_observer(handle_player_abilities);
+            .add_observer(handle_player_abilities)
+            .add_observer(reset_revived_abilities);
         app.configure_sets(Update, GameModeSendSet.after(AnnounceOpLevel));
         app.add_systems(Update, send_abilities.in_set(GameModeSendSet));
     }
@@ -135,9 +138,28 @@ fn handle_player_abilities(
     }
 }
 
+fn reset_revived_abilities(
+    reset: On<LifeReset>,
+    mut players: Query<(
+        &PlayerGameMode,
+        &mut AbilitySpeeds,
+        &mut SentAbilities,
+        &mut PlayerFlying,
+    )>,
+) {
+    let Ok((mode, mut speeds, mut sent, mut flying)) = players.get_mut(reset.player) else {
+        return;
+    };
+    speeds.set_if_neq(AbilitySpeeds::default());
+    flying.set_if_neq(PlayerFlying(mode.always_flies()));
+    let packet = ClientboundPlayerAbilities::new(mode.0, *speeds, flying.0);
+    sent.set_if_neq(SentAbilities::from(&packet));
+}
+
 fn send_abilities(
     mut players: Populated<
         (
+            Entity,
             &PlayerGameMode,
             &mut ListedGameMode,
             &AbilitySpeeds,
@@ -152,8 +174,9 @@ fn send_abilities(
         )>,
     >,
     mut writer: MessageWriter<OutboundPlayerPacket>,
+    mut changes: ResMut<TabPlayerChanges>,
 ) {
-    for (mode, listed, &speeds, mut sent, mut flying, &Owner(session)) in &mut players {
+    for (player, mode, listed, &speeds, mut sent, mut flying, &Owner(session)) in &mut players {
         let mode_changed = listed
             .map_unchanged(|listed| &mut listed.0)
             .set_if_neq(mode.0);
@@ -164,6 +187,7 @@ fn send_abilities(
             continue;
         }
         if mode_changed {
+            changes.note(player);
             writer.write(to(
                 session,
                 PacketPayload::GameEvent(ClientboundGameEvent {
@@ -179,8 +203,8 @@ fn send_abilities(
 mod tests {
     use super::*;
     use alloc::vec;
-    use mcrs_minecraft_engine_damage::InitialHealth;
-    use mcrs_minecraft_engine_damage::spawn_health;
+    use mcrs_minecraft_engine_health::InitialHealth;
+    use mcrs_minecraft_engine_health::spawn_health;
     use mcrs_minecraft_engine_session::PlayerSession;
 
     #[test]

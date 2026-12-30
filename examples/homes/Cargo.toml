@@ -25,7 +25,7 @@ mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_session.workspace = true

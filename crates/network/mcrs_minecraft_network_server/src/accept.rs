@@ -4,6 +4,7 @@ use crate::proxy_header::read_proxy_header;
 use crate::upstream::Upstream;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{FrameHook, Peer};
+use mcrs_minecraft_numeric::kept_capacity;
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::SockRef;
 use std::collections::HashMap;
@@ -17,7 +18,7 @@ use tokio::time::{sleep_until, timeout_at};
 use tracing::{error, info, warn};
 
 pub(crate) const SEND_BUFFER_BYTES: usize = 512 * 1024;
-pub(crate) const ACCEPT_BACKLOG: i32 = 1024;
+pub(crate) const ACCEPT_BACKLOG: i32 = 4096;
 pub(crate) const HANDLE_CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
 const ACCEPT_RETRY: Duration = Duration::from_secs(1);
 
@@ -81,9 +82,8 @@ impl AcceptGate {
         if self.last_sweep.elapsed() >= BUCKET_REFILL_PERIOD {
             self.per_ip
                 .retain(|_, bucket| !bucket.is_full(ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC));
-            if self.per_ip.capacity() > 4 * self.per_ip.len() {
-                self.per_ip.shrink_to_fit();
-            }
+            let kept = kept_capacity(self.per_ip.len(), self.per_ip.capacity());
+            self.per_ip.shrink_to(kept);
             self.last_sweep = Instant::now();
         }
         if ip.is_loopback() {

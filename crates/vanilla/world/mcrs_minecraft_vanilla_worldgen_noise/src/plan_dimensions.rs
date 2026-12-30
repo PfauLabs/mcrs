@@ -1,128 +1,145 @@
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
+use std::ops::Range;
+use std::sync::Arc;
 
-use bevy_app::AppExit;
-use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, ResMut, Resource};
+use bevy_asset::AssetServer;
+use bevy_ecs::prelude::Resource;
+use bevy_ecs::world::World;
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::BlockSupport;
-use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
-use mcrs_minecraft_engine_dimension::{DimensionList, DimensionTypeConfig};
-use mcrs_minecraft_engine_dimensions::DimensionGenerators;
-use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_engine_dimensions::GeneratorFailure;
+use mcrs_minecraft_engine_world::DimensionBuild;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
-use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
-use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
+use mcrs_minecraft_worldgen_generator::world_tables::{
+    DimensionInputs, StructureSource, WorldStructures, WorldTables,
+};
+use mcrs_minecraft_worldgen_seed_map::SeedMap;
+use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_terrain::{MissingTerrainTable, TerrainInputs, TerrainTables};
+use mcrs_voxel::SectionPos;
 use tracing::{error, warn};
 
-#[derive(Resource, Default)]
-pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionWorldgen>);
+use crate::read_templates::read_templates;
 
-pub(crate) fn build_dimension_plans(
-    mut commands: Commands,
-    (dimensions, list): (Res<DimensionGenerators>, Res<DimensionList>),
-    templates: Option<ResMut<WorldgenTemplates>>,
-    seed: Res<WorldSeed>,
-    (blocks, predicates): (Res<Blocks>, Option<Res<BlockHeightmapPredicates>>),
-    registries: Res<CurrentRegistries>,
-    mut exit: MessageWriter<AppExit>,
-    mut next_build: Local<RouterBuild>,
-) {
-    let Some(mut templates) = templates else {
-        error!("the structure templates were already handed to an earlier build of the plans");
-        exit.write(AppExit::error());
-        return;
-    };
-    let Some(predicates) = predicates else {
-        for key in list.keys().iter() {
-            error!(dimension = %key.location(), "no heightmap predicates for this dimension; it will generate nothing");
-        }
-        commands.insert_resource(DimensionPlans::default());
-        return;
-    };
-    let templates = std::mem::take(&mut templates.0);
-    commands.remove_resource::<WorldgenTemplates>();
-    let tables = match WorldTables::build(WorldgenInputs {
-        registries: &registries,
-        blocks: &blocks,
-        templates,
-    }) {
-        Ok(tables) => tables,
-        Err(error) => {
-            error!("{error}");
-            exit.write(AppExit::error());
-            return;
-        }
-    };
-    let terrain_tables = TerrainTables::build(&registries, predicates.0.clone());
-    let (support, issues) = BlockSupport::bake(&blocks, &registries);
-    for issue in &issues {
-        warn!("{issue}");
-    }
-    for missing in terrain_tables.missing() {
-        log_missing_terrain(missing);
-    }
-    let no_noise_settings = terrain_tables
-        .missing()
-        .iter()
-        .any(|missing| matches!(missing, MissingTerrainTable::NoiseSettings));
+pub(crate) const NOISE: ResourceLocation<'static> = rl!("minecraft:noise");
 
-    let mut plans = DimensionPlans::default();
-    for (key, dimension_type) in list.iter() {
-        let dimension = key.location();
-        let Some(generator) = dimensions.get(&list, key) else {
-            warn!(%dimension, "no noise router for this dimension; it will generate nothing");
-            continue;
-        };
-        let ChunkGenerator::Noise(_) = generator else {
-            continue;
-        };
-        if no_noise_settings {
-            exit.write(AppExit::error());
-            return;
+#[derive(Resource)]
+pub(crate) struct NoisePlan {
+    pub(crate) pool: &'static AsyncComputeTaskPool,
+    pub(crate) worldgen: DimensionWorldgen,
+    pub(crate) rows: Range<i32>,
+    pub(crate) report_as: String,
+}
+
+pub(crate) struct NoiseTables {
+    terrain: TerrainTables,
+    support: BlockSupport,
+    asset_server: AssetServer,
+}
+
+impl NoiseTables {
+    pub(crate) fn bake(
+        registries: &Registries,
+        blocks: &Blocks,
+        predicates: &BlockHeightmapPredicates,
+        asset_server: &AssetServer,
+    ) -> Self {
+        let terrain = TerrainTables::build(registries, predicates.0.clone());
+        for missing in terrain.missing() {
+            log_missing_terrain(missing);
         }
-        let Some(config) = registries
-            .registry::<DimensionTypeFile>()
-            .and_then(|types| types.get(dimension_type))
-            .map(DimensionTypeConfig::of)
-        else {
-            error!(%dimension, "the dimension names a dimension type the registry does not hold");
-            exit.write(AppExit::error());
-            return;
-        };
-        let build = *next_build;
-        *next_build = build.next();
-        let inputs = TerrainInputs {
-            tables: &terrain_tables,
-            registries: &registries,
-            blocks: &blocks,
-            seed: seed.0,
-            build,
-        };
-        match DimensionWorldgen::build(
-            &inputs,
-            &tables,
-            dimension,
-            generator,
-            config.min_y,
-            config.section_count,
-            &support,
-        ) {
-            Ok(worldgen) => {
-                plans.0.insert(dimension.clone(), worldgen);
-            }
-            Err(error) => {
-                error!(%dimension, "{error}");
-                exit.write(AppExit::error());
-                return;
-            }
+        let (support, issues) = BlockSupport::bake(blocks, registries);
+        for issue in &issues {
+            warn!("{issue}");
+        }
+        Self {
+            terrain,
+            support,
+            asset_server: asset_server.clone(),
         }
     }
-    commands.insert_resource(plans);
+}
+
+fn failure(text: impl std::fmt::Display) -> GeneratorFailure {
+    GeneratorFailure::new(NOISE, text)
+}
+
+pub(crate) fn read(generator: &ChunkGenerator) -> Result<ChunkGenerator, GeneratorFailure> {
+    match generator {
+        ChunkGenerator::Noise(_) => Ok(generator.clone()),
+        _ => Err(failure("the settings are not those of a noise generator")),
+    }
+}
+
+pub(crate) fn plan(
+    recipe: &DimensionRecipe,
+    build: &DimensionBuild<'_>,
+    dimension: &mut World,
+) -> Result<(), GeneratorFailure> {
+    let ChunkGenerator::Noise(generator) = &recipe.generator else {
+        return Err(failure("the settings are not those of a noise generator"));
+    };
+    let (Some(registries), Some(blocks), Some(tables)) = (
+        dimension.get_resource::<CurrentRegistries>(),
+        dimension.get_resource::<Blocks>(),
+        dimension.get_resource::<Baked<NoiseTables>>(),
+    ) else {
+        return Err(failure("the registries are not loaded"));
+    };
+    let pool = AsyncComputeTaskPool::try_get()
+        .ok_or_else(|| failure("the async compute pool is not set up"))?;
+    let name = build.dimension.location();
+    let structures = match dimension.get_resource::<Baked<WorldStructures>>() {
+        Some(world) => world
+            .dimension(
+                registries,
+                &StructureSource {
+                    dimension: name,
+                    biomes: &generator.biome_source,
+                    structures: recipe.structures,
+                },
+            )
+            .map_err(failure)?,
+        None => DimensionStructureTables::default(),
+    };
+    let inputs = DimensionInputs {
+        name,
+        generator: &recipe.generator,
+        structures,
+        min_y: build.type_config.min_y,
+        section_count: build.type_config.section_count,
+    };
+    let templates = |names: &BTreeSet<_>| read_templates(&tables.asset_server, names);
+    let world_tables = WorldTables::build(registries, std::slice::from_ref(&inputs), &templates)
+        .map_err(failure)?;
+    let terrain_inputs = TerrainInputs {
+        tables: &tables.terrain,
+        registries,
+        blocks,
+        seed: recipe.seed.cast_unsigned(),
+        build: RouterBuild::default(),
+    };
+    let worldgen =
+        DimensionWorldgen::build(&terrain_inputs, &world_tables, &inputs, &tables.support)
+            .map_err(failure)?;
+    let first = build.type_config.min_y >> SectionPos::BITS;
+    let count = i32::try_from(build.type_config.section_count).map_err(failure)?;
+    dimension.insert_resource(SeedMap::new(Arc::clone(&worldgen.structures)));
+    dimension.insert_resource(NoisePlan {
+        pool,
+        worldgen,
+        rows: first..first.saturating_add(count),
+        report_as: name.to_string(),
+    });
+    Ok(())
 }
 
 fn log_missing_terrain(missing: &MissingTerrainTable) {

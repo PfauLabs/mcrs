@@ -1,3 +1,4 @@
+use mcrs_minecraft_registry_fixtures::sorted;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
@@ -18,7 +19,7 @@ use mcrs_minecraft_save::{
     read_weather, read_world_clocks, read_world_gen_settings, write_birth_clock, write_game_rules,
     write_level_dat, write_weather, write_world_clocks, write_world_gen_settings,
 };
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, StructureGeneration};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -241,26 +242,6 @@ fn player_data_tagged(data_version: Option<NbtTag>) -> Vec<u8> {
     gzip(root)
 }
 
-fn sorted(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => NbtTag::Compound(sorted_compound(compound)),
-        NbtTag::List(items) => NbtTag::List(items.iter().map(sorted).collect()),
-        other => other.clone(),
-    }
-}
-
-fn sorted_compound(compound: &NbtCompound) -> NbtCompound {
-    let mut entries: Vec<(String, NbtTag)> = compound
-        .child_tags
-        .iter()
-        .map(|(key, value)| (key.clone(), sorted(value)))
-        .collect();
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
-    NbtCompound {
-        child_tags: entries,
-    }
-}
-
 fn strings(values: &[&str]) -> NbtTag {
     NbtTag::List(
         values
@@ -326,7 +307,10 @@ fn level_dat_with_every_key_loads_and_writes_the_same_compound() {
     let world = World::new();
     write_level_dat(&world.0, &level).unwrap();
     let written = world.compound("level.dat");
-    assert_eq!(sorted_compound(&written), sorted_compound(&root));
+    assert_eq!(
+        sorted(NbtTag::Compound(written)),
+        sorted(NbtTag::Compound(root))
+    );
 }
 
 #[test]
@@ -430,10 +414,10 @@ fn birth_clock_payload() -> NbtCompound {
     payload
 }
 
-fn written_compound(relative: &str, write: impl FnOnce(&Path)) -> NbtCompound {
+fn written_compound(relative: &str, write: impl FnOnce(&Path)) -> NbtTag {
     let world = World::new();
     write(&world.0);
-    sorted_compound(&world.compound(relative))
+    sorted(NbtTag::Compound(world.compound(relative)))
 }
 
 #[test]
@@ -442,7 +426,7 @@ fn every_saved_data_file_with_every_key_loads_and_writes_the_same_compound() {
         let mut root = NbtCompound::new();
         root.put_component("data", payload);
         root.put_int("DataVersion", VERSION.world_version);
-        sorted_compound(&root)
+        sorted(NbtTag::Compound(root))
     };
 
     let payload = weather_payload();
@@ -635,7 +619,7 @@ fn registries() -> &'static Registries {
     test_registries()
 }
 
-fn normal_dimensions() -> Dimensions {
+fn normal_dimensions() -> DimensionEntries {
     let presets = registries()
         .registry::<WorldPreset>()
         .expect("the presets are loaded");
@@ -777,8 +761,8 @@ fn world_gen_settings_keep_their_dimensions() {
         );
     let overworld =
         dimensions[&mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.to_buf()].clone();
-    dimensions.insert(extra, overworld);
-    let settings = WorldGenSettings {
+    dimensions.insert(extra.clone(), overworld);
+    let mut settings = WorldGenSettings {
         seed: -7,
         dimensions,
         bonus_chest: false,
@@ -788,6 +772,10 @@ fn world_gen_settings_keep_their_dimensions() {
 
     write_world_gen_settings(&world, &settings, set).unwrap();
     assert_eq!(read_world_gen_settings(&world, set).unwrap(), settings);
+    let read = settings.clone();
+    settings.dimensions.get_mut(&extra).unwrap().structures = StructureGeneration::Off;
+    write_world_gen_settings(&world, &settings, set).unwrap();
+    assert_eq!(read_world_gen_settings(&world, set).unwrap(), read);
     let _ = std::fs::remove_dir_all(world);
 }
 

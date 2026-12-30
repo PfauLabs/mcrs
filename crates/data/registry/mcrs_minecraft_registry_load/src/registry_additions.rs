@@ -1,5 +1,5 @@
 use mcrs_minecraft_datapack::{PackFiles, Typed};
-use mcrs_minecraft_registries::{DataValue, Declaration};
+use mcrs_minecraft_registries::{DataRegistryValue, Declaration};
 use mcrs_minecraft_resource::{Registered, ResourceLocationBuf};
 
 #[derive(Default)]
@@ -11,7 +11,7 @@ pub struct RegistryAdditions {
     pub local_packs: Vec<String>,
 }
 
-pub fn insert_entry<V: DataValue>(
+pub fn insert_entry<V: DataRegistryValue>(
     files: &mut PackFiles,
     pack: &str,
     name: &ResourceLocationBuf,

@@ -9,7 +9,7 @@ use mcrs_minecraft_item_entity::merge_due;
 use mcrs_minecraft_item_entity::merge_target;
 
 fn item_box(at: DVec3) -> Aabb {
-    Aabb::of_body(at, 0.25, 0.25)
+    Aabb::of_entity(at, 0.25, 0.25)
 }
 
 #[test]

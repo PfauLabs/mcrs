@@ -10,13 +10,14 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::World;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_math::DVec3;
-use mcrs_minecraft_core::{BlockStateNumber, Look};
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, OutboundQueue, SessionBundle, bridge_outbound};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
+use mcrs_minecraft_wire::BlockStateNumber;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
@@ -181,7 +182,7 @@ fn spawn_bots(
                 .spawn((OutboundQueue::default(), ConnectionState::Game))
                 .id();
             let player = world.spawn_empty().id();
-            let session = world.resource_mut::<PlayerSessionCounter>().next();
+            let session = world.resource_mut::<PlayerSessionCounter>().next(|_| false);
             world.entity_mut(player).insert(SessionBundle::placed(
                 session,
                 SessionPlacement::new(Place::InDim(dim)),

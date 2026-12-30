@@ -2,13 +2,13 @@ use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
 use mcrs_minecraft_chunk::{LightLayer, PalettedContainer, VoxelId, VoxelPalette};
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, LightLevel};
 use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
 use mcrs_minecraft_light_engine::epoch::EpochStats;
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
 use mcrs_minecraft_voxel_shape::{Aabb, VoxelShape};
-use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 pub const AIR: VoxelId = VoxelId(0);
 pub const STONE: VoxelId = VoxelId(1);
@@ -76,6 +76,25 @@ pub fn registry() -> Arc<LightRegistry> {
 pub fn offset(pos: BlockPos, dir: Direction) -> BlockPos {
     let n = dir.normal();
     BlockPos::new(pos.x + n.x, pos.y + n.y, pos.z + n.z)
+}
+
+pub fn light_at(world: &LightWorld, pos: BlockPos, layer: LightLayer) -> LightLevel {
+    let Some(section) = world.section(SectionPos::from(pos)) else {
+        return match layer {
+            LightLayer::Block => LightLevel::ZERO,
+            LightLayer::Sky => LightLevel::MAX,
+        };
+    };
+    let light = match layer {
+        LightLayer::Block => &section.block_light,
+        LightLayer::Sky => &section.sky_light,
+    };
+    let local = LocalPos::from(pos);
+    LightLevel::new(light.get(
+        usize::from(local.x()),
+        usize::from(local.y()),
+        usize::from(local.z()),
+    ))
 }
 
 pub struct TestWorld {
@@ -150,11 +169,11 @@ impl TestWorld {
     }
 
     pub fn block_light(&self, pos: BlockPos) -> u8 {
-        self.world.light_at(pos, LightLayer::Block).get()
+        light_at(&self.world, pos, LightLayer::Block).get()
     }
 
     pub fn sky_light(&self, pos: BlockPos) -> u8 {
-        self.world.light_at(pos, LightLayer::Sky).get()
+        light_at(&self.world, pos, LightLayer::Sky).get()
     }
 
     pub fn sky_profile(&self, x: i32, z: i32, top: i32, bottom: i32) -> Vec<u8> {
@@ -274,8 +293,8 @@ impl Reference {
                 for x in self.min.x..self.min.x + self.dim.0 {
                     let p = BlockPos::new(x, y, z);
                     let i = self.index(p);
-                    let got_block = world.light_at(p, LightLayer::Block).get();
-                    let got_sky = world.light_at(p, LightLayer::Sky).get();
+                    let got_block = light_at(world, p, LightLayer::Block).get();
+                    let got_sky = light_at(world, p, LightLayer::Sky).get();
                     if got_block != self.block[i] || got_sky != self.sky[i] {
                         return Some(format!(
                             "at {p:?}: engine block={got_block} sky={got_sky}, \

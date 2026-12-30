@@ -1,0 +1,125 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+summon minecraft:villager 0.5 101 2.5 {NoAI:1b,Rotation:[180f,0f],VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:3,components:{"minecraft:damage_type":"minecraft:lava"}},buyB:{id:"minecraft:paper",count:2,components:{"minecraft:jukebox_playable":"minecraft:pigstep","minecraft:damage_resistant":{types:"#minecraft:is_fire"}}},sell:{id:"minecraft:diamond",count:1},maxUses:5,uses:1,xp:2,priceMultiplier:0.05f,demand:0,specialPrice:0,rewardExp:1b}]}}
+WAIT 2
+JOIN
+op Bot
+tp Bot 0.5 101 0.5
+WAIT 4
+data get entity Bot Inventory
+say case 0
+WAIT 0.1
+item modify entity Bot hotbar.0 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 1
+WAIT 0.1
+item modify entity Bot hotbar.1 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 2
+WAIT 0.1
+item modify entity Bot hotbar.2 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 3
+WAIT 0.1
+item modify entity Bot hotbar.3 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 4
+WAIT 0.1
+item modify entity Bot hotbar.4 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 5
+WAIT 0.1
+item modify entity Bot hotbar.5 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 6
+WAIT 0.1
+item modify entity Bot hotbar.6 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 7
+WAIT 0.1
+item modify entity Bot hotbar.7 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+say case 8
+WAIT 0.1
+item modify entity Bot hotbar.8 {function:"minecraft:set_count",count:2}
+WAIT 0.2
+data get entity Bot Inventory
+clear Bot
+say case 9
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:damage_type"]}]}]}]} 0 100 0 minecraft:wooden_spear
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 10
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:jukebox_playable"]}]}]}]} 0 100 0 minecraft:music_disc_cat
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 11
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:provides_trim_material"]}]}]}]} 0 100 0 minecraft:iron_ingot
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 12
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:instrument"]}]}]}]} 0 100 0 minecraft:goat_horn
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 13
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:chicken/variant"]}]}]}]} 0 100 0 minecraft:egg
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 14
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:chicken/variant"]}]}]}]} 0 100 0 minecraft:blue_egg
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 15
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:zombie_nautilus/variant"]}]}]}]} 0 100 0 minecraft:zombie_nautilus_spawn_egg
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 16
+WAIT 0.1
+loot replace entity Bot hotbar.0 fish {type:"minecraft:fishing",pools:[{rolls:1,entries:[{type:"minecraft:item",name:"minecraft:stone",functions:[{function:"minecraft:copy_components",source:"tool",include:["minecraft:provides_banner_patterns"]}]}]}]} 0 100 0 minecraft:flower_banner_pattern
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 17
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[max_damage=100,max_stack_size=1]
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 18
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[item_model="m:x"]
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+say case 19
+WAIT 0.1
+item replace entity Bot hotbar.0 with minecraft:stone[provides_trim_material={asset_name:"m",description:"d"}]
+WAIT 0.1
+data get entity Bot Inventory
+clear Bot
+WAIT 0.1
+WAIT 5

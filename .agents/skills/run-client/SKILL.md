@@ -25,11 +25,15 @@ locked screen never settles. Unlock the screen and ask me again."
 ## 2. Build
 
 ```bash
-cargo build --release -p mcrs --bin mcrs -p mcrs_minecraft_client --bin mcrs_minecraft_client
+cargo build --profile visual -p mcrs --bin mcrs -p mcrs_minecraft_client --bin mcrs_minecraft_client
 ```
 
+The `visual` profile is release without fat LTO. Use it for each visual check; fat LTO of the
+`release` profile takes much time and memory. Performance numbers still use `release`. The MCP
+server also builds and starts `visual`.
+
 The binaries read the assets from the folder in `BEVY_ASSET_ROOT`. `cargo run` sets it from
-`.cargo/config.toml`. When you start a binary from `target/release` directly, set it to the
+`.cargo/config.toml`. When you start a binary from `target/visual` directly, set it to the
 worktree root. Without it the server stops with "the registries are unusable".
 
 The game jar comes from the local launcher folder. Without it, the first start downloads the
@@ -39,14 +43,14 @@ jar, which needs network access.
 
 ```bash
 cd /tmp/run-client
-BEVY_ASSET_ROOT=<worktree> MCRS_PORT=25599 MCRS_ONLINE_MODE=off <worktree>/target/release/mcrs
+BEVY_ASSET_ROOT=<worktree> MCRS_PORT=25599 MCRS_ONLINE_MODE=off <worktree>/target/visual/mcrs
 ```
 
 - `MCRS_ONLINE_MODE=off` is needed: the client of the run sends no account unless `MCRS_ACCESS_TOKEN` and
   `MCRS_PROFILE_ID` are set, and an online server refuses it.
 - Run it as a background command. Pick a free port; another session can hold 25565.
 - An argument is a world folder: `mcrs "<world>"`. Without one, the server generates a world.
-- It is ready at the log line `entering Playing state`. The line
+- It is ready at the log line `the console takes commands`. The line
   `WebTransport listening on ... (certificate hash <hex>)` gives the hash for the browser.
 
 ## 4. Native client
@@ -64,7 +68,7 @@ Without MCP:
 ```bash
 cd /tmp/run-client
 BEVY_ASSET_ROOT=<worktree> MCRS_SERVER=127.0.0.1:25599 MCRS_OFFSCREEN=1280x720 \
-  <worktree>/target/release/mcrs_minecraft_client > /tmp/run-client/client.log 2>&1
+  <worktree>/target/visual/mcrs_minecraft_client > /tmp/run-client/client.log 2>&1
 ```
 
 - For a smoke run, add `MCRS_CAPTURE=<file>.png`. The client then draws off screen when
@@ -81,10 +85,12 @@ BEVY_ASSET_ROOT=<worktree> MCRS_SERVER=127.0.0.1:25599 MCRS_OFFSCREEN=1280x720 \
 
 ```bash
 cd <worktree>
-scripts/build-web.sh                 # writes target/bundle/mcrs.html
-BACKEND=webgl2 scripts/build-web.sh  # writes target/bundle/mcrs-webgl2.html
+PROFILE=visual scripts/build-web.sh                 # writes target/bundle/mcrs.html
+PROFILE=visual BACKEND=webgl2 scripts/build-web.sh  # writes target/bundle/mcrs-webgl2.html
 ```
 
+- Without `PROFILE`, the script builds the `web` profile with fat LTO. Use it for the size of
+  the bundle and for performance numbers.
 - The script needs the `wasm-bindgen` CLI of the version in `Cargo.lock`. It names the
   install command when the version differs. `wasm-opt` is optional.
 - Open the page in a Chrome of its own, with a scratch profile, as a background command. Pass

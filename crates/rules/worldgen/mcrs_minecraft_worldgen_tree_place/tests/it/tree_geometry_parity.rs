@@ -1,5 +1,6 @@
 use bytes::Buf;
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_core::HeightmapName;
 
 use mcrs_minecraft_block_predicate::provider::{
@@ -13,8 +14,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_volume::VoxelStore;
 use mcrs_minecraft_worldgen_feature::placer::{
-    BoxRegion, DeniedAccesses, Predicate, Site, StateMask, TreeBuffers, WorldGenVolume,
-    WorldStates, mask_of,
+    BoxRegion, DeniedAccesses, Predicate, Site, TreeBuffers, WorldGenVolume, WorldStates, mask_of,
 };
 use mcrs_minecraft_worldgen_feature::proto::Feature;
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};

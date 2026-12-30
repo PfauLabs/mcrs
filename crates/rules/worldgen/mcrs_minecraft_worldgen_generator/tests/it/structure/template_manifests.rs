@@ -8,7 +8,7 @@ use bytes::Buf;
 use mcrs_minecraft_block_entity::Joint;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_worldgen_feature::template::PaletteState;
+use mcrs_minecraft_worldgen_feature::template::{FinalState, PaletteState};
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -154,11 +154,11 @@ fn check_manifest(dump: &DumpManifest) -> Checked {
             .get(p)
             .or_fault(format!("{id}[{p}]: the template has the palette"))?;
         let mut sections: Vec<u8> = Vec::new();
-        for b in blocks {
+        for (b, nbt) in blocks.iter() {
             let is_full = *full
                 .get(&b.state)
                 .or_fault(format!("{id}[{p}]: a block state outside the palette"))?;
-            sections.push(match (b.nbt.is_some(), is_full) {
+            sections.push(match (nbt.is_some(), is_full) {
                 (true, _) => 2,
                 (false, true) => 0,
                 (false, false) => 1,
@@ -206,8 +206,11 @@ fn check_manifest(dump: &DumpManifest) -> Checked {
                 !theirs.final_state.is_empty(),
                 "{at}: vanilla failed to parse final_state"
             );
-            let final_state = (!is_structure_void(&theirs.final_state))
-                .then(|| resolve(&parse_state(&theirs.final_state)));
+            let final_state = if is_structure_void(&theirs.final_state) {
+                FinalState::StructureVoid
+            } else {
+                FinalState::State(resolve(&parse_state(&theirs.final_state)))
+            };
             assert_eq!(ours.final_state, final_state, "{at}: final_state");
         }
     }
@@ -333,13 +336,14 @@ mod exhaustive {
                     })
                     .collect();
                 let ours: Vec<([i32; 3], VoxelId)> = frozen[p]
+                    .blocks()
                     .iter()
                     .map(|b| (b.pos.map(i32::from), b.state))
                     .collect();
                 assert_eq!(ours, expected, "{id}[{p}]: block list");
-                for (i, block) in frozen[p].iter().enumerate() {
+                for (i, (_, nbt)) in frozen[p].iter().enumerate() {
                     let bit = bits[i >> 3] & (1 << (i & 7)) != 0;
-                    assert_eq!(block.nbt.is_some(), bit, "{id}[{p}] block {i}: nbt");
+                    assert_eq!(nbt.is_some(), bit, "{id}[{p}] block {i}: nbt");
                 }
             }
         }

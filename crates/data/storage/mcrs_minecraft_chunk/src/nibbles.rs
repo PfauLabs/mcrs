@@ -18,7 +18,7 @@ impl SectionNibbles {
     }
 
     #[inline]
-    pub fn filled(val: u8) -> Self {
+    pub(crate) fn filled(val: u8) -> Self {
         debug_assert!(val < 16);
         let packed = val | (val << 4);
         Self(Box::new([packed; LocalPos::COUNT / 2]))

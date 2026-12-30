@@ -1,11 +1,11 @@
+use mcrs_minecraft_block::StateMask;
 use std::sync::Arc;
 
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::{Axis, Direction, Mirror, Rotation};
 use mcrs_minecraft_resource_id::Id;
-
-use super::StateMask;
 
 #[derive(Clone, Copy, Debug)]
 pub struct StateCount(pub usize);
@@ -22,6 +22,7 @@ pub struct WorldStates {
     pub air: VoxelId,
     pub cave_air: VoxelId,
     pub void_air: VoxelId,
+    pub structure_void: VoxelId,
     pub water: VoxelId,
     pub lava: VoxelId,
     pub air_states: StateMask,
@@ -43,7 +44,7 @@ pub struct WorldStates {
     pub bedrock: StateMask,
     pub unrotated: StateMask,
     pub unmirrored: StateMask,
-    pub has_block_entity: StateMask,
+    pub block_entity_of_state: Arc<[Option<BlockEntityType>]>,
     pub block_of_state: Arc<[Id<Block>]>,
     pub layouts: Arc<[BlockLayout]>,
     pub fluid_states: Arc<[u16]>,
@@ -267,6 +268,13 @@ impl WorldStates {
 
     pub fn is_empty_or_water_or_lava(&self, state: VoxelId) -> bool {
         self.is_empty_or_water(state) || self.lava_states.contains(state.0 as usize)
+    }
+
+    pub fn block_entity_of(&self, state: VoxelId) -> Option<BlockEntityType> {
+        self.block_entity_of_state
+            .get(usize::from(state.0))
+            .copied()
+            .flatten()
     }
 
     pub fn block_of(&self, state: VoxelId) -> Option<Id<Block>> {

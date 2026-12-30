@@ -25,7 +25,7 @@ fn broadcast_to_operators(
     let Some(ops) = ops else {
         return;
     };
-    let operators: SmallVec<[PlayerSession; 8]> = targets
+    let operators: SmallVec<[PlayerSession; 2]> = targets
         .players
         .iter()
         .filter(|player| player.session != broadcast.receiver && ops.get(&player.uuid).is_some())
@@ -34,7 +34,7 @@ fn broadcast_to_operators(
     if operators.is_empty() {
         return;
     }
-    writer.write_batch(announce_to(
+    writer.write(announce_to(
         PacketTarget::PlayerSet(operators),
         &broadcast.admin_text(),
     ));

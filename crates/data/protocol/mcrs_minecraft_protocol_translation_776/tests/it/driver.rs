@@ -8,11 +8,12 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt, record_packets};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v777 as clientbound_v777;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, Session, down, session_down};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, Session, down, session_down};
 use mcrs_minecraft_protocol_translation_776::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Phase, Records, SessionState, Settings, TranslateError,
+    Frame, HopContext, Phase, Records, SessionState, TranslateError,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx};
 
 pub type Packet = (i32, Vec<u8>);
@@ -26,7 +27,7 @@ pub fn hop_down(
     out: Records<'_>,
     rebuilt: &mut Vec<u8>,
 ) -> Result<Translated, TranslateError> {
-    rules::down(
+    translate_hop_down(
         &HOP,
         &mut Ctx::new(hop, session, state, out, rebuilt),
         phase,
@@ -83,7 +84,7 @@ pub struct Driver {
 
 impl Driver {
     pub fn configuration() -> Self {
-        let session = || Hop::V776.session(Settings::default()).unwrap();
+        let session = || Selector::default().session(Hop::V776).unwrap();
         let mut driver = Self {
             queue: session(),
             writer: session(),
@@ -105,38 +106,32 @@ impl Driver {
         driver
     }
 
+    pub fn degraded(&self) -> u64 {
+        self.queue.shared.counters.degraded + self.writer.shared.counters.degraded
+    }
+
     pub fn pruned(&self) -> u64 {
         self.queue.shared.counters.pruned + self.writer.shared.counters.pruned
     }
 
     pub fn send(&mut self, packet: &[u8]) -> Result<Vec<Packet>, TranslateError> {
-        let route = Hop::V776.route();
         let mut queued = BytesMut::new();
-        let packets = match down(
-            route,
-            &mut self.queue,
-            packet,
-            &mut queued,
-            &mut self.buffers,
-        )? {
+        let packets = match down(&mut self.queue, packet, &mut queued, &mut self.buffers)? {
             Translated::Unchanged => vec![packet.to_vec()],
             Translated::Written => split_records(&queued),
         };
         let mut sent = Vec::new();
         for packet in packets {
             let mut records = BytesMut::new();
-            match session_down(
-                route,
-                &mut self.writer,
-                &packet,
-                &mut records,
-                &mut self.buffers,
-            )? {
+            match session_down(&mut self.writer, &packet, &mut records, &mut self.buffers)? {
                 Translated::Unchanged => sent.push(split(&packet)),
                 Translated::Written => {
                     sent.extend(split_records(&records).iter().map(|packet| split(packet)));
                 }
             }
+        }
+        if let Some(fact) = self.queue.shared.registries.writer.take() {
+            self.writer.shared.registries.writer.receive_fact(fact)?;
         }
         Ok(sent)
     }

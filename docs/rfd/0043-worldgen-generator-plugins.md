@@ -3,6 +3,10 @@
 - Authors: andreypfau
 - State: prediscussion
 - Labels: crate, worldgen, engine, plugin
+- Superseded in part by: RFD 89 (section "How a dimension picks its generator": the claim, the rule
+  that a dimension with no claim is air, and the closed set of generator types; open question 3; the items `DimensionGenerators`,
+  `claim_generation`, `GeneratorClaimed`, `freeze_dimension_structures`, `FlatGenerationSet`,
+  `WorldGenerationSet` and `GeneratorOrderPlugin`)
 
 This RFD is stage B of RFD 38. It gives the plugin point of the engine for a column generator,
 the cut of `vanilla_worldgen` into generator plugins, and the cut of `worldgen_generator` that
@@ -57,6 +61,9 @@ The author read the facts at commit `f406832b5`. The tree commands are those of 
 | `game_registries` | 135 | 0 | 1, `worldgen_key` |
 
 ### How a dimension gets its generator today
+
+**Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md), section "One path to an open dimension". `DimensionGenerators` and
+`DimensionList` go away. The list below records the earlier state.
 
 - A dimension file holds the field `generator` with a type id. `game_registries` decodes it into
   the enum `ChunkGenerator` with the variants `Noise`, `Flat` and `Debug`. The `dispatch`
@@ -159,6 +166,9 @@ plugin needs and no generator.
 
 **The classification of the state.**
 
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md). The rows of the `ChunkGenerator` and of the claim record the
+earlier design: `DimensionGenerators` and the public claim go away.
+
 | Value | Kind | Owner |
 |---|---|---|
 | The `ChunkGenerator` of a dimension | authoritative truth, from the data pack | `DimensionGenerators`, written one time by `engine_server` |
@@ -169,6 +179,9 @@ plugin needs and no generator.
 | A finished column | temporal fact | the plugin writes it; `engine_generation` delivers it |
 
 **The items.**
+
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `claim_generation` and `GeneratorClaimed` go away.
+`GenerationPlugin` is private, and `add_generator_type` adds it.
 
 - `ColumnRequests`, a component on the label entity of a dimension. It holds the columns that
   cells ask for, each with its highest `GenerationPin`, and the views of the dimension. The
@@ -189,6 +202,10 @@ plugin needs and no generator.
 `DimCells` gets one method that drains the asks of one label. `take_generation_asks`, which
 drains each dimension, has no caller then, and the step deletes it. The asks cross from a cell
 world to the host as a field of `DimOutput`, as today. The design adds no second mechanism.
+
+**Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md), section "The generator type". A plugin adds a row for its generator type
+and builds no plan at the start. The text below, up to "How a dimension picks its generator",
+records the earlier design.
 
 **What a generator plugin registers.** A plugin adds one host builder to `DimensionBuilders`,
 and its systems. The host builder does this for one dimension:
@@ -211,6 +228,13 @@ plugins exists, and the engine names no variant of `ChunkGenerator`.
 `game_registries` gives the variant. The plugin whose variant it is claims the dimension. A data
 pack that changes the type of a dimension changes the plugin that claims it, with no code
 change.
+
+**Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md), sections "The
+generator type", "One path to an open dimension" and "Failures". A plugin adds a row for a generator
+type and claims no dimension. A dimension whose type has no row does not open, so no dimension is
+air without a generator. Two rows with one type stop the start. The open variant of
+`ChunkGenerator` holds the type of a plugin. The text below, up to "The cell world", records the
+earlier decision.
 
 - A dimension that no plugin claims generates no column. Its saved columns load from the disk.
   A column that the disk does not have is a column of air with the biome `minecraft:the_void`. The
@@ -272,12 +296,25 @@ empty value in its place.
 program has no rung, so the scheduler runs no region. "No structures" is also data. Empty
 structure tables place no structure, and `StructureIndex::new` accepts them.
 
-**The named templates.** `WorldTables::build` takes the named templates. They come from one resource,
-`WorldgenTemplates`, that `worldgen_staging` defines behind its feature `bevy`. `AGENTS.md` lets
-a `bevy` feature below layer 5 add derives and at most one resource. `WorldgenTemplates` is the
-one resource of the staging. The feature plugin writes the resource from the template assets.
-It does this in a public system set, and the plan system runs after that set. Thus the noise
-plugin names no item of a sibling plugin crate.
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `freeze_dimension_structures` goes away. The structure tables
+are made one time for all structures of the registries.
+
+**The named templates.** `WorldTables::build` and `freeze_dimension_structures` take a function
+that gives the templates of a set of names. The function reads a template file only when a
+dimension can place the template. The freeze asks for the templates of one round of pools, and
+the jigsaw blocks of these templates name the pools of the next round. No resource holds the
+templates. In the server, `read_templates` of the noise plugin is this function.
+
+**The structures plugin.** `StructuresPlugin` of `vanilla_worldgen` freezes the structure tables
+of all dimensions before `DimensionPlanSet`. It writes them to the resource
+`DimensionStructures`, which the noise plugin defines and the plan system reads.
+
+- Without the plugin, the resource stays empty. Each dimension then has no structures.
+- When the freeze fails, the plugin removes the resource and writes `AppExit::error()`. The plan
+  system runs only when the resource exists. Thus a failure makes no plan without structures.
+- `DimensionEntry::structures` states whether one dimension has structures. The value belongs to
+  the host, and the save does not hold it.
+- The world option `generate_structures` applies to all dimensions (GEN-STG-011).
 
 **The order of the plan.** Step 5c is a refactor, so the plan keeps the order of the errors of
 today. Today `DimensionPlan::build` reports the errors in this order:
@@ -329,7 +366,7 @@ The decoration side needs no index. `place_structures` takes `&FrozenStructures`
 `StructureIndex::frozen` then have no caller, and step 5c deletes them.
 
 The plugin type is `NoiseWorldgenPlugin`, with no type parameter. It always runs the feature
-program. Open question 5 asks how a server removes the structures.
+program. A server removes the structures when it leaves out `StructuresPlugin`.
 
 ### The crate map
 
@@ -337,6 +374,8 @@ The counts of a crate that takes items of `lib.rs` or `stages.rs` are estimates.
 not close those two files at the level of items. Each step counts again and stops above 15.
 
 **Layer 5.**
+
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): the file `claim_generation` of this table goes away.
 
 | Crate | Directory | Entries | Files |
 |---|---|---|---|
@@ -587,6 +626,9 @@ their check.
 The author measured the lower crates of the flat part: the stand-alone trees of `chunk` and
 `heightmap` hold no worldgen crate, and those of `biome_file`, `region_disk` and `engine_host`
 hold only `worldgen_key`.
+
+**Superseded in part** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): a server adds no `GenerationPlugin`.
+`FlatWorldgenPlugin` brings it.
 
 **The profile work**, as condition 2 of step 4 asks: a minigame server adds `GenerationPlugin`
 and `FlatWorldgenPlugin`. Each dimension whose file has the flat type gets its layers and its
@@ -856,9 +898,10 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
 - **`ColumnBlocks` in `chunk` or in a crate `worldgen_column`.** In `chunk`, the type makes a
   shallow module by the lint, and the flat kernel has no use for it. A crate for one buffer has
   no user of its own.
-- **A profile row for a server with the noise generator and no structures.** The table of RFD
-  26 has no such user. The option `generate_structures` of a world is a value at run time, and
-  it changes no build.
+- **A profile row for a server with the noise generator and no structures.** Such a server leaves
+  out `StructuresPlugin` at run time. It changes no build, so it needs no row.
+- **A resource that holds all templates.** The server read all 1511 template files at the start
+  and kept them. A flat Overworld with a Nether and an End needs 213 of them.
 - **Placer crates by topic, or one plugin crate for each placer group.** No user takes one
   group. RFD 14 ends the split by topic.
 - **The row of `crates/profiles.json` in this commit.** The check reads the tree of the root
@@ -875,16 +918,17 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
    a block, without world generation. No such crate and no such specification exists. If the
    maintainer plans it, the leaf rule of RFD 26 applies: the specification names the user, the
    first step wires it, and a cut RFD measures which placers it names.
-3. **A generator type that the static registry does not hold.** A server that writes its own
-   generator claims the variant `Noise` or `Flat` today. A new type id needs a variant of
-   `ChunkGenerator`, and the update tool writes the registry.
+3. **A generator type that the static registry does not hold.** Closed.
+   [RFD 89](0089-dimensions-and-generators-of-a-plugin.md), section "The generator type", answers it:
+   `ChunkGenerator` gets one open variant with a type id and its data. The earlier text follows. A
+   server that writes its own generator claims the variant `Noise` or `Flat` today. A new type id
+   needs a variant of `ChunkGenerator`, and the update tool writes the registry.
 4. **The flat settings for structures and features.** The flat branch reads the layers and the
    biome only. If the specification of step 1 says that a flat dimension runs structures or
    features, `worldgen_flat` gets the decoration value of the noise pipeline, with an empty
    feature program as the default. The profile row stays true.
-5. **The structures in the plugin group.** `NoiseWorldgenPlugin` has no type parameter. Step 6
-   decides how a server removes the structures: a type parameter of `FeatureDecoration`, or an
-   enum of the stages in the server crate.
+5. **The structures in the plugin group.** Closed. `StructuresPlugin` is a member of the group,
+   and a server disables it. See "The structures plugin".
 6. **`engine_generation` in `crates/engine/host`.** RFD 36 makes that directory. Its count after
    RFD 36 is not measured here.
 
@@ -968,6 +1012,9 @@ and `worldgen_decoration` keeps 8 entries. RFD 47 also proposes that in step 5 o
 `block_state.rs` does not go to `worldgen_staging`: its items go to the files of the types that
 they take, in `block_predicate` and `worldgen_feature`, and the staging has 7 entries.
 
+**Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `claim_generation` goes away. The note below records the earlier
+ruling.
+
 2026-12-10, note from step 4: the coordinator settled how the generation switch of a cell knows
 its generator. The marker `GenerationClaim` is in `engine_cells`, and `claim_generation` of
 `engine_generation` inserts it. The cell builder of `engine_cells` switches a cell to generation
@@ -991,6 +1038,11 @@ option on `ColumnBlocks` show this change. The readers of
 the terrain or the staging. The step deletes the test that a layer list with an unknown block
 gives the default layers: FLAT-SET-002 makes that list an error, and FLAT-SET-004 gives the
 default layers only to the world preset. FLAT-STR and FLAT-FEA are step 9. Question 8 is new.
+
+**Superseded** by [RFD 89](0089-dimensions-and-generators-of-a-plugin.md): `FlatGenerationSet`, `WorldGenerationSet` and
+`GeneratorOrderPlugin` go away. The flat generator uses the generic systems of `add_generator`. Each
+generator puts its systems in `GenerationSet` and marks them ambiguous inside that set. The note below
+records the earlier ruling.
 
 2026-12-10, third note from step 4: the composer orders the generators. Bevy treats two queries
 as disjoint only when one has `With<X>` and the other has `Without<X>`. A query with
@@ -1096,3 +1148,16 @@ program means no features, and empty structure tables mean no structures. A miss
 the features or of the structures is a load error. `ColumnRegion` holds the survival table of
 `worldgen_feature`. The two cuts of determination 13 that needed a noise plugin without the
 feature program are dropped.
+
+2026-12-25, the structures are a plugin. `StructuresPlugin` owns the freeze of the structure
+tables, and open question 5 is closed. A dimension states whether it has structures. The
+templates are read on demand, and `WorldgenTemplates` is deleted. The older notes and the crate
+map still name it.
+
+2026-12-26, RFD 89 supersedes three points of this RFD: the claim of a dimension, the rule that a
+dimension with no claim is air, and the closed set of generator types. It also closes open question
+3. The reason: a plugin needs its own generator type in the data, and a dimension that opens while
+the server runs. RFD 89 also makes the plan of a dimension at its open and not in one system at the
+start. With these points, `DimensionList`, `DimensionGenerators`, `DimSpawnQueue`,
+`DimDespawnQueue`, `claim_generation`, `GeneratorClaimed`, `freeze_dimension_structures`,
+`FlatGenerationSet`, `WorldGenerationSet` and `GeneratorOrderPlugin` go away.

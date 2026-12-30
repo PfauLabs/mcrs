@@ -6,7 +6,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::Sound;
-use mcrs_minecraft_value_provider::{DispatchedFloatProvider, FloatProvider};
+use mcrs_minecraft_value_provider::FloatProvider;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -75,17 +75,7 @@ fn non_negative_float_provider<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<FloatProvider, D::Error> {
     let provider = FloatProvider::deserialize(deserializer)?;
-    let lowest = match provider {
-        FloatProvider::Constant(value)
-        | FloatProvider::Dispatched(DispatchedFloatProvider::Constant { value }) => value,
-        FloatProvider::Dispatched(DispatchedFloatProvider::Uniform { min_inclusive, .. }) => {
-            min_inclusive
-        }
-        FloatProvider::Dispatched(
-            DispatchedFloatProvider::ClampedNormal { min, .. }
-            | DispatchedFloatProvider::Trapezoid { min, .. },
-        ) => min,
-    };
+    let (lowest, _) = provider.bounds();
     if lowest < 0.0 {
         return Err(D::Error::custom(format_args!(
             "Value provider too low: 0.0 [{lowest}]"

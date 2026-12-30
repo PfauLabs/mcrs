@@ -1,0 +1,106 @@
+---
+title: Extend the client from a plugin
+description: Receive a typed message from a server plugin, claim the mouse wheel, open a screen and wait for the assets in a client plugin.
+sidebar:
+  order: 5
+kind: how-to
+audience: [rust, contributor]
+stability: stable
+sources:
+  - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
+  - crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge.rs
+  - crates/wire/mcrs_minecraft_protocol/src/common.rs
+  - crates/engine/client/mcrs_minecraft_client_session/src/custom_payload.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/bridge/custom_payload.rs
+  - crates/engine/client/mcrs_minecraft_client_local_player/tests/it/custom_payload.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/wheel_input.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/client_world_plugin.rs
+  - crates/app/mcrs_minecraft_client/src/input.rs
+  - crates/app/gui/mcrs_minecraft_gui_hud/src/lib.rs
+  - crates/app/mcrs_minecraft_client/src/native.rs
+  - crates/app/mcrs_minecraft_client/tests/it/input.rs
+  - crates/render/gui/mcrs_minecraft_gui_screen/src/screen_entry.rs
+  - crates/render/gui/mcrs_minecraft_gui_screen/src/screen_stack.rs
+  - crates/render/gui/mcrs_minecraft_gui_screen/src/escape_rule.rs
+  - docs/rfd/0005-gui-crates.md
+  - crates/app/gui/mcrs_minecraft_gui_hud/src/health_hud.rs
+  - crates/app/gui/mcrs_minecraft_gui_in_world/src/death_screen_plugin.rs
+  - docs/spec/client-health-hud.md
+  - crates/app/mcrs_minecraft_client/src/native.rs
+  - crates/app/mcrs_minecraft_client/src/web.rs
+  - crates/app/mcrs_minecraft_client/src/vanilla.rs
+  - crates/data/registry/mcrs_minecraft_client_jar/src/web.rs
+  - crates/data/registry/mcrs_minecraft_client_jar/src/schedule.rs
+  - pr:1085
+  - pr:1187
+  - pr:1209
+  - pr:1283
+  - pr:1291
+  - pr:1378
+  - pr:1409
+verified:
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
+---
+import Status from '~/components/Status.astro';
+import Example from '~/components/Example.astro';
+
+This page is for a Rust developer who writes a client plugin and a server plugin that talk to each other. It shows how a client plugin gets a typed message from the server, takes the mouse wheel before the hotbar does, adds a screen, and knows when the assets are ready. The window-less client and the bot API are on [Automate the client](/docs/en/client/automation/).
+
+## Send a typed payload to a client plugin
+
+A server plugin sends a custom payload as a `PacketPayload::CustomPayload { channel, data }` inside an `OutboundPlayerPacket` message. `channel` is a `ResourceLocationBuf` and `data` is raw `Bytes`. The target is a `PacketTarget`: one player, a set, a dimension or everyone. The packet does not change prediction state, and a broadcast is encoded once and shared.[^pr1378]
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/bridge/custom_payload.rs" from="fn single_player_receives_exact_custom_payload_bytes" to={"            },\n        });"} title="A server plugin sends one payload" />
+
+The client side has one trait and one registration call. A type implements `CustomPayloadChannel` with a `CHANNEL` and a `decode` over the bytes, and the app calls `register_custom_payload::<P>()` once for it. A second call for the same type does nothing. A system then reads `MessageReader<CustomPayload<P>>`; each message carries the `connection` entity and the decoded `payload`.
+
+<Example file="crates/engine/client/mcrs_minecraft_client_local_player/tests/it/custom_payload.rs" from="impl CustomPayloadChannel for Alpha {" title="A channel and its decoder" />
+
+<Example file="crates/engine/client/mcrs_minecraft_client_local_player/tests/it/custom_payload.rs" from="app.init_resource::<Collected>()" to=".add_systems(Update, (collect_alpha, collect_beta));" title="Register two channels" />
+
+The limits, from the code:
+
+- A payload over `MAX_CLIENTBOUND_PAYLOAD` (1 MiB) and a payload on the channel `minecraft:brand` fail to encode. The server drops that packet, and the connection stays up and keeps sending.
+- The client ignores a packet on a channel that no type registered, and the brand packet.
+- A payload whose `decode` returns an error is logged as a warning and dropped.
+
+## Claim the mouse wheel
+
+`WheelInput` is a resource that holds the whole notches of the current frame as `WheelNotches { horizontal, vertical }`. An interceptor reads them with `notches()` and takes them with `claim()`, which drains the list. A claimed notch changes neither the selected hotbar slot nor the flying speed of a spectator, and the resource is empty again after the `Apply` set, so a claim never reaches the next frame.[^pr1409]
+
+`WheelInputSet` orders the frame in `RunFixedMainLoop`: `Read`, `InterceptInterface`, `InterceptWorld`, `Apply`. All four run before `ApplySelectedSlot`. Put a system for an interface in `InterceptInterface`, which runs first, and a system for the world in `InterceptWorld`. `Apply` belongs to the client, which spends the notches that are left on the hotbar or on the spectator's flying speed.
+
+<Example file="crates/app/mcrs_minecraft_client/tests/it/input.rs" from="fn intercept_world(" title="An interceptor of the world" />
+
+`ClientWorldPlugin` registers the resource and the order, so an interceptor runs in a client without a window too. The native client fills the resource from `MouseWheel` messages. It adds notches only while the cursor is grabbed, no screen is open and a local player exists, so an interceptor sees nothing under a screen. `WheelInput` implements `Extend<WheelNotches>`, so a host with another input source can fill it.
+
+## Screens are entities on ScreenStack
+
+Every client screen is a screen entity with an escape rule: chat, containers, the creative inventory, the game mode switcher, and the title, pause, options, world and session screens.[^1209] Container and creative screens are entities on `ScreenStack` from `mcrs_minecraft_gui_screen`. `ScreenEntry` controls how a new screen replaces existing ones: its `replace` field is `ScreenReplace::None`, `Top`, `All` or `At(entity)`. The entry also brings an `EscapeRule`, `Close` by default or `Refuse`.
+
+The [GUI split RFD](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0005-gui-crates.md) lists the later migration steps. [The client today](/docs/en/client/overview/#what-is-missing) describes how the client replaces the inventory screen when the creative ability changes.[^pr1187]
+
+## HUD and death screen are removable plugins
+
+The health HUD draws hearts and food from the local player's `Health`, `FoodLevel` and maximum-health attribute, and the death screen's button requests respawn. [Health and death](/docs/en/client/overview/#health-and-death) lists the display limits; the [crate map](/docs/en/crates/overview/) lists the GUI crates, and the HUD rules are in [`docs/spec/client-health-hud.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/client-health-hud.md).[^1085]
+
+The native client adds the removable `HealthHudPlugin` and `DeathScreenPlugin` from `mcrs_minecraft_gui_hud` and `mcrs_minecraft_gui_in_world`; the browser entry point adds neither yet.[^1085] `mcrs_minecraft_gui_hud` also has `ExperienceHudPlugin`, `AirHudPlugin`, `TitleHudPlugin` and `BossBarHudPlugin`, and the native client adds each of them as its own plugin.
+
+## Wait for assets in an embedding page
+
+The client reads textures and models from the official client jar. The browser build fetches the jar with HTTP range requests and keeps the chunks in the browser's Cache Storage. Its requests use `cache: no-store`, so a partial entry in the HTTP cache cannot turn a range request into a download of the whole jar. A plain `200` answer from a proxy that ignores `Range` is still accepted. The web plan takes the position of the needed entries from a baked hint, so it does not request the jar's central directory; a hint that does not match the jar makes the plan fall back to the directory.[^pr1283][^pr1291]
+
+An embedding page watches two things in the client app, both in `mcrs_minecraft_client::vanilla`:
+
+- The `Loading` resource. `done()` and `total()` return bytes as `u64`. On the web they count the chosen bytes of the jar plus the font objects. Both stay at 0 until the size of the jar is known, so check `total()` before you compute a fraction.
+- The `VanillaAssets` state, which is `Fetching` and then `Ready`. The state becomes `Ready` when the assets are unpacked and the font layer has settled. If the font layer is still missing after 120 seconds, the client logs a warning, keeps the glyphs of the jar and becomes `Ready` anyway.
+
+[^pr1378]: <Status pr={1378} state="works" /> Adds typed play-state custom payloads: the server variant, the encode limits and the client registration.
+[^pr1409]: <Status pr={1409} state="works" /> Lets a client plugin claim the mouse wheel through `WheelInput` and `WheelInputSet`.
+[^1209]: <Status pr={1209} state="works" /> Opens the title, pause, options and session screens as screen entities.
+[^pr1187]: <Status pr={1187} state="works" /> [Client inventory screen rules](/docs/en/client/overview/#what-is-missing).
+[^1085]: <Status pr={1085} state="works" /> Adds the removable health HUD and death-screen plugins.
+[^pr1283]: <Status pr={1283} state="works" /> Fetches the jar by range requests without the HTTP cache and makes `Loading` public.
+[^pr1291]: <Status pr={1291} state="works" /> Fetches only the web resources of the jar and skips its directory when a hint matches.

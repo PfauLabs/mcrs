@@ -1,10 +1,10 @@
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_trig::wrap_degrees;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, value};
 use serde::{Serialize, Serializer};
 
 use crate::attribute_table::{HeapAttribute, PlainAttribute, info};
@@ -154,80 +154,88 @@ fn default_heap(attribute: HeapAttribute) -> AttributeValue {
     }
 }
 
-fn decode<T: DeserializeOwned>(tag: &NbtTag) -> Result<T, AttributeReadError> {
-    mcrs_minecraft_nbt_serde::from_tag(tag.clone())
+fn decode<T: DeserializeOwned>(source: DataValueRef<'_>) -> Result<T, AttributeReadError> {
+    source
+        .read::<T, value::Error>()
         .map_err(|error| AttributeReadError::Decode(error.to_string()))
 }
 
-fn boolean(tag: &NbtTag, form: Form) -> Result<bool, AttributeReadError> {
-    let read = match (form, tag) {
-        (Form::File, NbtTag::Byte(0)) => Some(false),
-        (Form::File, NbtTag::Byte(1)) => Some(true),
-        (Form::File, _) => None,
-        (Form::Network, tag) => color::number(tag).map(Number::boolean),
+fn boolean(source: DataValueRef<'_>, form: Form) -> Result<bool, AttributeReadError> {
+    let read = match form {
+        Form::File => color::byte_flag(source),
+        Form::Network => color::number(source).map(Number::boolean),
     };
     read.ok_or(AttributeReadError::Expected("a boolean"))
 }
 
-pub fn read_float(tag: &NbtTag) -> Result<f32, AttributeReadError> {
-    color::number(tag)
+pub fn read_float(source: DataValueRef<'_>) -> Result<f32, AttributeReadError> {
+    color::number(source)
         .map(Number::float)
         .ok_or(AttributeReadError::Expected("a number"))
 }
 
-fn read_integer(tag: &NbtTag, form: Form) -> Result<i32, AttributeReadError> {
+fn read_integer(source: DataValueRef<'_>, form: Form) -> Result<i32, AttributeReadError> {
     let read = match form {
-        Form::File => color::integer(tag).and_then(|value| i32::try_from(value).ok()),
-        Form::Network => color::number(tag).map(Number::integer),
+        Form::File => source.integer().and_then(|value| i32::try_from(value).ok()),
+        Form::Network => color::number(source).map(Number::integer),
     };
     read.ok_or(AttributeReadError::Expected("an int"))
 }
 
-fn tri_state(tag: &NbtTag) -> Result<TriState, AttributeReadError> {
-    match tag {
-        NbtTag::String(text) if text == "default" => Ok(TriState::Default),
-        NbtTag::String(text) if text == "true" => Ok(TriState::True),
-        NbtTag::String(text) if text == "false" => Ok(TriState::False),
-        NbtTag::Byte(0) => Ok(TriState::False),
-        NbtTag::Byte(1) => Ok(TriState::True),
-        _ => Err(AttributeReadError::Expected("a boolean or `default`")),
-    }
+fn tri_state(source: DataValueRef<'_>) -> Result<TriState, AttributeReadError> {
+    let read = match source.as_str() {
+        Some("default") => Some(TriState::Default),
+        Some("true") => Some(TriState::True),
+        Some("false") => Some(TriState::False),
+        Some(_) => None,
+        None => color::byte_flag(source).map(|flag| {
+            if flag {
+                TriState::True
+            } else {
+                TriState::False
+            }
+        }),
+    };
+    read.ok_or(AttributeReadError::Expected("a boolean or `default`"))
 }
 
 impl AttributeValue {
-    pub fn read(kind: AttributeType, tag: &NbtTag) -> Result<AttributeValue, AttributeReadError> {
-        Self::read_in(kind, tag, Form::File)
+    pub fn read(
+        kind: AttributeType,
+        source: DataValueRef<'_>,
+    ) -> Result<AttributeValue, AttributeReadError> {
+        Self::read_in(kind, source, Form::File)
     }
 
     pub fn read_network(
         kind: AttributeType,
-        tag: &NbtTag,
+        source: DataValueRef<'_>,
     ) -> Result<AttributeValue, AttributeReadError> {
-        Self::read_in(kind, tag, Form::Network)
+        Self::read_in(kind, source, Form::Network)
     }
 
     pub(crate) fn read_in(
         kind: AttributeType,
-        tag: &NbtTag,
+        source: DataValueRef<'_>,
         form: Form,
     ) -> Result<AttributeValue, AttributeReadError> {
         use AttributeType as T;
         use PlainValue as P;
         Ok(match kind {
-            T::Boolean => AttributeValue::Plain(P::Boolean(boolean(tag, form)?)),
-            T::TriState => AttributeValue::Plain(P::TriState(tri_state(tag)?)),
-            T::Float | T::AngleDegrees => AttributeValue::Plain(P::Float(read_float(tag)?)),
-            T::Integer => AttributeValue::Plain(P::Integer(read_integer(tag, form)?)),
-            T::RgbColor => AttributeValue::Plain(P::Rgb(color::read_rgb(tag, form)?)),
-            T::ArgbColor => AttributeValue::Plain(P::Argb(color::read_argb(tag, form)?)),
-            T::MoonPhase => AttributeValue::Plain(P::MoonPhase(decode(tag)?)),
-            T::Activity => AttributeValue::Plain(P::Activity(decode(tag)?)),
-            T::BedRule => AttributeValue::BedRule(decode(tag)?),
-            T::Particle => AttributeValue::Particle(decode(tag)?),
-            T::BackgroundMusic => AttributeValue::BackgroundMusic(decode(tag)?),
-            T::AmbientSounds => AttributeValue::AmbientSounds(decode(tag)?),
-            T::MobSpawnSettings => AttributeValue::MobSpawnSettings(decode(tag)?),
-            T::AmbientParticles => AttributeValue::AmbientParticles(decode(tag)?),
+            T::Boolean => AttributeValue::Plain(P::Boolean(boolean(source, form)?)),
+            T::TriState => AttributeValue::Plain(P::TriState(tri_state(source)?)),
+            T::Float | T::AngleDegrees => AttributeValue::Plain(P::Float(read_float(source)?)),
+            T::Integer => AttributeValue::Plain(P::Integer(read_integer(source, form)?)),
+            T::RgbColor => AttributeValue::Plain(P::Rgb(color::read_rgb(source, form)?)),
+            T::ArgbColor => AttributeValue::Plain(P::Argb(color::read_argb(source, form)?)),
+            T::MoonPhase => AttributeValue::Plain(P::MoonPhase(decode(source)?)),
+            T::Activity => AttributeValue::Plain(P::Activity(decode(source)?)),
+            T::BedRule => AttributeValue::BedRule(decode(source)?),
+            T::Particle => AttributeValue::Particle(decode(source)?),
+            T::BackgroundMusic => AttributeValue::BackgroundMusic(decode(source)?),
+            T::AmbientSounds => AttributeValue::AmbientSounds(decode(source)?),
+            T::MobSpawnSettings => AttributeValue::MobSpawnSettings(decode(source)?),
+            T::AmbientParticles => AttributeValue::AmbientParticles(decode(source)?),
         })
     }
 

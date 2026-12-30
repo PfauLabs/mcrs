@@ -88,7 +88,8 @@ fn plan_hand(
         source: source.0,
         serial: ClickPurpose::Hand.serial(),
     };
-    let held_count = (slots.get(usize::from(selected.0)))
+    let held_count = slots
+        .selected(*selected)
         .and_then(|stack| counts.get(stack).ok())
         .map(|count| count.get());
     HandPlan::Send((input.action).request(input.viewer, slots, *selected, held_count, id))

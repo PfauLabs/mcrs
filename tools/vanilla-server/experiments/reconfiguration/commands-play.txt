@@ -1,0 +1,16 @@
+JOIN
+WAIT 15
+gamemode survival @a
+fill 0 -59 2 0 -59 4 minecraft:note_block
+tp @a 0.5 -60 0.5 0 0
+item replace entity @a weapon.mainhand with minecraft:diamond_axe
+WAIT 15
+gamemode survival @a
+fill 0 -59 2 0 -59 4 minecraft:note_block
+tp @a 0.5 -60 0.5 0 0
+item replace entity @a weapon.mainhand with minecraft:diamond_axe
+WAIT 15
+gamemode survival @a
+fill 0 -59 2 0 -59 4 minecraft:note_block
+tp @a 0.5 -60 0.5 0 0
+item replace entity @a weapon.mainhand with minecraft:diamond_axe

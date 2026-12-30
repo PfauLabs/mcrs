@@ -8,7 +8,7 @@ use mcrs_voxel::BlockPos;
 use crate::PoseInputs;
 use crate::select_pose;
 use crate::select_pose::pose_box_collides;
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -62,7 +62,7 @@ pub struct PlayerTicked {
     pub flight1: bool,
 }
 
-pub fn tick_player<W: CollisionWorld, B: BodyView>(
+pub fn tick_player<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     side: Side,
     start: &PlayerState,
@@ -170,7 +170,7 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
     PlayerTicked { flight1: flight }
 }
 
-fn flight_steps<W: CollisionWorld, B: BodyView>(
+fn flight_steps<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     side: Side,
     start: &PlayerState,
@@ -238,7 +238,7 @@ pub fn zero_small_speeds(velocity: &mut DVec3) {
     }
 }
 
-fn player_jump<W: CollisionWorld, B: BodyView>(
+fn player_jump<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     out: &mut PlayerState,
     body: &mut mcrs_minecraft_motion_state::BodyState,
@@ -362,7 +362,7 @@ fn intent(input: MoveInput, yaw: f32) -> DVec3 {
     DVec3::new(x * cos - z * sin, 0.0, z * cos + x * sin)
 }
 
-fn crouch_state<W: CollisionWorld, B: BodyView>(
+fn crouch_state<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     start: &PlayerState,
     facts: &PlayerFacts,
@@ -444,7 +444,7 @@ fn flight_state(
     flight
 }
 
-fn collides_in<W: CollisionWorld, B: BodyView>(
+fn collides_in<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     state: &PlayerState,
     pose: Pose,
@@ -540,7 +540,7 @@ fn push_out_of_blocks<W: CollisionWorld>(
     state: &mut PlayerState,
 ) {
     let dimensions = state.attributes.player_dimensions(state.pose);
-    let bounds = Aabb::of_body(state.body.position, dimensions.width, dimensions.height);
+    let bounds = Aabb::of_entity(state.body.position, dimensions.width, dimensions.height);
     let reach = f64::from(dimensions.width) * 0.35;
     let position = state.body.position;
     let entity = state.query_entity();

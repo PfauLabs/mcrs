@@ -5,7 +5,10 @@
 	"client": [
 		"PacketUtilsMixin",
 		"ClientLevelMixin",
-		"WindowMixin"
+		"WindowMixin",
+		"RenderRegionCacheMixin",
+		"SectionBufferBuilderMixin",
+		"SectionCompilerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

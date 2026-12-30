@@ -1,7 +1,10 @@
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
+#[cfg(windows)]
+use std::os::windows::net::UnixStream;
 use std::time::Duration;
 use std::time::Instant;
 

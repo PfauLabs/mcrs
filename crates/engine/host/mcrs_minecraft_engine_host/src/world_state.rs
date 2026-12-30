@@ -1,7 +1,8 @@
-use bevy_app::{App, FixedFirst, Plugin, Startup};
+use bevy_app::{App, First, FixedFirst, Plugin, Startup};
+use bevy_ecs::message::MessageUpdateSystems;
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_engine_dimension::{GameRules, WorldSave};
+use mcrs_minecraft_engine_dimension::{GameRules, WorldSave, WorldSource};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -18,6 +19,7 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_cells::{
     AUTOSAVE_INTERVAL, AutosavePlugin, advance_autosave_cadence, autosave_due,
 };
+use mcrs_minecraft_engine_dimensions::FirstStart;
 use mcrs_minecraft_engine_tick::BirthClock;
 
 use crate::birth_clock::advance_birth_clock;
@@ -34,6 +36,7 @@ pub struct WorldStatePlugin;
 
 impl Plugin for WorldStatePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         if !app.is_plugin_added::<AutosavePlugin>() {
             app.add_plugins(AutosavePlugin);
         }
@@ -41,9 +44,19 @@ impl Plugin for WorldStatePlugin {
         app.init_resource::<BirthClock>();
         app.add_systems(
             Startup,
-            (load_world_state, load_birth_clock, reserve_birth_ticks)
+            (
+                load_world_state,
+                load_birth_clock,
+                reserve_birth_ticks.run_if(not(resource_exists::<FirstStart>)),
+            )
                 .chain()
                 .run_if(world_opened),
+        );
+        app.add_systems(
+            First,
+            reserve_birth_ticks
+                .run_if(resource_removed::<FirstStart>)
+                .after(MessageUpdateSystems),
         );
         app.add_systems(
             FixedFirst,
@@ -52,7 +65,8 @@ impl Plugin for WorldStatePlugin {
                 autosave_world_state
                     .after(advance_autosave_cadence)
                     .after(advance_birth_clock)
-                    .run_if(autosave_due),
+                    .run_if(autosave_due)
+                    .run_if(not(resource_exists::<FirstStart>)),
             )
                 .chain(),
         );
@@ -61,7 +75,7 @@ impl Plugin for WorldStatePlugin {
 
 pub(crate) fn load_world_state(
     mut commands: Commands,
-    save: Option<Res<WorldSave>>,
+    (source, save): (Option<Res<WorldSource>>, Option<Res<WorldSave>>),
     mut time: ResMut<GameTime>,
     mut weather: ResMut<Weather>,
     mut difficulty: ResMut<WorldDifficulty>,
@@ -70,28 +84,26 @@ pub(crate) fn load_world_state(
     opened: Option<Res<OpenedLevel>>,
     start: Option<Res<StartDifficulty>>,
 ) {
-    let level = match (save.as_deref(), opened.as_deref()) {
-        (Some(save), None) => {
+    let level = match (source.as_deref(), save.as_deref(), opened.as_deref()) {
+        (Some(_), _, Some(OpenedLevel(level))) => Some(level),
+        (Some(WorldSource(dir)), _, None) | (None, Some(WorldSave(dir)), _) => {
             fail_start(
                 commands.reborrow(),
-                WorldOpenError::LevelNotOpened {
-                    dir: save.0.clone(),
-                },
+                WorldOpenError::LevelNotOpened { dir: dir.clone() },
             );
             return;
         }
-        (Some(_), Some(OpenedLevel(level))) => Some(level),
-        (None, _) => None,
+        (None, None, _) => None,
     };
     let settings = level.map_or(*difficulty, |level| level.difficulty_settings);
     difficulty.set_if_neq(at_start(settings, start.as_deref()));
-    let (Some(save), Some(level)) = (save, level) else {
+    let (Some(source), Some(level)) = (source, level) else {
         return;
     };
     time.set_if_neq(GameTime(level.time));
     commands.insert_resource(SavedSpawn(level.spawn.clone()));
     commands.remove_resource::<OpenedLevel>();
-    if let Some(saved) = Loaded::read(read_weather(&save.0), "weather").present() {
+    if let Some(saved) = Loaded::read(read_weather(&source.0), "weather").present() {
         let loaded = Weather {
             clear_ticks: saved.clear_weather_time.max(0).cast_unsigned(),
             rain_ticks: saved.rain_time.max(0).cast_unsigned(),
@@ -105,14 +117,14 @@ pub(crate) fn load_world_state(
             ..loaded
         });
     }
-    if let Some(saved) = Loaded::read(read_game_rules(&save.0), "game rules").present() {
+    if let Some(saved) = Loaded::read(read_game_rules(&source.0), "game rules").present() {
         for (rule, value) in saved.iter() {
             commands.trigger(ServerEdit::GameRule { rule, value });
         }
     }
     if let Some(registries) = registries
         && let Some(registry) = registries.registry::<WorldClock>()
-        && let Some(saved) = Loaded::read(read_world_clocks(&save.0), "world clocks").present()
+        && let Some(saved) = Loaded::read(read_world_clocks(&source.0), "world clocks").present()
     {
         for (id, name, _) in registry.iter() {
             if let Some(state) = saved.get(name) {
@@ -123,14 +135,14 @@ pub(crate) fn load_world_state(
 }
 
 fn load_birth_clock(
-    save: Option<Res<WorldSave>>,
+    source: Option<Res<WorldSource>>,
     time: Res<GameTime>,
     mut clock: ResMut<BirthClock>,
 ) {
-    let Some(save) = save else {
+    let Some(source) = source else {
         return;
     };
-    let tick = Loaded::read(read_birth_clock(&save.0), "birth clock")
+    let tick = Loaded::read(read_birth_clock(&source.0), "birth clock")
         .present()
         .unwrap_or_else(|| u64::try_from(time.0).unwrap_or_default());
     clock.set_if_neq(BirthClock(tick));
@@ -314,10 +326,11 @@ impl WorldStateWriter {
 #[derive(SystemParam)]
 pub struct WorldStateSources<'w> {
     save: Option<Res<'w, WorldSave>>,
+    first_start: Option<Res<'w, FirstStart>>,
     time: Option<Res<'w, GameTime>>,
     difficulty: Option<Res<'w, WorldDifficulty>>,
     weather: Option<Res<'w, Weather>>,
-    rules: Option<Res<'w, GameRules>>,
+    rules: Res<'w, GameRules>,
     clocks: Option<Res<'w, WorldClocks>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     birth_clock: Option<Res<'w, BirthClock>>,
@@ -326,7 +339,7 @@ pub struct WorldStateSources<'w> {
 impl WorldStateSources<'_> {
     #[must_use]
     pub fn snapshot(&self) -> Option<WorldStateWrite> {
-        let save = self.save.as_ref()?;
+        let save = self.save.as_ref().filter(|_| self.first_start.is_none())?;
         let time = self.time.as_deref().copied().unwrap_or_default();
         let weather = self.weather.as_deref().map(|weather| WeatherData {
             clear_weather_time: weather.clear_ticks.cast_signed(),
@@ -335,13 +348,10 @@ impl WorldStateSources<'_> {
             raining: weather.raining,
             thundering: weather.thundering,
         });
-        let rules = self.rules.as_deref().map(|rules| {
-            let mut saved = mcrs_minecraft_save::GameRules::default();
-            for &rule in GameRule::ALL {
-                saved.set(rule, rules.get(rule));
-            }
-            saved
-        });
+        let mut rules = mcrs_minecraft_save::GameRules::default();
+        for &rule in GameRule::ALL {
+            rules.set(rule, self.rules.get(rule));
+        }
         let clocks = match (self.clocks.as_deref(), self.registries.as_deref()) {
             (Some(clocks), Some(registries)) => {
                 registries.registry::<WorldClock>().map(|registry| {
@@ -360,7 +370,7 @@ impl WorldStateSources<'_> {
             time: Some(time.0),
             difficulty: self.difficulty.as_deref().copied(),
             weather,
-            rules,
+            rules: Some(rules),
             clocks,
             birth_clock: self.birth_clock.as_deref().copied().map(reserved),
         })
@@ -402,6 +412,7 @@ mod tests {
 
     fn world(dir: &std::path::Path) -> World {
         let mut world = World::new();
+        world.insert_resource(WorldSource(dir.to_path_buf()));
         world.insert_resource(WorldSave(dir.to_path_buf()));
         world.insert_resource(OpenedLevel(LevelDat::default()));
         world.init_resource::<GameTime>();
@@ -499,6 +510,7 @@ mod tests {
 
             let mut app = App::new();
             app.add_message::<OutboundPlayerPacket>();
+            app.insert_resource(WorldSource(dir.clone()));
             app.insert_resource(WorldSave(dir.clone()));
             app.insert_resource(OpenedLevel(level));
             app.init_resource::<GameTime>();
@@ -540,6 +552,7 @@ mod tests {
 
         let mut app = App::new();
         app.add_message::<OutboundPlayerPacket>();
+        app.insert_resource(WorldSource(dir.clone()));
         app.insert_resource(WorldSave(dir.clone()));
         app.insert_resource(WorldLock(SaveLock::take(&dir).unwrap()));
         app.insert_resource(StartDifficulty(Difficulty::Hard));

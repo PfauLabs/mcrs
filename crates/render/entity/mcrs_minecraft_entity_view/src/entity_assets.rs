@@ -5,13 +5,11 @@ use std::ops::Range;
 
 use bevy::log::warn;
 use bevy::prelude::Resource;
-use glam::Vec3;
 use mcrs_minecraft_entity_animation::{
     EntityProperties, EntityQuery, PropertyDeclarations, PropertyId,
 };
-use mcrs_minecraft_entity_kind::{EntitySize, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::VariantId;
+use mcrs_minecraft_entity_value::VariantId;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -38,7 +36,7 @@ pub struct EntityAssets {
     pub kinds: HashMap<EntityType, usize>,
     pub(crate) variants: Variants,
     pub equipment_textures: HashMap<(String, String), String>,
-    pub radii: Vec<f32>,
+    pub bounds_radii: Vec<f32>,
     texture_hashes: HashMap<u64, u16>,
     named_textures: Vec<Vec<u16>>,
 }
@@ -261,7 +259,7 @@ impl EntityAssets {
         self.index_textures();
     }
     fn add_kinds(&mut self, pack: &EntityPack) {
-        self.radii = pack
+        self.bounds_radii = pack
             .entities
             .iter()
             .enumerate()
@@ -270,12 +268,7 @@ impl EntityAssets {
                 if let Some(kind) = kind {
                     self.kinds.insert(kind, index);
                 }
-                let size = kind
-                    .filter(|kind| has_kind(*kind))
-                    .map_or(EntitySize::default(), EntitySize::of);
-                let half = size.width / 2.0 + 0.5;
-                let box_radius = Vec3::new(half, (size.height + 0.5).max(0.5), half).length();
-                let bounds = entity
+                entity
                     .geometries
                     .iter()
                     .flatten()
@@ -283,8 +276,7 @@ impl EntityAssets {
                         let bounds = geometry.visible_bounds;
                         bounds.min.abs().max(bounds.max.abs()).length()
                     })
-                    .fold(0.0f32, f32::max);
-                box_radius.max(bounds)
+                    .fold(0.0f32, f32::max)
             })
             .collect();
     }

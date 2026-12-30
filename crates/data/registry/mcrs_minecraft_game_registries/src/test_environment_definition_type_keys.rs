@@ -163,3 +163,22 @@ pub static TEST_ENVIRONMENT_DEFINITION_TYPE_777: KeyOrder<TestEnvironmentDefinit
         Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6),
     ],
 );
+
+#[rustfmt::skip]
+pub static TEST_ENVIRONMENT_DEFINITION_TYPE_778: KeyOrder<TestEnvironmentDefinitionType> = KeyOrder::new(
+    &[
+        "minecraft:all_of", "minecraft:clock_time", "minecraft:difficulty", "minecraft:function",
+        "minecraft:game_rules", "minecraft:timeline_attributes", "minecraft:weather",
+    ],
+    &[
+        Some(TestEnvironmentDefinitionType::AllOf), Some(TestEnvironmentDefinitionType::ClockTime),
+        Some(TestEnvironmentDefinitionType::Difficulty),
+        Some(TestEnvironmentDefinitionType::Function),
+        Some(TestEnvironmentDefinitionType::GameRules),
+        Some(TestEnvironmentDefinitionType::TimelineAttributes),
+        Some(TestEnvironmentDefinitionType::Weather),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5), Some(6),
+    ],
+);

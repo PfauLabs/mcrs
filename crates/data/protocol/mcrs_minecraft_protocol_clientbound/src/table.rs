@@ -1,5 +1,5 @@
 mcrs_minecraft_protocol::extend_packet_table! {
-    game_clientbound: ClientboundGamePacket<'a> extends mcrs_minecraft_protocol::table::game_clientbound in (crate::clientbound) {
+    game_clientbound: ClientboundGamePacket<'a> extends mcrs_minecraft_protocol::table::game_clientbound<'a> in (crate::clientbound) {
         "add_entity" => ClientboundAddEntity,
         "add_entity_motion" => ClientboundAddEntityMotion,
         "animate" => ClientboundAnimate,
@@ -12,6 +12,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "change_difficulty" => ClientboundChangeDifficulty,
         "chunk_batch_finished" => ClientboundChunkBatchFinished,
         "chunk_batch_start" => ClientboundChunkBatchStart,
+        "chunks_biomes" => ClientboundChunksBiomes<'a>,
         "clear_titles" => ClientboundClearTitles,
         "command_suggestions" => ClientboundCommandSuggestions<'a>,
         "commands" => ClientboundCommands<'a>,
@@ -22,6 +23,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "custom_chat_completions" => ClientboundCustomChatCompletions<'a>,
         "custom_payload" => ClientboundCustomPayload<'a>,
         "damage_event" => ClientboundDamageEvent,
+        "debug/entity_value" => ClientboundDebugEntityValue,
         "disguised_chat" => ClientboundDisguisedChat<'a>,
         "entity_event" => ClientboundEntityEvent,
         "entity_position_sync" => ClientboundEntityPositionSync,

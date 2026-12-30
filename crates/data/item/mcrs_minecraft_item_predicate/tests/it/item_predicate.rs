@@ -6,6 +6,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -14,7 +15,6 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{
     RegistryLookup, SWORD_TABLE, item_kind, sword, test_registries,
@@ -52,9 +52,9 @@ fn stack(name: &str, count: u8) -> ItemStack {
 }
 
 pub(crate) fn bake(json: &str) -> BakedItemPredicate {
-    let saved: NbtTag =
+    let file: ItemPredicateFile =
         serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    BakedItemPredicate::read(&saved, &RegistryLookup, registries())
+    BakedItemPredicate::read(&file, &RegistryLookup, registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
 }
 
@@ -68,7 +68,7 @@ impl Held {
     fn subject(&self) -> ItemSubject<'_> {
         match self {
             Held::Empty => ItemSubject::Empty,
-            Held::Stack(stack) => ItemSubject::Stack(stack),
+            Held::Stack(stack) => ItemSubject::from(stack),
         }
     }
 }

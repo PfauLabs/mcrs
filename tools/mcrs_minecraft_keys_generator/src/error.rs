@@ -38,6 +38,21 @@ pub enum KeysError {
     #[error("an owning crate does not declare a key module it holds:\n{}", .0.join("\n"))]
     Undeclared(Vec<String>),
 
+    #[error("the absent fields: {source}")]
+    AbsentParse { source: serde_json::Error },
+    #[error("the absent fields: {name}: {path}: {source}")]
+    AbsentRow {
+        name: String,
+        path: String,
+        source: Box<KeysError>,
+    },
+    #[error("the shape table has no such place")]
+    AbsentPath,
+    #[error("the fixture and the manifest disagree on required or optional")]
+    AbsentDisagrees,
+    #[error("the manifest must state this constant default")]
+    AbsentConstant,
+
     #[error("{registry}: not a registry of the minecraft namespace")]
     NotMinecraftRegistry { registry: String },
     #[error("{registry}: no module name can be made of it")]

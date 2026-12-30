@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_data_value"
+description = "A held JSON or NBT value that keeps its format, and the read and write of a type that must hold its input before it can decode"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+mcrs_minecraft_data_value_derive.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_resource.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

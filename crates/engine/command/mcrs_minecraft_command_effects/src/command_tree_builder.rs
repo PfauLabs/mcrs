@@ -1,5 +1,5 @@
 use crate::ask::TextForm;
-use crate::handlers::HandlerKey;
+use crate::handlers::{DefinitionStore, HandlerDefinitions, HandlerKey, NewHandler};
 use bevy_ecs::resource::Resource;
 use mcrs_command_graph::{BuildError, GraphBuilder, NodeId, NodeKind};
 use mcrs_minecraft_command::{PermissionCheck, WireArgument};
@@ -79,6 +79,7 @@ struct Promise {
 #[derive(Resource)]
 pub struct CommandTreeBuilder<S: CommandSet> {
     builder: Builder<S>,
+    definitions: DefinitionStore,
     next: u16,
     owners: Vec<Caller>,
     aliases: Vec<Alias>,
@@ -92,6 +93,7 @@ impl<S: CommandSet> Default for CommandTreeBuilder<S> {
     fn default() -> Self {
         Self {
             builder: GraphBuilder::new(),
+            definitions: DefinitionStore::default(),
             next: 0,
             owners: vec![Location::caller()],
             aliases: Vec::new(),
@@ -102,8 +104,13 @@ impl<S: CommandSet> Default for CommandTreeBuilder<S> {
     }
 }
 
+pub struct FrozenCommands<S: CommandSet> {
+    pub graph: SetGraph<S>,
+    pub definitions: HandlerDefinitions,
+}
+
 impl<S: CommandSet> CommandTreeBuilder<S> {
-    pub fn freeze(mut self) -> Result<SetGraph<S>, Vec<CommandTreeError>> {
+    pub fn freeze(mut self) -> Result<FrozenCommands<S>, Vec<CommandTreeError>> {
         for node in mem::take(&mut self.any_world) {
             let updated = self.builder.update_handlers(node, |handler| {
                 *handler = Handler::new(handler.command(), HandlerWorld::Any);
@@ -129,7 +136,7 @@ impl<S: CommandSet> CommandTreeBuilder<S> {
             return Err(self.errors);
         }
         let caller = self.owner(NodeId::ROOT);
-        self.builder.freeze(S::ROOT_ORDER).map_err(|error| {
+        let graph = self.builder.freeze(S::ROOT_ORDER).map_err(|error| {
             vec![CommandTreeError {
                 fault: error.into(),
                 path: "/".to_owned(),
@@ -137,17 +144,24 @@ impl<S: CommandSet> CommandTreeBuilder<S> {
                 caller,
                 owner: None,
             }]
+        })?;
+        Ok(FrozenCommands {
+            graph,
+            definitions: HandlerDefinitions::new(self.definitions),
         })
     }
 
-    pub(crate) fn next_key(&mut self, node: NodeId, caller: Caller) -> Option<HandlerKey> {
+    pub(crate) fn new_handler(&mut self, node: NodeId, caller: Caller) -> Option<NewHandler<'_>> {
         let key = HandlerKey(self.next);
         let Some(next) = self.next.checked_add(1) else {
             self.fault(TreeFault::TooManyHandlers, node, caller);
             return None;
         };
         self.next = next;
-        Some(key)
+        Some(NewHandler {
+            key,
+            definitions: &mut self.definitions,
+        })
     }
 
     pub(crate) fn alias(&mut self, name: &str, node: NodeId, caller: Caller) {

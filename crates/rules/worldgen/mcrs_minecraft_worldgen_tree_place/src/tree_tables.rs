@@ -1,7 +1,7 @@
+use mcrs_minecraft_block::StateMask;
 use rustc_hash::FxHashMap as HashMap;
 
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_worldgen_feature::placer::StateMask;
 
 use crate::trunk::TreeStates;
 

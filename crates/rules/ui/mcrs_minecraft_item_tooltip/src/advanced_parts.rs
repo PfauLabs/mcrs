@@ -3,8 +3,6 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
@@ -26,7 +24,7 @@ pub(crate) fn advanced_parts(visible: &Visible<'_>, parts: &mut Vec<Text>) {
         parts.extend(durability_part(visible.view));
     }
     let view = visible.view;
-    if let Some(item) = view.table().name(NameTable::Item, view.kind().0) {
+    if let Some(item) = view.table().name(view.kind().0) {
         parts.push(Text::text(item.to_string()).color(Color::DARK_GRAY));
     }
     let components = effective_components(view);

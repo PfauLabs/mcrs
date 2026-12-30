@@ -97,8 +97,7 @@ pub fn anchored(anchor: LookAnchor, position: DVec3, eye_height: f64) -> DVec3 {
 pub struct Source<'s, L> {
     pub level: CommandLevel,
     pub position: DVec3,
-    pub yaw: f32,
-    pub pitch: f32,
+    pub look: Look,
     pub anchor: LookAnchor,
     pub eye_height: Option<f64>,
     pub dimension: usize,
@@ -110,20 +109,14 @@ impl<'s, L> Source<'s, L> {
         Self {
             level,
             position: DVec3::ZERO,
-            yaw: 0.0,
-            pitch: 0.0,
+            look: Look {
+                yaw: 0.0,
+                pitch: 0.0,
+            },
             anchor: LookAnchor::Feet,
             eye_height: None,
             dimension: 0,
             lookup,
-        }
-    }
-
-    #[must_use]
-    pub const fn look(&self) -> Look {
-        Look {
-            yaw: self.yaw,
-            pitch: self.pitch,
         }
     }
 

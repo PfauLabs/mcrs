@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
 use mcrs_minecraft_client_session::LocalPlayer;
-use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds};
+use mcrs_minecraft_motion_state::{Rotation, Transform as PhysicsTransform};
 
 const CLIMB_BLOCKS: f64 = 80.0;
 const CEILING_HEIGHT: f64 = 280.0;
@@ -40,7 +40,7 @@ pub(crate) fn fly_scripted(
     let cruise_height = *scripted
         .cruise_height
         .get_or_insert((transform.translation.y + CLIMB_BLOCKS).min(CEILING_HEIGHT));
-    let blocked = motion.0.body.flags.horizontal_collision;
+    let blocked = motion.horizontal_collision;
     let climbing = transform.translation.y < cruise_height;
     if let Some(turn_at) = scripted.turn_at
         && !scripted.turned
@@ -58,14 +58,14 @@ pub(crate) fn fly_scripted(
     speeds
         .map_unchanged(|speeds| &mut speeds.flying)
         .set_if_neq(scripted.flying_speed);
-    if !motion.0.flight0 {
+    if !motion.flight0 {
         input.set_if_neq(MovementInput {
-            jump: !motion.0.jump0,
+            jump: !motion.jump0,
             ..MovementInput::EMPTY
         });
         return;
     }
-    let press_keeps_flight = motion.0.jump0 || motion.0.jump_timer == 0;
+    let press_keeps_flight = motion.jump0 || motion.jump_timer == 0;
     input.set_if_neq(MovementInput {
         forward: !climbing,
         jump: (climbing || blocked) && press_keeps_flight,

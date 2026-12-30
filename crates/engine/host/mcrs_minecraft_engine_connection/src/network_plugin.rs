@@ -6,9 +6,11 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::KeepAliveSource;
+use mcrs_minecraft_network::{FramingJob, KeepAliveSource};
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{
     AcceptOutcomes, AcceptedConnection, DisconnectTexts, ListenError, ListenSettings, Upstream,
     default_favicon, listen,
@@ -16,7 +18,8 @@ use mcrs_minecraft_network_server::{
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
-use tokio::runtime::{Handle, Runtime};
+use std::num::NonZeroUsize;
+use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
 use tokio::sync::watch;
 
@@ -35,6 +38,8 @@ pub struct NetworkPlugin {
     pub upstreams: Vec<Upstream>,
     pub disconnect: DisconnectTexts,
     pub selector: Selector,
+    pub worker_threads: Option<NonZeroUsize>,
+    pub read_mode: ReadMode,
 }
 
 impl Default for NetworkPlugin {
@@ -54,6 +59,8 @@ impl Default for NetworkPlugin {
             upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
             selector: Selector::default(),
+            worker_threads: None,
+            read_mode: ReadMode::default(),
         }
     }
 }
@@ -91,7 +98,11 @@ impl Plugin for NetworkPlugin {
 }
 
 fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError> {
-    let runtime = Runtime::new()?;
+    let mut runtime = Builder::new_multi_thread();
+    if let Some(threads) = plugin.worker_threads {
+        runtime.worker_threads(threads.get());
+    }
+    let runtime = runtime.enable_all().build()?;
     add_pre_game_pass(app);
     let wake = Some(
         app.world_mut()
@@ -112,8 +123,10 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
             upstreams: plugin.upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
             keep_alive: KeepAliveSource::Connection,
-            selector: plugin.selector,
+            selector: plugin.selector.clone(),
             wake,
+            start_framing: Some(start_framing),
+            read_mode: plugin.read_mode,
         },
         runtime.handle(),
     )?;
@@ -151,6 +164,14 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> Result<(), ListenError
     Ok(())
 }
 
+fn start_framing(job: FramingJob<Transform>) -> Result<(), FramingJob<Transform>> {
+    let Some(pool) = AsyncComputeTaskPool::try_get() else {
+        return Err(job);
+    };
+    pool.spawn(async move { job.run() }).detach();
+    Ok(())
+}
+
 #[derive(Resource)]
 struct NewConnections(Receiver<AcceptedConnection<Transform>>);
 
@@ -171,13 +192,6 @@ fn connections_pending(new: Res<NewConnections>) -> bool {
     !new.0.is_empty()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "spawns the accepted connections at once, so the systems later in `PreGamePass` see them in the same pass"
-    )
-)]
 fn spawn_new_raw_connections(world: &mut World) {
     world.try_resource_scope(|world, mut new: Mut<NewConnections>| {
         for _ in 0..new.0.len() {

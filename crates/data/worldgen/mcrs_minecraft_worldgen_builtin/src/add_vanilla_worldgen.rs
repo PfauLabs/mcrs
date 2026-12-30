@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_biome_file::{BiomeFile, NetworkBiome};
 use mcrs_minecraft_datapack::{PackFiles, VANILLA_PACK};
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::{DataDeclaration, DataValue, Declaration};
+use mcrs_minecraft_registries::{DataDeclaration, DataRegistryValue, Declaration};
 use mcrs_minecraft_registry_load::{RegistryAdditions, insert_entry};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
@@ -90,7 +90,7 @@ fn insert_built_ins(files: &mut PackFiles) -> Result<(), BuiltinError> {
     Ok(())
 }
 
-fn insert_all<V: DataValue>(
+fn insert_all<V: DataRegistryValue>(
     files: &mut PackFiles,
     pack: &str,
     values: BTreeMap<ResourceLocationBuf, V::Named>,

@@ -2,12 +2,13 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::Menus;
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
 use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
 use mcrs_minecraft_inventory_server_sync::MenuSync;
 use mcrs_minecraft_item_equipment::Equippable;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
@@ -21,6 +22,7 @@ pub use crate::fixture::*;
 pub fn app() -> App {
     let mut app = gameplay_app();
     app.add_plugins((
+        DimensionPlugin,
         InventoryServerPlugin,
         InventoryDecodePlugin,
         InventorySyncPlugin,
@@ -35,7 +37,7 @@ pub fn equippable(slot: &str) -> NbtCompound {
     saved
 }
 
-pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameLookup) -> ItemStack {
+pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameIds) -> ItemStack {
     let component = <Equippable<'static> as Typed>::TYPE;
     let mut bytes = Vec::new();
     read_saved_bytes(

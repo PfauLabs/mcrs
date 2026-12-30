@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_tasks.workspace = true
 mcrs_minecraft_chunk_key.workspace = true
 mcrs_engine_store.workspace = true
 mcrs_atomic_file.workspace = true

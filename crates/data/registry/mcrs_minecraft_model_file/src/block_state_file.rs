@@ -1,3 +1,5 @@
+use mcrs_minecraft_codec::ObjectOnly;
+use mcrs_minecraft_data_value::data_value;
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -98,7 +100,7 @@ impl Condition {
 
 impl BlockStateFile {
     pub fn parse(bytes: &[u8], properties: &PropertyTable) -> Result<Self, BlockStateFileError> {
-        let raw: RawFile =
+        let ObjectOnly(raw): ObjectOnly<RawFile> =
             serde_json::from_slice(bytes).map_err(|error| BlockStateFileError::Syntax {
                 message: error.to_string(),
             })?;
@@ -305,6 +307,7 @@ struct RawMultipart {
 #[derive(Deserialize)]
 struct RawCondition(Ordered<RawTestValue>);
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum RawTestValue {
@@ -314,6 +317,7 @@ enum RawTestValue {
     List(Vec<RawCondition>),
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum RawPart {

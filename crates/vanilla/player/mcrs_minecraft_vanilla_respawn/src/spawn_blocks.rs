@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::intersects;
@@ -88,7 +88,7 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
             powder_snow_solid: false,
             walks_on_powder_snow: false,
         };
-        let view = View::new(&self.world, &NoBodies, self.tables);
+        let view = View::new(&self.world, &NoEntities, self.tables);
         intersects(view, &entity, player_box(feet), &mut Vec::new())
     }
 
@@ -118,7 +118,7 @@ fn at(x: i32, y: i32, z: i32) -> DVec3 {
 
 fn player_box(feet: DVec3) -> Aabb {
     let dimensions = Pose::Standing.player_dimensions();
-    Aabb::of_body(feet, dimensions.width, dimensions.height)
+    Aabb::of_entity(feet, dimensions.width, dimensions.height)
 }
 
 fn floor_pos(value: DVec3) -> BlockPos {

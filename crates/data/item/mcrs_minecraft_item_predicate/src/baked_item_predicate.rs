@@ -1,25 +1,19 @@
 use alloc::boxed::Box;
 use alloc::string::ToString;
-use alloc::vec::Vec;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::shapes::{
-    ITEM_PREDICATE_COUNT, ITEM_PREDICATE_ITEMS, ITEM_PREDICATE_PREDICATES, ITEM_PREDICATE_ROOT,
-    SHAPES,
+    ITEM_PREDICATE_COMPONENTS, ITEM_PREDICATE_COUNT, ITEM_PREDICATE_ITEMS,
+    ITEM_PREDICATE_PREDICATES, ITEM_PREDICATE_ROOT, SHAPES,
 };
-use mcrs_minecraft_item_shape::{NameLookup, ValueRef, ValueView};
-use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_item_shape::{EntryKey, NameIds, ValueRef, ValueView};
+use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::DeserializeSeed;
 
 use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
@@ -38,18 +32,14 @@ pub struct BakedItemPredicate {
 }
 
 impl BakedItemPredicate {
-    pub fn read<L: NameLookup>(
-        saved: &NbtTag,
+    pub fn read<L: NameIds>(
+        file: &ItemPredicateFile,
         names: &L,
         registries: &Registries,
     ) -> Result<Self, ItemPredicateIssue> {
-        let mut bytes = Vec::new();
-        SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, names, &mut bytes)
-            .ok_or(UNREADABLE)?
-            .deserialize(TagDeserializer(saved))
-            .map_err(|error| {
-                ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
-            })?;
+        let bytes = file.bytes(names).map_err(|error| {
+            ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
+        })?;
         let value = ValueRef::at_root(&SHAPES, ITEM_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
@@ -60,6 +50,22 @@ impl BakedItemPredicate {
             .map(|set| id_bits::<Item>(set, registries, ItemPredicateIssue::UnloadedItemTags))
             .transpose()?;
         let count = int_bounds(field(ITEM_PREDICATE_COUNT)?).map_err(unreadable)?;
+        let ValueView::Entries(entries) =
+            ValueView::of(field(ITEM_PREDICATE_COMPONENTS)?).map_err(unreadable)?
+        else {
+            return Err(UNREADABLE);
+        };
+        let components: Box<[ExactComponent]> = entries
+            .map(|entry| {
+                let (EntryKey::Component(component), value) = entry.map_err(unreadable)? else {
+                    return Err(UNREADABLE);
+                };
+                Ok(ExactComponent {
+                    component,
+                    bytes: Box::from(value.bytes()),
+                })
+            })
+            .collect::<Result<_, _>>()?;
         let ValueView::Entries(entries) =
             ValueView::of(field(ITEM_PREDICATE_PREDICATES)?).map_err(unreadable)?
         else {
@@ -74,7 +80,7 @@ impl BakedItemPredicate {
         Ok(Self {
             items,
             count,
-            components: exact_components(saved, names)?,
+            components,
             predicates,
         })
     }
@@ -82,9 +88,11 @@ impl BakedItemPredicate {
     #[must_use]
     pub fn matches(&self, subject: ItemSubject<'_>, table: &ItemTable) -> bool {
         match subject {
-            ItemSubject::Stack(stack) => {
-                self.matches_count(stack, i32::from(stack.count().get()), table)
-            }
+            ItemSubject::Stack { kind, count, patch } => self.test(
+                kind.0,
+                i32::from(count.get()),
+                ComponentHolder::Stack(StackWithTable::from_parts(kind, count, patch, table)),
+            ),
             ItemSubject::Empty => self.test(Item::Air.id().number(), 0, ComponentHolder::Empty),
         }
     }
@@ -114,57 +122,14 @@ impl BakedItemPredicate {
     }
 }
 
-fn exact_components<L: NameLookup>(
-    saved: &NbtTag,
-    names: &L,
-) -> Result<Box<[ExactComponent]>, ItemPredicateIssue> {
-    let Some(components) = saved
-        .extract_compound()
-        .and_then(|predicate| predicate.get_compound("components"))
-    else {
-        return Ok(Box::default());
-    };
-    components
-        .child_tags
-        .iter()
-        .map(|(name, value)| {
-            let kind = DataComponentType::read(name).ok_or(UNREADABLE)?;
-            ExactComponent::bake_bytes(kind, value, names)
-        })
-        .collect()
-}
-
 #[derive(Clone, Debug, PartialEq)]
-enum ExactComponent {
-    Bytes {
-        component: ComponentType,
-        bytes: Box<[u8]>,
-    },
-    Unmodeled,
+struct ExactComponent {
+    component: ComponentType,
+    bytes: Box<[u8]>,
 }
 
 impl ExactComponent {
-    fn bake_bytes<L: NameLookup>(
-        kind: DataComponentType,
-        saved: &NbtTag,
-        names: &L,
-    ) -> Result<Self, ItemPredicateIssue> {
-        let component = ComponentType(kind.id().number());
-        let mut bytes = Vec::new();
-        match read_saved_bytes(component, saved, names, &mut bytes) {
-            Ok(Some(_)) => Ok(Self::Bytes {
-                component,
-                bytes: bytes.into_boxed_slice(),
-            }),
-            Ok(None) => Ok(Self::Unmodeled),
-            Err(_) => Err(ItemPredicateIssue::UnreadableComponent),
-        }
-    }
-
     fn matches(&self, holder: ComponentHolder<'_>) -> bool {
-        match self {
-            Self::Bytes { component, bytes } => holder.has_equal_bytes(*component, bytes),
-            Self::Unmodeled => false,
-        }
+        holder.has_equal_bytes(self.component, &self.bytes)
     }
 }

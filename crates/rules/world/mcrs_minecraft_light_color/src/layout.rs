@@ -1,7 +1,7 @@
 use mcrs_voxel::SectionPos;
 
 use crate::colors::{LightColors, LightType};
-use crate::region::{REACH, SectionBricks, section_output};
+use crate::region::{REACH, SectionBricks};
 
 pub const REGION_SIDE: u32 = SectionPos::SIZE as u32 + 2 * (REACH as u32 + 1);
 pub const REGION_CELLS: usize = (REGION_SIDE * REGION_SIDE * REGION_SIDE) as usize;
@@ -27,9 +27,21 @@ pub struct PackedBrick {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Emitter {
     pub light_type: LightType,
-    pub level: u8,
-    pub min: [u8; 3],
-    pub max: [u8; 3],
+    pub lights: u32,
+}
+
+const EVERY_NEIGHBOUR: u32 = (1 << 27) - 1;
+
+fn lit_neighbours(local: usize, level: u8) -> u32 {
+    let [x, z, y] =
+        [local, local >> 4, local >> 8].map(|c| [(c & 15) as u8, 0, 15 - (c & 15) as u8]);
+    let row = |spent: u8| {
+        x.into_iter()
+            .enumerate()
+            .fold(0u32, |lit, (n, x)| lit | u32::from(x + spent < level) << n)
+    };
+    let plane = |spent: u8| row(spent + z[0]) | row(spent) << 3 | row(spent + z[2]) << 6;
+    plane(y[0]) | plane(0) << 9 | plane(y[2]) << 18
 }
 
 pub fn pack(bricks: &SectionBricks) -> PackedBrick {
@@ -43,22 +55,15 @@ pub fn pack(bricks: &SectionBricks) -> PackedBrick {
         .map(|(local, ((&entry, &veto), &seed))| {
             assert!(entry <= 15, "entering a cell costs {entry}, past four bits");
             if seed.emission > 0 {
-                let at = [local & 15, local >> 8, local >> 4 & 15].map(|c| c as u8);
-                let found = emitters
+                match emitters
                     .iter_mut()
-                    .find(|e| e.light_type == seed.light_type && e.level == seed.emission);
-                match found {
-                    Some(e) => {
-                        for ((min, max), at) in e.min.iter_mut().zip(&mut e.max).zip(at) {
-                            *min = (*min).min(at);
-                            *max = (*max).max(at);
-                        }
-                    }
+                    .find(|e| e.light_type == seed.light_type)
+                {
+                    Some(e) if e.lights == EVERY_NEIGHBOUR => {}
+                    Some(e) => e.lights |= lit_neighbours(local, seed.emission),
                     None => emitters.push(Emitter {
                         light_type: seed.light_type,
-                        level: seed.emission,
-                        min: at,
-                        max: at,
+                        lights: lit_neighbours(local, seed.emission),
                     }),
                 }
             }
@@ -68,7 +73,7 @@ pub fn pack(bricks: &SectionBricks) -> PackedBrick {
                 | u32::from(seed.light_type.0) << 16
         })
         .collect();
-    emitters.sort_by_key(|e| (e.light_type, e.level));
+    emitters.sort_by_key(|e| e.light_type);
     PackedBrick { words, emitters }
 }
 
@@ -84,32 +89,13 @@ pub fn reaching_types<'a>(
     section: SectionPos,
     emitters: impl Fn(SectionPos) -> Option<&'a [Emitter]>,
 ) -> Vec<LightType> {
-    let (min, size) = section_output(section);
-    let (low, high) = (
-        [min.x, min.y, min.z],
-        [min.x, min.y, min.z].map(|c| c + size - 1),
-    );
-    let width = SectionPos::SIZE as i32;
     let mut types: Vec<LightType> = neighbours(section)
-        .flat_map(|neighbour| {
-            let base = [neighbour.x, neighbour.y, neighbour.z].map(|c| c * width);
+        .zip((0..27).rev())
+        .flat_map(|(neighbour, towards_section)| {
             emitters(neighbour)
                 .into_iter()
                 .flatten()
-                .filter(move |e| {
-                    let gap: i32 = base
-                        .into_iter()
-                        .zip(e.min)
-                        .zip(e.max)
-                        .zip(low.into_iter().zip(high))
-                        .map(|(((base, min), max), (low, high))| {
-                            let lo = base + i32::from(min);
-                            let hi = base + i32::from(max);
-                            (lo - high).max(low - hi).max(0)
-                        })
-                        .sum();
-                    gap < i32::from(e.level)
-                })
+                .filter(move |e| e.lights >> towards_section & 1 != 0)
                 .map(|e| e.light_type)
         })
         .collect();

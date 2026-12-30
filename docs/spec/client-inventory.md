@@ -701,6 +701,29 @@ decides where each stack goes (INV-CLS-004, INV-INS-003). After the close, the c
 cursor on the server is the empty stack (INV-SYN-009). The cursor stack of the client must agree
 with it.
 
+### CINV-CLS-005: The server starts the configuration phase again
+
+- **Observer:** a player who has a screen open, and the server that reads the serverbound packets.
+- **Inputs:** a clientbound `start_configuration` packet in the play phase.
+- **Behavior:**
+  1. The client closes each open screen, for example a menu screen, the chat screen or the pause
+     screen. It shows the reconfiguration screen (`client-title-screen.md`, TITLE-LOAD-007).
+  2. The client sends no `container_close`.
+  3. When the open screen was a sign edit screen, the client sends `sign_update` with the four
+     lines of the screen. It sends this packet before `configuration_acknowledged`.
+  4. The client discards the local player with all its stacks, for each open menu. After the next
+     `login`, each slot of the inventory menu and the cursor hold the empty stack. The packets of
+     the server then fill them (section 4).
+  5. At the next `login`, the level loading screen replaces the reconfiguration screen. It closes
+     when the world is ready, as after the first join.
+- **Postconditions:** no key opens a screen before the level loading screen closes. No screen of
+  the old play phase is open after it.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: open the
+inventory screen of a vanilla client, connected through `inject-reconfigure.py`, and send the
+marker `reconfigure`. No inventory screen shows after the phase, and the log has no
+`container_close`.
+
 ---
 
 ## 7. The hand actions outside a screen
@@ -765,9 +788,10 @@ pointer test are those of `client-container-screen.md`, CCS-LAY-005 and CCS-LAY-
      `iw` = 176 and the height `ih` = 166.
   2. `left` is `floor((W − 176) / 2)`, and `top` is `floor((H − 166) / 2)`.
   3. The screen draws the background of an in-game screen (`client-widget.md`, WID-SCR-004).
-  4. The screen then copies the source rectangle (0, 0, 176, 166) of the texture
-     `minecraft:textures/gui/container/inventory.png` to (`left`, `top`), at the same size. One
-     texel is one GUI unit, and the texture is 256 × 256 texels.
+  4. The screen then draws the source rectangle (0, 0, 176, 166) of the texture
+     `minecraft:textures/gui/container/inventory.png` at (`left`, `top`), with the size 176 × 166.
+     The nominal size of the texture is 256 × 256 (RPL-TEX-008, item 5, of
+     `resource-pack-layers.md`).
 - **Postconditions:**
   - With W = 427 and H = 240, the window area has the corner (125, 37).
   - The window area stays at the centre of the screen after a resize (`client-widget.md`,
@@ -775,7 +799,8 @@ pointer test are those of `client-container-screen.md`, CCS-LAY-005 and CCS-LAY-
   - The status effects that the screen shows at the right of the window area do not move the
     window area.
 
-Provenance: `source_suggested`. Kind: layout. Confidence: high.
+Provenance: `source_suggested`. Kind: layout. Confidence: high, and medium for the nominal size.
+Experiment: RPL-EXP-10 of `resource-pack-layers.md` for the nominal size.
 
 ### CINV-LAY-002: The entry areas
 

@@ -15,10 +15,10 @@ pub(crate) struct SubjectAttributes {
 }
 
 impl SubjectAttributes {
-    pub(crate) fn with_stored(bases: Option<AttributeBases>, stored: Vec<AttributeState>) -> Self {
+    pub(crate) fn new(bases: Option<AttributeBases>) -> Self {
         Self {
             bases,
-            held: stored,
+            held: Vec::new(),
             unsent: Vec::new(),
         }
     }

@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnec
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, LoginRefusal};
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network_server::TokenBucket;
 use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, uuid};
@@ -21,21 +22,6 @@ use crate::session_state::{LoginState, SessionsById, duplicate_login_reason};
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub(crate) struct ChatSessionId(pub(crate) uuid::Uuid);
-
-#[derive(Resource, Clone, Copy, Debug)]
-pub struct NetworkCompressionThreshold(pub i32);
-
-impl Default for NetworkCompressionThreshold {
-    fn default() -> Self {
-        Self(256)
-    }
-}
-
-impl NetworkCompressionThreshold {
-    pub(crate) fn announced(self) -> Option<CompressionThreshold> {
-        Some(CompressionThreshold(self.0)).filter(|threshold| threshold.is_on())
-    }
-}
 
 fn server_full_reason() -> Text {
     Text::translate("multiplayer.disconnect.server_full", Vec::new())
@@ -92,7 +78,12 @@ pub(crate) fn admit_login(
     let refusal = refusal.or_else(|| admission.limit_refusal(con.peer(), profile.id));
     if let Some(LoginRefusal { cause, reason }) = refusal {
         tracing::info!(name = %profile.username, "login refused: {reason:?}");
-        con.kick(admission.commands.entity(connection), cause, reason);
+        con.kick(
+            admission.commands.entity(connection),
+            cause,
+            &reason,
+            &NoNames,
+        );
         return;
     }
     admission.admit(connection, &mut con, profile);
@@ -101,13 +92,13 @@ pub(crate) fn admit_login(
 #[derive(SystemParam)]
 pub(crate) struct LoginReplies<'w> {
     session_id: Res<'w, ChatSessionId>,
-    compression: Res<'w, NetworkCompressionThreshold>,
+    compression: Res<'w, CompressionThreshold>,
 }
 
 impl LoginReplies<'_> {
     fn announce_compression(&self, con: &mut ServerSideConnection) {
-        if let Some(threshold) = self.compression.announced() {
-            con.raw.announce_compression(threshold);
+        if self.compression.is_on() {
+            con.raw.announce_compression(*self.compression);
         }
     }
 

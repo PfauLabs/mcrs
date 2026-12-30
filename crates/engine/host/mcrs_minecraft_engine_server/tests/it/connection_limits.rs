@@ -7,8 +7,8 @@ use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerNetworkPlugin};
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::Upstream;
-use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
@@ -50,12 +50,12 @@ async fn join_from(
     joined.map_err(|error| format!("{error:#}"))
 }
 
-async fn in_play(joined: &mut Joined) {
+pub(crate) async fn in_play(joined: &mut Joined) -> ClientboundLogin {
     loop {
         if let Some(packet) = joined.connection.try_recv().unwrap()
             && packet.id == ClientboundLogin::ID
         {
-            return;
+            return ClientboundLogin::decode(&mut &packet.payload[..]).unwrap();
         }
         tokio::time::sleep(Duration::from_millis(5)).await;
     }

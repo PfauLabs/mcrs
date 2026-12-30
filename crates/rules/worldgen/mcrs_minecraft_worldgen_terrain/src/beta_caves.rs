@@ -80,13 +80,6 @@ fn apply_cave_substance(column: &mut ColumnBlocks, mask: &CarvingMask, ids: &Bet
     });
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one chunk's carving"
-    )
-)]
 pub fn apply_beta_carvers(
     column: &mut ColumnBlocks,
     chunk_x: i32,

@@ -16,6 +16,9 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_login/src/loopback_ops.rs
   - issue:285
   - issue:667
+  - pr:1315
+  - pr:1345
+  - pr:1415
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/Cargo.toml
   - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/plugin.rs
   - crates/vanilla/server/mcrs_minecraft_vanilla_server_state/src/plugin.rs
@@ -64,12 +67,36 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_vanilla_server_state/src/list.rs
   - docs/spec/command-attribute.md
   - docs/spec/command-data.md
+  - docs/spec/command-effect.md
+  - docs/spec/command-environmentattribute.md
+  - docs/spec/argument-entity.md
+  - docs/spec/mob-warden.md
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/effect.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/environment_attribute.rs
   - docs/spec/command-list.md
   - tools/mcrs_minecraft_mcp/README.md
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_commands.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/broadcast.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/msg.rs
+  - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/kick.rs
+  - crates/vanilla/server/mcrs_minecraft_vanilla_server_state/src/difficulty.rs
+  - crates/vanilla/server/mcrs_minecraft_vanilla_server_state/src/stop.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat_commands.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/difficulty.rs
+  - docs/spec/command-say.md
+  - docs/spec/command-msg.md
+  - docs/spec/command-kick.md
+  - docs/spec/command-stop.md
+  - docs/spec/difficulty.md
+  - docs/spec/server-console.md
+  - pr:1347
+  - pr:1339
+  - pr:1425
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 import Status from '~/components/Status.astro';
@@ -77,7 +104,7 @@ import Media from '~/components/Media.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-This page lists the commands that the server registers today, their permission levels and their specifications. The server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/vanilla/command/mcrs_minecraft_vanilla_command` registers most of them. `LocateCommandPlugin` in `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise` registers `locate`. `ServerStateCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_server_state` registers the commands of the server-wide state. `AccessCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_access` registers the commands of the access lists. The server binary adds it, and the local server of the client does not, so the local server has no `ban`, `pardon`, `banlist`, `op`, `deop` and `whitelist`. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
+This page lists the commands that the server registers today, their permission levels and their specifications. The server registers {fact('root_commands')} root commands, or 33 names including the aliases `tp`, `tell` and `w`. `VanillaCommandsPlugin` in `crates/vanilla/command/mcrs_minecraft_vanilla_command` registers most of them. `LocateCommandPlugin` in `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise` registers `locate`. `ServerStateCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_server_state` registers the commands of the server-wide state. `ChatCommandsPlugin` in `crates/vanilla/player/mcrs_minecraft_vanilla_chat` registers the chat commands. `AccessCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_access` registers the commands of the access lists. The server binary adds it, and the local server of the client does not, so the local server has no `ban`, `pardon`, `banlist`, `kick`, `op`, `deop` and `whitelist`. The list was checked against the registration files and each command's permission calls on commit `0ea458c70`. Commands absent from the list, such as `setblock` and `give`, are not registered.
 
 <Aside type="caution" title="WIP">
 This table is maintained by hand. The Java client already receives a command tree filtered by its permission level, and a change of operator level sends a new tree.[^285] A Bedrock command dialect is planned.[^667]
@@ -97,11 +124,11 @@ Every command needs a permission level. There are five levels and they are order
 | 3 | `admins` |
 | 4 | `owners` |
 
-A player who is not an operator has level `all`. An operator has the level that `ops.json` gives, from 0 to 4, and the `op` command gives the default level, which is `owners`. In the server binary only `ops.json` and the `op` command make operators, as [Who becomes an operator](/docs/en/server/connections/#who-becomes-an-operator) explains. `list` is available at level 0; the other commands in the next table require level 2 or 3.
+A player who is not an operator has level `all`. An operator has the level that `ops.json` gives, from 0 to 4, and the `op` command gives the default level, which is `owners`. In the server binary only `ops.json` and the `op` command make operators, as [Who becomes an operator](/docs/en/server/login/#who-becomes-an-operator) explains. `list`, `me` and `msg` are available at level 0, and `stop` requires level 4; the other commands in the next table require level 2 or 3.
 
 ## Commands
 
-In the "Plugin" column, `vanilla` stands for `VanillaCommandsPlugin`, `worldgen` for `LocateCommandPlugin`, `state` for `ServerStateCommandsPlugin` and `access` for `AccessCommandsPlugin`. The last column links to the specification of the command in `docs/spec/`. When it says `none`, the command has no specification yet.
+In the "Plugin" column, `vanilla` stands for `VanillaCommandsPlugin`, `worldgen` for `LocateCommandPlugin`, `state` for `ServerStateCommandsPlugin`, `access` for `AccessCommandsPlugin` and `chat` for `ChatCommandsPlugin`. The last column links to the specification of the command in `docs/spec/`. When it says `none`, the command has no specification yet.
 
 | Command | Level | Plugin | Specification |
 |---|---|---|---|
@@ -113,6 +140,8 @@ In the "Plugin" column, `vanilla` stands for `VanillaCommandsPlugin`, `worldgen`
 | `kill` | gamemasters (2) | vanilla | [command-kill.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-kill.md) |
 | `damage` | gamemasters (2) | vanilla | [command-damage.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-damage.md) |
 | `attribute` (`get`, `base get/set/reset`) | gamemasters (2) | vanilla | [command-attribute.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-attribute.md) |
+| `effect` (`give`, `clear`) | gamemasters (2) | vanilla | [command-effect.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-effect.md) |
+| `environmentattribute` (`get`) | gamemasters (2) | vanilla | [command-environmentattribute.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-environmentattribute.md) |
 | `data get entity/block` (optional NBT path and numeric scale) | gamemasters (2) | vanilla | [command-data.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-data.md) |
 | `list`, `list uuids` | all (0) | state | [command-list.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-list.md) |
 | `time` | gamemasters (2) | state | [command-time.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-time.md) |
@@ -124,8 +153,16 @@ In the "Plugin" column, `vanilla` stands for `VanillaCommandsPlugin`, `worldgen`
 | `gamerule` | gamemasters (2) | state | [command-gamerule.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-gamerule.md) |
 | `weather` (clear only) | gamemasters (2) | state | [command-weather.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-weather.md) |
 | `tick` (`query`, `rate`, `freeze`, `unfreeze`, `step [stop]`, `sprint [stop]`) | admins (3) | state | [command-tick.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-tick.md) |
+| `say` | gamemasters (2) | chat | [command-say.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-say.md) |
+| `me` | all (0) | chat | [command-msg.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-msg.md) |
+| `msg`, aliases `tell` and `w` | all (0) | chat | [command-msg.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-msg.md) |
+| `kick` | admins (3) | access | [command-kick.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-kick.md) |
+| `difficulty` | gamemasters (2) | state | [difficulty.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/difficulty.md) |
+| `stop` | owners (4) | state | [command-stop.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-stop.md) |
 
-The `attribute` command reads the effective or base value and sets or resets the base value of a player or mob attribute; modifier edits are not registered. `data` implements reads of entity or block-entity NBT, with an optional path and numeric scale. It has no storage, merge, modify or remove branch. `list` reports the online players across dimensions, the count and the player limit; `uuids` adds UUIDs.
+The `attribute` command reads the effective or base value and sets or resets the base value of a player or mob attribute; modifier edits are not registered. `data` implements reads of entity or block-entity NBT, with an optional path and numeric scale. It has no storage, merge, modify or remove branch. `effect give` adds a status effect to the targets, for a number of seconds or with `infinite`, with an optional amplifier and `hideParticles`, and `effect clear` removes one effect or all of them.[^1345] `environmentattribute <attribute> get` prints the value of an environment attribute at a position and the value after each layer that makes it.[^pr1259] An entity selector considers every entity of a loaded chunk, of any type, so `kill` and `data get entity` also reach an item entity or a falling block.[^1315] `summon` can spawn a warden, which has no AI and stands still.[^1415] `list` reports the online players across dimensions, the count and the player limit; `uuids` adds UUIDs.
+
+`say` sends a message to all players, `me` sends it as an action line, and `msg` sends a private message to the players it names. Each of them raises the same `ChatEvent` as a chat line, so [an observer can cancel or rewrite it](/docs/en/plugins/chat-event/).[^pr1347] `kick` disconnects the players it names, with an optional reason. `stop` starts the shutdown of the server after the tick in which it runs. `difficulty` prints the difficulty of the world, and `difficulty <name>` sets it; [the server binary sets it again at the next start](/docs/en/server/worlds/#the-difficulty-is-set-at-every-start).[^pr1339] `kill` also reaches a player in another dimension than the source of the command. `damage` fails for such a player, and `execute in <dimension> run damage` reaches it.[^pr1425]
 
 `tick rate` accepts 1 through 10000 ticks per second. `tick freeze` freezes the server and informs clients, including players who join while frozen. `step` advances a frozen server by the requested game ticks, and `sprint` runs a requested number of ticks without the normal delay. These are game ticks; the [MCP launcher and client-control tools](https://github.com/PfauLabs/mcrs/blob/main/tools/mcrs_minecraft_mcp/README.md) have separate input and frame-wait requests.
 
@@ -135,7 +172,7 @@ Three more groups of specs cover what all commands share. Parsing is in [command
 
 ## Typing commands
 
-A player types commands in chat. The server also reads its standard input, and each line runs in the overworld as a command whose source is the server itself. When many lines arrive at once, the server spreads them over several app updates and sends at most 2000 lines per update. The answers go to the server log. The code is `ConsolePlugin` in `crates/app/mcrs_minecraft_console`.
+A player types commands in chat. The server also reads its standard input, and each line runs in the overworld as a command whose source is the server itself. When many lines arrive at once, the server spreads them over several app updates and sends at most 2000 lines per update. The answers go to the server log. The console also logs each chat message that goes to all players, with `[Not Secure]` before it. The code is `ConsolePlugin` in `crates/app/mcrs_minecraft_console`.
 
 <Media src="video/client-command-suggestions.mp4" autoplay alt="Typing /tick fr in chat; suggestions narrow from all commands to freeze" caption="Suggestions while typing a command" />
 
@@ -143,5 +180,12 @@ A player types commands in chat. The server also reads its standard input, and e
 
 A command is ordinary Bevy plugin code. A plugin calls `add_command` with a closure that builds the nodes and gives each one its handler, as the files of the vanilla commands show. A command can write effects that other systems apply, and commands also raise a `CommandEvent` that can be cancelled. A plugin must be compiled into the server, because there is no loader for other plugins and no decision about one yet. [Commands for plugins](/docs/en/plugins/commands/) has the details.
 
+[^1315]: <Status pr={1315} state="works" /> Lets an entity selector find every loaded entity.
+[^1345]: <Status pr={1345} state="works" /> Adds the `effect` command and the status effects it needs.
+[^pr1259]: <Status pr={1259} state="works" /> Adds the `environmentattribute` command and `execute if` and `unless predicate`.
+[^1415]: <Status pr={1415} state="works" /> Lets `summon` spawn a warden.
+[^pr1347]: <Status pr={1347} state="works" /> Adds `say`, `me`, `msg`, `kick` and `stop`, and one chat event for chat lines and chat commands.
+[^pr1339]: <Status pr={1339} state="works" /> Adds the world difficulty, the `difficulty` command and `MCRS_DIFFICULTY`.
+[^pr1425]: <Status pr={1425} state="partial" /> Delivers `kill` to a player in another dimension.
 [^285]: <Status issue={285} /> Tracks the command tree with permission levels and the commands packet.
 [^667]: <Status issue={667} /> Tracks command dialects and the Bedrock commands packet.

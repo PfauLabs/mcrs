@@ -14,7 +14,6 @@ pub(crate) struct GlyphUploads {
     pub(crate) cells: Vec<GlyphCell>,
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn glyphs_pending(uploads: Res<GlyphUploads>) -> bool {
     !uploads.cells.is_empty()
 }

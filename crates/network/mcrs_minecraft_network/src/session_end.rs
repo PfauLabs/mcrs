@@ -3,7 +3,7 @@ use std::{fmt, io};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{Budget, CloseClass, FrameError, TransformFault};
 use mcrs_minecraft_protocol::{
-    ConnectionState, Encode, Packet, PacketError, RECORD_LENGTH_BYTES, write_record,
+    ConnectionState, Encode, Packet, PacketError, record_packets, write_raw_record,
 };
 
 #[non_exhaustive]
@@ -87,7 +87,7 @@ pub enum KeepAliveSource {
 
 #[derive(Clone, Debug, Default)]
 pub struct DisconnectBodies {
-    bodies: Vec<(ConnectionState, CloseClass, Bytes)>,
+    rows: Bytes,
 }
 
 impl DisconnectBodies {
@@ -96,17 +96,22 @@ impl DisconnectBodies {
         class: CloseClass,
         packet: &P,
     ) -> mcrs_minecraft_protocol::Result<Self> {
-        let mut record = BytesMut::new();
-        write_record(&mut record, packet)?;
-        let body = record.split_off(RECORD_LENGTH_BYTES).freeze();
-        self.bodies.push((P::STATE, class, body));
+        let mut row = row_key(P::STATE, class).to_vec();
+        packet.encode_with_id(&mut row)?;
+        let mut rows = BytesMut::from(self.rows);
+        write_raw_record(&mut rows, &row)?;
+        self.rows = rows.freeze();
         Ok(self)
     }
 
     pub(crate) fn body(&self, state: ConnectionState, class: CloseClass) -> Option<&[u8]> {
-        self.bodies
-            .iter()
-            .find(|(row_state, row_class, _)| *row_state == state && *row_class == class)
-            .map(|(_, _, body)| &body[..])
+        let key = row_key(state, class);
+        record_packets(&self.rows)
+            .flatten()
+            .find_map(|row| row.strip_prefix(&key))
     }
+}
+
+fn row_key(state: ConnectionState, class: CloseClass) -> [u8; 2] {
+    [state as u8, class as u8]
 }

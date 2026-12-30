@@ -1,12 +1,12 @@
 use glam::Vec3;
 use mcrs_minecraft_block::block_schema::PropertySet;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, Movement, PlaceRequest, Placement, StepBlocks, StepSchedule,
-    StepUpdates, StepWrites, WriteIdSequence, WriteKind, WriteRefusal,
+    BlockBehaviour, BlockFacts, FactFlags, Movement, PlaceRequest, Placement, StateFacts,
+    StepBlocks, StepSchedule, StepUpdates, StepWrites, WriteKind, WriteRefusal,
 };
-use mcrs_minecraft_collision_query::{BodyView, EntityCollider, GridRow};
-use mcrs_minecraft_collision_shape::Aabb as BodyBox;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_collision_query::Occupants;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_core::{Direction, DirectionSet};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, GameTick, RandomHit, RandomTickTable, SectionStreams, ShardId, StreamSeed,
@@ -14,8 +14,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, PlaceWrite,
-    SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState, step,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PlaceInput, PlaceWrite,
+    SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
@@ -24,9 +24,9 @@ use mcrs_minecraft_volume::{
 use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut, SparseVolume};
 use mcrs_minecraft_voxel_shape::Aabb as ShapeBox;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
-use std::collections::HashMap;
-use std::sync::Mutex;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{LazyLock, Mutex};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProbeBlock(pub u16);
@@ -86,63 +86,50 @@ const BLOCKS: [u16; STATES] = [
     0, 1, 10, 10, 11, 12, 13, 20, 21, 30, 30, 40, 41, 42, 42, 44, 50, 51, 52, 44, 44, 44,
 ];
 
-pub struct ProbeFacts;
+pub static FACTS: LazyLock<BlockFacts<ProbeKinds>> = LazyLock::new(|| {
+    let rows = (0..STATES).map(|number| facts_of(state(number as u16)));
+    BlockFacts::from_rows(rows.collect(), FULL_CUBE.to_vec(), VOID_AIR, ProbeBlock(0))
+        .expect("the probe rows fit the table")
+});
 
-impl BlockFacts<ProbeKinds> for ProbeFacts {
-    fn block_of(&self, state: BlockStateId) -> ProbeBlock {
-        ProbeBlock(BLOCKS.get(state.index()).copied().unwrap_or(0))
+pub fn is_air(state: BlockStateId) -> bool {
+    FACTS.is(state, FactFlags::AIR)
+}
+
+fn facts_of(state: BlockStateId) -> StateFacts<ProbeKinds> {
+    let block = ProbeBlock(BLOCKS[state.index()]);
+    let wet = matches!(state, FLOWING | SOURCE | NEEDS_SUPPORT_WET);
+    let flags = match (state, block) {
+        (AIR | VOID_AIR, _) => FactFlags::AIR,
+        (_, ProbeBlock(30)) => FactFlags::RAIL,
+        (_, ProbeBlock(44)) => FactFlags::REDSTONE_WIRE,
+        (_, BLOCK_COMPARATOR) => FactFlags::COMPARATOR,
+        (_, BLOCK_CONDUCTOR) => FactFlags::REDSTONE_CONDUCTOR,
+        (_, BLOCK_CONTAINER) => FactFlags::ANALOG_OUTPUT,
+        _ => FactFlags::empty(),
+    };
+    let sides: &[Direction] = match state {
+        WIRE_NS => &[Direction::North, Direction::South],
+        WIRE_EW => &[Direction::East, Direction::West],
+        WIRE_ALL => &[
+            Direction::North,
+            Direction::East,
+            Direction::South,
+            Direction::West,
+        ],
+        _ => &[],
+    };
+    let mut wire = DirectionSet::default();
+    for side in sides {
+        wire.insert(*side);
     }
-
-    fn fluid_of(&self, state: BlockStateId) -> Option<ProbeFluid> {
-        (state == FLOWING || state == SOURCE || state == NEEDS_SUPPORT_WET).then_some(WATER)
-    }
-
-    fn void_air(&self) -> BlockStateId {
-        VOID_AIR
-    }
-
-    fn is_air(&self, state: BlockStateId) -> bool {
-        state == AIR || state == VOID_AIR
-    }
-
-    fn is_rail(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == ProbeBlock(30)
-    }
-
-    fn is_redstone_wire(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == ProbeBlock(44)
-    }
-
-    fn wire_connects(&self, state: BlockStateId, direction: Direction) -> bool {
-        match state {
-            WIRE_NS => matches!(direction, Direction::North | Direction::South),
-            WIRE_EW => matches!(direction, Direction::East | Direction::West),
-            WIRE_ALL => matches!(
-                direction,
-                Direction::North | Direction::East | Direction::South | Direction::West
-            ),
-            _ => false,
-        }
-    }
-
-    fn is_comparator(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == BLOCK_COMPARATOR
-    }
-
-    fn is_redstone_conductor(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == BLOCK_CONDUCTOR
-    }
-
-    fn has_analog_output(&self, state: BlockStateId) -> bool {
-        self.block_of(state) == BLOCK_CONTAINER
-    }
-
-    fn legacy_block_of_fluid(&self, state: BlockStateId) -> BlockStateId {
-        self.fluid_of(state).map_or(AIR, |_| SOURCE)
-    }
-
-    fn collision_boxes(&self, state: BlockStateId) -> &[ShapeBox] {
-        if state == A { &FULL_CUBE } else { &[] }
+    StateFacts {
+        fluid: wet.then_some(WATER),
+        flags,
+        wire,
+        block_of_fluid: if wet { SOURCE } else { AIR },
+        collision_boxes: if state == A { 0..1 } else { 0..0 },
+        ..StateFacts::plain(block)
     }
 }
 
@@ -152,15 +139,11 @@ const FULL_CUBE: [ShapeBox; 1] = [ShapeBox {
 }];
 
 #[derive(Default)]
-pub struct ProbeBodies(pub Vec<BodyBox>);
+pub struct ProbeOccupants(pub Vec<Aabb>);
 
-impl BodyView for ProbeBodies {
-    fn colliders(&self, _query: BodyBox, _mover: EntityUuid, _out: &mut Vec<EntityCollider>) {}
-
-    fn neighbours(&self, _of: &GridRow, _out: &mut Vec<GridRow>) {}
-
-    fn occupants(&self, query: BodyBox, _except: EntityUuid, out: &mut Vec<BodyBox>) {
-        out.extend(self.0.iter().filter(|body| body.intersects(&query)));
+impl Occupants for ProbeOccupants {
+    fn occupants(&self, query: Aabb, _except: EntityUuid, out: &mut Vec<Aabb>) {
+        out.extend(self.0.iter().filter(|bounds| bounds.intersects(&query)));
     }
 }
 
@@ -194,6 +177,7 @@ pub enum Hook {
     FluidTick,
     BlockEvent,
     Placed,
+    Removed,
     Neighbour,
 }
 
@@ -339,6 +323,7 @@ impl Rule {
 }
 
 pub struct ProbeBehaviour {
+    pub placement: Option<Placement>,
     rules: Vec<Rule>,
     fired: Mutex<Vec<bool>>,
     log: Mutex<Vec<Entry>>,
@@ -350,6 +335,7 @@ impl ProbeBehaviour {
     pub fn new(rules: Vec<Rule>) -> Self {
         let fired = Mutex::new(vec![false; rules.len()]);
         Self {
+            placement: None,
             rules,
             fired,
             log: Mutex::new(Vec::new()),
@@ -527,6 +513,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
             old,
             moved_by_piston,
         });
+        self.run(cx, Hook::Removed, at);
     }
 
     fn placed<W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>>(
@@ -574,13 +561,16 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         request: &PlaceRequest,
         mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
     ) -> Result<Placement, WriteRefusal> {
+        if let Some(placement) = self.placement {
+            return Ok(placement);
+        }
         let unloaded = |_| WriteRefusal::Unloaded;
-        let target = if ProbeFacts.is_air(read(request.clicked).map_err(unloaded)?) {
+        let target = if is_air(read(request.clicked).map_err(unloaded)?) {
             request.clicked
         } else {
             offset(request.clicked, request.face)
         };
-        if !ProbeFacts.is_air(read(target).map_err(unloaded)?) {
+        if !is_air(read(target).map_err(unloaded)?) {
             return Err(WriteRefusal::NotPlaceable);
         }
         let east = read(offset(target, Direction::East)).map_err(unloaded)?;
@@ -591,9 +581,13 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
             other => other,
         };
         let stays = state != NEEDS_SUPPORT
-            || !ProbeFacts.is_air(read(offset(target, Direction::Down)).map_err(unloaded)?);
+            || !is_air(read(offset(target, Direction::Down)).map_err(unloaded)?);
         if stays {
-            Ok(Placement { target, state })
+            Ok(Placement {
+                target,
+                state,
+                additional: None,
+            })
         } else {
             Err(WriteRefusal::Unsupported)
         }
@@ -629,7 +623,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
             neighbour,
             neighbour_state,
         });
-        let supported = from != Direction::Down || !ProbeFacts.is_air(neighbour_state);
+        let supported = from != Direction::Down || !is_air(neighbour_state);
         match state {
             STACK if from == Direction::Down => STACK_CHANGED,
             NEEDS_SUPPORT | NEEDS_SUPPORT_WET if !supported => AIR,
@@ -640,6 +634,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
 
 #[derive(Clone)]
 pub struct Host {
+    pub write_access: VecDeque<Result<(), Denied>>,
     volume: SparseVolume,
     overrides: HashMap<SectionPos, Access>,
     properties: HashMap<SectionPos, SectionProperties>,
@@ -664,6 +659,7 @@ impl Host {
 
     fn within(bounds: BoundingBox) -> Self {
         Self {
+            write_access: VecDeque::new(),
             volume: SparseVolume::new(bounds),
             overrides: HashMap::new(),
             properties: HashMap::new(),
@@ -756,6 +752,9 @@ impl BlockVolumeMut for Host {
     type SectionMut<'a> = TickingSectionMut<'a, PalettedSectionMut<'a>>;
 
     fn section_mut(&mut self, at: SectionPos) -> Result<Self::SectionMut<'_>, Denied> {
+        if let Some(access) = self.write_access.pop_front() {
+            access?;
+        }
         self.access(at).check_write()?;
         let section = self.volume.section_mut(at)?;
         Ok(match self.ticking.get_mut(&at) {
@@ -779,12 +778,10 @@ pub struct Runner {
     pub block_ticks: TickQueue<ProbeBlock>,
     pub fluid_ticks: TickQueue<ProbeFluid>,
     pub host: Host,
-    pub facts: ProbeFacts,
     pub behaviour: ProbeBehaviour,
     pub config: KernelConfig,
     pub partition: ShardId,
-    pub bodies: ProbeBodies,
-    pub places: Vec<PlaceWrite>,
+    pub entities: ProbeOccupants,
 }
 
 impl Runner {
@@ -794,12 +791,10 @@ impl Runner {
             block_ticks: TickQueue::new(),
             fluid_ticks: TickQueue::new(),
             host,
-            facts: ProbeFacts,
             behaviour: ProbeBehaviour::new(rules),
             config: KernelConfig::default(),
             partition: ShardId(0),
-            bodies: ProbeBodies::default(),
-            places: Vec::new(),
+            entities: ProbeOccupants::default(),
         }
     }
 
@@ -823,7 +818,7 @@ impl Runner {
     ) -> Result<(), StepError> {
         let env = Env {
             partition: self.partition,
-            facts: &self.facts,
+            facts: &FACTS,
             behaviour: &self.behaviour,
             policy,
             config: &self.config,
@@ -832,7 +827,7 @@ impl Runner {
             now: GameTick(now),
             phase,
         };
-        step(
+        env.step(
             StepState {
                 shard: &mut self.shard,
                 block_ticks: &mut self.block_ticks,
@@ -840,14 +835,36 @@ impl Runner {
             },
             at,
             &mut self.host,
-            &env,
-            PhaseInput {
-                inbound,
-                places: &self.places,
-                bodies: &self.bodies,
-            },
+            inbound,
             out,
         )
+    }
+
+    pub fn place(&mut self, now: i64, write: &PlaceWrite) -> StepOutput<ProbeKinds> {
+        let env = Env {
+            partition: self.partition,
+            facts: &FACTS,
+            behaviour: &self.behaviour,
+            policy: &SemanticOrder,
+            config: &self.config,
+        };
+        let mut out = StepOutput::default();
+        env.place(
+            StepState {
+                shard: &mut self.shard,
+                block_ticks: &mut self.block_ticks,
+                fluid_ticks: &mut self.fluid_ticks,
+            },
+            GameTick(now),
+            &mut self.host,
+            PlaceInput {
+                write,
+                entities: &self.entities,
+            },
+            &mut out,
+        )
+        .expect("owned section");
+        out
     }
 
     pub fn step_with_policy<P: OrderingPolicy>(
@@ -966,7 +983,6 @@ pub fn limited_set_message(
     message(
         counter,
         MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos,
             state,
@@ -1053,23 +1069,11 @@ pub fn place_write(clicked: BlockPos, held: BlockStateId) -> PlaceWrite {
             held,
         },
         placer: EntityUuid::default(),
-        bounds: BodyBox::new(
+        bounds: Aabb::new(
             Vec3::splat(-1000.0).as_dvec3(),
             Vec3::splat(-999.0).as_dvec3(),
         ),
     }
-}
-
-pub fn place_message(counter: u32, clicked: BlockPos, index: u32) -> Message<ProbeKinds> {
-    message(
-        counter,
-        MessageBody::Place {
-            id: WriteIdSequence::starting_at(counter).allocate(),
-            clicked,
-            index,
-            limit: 512,
-        },
-    )
 }
 
 pub fn adapt_message(
@@ -1081,7 +1085,6 @@ pub fn adapt_message(
     message(
         counter,
         MessageBody::Set {
-            id: None,
             kind: WriteKind::Adapt { listed },
             pos,
             state,

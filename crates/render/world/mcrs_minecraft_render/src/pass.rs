@@ -14,10 +14,13 @@ use bevy::render::view::{ViewDepthStencilTexture, ViewTarget, ViewUniformOffset}
 
 use wgpu::RenderPassTimestampWrites;
 
+use super::block_outline::{OutlineDraws, OutlineStage};
+use super::name_tag::NameTagDraws;
 use super::pipeline::{DeferredPipelines, TransparencyPipelines, Wireframe, terrain_slot};
 use super::show::{DepthDisplay, DepthSource};
 use super::sky::SkyDraws;
 use super::views::{DeferredViews, Display, Lighting, SelectedView};
+use super::world_text::WorldTextDraws;
 use mcrs_minecraft_render_deferred::{
     ColorLoad, DeferredFrame, Hiz, TransparencyTargets, color_attachment, loaded,
 };
@@ -56,6 +59,9 @@ pub(crate) struct DeferredParams<'w> {
     timestamps: Res<'w, PassTimestamps>,
     selected: Res<'w, SelectedView>,
     sky: SkyDraws<'w>,
+    outline: OutlineDraws<'w>,
+    text: WorldTextDraws<'w>,
+    name_tags: NameTagDraws<'w>,
     improved_transparency: Option<Res<'w, ImprovedTransparency>>,
 }
 
@@ -317,6 +323,10 @@ impl DeferredParams<'_> {
             multiview_mask: None,
         });
         let span = diagnostics.pass_span(&mut pass, "forward");
+        self.outline.draw(OutlineStage::HighContrast, &mut pass);
+        self.text.draw(&mut pass);
+        self.name_tags.draw(&mut pass);
+        self.outline.draw(OutlineStage::Solid, &mut pass);
         let transparency = self.transparency();
         if let Some(transparency) = &transparency {
             pass.set_bind_group(2, &transparency.targets.forward, &[]);
@@ -339,6 +349,7 @@ impl DeferredParams<'_> {
                 },
             );
         }
+        self.outline.draw(OutlineStage::Translucent, &mut pass);
         if !self.clouds_in_image() {
             draws += self
                 .sky

@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::encode_wire;
 use mcrs_minecraft_nbt_serde::encode_wire_bytes;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
+use mcrs_minecraft_wire::Encode;
 use serde::Serialize;
 use serde::Serializer;
 
@@ -193,9 +194,12 @@ fn the_byte_writer_writes_the_bytes_of_the_tag_tree_writer() {
     } in cases()
     {
         let mut tree = Vec::new();
-        let tree_outcome = match encode_wire(&row, &mut tree) {
-            Ok(()) => Outcome::Written,
-            Err(_) => Outcome::Refused,
+        let tree_outcome = match to_nbt_tag(&row) {
+            Ok(NbtTag::End) | Err(_) => Outcome::Refused,
+            Ok(tag) => match tag.encode(&mut tree) {
+                Ok(()) => Outcome::Written,
+                Err(_) => Outcome::Refused,
+            },
         };
         let mut bytes = vec![0xAA];
         let bytes_outcome = match encode_wire_bytes(&row, &mut bytes) {

@@ -178,13 +178,6 @@ impl<N: Noise> NoiseStack<N> {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one stack evaluation"
-        )
-    )]
     pub fn fill_column_at(
         &self,
         out: &mut [f32],
@@ -199,13 +192,6 @@ impl<N: Noise> NoiseStack<N> {
         self.fill_at(out, block_x, block_z, heights, xz_scale, y_scale, buffers);
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one stack evaluation"
-        )
-    )]
     pub(crate) fn fill_heights_at(
         &self,
         out: &mut [f32],
@@ -220,13 +206,6 @@ impl<N: Noise> NoiseStack<N> {
         self.fill_at(out, block_x, block_z, heights, xz_scale, y_scale, buffers);
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one stack evaluation"
-        )
-    )]
     #[inline]
     fn fill_at(
         &self,

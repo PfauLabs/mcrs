@@ -22,8 +22,14 @@ mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_kind.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_inventory_client.workspace = true
@@ -34,6 +40,7 @@ mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
+mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
@@ -62,6 +69,7 @@ bytes.workspace = true
 mcrs_minecraft_client_fixtures.workspace = true
 mcrs_minecraft_client_session_fixtures.workspace = true
 mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_nbt.workspace = true

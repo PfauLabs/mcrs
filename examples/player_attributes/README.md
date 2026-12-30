@@ -25,11 +25,4 @@ the tool does not write the file. A file with another `DataVersion` does not loa
 
 The executable uses `mcrs_minecraft_entity_attribute`, the bases of the player
 from `mcrs_minecraft_entity`, `mcrs_minecraft_save` for the file and
-`mcrs_minecraft_nbt`. Its entry in `examples/dependencies.json` forbids Bevy,
-tokio, the engine, the server, the client, the network crates, the vanilla
-plugins, world generation, rendering, the GPU and window crates, the chat and
-command crates and the game protocol.
-
-```sh
-cargo run -p xtask -- lint
-```
+`mcrs_minecraft_nbt`. It links no Bevy, no tokio, no engine and no server.

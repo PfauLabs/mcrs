@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack_wire::MAX_HASHED_ENTRIES;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
@@ -115,6 +116,24 @@ pub fn container_click_with<S>(
             }
         })
         .map(|()| Handled::Done)
+}
+
+pub fn can_hold_unsafe_value(component: DataComponentType) -> bool {
+    matches!(
+        component,
+        DataComponentType::UseRemainder
+            | DataComponentType::ChargedProjectiles
+            | DataComponentType::BundleContents
+            | DataComponentType::PotDecorations
+            | DataComponentType::Container
+            | DataComponentType::SulfurCubeContent
+            | DataComponentType::Lock
+            | DataComponentType::CanBreak
+            | DataComponentType::CanPlaceOn
+            | DataComponentType::EntityData
+            | DataComponentType::BlockEntityData
+            | DataComponentType::Bees
+    )
 }
 
 fn claim(

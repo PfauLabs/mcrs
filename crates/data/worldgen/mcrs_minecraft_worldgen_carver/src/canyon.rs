@@ -8,13 +8,6 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_value_provider::HeightContext;
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one canyon carving pass"
-    )
-)]
 pub fn carve_canyon<R: Random>(
     config: &CarverConfig,
     context: HeightContext,
@@ -77,13 +70,6 @@ pub fn carve_canyon_into<T: CarveTarget, R: Random>(
     );
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one canyon step"
-    )
-)]
 fn walk_canyon_into<T: CarveTarget>(
     context: HeightContext,
     target: &mut T,

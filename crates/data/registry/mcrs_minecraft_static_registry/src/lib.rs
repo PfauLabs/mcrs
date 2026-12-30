@@ -9,13 +9,13 @@ mod static_entry;
 mod static_registry;
 mod static_registry_core;
 #[cfg(feature = "std")]
-mod unknown_entry;
+mod unknown_id;
 
 pub use key_order::KeyOrder;
 pub use static_entry::StaticEntry;
 #[cfg(feature = "std")]
 #[doc(hidden)]
-pub use unknown_entry::{unknown_entry, unknown_id};
+pub use unknown_id::unknown_id;
 
 #[doc(hidden)]
 pub use mcrs_minecraft_resource::ResourceLocation as __ResourceLocation;

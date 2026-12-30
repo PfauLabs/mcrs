@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, Transla
 use mcrs_minecraft_protocol_translation_rules::map_explosion;
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Stacks, add_entity};
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::particle;
 
 const TEAM_ADD: u8 = 0;
@@ -72,12 +72,12 @@ fn team(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
         return Ok(0);
     }
     let name = e.read::<WireNbt>()?;
-    let mut dropped = HOVERS.text(e, &name)?;
+    let mut dropped = NBT_RULES.text(e, &name)?;
     let affixes = e.here();
     let prefix = e.read::<WireNbt>()?;
-    dropped = dropped.saturating_add(HOVERS.text(e, &prefix)?);
+    dropped = dropped.saturating_add(NBT_RULES.text(e, &prefix)?);
     let suffix = e.read::<WireNbt>()?;
-    dropped = dropped.saturating_add(HOVERS.text(e, &suffix)?);
+    dropped = dropped.saturating_add(NBT_RULES.text(e, &suffix)?);
     let tail = e.span(|e| {
         let rules = e.span(|e| {
             e.read::<VarInt>()?;

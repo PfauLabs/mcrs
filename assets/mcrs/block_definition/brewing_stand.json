@@ -47,10 +47,12 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:brewing_stand",
         "container": {
           "slot_count": 5
         }
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 0.5
       },

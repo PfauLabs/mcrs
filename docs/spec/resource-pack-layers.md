@@ -33,6 +33,8 @@ architecture.
 - **Sprite name**: the identifier under which an atlas holds a sprite.
 - **Missing texture**: the check pattern of magenta and black that GSPR-MISS-001 of
   `client-gui-sprite.md` states.
+- **Nominal size**: the width and the height of a background texture in GUI units. The rule of a
+  screen states it, and the image can have another size in pixels (RPL-TEX-008, item 5).
 - **Colormap**: an image from which the client takes the colour of grass or leaves.
 - **Report**: the client writes a log line that names the file or the sprite, the pack and the
   defect. It writes the line one time for each load.
@@ -54,7 +56,7 @@ translation key, a language code, a font id, a sprite name or a sound event.
 
 | Prefix | Subject |
 |--------|---------|
-| `RPL-DEF` | the default rule and the list of the file kinds that combine |
+| `RPL-DEF` | the default rule, the list of the file kinds that combine, and the values of a JSON file |
 | `RPL-LANG` | language files |
 | `RPL-DEPR` | the deprecated translation keys |
 | `RPL-FONT` | font definitions |
@@ -75,12 +77,14 @@ In scope:
 - The effect of a content error in the file of one pack.
 - The check of the format fields of `pack.mcmeta`, and the overlay directories inside one pack.
 - The result of a texture that is defective, absent or of an unusual size.
+- The JSON types, `null` and repeated keys in the files of a pack.
 
 Out of scope:
 
 - The choice and the order of the active packs.
 - The placeholders of a template, and a change of a template at the load.
-- The animation of an image of the sky and of the GUI.
+- The animation of an image of the sky.
+- The animation of a GUI sprite. GSPR-META-003 of `client-gui-sprite.md` states it.
 
 ---
 
@@ -122,6 +126,53 @@ item 3 with a texture); item 4 follows from the pack layout. Kind: semantic. Con
 Provenance: `source_suggested_black_box_confirmed` (RPL-EXP-02 to RPL-EXP-07 for the rows of the
 table); `source_suggested` for the statement that no other kind combines. Kind: semantic.
 Confidence: high.
+
+### RPL-DEF-003: How the client reads the values of a JSON file
+
+- **Inputs:** one of these files of a pack: a blockstate file, an item model file, an atlas
+  definition, a font definition, a texture metadata file, or `pack.mcmeta`. A block model file
+  (BMR-MODEL-001 of `block-model-resolution.md`) is also in scope, with the differences of item 9.
+- **Behavior:**
+  1. When an object has the same key two times or more, the last value applies.
+  2. The client ignores a field that the rules of the file do not name. The value of that field
+     can be any JSON value.
+  3. In an optional field, `null` has the same result as an absent field.
+  4. In each of these places, `null` is a content error:
+     - a required field;
+     - an element of a list;
+     - a member of an object with free keys, for example `variants`, `textures` or `filter`;
+     - a section of texture metadata, for example `"animation": null` or `"gui": null`.
+  5. An integer place accepts a JSON number whose value is an integer in the range of the place.
+     The form of the number has no effect: `16`, `16.0` and `1.6e1` are the same value. Another
+     number is a content error (RPL-DEV-014).
+  6. A float place accepts each JSON number.
+  7. A value has one JSON type. A string is not a number or a boolean, a number is not a boolean,
+     and a boolean is not a number. A value of another JSON type than its place is a content
+     error. An array in the place of an object is also a content error.
+  8. When a rule gives a value two or more forms, the client uses the first form of the rule that
+     is valid. When no form is valid, the value is a content error.
+  9. In a block model file, `null` in an optional field is a content error. The object form of a
+     slot value is the exception, and item 3 applies to its fields.
+- **Postconditions:** the rule of the file states the result of a content error.
+- **Edge cases:** language files (RPL-LANG-005) and `sounds.json` are not in the scope of this rule.
+  The result for a font definition that only a lenient JSON parser accepts, for example with a
+  comment, is unspecified.
+- **Example:**
+
+| File | Value | Result |
+|------|-------|--------|
+| texture metadata | `{"animation": {"frametime": 2.0, "interpolate": null}}` | the time 2, no interpolation |
+| texture metadata | `{"animation": null}` | content error |
+| blockstate | `{"model": "a:b", "x": 90.0, "weight": null}` in an array | the rotation 90, the weight 1 |
+| item model | `{"model": {...}, "_comment": "x"}` | the model |
+| font definition | a provider with `"height": 8.0` | the height 8 |
+| font definition | a provider with `"filter": null` | no filter |
+| font definition | a provider with `"filter": {"jp": null}` | content error |
+| block model | `{"parent": null}` | content error |
+
+Provenance: `source_suggested`; `design` for the refused numbers of item 5, and for the block model
+file in item 7. Kind: semantic; deviation for the `design` parts (RPL-DEV-014). Confidence: medium.
+Experiment: RPL-EXP-09.
 
 ---
 
@@ -455,9 +506,12 @@ Provenance: `source_suggested_black_box_confirmed` (RPL-EXP-05). Kind: semantic.
   `assets/<namespace>/textures/<source>/<rest>.png` of each namespace. `<rest>` can hold a `/`.
   The sprite name is `<namespace>:<prefix><rest>`. The source adds no `/` after `prefix`.
 - **Behavior of `unstitch`:** each region adds the sprite name `sprite`.
-  1. `x` and `width` are multiplied by the width of the image and divided by `divisor_x`. `y` and
-     `height` are multiplied by the height of the image and divided by `divisor_y`. Each result is
-     rounded down to an integer.
+  1. `x` and `width` use the width of the image and `divisor_x`. `y` and `height` use the height of
+     the image and `divisor_y`. The client computes each result with 64-bit floating point numbers,
+     in this order:
+     1. It divides the size of the image by the divisor.
+     2. It multiplies the quotient by the value of the field.
+     3. It rounds the product down to an integer.
   2. The four results are the rectangle of the image, in pixels, from the top left corner. Thus the
      default divisors give fractions of the image. The image width as `divisor_x` gives pixels.
   3. A rectangle that has no pixel, or that is not fully in the image, makes no image. The sprite
@@ -489,10 +543,14 @@ Provenance: `source_suggested_black_box_confirmed` (RPL-EXP-05). Kind: semantic.
       identifier cannot have.
 - **Example:** `{"type": "directory", "source": "block", "prefix": "block/"}` adds the file
   `textures/block/a/b.png` of the namespace `foo` as the sprite `foo:block/a/b`.
+- **Example of `unstitch`:** an image is 16 pixels wide, and `divisor_x` is 49. A region with the
+  `width` 49 has 15 columns, not 16. The quotient 16 / 49 has a rounding error, and the product is
+  15.999999999999998.
 
 Provenance: `source_suggested_black_box_confirmed` (RPL-EXP-05); `source_suggested` for the
-metadata; `design` for the content errors of the last edge case. Kind: semantic, and deviation for
-those content errors. Confidence: high.
+metadata and for the order in item 1 of `unstitch`; `design` for the content errors of the last edge
+case. Kind: semantic, and deviation for those content errors. Confidence: high, and medium for that
+order. Experiment: RPL-EXP-10 for that order.
 
 ---
 
@@ -801,10 +859,8 @@ square (RPL-DEV-009). Confidence: medium.
 ### RPL-TEX-008: The textures of the GUI
 
 - **Behavior:**
-  1. A GUI sprite `<namespace>:<path>` is the winning file of
-     `assets/<namespace>/textures/gui/sprites/<path>.png`. The GUI sprite
-     `<namespace>:mob_effect/<name>` is the file `textures/mob_effect/<name>.png` of its namespace.
-     The atlas definition `minecraft:gui` has no effect.
+  1. The GUI sprites come from the atlas definition `minecraft:gui` (RPL-ATLAS-001 to
+     RPL-ATLAS-004). A sprite name that the atlas does not hold shows the missing texture.
   2. When the image or the metadata of a GUI sprite is defective, only that sprite shows the
      missing texture (GSPR-META-002, GSPR-MISS-001).
   3. When the background texture of a container is unreadable or absent, the missing texture covers
@@ -813,13 +869,18 @@ square (RPL-DEV-009). Confidence: medium.
   4. When the glint texture is unreadable or absent, the glint samples the missing texture with the
      nearest filter, and the texture repeats (GSPR-GLINT-001). The items stay visible, and an item
      without the glint does not change.
-  5. One pixel of a background texture is one GUI unit. The client draws only the pixels of the
-     source rectangle that the rule of the screen states (CCS-LAY-002 of
-     `client-container-screen.md`). It draws nothing for the part of that rectangle that is outside
-     the image.
+  5. The source rectangle of a background texture is a part of its nominal size. The client
+     divides the horizontal values of the rectangle by the nominal width, and the vertical values by
+     the nominal height. The results are fractions of the width and of the height of the image. Thus
+     the size and the shape of the image do not change the destination.
+     - The nominal size is 256 × 256 for CCS-LAY-002 of `client-container-screen.md`, CINV-LAY-001
+       of `client-inventory.md` and CCI-LAY-001 of `client-creative-inventory.md`.
+     - The nominal size is 128 × 128 for CGMS-LAY-001 of `client-game-mode-switcher.md`.
+- **Example:** the nominal size is 256 × 256, and the image has 512 × 256 pixels. The source
+  rectangle (0, 126, 176, 96) is the rectangle (0, 126, 352, 96) of the image, in pixels.
 
-Provenance: `source_suggested` for items 2 to 4; `design` for items 1 and 5. Kind: semantic for
-items 2 to 4, deviation for item 1 (RPL-DEV-012) and item 5 (RPL-DEV-013). Confidence: medium.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: RPL-EXP-10 for
+item 5.
 
 ### RPL-TEX-009: The colormaps
 
@@ -851,13 +912,39 @@ items 2 to 4, deviation for item 1 (RPL-DEV-012) and item 5 (RPL-DEV-013). Confi
 Provenance: `source_suggested`; `design` for item 5. Kind: semantic, and deviation for item 5
 (RPL-DEV-010). Confidence: medium.
 
+### RPL-TEX-010: The fields of the section `animation`
+
+- **Inputs:** the section `animation` of a texture metadata file. It is a JSON object.
+- **Behavior:**
+  1. The section has these fields. Each field is optional.
+
+| Field | Type | Default |
+|-------|------|---------|
+| `frametime` | integer | `1` |
+| `interpolate` | boolean | `false` |
+| `width` | integer | none (RPL-TEX-002) |
+| `height` | integer | none (RPL-TEX-002) |
+| `frames` | list of frames | each frame of the image one time, in the order of RPL-TEX-002, item 4 |
+
+  2. A frame of the list `frames` has one of two forms. The client tries them in this order:
+     - an integer: the index of the frame. The time of the frame is `frametime`;
+     - an object with the required integer `index` and the optional integer `time`. The default of
+       `time` is `frametime`.
+  3. A time is a number of ticks.
+- **Postconditions:** RPL-TEX-003 states the ranges of the integers. RPL-DEF-003 states the result
+  of `null` and of a whole number with a fraction part.
+- **Example:** `{"frametime": 3, "frames": [0, {"index": 1}, {"index": 2, "time": 5}]}` shows the
+  frames 0, 1 and 2 for 3, 3 and 5 ticks.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: RPL-EXP-09.
+
 ---
 
 ## 10. Experiments
 
-Each experiment calls the game with the class path of `tools/vanilla-oracle`. No server and no
-client window run. Each pack is a directory with only the files that the step names. Pack `L` is
-the lowest pack, and it counts as a pack that the game ships. Pack `H` is above `L`.
+Each experiment except RPL-EXP-10 calls the game with the class path of `tools/vanilla-oracle`, with
+no server and no client window. Each pack is a directory with only the files that the step names.
+Pack `L` is the lowest pack, and it counts as a pack that the game ships. Pack `H` is above `L`.
 
 ### RPL-EXP-01: Default rule and filter
 
@@ -1052,6 +1139,66 @@ in `assets/` and in `o/assets/`. Read the compatibility of the pack and the text
     `assets/`. Move the numbers from 60 to 66 by the same difference. Each result is the same, except
     for 70 in step 1. That data pack is too old.
 
+### RPL-EXP-09: Values of a JSON file
+
+1. Give `H` each file of the table of RPL-DEF-003 in turn. Read the value that the game decodes, or
+   the error.
+2. For each file kind of RPL-DEF-003, repeat with these changes of a valid file, one at a time:
+   - an unknown field with the value `null`;
+   - an optional field with the value `null`;
+   - a required field with the value `null`;
+   - an integer with the fraction part `.0`;
+   - a string in the place of a number, and `1` in the place of a boolean;
+   - a key that is in one object two times, with two different values;
+   - an array in the place of an object.
+3. Give a texture metadata the `animation` of the example of RPL-TEX-010. Read the time of each
+   frame. Remove `frametime`, and read the times again.
+
+This experiment has no run. The rules RPL-DEF-003 and RPL-TEX-010 state the expected results.
+
+### RPL-EXP-10: The nominal size of a background and the order of `unstitch`
+
+A person does this experiment in the window of `tools/vanilla-client`. The launcher selects no pack
+and no GUI scale, and it writes `options.txt` again at each start. Thus the person does this setup
+for each start of the client:
+
+- Put `H` in the directory `resourcepacks/` of the game directory, before the start.
+- Give the launcher an `INPUT_FILE` with only the line `go 0`. The input agent then presses no key.
+- Give the launcher a `MAX_FPS` of 60. The window then stays open.
+- In the menu "Options...", open "Resource Packs..." and select `H`.
+- In "Video Settings...", set "GUI Scale" to 2. When the option does not offer 2, make the window
+  larger first.
+- After each change of a file of `H`, press F3 + T. The client then loads the packs again.
+
+The person opens the screens and takes the screenshots.
+
+1. Give `H` the texture `minecraft:textures/gui/container/generic_54.png` with 512 × 512 pixels. The
+   pixels with a column below 176 and a row below 222 are red. Each other pixel is blue.
+2. Open a chest with three rows, and take a screenshot. The red area starts at the top left corner of
+   the window area, and it has 88 × 71 GUI units. The rest of the background is blue.
+3. Give that texture 512 × 256 pixels, with the same two areas. Take a screenshot again. The left
+   88 GUI units of the background are red from the top to the bottom. The right 88 GUI units are
+   blue.
+4. Give `H` the texture `minecraft:textures/gui/container/gamemode_switcher.png` with 256 × 256
+   pixels. The pixels with a column below 125 and a row below 75 are red. Each other pixel is blue.
+5. Open the game mode switcher, and take a screenshot. The red area starts at the top left corner of
+   the background, and it has 125 × 75 window pixels.
+6. Give `H` the texture `minecraft:textures/gui/sheet.png` with 16 × 16 pixels. The last column is
+   green. Each other pixel is red.
+7. Give `H` this file `assets/minecraft/atlases/gui.json`:
+
+```json
+{ "sources": [ { "type": "unstitch", "resource": "gui/sheet", "divisor_x": 49, "divisor_y": 1,
+  "regions": [ { "sprite": "hud/hotbar", "x": 0, "y": 0, "width": 49, "height": 1 } ] } ] }
+```
+
+8. Join a world, and take a screenshot of the hotbar. Its background is red, with no green strip at
+   the right edge.
+9. Change `divisor_x` and `width` to 16. The background of the hotbar has a green strip at the right
+   edge.
+
+This experiment has no run. RPL-TEX-008, item 5, and RPL-ATLAS-004 state the expected results.
+
 ---
 
 ## 11. Intentional deviations
@@ -1200,11 +1347,11 @@ in `assets/` and in `o/assets/`. Read the compatibility of the pack and the text
 
 ### RPL-DEV-012: Images that do not use their atlas definition
 
-- **Rule:** RPL-TEX-005, item 5; RPL-TEX-006; RPL-TEX-008, item 1.
-- **Reference:** the GUI sprites come from the atlas `minecraft:gui`. The sun, the moon and the End
-  flash come from the atlas `minecraft:celestials`. A block entity such as a chest, a shulker box
-  or a banner uses its own atlas. A source of a pack can add, rename or remove these sprites. A
-  name that the atlas does not have shows the missing texture.
+- **Rule:** RPL-TEX-005, item 5; RPL-TEX-006.
+- **Reference:** the sun, the moon and the End flash come from the atlas `minecraft:celestials`. A
+  block entity such as a chest, a shulker box or a banner uses its own atlas. A source of a pack
+  can add, rename or remove these sprites. A name that the atlas does not have shows the missing
+  texture.
 - **Reason:** mcrs finds these images by their path. The vanilla atlas definitions take the images
   from the same paths, so a pack that only replaces images has the same result.
 - **Visible to the client:** yes, only with a pack that changes one of these atlas definitions.
@@ -1212,17 +1359,18 @@ in `assets/` and in `o/assets/`. Read the compatibility of the pack and the text
 - **Bug reference:** none.
 - **Test:** a differential test does not compare a pack that changes one of these definitions.
 
-### RPL-DEV-013: A container background with another size
+### RPL-DEV-014: Numbers and types that the reference converts
 
-- **Rule:** RPL-TEX-008, item 5.
-- **Reference:** the full image is a sheet of 256 × 256 units, with each number of pixels. Thus an
-  image of 512 × 512 pixels shows the same background with four times the detail.
-- **Reason:** mcrs cuts the background at a fixed size in pixels. The result is the same for each
-  image with the size of the vanilla image.
-- **Visible to the client:** yes, only with an image of another size. With a larger image, the
-  player sees only the top left part of the background.
+- **Rule:** RPL-DEF-003, items 5 and 7.
+- **Reference:** an integer place drops the fraction of a number, and it keeps the low 32 bits of a
+  number out of the range. Thus `1.5` gives 1. A block model file also accepts a number or a boolean
+  in the place of a string, and a string in the place of a number or a boolean.
+- **Reason:** such a value is a fault of the pack. A silent change of the value hides the fault from
+  the author of the pack. REG-FLD-007 of `registry-fields.md` has the same decision for a data pack.
+- **Visible to the client:** yes, only with a pack that has such a value. With mcrs, the file has a
+  content error.
 - **Bug reference:** none.
-- **Test:** a differential test compares a background only with an image of 256 × 256 pixels.
+- **Test:** a differential test does not compare a file with such a value.
 
 ---
 

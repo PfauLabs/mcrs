@@ -1,20 +1,21 @@
 use std::collections::HashMap;
 
+use crate::support::{test_item_table, test_registries};
 use bevy_app::FixedFirst;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Res, ResMut, Resource};
 use bevy_math::DVec3;
-use bytes::Bytes;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_engine_bus::{ColumnRequest, ColumnVersion, PacketPayload, SubscriptionId};
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
+use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
 use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -22,10 +23,10 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{
-    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
-};
+use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
@@ -37,7 +38,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientInformation, ServerboundPlayerAction, ServerboundPlayerLoaded,
     ServerboundPunch, ServerboundSetCarriedItem, ServerboundUseItemOn,
 };
-use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
@@ -66,7 +66,7 @@ struct ObservedSwing {
 
 fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.insert_resource(CommandLimits(Limits::default()));
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(false));
@@ -76,10 +76,11 @@ fn start_swing_server(dimensions: &[(&str, &str)]) -> PlayServer {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins((
         VanillaEntityPhysicsPlugin,
-        VanillaBlocksPlugin::default(),
+        VanillaBlocksPlugin,
         VanillaItemEntityPlugin,
         InventoryPersistencePlugin,
         VanillaBlockPlacePlugin,
+        PlayerSwingBroadcastPlugin,
         VanillaSwingPlugin,
         VanillaCommandsPlugin,
     ));

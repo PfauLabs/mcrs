@@ -15,8 +15,6 @@ use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_item_icon::{IconSources, Overlays, StackOverlay, resolve};
 use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_table::ItemTable;
@@ -125,7 +123,7 @@ impl TabRow {
 
 pub(crate) fn item(name: &str) -> Kind {
     let location = ResourceLocation::read(name).unwrap();
-    Kind(TABLE.id(NameTable::Item, location).unwrap())
+    Kind(TABLE.id(location).unwrap())
 }
 
 fn tab_icon(name: &str) -> SceneIcon {
@@ -316,7 +314,7 @@ fn the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_select
         DrawRow {
             name: "a full items tab",
             tab: BUILDING_BLOCKS,
-            background: "container/creative_inventory/tab_items",
+            background: "textures/gui/container/creative_inventory/tab_items.png",
             thumb: Some("container/creative_inventory/scroller"),
             grid: true,
             items: &[(9, 112)],
@@ -325,7 +323,7 @@ fn the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_select
         DrawRow {
             name: "the survival inventory tab",
             tab: SURVIVAL_INVENTORY,
-            background: "container/creative_inventory/tab_inventory",
+            background: "textures/gui/container/creative_inventory/tab_inventory.png",
             thumb: None,
             grid: false,
             items: &[(54, 6), (9, 54), (9, 112), (35, 20)],

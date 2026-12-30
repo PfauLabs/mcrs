@@ -12,14 +12,22 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_break.rs
   - crates/engine/player/mcrs_minecraft_engine_player_state/src/player_dimensions.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_simulation.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/block_turn.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/block_commands_ext.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/advance_digs.rs
   - crates/engine/world/mcrs_minecraft_engine_block_update/src/block_drops.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/gameplay_plugins.rs
   - crates/rules/world/mcrs_minecraft_block_support/src/block_support.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/falling_blocks.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/falling_block_plugin.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/fall_request.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/begin_falls.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/complete_falling_block.rs
+  - crates/data/entity/mcrs_minecraft_entity_kind/src/kind.rs
+  - docs/rfd/0065-block-rules-and-placement-writes.md
   - crates/rules/world/mcrs_minecraft_falling_block/src/after_move.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/fall.rs
@@ -46,12 +54,14 @@ sources:
   - crates/engine/player/mcrs_minecraft_engine_player/src/lib.rs
   - crates/rules/world/mcrs_minecraft_simulation/src/shard.rs
   - docs/spec/block-connections.md
+  - crates/rules/world/mcrs_minecraft_block_support/src/connections.rs
+  - pr:1344
   - pr:1080
   - pr:1081
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -67,83 +77,186 @@ When a client right-clicks a block face, the engine triggers the public event `U
 
 <Example file="crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs" from="pub struct UseItemOnRequest {" title="The placement request" />
 
-The event is a request and changes nothing by itself. `VanillaBlockPlacePlugin` handles it in two steps of one tick.
+The event is a request and changes nothing by itself. `VanillaBlockPlacePlugin` completes it before the server handles the next packet of the dimension.
 
-An observer handles the event when the packet arrives, before the next packet of the player. It runs the checks that read no block: the reach, the click point, the height limits, an open teleport, the held item, the game mode and operator blocks. In adventure mode it also tests `minecraft:can_place_on` against the clicked block. A request that passes takes one item from the held stack, outside creative mode, and sends the public message `BlockPlaceRequest` with an id of `WriteIds` to the block simulation of the dimension. A later packet of the same tick sees the stack without that item, and a later change of the selected slot does not change the item of the request.
+An observer handles the event when the packet arrives. It runs the checks that need no target: the reach, the click point, the height limits, an open teleport, the held item, the game mode and operator blocks. In adventure mode it also tests `minecraft:can_place_on` against the clicked block. For a request that passes, it queues the command `apply_blocks_then` with `BlockTurn::Place`, and the block simulation of the dimension takes its turn.
 
-At its turn, the simulation reads the world after the earlier requests and their cascades. It calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. It reports the result as the public message `BlockWriteOutcome` with the id of the request. The plugin answers after the simulation. For `Written { changed: true }` it keeps the item taken and emits the swing. For a refusal, or `Written { changed: false }`, it returns the item: to the held stack, or to an empty hand slot, else to the inventory, else as an item entity at the player. For a request within reach and the height limits, it then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
+At that turn, the simulation calculates the target and the placed state with the connections, and it checks that the target is replaceable, the support and the entities in the way. The entity check reads the current box of each nearby entity. The simulation then writes the block, runs the neighbour updates, rolls the drops and removes a replaced block entity. It writes `BlockPlaced` for each changed block and gives a result to the answer system of the caller. The field `changed` of its `TurnReport` counts the blocks that the action itself changed, so it leaves out the neighbour updates: it is 1 for a placed stone, even when the stone changes the fence beside it. A refused placement gives `TurnError::Refused` with the reason, for example `Obstructed` for an entity in the way.
 
-An accepted placement also emits `SwingPlayer`, using the held item's `InteractAnimation` or the default animation. Tracking observers receive the swing before the block update of the same tick. A replacement placement system can write the same public swing message.[^pr1064]
+The plugin answers right after. For a changed block it takes one item from the held stack, outside creative mode, and emits the swing. A refusal keeps the item. For a request within reach and the height limits, it then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
+
+So the next packet, from the same player or another, sees the new blocks in `WorldView` and the new count of the stack. A system that runs later in the tick reads `BlockPlaced`. Other players get the changed blocks in the one block broadcast of the tick. The block tick of the dimension also runs once per tick, after all player actions. The time of a turn follows from when it runs: a packet or a command counts from the previous game time, and a turn queued by a system of the tick counts from the current one. So a scheduled tick that a placement asks for with a delay of 1 runs in the same server tick.
+
+An accepted placement also emits `SwingPlayer`, using the held item's `InteractAnimation` or the default animation. Tracking observers receive the swing before the block update of the same tick. A replacement placement system can trigger the same public event.[^pr1064]
 
 The vanilla plugin only adds the placement plugin to every dimension world:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/gameplay_plugins.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
 
 To place by your own rules, leave it out of the group with `disable::<VanillaBlockPlacePlugin>()`, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows, and add your own observer with the parameter `On<UseItemOnRequest>`. The engine acknowledges the sequence of every request, placed or not, so your observer does not send the acknowledgement. A request with a negative sequence disconnects the player.
 
+To change blocks from your own observer, use the same commands. `BlockCommandsExt` of `mcrs_minecraft_engine_block` adds `apply_blocks` and `apply_blocks_then` to `Commands`. A `BlockTurn` is a break (`Break`), a placement (`Place`) or a list of writes (`Write`). The types `PlaceWrite` and `CellWrite` come from `mcrs_minecraft_simulation`. The turn completes with its drops and neighbour updates before the next packet. `apply_blocks_then` also runs your system with a `TurnResult`: a `TurnReport` or a `TurnError`. The blocks are already written at that point: if your system cannot run, for example because a resource is missing, the engine logs an error and the blocks stay.
+
+To set one block, use `commands.apply_blocks(BlockTurn::set(pos, state))`. It is the same command for a system, an observer and the vanilla falling blocks. A read after the command applies sees the new block.
+
 ### Reach follows the pose of the player
 
-The reach check is public, so your placement can use the same one as the vanilla placement and the break. `PlayerBody` comes from `mcrs_minecraft_engine_player`; the three functions below come from `mcrs_minecraft_engine_block`:
+The reach check is public, so your placement can use the same one as the vanilla placement and the break. `PlayerShape` comes from `mcrs_minecraft_engine_player_state`; the two functions below come from `mcrs_minecraft_engine_block`:
 
 | Item | What it gives |
 |---|---|
-| `PlayerBody` | A query part with the `Pose` and the attributes of a player. The `dimensions()` of its item give the box and the eye height of the pose, scaled by the attribute `minecraft:scale`. |
-| `eye_position` | The position of the player plus the eye height, so a crouching player has a lower eye. |
+| `PlayerShape` | A query part with the `Pose` and the attributes of a player. The `dimensions()` of its item give the box and the eye height of the pose, scaled by the attribute `minecraft:scale`. |
+| `Dimensions::eye` | The position of the player plus the eye height, so a crouching player has a lower eye. |
 | `reach` | The attribute `minecraft:block_interaction_range` plus 1. A player without attributes gets the base value of the player type. |
 | `in_reach` | Whether the distance from the eye to the nearest point of the block cube is below the limit. |
 
-The vanilla placement also uses the box of the pose. A block cannot be placed where it would overlap the placer, another player who is not a spectator, or a mob.[^pr970]
+The vanilla placement also uses the box of the pose. A block cannot be placed where it would overlap the placer, another player who is not a spectator, a mob, a falling block or primed TNT.[^pr970] What stops a placement is the component `BlocksPlacement` of `mcrs_minecraft_entity_kind`. Players, other living entities, falling blocks and primed TNT get it with their kind. A plugin can add it to its own entity, or remove it so that the entity no longer stops a block. A spectator and a marker armor stand never stop one.
 
 ## React to a broken block
 
-The engine handles a break request when its packet arrives. The request is internal, so a plugin cannot read or refuse it. A dig that lasts several ticks advances in the public system set `TickSet::ClientInput` of the `FixedUpdate` schedule:
+The engine handles a break request when its packet arrives, and the break completes with its drops and neighbour updates before the next packet. The request is internal, so a plugin cannot read or refuse it. A dig that lasts several ticks advances in the public system set `TickSet::ClientInput` of the `FixedUpdate` schedule, and each dig that finishes completes at its own turn:
 
 <Example file="crates/engine/world/mcrs_minecraft_engine_block/src/block_break_plugin.rs" from="impl Plugin for BlockBreakPlugin" title="Where the engine handles a break" />
 
-After this set, the breaks of the tick are decided, so order your own system with `.after(TickSet::ClientInput)`. For each block that a survival player breaks, the engine writes the public message `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the old and the new state and the player. A system after the set reads it in the same tick. A creative break writes no `BlockBroken`.[^pr770]
+After this set, the breaks of the tick are decided, so order your own system with `.after(TickSet::ClientInput)`. For each block that a break turn removes, the engine triggers the public event `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the state that broke and the breaker. The field `breaker` is an `Option<Entity>`: it is `None` when a plugin breaks the block with no player, for example for its own explosion, and every nearby player then gets the break effect. Add an observer with the parameter `On<BlockBroken>` to react to it. The event runs just after the write, so `WorldView` already holds the new block, and a break that changed nothing has no event. Your observer can queue its own block commands, for example to break the rest of a tree.[^pr770]
+
+For each block that can drop, the server triggers the public event `BlockDestroyDrops` from `mcrs_minecraft_vanilla_item_entity`, with the position, the state, the breaker and the stacks. A block that a break turn removes has it, and so does a block that the simulation destroys, such as a flower whose ground is removed. Each half of a door has its own event. The list of stacks can be empty, for example for glass, and an observer can still add a stack. A block that a player breaks in creative mode has no event, but a block that loses its support in that break still drops and has the event. There is also none with the game rule `minecraft:block_drops` off, and when a player breaks a block that needs the correct tool. The engine does not check the tool in the hand yet, so such a block has no event and drops nothing for a player with any tool. With no breaker, such a block does have the event and drops its items.
+
+The field `stacks` is a `DropStacks` of `mcrs_minecraft_vanilla_item_launch`. It holds the stacks as entities that are not in the world yet. An observer can iterate it, add a stack with `push`, or remove stacks by a condition with `retain`. An observer that wants no drops calls `retain(|_| false)`. An observer can also change a stack or take it. After all observers have run, the server launches the stacks in the list. It despawns a stack that was in the list and is not in it now, unless a slot took the stack or an observer placed it in the world. This observer adds a copy of each stack, so the block drops twice as much:
+
+```rust
+use bevy_ecs::observer::On;
+use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_item::{ItemCommandsExt, Stacks};
+use mcrs_minecraft_vanilla_item_entity::BlockDestroyDrops;
+
+fn double_drops(mut drops: On<BlockDestroyDrops>, mut stacks: Stacks, mut commands: Commands) {
+    let copies: Vec<_> = (&drops.stacks)
+        .into_iter()
+        .filter_map(|&stack| stacks.to_value(stack))
+        .collect();
+    for copy in copies {
+        drops.stacks.push(commands.spawn_stack(copy).id());
+    }
+}
+
+app.add_observer(double_drops);
+```
+
+To break a block yourself, queue `BlockTurn::Break` with a `BlockBreak`. Its field `breaker` takes the player, or `None`.
 
 ## Drops come from the loot tables of the data pack
 
-`VanillaBlocksPlugin` gives the block simulation of each dimension world its block rules. When a survival player breaks a block, the rules roll the loot table of that block, and the items appear as item entities.[^pr768] When a block loses its support, for example a flower whose ground is removed, the rules turn it into air and its items drop the same way.[^pr774] A creative break drops nothing, and the game rule `minecraft:block_drops` turned off stops all drops.
+`VanillaBlocksPlugin` gives the block simulation of each dimension world its block rules. When a survival player breaks a block, the rules roll the loot table of that block, and the items appear as item entities.[^pr768] When a block loses its support, for example a flower whose ground is removed, the rules turn it into air and its items drop the same way.[^pr774] In a creative break the broken block itself drops nothing, and the game rule `minecraft:block_drops` turned off stops all drops.
 
-The drops are data. A data pack that changes the loot table of a block changes what the block drops, without a code change. The tables are read when the dimension world is built, so a change to a data pack needs a restart of the server.[^316] The specifications of loot tables, conditions and functions are in the row "Loot and predicates" of the [Specification index](/docs/en/reference/specs/#files-by-domain).
+The drops are data. A data pack that changes the loot table of a block changes what the block drops, without a code change. The server bakes the tables once, at start, so a change to a data pack needs a restart of the server.[^316] The specifications of loot tables, conditions and functions are in the row "Loot and predicates" of the [Specification index](/docs/en/reference/specs/#files-by-domain).
 
-The rules reach the dimension worlds through the resource `DimensionBlockRules`, which holds one function:
+`VanillaBlocksPlugin` adds `BlockTablesPlugin` of `mcrs_minecraft_engine_block`. That plugin takes a `BlockBake` with two functions: `rules` makes the behaviour, and `drops` makes the drops. The value that `drops` returns holds the loot that your drops need. `drops` reads that loot from the world, or makes it. When the loot is not there, it returns `Err` with the name of the missing value, and the server logs an error and stops. Drops that read the baked loot tables need `LootBakePlugin` of `mcrs_minecraft_engine_loot` before `BlockTablesPlugin`:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
-That function adds `BlockSimulationPlugin` with two values: the behaviour, a type that implements `BlockBehaviour`, and the drops, a type that implements `BlockDrops`. The vanilla behaviour is `BlockSupport`, and the vanilla drops are `VanillaBlockDrops`. To drop something else, disable `VanillaBlocksPlugin` and insert your own `DimensionBlockRules`. Your function then chooses both values, and it can keep `BlockSupport` as the behaviour. Without any rules, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
+The server calls both functions once, when the app finishes its build, and all dimension worlds share the result. Add your `BlockTablesPlugin` after the plugin that loads the registries, for example after `MinecraftServerPlugins`. If a registry resource is missing, the server logs an error and stops.
+
+The behaviour implements `BlockBehaviour`, and the drops implement `BlockDrops`. The vanilla behaviour is `SupportAndConnections` of `mcrs_minecraft_block_support`, and the vanilla drops are `VanillaBlockDrops`. `SupportAndConnections` joins the support rules of `BlockSupport`, the placement rules and the connections of fences, glass panes, bars, walls and fence gates, which change their shape with their neighbours.[^pr1344] `BlockSupport` alone handles only the loss of support, so it refuses every placement and breaks only the hit half of a door. The method `other_part` of `BlockBehaviour` names the block that breaks together with the hit block. To replace the rules, disable `VanillaBlocksPlugin` and add your own `BlockTablesPlugin`. This example keeps the vanilla behaviour and drops nothing:
+
+```rust
+use bevy_app::PluginGroup;
+use bevy_ecs::world::World;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_support::{
+    BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
+};
+use mcrs_minecraft_engine_block::{BlockBake, BlockTablesPlugin};
+use mcrs_minecraft_engine_block_update::BlockDrops;
+use mcrs_minecraft_falling_block::GravityStates;
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
+
+struct NoDrops;
+
+impl BlockDrops for NoDrops {}
+
+fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections {
+    let (support, _issues) = BlockSupport::bake(blocks, registries);
+    SupportAndConnections {
+        support,
+        connections: BlockConnections::bake(blocks, registries),
+        placing: BlockPlacing::bake(blocks),
+        parts: BlockParts::bake(blocks),
+        gravity: registries
+            .tags::<Block>()
+            .map(|tags| GravityStates::new(blocks, &tags))
+            .unwrap_or_default(),
+    }
+}
+
+fn bake_drops(_: &World) -> Result<NoDrops, &'static str> {
+    Ok(NoDrops)
+}
+
+app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaBlocksPlugin>())
+    .add_plugins(BlockTablesPlugin {
+        bake: BlockBake {
+            rules: bake_rules,
+            drops: bake_drops,
+        },
+    });
+```
+
+To drop items, write the method `drops` of `BlockDrops`. `BlockTablesPlugin` is the only way to select the block rules. If no plugin selects them, a dimension world has no block simulation: no block changes, and the plugins that break, place or drop blocks refuse to start. The default methods of `BlockBehaviour` and `BlockDrops` do nothing, so two empty implementations give inert blocks: they drop nothing, and a block that loses its support stays. If you add more than one `BlockTablesPlugin`, the last one selects the rules. The engine writes the public message `BlockDropsRolled` for each block that can drop, and the item entity plugin turns it into the event `BlockDestroyDrops`. That plugin takes the stacks out of the message, so change the drops in an observer of the event.
 
 ## Bound the neighbour-update chain
 
-`VanillaBlocksPlugin.chain_limit` sets the maximum number of requests in one neighbour-update chain. Its type is `mcrs_minecraft_simulation::ChainLimit`: `Limited(n)` sets a bound, and `Unlimited` removes it. The default is 1 000 000. Set the member through the plugin group builder with `.set(VanillaBlocksPlugin { chain_limit })`. A server regression checks a support cascade with a small bound and with no bound.[^pr1080]
+`BlockSimulationConfig` of `mcrs_minecraft_engine_block` is the resource with the settings of the block simulation. Its field `kernel.chain_limit` sets the maximum number of requests in one neighbour-update chain. Its type is `mcrs_minecraft_simulation::ChainLimit`: `Limited(n)` sets a bound, and `Unlimited` removes it. The default is 1 000 000. Insert the resource on the server app, before or after the plugins. The field `random_tick_speed` of the same resource sets the number of random ticks. A dimension world copies the resource when it opens. A server regression checks a support cascade with a small bound and with no bound.[^pr1080]
 
 ## Falling blocks: a request and two review sets
 
-`VanillaFallingBlockPlugin` adds `FallingBlockPlugin` from `mcrs_minecraft_vanilla_falling_block` to every dimension world. A fall starts with the public message `FallRequest`, which names a block position and its state. The plugin turns each request into an entity with `PendingFall`, and a block that several requests name gives one falling block. Next it takes the block out of the world and makes the entity a falling block. When the falling block lands, it gets `Landed` before the plugin places the block.[^pr798]
+`VanillaFallingBlockPlugin` adds `FallingBlockPlugin` from `mcrs_minecraft_vanilla_falling_block` to the app. That plugin bakes the falling block rules once and adds the falling block systems to every dimension world. If the rules cannot be baked, for example because a concrete pair names an unknown block, the server logs an error and stops. A gravity block, such as sand, gravel or concrete powder, gets a block tick 2 ticks after it is placed and after each shape update. When the tick finds that the block below is free, the engine writes the public message `FallRequest` of `mcrs_minecraft_engine_block_update`. A plugin can also write `FallRequest`, which names a block position and its state. The block tag `mcrs:gravity_blocks` names the gravity blocks, so a data pack can add one. Generated terrain gets no tick and stays in place until one of these events occurs. Because a fall starts after the block ticks, a column that is placed over air in one command falls 2 ticks apart. The plugin turns each request into an entity with `PendingFall`, and a block that several requests name gives one falling block. In the same tick, just after the block tick, it takes the block out of the world and turns that same entity into the falling block, so the entity keeps its id and the components that your plugin gave it. If the cell no longer holds the state of the request, or the start position is not finite, no fall starts and the block stays. When the falling block lands, it gets `Landed` before the plugin places the block. If the world refuses the block, for example above the build height, the falling block drops its item instead.[^pr798]
+
+To make a falling block without a block in the world, spawn `Falling` of `mcrs_minecraft_vanilla_falling_block` with an `EntityUuid` and a `Transform` in the dimension world. `Falling` holds the carried state, the drop flags and the start age. The age can be negative. `/summon falling_block` and the fall of a block spawn the same components. You get the `Entity` at once and can add your own components to it. Add a `Velocity` to throw the block. Check that the position is finite and that no entity in `EntityIndex` has the UUID, because the spawn does not check them.
+
+Before that item reaches the world, the server triggers the event `FallingBlockDrops` of `mcrs_minecraft_vanilla_falling_block` on the falling block entity. It names the entity, the carried state, the position and the stacks. The field `stacks` is the same list as in the [drops event of a block](#react-to-a-broken-block), with the same rules. A falling block that is too old and drops its item has the same event. There is no event with the game rule `minecraft:entity_drops` off.
 
 Two public sets of the `FixedUpdate` schedule sit between these steps. A system in a set changes or cancels a start or a landing:
 
 | Set | When it runs | How to cancel |
 |---|---|---|
-| `FallingBlockSet::StartReview` | after the requests become `PendingFall`, before the block leaves the world | despawn the entity with `PendingFall`, and the block stays |
-| `FallingBlockSet::LandingReview` | after the falling blocks move, before the landings apply | remove `Landed`, and no block is placed and no item drops |
+| `FallingBlockSet::StartReview` | in `TickSet::WorldWrite`, just after the block tick: after the requests become `PendingFall`, before the block leaves the world | despawn the entity with `PendingFall`, and the block stays |
+| `FallingBlockSet::LandingReview` | in `TickSet::Simulate`, after the falling blocks move and before the landings apply | remove `Landed`, and no block is placed and no item drops |
 
 A test of the plugin cancels both:
 
 <Example file="crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Cancel a start and a landing" />
 
-The maximum age is a field of the plugin. `FallingBlockPlugin` takes `Settings` from `mcrs_minecraft_falling_block` in its field `settings`, and `Settings::new(max_age)` takes the age in ticks. A falling block older than that stops and can drop its block as an item. The default is 600 ticks, and `None` turns the limit off. The server's `VanillaFallingBlockPlugin` has no field and uses the default, so a host that needs another age adds `FallingBlockPlugin` itself in place of it and fills its field `concrete_pairs` as well.
+The maximum age is a setting of `FallingBlockPlugin`. Its field `settings` takes `Settings` from `mcrs_minecraft_falling_block`, and `Settings::new(max_age)` takes the age in ticks. A falling block older than that stops and can drop its block as an item. The default is 600 ticks, and `None` turns the limit off.
 
-A falling block is a moving entity. It has the owned components of the motion plugin, such as `Body`, and the `EntityType` that gives its motion row, and one motion pass moves it together with the other entities that are not living, such as items.[^pr797] The falling block plugin adds this kind with the steps that any plugin follows for its own kind of moving entity, and section 6.9 of [docs/physics-architecture.md](https://github.com/PfauLabs/mcrs/blob/main/docs/physics-architecture.md) lists those steps.
+The server's `VanillaFallingBlockPlugin` has no field and uses the default. For another age, disable it and add `FallingBlockPlugin` yourself:
+
+```rust
+use std::num::NonZeroU32;
+
+use bevy_app::PluginGroup;
+use mcrs_minecraft_falling_block::Settings;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaFallingBlockPlugin};
+use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
+
+app.add_plugins(MinecraftServerPlugins::default().build().disable::<VanillaFallingBlockPlugin>())
+    .add_plugins(FallingBlockPlugin {
+        settings: Settings::new(NonZeroU32::new(1200)),
+        concrete_pairs,
+    });
+```
+
+`concrete_pairs` is a `Vec<PackConcretePairs>`, which names the concrete that each concrete powder turns into. The list of the server is private, so you pass your own. The entity motion comes from `VanillaEntityPhysicsPlugin`, which stays in the group.
+
+A falling block is a moving entity. It has the motion components, such as `Transform` and `Contacts`, and the `EntityType` that gives its motion row, and one motion pass moves it together with the other entities that are not living, such as items.[^pr797] The falling block plugin adds this kind with the steps that any plugin follows for its own kind of moving entity, and section 6.9 of [docs/physics-architecture.md](https://github.com/PfauLabs/mcrs/blob/main/docs/physics-architecture.md) lists those steps.
 
 ## Not there yet
 
-The connections of fences, panes, bars, walls and gates have a [specification](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/block-connections.md), but the vanilla connection rules are not implemented yet. Configuring the neighbour-update chain limit does not add those rules.[^pr1081]
-
 A plugin cannot refuse a break, and it can refuse a placement only by replacing the whole vanilla placement plugin. Public block break and block place events that a plugin can cancel are planned. After a cancel, the engine would send the client what it needs to undo its prediction, for example the block back. The plan sets a direction without a promise.[^283]
 
-A plugin cannot give one kind of block its own behaviour either. A dimension world runs one set of block rules, the one that `DimensionBlockRules` installs, so a second set replaces the vanilla rules instead of joining them. A rule can set blocks and schedule ticks, but it cannot start anything outside the blocks, such as a new entity. For that reason no code in the server sends `FallRequest`, and sand that a player places over air does not fall by itself. The plan is a way to combine the rules of several plugins and an effect that a rule can emit, which the falling block plugin would turn into its request.[^785]
+A plugin cannot give one kind of block its own behaviour either. A dimension world runs one set of block rules, the one that `BlockTablesPlugin` selects, so a second set replaces the vanilla rules instead of joining them. A rule can set blocks, schedule ticks and start a fall, but it cannot start anything else outside the blocks, such as an entity of its own. The plan is a way to combine the rules of several plugins and a general effect that a rule can emit.[^785]
 
 Next: [Add a command](/docs/en/plugins/commands/).
 
@@ -158,4 +271,5 @@ Next: [Add a command](/docs/en/plugins/commands/).
 [^785]: <Status issue={785} /> Block behaviours from plugins: compose them and let a rule emit an effect.
 [^pr1064]: <Status pr={1064} state="works" /> Sends placement swings to current observers before the block update.
 [^pr1080]: <Status pr={1080} state="works" /> Makes the neighbour-update chain limit a field of the vanilla blocks plugin.
-[^pr1081]: <Status pr={1081} state="works" /> Adds the block-connection specification and captured experiments; implementation remains separate.
+[^pr1081]: <Status pr={1081} state="works" /> Adds the block-connection specification and captured experiments.
+[^pr1344]: <Status pr={1344} state="works" /> Implements the connections of fences, panes, bars, walls and gates from the [specification](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/block-connections.md).

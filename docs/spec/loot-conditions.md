@@ -873,4 +873,6 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   overflow. A parameter that the provider reads gives no warning, also when the type of the table
   does not allow it.
 - **Visible to the client**: no. A data pack author sees a load fault in place of a failed
-  evaluation. No vanilla `random_chance` has a `chance` that is not a bare number.
+  evaluation. In the vanilla loot tables, each `chance` of `random_chance` is a
+  bare number. The enchantments `thorns` and `soul_speed` use the provider `enchantment_level`
+  there. Their key sets allow the parameter `enchantment_level`.

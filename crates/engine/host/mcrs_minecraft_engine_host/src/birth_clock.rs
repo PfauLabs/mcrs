@@ -11,20 +11,6 @@ impl Plugin for BirthClockPlugin {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        reason = "advances the birth clock by one on every fixed tick"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the counter changes on every write, so a comparison never skips one"
-    )
-)]
 pub(crate) fn advance_birth_clock(mut clock: ResMut<BirthClock>) {
     clock.0 = clock.0.saturating_add(1);
 }
@@ -39,7 +25,7 @@ mod tests {
     use bevy_app::Startup;
     use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
     use mcrs_minecraft_engine_cells::AUTOSAVE_INTERVAL;
-    use mcrs_minecraft_engine_dimension::WorldSave;
+    use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
     use mcrs_minecraft_environment::WorldClocks;
     use mcrs_minecraft_save::LevelDat;
 
@@ -53,6 +39,7 @@ mod tests {
         app.init_resource::<GameTime>();
         app.init_resource::<WorldClocks>();
         app.add_plugins((ServerStateHostPlugin, WorldStatePlugin, BirthClockPlugin));
+        app.insert_resource(WorldSource(save.to_path_buf()));
         app.insert_resource(WorldSave(save.to_path_buf()));
         app.insert_resource(OpenedLevel(LevelDat {
             time,

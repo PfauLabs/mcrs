@@ -7,6 +7,8 @@ use core::mem;
 use core::ops::Deref;
 use core::slice;
 
+use crate::capacity::kept_capacity;
+
 pub trait SortKey<'a, T> {
     type Key: Ord;
 
@@ -26,6 +28,16 @@ impl<T: Ord + Copy> SortKey<'_, T> for Itself {
 
     fn key(item: &T) -> T {
         *item
+    }
+}
+
+pub struct ByFirst;
+
+impl<A: Ord + Copy, B> SortKey<'_, (A, B)> for ByFirst {
+    type Key = A;
+
+    fn key(item: &(A, B)) -> A {
+        item.0
     }
 }
 
@@ -60,6 +72,14 @@ pub enum Inserted<T> {
 
 impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
     pub fn insert(&mut self, item: T, on_equal: OnEqual) -> Inserted<T> {
+        self.place(item, on_equal, |_| {})
+    }
+
+    pub fn insert_exact(&mut self, item: T, on_equal: OnEqual) -> Inserted<T> {
+        self.place(item, on_equal, |items| items.reserve_exact(1))
+    }
+
+    fn place(&mut self, item: T, on_equal: OnEqual, grow: fn(&mut Vec<T>)) -> Inserted<T> {
         let at = match on_equal {
             OnEqual::After => self
                 .items
@@ -79,8 +99,19 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
             }
             _ => {}
         }
+        grow(&mut self.items);
         carry_in(&mut self.items, at, item);
         Inserted::Added
+    }
+
+    pub fn find<Q: Ord>(&self, wanted: &Q) -> Option<&T>
+    where
+        K: for<'a> SortKey<'a, T, Key = Q>,
+    {
+        let at = self
+            .items
+            .partition_point(|present| K::key(present) < *wanted);
+        (self.items.get(at)).filter(|present| K::key(present) == *wanted)
     }
 
     pub fn remove<Q: Ord>(&mut self, wanted: &Q) -> Option<T>
@@ -106,6 +137,11 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
 
     pub fn clear(&mut self) {
         self.items.clear();
+    }
+
+    pub fn release_spare(&mut self) {
+        let kept = kept_capacity(self.items.len(), self.items.capacity());
+        self.items.shrink_to(kept);
     }
 
     pub fn value_mut(&mut self, at: usize) -> Option<&mut K::Value>

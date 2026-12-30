@@ -1,28 +1,35 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::{Message, Messages};
-use bevy_ecs::prelude::With;
-use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
-use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dimension_change::DimensionChangeError;
-use mcrs_minecraft_engine_player_state::{Arrival, ChangeGameMode, PlayerRequest, TeleportSync};
+use mcrs_minecraft_engine_player_state::{
+    Arrival, ChangeGameMode, EntityTeleportRequest, TeleportRefusal,
+};
 use mcrs_minecraft_engine_player_swing::{PlayerSwing, SwingPlayer, SwingSource};
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PlayerOrderSet;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerOrder {
-    Teleport(TeleportOrder),
+    Teleport {
+        dimension: ResourceKeyBuf<DimensionKey>,
+        arrival: Arrival,
+    },
     SetGameMode(GameMode),
     Swing(SwingOrder),
     Hit(Hit),
@@ -47,57 +54,10 @@ impl SwingOrder {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct TeleportOrder {
-    pub to: ResourceKeyBuf<DimensionKey>,
-    pub arrival: Arrival,
-}
-
-#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TeleportOrdered {
-    #[event_target]
-    pub player: Entity,
-}
-
 #[derive(Message, Clone, Debug)]
 pub struct OrderedPlayer {
     pub session: PlayerSession,
     pub order: PlayerOrder,
-}
-
-#[derive(Resource, Default)]
-pub struct DepartureRequests(Vec<DepartureRequest>);
-
-pub(crate) struct DepartureRequest {
-    pub(crate) player: Entity,
-    pub(crate) to: ResourceKeyBuf<DimensionKey>,
-    pub(crate) arrival: Arrival,
-}
-
-impl DepartureRequests {
-    pub fn destination(&self, player: Entity) -> Option<&ResourceKeyBuf<DimensionKey>> {
-        self.0
-            .iter()
-            .find(|request| request.player == player)
-            .map(|request| &request.to)
-    }
-
-    pub fn players(&self) -> impl Iterator<Item = Entity> + '_ {
-        self.0.iter().map(|request| request.player)
-    }
-
-    fn set(&mut self, request: DepartureRequest) {
-        self.cancel(request.player);
-        self.0.push(request);
-    }
-
-    fn cancel(&mut self, player: Entity) {
-        self.0.retain(|request| request.player != player);
-    }
-
-    pub(crate) fn take(&mut self) -> Vec<DepartureRequest> {
-        std::mem::take(&mut self.0)
-    }
 }
 
 pub fn obey(
@@ -106,49 +66,18 @@ pub fn obey(
     order: PlayerOrder,
 ) -> Result<(), DimensionChangeError> {
     match order {
-        PlayerOrder::Teleport(order) => teleport(world, player, order),
+        PlayerOrder::Teleport { dimension, arrival } => EntityTeleportRequest {
+            dimension: Some(dimension),
+            arrival,
+            ..EntityTeleportRequest::to(player, Transform::default())
+        }
+        .apply(world)
+        .map(drop)
+        .map_err(DimensionChangeError::Teleport),
         PlayerOrder::SetGameMode(mode) => set_game_mode(world, player, mode),
         PlayerOrder::Swing(order) => swing(world, player, order),
         PlayerOrder::Hit(order) => hit(world, player, order),
     }
-}
-
-pub fn teleport(
-    world: &mut World,
-    player: Entity,
-    TeleportOrder { to, arrival }: TeleportOrder,
-) -> Result<(), DimensionChangeError> {
-    let here = world
-        .query_filtered::<&ResourceKeyBuf<DimensionKey>, With<Dimension>>()
-        .single(world)
-        .map_err(|_| DimensionChangeError::NoDimension)?
-        == &to;
-    if !here {
-        world
-            .get_resource_or_init::<DepartureRequests>()
-            .set(DepartureRequest {
-                player,
-                to,
-                arrival,
-            });
-        world.trigger(TeleportOrdered { player });
-        return Ok(());
-    }
-    if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
-        requests.cancel(player);
-    }
-    let entity = world
-        .get_entity(player)
-        .map_err(|_| DimensionChangeError::NoPlayer)?;
-    if !(entity.contains::<Owner>() && entity.contains::<Transform>()) {
-        return Err(DimensionChangeError::NoPlayer);
-    }
-    if !entity.contains::<TeleportSync>() {
-        return Err(DimensionChangeError::NoArrivalState);
-    }
-    world.write_message(PlayerRequest::place(player, arrival));
-    world.trigger(TeleportOrdered { player });
-    Ok(())
 }
 
 pub fn set_game_mode(
@@ -168,13 +97,16 @@ pub fn swing(
     player: Entity,
     order: SwingOrder,
 ) -> Result<(), DimensionChangeError> {
-    if world.get::<PlayerSwing>(player).is_none() {
+    let entity = world
+        .get_entity(player)
+        .map_err(|_| DimensionChangeError::NoPlayer)?;
+    if !entity.contains::<Player>() {
         return Err(DimensionChangeError::NoPlayer);
     }
-    let mut messages = world
-        .get_resource_mut::<Messages<SwingPlayer>>()
-        .ok_or(DimensionChangeError::NoSwingMessages)?;
-    messages.write(SwingPlayer::new(
+    if !entity.contains::<PlayerSwing>() {
+        return Err(DimensionChangeError::NoSwings);
+    }
+    world.trigger(SwingPlayer::new(
         player,
         SwingSource::Command,
         order.hand,
@@ -204,13 +136,6 @@ fn hit(world: &mut World, player: Entity, hit: Hit) -> Result<(), DimensionChang
     Ok(())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "an order goes through the world-level player API, which a command and a plugin also call"
-    )
-)]
 pub(crate) fn obey_orders(world: &mut World) {
     let Some(mut written) = world.get_resource_mut::<Messages<OrderedPlayer>>() else {
         return;
@@ -224,8 +149,12 @@ pub(crate) fn obey_orders(world: &mut World) {
             tracing::error!(?session, "an order names a player this world does not hold");
             continue;
         };
-        if let Err(error) = obey(world, player, order) {
-            tracing::error!(?session, "an order did not apply: {error}");
+        match obey(world, player, order) {
+            Ok(()) => {}
+            Err(error @ DimensionChangeError::Teleport(TeleportRefusal::Cancelled)) => {
+                tracing::debug!(?session, "an order did not apply: {error}");
+            }
+            Err(error) => tracing::error!(?session, "an order did not apply: {error}"),
         }
     }
 }
@@ -234,11 +163,18 @@ pub(crate) fn obey_orders(world: &mut World) {
 mod tests {
     use super::*;
     use bevy_app::App;
+    use bevy_ecs::observer::On;
+    use bevy_ecs::resource::Resource;
+    use bevy_ecs::system::ResMut;
+
+    #[derive(Resource, Default)]
+    struct Swings(u32);
 
     #[test]
     fn a_swing_order_for_a_non_player_is_rejected() {
         let mut app = App::new();
-        app.add_message::<SwingPlayer>();
+        app.init_resource::<Swings>();
+        app.add_observer(|_: On<SwingPlayer>, mut swings: ResMut<Swings>| swings.0 += 1);
         let world = app.world_mut();
         let non_player = world.spawn_empty().id();
         let order = PlayerOrder::Swing(SwingOrder::new(Hand::Main, SwingAnimationKind::Whack, 6));
@@ -246,8 +182,9 @@ mod tests {
             obey(world, non_player, order),
             Err(DimensionChangeError::NoPlayer)
         );
-        assert!(
-            world.resource::<Messages<SwingPlayer>>().is_empty(),
+        assert_eq!(
+            world.resource::<Swings>().0,
+            0,
             "a rejected order publishes no swing"
         );
     }

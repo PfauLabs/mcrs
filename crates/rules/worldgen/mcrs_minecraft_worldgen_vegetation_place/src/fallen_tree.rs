@@ -149,6 +149,7 @@ fn decorate<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_block::StateMask;
     use mcrs_minecraft_worldgen_feature::placer::mask_of;
     use mcrs_minecraft_worldgen_tree_place::decorator::NoMoss;
     use mcrs_minecraft_worldgen_tree_place::tree_tables::LeafDistances;
@@ -160,7 +161,7 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, StateMask, WorldStates};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, WorldStates};
     use mcrs_minecraft_worldgen_fixtures::AIR;
     use mcrs_minecraft_worldgen_tree_place::tree_tables::TreePalette;
     use mcrs_minecraft_worldgen_tree_place::trunk::TreeStates;

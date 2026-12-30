@@ -11,10 +11,11 @@ use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqA
 use crate::constant_name;
 use crate::error::KeysError;
 use crate::shape_file::{
-    self, ArrayForm, COMPONENT_TYPE, ChoiceShape, EmptyStack, EntryOrInlineShape, Field,
-    FieldDefault, FloatRange, Held, InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape,
-    MultimapShape, NbtForm, Node, NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed,
-    ReadConstant, Scalar, ShapeFile, Single, SkipConstants, StringShape, Tag, Write, mismatch,
+    self, ArrayForm, BareForm, BareHolds, COMPONENT_TYPE, ChoiceShape, EmptyStack,
+    EntryOrInlineShape, Field, FieldDefault, FloatRange, Held, InlineForm, IntForm, KeyedMapShape,
+    KeyedValue, ListShape, MultimapShape, NbtForm, Node, NodeId, Number, OutOfRange,
+    PREDICATE_TYPE, Prefixed, ReadConstant, Scalar, ShapeFile, Single, SkipConstants, StringShape,
+    Tag, Write, mismatch, table_key,
 };
 
 const COMPONENT_KEY: &str = "data_component_type";
@@ -22,7 +23,7 @@ const PREDICATE_KEY: &str = "data_component_predicate_type";
 const NAME_MAX: u32 = 32767;
 const WALK: &str = "const fn walk(node: u16) -> Root {\n    \
      Root { node: NodeId(node), wire: WireRead::Walk, equality: Equality::Walk }\n}\n\n";
-const HISTORICAL_IMPORTS: &str = "use crate::{ArrayForm, CharRange, Equality, Field, FieldDefault, \
+const HISTORICAL_IMPORTS: &str = "use crate::{ArrayForm, Bare, CharRange, Equality, Field, FieldDefault, \
      FloatRange, InlineForm, IntForm, NameTable, NbtForm, NodeId, Number, OutOfRange, Root, \
      Roots, Shape, ShapeTable, Single, Tag, Wire, WireRead, Word};\n\n";
 
@@ -151,7 +152,7 @@ fn render(
             "use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;\n\
              use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;\n\n\
              use crate::name_table::NameTable;\n\
-             use crate::shape::{ArrayForm, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, \
+             use crate::shape::{ArrayForm, Bare, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, \
              IntForm, NbtForm, NodeId, Number, OutOfRange, Root, RootId, Roots, Shape, Single, Tag, Wire, WireRead, Word};\n\
              use crate::shape_table::ShapeTable;\n\n",
         ),
@@ -305,6 +306,7 @@ impl<'f> Lowering<'f> {
                 }
             ),
             Node::Name => "Shape::Name".to_owned(),
+            Node::TagName => "Shape::TagName".to_owned(),
             Node::Entry(registry) => format!("Shape::Entry({})", name_table(registry)?),
             Node::Word(words) => {
                 let words: Vec<String> = words
@@ -337,7 +339,7 @@ impl<'f> Lowering<'f> {
                     ArrayForm::IntArray => "IntArray",
                 }
             ),
-            Node::Record { fields, bare } => self.record(fields, bare.as_deref())?,
+            Node::Record { fields, bare } => self.record(fields, bare.as_ref())?,
             Node::Set(item) => format!("Shape::Set {{ item: {} }}", self.id(*item)?),
             Node::Map { key, value } => format!(
                 "Shape::Map {{ key: {}, value: {} }}",
@@ -391,7 +393,11 @@ impl<'f> Lowering<'f> {
         ))
     }
 
-    fn record(&mut self, record: &'f [Field], bare: Option<&str>) -> Result<String, KeysError> {
+    fn record(
+        &mut self,
+        record: &'f [Field],
+        bare: Option<&'f BareForm>,
+    ) -> Result<String, KeysError> {
         let mut fields = String::new();
         for field in record {
             let default = match &field.default {
@@ -399,6 +405,7 @@ impl<'f> Lowering<'f> {
                 Some(FieldDefault::Constant(bytes)) => {
                     format!("FieldDefault::Constant(&{bytes:?})")
                 }
+                Some(FieldDefault::Unstated) => "FieldDefault::Unstated".to_owned(),
                 Some(FieldDefault::Unread) => {
                     return Err(KeysError::DefaultNotRead {
                         field: field.name.clone(),
@@ -428,7 +435,13 @@ impl<'f> Lowering<'f> {
             );
         }
         let bare = match bare {
-            Some(name) => format!("Some({})", field_index(record, name)?),
+            Some(BareForm { field, holds }) => {
+                let holds = match holds {
+                    BareHolds::Value => "Value",
+                    BareHolds::Element => "Element",
+                };
+                format!("Some(Bare::{holds}({}))", field_index(record, field)?)
+            }
             None => "None".to_owned(),
         };
         Ok(format!(
@@ -486,15 +499,6 @@ impl<'f> Lowering<'f> {
     }
 }
 
-pub(crate) fn table_key(registry: &str) -> Result<String, KeysError> {
-    ResourceLocation::read(registry)
-        .map(|location| location.to_string())
-        .map_err(|source| KeysError::BadRegistryName {
-            registry: registry.to_owned(),
-            source,
-        })
-}
-
 pub(crate) fn name_table(registry: &str) -> Result<String, KeysError> {
     let key = table_key(registry)?;
     let constant = constant_name::constant(&key, &key)?;
@@ -539,6 +543,7 @@ fn int_form(form: IntForm) -> &'static str {
     match form {
         IntForm::Plain => "Plain",
         IntForm::Colour => "Colour",
+        IntForm::IntColour => "IntColour",
     }
 }
 
@@ -622,7 +627,7 @@ impl ReadConstant for ValueWriter<'_> {
     }
 }
 
-pub fn parse(text: &str) -> Result<ShapeFile, KeysError> {
+pub(crate) fn parse(text: &str) -> Result<ShapeFile, KeysError> {
     let first = shape_file::read(text, SkipConstants)?;
     shape_file::read(text, ValueWriter { table: &first })
 }
@@ -713,7 +718,7 @@ impl ValueWriter<'_> {
             Node::Record {
                 fields,
                 bare: Some(bare),
-            } => bare_record(table, fields, bare, out, |node, bytes| {
+            } => bare_record(table, fields, &bare.field, out, |node, bytes| {
                 self.write_scalar(node, scalar, bytes)
             })?,
             Node::Choice(choice) => self.scalar_choice(choice, scalar, out)?,
@@ -781,7 +786,7 @@ impl ValueWriter<'_> {
             Node::Record {
                 fields,
                 bare: Some(bare),
-            } => bare_record(table, fields, bare, out, |node, bytes| {
+            } => bare_record(table, fields, &bare.field, out, |node, bytes| {
                 self.write_seq(node, seq, bytes)
             }),
             Node::Choice(choice) => self.seq_choice(choice, seq, out),
@@ -1355,6 +1360,7 @@ fn same_shape(table: &ShapeFile, left: NodeId, right: NodeId) -> Result<bool, Ke
         | (Node::Long, Node::Long)
         | (Node::Double, Node::Double)
         | (Node::Name, Node::Name)
+        | (Node::TagName, Node::TagName)
         | (Node::Text, Node::Text)
         | (Node::Position, Node::Position)
         | (Node::Stack, Node::Stack) => true,
@@ -1429,6 +1435,12 @@ fn assemble<E: de::Error>(
             (None, Some(FieldDefault::Field(name))) => {
                 let bytes = referred(table, fields, entries, field, name).map_err(E::custom)?;
                 out.extend(bytes);
+            }
+            (None, Some(FieldDefault::Unstated)) => {
+                return Err(E::custom(format!(
+                    "{}: a default leaves out a field whose default the table does not state",
+                    field.name
+                )));
             }
             (None, Some(FieldDefault::Unread)) => {
                 return Err(E::custom(format!(

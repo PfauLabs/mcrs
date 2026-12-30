@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob_effect"
-description = "The status effects of the living entities of a dimension world: the edit messages, the effect tick, the effect packets to the owner and the clear of a removed player"
+description = "The status effects of the living entities of a dimension world: the edit command and its review, the effect tick, the effect packets to the owner and the clear of a removed player"
 version.workspace = true
 edition.workspace = true
 
@@ -15,7 +15,7 @@ workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_mob.workspace = true

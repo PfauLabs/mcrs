@@ -7,7 +7,8 @@ paths:
   - "crates/rules/world/mcrs_minecraft_simulation_queue/**"
   - "crates/rules/physics/**"
   - "crates/rules/mob/mcrs_minecraft_mob_ai/**"
-  - "crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/**"
+  - "crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/**"
+  - "crates/vanilla/world/mcrs_minecraft_vanilla_mobs/**"
   - "crates/vanilla/player/**"
   - "crates/rules/mob/mcrs_minecraft_goals/**"
   - "crates/rules/mob/mcrs_minecraft_mob_control/**"
@@ -33,6 +34,32 @@ paths:
 (section 2) and of determinism (section 18). Simulation schedules are tested with ambiguity
 detection set to error.
 
+## Order of the systems
+
+These rules apply to the engine and to each plugin. RFD 58, "What a phase queues", lists the sync
+points and their readers.
+
+- **Put each simulation system into a phase set of `TickSet`.** Do not order it only against single
+  systems of other crates.
+- **What a system queues is visible in the next phase.** Commands, spawns and inserts follow this
+  rule. A value that a system writes in place is visible at once to a later system.
+- **Order systems inside a phase with `after_ignore_deferred`, `before_ignore_deferred` and
+  `chain_ignore_deferred`.** They give the order and add no sync point.
+- **Order a system of `TickSet::ClientInput` against the sets that apply the requests of the
+  packets.** These sets run inside that phase, in this order: `HealthSet::PacketRequests`, the packet
+  sets of `DamageSet` from `PacketCollect` to `PacketReport`, `PlayerMotionSet::PacketRequests` and
+  `SectionMembershipSet::AfterPlayerMoves`. A system that writes a `HealthRequest`, a hit, a
+  `PlayerRequest` or a `Transform` runs `before_ignore_deferred` the set that applies or reads it. The
+  hits have `DamageSet::PacketCollect` for that: put the system in it. A system that reads the results
+  of all four sets belongs in `TickSet::Decide`.
+- **Use a plain `.after`, `.before` or `.chain` only when the body of the later system reads what the
+  earlier one queued.** Such an edge adds a sync point, and all systems of the world stop there.
+- **Order a set only at its first system when the set has an inner order.** An ignore edge on a set
+  makes each member apply the pending commands at its next plain edge.
+
+Check a new order with [`tools/schedule-graph`](../../tools/schedule-graph/README.md). It shows each
+sync point and the pairs of systems that have no order.
+
 ## Mirrored state
 
 - **A server state that a client mirrors has one projection into packets.** The join, the
@@ -45,9 +72,10 @@ detection set to error.
 - **`ChangeGameMode` changes the game mode of a player.** A direct write of `PlayerGameMode` sets a
   state, as a load does: the client gets the packets, but no observer of
   `GameModeChanged` runs.
-- **A marker that a plugin writes has no engine writer.** The engine derives its own reason from its
-  own state, and the publisher joins the two. `publish_player_tiles` hides a player for
-  `HiddenPlayer` or for a removed corpse of `Dying`.
+- **A reason that a plugin writes has no engine writer.** The hooks of `Hidden<R>`, `Unlisted<R>`,
+  `HiddenEntity<R>` and `Sees<R>` keep the set `HiddenBy`, and no other code writes it. The engine derives its own
+  reason from its own state, and the publisher joins the two. `publish_player_tiles` hides a player
+  for `HiddenBy` or for a removed corpse of `Dying`.
 - **A fact that a packet states has no second message.** The code that routes the packet updates
   the state, so the order of the queue is the order of the facts.
 - **Only the Muxer ends the hold of a viewer that stays.** The codec changes its holders on `Hold`,
@@ -77,10 +105,11 @@ detection set to error.
   `PendingHits` (`docs/damage.md`). When you move one packet to its observer, move every packet
   that reads or writes the same state of the player: the order holds only when all of them apply
   at their arrival.
-- **The plugin that owns an entity fills the index of that entity.** `DimPlayerPlugin` adds the
-  rebuild of `BodyGrid`. A consumer of an index does not decide whether the index is filled.
-- **`PlayerFileState` is the save.** Before you read a field as live state, find the system that
-  updates it each tick.
+- **The plugin that owns an index fills it.** `DimensionPlugin` links each entity with a
+  `Transform` to its section and owns `LargestEntity`. A consumer of an index does not add or
+  initialize it.
+- **`PlayerFood`, `FireTicks`, `FrozenTicks`, `PortalCooldown` and `CarriedFileState` are the
+  save.** Before you read one of them as live state, find the system that updates it each tick.
 - **A hit that depends on another hit uses `PendingHits::push_follow_up`.** Do not add an apply
   point.
 
@@ -91,7 +120,8 @@ detection set to error.
 - **Syncing an unchanged inventory costs at most 3 us per player.** The sync compares slots in
   place and builds a stack value only to send it.
 - **A period of real time uses `Instant`, not a count of ticks.** `/tick rate` and `/tick sprint`
-  change the length of a tick. A duration of the game, such as the duration of an effect, stays a
+  change the length of a tick. A host system reads the time from `WallClockStart`: `Time<Real>` of
+  the server advances by one tick for each update. A duration of the game, such as the duration of an effect, stays a
   count of ticks, also when a command takes it in seconds.
 - **Do not call `Entities::count_spawned` in each tick.** It reads every entity slot. Count when a
   reader asks for the number.

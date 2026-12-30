@@ -449,7 +449,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
   4. The reader ignores an unknown field of an object, as REG-ENTRY-003 states. This applies
      to each object of a value, of an argument and of a time marker.
   5. A `boolean` is a JSON `true` or `false`. A JSON number for a `boolean` fails the load, also
-     as the argument of a boolean modifier.
+     as the argument of a boolean modifier. The same applies to the value of a keyframe of a
+     timeline. A `tri_state` is a JSON `true` or `false`, or one of the strings `"true"`, `"false"`
+     and `"default"`. A JSON number for a `tri_state` fails the load.
   6. A JSON number keeps the sign of a zero: `-0.0` reads as `−0`. ENVA-DEV-002 states an
      allowed difference.
 - **Postconditions:** an object for `audio/background_music` is always a value, because each
@@ -474,12 +476,10 @@ empty compound. `source_suggested` for the other items. Kind: semantic. Confiden
   3. A `boolean` reads from each numeric tag. A zero is `false`, and each other number is `true`.
   4. A colour reads from a String by ENVA-TYPE-002, item 5. It reads from a numeric tag by
      ENVA-TYPE-002, items 2 and 3. A numeric tag that is not an Int first converts to a 32-bit
-     integer as item 6 states.
+     integer by REG-FLD-012.
   5. A colour reads from a List tag or from a numeric array tag. The length is that of
      ENVA-TYPE-002, item 6, and each element reads by item 1.
-  6. A number of an integer type inside a value reads from each numeric tag. A Long gives its low
-     32 bits. A Float or a Double gives its integer part toward zero, limited to the 32-bit
-     range. A NaN gives 0.
+  6. A number of an integer type inside a value reads by REG-FLD-012.
 - **Behavior on write:** the writer of the network form writes these forms:
   1. An `override` entry is the bare value. Each other entry is a compound with `modifier` and
      `argument`.

@@ -68,6 +68,8 @@ Fixtures and developer tools live in `tools/`, outside the layers.
   Configuration comes through the plugin.
 - Library code never panics (clippy denies the panicking calls); input a caller
   can get wrong returns `Option` or `Result`.
+- A function that encodes a value derives each count and length from that value. It does not take
+  them as parameters. A literal in place of a value that the specification defines is a defect.
 - Validate external input once, at the point where it enters: a packet field, a
   file or a command argument. Code after that point trusts the value and does
   not check it again.
@@ -79,8 +81,8 @@ Fixtures and developer tools live in `tools/`, outside the layers.
   `RelativeFlags` in `mcrs_minecraft_core`, which the translation hops use.
 - A `pub` item in layers 1–5 is a commitment to users. Keep the rest
   `pub(crate)`, and give errors that cross a public boundary a type a caller can
-  match on. `anyhow` is only for tests, `tools/` and `examples/`; `xtask lint`
-  rejects it in the dependencies of a crate under `crates/`.
+  match on. `anyhow` is only for tests, `tools/` and `examples/`; the layer test
+  (`cargo nextest run -p mcrs_crate_layers`) rejects it in a crate under `crates/`.
 - A crate that is specific to the game is named `mcrs_minecraft_*`. `mcrs_*`
   is for a concept that is proven generic.
 
@@ -132,7 +134,8 @@ from the repository; generated reports and definitions are written by
 If it ships as JSON, read it from the asset. Derive sets from the registry and
 the loaded assets instead of hand-writing lists: a data pack that adds a track,
 a biome or a clock is picked up without a code change. A shape is a `Serialize`
-/ `Deserialize` implementation, validated at load.
+/ `Deserialize` implementation, validated at load. A registry identity comes from
+`cargo run -p mcrs_minecraft_keys_generator`; never write `impl Registered` by hand.
 
 A limit on what a screen shows is one input. The gesture and the planner both
 read it. Do not add a second planning method for one screen. An entry that the
@@ -148,19 +151,28 @@ materialization one owner. See the skill `bevy-ecs`.
 - **A block is not an entity and its behaviour is not an object.** Block state
   properties live in dense tables indexed by numeric id; tags are bitsets. No
   `HashMap`, string or `dyn` lookup inside a tick loop.
+- Spawn an entity with a bundle. `#[require]` lists only what the entity cannot exist without. A
+  feature adds its own component; an absent component is the default. Do not write a request message
+  for a spawn.
+- `Transform` of `mcrs_minecraft_motion_state` is only on an entity that is in the world. An entity
+  that the client only draws has `DrawnAt`.
 - **Work is proportional to change, not to population.**
   `Changed<T>` still visits every candidate, so sparse changes over a large
   population take an explicit work queue.
 - **The tick runs in phases with few sync points:** ingest packets; simulate in
   parallel, each entity writing only itself and emitting messages; resolve
   cross-entity effects and world writes serially in sorted order; project
-  derived state; encode packets in parallel per connection.
-- `mcrs_lint` (`docs/ecs-lint.md`) checks these rules:
-  - No system takes `&mut World`.
-  - The tick never waits.
-  - No allocation in a steady-state tick.
-  - Systems are gated by run conditions.
-  - State that flips often is a value, not a marker.
+  derived state; encode packets in parallel per connection. A block action of a player is the
+  exception: it completes, with its cascade, at the turn of its packet (RFD 65).
+- **A write and its application are one operation.** Do not split them into a message and a flush
+  that the caller must remember.
+- No system takes `&mut World`.
+- The tick never waits.
+- No allocation in a steady-state tick.
+- Systems are gated by run conditions.
+- State that flips often is a value, not a marker.
+- A request or an event lives in the crate that handles or triggers it, not in the crate of the
+  components that it names.
 - Global mutable state has one writer in the main app and reaches dimension
   sub-apps as a read-only snapshot.
 - A fact that the server and the client both hold is one component in the shared
@@ -172,6 +184,12 @@ materialization one owner. See the skill `bevy-ecs`.
   lower crate lacks its `bevy` feature. Add the derive behind that feature instead.
 - A check that can refuse the start of the server runs in `Plugin::finish`. A system of
   `PreStartup` already opens the world.
+- The server installs its registries once. Bake a table that all dimensions share in
+  `Plugin::finish`, never in a system. A selection and a finished bake are two facts: record
+  the selection in `build`, and test the baked table for the result. A table that depends only on
+  the registries is baked where they are installed. The client bakes in a system, because the registries of a server arrive later.
+- Do not chain `.run_if` with `resource_exists_and_changed`: each condition runs, so the change is
+  lost while another condition is false. Join the conditions with `.and_then`, the changed one last.
 - A plugin registers only the messages that it reads. A writer does not register
   the message of another plugin: a missing consumer must be an error.
 - A message or a field that production code writes has a reader in production.
@@ -232,7 +250,7 @@ it is touched for another reason.
   it as a bound and production code implements it, as the trait rule of RFD 51
   asks. The empty host is not a reason for a trait. The crate that owns the
   trait owns the one empty host. A closure that a caller passes for one call is `impl Fn`, never `&dyn`.
-  `BodyView` and `NoBodies` in `mcrs_minecraft_collision_query` show a small trait with its
+  `EntityColliders` and `NoEntities` in `mcrs_minecraft_collision_query` show a small trait with its
   one empty host.
 - **No allocation on a hot path.** Scratch buffers belong to the caller. Borrow
   the input. An error is data, rendered to text at the edge. A hot path that
@@ -250,6 +268,7 @@ around a rule with an equivalent in disguise.
   intermediate representation only to satisfy a rule or a lint.
 - A change that removes a finding and keeps the problem is not a fix.
 - Never disable a check. Never add an exception or an `#[allow]` on your own.
+- A lint finding is no reason to choose the home of a type.
 - When a rule and a correct design conflict, say so to the owner; do not work
   around the rule.
 - A kernel takes the derived value that it needs, such as a strength or a ramp.
@@ -267,17 +286,16 @@ See the skill `rust-style`.
 - `lib.rs` and every module with submodules hold only `mod` lines and
   re-exports.
 - No comments outside `examples/`, except `// SAFETY:` and the `// @generated`
-  first line of a generated file. The check
-  `cargo run -p xtask -- commit` rejects a comment;
-  `cargo run -p xtask -- strip-comments` removes them.
+  first line of a generated file. No check finds a comment; the review does.
 
 ## Working discipline
 
 - A `refactor` pull request changes no behaviour.
 - One way to do one thing. A migration ends with the old path deleted, in the PR
   that moves its last caller. A re-export of the old path is not a deletion.
-- Before you write a helper, a value type or a test fixture, read `docs/crates.md`
-  and search the workspace for it, `tests/` and `tools/fixtures/` included. Use the one that exists. When the canonical
+- Before you write a helper, a value type or a test fixture, search the workspace for it,
+  `tests/` and `tools/fixtures/` included. `docs/README.md` has the command that lists the crates
+  with their descriptions. Use the one that exists. When the canonical
   crate lacks it, add it there, never a local copy. Delete a duplicate that you
   find in code you touch in the same change.
 - Commit messages are plain, domain-focused Conventional Commits. No task name
@@ -290,7 +308,19 @@ See the skill `rust-style`.
 Do not write tests by default.
 
 - Run `cargo nextest run -p <crate>` for the crates you touched.
-- Before a push, run `cargo run -p xtask -- test`. It tests the changed crates and their dependents. CI skips the crates that depend on wgpu, so only this local run covers them.
+- CI does not test the crates that depend on wgpu. A change to one of them needs a local
+  `cargo nextest run -p <crate>` before the push. A change to a crate that one of them uses
+  directly needs a local `cargo nextest run -p <consumer>` for each such consumer. This command
+  lists them:
+
+  ```sh
+  cargo metadata --no-deps --format-version 1 | jq -r --arg crate <crate> '
+    [.packages[] | {name, needs: [.dependencies[].name]}] as $all
+    | def users: . as $of | [$all[] | select(any(.needs[]; IN($of[]))).name];
+    (["wgpu"] | until(users - . == []; . + users | unique)) as $gpu
+    | [$crate] | users[] | select(IN($gpu[]))'
+  ```
+
 - Never delete or weaken a test to go green. If a test fails, check that single
   test at `HEAD` to see whether you broke it.
 - Sweeps live in a `mod exhaustive`; the default profile skips `exhaustive::` and `--profile full` runs it.
@@ -306,14 +336,16 @@ Do not write tests by default.
   When some fields can change in the test and others must not, move the fields
   that must not change into their own type and compare that type.
 - **A test about game data reads the shipped data** through the fixtures, not
-  through a literal that states every field.
+  through a literal that states every field. A parity test (`parity.rs`, `*_parity.rs`)
+  always loads a fixture.
 - **Share expensive fixtures** through a `LazyLock`.
 
 ## Agents and context
 
 The skill `orchestrate` lists the agent roles, their models, the shape of the work, when
 to stop, the check budget and the brief. A design decision and its reason go into an
-RFD under `docs/rfd/`.
+RFD under `docs/rfd/`. An RFD that reverses a decision marks the old text as superseded in the
+same pull request.
 
 ## Shipping
 

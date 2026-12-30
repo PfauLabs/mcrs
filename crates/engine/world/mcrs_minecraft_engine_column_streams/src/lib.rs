@@ -8,4 +8,5 @@ mod light_codec;
 
 pub use block_entity_packet::{block_entity_update, packet_entry};
 pub use column_streams::{ColumnRequests, ColumnStreamPlugin, ColumnStreams};
+pub use hot_ticket::LiveColumnsPlugin;
 pub use landed_columns::LandedColumns;

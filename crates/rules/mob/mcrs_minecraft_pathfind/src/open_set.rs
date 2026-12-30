@@ -9,6 +9,10 @@ impl OpenSet {
         self.0.clear();
     }
 
+    pub(crate) fn ids(&self) -> &[NodeId] {
+        &self.0
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

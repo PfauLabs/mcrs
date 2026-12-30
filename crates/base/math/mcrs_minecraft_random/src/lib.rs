@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod bits;
+mod fnv;
 pub mod legacy;
 mod positional_random;
 mod quart_pos;
@@ -13,6 +14,7 @@ pub mod worldgen;
 pub mod xoroshiro;
 pub mod zoom;
 
+pub use crate::fnv::fnv1a;
 pub use crate::positional_random::PositionalRandom;
 pub use crate::quart_pos::QuartPos;
 pub(crate) use crate::random::GaussianBank;

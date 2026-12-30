@@ -47,9 +47,9 @@ impl<C: Columns> CollisionWorld for ClientBlocks<'_, C> {
         let Some(column) = self.columns.column(at.x, at.z) else {
             return SectionLookup::Unloaded;
         };
-        let section = match column.section(at.y) {
+        let section = match column.stored_blocks(at.y) {
             Some(stored) => ClientSection {
-                blocks: DenseSection(&stored.blocks),
+                blocks: DenseSection(&stored.cells),
                 masks: SectionMasks::from_palette(
                     &self.tables.collision,
                     stored.states.iter().copied(),
@@ -83,6 +83,7 @@ mod tests {
     use mcrs_minecraft_physics_fixtures::TestBlocks;
 
     use super::*;
+    use crate::column_fixtures::air_column_section;
     use crate::column_store::ColumnStore;
     use mcrs_minecraft_client_column::Column;
     use mcrs_minecraft_volume::ColumnLayout;
@@ -97,7 +98,7 @@ mod tests {
         store.enter(layout);
         store.insert(
             ColumnPos::new(0, 0),
-            Column::unlit(layout.min_section_y(), vec![None, None]),
+            Column::unlit(layout.min_section_y(), vec![air_column_section(0); 2]),
         );
         let world = ClientBlocks::new(&store, &tables);
         for (at, expected) in [

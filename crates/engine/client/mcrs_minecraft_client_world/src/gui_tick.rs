@@ -14,14 +14,6 @@ impl Plugin for GuiTickPlugin {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        mcrs::missed_set_if_neq,
-        reason = "the counter advances on every fixed tick, so each run changes the value"
-    )
-)]
 fn advance_gui_tick(mut tick: ResMut<GuiTick>) {
     tick.0 = tick.0.saturating_add(1);
 }

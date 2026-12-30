@@ -12,13 +12,14 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_core.workspace = true
-mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_value.workspace = true
 mcrs_minecraft_pose.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_kind.workspace = true
-mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
@@ -28,8 +29,6 @@ mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
-mcrs_voxel.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
@@ -38,4 +37,4 @@ mcrs_minecraft_nbt.workspace = true
 
 [features]
 default = []
-bevy = ["dep:bevy_ecs", "mcrs_minecraft_motion_state/bevy"]
+bevy = ["dep:bevy_ecs", "mcrs_minecraft_entity_value/bevy", "mcrs_minecraft_pose/bevy", "mcrs_minecraft_motion_state/bevy", "mcrs_minecraft_entity_type_key/bevy"]

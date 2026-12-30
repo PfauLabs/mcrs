@@ -13,8 +13,8 @@ sources:
   - docs/clean-room.md
   - docs/physics-architecture.md
   - AGENTS.md
-  - crates/rules/physics/mcrs_minecraft_body_grid/src/body_grid.rs
-  - crates/rules/physics/mcrs_minecraft_body_grid/src/tile_bodies.rs
+  - crates/engine/world/mcrs_minecraft_engine_section/src/section_entities.rs
+  - crates/rules/physics/mcrs_minecraft_collision_query/src/push_row.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/ai_players.rs
   - crates/rules/mob/mcrs_minecraft_mob_ai/src/cadence.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/think_mobs.rs
@@ -41,9 +41,9 @@ sources:
   - crates/app/client/mcrs_minecraft_client_dev/src/dev_knobs.rs
   - crates/app/client/mcrs_minecraft_client_dev/src/dev.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import { fact } from '~/lib/facts.mjs';
 import Status from '~/components/Status.astro';
@@ -63,7 +63,7 @@ Some of the scaling terms, such as shard and tile, come from the design in `docs
 | ECS, entity, component, system | ECS is short for entity component system. In Bevy an entity is an id, a component is data stored on that id, and a system is a function that runs over every entity that has the data it needs. | Nothing close. A Minestom `Entity` is an object with methods, and here the same thing is split into data and functions. |
 | Bevy plugin | A plugin is a unit that adds systems and data to the app. The server is a group of plugins named `MinecraftServerPlugins`, and you can switch parts of it off with `disable`. | A Paper plugin, except that it adds functions to the app where a Paper plugin listens for events. Minestom extensions are nearer. |
 | Crate | A crate is a Rust package. A crate that is specific to the game is named `mcrs_minecraft_<name>`, and a crate for a generic concept is named `mcrs_<name>`. | A Maven or Gradle module. |
-| Layer 1 to 7 | The project has seven layers: wire, network, game data and rules, engine, vanilla, rendering and applications. A layer should depend only on the layers below it, as the ["Layers" section of AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers) says. | - |
+| Layer 1 to 8 | The project has eight layers, and each one lives in `crates/<layer>/`: base, wire, network, game data and rules, engine, vanilla, rendering and applications. A layer depends only on the layers below it, except that rendering and the engine are siblings. See the ["Layers" section of AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers). | - |
 | Kernel | A kernel is the pure Rust logic of one domain, such as blocks, physics, AI or light, and it uses neither Bevy nor tokio. The host gives it a view of the world. | - |
 | Driver | A driver is the code that owns the shards of a domain. It steps them and delivers the messages between them in a stable order. | - |
 
@@ -73,7 +73,7 @@ Some of the scaling terms, such as shard and tile, come from the design in `docs
 |---|---|---|
 | Domain | A domain is one area of simulation. Block updates, redstone, fluids and entities are domains. | - |
 | Shard | A shard is a logical unit of causality and ownership inside a domain. It is neither a thread nor a square of space. | - |
-| Cell | A cell holds the world of one dimension and ticks it inline or on a thread. The code is in `mcrs_engine_cell`. | - |
+| Cell | A cell holds the world of one dimension, and each dimension has exactly one cell. It ticks inline or on a thread. The code is in `mcrs_engine_cell`. | - |
 | World (engine) | In the engine a world is one 3D space with its own entities and tick. A Minecraft dimension is one world. | Bukkit `World`, Minestom `Instance`. |
 | Hot space, cold space | Hot space is the space that ticks, and a ticket keeps it hot. Cold space is data in the data layer that has no owner. | Loaded and unloaded chunks, loosely. |
 | Ticket | A ticket is a request to keep an area hot. It comes from a player simulation zone, the spawn, a chunk loader or an ender pearl. | Bukkit chunk ticket (`addPluginChunkTicket`). |
@@ -84,11 +84,9 @@ Some of the scaling terms, such as shard and tile, come from the design in `docs
 | Stage, ladder | A stage is a step that turns chunk data into the next level outside the tick, for example generation or light. A ladder is the chain of levels that a chunk climbs, which in Minecraft are requested, generated, lit and active. | - |
 | Tile | A tile is a square of columns, and it is the unit of entity interest and of entity work. | - |
 | Tile delta, tile stream | A tile delta is the entity events of one tile in one tick. A tile stream is a snapshot followed by deltas in tick order. | Entity tracker updates, loosely. |
-| Tier | A tier is a player-update speed. Nearby players update in a fast tier and distant players in a slow tier. Mobs use type-based tracking separately. | - |
-| Cap, budget | The cap limits the players one client sees, and the budget limits bytes per second spent on players. Mobs count toward neither. | - |
 | Subject, viewer | A subject is an entity that is seen, and a viewer is a client that sees it. Both terms come from [`replication.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/replication.md). | - |
 | Section, column | A section is 16x16x16 blocks, and a column is a stack of sections. | Minestom `Chunk`, which holds `Section`s. |
-| Row | A row is one record in a particular table, such as a body-grid row. Such a table is a view for its consumer. Players and mobs are Bevy entities with components; a row does not own their health. | - |
+| Row | A row is one record in a particular table, such as a push row, which holds what the push reads about one entity. Such a table is a view for its consumer. Players and mobs are Bevy entities with components; a row does not own their health. | - |
 | Entity UUID, writer key | `EntityUuid` is the stable UUID used to order entities. `WriterKey` identifies a source of writes. A Bevy `Entity` id is local to a world and is a different kind of id. | - |
 | Health, defence | `Health`, `HurtTimers` and `HitRecord` are the shared health state of a player or mob. `HitGate` holds the inputs that reject a hit, and `Defence` holds the inputs that reduce it; `Defences` builds both at each hit. [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) describes the damage pipeline. | - |
 | Mob AI, goals | The mob AI is one pass over the mobs of a dimension world in each tick. For each mob it observes, evaluates the goals on the full-evaluation ticks of the mob, applies the intents and steers, all in the same tick. Goals are one kind of mob AI. The brain is the name of memories, sensors and behaviours. | Paper mob goals (`Mob`, `Goal`), loosely. |
@@ -115,7 +113,7 @@ Some of the scaling terms, such as shard and tile, come from the design in `docs
 |---|---|---|
 | Clean-room | In the clean-room process a spec author, who may see the game code, writes the behavior down, and an implementer, who reads only specs and game artifacts, writes the code. Names from the game code do not go in the repository, as [`clean-room.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/clean-room.md) explains. | - |
 | Spec issue, plugin issue | A spec issue and a plugin issue form a pair. The spec comes first, in `docs/spec/`, and the implementation follows and cites rule ids. | - |
-| Snapshot | A snapshot is a test version of the game. mcrs follows the newest one, which is now <code dir="auto">{fact('snapshot')}</code>. | - |
+| Snapshot | A snapshot is a test version of the game that comes before a release. mcrs supports one game version in its core, which is now <code dir="auto">{fact('snapshot')}</code>, and clients of older releases join through protocol translation at the network edge. | - |
 | DataVersion | DataVersion is the data format version of a save. When it does not match, the world does not load, because there are no data fixers (<Status issue={388} />). | Same idea as in Paper. |
 
 ## Game data and rendering

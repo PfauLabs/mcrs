@@ -9,10 +9,11 @@ stability: changing
 tracking: [281, 283, 287, 785]
 sources:
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/vanilla/server/mcrs_minecraft_server/Cargo.toml
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
-  - crates/engine/host/mcrs_minecraft_engine_server/src/require.rs
+  - crates/engine/world/mcrs_minecraft_engine_dimension/src/refuse_start.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_thread.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs
   - crates/app/client/mcrs_minecraft_client_local_server/src/local_server.rs
@@ -23,6 +24,7 @@ sources:
   - issue:281
   - issue:282
   - crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_mobs_plugins.rs
   - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_set.rs
@@ -32,6 +34,8 @@ sources:
   - pr:1082
   - pr:1084
   - pr:1106
+  - pr:1394
+  - crates/vanilla/world/mcrs_minecraft_vanilla_environment_damage/src/drowning_plugin.rs
   - pr:1089
   - crates/engine/host/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/spawn_position.rs
@@ -39,10 +43,15 @@ sources:
   - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
   - crates/engine/host/mcrs_minecraft_engine_login/src/configuration.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/vanilla/server/mcrs_minecraft_server/examples/lobby.rs
+  - crates/engine/world/mcrs_minecraft_engine_column_streams/src/hot_ticket.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/block_break_plugin.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/player_swing_broadcast.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_flat/src/flat_generator.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -55,15 +64,15 @@ In Paper you start from a finished server and add plugins. In mcrs you start fro
 
 ## The server is a group of plugins
 
-`MinecraftServerPlugins` is a Bevy `PluginGroup`, which is a set of plugins that you add to the app as one value. Its four fields are the parts that take settings:
+`MinecraftServerPlugins` is a Bevy `PluginGroup`, which is a set of plugins that you add to the app as one value. Its six fields are the parts that take settings:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="pub struct MinecraftServerPlugins {" title="The fields of the group" />
 
-`build()` adds the rest of the vanilla server. The members, in the order `build()` adds them, are the server core, world generation registries, the command engine, vanilla commands, world commands, the join and leave lines, dimension worlds, chat, entity physics, player pose, entity attributes and player vitals, respawn, death drops, death messages, the sprint attribute, creative reach, item entities, falling blocks, block drops and support, mob brains, item and inventory saving, block placement, arm swings, player attacks, world generation, lighting and the network.[^279]
+`build()` adds the rest of the vanilla server. The members, in the order `build()` adds them, are the server core, the command engine, vanilla commands, server state commands, chat commands, world generation registries, the locate command, server state, difficulty requests, the join and leave lines, dimension worlds, live columns, chat, entity physics, player pose, landed flight, entity attributes and player vitals, respawn, death drops, mob loot, death messages, drowning, the sprint attribute, creative reach, item entities, falling blocks, block drops and support, block breaking, the plugin of each vanilla mob, inventory saving, block placement, the swing broadcast, arm swings, player attacks, world generation, structures, flat world generation, lighting and the network.[^279]
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl PluginGroup for MinecraftServerPlugins" title="The members of the group" />
 
-You can disable or replace each member without editing the server crate. A member that needs another one panics when the group builds and names the missing plugin. You get the error at start, so you do not have to trace a missing resource at the first tick.
+You can disable or replace each member without editing the server crate. A member that needs another one names the missing plugin in an error of the log and ends the server before a world opens. You get the error at start, so you do not have to trace a missing resource at the first tick.
 
 The vanilla gameplay lives in plugins above the engine. Each of them is removable on its own, and most of them reach every dimension world through `add_dimension_plugin`.[^282]
 
@@ -73,15 +82,138 @@ The binary switches mob AI off like this:
 
 <Example file="src/main.rs" from="if !settings.mob_ai {" title="src/main.rs: switch off mob AI" />
 
-`disable::<T>()` is a method of the Bevy plugin group builder, and `T` is the plugin you leave out. A repository test uses the same method to start a server without world generation and lighting:
+`VanillaMobsPlugins::disable_in` disables the plugin of each vanilla mob. It calls `disable::<T>()`, a method of the Bevy plugin group builder, where `T` is the plugin you leave out. A repository test uses that method to start a server without lighting:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without world generation and lighting" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without lighting" />
 
 That test also calls `MinecraftServerPlugins::embedded()`. It gives a server that runs inside another process. Such a server listens on loopback only, takes a port that the OS assigns, and leaves the task pools to the host app.
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl MinecraftServerPlugins {" title="embedded()" />
 
 To host such a server in your own program, pass a closure that builds the app to `ServerThread::start` from `mcrs_minecraft_engine_server`, and the server runs on a thread of its own. `address()` returns the address once the server has started, and never when the start fails, `request_shutdown()` asks the server to disconnect the players, save the world and exit, and `finish()` asks the same and waits for the thread to end. The client starts its singleplayer server this way, and the field `extend_server` of its `LocalServerPlugin` takes a function that adds your own plugins to that server.
+
+### A lobby without world generation
+
+A lobby with a finished map never generates a column, but by default the server prepares the generators of the Overworld, the Nether and the End at start. Leave out `WorldGenPlugin`:
+
+```rust
+MinecraftServerPlugins::default()
+    .build()
+    .disable::<WorldGenPlugin>()
+```
+
+The server then builds no generation table and reads no structure template. A dimension whose generator is absent does not open, so give the overworld of your map a flat generator with no layers. In your own program, do it with the list of dimensions:
+
+```rust
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
+use mcrs_minecraft_engine_dimensions::DimensionTemplate;
+use mcrs_minecraft_worldgen_flat::FlatGenerator;
+
+let mut server = MinecraftServerPlugins::default();
+let empty = DimensionTemplate::new(FlatGenerator::default());
+server.worlds.dimensions = Some([(OVERWORLD.into(), empty)].into());
+```
+
+The list replaces the dimensions that the world preset or the save names. Every dimension of the list opens at start. With only the overworld in it, the Nether and the End of the map do not open, and their files do not change. A data pack can set the overworld too: in a [local pack](/docs/en/server/data-packs/), the file is `mcrs/datapacks/<pack>/minecraft/dimension/overworld.json`.
+
+The saved columns load as before, and a column that the world folder does not have is air. The server saves such a column of a writable world as a generated one, so it stays air when you add the noise generator again. Open the map as `WorldFolder::ReadOnly` to keep its files as they are. Keep `FlatWorldgenPlugin`, which is a separate member.
+
+### The smallest lobby
+
+World generation is only the largest part that a lobby can do without. The example `lobby` leaves out every member that a lobby with a fixed map, no mobs and no items does not need:
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/examples/lobby.rs" from="fn lobby(" title="examples/lobby.rs: the group of a lobby" />
+
+Run it with `cargo run -p mcrs_minecraft_server --example lobby 25565 path/to/world`. It opens the world read-only and lets players join without an account check.
+
+The server does not run a member that you leave out, and it creates no state for it. The one exception is a fall distance in the save of a player: the player gets it back on join even if no member reads it. These members do the least visible work:
+
+| Member | What a server without it does not have |
+|---|---|
+| `LiveColumnsPlugin` | live columns around the players: the server only sends columns, so blocks do not tick, and the mobs and block entities of the save stay in the save. While a player joins, the columns around the entry point are live until the player is in the world. While a dead player respawns, the columns of the world spawn are live until the search for a safe place ends. An entity that you spawn stands still |
+| `BlockBreakPlugin` | block breaking; the client gets each block back |
+| `VanillaBlocksPlugin` | the block simulation. `/fill` tells the player that the server has no block simulation, and `BlockBreakPlugin`, `VanillaBlockPlacePlugin` and `VanillaFallingBlockPlugin` refuse to start, so leave them out too. Scheduled ticks in the save stay there |
+| `PlayerSwingBroadcastPlugin` | arm swings that other players see; `VanillaSwingPlugin` refuses to start without it |
+| `LightingPlugin` | the light engine. A column that has light in the save goes out with that light, and a column without any goes out at full brightness. A block change does not move the light: the column keeps its saved light until it unloads, the save drops the light of a changed column, and the column is at full brightness when it loads again |
+
+The pass that moves entities has no member of its own. It goes when you leave out `VanillaEntityPhysicsPlugin`, `VanillaItemEntityPlugin` and `VanillaFallingBlockPlugin`.
+
+No dimension world has an asset server. If your dimension plugin needs a file, read it in the server app, and give each dimension a copy of the result with `DimensionBuilders::share`.
+
+### A server without structures
+
+Structures take most of the memory of the generation tables. If your server needs terrain but never a village, a stronghold or another structure, leave out `StructuresPlugin`:
+
+```rust
+MinecraftServerPlugins::default()
+    .build()
+    .disable::<StructuresPlugin>()
+```
+
+Ores, trees, fossils and desert wells stay as they are, and columns that are already saved keep their structures. `/locate structure` finds nothing.
+
+To keep the plugin and make one new world without structures, set `structures` in `DimensionWorldsPlugin`:
+
+```rust
+MinecraftServerPlugins {
+    worlds: DimensionWorldsPlugin {
+        structures: StructureGeneration::Off,
+        ..Default::default()
+    },
+    ..Default::default()
+}
+```
+
+The server writes this choice into a new world, the same as the "Generate Structures" switch of the game does. A world that already has a save keeps its own choice, and the field changes nothing there.
+
+If you give the dimensions yourself, each one says whether it has structures, next to its generator:
+
+```rust
+DimensionTemplate {
+    structures: Some(StructureGeneration::Off),
+    ..DimensionTemplate::from_generator(generator)
+}
+```
+
+Pass the templates in `DimensionWorldsPlugin::dimensions`. The value is not written into the save, so state it at each start. In a world without structures it has no effect.
+
+The server reads a structure template file only when a dimension can place it.
+
+### A world that the server does not write to
+
+The `world` field of `DimensionWorldsPlugin` is a `WorldFolder`. `WorldFolder::Save` opens a folder that the server writes to. `WorldFolder::ReadOnly` opens a saved world that stays as it is:
+
+```rust
+MinecraftServerPlugins {
+    worlds: DimensionWorldsPlugin {
+        world: Some(WorldFolder::ReadOnly("arena".into())),
+        ..Default::default()
+    },
+    ..Default::default()
+}
+```
+
+The level must exist. Changed and newly generated chunks stay in memory until the dimension closes, with no limit, players join as new, and many servers can share one folder. [Worlds and saves](/docs/en/server/worlds/#open-a-world-read-only) states the rules. The server binary has no setting for this choice.
+
+## Leave a part out of the build
+
+A disabled plugin stays in your binary, because the group names its type. To leave the code out, turn off a Cargo feature of `mcrs_minecraft_server`. All three are on by default:
+
+| Feature | What a server without it does not have |
+|---|---|
+| `commands` | the command engine and the commands |
+| `gameplay` | the block simulation with block support and drops, loot tables, block breaking and placement, falling blocks, the plugins of the vanilla mobs, player attacks, death drops and messages, mob loot, and drowning |
+| `worldgen` | the generators, structures, flat worlds and `/locate`; it turns on `commands` |
+
+A lobby that needs none of them writes this in its `Cargo.toml`. `client-jar` is a default feature too, so name it if you still want it:
+
+```toml
+mcrs_minecraft_server = { git = "https://github.com/PfauLabs/mcrs", default-features = false, features = ["client-jar"] }
+```
+
+The server then does not link, load or start these parts. Without `worldgen`, the group has no `world_gen` field and no noise generator, and a dimension with no generator does not open. The flat generator stays in the group. A new world needs a generator for each of its dimensions, and the usual world preset uses the noise generator for the Overworld, the Nether and the End. So give your dimensions in `DimensionWorldsPlugin::dimensions`, as in [the lobby without world generation](#a-lobby-without-world-generation). The list replaces those three: with only the overworld in it, the server has no Nether and no End. To keep them, add each one to the list with its dimension type and a generator, a flat one or your own. The registries that a client needs stay the same.
+
+Without `gameplay`, no block changes: a client that breaks or places a block gets the old block back, and `/fill` reports an error. If you want block changes there, add your own `BlockTablesPlugin` and `BlockBreakPlugin`. [Drops come from the loot tables of the data pack](/docs/en/plugins/blocks/#drops-come-from-the-loot-tables-of-the-data-pack) shows a `BlockTablesPlugin`.
 
 ## Replace death, respawn or swing rules
 
@@ -91,11 +223,14 @@ The group exposes these members separately:
 |---|---|---|
 | `VanillaRespawnPlugin` | the wait for the spawn columns before a join, and the client's respawn command becoming a world-spawn request | write `RespawnRequest` in the player's dimension |
 | `VanillaDeathDropsPlugin` | vanilla inventory, cursor and crafting-grid drops on death | read `Died` and choose your own drop policy |
+| `VanillaMobLootPlugin` | the roll of the loot table of a dead mob and its drops | observe `MobDeathDrops` to change the drops, or read `Died` for your own policy; see [Change what a dead mob drops](/docs/en/plugins/damage-and-death/#change-what-a-dead-mob-drops) |
 | `VanillaDeathMessagesPlugin` | vanilla death text and its chat broadcast | write `DeathMessage` in `PlayerDeathSet::Describe`; broadcast your text separately if needed |
-| `VanillaSwingPlugin` | punch and piercing-weapon stab inputs | write `SwingPlayer`; accepted placements and hand drops have their own producers |
+| `PlayerSwingBroadcastPlugin` | every arm swing and the swing state of a player | leave out `VanillaSwingPlugin` too, and send your own packets |
+| `VanillaSwingPlugin` | punch and piercing-weapon stab inputs | trigger `SwingPlayer`; accepted placements and hand drops have their own producers |
 | `VanillaPlayerAttackPlugin` | attack packets becoming damage and knockback | supply your own attack policy[^pr1106] |
+| `VanillaEnvironmentDamagePlugin` | the air supply of a player and drowning damage | push your own hit in `DamageSet::PlayerCollect`[^pr1394] |
 
-Player vitals remain in `VanillaEntityAttributesPlugin`, which installs `PlayerDeathPlugin` alongside the attribute plugins. Replacing the respawn policy keeps health, death packets and the engine's restore mechanism.[^pr1082] Death drops and messages are independent members.[^pr1084] Swing requests use the engine cooldown and observer replication even when your own system writes them.[^pr1064]
+Player vitals remain in `VanillaEntityAttributesPlugin`, which installs `PlayerDeathPlugin` alongside the attribute plugins. Replacing the respawn policy keeps health, death packets and the engine's restore mechanism.[^pr1082] Death drops and messages are independent members.[^pr1084] Swing requests use the engine cooldown and observer replication even when your own system triggers them.[^pr1064]
 
 [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) explains the damage filters and respawn limits. [Inventory](/docs/en/plugins/inventory/#inventory-on-death) lists what the drop policy does.
 
@@ -113,30 +248,21 @@ In your own program, skip `ServerSettings` and fill the plugin fields yourself. 
 
 `MinecraftServerPlugins::with_local_packs(extra)` adds local data pack names to the built-in selection. [Add and check data packs](/docs/en/server/data-packs/) describes their layout and precedence. `DimensionWorldsPlugin.spawn` takes an optional `[x, y, z]` join position; [Worlds and saves](/docs/en/server/worlds/#where-a-player-joins) describes the override rules. The binary and the client's integrated server pass both settings through these APIs.[^pr1089]
 
-The neighbour-update chain limit is another plugin field, `VanillaBlocksPlugin.chain_limit`. [Block placing, breaking and drops](/docs/en/plugins/blocks/#bound-the-neighbour-update-chain) describes its bounded and unlimited forms.
+The neighbour-update chain limit and the random tick speed are not plugin fields. They are in the resource `BlockSimulationConfig`. [Block placing, breaking and drops](/docs/en/plugins/blocks/#bound-the-neighbour-update-chain) describes its bounded and unlimited forms.
 
-## You cannot supply your own chunks yet
+## Supply your own chunks
 
-<Aside type="caution" title="WIP">
-A chunk source of your own does not exist yet. It is planned as a replaceable plugin point, and the plan sets a direction without a promise.[^281]
-
-Today the chunks of a dimension come from a fixed setup inside the server, which is the noise generator of the dimension plus the saved columns of the world folder. A lobby, an arena or a test cannot hand the server its own chunks.
-
-The plan proposes a chunk source per dimension. Given a column position, the source yields a column or says there is none, and it does so off the tick, on the task pool. The server would ship three sources: the generator with the save in front, an empty source, and a flat source built from a list of layers. A source of your own would be a type that implements the same trait. A dimension on the empty source would not pull in the world generation crates.
-
-The plan also names a test. One dimension runs on the empty source and another on the flat source, a client joins each, and the dependency tree has no world generation crates.
-
-Saving chunks to disk is a separate topic.
-</Aside>
+A plugin adds its own generator type with `app.add_generator::<G>()`. A world preset names that type, and the plugin can create and open dimensions with it while the server runs. A lobby, an arena and a test get their chunks this way. [Generate chunks and open dimensions](/docs/en/plugins/generators-and-dimensions/) shows how.[^281]
 
 Next: [Hook into block placing, breaking and drops](/docs/en/plugins/blocks/).
 
 [^279]: <Status issue={279} /> Splits the server plugin into a group of removable plugins.
 [^282]: <Status issue={282} /> Moves vanilla gameplay out of the server crate into removable plugins.
 [^278]: <Status issue={278} /> The server is configured only through its plugin.
-[^281]: <Status issue={281} /> Plans the chunk source as a replaceable plugin point, with empty and flat sources.
+[^281]: <Status issue={281} /> Tracks the chunk source as a replaceable plugin point, with empty and flat sources.
 [^pr1082]: <Status pr={1082} state="works" /> Separates player vitals from the vanilla respawn policy.
 [^pr1084]: <Status pr={1084} state="works" /> Adds separate group members for death drops and death messages.
 [^pr1064]: <Status pr={1064} state="works" /> Adds the vanilla swing input plugin and the public engine request.
+[^pr1394]: <Status pr={1394} state="works" /> Adds the air supply of a player and drowning damage as a removable plugin.
 [^pr1106]: <Status pr={1106} state="works" /> Adds a removable player attack plugin and the packet damage filter.
 [^pr1089]: <Status pr={1089} state="works" /> Adds local data packs and a join position through plugin settings.

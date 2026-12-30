@@ -42,6 +42,7 @@ pub fn site(ctx: &mut Context<'_, impl SiteWorld>) -> Option<Site> {
         StructureKind::Stronghold => hardcoded::stronghold::site(ctx, &mut rng)?,
         StructureKind::SwampHut => scattered::SWAMP_HUT.site(ctx)?,
         StructureKind::WoodlandMansion => ctx.lowest_corner_site(&mut rng)?,
+        StructureKind::Unplaced => return None,
     };
     let biome_ok = structure
         .biomes
@@ -87,5 +88,6 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, site: Site) -> Vec<Piece> {
         StructureKind::Stronghold => hardcoded::stronghold::layout(ctx, site),
         StructureKind::SwampHut => scattered::SWAMP_HUT.layout(ctx, site),
         StructureKind::WoodlandMansion => hardcoded::woodland_mansion::layout(ctx, site),
+        StructureKind::Unplaced => Vec::new(),
     }
 }

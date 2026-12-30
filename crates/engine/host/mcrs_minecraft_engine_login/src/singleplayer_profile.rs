@@ -1,7 +1,7 @@
 use crate::loopback_ops::is_loopback;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
 use mcrs_minecraft_network::Peer;
-use mcrs_minecraft_profile::offline_player_uuid;
+use mcrs_minecraft_profile::{ProfileProperties, offline_player_uuid};
 use mcrs_minecraft_text::Text;
 
 pub(crate) fn claims_host(host: &WorldHost, username: &str, peer: Peer) -> bool {
@@ -24,7 +24,7 @@ pub(crate) fn hello_profile(
     Ok(GameProfile {
         id,
         username,
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     })
 }
 

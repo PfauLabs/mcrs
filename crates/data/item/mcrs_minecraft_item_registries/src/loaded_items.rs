@@ -2,8 +2,6 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_item::ItemDefinitions;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_table::{BakeError, DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -49,7 +47,7 @@ fn check_item_ids(table: &ItemTable, registries: &Registries) -> Result<(), Load
         .ok()
         .and_then(|key| registries.names_of(key));
     for id in 0..=u16::MAX {
-        let corpus = table.name(NameTable::Item, id);
+        let corpus = table.name(id);
         let registered = registry
             .and_then(|names| names.get(usize::from(id)))
             .map(|name| name.as_location());

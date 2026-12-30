@@ -7,7 +7,7 @@ use mcrs_minecraft_gui_fixtures::gui_test_assets::TABLE;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
 
-use mcrs_minecraft_client_session::LocalPlayer;
+use mcrs_minecraft_client_session::{LastConfiguration, LocalPlayer};
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_creative_geometry::CreativeTab;
@@ -19,8 +19,6 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -30,7 +28,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::EnchantmentTooltips;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource::{EnabledFeatures, rl};
 
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_state::CreativeScreenState;
@@ -45,6 +43,7 @@ const BUILDING_BLOCKS: CreativeTab = tab(0);
 const COLORED_BLOCKS: CreativeTab = tab(1);
 const SAVED_HOTBARS: CreativeTab = tab(5);
 const SEARCH: CreativeTab = tab(6);
+const INGREDIENTS: CreativeTab = tab(10);
 const OP_BLOCKS: CreativeTab = tab(12);
 const SURVIVAL_INVENTORY: CreativeTab = tab(13);
 
@@ -67,19 +66,45 @@ pub(crate) static VANILLA: LazyLock<CreativeTabContent> =
     LazyLock::new(|| vanilla(OperatorCondition::NotMet));
 
 fn vanilla(operator: OperatorCondition) -> CreativeTabContent {
+    built(shipped_report(), &EnabledFeatures::default(), operator)
+}
+
+fn shipped_report() -> &'static CreativeReport {
+    (REPORT.0.as_ref()).expect("the stored creative report parses")
+}
+
+fn built(
+    report: &CreativeReport,
+    enabled_features: &EnabledFeatures,
+    operator: OperatorCondition,
+) -> CreativeTabContent {
     CreativeTabContent::build(CreativeInputs {
-        report: Some(
-            REPORT
-                .0
-                .as_ref()
-                .expect("the stored creative report parses"),
-        ),
+        report: Some(report),
         registries: test_registries(),
         items: &TABLE,
         enchantments: &ENCHANTMENTS,
         language: Some(corpus_language()),
+        enabled_features,
         operator,
     })
+}
+
+fn report_with<'a>(item_features: &str, tab_list: impl Fn(&str) -> &'a str) -> CreativeReport {
+    let tabs: Vec<String> = CreativeTab::all()
+        .filter(|tab| tab.kind() == CreativeTabKind::Items)
+        .map(|tab| {
+            let id = tab.id().to_string();
+            let list = tab_list(&id);
+            format!(
+                r#""{id}": {{ "needs_operator": false, "tab_list": [{list}], "search_list": [] }}"#
+            )
+        })
+        .collect();
+    let report = format!(
+        r#"{{ "item_features": {item_features}, "tabs": {{ {} }} }}"#,
+        tabs.join(", ")
+    );
+    CreativeReport::read(report.as_bytes()).expect("the report parses")
 }
 
 fn sized(building_blocks: usize) -> CreativeTabContent {
@@ -98,33 +123,15 @@ fn sized(building_blocks: usize) -> CreativeTabContent {
         "the registry has enough items"
     );
     let stacks = stacks.join(", ");
-    let tabs: Vec<String> = CreativeTab::all()
-        .filter(|tab| tab.kind() == CreativeTabKind::Items)
-        .map(|tab| {
-            let list = if tab.id() == "minecraft:building_blocks" {
-                stacks.as_str()
-            } else {
-                ""
-            };
-            format!(
-                r#""{}": {{ "needs_operator": false, "tab_list": [{list}], "search_list": [] }}"#,
-                tab.id()
-            )
-        })
-        .collect();
-    let report = format!(
-        r#"{{ "item_features": {{}}, "tabs": {{ {} }} }}"#,
-        tabs.join(", ")
-    );
-    let report = CreativeReport::read(report.as_bytes()).expect("the report parses");
-    CreativeTabContent::build(CreativeInputs {
-        report: Some(&report),
-        registries: test_registries(),
-        items: &TABLE,
-        enchantments: &ENCHANTMENTS,
-        language: Some(corpus_language()),
-        operator: OperatorCondition::NotMet,
-    })
+    let report = report_with("{}", |tab| match tab {
+        "minecraft:building_blocks" => &stacks,
+        _ => "",
+    });
+    built(
+        &report,
+        &EnabledFeatures::default(),
+        OperatorCondition::NotMet,
+    )
 }
 
 fn opened(content: &CreativeTabContent) -> CreativeScreenState {
@@ -136,7 +143,7 @@ fn opened(content: &CreativeTabContent) -> CreativeScreenState {
 
 fn item_of(stack: &ItemStack) -> String {
     TABLE
-        .name(NameTable::Item, stack.kind().0)
+        .name(stack.kind().0)
         .map(|name| name.to_string())
         .unwrap_or_default()
 }
@@ -435,7 +442,7 @@ fn the_search_text_filters_the_search_list_by_name_id_and_tag() {
 
 fn the_search_finds_a_player_head_by_the_name_of_its_player() {
     let id = TABLE
-        .id(NameTable::Item, rl!("minecraft:player_head"))
+        .id(rl!("minecraft:player_head"))
         .expect("the player head is an item");
     let head = ItemStack::new(Kind(id), Count::new(1).expect("a count above 0"));
     let mut template = head.clone().into_template();
@@ -471,8 +478,7 @@ fn an_empty_tab_is_hidden() {
     }
 }
 
-#[test]
-fn the_plugin_shows_the_operator_tab_only_with_the_permission_and_the_option() {
+fn creative_session() -> App {
     let mut app = App::new();
     app.add_plugins(CreativeScreenPlugin)
         .insert_resource(CurrentRegistries::new(test_registries().clone()))
@@ -486,16 +492,35 @@ fn the_plugin_shows_the_operator_tab_only_with_the_permission_and_the_option() {
         .init_resource::<GuiPointer>()
         .init_resource::<Time<Real>>()
         .init_resource::<ClientOptions>();
-    let player = app
-        .world_mut()
-        .spawn((
-            LocalPlayer,
-            Abilities::new(GameMode::Creative),
-            PermissionLevel::GAMEMASTERS,
-        ))
+    app.world_mut().spawn(LastConfiguration::default());
+    app
+}
+
+fn open_creative_screen(app: &mut App) -> (Entity, Entity) {
+    let world = app.world_mut();
+    let player = world
+        .spawn((LocalPlayer, Abilities::new(GameMode::Creative)))
         .id();
-    let menu = app.world_mut().spawn(MenuOf(player)).id();
-    app.world_mut().entity_mut(menu).insert(CreativeScreen);
+    let menu = world.spawn((MenuOf(player), CreativeScreen)).id();
+    (player, menu)
+}
+
+fn enable(app: &mut App, features: EnabledFeatures) {
+    let world = app.world_mut();
+    world
+        .query::<&mut LastConfiguration>()
+        .single_mut(world)
+        .expect("the session has one connection")
+        .enabled_features = features;
+}
+
+#[test]
+fn the_plugin_shows_the_operator_tab_only_with_the_permission_and_the_option() {
+    let mut app = creative_session();
+    let (player, menu) = open_creative_screen(&mut app);
+    app.world_mut()
+        .entity_mut(player)
+        .insert(PermissionLevel::GAMEMASTERS);
     app.update();
     let content = app.world().resource::<CreativeTabContent>();
     assert!(
@@ -565,6 +590,108 @@ fn select(app: &mut App, tab: CreativeTab) {
         .resource_scope(|world, mut screen: Mut<CreativeScreenState>| {
             screen.select(tab, world.resource::<CreativeTabContent>());
         });
+}
+
+#[test]
+fn enabled_features_gate_items_and_rebuild_on_change() {
+    let report = report_with(
+        r#"{ "minecraft:emerald": ["minecraft:trade_rebalance"] }"#,
+        |tab| match tab {
+            "minecraft:building_blocks" => r#"{ "id": "minecraft:stone" }"#,
+            "minecraft:ingredients" => r#"{ "id": "minecraft:emerald" }"#,
+            _ => "",
+        },
+    );
+    let mut app = creative_session();
+    app.insert_resource(LoadedCreativeReport(Some(report)));
+    open_creative_screen(&mut app);
+    app.update();
+    assert!(
+        !app.world()
+            .resource::<CreativeTabContent>()
+            .visible_tabs()
+            .contains(INGREDIENTS),
+        "default vanilla features hide gated tab"
+    );
+
+    enable(
+        &mut app,
+        EnabledFeatures::from_iter([
+            EnabledFeatures::VANILLA.to_buf(),
+            rl!("minecraft:trade_rebalance").to_buf(),
+        ]),
+    );
+    app.update();
+    assert!(
+        app.world()
+            .resource::<CreativeTabContent>()
+            .visible_tabs()
+            .contains(INGREDIENTS),
+        "enabling feature flag reveals gated tab"
+    );
+    select(&mut app, INGREDIENTS);
+    assert_eq!(
+        app.world().resource::<CreativeScreenState>().selected(),
+        INGREDIENTS
+    );
+
+    let registries = app.world_mut().remove_resource::<CurrentRegistries>();
+    app.update();
+    assert_eq!(
+        app.world().resource::<CreativeScreenState>().selected(),
+        INGREDIENTS,
+        "a new configuration phase keeps the selected tab"
+    );
+    app.insert_resource(registries.expect("the registries were set"));
+
+    enable(&mut app, EnabledFeatures::default());
+    app.update();
+    assert!(
+        !app.world()
+            .resource::<CreativeTabContent>()
+            .visible_tabs()
+            .contains(INGREDIENTS),
+        "a set without the flag hides the gated tab"
+    );
+    assert_eq!(
+        app.world().resource::<CreativeScreenState>().selected(),
+        BUILDING_BLOCKS,
+        "emptied selected tab falls back to building blocks"
+    );
+}
+
+#[test]
+fn empty_enabled_features_selects_building_blocks_with_empty_content() {
+    let empty_content = built(
+        shipped_report(),
+        &EnabledFeatures::from_iter([]),
+        OperatorCondition::NotMet,
+    );
+    assert!(
+        !empty_content.visible_tabs().contains(BUILDING_BLOCKS),
+        "an empty set hides the building blocks tab"
+    );
+    assert!(
+        empty_content.visible_tabs().contains(SEARCH),
+        "an empty set keeps the search tab"
+    );
+
+    let mut fresh = CreativeScreenState::default();
+    fresh.open(&empty_content);
+    assert_eq!(fresh.selected(), BUILDING_BLOCKS);
+    assert!(
+        fresh.content(&empty_content).is_empty(),
+        "a screen that opens with an empty set shows no items"
+    );
+
+    let mut active = opened(&VANILLA);
+    assert_eq!(active.selected(), BUILDING_BLOCKS);
+    active.content_changed(&empty_content);
+    assert_eq!(active.selected(), BUILDING_BLOCKS);
+    assert!(
+        active.content(&empty_content).is_empty(),
+        "an open screen shows no items after the set becomes empty"
+    );
 }
 
 #[test]

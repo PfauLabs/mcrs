@@ -1,43 +1,42 @@
 use std::borrow::Cow;
 
+use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de};
 
-use crate::discriminator::{source_block, source_entity, source_storage};
+use crate::field_name;
+use crate::held_fields::{read, required};
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Serialize)]
 #[serde(untagged)]
 pub enum DataSource {
-    Entity {
-        #[serde(
-            rename = "source",
-            default,
-            deserialize_with = "source_entity",
-            skip_serializing
-        )]
-        typed: (),
-        entity: Cow<'static, str>,
-    },
-    Block {
-        #[serde(
-            rename = "source",
-            default,
-            deserialize_with = "source_block",
-            skip_serializing
-        )]
-        typed: (),
-        block: Cow<'static, str>,
-    },
-    Storage {
-        #[serde(
-            rename = "source",
-            default,
-            deserialize_with = "source_storage",
-            skip_serializing
-        )]
-        typed: (),
-        storage: ResourceLocationBuf,
-    },
+    Entity { entity: Cow<'static, str> },
+    Block { block: Cow<'static, str> },
+    Storage { storage: ResourceLocationBuf },
+}
+
+impl DataSource {
+    pub(crate) fn from_held<E: de::Error>(fields: DataValueRef<'_>) -> Result<Self, E> {
+        let entity = || {
+            let entity = required(fields, field_name::ENTITY)?;
+            Ok(Self::Entity { entity })
+        };
+        let block = || {
+            let block = required(fields, field_name::BLOCK)?;
+            Ok(Self::Block { block })
+        };
+        let storage = || {
+            let storage = required(fields, field_name::STORAGE)?;
+            Ok(Self::Storage { storage })
+        };
+        match read::<String, E>(fields, field_name::SOURCE)?.as_deref() {
+            None => entity().or_else(|_: E| block()).or_else(|_: E| storage()),
+            Some(field_name::ENTITY) => entity(),
+            Some(field_name::BLOCK) => block(),
+            Some(field_name::STORAGE) => storage(),
+            Some(other) => Err(E::custom(format_args!("Unknown element id: {other}"))),
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

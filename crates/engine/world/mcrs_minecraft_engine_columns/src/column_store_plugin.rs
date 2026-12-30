@@ -2,26 +2,27 @@ use std::marker::PhantomData;
 
 use bevy_app::{App, FixedFirst, FixedMainScheduleOrder, FixedUpdate, Last, Plugin};
 use bevy_ecs::lifecycle::{Discard, Insert};
-use bevy_ecs::prelude::{on_message, resource_exists};
+use bevy_ecs::prelude::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleLabel, SingleThreadedExecutor, SystemSet};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnCoolSet, ColumnCoverage, ColumnTicketSet, SectionEntitySet,
 };
 use mcrs_minecraft_engine_section::{
-    BlockEntity, ChunkSpawnSet, ColumnLifecycleSet, InSection, SectionStage, SectionStageChanged,
+    BlockEntity, BlockEntityInSection, ColumnLifecycleSet, SectionStage, SectionStageChanged,
 };
 use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, mark_block_entity, mark_changed_sections, report_cold_columns,
+    columns_save, mark_block_entity, mark_changed_sections, report_cold_columns,
     save_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
 use crate::column_unproduced::ColumnUnproduced;
 use crate::heightmap::update_column_heightmaps;
+use crate::scheduled_ticks::ScheduledTicks;
 use crate::section_edits::SectionEdits;
 use crate::stored_columns_landing::{
     LandingPace, PendingColumnFacts, attach_column_facts, close_supply_pass, column_facts_pending,
@@ -65,8 +66,9 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_message::<ColumnCoverage>();
         app.register_required_components::<SectionStage, SectionEdits>();
         app.init_resource::<LandingPace>();
-        app.add_observer(mark_block_entity::<Insert<(InSection, BlockEntity)>>);
-        app.add_observer(mark_block_entity::<Discard<(InSection, BlockEntity)>>);
+        app.init_resource::<ScheduledTicks>();
+        app.add_observer(mark_block_entity::<Insert<(BlockEntityInSection, BlockEntity)>>);
+        app.add_observer(mark_block_entity::<Discard<(BlockEntityInSection, BlockEntity)>>);
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
         app.configure_sets(Last, ColumnSaveSet.after(update_column_heightmaps));
         app.configure_sets(
@@ -103,19 +105,19 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                         .run_if(on_message::<ColumnCoverage>)
                         .in_set(ColumnSaveSet),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(ColumnCoolSet),
                 fetch_loading_columns
                     .run_if(on_message::<SectionStageChanged>)
-                    .in_set(ChunkSpawnSet)
-                    .after(SectionEntitySet),
+                    .after(TickSet::Project)
+                    .before(TickSet::Output),
                 attach_column_facts
                     .run_if(column_facts_pending)
                     .in_set(TickSet::Project)
                     .after(ColumnLifecycleSet)
                     .before(ColumnCoolSet)
                     .before(ColumnStreamSet),
-                advance_production::<H>
+                advance_production::<H>()
                     .run_if(production_has_work)
                     .in_set(ColumnStreamSet)
                     .in_set(ColumnProductionSet),
@@ -124,7 +126,7 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_systems(
             Last,
             save_loaded_columns
-                .run_if(resource_exists::<SaveRequest>)
+                .run_if(columns_save)
                 .in_set(ColumnSaveSet),
         );
     }

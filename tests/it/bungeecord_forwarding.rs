@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::{BungeeCordTrust, GuardTokens, GuardTokensError};
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_profile::{ProfileProperties, Property};
 use mcrs_minecraft_protocol::frame::TransformSelector;
 use mcrs_minecraft_protocol::handshake::{Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::{self, ClientboundLoginFinished, ServerboundHello};
@@ -17,7 +17,6 @@ use mcrs_minecraft_protocol::{Bounded, Decode, EndpointProfile, Packet, VarInt};
 use mcrs_minecraft_protocol_translation::Selector;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
@@ -83,12 +82,7 @@ fn bungeecord_server(accepted: Sender<(GameProfile, Peer)>) -> Result<App, Guard
     plugins.network.login_mode =
         LoginMode::BungeeCord(BungeeCordTrust::Tokens(GuardTokens::new([TOKEN])?));
     let mut server = App::new();
-    server.add_plugins(
-        plugins
-            .build()
-            .disable::<WorldGenPlugin>()
-            .disable::<LightingPlugin>(),
-    );
+    server.add_plugins(plugins.build().disable::<LightingPlugin>());
     report_logins(&mut server, accepted);
     Ok(server)
 }
@@ -143,11 +137,12 @@ fn fwd_use_001_a_client_of_each_admitted_version_logs_in_under_its_bungeecord_id
         let expected = GameProfile {
             id,
             username: format!("Player{protocol}"),
-            properties: vec![Property {
+            properties: ProfileProperties::encode(&[Property {
                 name: "textures".to_owned(),
                 value: "skin".to_owned(),
                 signature: Some("signed".to_owned()),
-            }],
+            }])
+            .unwrap(),
         };
         assert_eq!(
             login::GameProfile::decode(&mut &login.finished[..]).unwrap(),

@@ -457,10 +457,10 @@ newest id. See experiment E8.
 
 **MVC-VAN-002** (`source_suggested_black_box_confirmed` for the rotation, `source_suggested` for the
 position, semantic, confidence: high). Before other checks, the server clamps `x` and `z` to the
-range from −3.0E7 to 3.0E7, and `y` to the range from −2.0E7 to 2.0E7. It wraps `yaw` and `pitch` to
-the range from −180 to 180 degrees. When the server sets the rotation of the player, it limits the
-pitch to the range from −90 to 90. Thus a pitch of 120 gives 90, and a pitch of 200 gives −90. A
-pitch out of this range does not disconnect the client.
+range from −3.0E7 to 3.0E7, and `y` to the range from −2.0E7 to 2.0E7. It applies `wrap` to
+`yaw` and to `pitch` (PHY-ROT-001). Then it stores them by PHY-ROT-003, which clamps the pitch to the
+range from −90 to 90. Thus a pitch of 120 gives 90, a pitch of 200 gives −90 and a pitch of 300 gives
+−60. A yaw of 180 gives −180. A pitch out of this range does not disconnect the client.
 
 See experiment E8. The section `accept-777` of the recording
 `tools/vanilla-server/experiments/translation-776/recordings/teleport-confirmation.txt` confirms
@@ -1308,7 +1308,7 @@ no other state. It fails in these conditions:
 |--------|-----------|----------|
 | a move packet or an accept | `x`, `y` or `z` is NaN or infinite | disconnect |
 | a move packet or an accept | `yaw` or `pitch` is NaN or infinite | disconnect |
-| a move packet or an accept | the absolute value of `pitch` is more than 90 | report; the server clamps `pitch` to ±90 |
+| a move packet or an accept | the absolute value of `pitch` is more than 90 | report; the server stores the pitch as MVC-VAN-002 states |
 | a move packet or an accept | the absolute value of `x` or `z` is more than 3.0E7, or the absolute value of `y` is more than 2.0E7 | report; the server clamps as MVC-VAN-002 states |
 | a move packet | a bit of `flags` other than 0x01 and 0x02 | report |
 | `player_input` | bit 0x80 | report |
@@ -1651,8 +1651,9 @@ These entries record where this server differs from a vanilla server.
 **D6.**
 
 - **Rule**: MVC-CHK-023, third row.
-- **Reference**: the vanilla server keeps a pitch of more than 90 degrees after the wrap.
-- **Visible to the client**: no, for a legit client. Other players see the clamped pitch.
+- **Reference**: the vanilla server stores the same pitch (MVC-VAN-002), and it makes no report.
+- **Reason**: a legit client does not send such a pitch.
+- **Visible to the client**: no.
 - **Test**: as D1.
 
 **D7.**
@@ -2067,7 +2068,8 @@ infinite value in `yaw` or `pitch`. The translation key is
 **MVC-VEH-004** (`source_suggested`, semantic, confidence: medium). The server ignores a
 `move_vehicle` while a teleport is pending, and before the client has loaded. It checks a
 `move_vehicle` only when the player controls the root vehicle. That vehicle must also be the vehicle
-of the player at the last server tick. It clamps the position as MVC-VAN-002 states.
+of the player at the last server tick. It clamps the position and wraps the
+yaw and the pitch as MVC-VAN-002 states. The vehicle gets the rotation by PHY-ROT-003.
 
 **MVC-VEH-005** (`source_suggested`, semantic, confidence: medium). The server computes `d²`, the
 squared distance from the position of the vehicle at the start of the server tick to the reported

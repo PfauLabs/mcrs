@@ -8,16 +8,19 @@ use bevy_ecs::system::ParamSet;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_section::SectionSearch;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Target;
 use mcrs_minecraft_item_entity::merge_box;
 use mcrs_minecraft_item_entity::merge_target;
 use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_motion_state::Transform;
 use rustc_hash::FxHashSet;
 
 use crate::Owner;
@@ -32,68 +35,41 @@ pub(crate) struct Merged(FxHashSet<Entity>);
 #[derive(Resource, Debug, Default)]
 pub(crate) struct MergePairs(Vec<Pair>);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct ItemCell {
-    x: i32,
-    z: i32,
-}
-
-impl ItemCell {
-    fn of(position: DVec3) -> Self {
-        Self {
-            x: position.x.floor() as i32,
-            z: position.z.floor() as i32,
-        }
-    }
-
-    fn near(self) -> impl Iterator<Item = Self> {
-        (-1..=1).flat_map(move |dx| {
-            (-1..=1).map(move |dz| Self {
-                x: self.x.saturating_add(dx),
-                z: self.z.saturating_add(dz),
-            })
-        })
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct CellEntry {
-    cell: ItemCell,
-    index: usize,
-}
-
 pub(crate) fn merge_items(
-    mut commands: Commands,
     stepped: Res<Stepped>,
+    search: SectionSearch,
+    items: Query<(&EntityUuid, &Transform), (With<ItemEntity>, With<MotionId>)>,
     mut pairs: ResMut<MergePairs>,
-    mut cells: Local<Vec<CellEntry>>,
-    mut near: Local<Vec<usize>>,
+    mut near: Local<Vec<(EntityUuid, Entity)>>,
 ) {
     pairs.0.clear();
-    cells.clear();
-    cells.extend(stepped.0.iter().enumerate().map(|(index, item)| CellEntry {
-        cell: ItemCell::of(item.position),
-        index,
-    }));
-    cells.sort_unstable();
+    let half = f64::from(ITEM_SIZE) / 2.0;
+    let size = DVec3::new(half, f64::from(ITEM_SIZE), half);
+    let above = DVec3::new(half, 0.0, half);
     for (index, item) in stepped.0.iter().enumerate() {
         if !item.merges {
             continue;
         }
+        let Ok((_, transform)) = items.get(item.stack) else {
+            continue;
+        };
+        let reach = merge_box(Aabb::of_entity(transform.translation, ITEM_SIZE, ITEM_SIZE));
         near.clear();
-        for cell in ItemCell::of(item.position).near() {
-            let start = cells.partition_point(|entry| entry.cell < cell);
-            let entries = cells.get(start..).unwrap_or_default();
-            near.extend(
-                entries
-                    .iter()
-                    .take_while(|entry| entry.cell == cell)
-                    .map(|entry| entry.index),
-            );
-        }
+        search.entities_of_sections_in(reach.min - size, reach.max + above, |stack| {
+            if let Ok((&key, placed)) = items.get(stack)
+                && reach.intersects(&Aabb::of_entity(placed.translation, ITEM_SIZE, ITEM_SIZE))
+            {
+                near.push((key, stack));
+            }
+        });
         near.sort_unstable();
-        let reach = merge_box(Aabb::of_body(item.position, ITEM_SIZE, ITEM_SIZE));
-        for &other_index in &*near {
+        for &found in &*near {
+            let Ok(other_index) = stepped
+                .0
+                .binary_search_by_key(&found, |other| (other.key, other.stack))
+            else {
+                continue;
+            };
             let Some(other) = stepped.0.get(other_index) else {
                 continue;
             };
@@ -101,21 +77,16 @@ pub(crate) fn merge_items(
             if other_index == index || queued_by_other {
                 continue;
             }
-            if reach.intersects(&Aabb::of_body(other.position, ITEM_SIZE, ITEM_SIZE)) {
-                pairs.0.push(Pair {
-                    first: item.stack,
-                    second: other.stack,
-                });
-            }
+            pairs.0.push(Pair {
+                first: item.stack,
+                second: other.stack,
+            });
         }
     }
-    if !pairs.0.is_empty() {
-        commands.queue(|world: &mut World| {
-            if let Err(error) = world.run_system_cached(merge_pairs) {
-                tracing::error!(%error, "the merge of item entities did not run");
-            }
-        });
-    }
+}
+
+pub(crate) fn any_pairs(pairs: Res<MergePairs>) -> bool {
+    !pairs.0.is_empty()
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -124,7 +95,7 @@ struct Pair {
     second: Entity,
 }
 
-fn merge_pairs(
+pub(crate) fn merge_pairs(
     mut pairs: ResMut<MergePairs>,
     mut commands: Commands,
     mut items: Query<(&mut ItemEntity, Option<&Owner>), With<Dropped>>,
@@ -173,6 +144,6 @@ fn merge_pairs(
             item.absorb(absorbed);
         }
         merged.0.extend([target, source]);
-        commands.entity(source).despawn();
+        commands.entity(source).try_despawn();
     }
 }

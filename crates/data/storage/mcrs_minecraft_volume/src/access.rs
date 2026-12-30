@@ -1,5 +1,5 @@
 use core::num::NonZeroU32;
-use core::ops::Range;
+use core::ops::{Range, RangeInclusive};
 
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
@@ -88,6 +88,11 @@ pub trait Volume {
     #[inline]
     fn contains(&self, pos: BlockPos) -> bool {
         within(self.bounds(), pos)
+    }
+
+    fn block_ys(&self) -> RangeInclusive<i32> {
+        let bounds = self.bounds();
+        bounds.min.y..=bounds.max.y
     }
 }
 

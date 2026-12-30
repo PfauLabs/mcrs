@@ -1,0 +1,105 @@
+{"minecraft:damage_protection":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:damage_protection":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:smash_damage_per_fallen_block":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:smash_damage_per_fallen_block":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:armor_effectiveness":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:armor_effectiveness":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:item_damage":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:item_damage":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:ammo_use":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:ammo_use":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:projectile_piercing":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:projectile_piercing":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:projectile_spread":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:projectile_spread":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:projectile_count":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:projectile_count":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:trident_return_acceleration":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:trident_return_acceleration":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:fishing_time_reduction":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:fishing_time_reduction":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:fishing_luck_bonus":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:fishing_luck_bonus":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:block_experience":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:block_experience":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:mob_experience":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:mob_experience":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:repair_with_xp":[{"effect":{"type":"add","value":1}}]}	accepted	{"minecraft:repair_with_xp":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:post_piercing_attack":[{"effect":{"type":"ignite","duration":1}}]}	accepted	{"minecraft:post_piercing_attack":[{effect:{duration:1.0f,type:"minecraft:ignite"}}]}
+{"minecraft:hit_block":[{"effect":{"type":"ignite","duration":1}}]}	accepted	{"minecraft:hit_block":[{effect:{duration:1.0f,type:"minecraft:ignite"}}]}
+{"minecraft:tick":[{"effect":{"type":"ignite","duration":1}}]}	accepted	{"minecraft:tick":[{effect:{duration:1.0f,type:"minecraft:ignite"}}]}
+{"minecraft:projectile_spawned":[{"effect":{"type":"ignite","duration":1}}]}	accepted	{"minecraft:projectile_spawned":[{effect:{duration:1.0f,type:"minecraft:ignite"}}]}
+{"minecraft:damage_immunity":[{"effect":{}}]}	accepted	{"minecraft:damage_immunity":[{effect:{}}]}
+{"minecraft:location_changed":[{"effect":{"type":"all_of","effects":[{"type":"attribute","id":"a:b","attribute":"armor","amount":1,"operation":"add_value"}]}}]}	accepted	{"minecraft:location_changed":[{effect:{effects:[{amount:1.0f,attribute:"minecraft:armor",id:"a:b",operation:"add_value",type:"minecraft:attribute"}],type:"minecraft:all_of"}}]}
+{"minecraft:crossbow_charge_time":{"type":"add","value":1}}	accepted	{"minecraft:crossbow_charge_time":{type:"minecraft:add",value:1.0f}}
+{"minecraft:crossbow_charging_sounds":[{},{"start":"item.crossbow.loading_start"}]}	accepted	{"minecraft:crossbow_charging_sounds":[{},{start:"minecraft:item.crossbow.loading_start"}]}
+{"minecraft:trident_sound":["item.trident.riptide_1"]}	accepted	{"minecraft:trident_sound":["minecraft:item.trident.riptide_1"]}
+{"minecraft:prevent_equipment_drop":{}}	accepted	{"minecraft:prevent_equipment_drop":{}}
+{"minecraft:prevent_armor_change":{"unknown":1}}	accepted	{"minecraft:prevent_armor_change":{}}
+{"minecraft:trident_spin_attack_strength":{"type":"add","value":1}}	accepted	{"minecraft:trident_spin_attack_strength":{type:"minecraft:add",value:1.0f}}
+{"minecraft:crossbow_charge_time":{"type":"all_of","effects":[]}}	accepted	{"minecraft:crossbow_charge_time":{effects:[],type:"minecraft:all_of"}}
+{"minecraft:crossbow_charge_time":{"type":"set","value":1}}	accepted	{"minecraft:crossbow_charge_time":{type:"minecraft:set",value:1.0f}}
+{"minecraft:crossbow_charge_time":{"type":"multiply","factor":1}}	accepted	{"minecraft:crossbow_charge_time":{factor:1.0f,type:"minecraft:multiply"}}
+{"minecraft:crossbow_charge_time":{"type":"remove_binomial","chance":1}}	accepted	{"minecraft:crossbow_charge_time":{chance:1.0f,type:"minecraft:remove_binomial"}}
+{"minecraft:crossbow_charge_time":{"type":"exponential","base":2,"exponent":1}}	accepted	{"minecraft:crossbow_charge_time":{base:2.0f,exponent:1.0f,type:"minecraft:exponential"}}
+{"minecraft:tick":[{"effect":{"type":"all_of","effects":[]}}]}	accepted	{"minecraft:tick":[{effect:{effects:[],type:"minecraft:all_of"}}]}
+{"minecraft:tick":[{"effect":{"type":"change_item_damage","amount":1}}]}	accepted	{"minecraft:tick":[{effect:{amount:1.0f,type:"minecraft:change_item_damage"}}]}
+{"minecraft:tick":[{"effect":{"type":"damage_entity","damage_type":"thorns","min_damage":1,"max_damage":5}}]}	accepted	{"minecraft:tick":[{effect:{damage_type:"minecraft:thorns",max_damage:5.0f,min_damage:1.0f,type:"minecraft:damage_entity"}}]}
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[{"particle":{"type":"poof"},"weight":1}],"sound":"item.trident.thunder"}}]}	accepted	{"minecraft:tick":[{effect:{block_interaction:"tnt",block_particles:[{particle:{type:"minecraft:poof"},weight:1}],radius:1.0f,sound:"minecraft:item.trident.thunder",type:"minecraft:explode"}}]}
+{"minecraft:tick":[{"effect":{"type":"apply_impulse","direction":[0,0,1],"coordinate_scale":[1,0,1],"magnitude":1}}]}	accepted	{"minecraft:tick":[{effect:{coordinate_scale:[1.0d,0.0d,1.0d],direction:[0.0d,0.0d,1.0d],magnitude:1.0f,type:"minecraft:apply_impulse"}}]}
+{"minecraft:tick":[{"effect":{"type":"apply_exhaustion","amount":1}}]}	accepted	{"minecraft:tick":[{effect:{amount:1.0f,type:"minecraft:apply_exhaustion"}}]}
+{"minecraft:tick":[{"effect":{"type":"play_sound","sound":"item.trident.thunder","volume":1,"pitch":1}}]}	accepted	{"minecraft:tick":[{effect:{pitch:1.0f,sound:"minecraft:item.trident.thunder",type:"minecraft:play_sound",volume:1.0f}}]}
+{"minecraft:tick":[{"effect":{"type":"replace_block","block_state":{"id":"stone"},"offset":[0,-1,0],"trigger_game_event":"block_place"}}]}	accepted	{"minecraft:tick":[{effect:{block_state:{id:"minecraft:stone"},offset:[I;0,-1,0],trigger_game_event:"minecraft:block_place",type:"minecraft:replace_block"}}]}
+{"minecraft:tick":[{"effect":{"type":"replace_disk","block_state":{"id":"stone"},"radius":1,"height":1}}]}	accepted	{"minecraft:tick":[{effect:{block_state:{id:"minecraft:stone"},height:1.0f,radius:1.0f,type:"minecraft:replace_disk"}}]}
+{"minecraft:tick":[{"effect":{"type":"run_function","function":"a:b"}}]}	accepted	{"minecraft:tick":[{effect:{function:"a:b",type:"minecraft:run_function"}}]}
+{"minecraft:tick":[{"effect":{"type":"set_block_properties","properties":{"lit":"true"}}}]}	accepted	{"minecraft:tick":[{effect:{properties:{lit:"true"},type:"minecraft:set_block_properties"}}]}
+{"minecraft:tick":[{"effect":{"type":"spawn_particles","particle":{"type":"poof"},"horizontal_position":{"type":"entity_position"},"vertical_position":{"type":"in_bounding_box","scale":0.5},"horizontal_velocity":{},"vertical_velocity":{"movement_scale":1,"base":1}}}]}	accepted	{"minecraft:tick":[{effect:{horizontal_position:{type:"entity_position"},horizontal_velocity:{},particle:{type:"minecraft:poof"},type:"minecraft:spawn_particles",vertical_position:{scale:0.5f,type:"in_bounding_box"},vertical_velocity:{base:1.0f,movement_scale:1.0f}}}]}
+{"minecraft:tick":[{"effect":{"type":"summon_entity","entity":"lightning_bolt"}}]}	accepted	{"minecraft:tick":[{effect:{entity:"minecraft:lightning_bolt",type:"minecraft:summon_entity"}}]}
+{}	accepted	{}
+{"minecraft:unknown":[]}	refused
+{"minecraft:damage":null}	refused
+{"minecraft:prevent_armor_change":null}	refused
+{"minecraft:prevent_armor_change":1}	refused
+{"minecraft:damage":[{"effect":{"type":"ignite","duration":1}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"add","value":1}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"attribute","id":"a:b","attribute":"armor","amount":1,"operation":"add_value"}}]}	refused
+{"minecraft:damage":[{"effect":{"type":"add","value":1,"unknown":1},"unknown":1}]}	accepted	{"minecraft:damage":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"killed_by_player"}}]}	accepted	{"minecraft:damage":[{effect:{type:"minecraft:add",value:1.0f},requirements:{type:"minecraft:killed_by_player"}}]}
+{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":"a:b"}]}	refused
+{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"all_of","terms":[{"type":"inverted","term":{"type":"killed_by_player"}}]}}]}	accepted	{"minecraft:damage":[{effect:{type:"minecraft:add",value:1.0f},requirements:{terms:{term:{type:"minecraft:killed_by_player"},type:"minecraft:inverted"},type:"minecraft:all_of"}}]}
+{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"inverted","term":"a:b"}}]}	refused
+{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"any_of","terms":"#a:b"}}]}	refused
+{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":{"type":"random_chance","chance":{"type":"abs","input":"a:b"}}}]}	refused
+{"minecraft:damage":[{}]}	refused
+{"minecraft:post_attack":[{"enchanted":"attacker","effect":{"type":"ignite","duration":1}}]}	refused
+{"minecraft:equipment_drops":[{"enchanted":"damaging_entity","effect":{"type":"add","value":1}}]}	refused
+{"minecraft:crossbow_charge_time":{"type":"clamped","value":1,"min":1,"max":1}}	refused
+{"minecraft:crossbow_charge_time":{"type":"add","value":{"type":"clamped","value":1,"min":2,"max":1}}}	refused
+{"minecraft:tick":[{"effect":{"type":"play_sound","sound":"item.trident.thunder","volume":11,"pitch":1}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"play_sound","sound":"item.trident.thunder","volume":1,"pitch":{"type":"uniform","min_inclusive":1,"max_exclusive":3}}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[{"particle":{"type":"poof"},"weight":2147483647},{"particle":{"type":"poof"},"weight":1}]}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"spawn_particles","particle":{"type":"poof"},"horizontal_position":{"type":"entity_position","scale":2},"vertical_position":{"type":"entity_position"},"horizontal_velocity":{},"vertical_velocity":{}}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[{"data":{"particle":{"type":"poof"}},"weight":1}]}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[{"particle":{"type":"poof"},"scaling":0.5,"speed":2,"weight":0}]}}]}	accepted	{"minecraft:tick":[{effect:{block_interaction:"tnt",block_particles:[{particle:{type:"minecraft:poof"},scaling:0.5f,speed:2.0f,weight:0}],radius:1.0f,type:"minecraft:explode"}}]}
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[{"particle":{"type":"poof"},"scaling":1,"speed":1,"weight":1}]}}]}	accepted	{"minecraft:tick":[{effect:{block_interaction:"tnt",block_particles:[{particle:{type:"minecraft:poof"},weight:1}],radius:1.0f,type:"minecraft:explode"}}]}
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[{"particle":{"type":"poof"}}]}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[{"particle":{"type":"poof"},"weight":-1}]}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":[]}}]}	accepted	{"minecraft:tick":[{effect:{block_interaction:"tnt",radius:1.0f,type:"minecraft:explode"}}]}
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","block_particles":{"particle":{"type":"poof"},"weight":1}}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","offset":[0,1,0],"damage_type":"thorns","knockback_multiplier":2,"immune_blocks":"#air","attribute_to_user":true,"create_fire":true,"small_particle":{"type":"poof"},"large_particle":{"type":"explosion"}}}]}	accepted	{"minecraft:tick":[{effect:{attribute_to_user:1b,block_interaction:"tnt",create_fire:1b,damage_type:"minecraft:thorns",immune_blocks:"#minecraft:air",knockback_multiplier:2.0f,large_particle:{type:"minecraft:explosion"},offset:[0.0d,1.0d,0.0d],radius:1.0f,small_particle:{type:"minecraft:poof"},type:"minecraft:explode"}}]}
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","offset":[0,0,0],"attribute_to_user":false,"create_fire":false,"immune_blocks":["stone","dirt"]}}]}	accepted	{"minecraft:tick":[{effect:{block_interaction:"tnt",immune_blocks:["minecraft:stone","minecraft:dirt"],radius:1.0f,type:"minecraft:explode"}}]}
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","offset":[0,1]}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"tnt","immune_blocks":"#a:b"}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"explode","radius":1,"block_interaction":"all"}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"replace_block","block_state":{"id":"stone"},"offset":[0,0,0]}}]}	accepted	{"minecraft:tick":[{effect:{block_state:{id:"minecraft:stone"},type:"minecraft:replace_block"}}]}
+{"minecraft:tick":[{"effect":{"type":"replace_block","block_state":{"id":"stone"},"trigger_game_event":"a:b"}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"replace_disk","block_state":{"id":"stone"},"radius":1,"height":1,"offset":[0,-1,0],"predicate":{"type":"matching_blocks","blocks":"stone"},"trigger_game_event":"block_place"}}]}	accepted	{"minecraft:tick":[{effect:{block_state:{id:"minecraft:stone"},height:1.0f,offset:[I;0,-1,0],predicate:{blocks:"minecraft:stone",type:"minecraft:matching_blocks"},radius:1.0f,trigger_game_event:"minecraft:block_place",type:"minecraft:replace_disk"}}]}
+{"minecraft:tick":[{"effect":{"type":"set_block_properties","properties":{"lit":"true"},"offset":[0,1,0],"trigger_game_event":"block_change"}}]}	accepted	{"minecraft:tick":[{effect:{offset:[I;0,1,0],properties:{lit:"true"},trigger_game_event:"minecraft:block_change",type:"minecraft:set_block_properties"}}]}
+{"minecraft:tick":[{"effect":{"type":"set_block_properties","properties":{"lit":true}}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"spawn_particles","particle":{"type":"poof"},"horizontal_position":{"type":"in_bounding_box","scale":0},"vertical_position":{"type":"entity_position"},"horizontal_velocity":{},"vertical_velocity":{}}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"spawn_particles","particle":{"type":"poof"},"horizontal_position":{"type":"entity_position","offset":0,"scale":1},"vertical_position":{"type":"entity_position","offset":0.5},"horizontal_velocity":{"movement_scale":0,"base":0},"vertical_velocity":{},"speed":{"type":"uniform","min_inclusive":0,"max_exclusive":1}}}]}	accepted	{"minecraft:tick":[{effect:{horizontal_position:{type:"entity_position"},horizontal_velocity:{},particle:{type:"minecraft:poof"},speed:{max_exclusive:1.0f,min_inclusive:0.0f,type:"minecraft:uniform"},type:"minecraft:spawn_particles",vertical_position:{offset:0.5f,type:"entity_position"},vertical_velocity:{}}}]}
+{"minecraft:tick":[{"effect":{"type":"summon_entity","entity":["pig","cow"],"join_team":true}}]}	accepted	{"minecraft:tick":[{effect:{entity:["minecraft:pig","minecraft:cow"],join_team:1b,type:"minecraft:summon_entity"}}]}
+{"minecraft:tick":[{"effect":{"type":"summon_entity","entity":"a:b"}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"apply_mob_effect","to_apply":["poison","slowness"],"min_duration":1,"max_duration":2,"min_amplifier":0,"max_amplifier":0}}]}	accepted	{"minecraft:tick":[{effect:{max_amplifier:0.0f,max_duration:2.0f,min_amplifier:0.0f,min_duration:1.0f,to_apply:["minecraft:poison","minecraft:slowness"],type:"minecraft:apply_mob_effect"}}]}
+{"minecraft:tick":[{"effect":{"type":"damage_entity","damage_type":"a:b","min_damage":1,"max_damage":5}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"play_sound","sound":["item.trident.thunder"],"volume":1,"pitch":1}}]}	accepted	{"minecraft:tick":[{effect:{pitch:1.0f,sound:"minecraft:item.trident.thunder",type:"minecraft:play_sound",volume:1.0f}}]}
+{"minecraft:tick":[{"effect":{"type":"play_sound","sound":[],"volume":1,"pitch":1}}]}	accepted	{"minecraft:tick":[{effect:{pitch:1.0f,sound:[],type:"minecraft:play_sound",volume:1.0f}}]}
+{"minecraft:tick":[{"effect":{"type":"play_sound","sound":{"sound_id":"a:b","range":8},"volume":1,"pitch":1}}]}	accepted	{"minecraft:tick":[{effect:{pitch:1.0f,sound:{range:8.0f,sound_id:"a:b"},type:"minecraft:play_sound",volume:1.0f}}]}
+{"minecraft:tick":[{"effect":{"type":"play_sound","sound":"item.trident.thunder","volume":0,"pitch":1}}]}	refused
+{"minecraft:tick":[{"effect":{"type":"apply_impulse","direction":[0,0],"coordinate_scale":[1,0,1],"magnitude":1}}]}	refused
+{"minecraft:damage":[{"effect":{"type":"add","value":{"type":"lookup","values":[],"fallback":1}}},{"effect":{"type":"add","value":{"type":"fraction","numerator":1,"denominator":{"type":"levels_squared","added":1}}}},{"effect":{"type":"add","value":{"type":"exponent","base":2,"power":{"type":"linear","base":1,"per_level_above_first":1}}}}]}	accepted	{"minecraft:damage":[{effect:{type:"minecraft:add",value:{fallback:1.0f,type:"minecraft:lookup",values:[]}}},{effect:{type:"minecraft:add",value:{denominator:{added:1.0f,type:"minecraft:levels_squared"},numerator:1.0f,type:"minecraft:fraction"}}},{effect:{type:"minecraft:add",value:{base:2.0f,power:{base:1.0f,per_level_above_first:1.0f,type:"minecraft:linear"},type:"minecraft:exponent"}}}]}
+{"minecraft:damage":[{"effect":{"type":"add","value":{"type":"constant","value":1}}}]}	refused
+{"minecraft:damage":[{"effect":{"type":"add","value":"1"}}]}	refused
+{"minecraft:damage":[]}	accepted	{"minecraft:damage":[]}
+{"minecraft:damage":[{"effect":{"type":"add","value":1},"requirements":null}]}	accepted	{"minecraft:damage":[{effect:{type:"minecraft:add",value:1.0f}}]}
+{"minecraft:post_attack":[{"enchanted":"attacker","affected":"damaging_entity","effect":{"type":"ignite","duration":1},"requirements":{"type":"random_chance","chance":0.5}}]}	accepted	{"minecraft:post_attack":[{affected:"damaging_entity",effect:{duration:1.0f,type:"minecraft:ignite"},enchanted:"attacker",requirements:{chance:0.5f,type:"minecraft:random_chance"}}]}
+{"minecraft:equipment_drops":[{"enchanted":"victim","effect":{"type":"add","value":1}}]}	accepted	{"minecraft:equipment_drops":[{effect:{type:"minecraft:add",value:1.0f},enchanted:"victim"}]}
+{"minecraft:attributes":[{"id":"a:b","attribute":"armor","amount":1,"operation":"add_value"}]}	accepted	{"minecraft:attributes":[{amount:1.0f,attribute:"minecraft:armor",id:"a:b",operation:"add_value"}]}
+{"minecraft:attributes":[{"id":"a:b","attribute":"a:b","amount":1,"operation":"add_value"}]}	refused

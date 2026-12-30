@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_test_alloc"
-description = "A global allocator that counts the allocations of the calling thread, for tests"
+description = "A global allocator that counts the allocations of the calling thread and of the process, for tests and benchmarks"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

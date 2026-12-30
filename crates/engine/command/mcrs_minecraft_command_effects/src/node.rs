@@ -1,7 +1,7 @@
 use crate::ask::{Ask, Call, Suggested, TextForm};
 use crate::command_tree_builder::{Builder, CommandTreeBuilder, write_suggestions};
 use crate::custom_argument::{IntoArgument, TypeInstaller};
-use crate::handlers::{Given, NodeSystemPlugin};
+use crate::handlers::Given;
 use crate::input::Input;
 use crate::path::{EndsWithArgument, Optional, Path, Reads, Slot};
 use bevy_app::App;
@@ -9,10 +9,8 @@ use bevy_ecs::prelude::IntoSystem;
 use mcrs_command_graph::{BuildError, ForkMode, NodeId, Suggests};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandResult, CommandSet, CommandTree, Handler, HandlerWorld, Invocation,
-    ModifyResult,
+    CommandFailure, CommandResult, CommandSet, CommandTree, Handler, Invocation, ModifyResult,
 };
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use std::marker::PhantomData;
 use std::panic::Location;
 
@@ -301,19 +299,11 @@ impl<'r, 'b, S: CommandSet, P: Path<S>, K> Node<'r, 'b, S, P, K> {
         + 'static,
         caller: Caller,
     ) -> Option<Handler> {
-        let key = self.registration.tree.next_key(self.node?, caller)?;
+        let tree = &mut self.registration.tree;
+        let handler = tree.new_handler(self.node?, caller)?;
         let given = Given::<S, P, _>::new(&self.slots, input);
         let call = given.runs::<T, O>();
-        self.registration
-            .app
-            .add_dimension_plugin(NodeSystemPlugin {
-                key,
-                system,
-                given,
-                call,
-                marker: PhantomData,
-            });
-        Some(Handler::new(key.0, HandlerWorld::SourceDimension))
+        Some(handler.define(system, given, call))
     }
 
     fn follow(
@@ -361,22 +351,14 @@ impl<'r, 'b, S: CommandSet, P: EndsWithArgument<S>> Node<'r, 'b, S, P, AtArgumen
         let Some(node) = self.node else {
             return self;
         };
-        let Some(key) = self.registration.tree.next_key(node, caller) else {
+        let tree = &mut self.registration.tree;
+        let Some(handler) = tree.new_handler(node, caller) else {
             return self;
         };
         let given = Given::<S, P::Before, _>::new(&self.slots, input);
         let call = given.asks::<T, O>();
-        self.registration
-            .app
-            .add_dimension_plugin(NodeSystemPlugin {
-                key,
-                system,
-                given,
-                call,
-                marker: PhantomData,
-            });
+        let handler = handler.define(system, given, call);
         self.edit(caller, |builder, node| {
-            let handler = Handler::new(key.0, HandlerWorld::SourceDimension);
             builder.suggests(node, Suggests::Source(handler))
         })
     }

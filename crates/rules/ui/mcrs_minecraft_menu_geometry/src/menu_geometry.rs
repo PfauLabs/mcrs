@@ -1,7 +1,7 @@
 use crate::entry_layout::EntryLayout;
 use crate::grid::{Grid, SLOT_PITCH};
 use crate::inventory_entries::INVENTORY_ENTRIES;
-use crate::{BackgroundPart, MenuLabels, TextureRect, TitlePosition};
+use crate::{BackgroundPart, MenuLabels, SheetSize, TextureRect, TitlePosition};
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 use mcrs_minecraft_inventory_menu::MenuLayout;
@@ -168,11 +168,13 @@ const fn generic_rows(rows: u16) -> MenuGeometry {
             texture,
             TextureRect::new(0, 0, WINDOW_WIDTH, split),
             GuiPoint::new(0, 0),
+            SheetSize::CONTAINER,
         )),
         Some(BackgroundPart::new(
             texture,
             TextureRect::new(0, 126, WINDOW_WIDTH, 96),
             GuiPoint::new(0, split),
+            SheetSize::CONTAINER,
         )),
     ];
     geometry
@@ -205,6 +207,7 @@ const fn whole_texture(texture: ResourceLocation<'static>, height: i32) -> Backg
         texture,
         TextureRect::new(0, 0, WINDOW_WIDTH, height),
         GuiPoint::new(0, 0),
+        SheetSize::CONTAINER,
     )
 }
 

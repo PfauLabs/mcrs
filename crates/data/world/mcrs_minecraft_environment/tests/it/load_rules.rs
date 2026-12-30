@@ -49,6 +49,21 @@ fn a_timeline_refuses_a_period_that_is_not_positive() {
 }
 
 #[test]
+fn a_json_bed_rule_reads_in_the_json_form() {
+    let loads = |extra: serde_json::Value| {
+        let mut rule = json!({"can_sleep": "always", "can_set_spawn": "always"});
+        rule.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value::<ModifierMap>(json!({"minecraft:gameplay/bed_rule": rule})).is_ok()
+    };
+    assert!(loads(json!({"destroy_on_use": null})));
+    assert!(loads(json!({"error_message": {"text": "a", "bold": true}})));
+    assert!(!loads(json!({"error_message": {"text": "a", "bold": 1}})));
+    assert!(!loads(json!({"destroy_on_use": 1})));
+}
+
+#[test]
 fn an_override_object_reads_as_the_bare_value() {
     let map: ModifierMap = serde_json::from_value(json!({
         "minecraft:audio/background_music": {"argument": {}, "modifier": "override"},

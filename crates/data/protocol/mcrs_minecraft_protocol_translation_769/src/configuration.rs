@@ -1,16 +1,17 @@
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{Frame, HolderId, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::Position;
 use mcrs_minecraft_protocol_translation_rules::{
     AddedTag, Ctx, Handled, RegistryEntry, child_mut, registry_data,
 };
 use mcrs_minecraft_resource::rl;
 
+use crate::body;
 use crate::component_form::{INGREDIENT, TEMPLATE_ITEM, ingredient, template};
-use crate::saved;
 use crate::state::State;
 
 pub(crate) const INSTRUMENT: &str = "minecraft:instrument";
@@ -48,16 +49,18 @@ fn record_holders(
     else {
         return Ok(());
     };
-    let holders = &mut c.session.registries.writer.edit().holder_ids;
-    holders.retain(|holder| holder.registry != registry);
-    for (id, entry) in (0..).zip(&packet.entries) {
-        holders.push(HolderId {
-            registry: registry.to_string(),
-            key: entry.id.to_string(),
-            id,
-        });
-    }
-    Ok(())
+    let holders = &mut c.session.registries.writer.edit().own().holder_ids;
+    holders.retain(|holder| holder.registry != registry)?;
+    let keys: Vec<String> = packet
+        .entries
+        .iter()
+        .map(|entry| entry.id.to_string())
+        .collect();
+    holders.extend(
+        (0..)
+            .zip(&keys)
+            .map(|(id, key)| HolderId { registry, key, id }),
+    )
 }
 
 fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), TranslateError> {
@@ -75,7 +78,8 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
         _ => {}
     }
-    c.session.count_degraded(saved::compound(body));
+    c.session
+        .count_degraded(body::compound(body, Position::FullKeys));
     Ok(())
 }
 

@@ -1,0 +1,57 @@
+auto 1000
+chat 0 joined
+160 use
+162 none
+170 jump
+190 none
+chat 240 features-none
+400 use
+402 none
+410 jump
+430 none
+chat 480 features-kept
+640 use
+642 none
+650 jump
+670 none
+chat 720 features-last
+880 use
+882 none
+890 jump
+910 none
+chat 960 features-last-none
+1120 use
+1122 none
+1130 jump
+1150 none
+chat 1200 features-repeated
+1360 use
+1362 none
+1370 jump
+1390 none
+chat 1440 tags
+1600 use
+1602 none
+1610 jump
+1630 none
+chat 1680 tags-kept
+1840 use
+1842 none
+1850 jump
+1870 none
+chat 1920 tags-other-registry
+2080 use
+2082 none
+2090 jump
+2110 none
+chat 2160 tags-first
+2320 use
+2322 none
+2330 jump
+2350 none
+chat 2400 tags-play
+2560 use
+2562 none
+2570 jump
+2590 none
+2640 leave

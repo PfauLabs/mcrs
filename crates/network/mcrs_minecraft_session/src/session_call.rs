@@ -1,3 +1,4 @@
+use crate::services_keys_call::{ServicesKeysAnswer, ServicesKeysFailure, classify_services_keys};
 use crate::session::{
     CLIENT_VERSION_HEADER, HasJoinedClass, HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure,
     JoinRequest, NotCompleted, SessionAnswer, classify_has_joined, classify_join,
@@ -52,15 +53,7 @@ impl SessionCall {
             .send(body)
             .map_err(|_| NotCompleted)
             .and_then(read_answer);
-        classify_join(
-            answered
-                .as_ref()
-                .map(|(status, body)| SessionAnswer {
-                    status: *status,
-                    body,
-                })
-                .map_err(|e| *e),
-        )
+        classify_join(session_answer(&answered))
     }
 
     #[must_use]
@@ -72,15 +65,29 @@ impl SessionCall {
             .call()
             .map_err(|_| NotCompleted)
             .and_then(read_answer);
-        classify_has_joined(
-            answered
-                .as_ref()
-                .map(|(status, body)| SessionAnswer {
-                    status: *status,
-                    body,
-                })
-                .map_err(|e| *e),
-        )
+        classify_has_joined(session_answer(&answered))
+    }
+
+    pub fn services_keys(&self, url: &str) -> Result<ServicesKeysAnswer, ServicesKeysFailure> {
+        let answered = self
+            .agent
+            .get(url)
+            .call()
+            .map_err(|_| NotCompleted)
+            .and_then(read_answer);
+        classify_services_keys(session_answer(&answered))
+    }
+}
+
+fn session_answer(
+    answered: &Result<(u16, Vec<u8>), NotCompleted>,
+) -> Result<SessionAnswer<'_>, NotCompleted> {
+    match answered {
+        Ok((status, body)) => Ok(SessionAnswer {
+            status: *status,
+            body,
+        }),
+        Err(error) => Err(*error),
     }
 }
 
@@ -99,6 +106,7 @@ fn read_answer(response: ureq::http::Response<ureq::Body>) -> Result<(u16, Vec<u
 mod tests {
     use super::*;
     use crate::session::VerifiedProfile;
+    use mcrs_minecraft_profile::ProfileProperties;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use std::io::{Read, Write};
     use std::net::{TcpListener, TcpStream};
@@ -197,7 +205,7 @@ mod tests {
             SessionCall::new().has_joined(&request),
             HasJoinedClass::Verified(VerifiedProfile {
                 id: Uuid::parse_str(ID).unwrap(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             })
         );
         let sent = handle.join().unwrap();

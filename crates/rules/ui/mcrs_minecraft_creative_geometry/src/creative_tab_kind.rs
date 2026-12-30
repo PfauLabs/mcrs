@@ -1,5 +1,6 @@
 use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_menu_geometry::BackgroundPart;
+use mcrs_minecraft_menu_geometry::SheetSize;
 use mcrs_minecraft_menu_geometry::TextureRect;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
@@ -43,6 +44,7 @@ impl CreativeTabKind {
             texture,
             TextureRect::new(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT),
             GuiPoint::new(0, 0),
+            SheetSize::CONTAINER,
         )
     }
 

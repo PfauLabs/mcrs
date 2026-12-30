@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_profile_key"
+description = "The public key of a player profile key and the check of its key signature with the keys of the Minecraft services"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[features]
+bevy = ["dep:bevy_ecs"]
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+rsa = { workspace = true, features = ["encoding", "pkcs1v15"] }
+sha1 = { workspace = true, features = ["oid"] }

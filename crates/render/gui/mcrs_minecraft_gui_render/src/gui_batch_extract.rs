@@ -11,7 +11,6 @@ fn main_batch_changed(main: &World) -> bool {
         .is_some_and(|batch| batch.is_changed())
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn gui_batch_extract_due(main: Res<MainWorld>) -> bool {
     main_batch_changed(&main)
         || main

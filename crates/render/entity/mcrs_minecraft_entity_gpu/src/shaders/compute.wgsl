@@ -351,3 +351,8 @@ fn impostor_draw_args() {
     indirect[small_draw + 2u] = (frame.slot_count - small) * 6u;
     indirect[small_draw + 3u] = 0u;
 }
+
+fn entity_age(state: StateRecord) -> i32 {
+    let clock = select(i32(frame.tick), 0, (state.flags & STATE_STOPPED) != 0u);
+    return clock - state.clock_offset;
+}

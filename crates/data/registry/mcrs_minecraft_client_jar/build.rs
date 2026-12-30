@@ -29,6 +29,7 @@ struct Release {
     id: String,
     jar: Artifact,
     directory: Artifact,
+    data: Artifact,
     json: Artifact,
 }
 
@@ -74,10 +75,11 @@ fn main() {
         serde_json::from_str(&text).expect("the release descriptor is a client jar descriptor");
     let out = std::env::var_os("OUT_DIR").expect("cargo sets OUT_DIR");
     let code = format!(
-        "Release {{ id: {:?}, jar: {}, directory: {}, json: {}, font_hint: \"\" }}",
+        "Release {{ id: {:?}, jar: {}, directory: {}, data: {}, json: {}, font_hint: \"\" }}",
         release.id,
         artifact(&release.jar),
         artifact(&release.directory),
+        artifact(&release.data),
         artifact(&release.json),
     );
     std::fs::write(Path::new(&out).join("release.rs"), code).expect("OUT_DIR is writable");

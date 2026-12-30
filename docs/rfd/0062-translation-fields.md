@@ -401,7 +401,7 @@ decided them.
     the key and goes on. Its default body returns the error, so the failure goes up to the next
     component map. Thus the walk removes an inner key before it checks the key that holds it. A
     key with `!` and a known type has no value to walk.
-43. **Names.** Hop 772 gives one `NameLookup` for 772. It reads the `KEYS` of `registry_ids`. The
+43. **Names.** Hop 772 gives one `NameIds` and `IdNames` host for 772. It reads the `KEYS` of `registry_ids`. The
     generator adds `minecraft:consume_effect_type` to `ID_REGISTRIES`.
 44. **Wire hook.** `WireSink::saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError>`
     has a default body that returns `Ok(())`. An error stops the walk. The walk calls it after it
@@ -445,7 +445,7 @@ decided them.
     the configuration. No shape describes them.
     - **Up hop.** The up hop of 772 walks the lock and the partial predicates of a stack from the
       client in `saved` (TR772-ITEM-005, item "Up hop", and TR772-SB-003). It walks by the shapes
-      of 773, with a `NameLookup` that reads the 773 `KEYS` of `registry_ids`. `Place::of` takes
+      of 773, with a `NameIds` host that reads the 773 `KEYS` of `registry_ids`. `Place::of` takes
       the table of the input and the table of the walk. `entry` maps a key by a join by key: a key
       that the manifest of renames names becomes its 773 key, and each other key stays. The
       generator writes the renames of a hop as `KEY_RENAMES`, a list of `KeySubstitute` from the
@@ -455,10 +455,10 @@ decided them.
       goes away from its direct holder, and the holder stays. Each removed lock counts one in
       `pruned` (point 47), as an entity data with no 773 type does (TR772-ITEM-003). Another
       failure of a partial predicate gives `Untranslatable`.
-    - **Shared pieces.** `KeyNames` in `mcrs_minecraft_item_shape` is the `NameLookup` of a hop,
-      beside `NoNames`. It holds one `fn(NameTable) -> Option<&'static [&'static str]>` over the
-      `KEYS` of `registry_ids`. `SavedPlace::of(input, walk, node)` in the same crate finds a lock
-      or a partial predicate by the table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
+    - **Shared pieces.** `Layouts` of `mcrs_minecraft_protocol_layout` is the `NameIds` and `IdNames` host
+      of a hop, beside `NoNames`. It holds the key lists of one version.
+      `saved_root(input, walk, node)` of `mcrs_minecraft_item_shape_codec`
+      finds a lock or a partial predicate by the table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
       NBT of a `saved` token, and it holds the start of a lock that goes away. Its `walked`
       removes that entry and counts one, and `settled` gives `Internal` for a start that stays.
       `substitute_entry` of `mcrs_minecraft_protocol_translation_core` gives the down hop form

@@ -1,6 +1,7 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 pub fn reorient<W: WorldGenVolume, R>(

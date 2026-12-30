@@ -1,17 +1,18 @@
 use crate::ask::{Ask, Call, SourceRequest, Suggested};
 use crate::input::Input;
 use crate::path::{LONGEST_PATH, Path, Reading, Slot};
-use bevy_app::{App, Plugin};
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{IntoSystem, System, SystemId, SystemInput};
-use bevy_ecs::world::World;
+use bevy_ecs::system::{IntoSystem, RegisteredSystem, SystemId, SystemInput};
+use bevy_ecs::world::{EntityRef, World};
 use mcrs_command::Chain;
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandSet, Handler, Invocation, Modified, Parser,
+    CommandFailure, CommandSet, Handler, HandlerWorld, Invocation, Parser,
 };
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct HandlerKey(pub(crate) u16);
@@ -22,48 +23,130 @@ pub struct Installed<F> {
     pub call: F,
 }
 
-#[derive(Resource)]
-pub struct Handlers<F: Copy + Send + Sync + 'static>(Vec<Option<Installed<F>>>);
+#[derive(Component)]
+struct Definition<F: Send + Sync + 'static> {
+    call: F,
+    install: fn(EntityRef<'_>, &mut World) -> Option<Entity>,
+}
 
-impl<F: Copy + Send + Sync + 'static> Default for Handlers<F> {
-    fn default() -> Self {
-        Self(Vec::new())
+#[derive(Component)]
+struct Prototype<Q: Send + Sync + 'static, G: Send + Sync + 'static> {
+    system: Q,
+    given: G,
+}
+
+#[derive(Default)]
+pub(crate) struct DefinitionStore {
+    world: World,
+    by_key: Vec<Option<Entity>>,
+}
+
+impl DefinitionStore {
+    fn get(&self, index: usize) -> Option<EntityRef<'_>> {
+        let definition = (*self.by_key.get(index)?)?;
+        self.world.get_entity(definition).ok()
     }
 }
 
-impl<F: Copy + Send + Sync + 'static> Handlers<F> {
-    pub(crate) fn insert(&mut self, key: HandlerKey, installed: Installed<F>) {
-        let index = usize::from(key.0);
-        if self.0.len() <= index {
-            self.0.resize_with(index + 1, || None);
+pub(crate) struct NewHandler<'a> {
+    pub(crate) key: HandlerKey,
+    pub(crate) definitions: &'a mut DefinitionStore,
+}
+
+impl NewHandler<'_> {
+    pub(crate) fn define<Q, G, F, I, O, M>(self, system: Q, given: G, call: F) -> Handler
+    where
+        Q: IntoSystem<I, O, M> + Clone + Send + Sync + 'static,
+        G: Component + Clone,
+        F: Send + Sync + 'static,
+        I: SystemInput + 'static,
+        O: 'static,
+        M: 'static,
+    {
+        let HandlerKey(key) = self.key;
+        let DefinitionStore { world, by_key } = self.definitions;
+        let definition = Definition {
+            call,
+            install: install::<Q, G, I, O, M>,
+        };
+        let definition = world.spawn((definition, Prototype { system, given }));
+        let definition = definition.id();
+        let index = usize::from(key);
+        if by_key.len() <= index {
+            by_key.resize(index + 1, None);
         }
-        if let Some(slot) = self.0.get_mut(index) {
-            *slot = Some(installed);
+        if let Some(slot) = by_key.get_mut(index) {
+            *slot = Some(definition);
+        }
+        Handler::new(key, HandlerWorld::SourceDimension)
+    }
+}
+
+fn install<Q, G, I, O, M>(definition: EntityRef<'_>, world: &mut World) -> Option<Entity>
+where
+    Q: IntoSystem<I, O, M> + Clone + Send + Sync + 'static,
+    G: Component + Clone,
+    I: SystemInput + 'static,
+    O: 'static,
+    M: 'static,
+{
+    let Prototype { system, given } = definition.get::<Prototype<Q, G>>()?;
+    let system = IntoSystem::into_system(system.clone());
+    let registered = RegisteredSystem::<I, O>::new(Box::new(system));
+    Some(world.spawn((registered, given.clone())).id())
+}
+
+#[derive(Clone)]
+pub struct HandlerDefinitions(Arc<DefinitionStore>);
+
+impl HandlerDefinitions {
+    pub(crate) fn new(store: DefinitionStore) -> Self {
+        Self(Arc::new(store))
+    }
+}
+
+#[derive(Resource)]
+pub struct Handlers {
+    definitions: HandlerDefinitions,
+    installed: Vec<Option<Entity>>,
+}
+
+impl Handlers {
+    pub fn new(definitions: HandlerDefinitions) -> Self {
+        let installed = vec![None; definitions.0.by_key.len()];
+        Self {
+            definitions,
+            installed,
         }
     }
 
-    pub fn get(&self, handler: Handler) -> Option<Installed<F>> {
-        *self.0.get(usize::from(handler.command()))?
+    pub fn find<F: Copy + Send + Sync + 'static>(
+        world: &mut World,
+        handler: Handler,
+    ) -> Option<Installed<F>> {
+        world
+            .try_resource_scope(|world, mut handlers: Mut<Self>| {
+                let Self {
+                    definitions: HandlerDefinitions(definitions),
+                    installed,
+                } = &mut *handlers;
+                let index = usize::from(handler.command());
+                let definition = definitions.get(index)?;
+                let &Definition { call, install } = definition.get::<Definition<F>>()?;
+                let slot = installed.get_mut(index)?;
+                let system = match *slot {
+                    Some(system) => system,
+                    None => *slot.insert(install(definition, world)?),
+                };
+                Some(Installed { system, call })
+            })
+            .flatten()
     }
 }
 
 pub type RunFn<O> =
     fn(&mut World, Entity, &str, &Chain<Handler>, &Invocation) -> Result<O, CommandFailure>;
 pub type AskFn = fn(&mut World, Entity, SourceRequest<'_>) -> Option<Suggested>;
-
-pub type CommandHandlers = Handlers<RunFn<i32>>;
-pub type ModifierHandlers = Handlers<RunFn<Modified>>;
-pub type SourceHandlers = Handlers<AskFn>;
-
-pub(crate) fn install<I, O, M>(world: &mut World, system: impl IntoSystem<I, O, M>) -> Entity
-where
-    I: SystemInput + 'static,
-    O: 'static,
-{
-    let mut system = IntoSystem::into_system(system);
-    system.initialize(world);
-    world.register_system(system).entity()
-}
 
 fn run_system<I: SystemInput + 'static, O: 'static>(
     world: &mut World,
@@ -181,69 +264,30 @@ impl<F: Send + Sync + 'static> GivenNothing<F> {
     }
 }
 
-pub(crate) struct NodeSystemPlugin<Q, G, F, M> {
-    pub(crate) key: HandlerKey,
-    pub(crate) system: Q,
-    pub(crate) given: G,
-    pub(crate) call: F,
-    pub(crate) marker: PhantomData<fn() -> M>,
-}
-
-impl<Q: Clone, G: Clone, F: Copy, M> Clone for NodeSystemPlugin<Q, G, F, M> {
-    fn clone(&self) -> Self {
-        Self {
-            key: self.key,
-            system: self.system.clone(),
-            given: self.given.clone(),
-            call: self.call,
-            marker: PhantomData,
-        }
-    }
-}
-
-impl<Q, G, F, I, O, M> Plugin for NodeSystemPlugin<Q, G, F, (I, O, M)>
-where
-    Q: IntoSystem<I, O, M> + Clone + Send + Sync + 'static,
-    G: Component + Clone,
-    F: Copy + Send + Sync + 'static,
-    I: SystemInput + 'static,
-    O: 'static,
-    M: 'static,
-{
-    fn build(&self, app: &mut App) {
-        let world = app.world_mut();
-        let system = install(world, self.system.clone());
-        world.entity_mut(system).insert(self.given.clone());
-        world.get_resource_or_init::<Handlers<F>>().insert(
-            self.key,
-            Installed {
-                system,
-                call: self.call,
-            },
-        );
-    }
-
-    fn is_unique(&self) -> bool {
-        false
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use bevy_ecs::prelude::In;
-    use mcrs_minecraft_command_context::{CommandResult, HandlerWorld};
+    use mcrs_minecraft_command_context::CommandResult;
 
     #[test]
-    fn only_an_inserted_key_has_a_handler() {
-        let mut world = World::new();
-        let system = install(&mut world, |_: In<Invocation>| -> CommandResult { Ok(0) });
+    fn only_a_defined_key_has_a_handler() {
+        let mut store = DefinitionStore::default();
+        let system = |_: In<Invocation>| -> CommandResult { Ok(0) };
         let call: RunFn<i32> = |_, _, _, _, _| Ok(0);
-        let mut handlers = CommandHandlers::default();
-        handlers.insert(HandlerKey(1), Installed { system, call });
+        let new = NewHandler {
+            key: HandlerKey(1),
+            definitions: &mut store,
+        };
+        new.define(system, GivenNothing(()), call);
+        let mut world = World::new();
+        world.insert_resource(Handlers::new(HandlerDefinitions::new(store)));
         for (key, found) in [(1, true), (0, false), (9, false)] {
             let handler = Handler::new(key, HandlerWorld::Any);
-            assert_eq!(handlers.get(handler).is_some(), found, "key {key}");
+            let run = Handlers::find::<RunFn<i32>>(&mut world, handler);
+            assert_eq!(run.is_some(), found, "key {key}");
+            let ask = Handlers::find::<AskFn>(&mut world, handler);
+            assert!(ask.is_none(), "key {key} is not a source");
         }
     }
 }

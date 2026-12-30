@@ -24,6 +24,7 @@ prescribe an architecture.
   the surface height.
 - **Fluid box** of an entity: FLD-DET-001.
 - **In** a fluid, **in water**, **in lava**, **fluid height**: FLD-DET-002.
+- **Fluid test**: the computation of FLD-DET-002 and FLD-EYE-001. FLD-DET-004 states its moment.
 - **Path contact**: FLD-DET-003.
 - **Eyes in** a fluid, **eyes in water**: FLD-EYE-001.
 - **Affected by fluids**: each entity, except a player with the flight state on.
@@ -98,7 +99,9 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 
 - **Inputs:** the box of the entity; its vehicle.
 - **Behavior:**
-  1. The fluid box is the box of the entity, made smaller by 0.001 on each side.
+  1. The fluid box is the box of the entity at the moment of the fluid test (FLD-DET-004), made
+     smaller by 0.001 on each side. The box is the one of `entity-physics.md`, section 2. The yaw of
+     the entity does not turn it.
   2. A boat or a raft that is not under water cuts the fluid box of its passenger. The part below
      the top of the box of the vehicle does not count. When no part is left, the passenger has no
      fluid box.
@@ -106,13 +109,20 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 - **Postconditions:** a boat or a raft is under water when the surface of its water is more than
   0.001 above the top of its box. The cell must be at that top. A player in a boat that floats
   touches no water, although the box of the player extends below the surface.
+- **Edge cases:**
+  - The box of a `slime`, a `magma_cube` or a `sulfur_cube` has the factor of its size. A larger
+    slime thus touches water from a larger distance.
+  - The box of a baby, of a pose and of the attribute `scale` counts in the same way
+    (`client-entities.md`, CENTS-RIDE-012, `entity-physics.md`, PHY-BOX-003).
+  - A boat, a raft, a minecart and an arrow have one size in each state. Their box has the dimensions
+    of the type.
 
-Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: E8.
 
 ### FLD-DET-002: In a fluid
 
 - **Inputs:** the fluid box; the fluid cells that the fluid box overlaps.
-- **Behavior:** in the base entity tick, before the entity moves:
+- **Behavior:** at the moment of FLD-DET-004:
   1. The entity touches a fluid cell when the fluid box overlaps the block position. The surface
      must be at or above the bottom of the fluid box.
   2. The height of a cell is the distance from the bottom of the box of the entity to the surface.
@@ -120,11 +130,14 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
      with no such cell.
   3. The entity is in a fluid when the fluid height of that fluid is more than 0.
 - **Postconditions:**
-  - The result does not change until the next base entity tick. The item entity is an exception
-    (IEN-MOV-006).
+  - The result does not change until the next fluid test of the entity.
   - An entity with no fluid box touches no fluid cell.
   - Make the fluid box larger by 1 on `x` and `z`. When a chunk that holds a block of this box is
     not loaded, the entity touches no fluid cell in this tick.
+  - The vanilla client also reads the fluid count (`chunk-data.md`, CHD-SEC-001) of each section that
+    this larger box overlaps. When no count is more than 0, the entity touches no fluid cell in this
+    tick, although the cells hold a fluid. The player then walks and jumps as in air. With correct
+    fluid counts, this test changes no result, so an implementation can test only the cells.
   - On the server, a chunk is loaded when its load is complete (FLD-DEV-001). On the client, a chunk
     is loaded when the client holds its data.
   - An entity that touches no fluid cell is in no fluid, and its eyes are in no fluid (FLD-EYE-001).
@@ -149,6 +162,35 @@ Provenance: `source_suggested`. Kind: client agreement, and deviation for a chun
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 
+### FLD-DET-004: Moment of the fluid test
+
+- **Inputs:** the type of the entity; its position in its tick.
+- **Behavior:** the server and the client use the same row:
+
+| Type | Fluid test |
+|------|------------|
+| a living entity, a boat, a raft, `firework_rocket`, `area_effect_cloud`, `eye_of_ender`, `evoker_fangs`, `shulker_bullet`, `llama_spit`, `fishing_bobber`, `lightning_bolt`, `ominous_item_spawner`, `experience_orb` | in the base entity tick, before the entity moves |
+| `item` | before the move and again after the move (IEN-MOV-006, steps 3 and 9) |
+| `arrow`, `spectral_arrow`, `trident` | after the move; no test in the in-ground state |
+| a thrown item and an accelerated projectile (`entity-physics.md`, PHY-ORD-005) | after the move |
+| `tnt` | after the move, the drag and the ground rule of PHY-ORD-005 |
+| each minecart type | after the move, as the last step of its tick |
+| `falling_block`, `end_crystal`, `item_frame`, `glow_item_frame`, `painting`, `leash_knot`, `cushion`, `interaction`, `block_display`, `item_display`, `text_display`, `marker` | none |
+
+- **Postconditions:**
+  - A type with no fluid test is in no fluid, its eyes are in no fluid, and no current pushes it.
+    This is true also when its box is full of water.
+  - An entity is in no fluid before its first fluid test.
+  - An entity that does not tick keeps its last result.
+  - An arrow in the in-ground state keeps its last result. When the water around it goes, the arrow
+    stays in water until it leaves the in-ground state.
+  - An entity that falls into water is in water at the end of that tick only when its test is after
+    the move. With a test before the move, it is in water one tick later.
+- **Edge cases:** the water contact of a falling block (`falling-block.md`, FBK-TCK-003) and the path
+  contact (FLD-DET-003) are other tests. They do not make the falling block an entity in water.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: E7.
+
 ### FLD-EYE-001: Eyes in a fluid
 
 - **Inputs:** the position `(x, y, z)`; the eye height `e`; the cells that the entity touches
@@ -161,8 +203,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
      (FLD-SURF-002).
 - **Postconditions:**
   - The test has no offset below the eyes.
-  - The base entity tick computes this result together with FLD-DET-002, from the same position. The
-    result does not change until the next computation of FLD-DET-002.
+  - The fluid test computes this result together with FLD-DET-002, from the same position. The
+    result does not change until the next fluid test.
   - When the entity touches no fluid cell, its eyes are in no fluid. This includes the case of a
     chunk that is not loaded (FLD-DET-002).
   - The test for the camera is a different test (CFOG-TYPE-001). It uses the position of the camera,
@@ -208,7 +250,7 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 ### FLD-CUR-002: Push of the current
 
 - **Inputs:** the cells that the entity touches (FLD-DET-002); their flow vectors; `v`.
-- **Behavior:** when the current pushes the entity, the base entity tick changes `v`:
+- **Behavior:** when the current pushes the entity, the fluid test changes `v`:
   1. For each fluid, visit the cells that the entity touches in ascending order of `x`, then `y`,
      then `z`. Let `f` be the largest height (FLD-DET-002) of the cells of this fluid that are
      visited until now. The cell adds its flow vector to the sum `S`. When `f` is less than 0.4, it
@@ -230,7 +272,8 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 | `drowned` | it swims |
 | an arrow | it is in the in-ground state (PRJ-FLT-003) |
 
-- **Edge cases:** an item entity uses IEN-MOV-007 in place of this rule.
+- **Edge cases:** an item entity uses IEN-MOV-007 in place of this rule. A type with no fluid test
+  (FLD-DET-004) gets no push.
 
 Provenance: `source_suggested_black_box_confirmed` for the push of a player by water along `x`
 (`fluid_motion_current`), `source_suggested` for all other cases. Kind: client agreement.
@@ -431,7 +474,7 @@ as `entity-physics.md`, section 13, does.
 
 ## 8. Experiments
 
-The recorder of `tools/mcrs_minecraft_client_recorder` ran these experiments. The scenarios
+The recorder of `tools/mcrs_minecraft_client_recorder` ran the experiments E1 to E6. The scenarios
 `fluid_air` and `fluid_motion` give the blocks and the inputs of each step.
 
 - **E1** (`fluid_motion_walk_deep`). Walk in water of the depth 9. The speed goes to 0.098 blocks in
@@ -452,6 +495,27 @@ The recorder of `tools/mcrs_minecraft_client_recorder` ran these experiments. Th
 - **E6** (`fluid_air_drop_into_water`). Fall 21 blocks into water of the depth 1. The health does
   not change (FLD-PHY-001).
 
+A script of `tools/vanilla-server` runs these experiments. It freezes the ticks, builds a pool of
+water sources, summons one entity of each type with the entity tag `NoGravity`, and steps the ticks
+one at a time. The entity predicate `is_in_water` gives the result after each step.
+
+- **E7** (moment of the test). Three parts:
+  1. Summon each type of FLD-DET-004 in the pool. After 2 ticks, each type of the last row is not in
+     water, and each other type is in water.
+  2. Summon the types above the pool with a velocity that moves them into the water in the first
+     tick. After tick 1, `tnt`, `item`, `minecart`, `arrow`, `snowball` and `wind_charge` are in
+     water. `experience_orb`, `oak_boat`, `armor_stand` and `firework_rocket` are not. They are in
+     water after tick 2. `falling_block` is in water after no tick.
+  3. Let an arrow stop in a block below water, and let another one stop in air. Then remove the
+     water of the first arrow, and put water at the second. After 3 ticks, the first arrow is in
+     water, and the second is not.
+- **E8** (box of the test). Summon an entity next to a vertical face of the water, at the distance
+  `d` from its centre to the face. The entity is in water when half of its width minus 0.001 is more
+  than `d`. The size 0 slime changes between 0.2 and 0.3, and the size 3 slime between 1.0 and 1.08.
+  The adult pig changes between 0.4 and 0.5, and the baby pig between 0.2 and 0.4. The `oak_boat`
+  changes between 0.65 and 0.72 with the yaw 0, 45 and 90. The `minecart` changes between 0.45 and
+  0.52, and the arrow between 0.2 and 0.3, with each yaw.
+
 ## 9. Unresolved
 
 These rules have no result yet:
@@ -460,6 +524,8 @@ These rules have no result yet:
   ceiling, the eyes cannot be between `8/9` and 1 in a source. The experiment needs the attribute
   `scale` at 0.25.
 - FLD-DET-001: a player in a boat.
+- FLD-DET-001 and FLD-DET-004: E7 and E8 have no fixture. The part of the client comes from the
+  reference alone.
 - FLD-CUR-001: the wall next to a fluid that falls, and the flow over an edge.
 - FLD-PHY-002: the attribute `water_movement_efficiency` and the effect `dolphins_grace`.
 - FLD-PHY-003, FLD-PHY-007 and FLD-PHY-008.

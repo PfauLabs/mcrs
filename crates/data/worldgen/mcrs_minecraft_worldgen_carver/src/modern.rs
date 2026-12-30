@@ -47,13 +47,6 @@ pub fn carve_source_into<T: CarveTarget>(
     true
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one cave carving pass"
-    )
-)]
 pub fn carve_caves<R: Random>(
     config: &CarverConfig,
     context: HeightContext,
@@ -156,13 +149,6 @@ fn sample_thickness<R: Random>(provider: FloatProvider, weird_bias: bool, rng: &
     thickness
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "the room centre, the thickness and the vertical scale differ at each call and are not stored together"
-    )
-)]
 fn create_room_into<T: CarveTarget>(
     target: &mut T,
     live: T::Live,

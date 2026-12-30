@@ -140,7 +140,7 @@ compare the bodies of each packet name with the report `body`.
   `update_attributes`, `section_blocks_update`, `block_update` and `level_particles` with the
   report `body`. Run `tree.py` of `translation-775/` with the parser id 16.
 - **Pack answer:** run `run.sh` for 26.2 with `--known-packs`, and again with no flag. Then let
-  the bot of `translation-776/` answer a 26.2 server with `minecraft:core` of version `26.1.2`.
+  the bot of `experiments/bot.py` answer a 26.2 server with `minecraft:core` of version `26.1.2`.
   Decode `select_known_packs` and `registry_data` of each capture.
 - **Client pack answer:** run `run.sh` for 26.1.2 with `commands-hover-client.txt` of
   `translation-775/`, `CLIENT_INPUT=client-hover-input.txt`, `NO_TEE=1`, an empty `INJECT` file,
@@ -376,14 +376,13 @@ it. Kind: wire. Confidence: high.
 
 - **Observer:** the 26.1 client.
 - **Behavior:** as TR777-CFG-001, with 26.2 and 26.1 in place of 26.4 and 26.3. The version of
-  the core pack is the name of the release, for example `26.1.2` or `26.2`. Thus the 26.1 client
-  never has the core pack of 26.2.
+  the core pack is the name of the release. Protocol 775 has the releases `26.1`, `26.1.1` and
+  `26.1.2`, so the offer has three core packs.
 - **Experiment, client capture:** the server of each release offers the core pack with the name
   of its release. The client of that release answers with the same pack.
 
 Provenance: `source_suggested_black_box_confirmed` (client capture) for the pack version, `design`
-for the full bodies. Reason: the down hop changes some bodies (TR775-CFG-004, TR775-CFG-005). Kind:
-wire. Confidence: high.
+for the rest. Kind: wire. Confidence: high.
 
 ### TR775-CFG-002: Synchronized registries
 
@@ -521,7 +520,10 @@ Confidence: high.
   the tags `minecraft:sulfur_cube_archetype/<a>` of items. The 26.1 client uses no such tag.
 - **Renamed tag:** the block tag `minecraft:concrete_powder` of 26.1 has the name
   `minecraft:concrete_powders` in 26.2. The down hop keeps the 26.2 tag, and it adds the tag
-  `minecraft:concrete_powder` with the same entries. Thus each tag of 26.1.2 is present.
+  `minecraft:concrete_powder` with the same entries.
+- **Tags from the previous hop:** the 26.1 client also reads `minecraft:convertable_to_mud` of blocks
+  and `minecraft:brewing_fuel` of items. The 26.2 packet has them (`translation-776.md`,
+  TR776-CFG-005), and they keep their names.
 - **Experiment, server capture:** 26.1.2 has one tag that 26.2 does not have:
   `minecraft:concrete_powder` of blocks. 26.2 has 37 tags that 26.1.2 does not have. For the tags
   of both versions in `minecraft:block`, `minecraft:item`, `minecraft:entity_type` and
@@ -530,8 +532,8 @@ Confidence: high.
 
 Provenance: `black_box_confirmed` (server capture) for the tags, `design` for the contents and the
 added tag. Reason: the 26.1 client predicts with the tags of its blocks, so a substitute must not
-change them. With the added tag, the 26.1 client has each tag that a 26.1.2
-server sends.
+change them. With the added tag and the tags of the previous hop, the 26.1 client has each tag of
+26.1.2 that it reads.
 Kind: wire. Confidence: high.
 
 ### TR775-CFG-007: References by key in NBT
@@ -540,6 +542,8 @@ Kind: wire. Confidence: high.
 - **Scope:** each body of TR775-CFG-004, each NBT value of TR775-CHK-002 and each NBT compound of
   TR775-SUB-014. These values name an entry by a String key, not by a numeric id. The down hop
   finds a reference by its value, as TR777-CFG-006 states.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,
+  TRN-NBT-002, never change.
 - **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
   `minecraft:entity_type`, `minecraft:sound_event` and `minecraft:particle_type`.
 - **Behavior:** a String value that is a key of the mapped set maps to its substitute (section 3).
@@ -668,6 +672,8 @@ two new families. The dripstone blocks have the look of sulfur. Kind: semantic. 
 
 - **Components:** as TR777-SUB-003. The client takes the default components from the substitute
   item. The patch maps by TR775-SUB-009 and TR775-SUB-013.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Count:** the substitutes cover each of the 31 source-only items.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registries.json`,
@@ -1043,7 +1049,7 @@ states. Kind: semantic. Confidence: high.
 ### TR775-SUB-014: Entity data of an item stack
 
 - **Observer:** the 26.1 client.
-- **Behavior:** as TR776-SUB-012 for `minecraft:entity_data` and `minecraft:bucket_entity_data`,
+- **Behavior:** as TR776-SUB-012 for `minecraft:entity_data`,
   with these changes.
 - **Entity type:** the id of the entity type maps by TR775-SUB-004. A sulfur cube becomes
   `minecraft:slime`.
@@ -1073,10 +1079,12 @@ wire. Confidence: high.
   value.
   1. `id` of `show_item` maps by TR775-SUB-003.
   2. `components` of `show_item` maps as the compound `components` of an item stack in NBT
-     (TR775-CFG-007). Thus the key `minecraft:sulfur_cube_content` is removed with its value.
+     (TR775-CFG-007 and `translation-nbt.md`, TRN-NBT-001). Thus the key
+     `minecraft:sulfur_cube_content` is removed with its value.
   3. `id` of `show_entity` maps by TR775-SUB-004.
 - **No substitute:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
-  substitute (TR775-GEN-003, complete tables). Thus the down hop never removes a hover.
+  substitute (TR775-GEN-003, complete tables). Thus a source-only key never removes a hover. A
+  component or a hover with no valid value goes away by `translation-nbt.md`, TRN-NBT-004.
 - **Count:** each key that the down hop removes from `components` of `show_item` adds 1 to
   `degraded`, with the condition of `translation-777.md`, TR777-GEN-004, item "Same meaning":
   - A key with no prefix `!` always adds 1. The tooltip of the hover does not show its value.
@@ -1091,7 +1099,8 @@ wire. Confidence: high.
   `minecraft:sulfur` and the key `item.minecraft.sulfur_cube_bucket` of a translation.
 - **No default values:** a hover item is an item stack in NBT, so TR775-SUB-013 does not apply.
 - **Depth:** the rule applies to each text in a text. These are the elements of `extra` and of
-  `with`, `separator`, `value` of `show_text` and `name` of `show_entity`.
+  `with`, `separator`, `fallback` of an object content, `value` of `show_text` and `name` of
+  `show_entity`.
 - **Dialog in a click event:** a click event with the action `show_dialog` holds a dialog. The
   dialog is a registry key or an inline dialog. The rule applies to each text and each item of an
   inline dialog, as TR775-SUB-016, item "Dialog", states.
@@ -1105,11 +1114,11 @@ wire. Confidence: high.
      decoration.
 - **Chat type:** a decoration has a translation key, a list of parameters and a style. It has no
   text. The key and the parameters keep their value. A chat type by registry id holds no style in
-  the packet. Its body is in the registry data, and it maps by TR775-CFG-007.
+  the packet. Its body is in the registry data, and each style in it maps by this rule.
 - **Signed parts:** the message of `player_chat` in the signed body is a String, not a text, and it
   keeps its bytes. Each part that this rule changes is outside the signature (TR775-GEN-005).
 - **Where:** the rule applies to each text and each style of TR775-SUB-016. A text in an NBT value
-  of TR775-CFG-007 maps by that rule.
+  of TR775-CFG-007 maps by this rule also.
 - **Result for a player:** the tooltip of the hover shows the substitute. The name of a new item or
   entity in the text is a translation that the 26.1 client does not have. Thus the client shows
   the key of the translation, for example `item.minecraft.sulfur_cube_bucket`.
@@ -1159,7 +1168,7 @@ closes the session as a text does. Kind: wire. Confidence: high.
 | CONFIGURATION, PLAY | `resource_pack_push` | prompt, optional (TR775-PLAY-011) | text |
 | CONFIGURATION, PLAY | `server_links` | label of each link, when the label is not a known link type | text |
 | CONFIGURATION, PLAY | `show_dialog` | the dialog: inline in CONFIGURATION, a holder in PLAY | item "Dialog" |
-| CONFIGURATION | `registry_data` | each body | NBT, by TR775-CFG-007 |
+| CONFIGURATION | `registry_data` | each text and each dialog of a body | text, item "Dialog" |
 | PLAY | `system_chat` | content | text |
 | PLAY | `set_action_bar_text`, `set_title_text`, `set_subtitle_text` | the text | text |
 | PLAY | `tab_list` | header, footer | text |
@@ -1182,7 +1191,7 @@ closes the session as a text does. Kind: wire. Confidence: high.
 | PLAY | `update_advancements` | title and description of the display of each added advancement | text |
 | PLAY | `set_entity_data` | each value of the serializers text and optional text | text |
 | PLAY | `set_entity_data` | an inline painting variant: title and author, each optional | text |
-| PLAY | `block_entity_data`, `level_chunk_with_light` | NBT of a block entity | NBT, by TR775-CFG-007 |
+| PLAY | `block_entity_data`, `level_chunk_with_light` | the texts of a block entity (`translation-nbt.md`, TRN-NBT-001) | text |
 | PLAY | each packet with an item stack in the network form | the components of the stack | table "Components" |
 
 - **Chat:** in a bound chat type, the sender name and the target name are texts. An inline chat
@@ -1198,7 +1207,7 @@ closes the session as a text does. Kind: wire. Confidence: high.
   - each inline dialog of `dialogs` of a `dialog_list`, with the same parts.
 
   The `item` of an `item` element is an item stack in NBT. It maps as the item of `show_item`
-  (TR775-SUB-015).
+  (`translation-nbt.md`, TRN-NBT-001). TRN-NBT-004 gives the result of an item with no valid value.
 - **Stacks:** TR775-SUB-013 lists the item stacks in the network form, also the nested stacks. A
   `set_entity_data` value of the serializer item stack and the stack of an `item` particle are
   such stacks. Each value of an exact component list, for example the cost of a merchant offer,
@@ -1220,8 +1229,8 @@ closes the session as a text does. Kind: wire. Confidence: high.
 | `minecraft:sign_text_front`, `minecraft:sign_text_back` | each of the four lines, and each filtered line when present |
 
 - **NBT components:** `minecraft:block_entity_data`, `minecraft:entity_data` and
-  `minecraft:bucket_entity_data` hold NBT. A text in them maps by TR775-CFG-007 when that rule
-  names the value.
+  `minecraft:bucket_entity_data` hold NBT. In a hop that maps this NBT, a text in it maps by its
+  shape. `translation-nbt.md`, TRN-HOP-001, gives these hops.
 - **Not a text:** these values are Strings, and they keep their value:
   - the pages of `minecraft:writable_book_content`;
   - the title and the author of `minecraft:written_book_content`;
@@ -1240,7 +1249,9 @@ closes the session as a text does. Kind: wire. Confidence: high.
     pattern, `minecraft:instrument` with an inline instrument, and a bundle with a named stack.
   - `set_entity_data` holds it in the text of a text display and in the custom name of a pig.
 - **Close:** a hover with a key that the client does not have closes the session in each place of
-  this rule. The client closes it when it decodes the packet. The packet does not reach the game.
+  this rule, except a block entity. The client closes it when it decodes the packet. The packet does
+  not reach the game. `translation-nbt.md`, TRN-CLS-001, gives the result in a block entity and in
+  the registry data.
 - **Reason of a disconnect:** `login_disconnect` and `disconnect` end the session in any case. With
   such a hover in the reason, the client does not show the reason. It shows a decode error that
   names the packet. Thus the hop maps the hover of a reason as each other hover.
@@ -1271,9 +1282,25 @@ closes the session as a text does. Kind: wire. Confidence: high.
 Provenance: `black_box_confirmed` (text carriers, carrier injection, login reason) for each
 packet row and each component type, `source_suggested` for the other texts of a row with more than
 one text, `design` for the scope. The bound chat type of `player_chat`
-has the form of the bound chat type of `disguised_chat`, which the text carriers confirm. A row
-with NBT has the provenance of TR775-CFG-007. Reason: the client decodes each text and each style
-of this rule, so each can close the session. Kind: wire. Confidence: high.
+has the form of the bound chat type of `disguised_chat`, which the text carriers confirm. The rows
+of `registry_data` and of a block entity have the provenance of TRN-CLS-001. Reason: the client
+decodes each text and each style of a packet, so each can close the session. Kind: wire.
+Confidence: high.
+
+### TR775-SUB-017: Source-only attribute in a partial predicate
+
+- **Observer:** the 26.1 client and a player.
+- **Scope:** the partial predicate `minecraft:attribute_modifiers` of an item predicate. The rule
+  applies to the network form and to NBT.
+- **Behavior:** the down hop removes each source-only attribute of TR775-SUB-007 from each
+  attribute set of the partial predicate. Each removed attribute adds 1 to `degraded`.
+- **Kept predicate:** the down hop keeps the partial predicate, also when an attribute set has no
+  element.
+- **Difference:** the hop to 770 removes the whole partial predicate (`translation-770.md`,
+  TR770-ITEM-006, item "Source-only attribute in a partial predicate").
+
+Provenance: `design`. Reason: the rest of the predicate keeps its meaning. The server decides the
+result of the predicate, so the client only shows the condition. Kind: wire. Confidence: high.
 
 ---
 
@@ -1927,14 +1954,16 @@ and its data is an empty compound. Kind: wire. Confidence: high.
 - **Behavior:** the up hop changes each claim as `translation-claims.md`, TRC-CLM-002 to
   TRC-CLM-004, states. It maps the item id and each component type id by a join by key, from 26.1
   to 26.2. It keeps each hash and each count.
-- **Equal forms:** each component type of 26.1 has the same persistent form and the same hash in
-  26.2. Thus no type is unsafe at this hop (TRC-HOP-001).
+- **No unsafe value:** each component type of 26.1 has the same persistent form and the same hash
+  in 26.2. In the NBT of `minecraft:entity_data`, `minecraft:block_entity_data` and
+  `minecraft:bees`, the down hop makes only changes of a name (TR775-CFG-007,
+  `translation-claims.md`, TRC-CLM-008). Thus no type is unsafe at this hop.
 - **Hashes that differ:** the down hop can change the persistent form of a stack. Then the 26.1
   hash of the slot differs from the 26.2 hash of the stack of the server, with the result of
   TRC-CLM-005. These are the cases:
   1. the stack has `minecraft:sulfur_cube_content`, which 26.1 does not have (TR775-SUB-009);
   2. a component names a source-only key at some depth, for example a source-only item in a
-     bundle, or a source-only block in a block predicate;
+     bundle, a source-only block in a block predicate, or a source-only passenger in entity data;
   3. `minecraft:attribute_modifiers` has a modifier of TR775-SUB-007;
   4. the item is a source-only item, and the claim names its substitute;
   5. the patch has a value of TR775-SUB-013.
@@ -1998,21 +2027,15 @@ its run makes, and no run makes each packet. Kind: wire. Confidence: medium.
   VarInt count of at most 64, and then the namespace, the id and the version of each pack. A larger
   count does not decode in the 26.1 form (TR777-GEN-003).
 - **26.1 client:** it answers with each offered pack that it has, with the same namespace, id and
-  version. A 26.2 server offers the core pack of version `26.2`. Thus a vanilla 26.1 client
-  answers with an empty list.
+  version.
 - **26.2 server:** an answer can be equal to the offer, pack by pack and in the same order. Then the
   server sends no body for the entries of those packs. For each other answer, it sends the body of
-  each entry. An answer with a pack of version `26.1.2` is such an other answer. The server does
-  not close the session for it.
-- **Behavior:** the up hop writes the answer as an empty list. It does not change the version of a
-  pack to `26.2`, and it does not send the packs of the client on.
-- **Count:** each pack that the up hop removes from the answer adds 1 to `pruned`
-  (`translation-777.md`, TR777-GEN-004). For a vanilla 26.1 client, the answer is already an empty list, so
-  the count is 0.
-- **Result:** the 26.2 server sends the body of each entry, also when the 26.1 client copies the
-  offer. Thus the down hop gets each body that it changes (TR775-CFG-004, TR775-CFG-005).
-- **Routes:** on a route to a server above 26.2, the hops above this hop also make the server send
-  each body (TR777-CFG-001). On a route that ends at a 26.2 server, this rule gives the bodies.
+  each entry. The server does not close the session for such an answer.
+- **Behavior:** the up hop writes the answer by TR777-CFG-001. The core pack of `26.1`, `26.1.1` or
+  `26.1.2` becomes the core pack of `26.2`. A core pack of another version goes away, also one of
+  `26.2`.
+- **Count:** each pack that goes away adds 1 to `pruned` (`translation-777.md`, TR777-GEN-004). For a
+  vanilla 26.1 client, the count is 0.
 - **Experiment, pack answer:** the 26.2 server offers `minecraft:core` of version `26.2`. With an
   answer that is equal to the offer, no entry of `registry_data` has a body. With an empty answer,
   and with `minecraft:core` of version `26.1.2`, each entry has a body, and the bot joins.
@@ -2022,9 +2045,7 @@ its run makes, and no run makes each packet. Kind: wire. Confidence: medium.
 
 Provenance: `source_suggested_black_box_confirmed` (pack answer) for the result on the 26.2 server,
 `black_box_confirmed` (client pack answer) for the answer of the 26.1 client, `design` for the
-empty list. Reason: with an
-answer that is equal to the offer, the server sends no body. The down hop cannot change a body that
-it does not get. Kind: wire. Confidence: high.
+change of the version. Reason: TR777-CFG-001 gives it. Kind: wire. Confidence: high.
 
 ---
 

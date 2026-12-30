@@ -26,6 +26,10 @@ fn data_pack_text_checks_its_item_hover_at_load() {
             "REG-FLD-502 removal fields",
             text(r#""stick""#, "1", r#""!lore": {"ignored": 1}"#),
         ),
+        (
+            "TXT-JSN-004 numbers of the hover",
+            text(r#""stick""#, "4294967297.5", r#""max_stack_size": 16.5"#),
+        ),
     ];
     for (case, json) in &loads {
         if let Err(error) = read_named::<Text>(set, json) {

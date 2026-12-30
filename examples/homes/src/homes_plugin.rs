@@ -19,12 +19,12 @@ use mcrs_minecraft_command_context::{
 };
 use mcrs_minecraft_command_effects::{
     AppCommandsExt, Ask, Call, CommandOutput, CustomArgument, EffectQueue, Feedback, Input,
-    Refusal, SuggestionChoice, Token, TypeNode, Worlds,
+    PlayerChangeError, Refusal, SuggestionChoice, Token, TypeNode, Worlds,
 };
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_player_state::Arrival;
+use mcrs_minecraft_engine_player_state::{Arrival, TeleportRefusal};
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
@@ -366,8 +366,12 @@ fn move_player(worlds: &mut Worlds<'_>, Move { player, to }: Move) {
         translation: to,
         ..entry.transform
     };
-    if let Err(error) = worlds.teleport(player, dimension, Arrival::absolute(transform)) {
-        bevy_log::warn!("a player did not move: {error}");
+    match worlds.teleport(player, dimension, Arrival::absolute(transform)) {
+        Ok(_) => {}
+        Err(error @ PlayerChangeError::Teleport(TeleportRefusal::Cancelled)) => {
+            bevy_log::debug!("a player did not move: {error}");
+        }
+        Err(error) => bevy_log::warn!("a player did not move: {error}"),
     }
 }
 

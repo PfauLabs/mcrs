@@ -34,6 +34,10 @@ sources:
   - crates/render/entity/mcrs_minecraft_entity_gpu/examples/stress_field.rs
   - crates/network/mcrs_minecraft_network/src/identity.rs
   - tests/it/vanilla_server.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/login_settings.rs
+  - crates/engine/entity/mcrs_minecraft_engine_physics/benches/entity_pass.rs
+  - tools/fixtures/mcrs_molang_fixtures/src/environment.rs
+  - docs/spec/login.md
   - issue:82
   - crates/app/client/mcrs_minecraft_client_local_server/src/local_server.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
@@ -44,9 +48,9 @@ sources:
   - tools/mcrs_minecraft_mcp/src/main.rs
   - tools/mcrs_minecraft_mcp/src/handle.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 
@@ -58,21 +62,27 @@ Public client plugin fields, including `ClientRegistriesPlugin.defer_definitions
 
 ## Server
 
-The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING`, `MCRS_FORWARDING_PROXIES` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, a secret in `MCRS_FORWARDING_SECRET` with any mode other than `velocity`, or any mode other than `off` while `MCRS_ONLINE_MODE` is on. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
+The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_BIND_ADDRESS`, `MCRS_DIMENSION_EXECUTOR`, `MCRS_NETWORK_READ_MODE`, `MCRS_FORWARDING`, `MCRS_FORWARDING_PROXIES`, `MCRS_PROXY_UPSTREAMS`, `MCRS_SHORT_UPDATE_TAGS` and `MCRS_SHORT_UPDATE_TAGS_KEEP` are stricter. A value that does not parse stops the server, and so does a forwarding mode without what it needs: `velocity` with an empty `MCRS_FORWARDING_SECRET`, `bungeecord` with no token or an empty one, a token in `MCRS_FORWARDING_TOKENS` with any mode other than `bungeecord`, a secret in `MCRS_FORWARDING_SECRET` with any mode other than `velocity`, or any mode other than `off` while `MCRS_ONLINE_MODE` is on. A list in `MCRS_SHORT_UPDATE_TAGS_KEEP` while `MCRS_SHORT_UPDATE_TAGS` is off stops the server too. [Connections and proxies](/docs/en/server/connections/) shows how to put the server behind a proxy with these variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
 
 A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off`, `0`, `false` or `no` for off, in upper or lower case. Whitespace around a value is removed before it is read.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `MCRS_PORT` | `25565` | Port to listen on. The server listens on all interfaces (`0.0.0.0`). Allowed: 1 to 65535. |
+| `MCRS_BIND_ADDRESS` | `0.0.0.0` | IP address to listen on, without a port. The default is all IPv4 interfaces. `127.0.0.1` accepts only connections from the same machine. |
+| `MCRS_PORT` | `25565` | Port to listen on. Allowed: 1 to 65535. |
 | `MCRS_COMPUTE_THREADS` | plugin default | Size of the compute thread pool. A positive number. |
+| `MCRS_DIMENSION_EXECUTOR` | `single` | How the systems of the tick of one dimension run: `single` or `multi`, in upper or lower case. With `single` they run one after the other. With `multi` systems that use separate data run at the same time, systems with an explicit order run in that order, and a sync point stops all of them; this has an effect only with more than one compute thread. In both modes the dimensions tick at the same time, and a system with much work splits it across threads. The systems of the main world always run one after the other. In our measurements with up to 2000 players, `single` had the lower median tick. Plugins with long systems can change that: measure both under your own load and keep the one that fits your case. |
+| `MCRS_NETWORK_READ_MODE` | `auto` | How the server reads the sockets of the players: `auto`, `io_uring`, `epoll` or `tokio`. `auto` takes the first of `io_uring`, `epoll` and `tokio` that works. `io_uring` and `epoll` exist only on Linux (`io_uring` needs Linux 6.1 or newer) and read all sockets on one thread, at most once per millisecond, which costs less CPU with many players. The default seccomp profile of Docker blocks `io_uring`, so `auto` takes `epoll` in a container. If the mode you name does not work, the server does not start. The log shows the choice after `network read mode`. |
 | `MCRS_WORLD_SEED` | `0` | World seed, signed or unsigned 64-bit. A negative seed keeps its bits, like a Java long. |
 | `MCRS_WORLD_PRESET` | `normal` | World preset, short (`flat`) or namespaced (`minecraft:flat`), lower-cased. |
 | `MCRS_DEFAULT_GAMEMODE` | the mode of a saved world, `creative` otherwise | Game mode of a new player: `survival`, `creative`, `adventure` or `spectator`. A set value also applies to a saved world and replaces the mode in its `level.dat`. |
 | `MCRS_DIFFICULTY` | `easy` | World difficulty: `peaceful`, `easy`, `normal` or `hard`, or its number from `0` to `3`. Every start applies it over the saved difficulty; see [the difficulty of a world](/docs/en/server/worlds/#the-difficulty-is-set-at-every-start). |
 | `MCRS_MOB_AI` | on | Whether mobs think. Off removes the mob brain plugin. |
+| `MCRS_DEBUG_VIEWS` | off | Whether an operator can see the path and the goals of a mob in the debug screens of the vanilla client. |
 | `MCRS_LAN_ANNOUNCE` | on | Whether the server announces itself on the local network. A server that listens on loopback never announces. |
 | `MCRS_COMPRESSION_THRESHOLD` | `256` | Packet size in bytes from which packets are compressed. A negative number turns compression off. |
+| `MCRS_SHORT_UPDATE_TAGS` | off | Whether a join sends only the tags that a client reads. It cuts the compressed update tags packet of the vanilla pack from about 16 KB to about 10 KB for the clients of 26.1 and later; older clients get the full packet. A player can see these differences: a command does not suggest a left-out tag, the debug screen does not show it, a creative search for `#tag` does not find it, a resource pack model that tests it sees false, a saved creative toolbar can show an empty slot, and a client mod that reads it finds no members. The server then writes each set of items in item components as a member list, so a later change of a tag does not change a stack that the client already holds. A plugin that sends a raw packet, stack or text that names a left-out tag disconnects the client: write the member list, or add the tag to `MCRS_SHORT_UPDATE_TAGS_KEEP`. |
+| `MCRS_SHORT_UPDATE_TAGS_KEEP` | unset | Comma-separated tag ids that the short packet keeps as well, for example `#minecraft:planks,mcrs:ores`. A leading `#` is optional, and an id with no namespace is in `minecraft`. A name applies in each registry that has it. Needs `MCRS_SHORT_UPDATE_TAGS`. |
 | `MCRS_ACCEPT_TRANSFERS` | off | Whether the server accepts players that another server transfers. |
 | `MCRS_ENABLE_STATUS` | on | Whether the server answers status requests (the server list ping). |
 | `MCRS_HIDE_ONLINE_PLAYERS` | off | Whether the status leaves out the names of online players. The counts stay. |
@@ -90,11 +100,12 @@ A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off
 | `MCRS_LOCAL_PACKS` | none | Comma-separated names of extra local data pack folders; see [Add and check data packs](/docs/en/server/data-packs/) for selection, precedence and validation. |
 | `MCRS_SPAWN` | none | Join position as `x,y,z` in blocks, also read by the integrated server; see [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 | `MCRS_JOIN_DISTANCE` | `3` | How many columns around the player are loaded and lit before the player enters, from 0 to 32. A smaller value lets the player in sooner. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
+| `MCRS_MAX_VIEW_DISTANCE` | `16` | The largest view distance that a player gets in every dimension, in columns, from 2 to 96. The server uses the smaller of this value and the render distance that the client asks for. A plugin can set another limit for a dimension or for a player. |
 | `MCRS_METRICS_ADDRESS` | none | IP address and port of the metrics endpoint for Prometheus, for example `127.0.0.1:9100`. The server answers `GET /metrics` there. Without the variable the server collects no metrics. If the address is in use, the server writes an error to the log and runs without metrics. The endpoint has no password, so do not open the port to the internet. |
 | `MCRS_KEEP_SPAWN_LOADED` | `off` | When `on`, the server keeps the columns that a join needs around the world spawn loaded while no player is online. The dimension that players enter then keeps ticking, and the columns stay in memory. See [join-position rules](/docs/en/server/worlds/#where-a-player-joins). |
 
 <Aside type="caution" title="Online mode off">
-With `MCRS_ONLINE_MODE` off, the server checks nobody.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet.
+With `MCRS_ONLINE_MODE` off, the server checks nobody.[^82] It listens on `0.0.0.0:25565`, and anyone who connects can use any player name. Do not open the port to the internet. [Who can join: accounts, old clients and limits](/docs/en/server/login/#check-players-with-online-mode) describes online mode.
 </Aside>
 
 The server also reads `ops.json`, `whitelist.json` and ban files from the working directory. Those are files, so this table does not list them.
@@ -112,10 +123,9 @@ The MCP launcher's client workflow is described in [Automate the client](/docs/e
 | Variable | Used by | What it does |
 |---|---|---|
 | `MCRS_BLESS` | tests of mesh and render shader layouts | `1` rewrites the generated or expected files. The value must be exactly `1`. Without it, stale files fail the check. |
-| `MCRS_JAR_WORKERS` | online download test of the client jar crate | Number of download workers, default 4. This does not set the workers of the client binary. |
-| `MCRS_CLIENT_JAR` | entity render test | Path to the client jar. |
 | `MCRS_VANILLA_SERVER_JAR`, `MCRS_SCENE_CLIENT`, `MCRS_SCENE_ENTITIES` | `scene_frames` test of the client | Server jar, another client binary, and where scene entities come from: `summon`, `record` or `skip` (the default). |
 | `MCRS_MOLANG_CORPUS`, `MCRS_GPU_FUZZ_PROGRAMS` | Molang tests | Path to the corpus file, and the number of fuzz programs (default 10000). |
+| `MCRS_BENCH_THREADS` | `entity_pass` bench of the engine physics | Number of threads of the bench. The default is the available parallelism. |
 | `MCRS_BENCH_WORLD`, `MCRS_BENCH_AREA` | `random_ticks_save` bench | A saved world directory, and `<dimension> <x> <z> <radius>` to load only that area. The center coordinates are blocks; the radius is columns. Without a world directory the bench skips the run. |
 | `MCRS_BIN` | [`mob-bench/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/mob-bench/run.sh) | Path to the `mcrs` binary. The bench sets the server variables itself. |
 | `MCRS_VANILLA_SERVER` | [`vanilla-server/run.sh`](https://github.com/PfauLabs/mcrs/blob/main/tools/vanilla-server/run.sh) | Address of a vanilla server that the script gives to the `mcrs` join test. |

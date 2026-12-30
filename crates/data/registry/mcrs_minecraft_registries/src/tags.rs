@@ -89,10 +89,12 @@ impl TagTable {
         self.tags.get(number)
     }
 
+    pub(crate) fn members_of(&self, number: usize) -> Option<&[u16]> {
+        Some(self.tag(number)?.members.as_deref().unwrap_or_default())
+    }
+
     fn members(&self, number: usize) -> &[u16] {
-        self.tag(number)
-            .and_then(|tag| tag.members.as_deref())
-            .unwrap_or_default()
+        self.members_of(number).unwrap_or_default()
     }
 
     pub(crate) fn contains(&self, number: usize, id: usize) -> bool {

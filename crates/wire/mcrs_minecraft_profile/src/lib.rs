@@ -5,6 +5,7 @@ mod profile;
 mod profile_error;
 mod profile_id;
 mod profile_identity;
+mod profile_properties;
 mod property;
 mod uuid_ints;
 
@@ -15,5 +16,6 @@ pub use profile::{Profile, SkinPatch};
 pub use profile_error::{MAX_PROPERTIES, ProfileError};
 pub use profile_id::read_profile_id;
 pub use profile_identity::{GameProfileValue, ProfileIdentity};
-pub use property::{Property, check_properties, grouped_by_name};
+pub use profile_properties::ProfileProperties;
+pub use property::{Property, grouped_by_name};
 pub use uuid_ints::{ints_uuid, uuid_ints};

@@ -4,15 +4,16 @@ use std::io::Write;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::{
-    ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, text_entries,
+    ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, is_one, one, text_entries,
 };
-use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_registries::{
-    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames, dispatch,
+    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
     registry_value,
 };
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_voxel::BlockPos;
 use serde::de::Error as _;
@@ -21,8 +22,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 macro_rules! particle_types {
     ($($variant:ident $(($payload:ty))?),* $(,)?) => {
         #[registry_value]
+        #[data_value(registry = mcrs_minecraft_particle_key::particle_type_keys::ParticleType)]
         #[derive(mcrs_minecraft_registries::FromWire)]
-        #[dispatch(registry = mcrs_minecraft_particle_key::particle_type_keys::ParticleType)]
         #[derive(Clone, Debug, PartialEq)]
         pub enum ParticleOptions<M: Refs = Resolved> {
             $($variant $(($payload))?),*
@@ -174,6 +175,7 @@ pub struct BlockStateValue {
     pub properties: BTreeMap<String, String>,
 }
 
+#[data_value]
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum BlockStateRepr {
@@ -224,7 +226,7 @@ impl Resolve for BlockStateValue {
         Ok(named)
     }
 
-    fn name<C: Namer>(&self, _: &C) -> Result<Self, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, _: &C) -> Result<Self, ResolveError> {
         Ok(self.clone())
     }
 }
@@ -275,10 +277,6 @@ pub struct GeyserParticle {
 pub struct GeyserBaseParticle {
     pub water_blocks: PositiveInt,
     pub burst_impulse_base: f32,
-}
-
-fn one() -> f32 {
-    1.0
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -332,10 +330,6 @@ fn white() -> RgbInt {
 
 fn is_white(color: &RgbInt) -> bool {
     *color == white()
-}
-
-fn is_one(power: &f32) -> bool {
-    *power == 1.0
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -407,7 +401,7 @@ pub enum PositionSource {
     Entity { entity_id: i32, y_offset: f32 },
 }
 
-#[dispatch(registry = mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType, key_last)]
+#[data_value(registry = mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType, key_last)]
 enum PositionSourceRepr {
     Block { pos: [i32; 3] },
     Entity {},

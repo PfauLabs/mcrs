@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol_serverbound::packet_ids::v777 as serverbound_v777;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation_core::{Malformed, Settings, TranslateError};
 
-use crate::driver::{Driver, Packet, id, string, var_int};
+use crate::driver::{Driver, Packet, id, var_int};
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -79,7 +79,11 @@ fn claims_map_by_key_and_unsafe_values_never_match() {
     ]
     .concat();
     let cases = [
-        (claim(apple, 2, &[(consumable.0, 5)], &[]), never_match, 1),
+        (
+            claim(apple, 2, &[(consumable.0, 5)], &[]),
+            never_match.clone(),
+            1,
+        ),
         (
             claim(apple, 2, &[], &[consumable.0]),
             claim(native_apple, 2, &[], &[consumable.1]),
@@ -91,7 +95,35 @@ fn claims_map_by_key_and_unsafe_values_never_match() {
             0,
         ),
     ];
-    for (carried, expected_carried, resynced) in cases {
+    let unsafe_values = [
+        "equippable",
+        "use_remainder",
+        "charged_projectiles",
+        "bundle_contents",
+        "pot_decorations",
+        "container",
+        "sulfur_cube_content",
+        "lock",
+        "can_break",
+        "can_place_on",
+        "entity_data",
+        "block_entity_data",
+        "bees",
+    ]
+    .map(|key| {
+        let value = [(component(777, key), 4)];
+        (claim(apple, 2, &value, &[]), never_match.clone(), 1)
+    });
+    let safe_values = ["bucket_entity_data", "custom_data"].map(|key| {
+        (
+            claim(apple, 2, &[(component(777, key), 4)], &[]),
+            claim(native_apple, 2, &[(component(778, key), 4)], &[]),
+            0,
+        )
+    });
+    for (carried, expected_carried, resynced) in
+        cases.into_iter().chain(unsafe_values).chain(safe_values)
+    {
         let body = [click_head(), var_int(1), vec![0x00, 0x05, ABSENT], carried].concat();
         let expected = [
             click_head(),
@@ -131,36 +163,6 @@ fn claims_that_do_not_decode_in_the_older_form_close_the_session() {
         );
         assert_eq!(driver.counters().resynced, 0);
     }
-}
-
-#[test]
-fn known_packs_of_the_older_client_reach_the_server_as_an_empty_list() {
-    let answer = [
-        var_int(1),
-        string("minecraft"),
-        string("core"),
-        string("26.4"),
-    ]
-    .concat();
-    let mut driver = Driver::configuration(Settings::default());
-    assert_eq!(
-        driver.up(
-            serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
-            &answer
-        ),
-        Ok(vec![(
-            serverbound_v778::configuration_serverbound::SELECT_KNOWN_PACKS,
-            var_int(0)
-        )])
-    );
-    assert!(
-        driver
-            .up(
-                serverbound_v777::configuration_serverbound::SELECT_KNOWN_PACKS,
-                &answer[..answer.len() - 1]
-            )
-            .is_err()
-    );
 }
 
 #[test]

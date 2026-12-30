@@ -1,11 +1,11 @@
-use std::fmt;
 use std::io::Write;
 
-use serde::de::{Error as _, MapAccess, SeqAccess, Visitor, value};
+use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_codec::BoundedString;
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_data_value::{DataKind, DataValue};
+use mcrs_minecraft_wire::{Bounded, Decode, Encode};
 
 use crate::{MAX_PROPERTIES, ProfileError};
 
@@ -50,7 +50,7 @@ pub(crate) fn same_groups(left: &[Property], right: &[Property]) -> bool {
         })
 }
 
-pub fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>> {
+pub(crate) fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>> {
     for property in properties {
         BoundedString::<64>::check(&property.name)?;
         BoundedString::<32767>::check(&property.value)?;
@@ -65,47 +65,36 @@ pub fn check_properties(properties: &[Property]) -> Result<(), ProfileError<'_>>
 }
 
 pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property>, D::Error> {
-    struct PropertiesVisitor;
-
-    impl<'de> Visitor<'de> for PropertiesVisitor {
-        type Value = Vec<Property>;
-
-        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-            f.write_str("a list of properties or a map of values by name")
-        }
-
-        fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-            let properties = Vec::<Property>::deserialize(value::SeqAccessDeserializer::new(seq))?;
-            check_properties(&properties).map_err(A::Error::custom)?;
-            Ok(grouped_by_name(properties))
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-            let mut properties = Vec::new();
-            let mut names = 0;
-            while let Some((name, values)) = map.next_entry::<String, Vec<String>>()? {
-                names += 1;
-                if names > MAX_PROPERTIES {
-                    return Err(A::Error::custom(format_args!(
-                        "Cannot have more than {MAX_PROPERTIES} properties, but was {names}"
-                    )));
-                }
-                let count = properties.len().saturating_add(values.len());
-                if count > MAX_PROPERTIES {
-                    return Err(A::Error::custom(ProfileError::TooManyProperties(count)));
-                }
-                properties.extend(values.into_iter().map(|value| Property {
-                    name: name.clone(),
-                    value,
-                    signature: None,
-                }));
+    let value = DataValue::deserialize(d)?;
+    let properties = if value.as_ref().kind() == DataKind::List {
+        value.read::<Vec<Property>, D::Error>()?
+    } else {
+        let entries = value.as_ref().entries().ok_or_else(|| {
+            D::Error::custom("expected a list of properties or a map of values by name")
+        })?;
+        let mut properties = Vec::new();
+        for (index, (name, values)) in entries.enumerate() {
+            let names = index.saturating_add(1);
+            if names > MAX_PROPERTIES {
+                return Err(D::Error::custom(format_args!(
+                    "Cannot have more than {MAX_PROPERTIES} properties, but was {names}"
+                )));
             }
-            check_properties(&properties).map_err(A::Error::custom)?;
-            Ok(grouped_by_name(properties))
+            let values = values.read::<Vec<String>, D::Error>()?;
+            let count = properties.len().saturating_add(values.len());
+            if count > MAX_PROPERTIES {
+                return Err(D::Error::custom(ProfileError::TooManyProperties(count)));
+            }
+            properties.extend(values.into_iter().map(|value| Property {
+                name: name.to_owned(),
+                value,
+                signature: None,
+            }));
         }
-    }
-
-    d.deserialize_any(PropertiesVisitor)
+        properties
+    };
+    check_properties(&properties).map_err(D::Error::custom)?;
+    Ok(grouped_by_name(properties))
 }
 
 impl<S: Encode> Encode for Property<S> {
@@ -124,4 +113,43 @@ impl<'a, S: Decode<'a>> Decode<'a> for Property<S> {
             signature: Option::decode(r)?,
         })
     }
+}
+
+pub(crate) struct WireProperty<'a> {
+    pub(crate) name: Bounded<&'a str, 64>,
+    pub(crate) value: Bounded<&'a str, 32767>,
+    pub(crate) signature: Option<Bounded<&'a str, 1024>>,
+}
+
+impl Encode for WireProperty<'_> {
+    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        self.name.encode(&mut w)?;
+        self.value.encode(&mut w)?;
+        self.signature.encode(w)
+    }
+}
+
+impl<'a> Decode<'a> for WireProperty<'a> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
+        Ok(WireProperty {
+            name: Bounded::decode(r)?,
+            value: Bounded::decode(r)?,
+            signature: Option::decode(r)?,
+        })
+    }
+}
+
+pub(crate) fn encode_properties(
+    properties: &[Property],
+    w: impl Write,
+) -> mcrs_minecraft_wire::Result<()> {
+    let wire = properties
+        .iter()
+        .map(|property| WireProperty {
+            name: Bounded(&property.name),
+            value: Bounded(&property.value),
+            signature: property.signature.as_deref().map(Bounded),
+        })
+        .collect();
+    Bounded::<Vec<WireProperty>, MAX_PROPERTIES>(wire).encode(w)
 }

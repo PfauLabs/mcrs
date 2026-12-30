@@ -7,6 +7,8 @@ pub enum ArmourSlot {
 }
 
 impl ArmourSlot {
+    pub const ALL: [Self; 4] = [Self::Feet, Self::Legs, Self::Chest, Self::Head];
+
     #[must_use]
     pub const fn index(self) -> u16 {
         match self {

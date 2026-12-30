@@ -1,8 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
 
-use mcrs_minecraft_client_jar::vanilla_dir;
+use mcrs_minecraft_client_jar::{vanilla_file, vanilla_files};
 use mcrs_minecraft_registries::{Declaration, Diagnostic, Missing, Referrer};
 use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
@@ -49,7 +48,7 @@ fn a_registry_past_the_tag_range_fails_to_load() {
 #[test]
 fn tag_members_resolve_in_order_without_duplicates() {
     type Files<'a> = &'a [(&'a str, &'a str)];
-    let cases: [(Files<'_>, &str, Option<&[&str]>); 9] = [
+    let cases: [(Files<'_>, &str, Option<&[&str]>); 10] = [
         (
             &[
                 ("x", r##"{"values":["c","#t:y","a"]}"##),
@@ -108,6 +107,11 @@ fn tag_members_resolve_in_order_without_duplicates() {
             Some(&["minecraft:stone"]),
         ),
         (&[("e", r#"{"values":[]}"#)], "t:e", Some(&[])),
+        (
+            &[("x", r#"{"values":["stone"],"values":["dirt"]}"#)],
+            "t:x",
+            Some(&["minecraft:dirt"]),
+        ),
     ];
     for (files, name, expected) in cases {
         let (registries, _) = block_tags(files).load(declarations()).unwrap();
@@ -169,11 +173,6 @@ fn files_merge_in_stack_order_from_the_last_valid_replace() {
 fn a_schema_invalid_tag_file_still_makes_the_tag_exist_and_malformed_json_does_not() {
     let files = [
         ("schema", r#"{"values":[3]}"#, true),
-        (
-            "duplicate",
-            r#"{"values":["stone"],"values":["dirt"]}"#,
-            true,
-        ),
         ("empty", "", true),
         ("blank", " \n\t ", true),
         ("malformed", "{", false),
@@ -421,27 +420,14 @@ struct Protocol {
     protocol_id: u32,
 }
 
-fn files_under(root: &Path, prefix: &str, pack: &str, packs: &mut Packs) {
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        for entry in fs::read_dir(&dir).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                stack.push(path);
-                continue;
-            }
-            let relative = path
-                .strip_prefix(root)
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .to_owned();
-            packs.files_mut().insert(
-                pack,
-                format!("{prefix}{relative}"),
-                fs::read(&path).unwrap(),
-            );
-        }
+fn vanilla_under(root: &str, prefix: &str, pack: &str, packs: &mut Packs) {
+    for path in vanilla_files(root, "").unwrap() {
+        let relative = path.strip_prefix(root).unwrap();
+        packs.files_mut().insert(
+            pack,
+            format!("{prefix}{relative}"),
+            vanilla_file(&path).unwrap(),
+        );
     }
 }
 
@@ -460,11 +446,9 @@ fn shipped_block_tags_load_as_the_reported_set() {
     let declarations = [Declaration::fixed(rl("block"), names)];
 
     let mut packs = Packs::new();
-    files_under(
-        &vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("tags/block"),
-        "data/minecraft/tags/block/",
+    vanilla_under(
+        "tags/block",
+        "data/minecraft/tags/block",
         "vanilla",
         &mut packs,
     );
@@ -500,30 +484,24 @@ fn shipped_block_tags_load_as_the_reported_set() {
 #[test]
 fn a_replacing_feature_pack_tag_holds_only_its_own_members() {
     let declarations: Vec<Declaration> = vec![Declaration::data::<VillagerTrade>().into()];
-    let trade = vanilla_dir()
-        .expect("the vanilla data pack is installed")
-        .join("datapacks/trade_rebalance");
+    let trade = |path: &str| format!("datapacks/trade_rebalance/{path}");
     let mut packs = Packs::new().feature(
         "trade_rebalance",
-        fs::read(trade.join("pack.mcmeta")).unwrap(),
+        vanilla_file(&trade("pack.mcmeta")).unwrap(),
     );
-    files_under(
-        &vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("villager_trade"),
-        "data/minecraft/villager_trade/",
+    vanilla_under(
+        "villager_trade",
+        "data/minecraft/villager_trade",
         "vanilla",
         &mut packs,
     );
-    files_under(
-        &vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("tags/villager_trade"),
-        "data/minecraft/tags/villager_trade/",
+    vanilla_under(
+        "tags/villager_trade",
+        "data/minecraft/tags/villager_trade",
         "vanilla",
         &mut packs,
     );
-    files_under(&trade.join("data"), "data/", "trade_rebalance", &mut packs);
+    vanilla_under(&trade("data"), "data", "trade_rebalance", &mut packs);
     let (registries, _) = packs.load(declarations).unwrap();
 
     #[derive(Deserialize)]
@@ -531,7 +509,10 @@ fn a_replacing_feature_pack_tag_holds_only_its_own_members() {
         values: Vec<String>,
     }
     let file: TagFile = serde_json::from_slice(
-        &fs::read(trade.join("data/minecraft/tags/villager_trade/librarian/level_1.json")).unwrap(),
+        &vanilla_file(&trade(
+            "data/minecraft/tags/villager_trade/librarian/level_1.json",
+        ))
+        .unwrap(),
     )
     .unwrap();
     assert_eq!(

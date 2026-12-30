@@ -1,6 +1,8 @@
 use bevy::math::{Mat4, Quat, Vec3};
+use mcrs_minecraft_data_value::data_value;
 use serde::{Deserialize, Serialize};
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Transformation {
@@ -13,6 +15,7 @@ pub enum Transformation {
     Matrix([f32; 16]),
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Quaternion {

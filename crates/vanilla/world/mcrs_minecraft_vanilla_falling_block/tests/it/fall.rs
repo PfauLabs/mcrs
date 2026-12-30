@@ -1,19 +1,17 @@
 use std::num::NonZeroU32;
 
+use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use glam::IVec3;
-use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_engine_block_update::FallRequest;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
-use mcrs_minecraft_falling_block::AtLanding;
-use mcrs_minecraft_falling_block::Fall;
-use mcrs_minecraft_falling_block::ItemDrop;
 use mcrs_minecraft_falling_block::Settings;
-use mcrs_minecraft_falling_block::Start;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_replication::SpawnLook;
-use mcrs_minecraft_vanilla_falling_block::FallRequest;
-use mcrs_minecraft_vanilla_falling_block::PendingFall;
+use mcrs_minecraft_vanilla_falling_block::FallingBlockDrops;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -27,6 +25,7 @@ use crate::fixture::level_events;
 use crate::fixture::run;
 use crate::fixture::set_block;
 use crate::fixture::set_velocity;
+use crate::fixture::start_fall;
 use crate::fixture::state;
 use crate::fixture::state_with;
 
@@ -36,6 +35,8 @@ const FLOOR: BlockPos = BlockPos::new(0, 0, 0);
 #[test]
 fn a_requested_fall_spawns_ticks_and_lands_as_the_rules_say() {
     fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block();
+    the_start_of_a_fall_becomes_the_falling_block();
+    a_start_at_no_finite_position_leaves_the_block();
     fbk_lnd_the_landings_on_the_floor();
     fbk_the_water_of_a_concrete_powder();
     fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it();
@@ -55,15 +56,42 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
     let [(entity, falling)] = falling.as_slice() else {
         panic!("one falling block, found {falling:?}");
     };
-    assert_eq!(falling.0.carried, sand);
+    assert_eq!(falling.fall.carried, sand);
     let look = &world.get::<Appearance>(*entity).unwrap().look;
     assert_eq!(
         *look,
         SpawnLook::FallingBlock {
-            state: BlockStateNumber(sand.number()),
+            state: sand,
             start: START,
         }
     );
+}
+
+fn the_start_of_a_fall_becomes_the_falling_block() {
+    let mut app = app(Settings::default());
+    let started = start_fall(
+        app.world_mut(),
+        START,
+        state("sand"),
+        DVec3::new(0.5, 5.0, 0.5),
+    );
+    run(&mut app, 1);
+    let world = app.world_mut();
+    assert_eq!(block(world, START), state("air"));
+    let falling: Vec<_> = falling_blocks(world)
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .collect();
+    assert_eq!(falling, [started]);
+}
+
+fn a_start_at_no_finite_position_leaves_the_block() {
+    let mut app = app(Settings::default());
+    start_fall(app.world_mut(), START, state("sand"), DVec3::NAN);
+    run(&mut app, 1);
+    let world = app.world_mut();
+    assert_eq!(block(world, START), state("sand"));
+    assert_eq!(falling_blocks(world), []);
 }
 
 fn fbk_lnd_the_landings_on_the_floor() {
@@ -199,14 +227,28 @@ fn fbk_the_water_of_a_concrete_powder() {
     }
 }
 
+#[derive(Resource, Default)]
+struct Dropped(Vec<BlockStateId>);
+
+fn record_drops(drops: On<FallingBlockDrops>, mut dropped: ResMut<Dropped>) {
+    dropped.0.push(drops.state);
+}
+
 fn fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it() {
     let high = BlockPos::new(0, 40, 0);
     for (max_age, placed, items) in [(10, "air", vec![item_of("sand")]), (0, "sand", vec![])] {
         let mut app = app(Settings::new(NonZeroU32::new(max_age)));
+        app.init_resource::<Dropped>().add_observer(record_drops);
         drop_block(app.world_mut(), high, state("sand"));
         run(&mut app, 120);
         let world = app.world_mut();
         assert_eq!(block(world, FLOOR), state(placed), "max age {max_age}");
+        let announced: Vec<_> = items.iter().map(|_| state("sand")).collect();
+        assert_eq!(
+            world.resource::<Dropped>().0,
+            announced,
+            "max age {max_age}"
+        );
         assert_eq!(item_kinds(world), items, "max age {max_age}");
         assert!(falling_blocks(world).is_empty(), "max age {max_age}");
     }
@@ -217,6 +259,7 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
         name: &'static str,
         spawn: fn(&mut World),
         falling: usize,
+        cell: &'static str,
         items: Vec<Kind>,
     }
     fn two_requests(world: &mut World) {
@@ -227,31 +270,40 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
         });
     }
     fn two_starts(world: &mut World) {
-        let start = Start {
-            leftover: state("air"),
-            position: DVec3::new(0.5, 5.0, 0.5),
-            falling_block: Fall {
-                carried: state("sand"),
-                item_drop: ItemDrop::Allowed,
-                at_landing: AtLanding::Settle,
-                start: *START,
-            },
-        };
-        world.spawn(PendingFall(start));
-        world.spawn(PendingFall(start));
+        for cell in [START, BlockPos::new(1, 5, 0)] {
+            start_fall(world, cell, state("sand"), DVec3::new(0.5, 5.0, 0.5));
+        }
+    }
+    fn equal_state(world: &mut World) {
+        set_block(world, FLOOR, state("short_grass"));
+        start_fall(
+            world,
+            START,
+            state("short_grass"),
+            DVec3::new(0.5, 5.0, 0.5),
+        );
     }
     let cases = [
         Case {
             name: "FBK-SPN-001 two requests for one block make one falling block",
             spawn: two_requests,
             falling: 1,
+            cell: "sand",
             items: vec![],
         },
         Case {
             name: "FBK-LND-002 a cell that a landing of the same tick fills takes the item",
             spawn: two_starts,
             falling: 2,
+            cell: "sand",
             items: vec![item_of("sand")],
+        },
+        Case {
+            name: "FBK-LND-006 a cell that already holds the state takes the item",
+            spawn: equal_state,
+            falling: 1,
+            cell: "short_grass",
+            items: vec![item_of("short_grass")],
         },
     ];
     for case in cases {
@@ -266,7 +318,7 @@ fn one_falling_block_for_a_block_and_one_block_for_a_cell() {
         );
         run(&mut app, 60);
         let world = app.world_mut();
-        assert_eq!(block(world, FLOOR), state("sand"), "{}", case.name);
+        assert_eq!(block(world, FLOOR), state(case.cell), "{}", case.name);
         assert_eq!(item_kinds(world), case.items, "{}", case.name);
         assert!(falling_blocks(world).is_empty(), "{}", case.name);
     }
@@ -297,10 +349,8 @@ fn fbk_tck_001_a_falling_block_that_the_pass_does_not_step_takes_no_tick() {
         let mut app = app(Settings::new(NonZeroU32::new(5)));
         let world = app.world_mut();
         set_block(world, FLOOR, state(case.floor));
-        world.write_message(FallRequest {
-            pos: BlockPos::new(100, 5, 0),
-            state: state(case.carried),
-        });
+        let unloaded = DVec3::new(100.5, 5.0, 0.5);
+        start_fall(world, START, state(case.carried), unloaded);
         run(&mut app, 1);
         let world = app.world_mut();
         let [(entity, _)] = falling_blocks(world)[..] else {

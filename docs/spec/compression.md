@@ -96,6 +96,8 @@ LOGIN-SW-003, and find a length prefix at the start of each decrypted frame.
     connection (FRAME-009).
   - A receiver rejects a packet id that the current state and direction do not
     define (FRAME-009).
+  - A receiver rejects a packet with a field that does not decode (FRAME-009). The
+    rule of the packet states the valid values of the field.
 
 Provenance: `source_suggested`. Confidence: high. Experiment: send a vanilla
 server a LOGIN `hello` with one extra byte after the UUID. The server closes the
@@ -216,20 +218,38 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: a scripted serve
 with threshold 256 sends the vanilla client a short CONFIGURATION packet with a
 data length of 10 and a zlib stream. The client accepts it.
 
-### FRAME-009: Result of a frame error
+### FRAME-009: Result of a frame error or a packet error
 
 - **Behavior:** a frame error, a packet error of FRAME-002, or a send error of
-  FRAME-003 or FRAME-006 closes the connection.
-- **Behavior:** when the server finds the error in the LOGIN state, it first tries
-  to send `login_disconnect`. The reason is the translation key
-  `disconnect.genericReason` with one argument. The text of that argument is not
-  part of this specification.
+  FRAME-003 or FRAME-006 closes the connection. The rule applies to each packet, in
+  each state and in the two directions.
+- **Behavior:** when the server finds the error, it first tries to send the
+  disconnect packet of the state:
+
+| State | Packet |
+|-------|--------|
+| handshake, STATUS | none |
+| LOGIN | `login_disconnect` |
+| CONFIGURATION | `disconnect` of CONFIGURATION |
+| PLAY | `disconnect` of PLAY |
+
+- **Behavior:** the reason is the translation key `disconnect.genericReason` with
+  one argument. The text of that argument is not part of this specification.
+- **Behavior:** the server uses no field of the packet, also when some fields
+  decode. The packet changes no state of the world. The server sends no other
+  answer to it, and it handles no later packet of the connection.
+- **Exceptions:** the server ignores such a packet only when the rule of the packet
+  states it. An example is a text above the limit in `command_suggestion`
+  (`commands-packet.md`, CMDP-SUG-001).
 - **Edge cases:** after the server has sent `login_finished`, it sends no more
   LOGIN packet (LOGIN-PKT-005). It then closes the connection with no packet.
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: send a vanilla
-server a LOGIN `hello` with a 17-character name. Capture a `login_disconnect`
-before the connection closes.
+Provenance: `source_suggested`, `design` for the later packets of the connection.
+Reason: a client that sends one such packet is not a vanilla client, or its data is
+wrong. Kind: semantic. Confidence: high for the close and the disconnect packet of
+the server, medium for the send errors. Experiment: send a vanilla server a LOGIN
+`hello` with a 17-character name. Capture a `login_disconnect` before the connection
+closes. `translation-nbt.md`, TRN-EXP-003, shows the close in PLAY.
 
 ### FRAME-012: Frame hook of an upstream
 

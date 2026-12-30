@@ -19,30 +19,33 @@ use mcrs_metrics::Page;
 use mcrs_minecraft_client_jar::{ClientJar, Progress};
 use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
+use mcrs_minecraft_engine_cells::DimensionExecutor;
 use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::configuration::ServerBrand;
-use mcrs_minecraft_engine_login::login::{
-    JoinLimits, JoinRate, LoginSettings, NetworkCompressionThreshold,
-};
+use mcrs_minecraft_engine_login::login::{JoinLimits, JoinRate, LoginSettings};
 use mcrs_minecraft_engine_metrics::{
     CollectMetrics, ConnectionMetricsPlugin, DimensionMetricsPlugin, MetricsExporterPlugin,
     PacketMetricsPlugin, TickMetricsPlugin,
 };
-use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
+use mcrs_minecraft_engine_mob_debug::MobDebugPlugin;
+use mcrs_minecraft_engine_server::{
+    DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, WorldFolder,
+};
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_network_readers::ReadMode;
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardingSecret, GuardTokens, Upstream};
-use mcrs_minecraft_protocol_translation::Selector;
+use mcrs_minecraft_protocol_translation::{Selector, UpdateTags};
 use mcrs_minecraft_random::zoom::obfuscate_seed;
-use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobsPlugins};
 use mcrs_minecraft_server_settings::{
-    ForwardingProxies, LoginModeSetting, ServerSettings, SettingOutcome,
+    DimensionExecutorSetting, ForwardingProxies, LoginModeSetting, ReadModeSetting, ServerSettings,
+    SettingOutcome,
 };
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_respawn::{SpawnResidency, VanillaRespawnPlugin};
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
@@ -130,13 +133,15 @@ fn serve() -> AppExit {
             ..MinecraftServerPlugins::default().core
         },
         worlds: DimensionWorldsPlugin {
-            world,
+            world: world.map(WorldFolder::Save),
             ops,
             seed: settings.world.seed,
             preset: settings.world.preset.clone(),
             default_game_mode: settings.default_game_mode,
             start_difficulty: Some(settings.difficulty),
             spawn: settings.world.spawn,
+            max_view_distance: settings.max_view_distance,
+            dimension_executor: dimension_executor(settings.dimension_executor),
             ..Default::default()
         },
         world_gen: WorldGenPlugin::default(),
@@ -147,7 +152,7 @@ fn serve() -> AppExit {
     .with_local_packs(settings.world.local_packs.iter().cloned())
     .build();
     if !settings.mob_ai {
-        server = server.disable::<VanillaMobAiPlugin>();
+        server = VanillaMobsPlugins::disable_in(server);
     }
     app.add_plugins((
         server,
@@ -161,6 +166,9 @@ fn serve() -> AppExit {
             answers: ConsoleAnswers::Log(english()),
         },
     ));
+    if settings.debug_views {
+        app.add_plugins(MobDebugPlugin);
+    }
     export_metrics(&mut app, settings.metrics_address);
     forward_shutdown_signal(&mut app);
     mcrs_minecraft_engine_server::run_server_loop_with(app, log_console_answers)
@@ -300,16 +308,18 @@ fn upstreams(settings: &ServerSettings) -> Vec<Upstream> {
 fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetworkPlugin, String> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
+    if let Some(ip) = settings.bind_address {
+        bind_address.set_ip(ip);
+    }
     if let Some(port) = settings.port {
         bind_address.set_port(port);
     }
     Ok(ServerNetworkPlugin {
         bind_address,
         announce_on_lan: settings.lan_announce,
-        compression_threshold: settings.compression_threshold.map_or_else(
-            NetworkCompressionThreshold::default,
-            NetworkCompressionThreshold,
-        ),
+        compression_threshold: settings
+            .compression_threshold
+            .map_or(defaults.compression_threshold, Into::into),
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         join_limits: join_limits(settings),
@@ -318,8 +328,33 @@ fn network(settings: &ServerSettings, world: Option<&Path>) -> Result<ServerNetw
         login: login_settings(settings),
         upstreams: upstreams(settings),
         selector: selector(settings, world),
+        update_tags: update_tags(settings),
+        read_mode: read_mode(settings.network_read_mode),
         ..defaults
     })
+}
+
+fn dimension_executor(setting: DimensionExecutorSetting) -> DimensionExecutor {
+    match setting {
+        DimensionExecutorSetting::Single => DimensionExecutor::Single,
+        DimensionExecutorSetting::Multi => DimensionExecutor::Multi,
+    }
+}
+
+fn read_mode(setting: ReadModeSetting) -> ReadMode {
+    match setting {
+        ReadModeSetting::Auto => ReadMode::Auto,
+        ReadModeSetting::IoUring => ReadMode::IoUring,
+        ReadModeSetting::Epoll => ReadMode::Epoll,
+        ReadModeSetting::Tokio => ReadMode::Tokio,
+    }
+}
+
+fn update_tags(settings: &ServerSettings) -> UpdateTags {
+    settings
+        .short_update_tags
+        .clone()
+        .map_or(UpdateTags::Full, |keep| UpdateTags::Short { keep })
 }
 
 fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {

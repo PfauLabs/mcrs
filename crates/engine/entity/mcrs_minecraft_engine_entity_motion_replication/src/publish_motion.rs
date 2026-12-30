@@ -1,14 +1,11 @@
 use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::query::{Has, QueryData};
+use bevy_ecs::query::{Has, QueryData, With};
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_damage::HealthState;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity_motion::{Body, Orientation};
+use mcrs_minecraft_engine_entity_motion::{Kinematics, KinematicsItem};
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
@@ -19,7 +16,8 @@ use mcrs_minecraft_entity_kind::{
 };
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::{BodyState, OrientationState};
+use mcrs_minecraft_motion_state::{BodyState, Rotation};
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::MobSpawn;
@@ -34,6 +32,7 @@ use crate::assign_ids::Assigned;
 use crate::departures::DepartureKind;
 use crate::departures::Departures;
 use crate::mob_news::MobNews;
+use crate::mob_news::NewMob;
 use crate::mob_news::Strike;
 use crate::subject::Subject;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -42,15 +41,9 @@ type Entities<'world, 'state> = Query<
     'world,
     'state,
     (
-        (
-            &'static EntityUuid,
-            &'static Body,
-            Option<&'static Orientation>,
-        ),
+        (&'static EntityUuid, Kinematics),
         Option<&'static StepOutcome>,
         Option<&'static Appearance>,
-        Option<&'static Health>,
-        Option<&'static Dying>,
         &'static mut PublishedTile,
     ),
 >;
@@ -97,7 +90,6 @@ pub(crate) fn has_motion_work(
     !assigned.0.is_empty()
         || !news.spawned.is_empty()
         || !news.strikes.is_empty()
-        || !news.swings.is_empty()
         || !movers.entities().is_empty()
         || !departures.0.is_empty()
 }
@@ -106,7 +98,7 @@ pub(crate) fn publish_motion(
     mut entities: Entities,
     ids: Query<&MotionId>,
     kinds: Query<KindValues>,
-    mobs: Query<(&Mob, KindValues, &MotionId)>,
+    mobs: Query<(Option<&MobLooks>, KindValues, &MotionId), With<Mob>>,
     mut assigned: ResMut<Assigned>,
     mut news: ResMut<MobNews>,
     movers: Res<Movers>,
@@ -125,15 +117,15 @@ pub(crate) fn publish_motion(
     moved.sort_unstable();
     moved.dedup();
     for &subject in &moved {
-        let Ok(((_, body, orientation), outcome, _, health, dying, mut published)) =
-            entities.get_mut(subject.entity)
+        let Ok(((_, kinematics), outcome, _, mut published)) = entities.get_mut(subject.entity)
         else {
             continue;
         };
         let Some(before) = published.0 else {
             continue;
         };
-        let tile = TileKey::at(body.state().position);
+        let state = kinematics.state();
+        let tile = TileKey::at(state.position);
         if before != tile {
             published.0 = Some(tile);
             events.push(before, subject.id, EntityEvent::Leave { to: tile });
@@ -145,10 +137,9 @@ pub(crate) fn publish_motion(
             tile,
             subject.id,
             viewed(
-                body.state(),
-                orientation.map(Orientation::state),
-                health.map(Health::state),
-                dying,
+                &state,
+                kinematics.look(),
+                head_yaw(&kinematics),
                 &outcome.map_or_else(TickOutcome::default, |outcome| outcome.kernel),
             ),
         );
@@ -164,28 +155,19 @@ pub(crate) fn publish_motion(
             continue;
         }
         push_strikes(strikes, &mut events);
-        if let Ok(((_, body, orientation), _, _, health, dying, published)) =
-            entities.get(first.subject.entity)
+        if let Ok(((_, kinematics), _, _, published)) = entities.get(first.subject.entity)
             && let Some(tile) = published.tile()
         {
             let view = viewed(
-                body.state(),
-                orientation.map(Orientation::state),
-                health.map(Health::state),
-                dying,
+                &kinematics.state(),
+                kinematics.look(),
+                head_yaw(&kinematics),
                 &TickOutcome::default(),
             );
             push_move(&mut events, tile, first.subject.id, view);
         }
     }
     news.strikes.clear();
-    for swing in news.swings.drain(..) {
-        if let Ok((_, _, _, _, _, published)) = entities.get(swing.subject.entity)
-            && let Some(tile) = published.tile()
-        {
-            push_signal(&mut events, tile, swing.subject.id, swing.signal);
-        }
-    }
     let departures = &mut departures.0;
     departures.sort_unstable();
     for departure in departures.drain(..) {
@@ -211,11 +193,12 @@ fn publish_releases(
     assigned.sort_unstable_by_key(|release| release.subject);
     for release in assigned.drain(..) {
         let subject = release.subject;
-        let Ok(((key, ..), _, appearance, health, dying, mut published)) =
-            entities.get_mut(subject.entity)
-        else {
+        let Ok(((key, ..), _, appearance, mut published)) = entities.get_mut(subject.entity) else {
             continue;
         };
+        if published.tile().is_some() {
+            continue;
+        }
         let Some(appearance) = appearance else {
             tracing::warn!(entity = ?subject.entity, "a moving entity has no appearance; it spawns for no viewer");
             continue;
@@ -224,15 +207,14 @@ fn publish_releases(
             tracing::warn!(entity = ?subject.entity, "a moving entity has no kind; it spawns for no viewer");
             continue;
         };
-        let tile = TileKey::at(release.body.position);
+        let tile = TileKey::at(release.state.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
             viewed(
-                &release.body,
-                release.orientation.as_ref(),
-                health.map(Health::state),
-                dying,
+                &release.state,
+                release.look,
+                release.head_yaw,
                 &TickOutcome::default(),
             ),
             release.spawn_data.map_or_else(
@@ -251,32 +233,33 @@ fn publish_releases(
 
 fn publish_mob_spawns(
     news: &mut MobNews,
-    mobs: &Query<(&Mob, KindValues, &MotionId)>,
+    mobs: &Query<(Option<&MobLooks>, KindValues, &MotionId), With<Mob>>,
     mut entities: Entities<'_, '_>,
     events: &mut TileEvents,
 ) {
-    for entity in news.spawned.drain(..) {
-        let Ok((mob, kind, id)) = mobs.get(entity) else {
+    for NewMob { entity, entries } in news.spawned.drain(..) {
+        let Ok((looks, kind, id)) = mobs.get(entity) else {
             continue;
         };
-        let Ok(((key, body, orientation), _, _, health, dying, mut published)) =
-            entities.get_mut(entity)
-        else {
+        let Ok(((key, kinematics), _, _, mut published)) = entities.get_mut(entity) else {
             continue;
         };
-        let tile = TileKey::at(body.state().position);
+        if published.tile().is_some() {
+            continue;
+        }
+        let state = kinematics.state();
+        let tile = TileKey::at(state.position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = kind.spawn(
             key.0,
             viewed(
-                body.state(),
-                orientation.map(Orientation::state),
-                health.map(Health::state),
-                dying,
+                &state,
+                kinematics.look(),
+                head_yaw(&kinematics),
                 &TickOutcome::default(),
             ),
-            SpawnLook::Mob(mob.looks.clone()),
-            Vec::new(),
+            SpawnLook::Mob(looks.cloned().unwrap_or_default()),
+            entries,
         );
         events.push(
             tile,
@@ -288,9 +271,7 @@ fn publish_mob_spawns(
 
 fn push_strikes(strikes: &[Strike], events: &mut TileEvents) {
     for strike in strikes {
-        if let Some(signal) = strike.signal {
-            push_signal(events, strike.tile, strike.subject.id, signal);
-        }
+        push_signal(events, strike.tile, strike.subject.id, strike.signal);
     }
 }
 
@@ -306,30 +287,31 @@ fn push_move(events: &mut TileEvents, tile: TileKey, id: EntityId, state: MobSta
     events.push(tile, id, EntityEvent::Move(MobReport::Move(state).into()));
 }
 
+fn head_yaw(kinematics: &KinematicsItem) -> Option<f32> {
+    kinematics
+        .orientation()
+        .map(|orientation| orientation.head_yaw)
+}
+
 fn viewed(
-    body: &BodyState,
-    orientation: Option<&OrientationState>,
-    health: Option<&HealthState>,
-    dying: Option<&Dying>,
+    state: &BodyState,
+    look: Rotation,
+    head_yaw: Option<f32>,
     outcome: &TickOutcome,
 ) -> MobState {
     let mut view = MobState {
-        position: body.position,
-        velocity: body.velocity,
-        on_ground: body.flags.on_ground,
-        horizontal_collision: body.flags.horizontal_collision,
-        vertical_collision: body.flags.vertical_collision,
+        position: state.position,
+        velocity: state.velocity,
+        on_ground: state.flags.on_ground,
+        horizontal_collision: state.flags.horizontal_collision,
+        vertical_collision: state.flags.vertical_collision,
         bounced: outcome.bounced,
+        yaw: look.yaw(),
+        pitch: look.pitch(),
         ..MobState::default()
     };
-    if let Some(orientation) = orientation {
-        view.yaw = orientation.yaw;
-        view.pitch = orientation.pitch;
-        view.head_yaw = orientation.head_yaw;
-        if let Some(health) = health {
-            view.health = health.health;
-            view.dying = dying.is_some_and(Dying::died);
-        }
+    if let Some(head_yaw) = head_yaw {
+        view.head_yaw = head_yaw;
     }
     view
 }

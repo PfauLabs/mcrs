@@ -120,6 +120,8 @@ fn run<const N: usize>(world: &mut World, labels: [InternedScheduleLabel; N]) {
 mod tests {
     use super::*;
 
+    use std::collections::BTreeSet;
+
     use bevy_ecs::resource::Resource;
     use bevy_ecs::system::ResMut;
     use bevy_tasks::block_on;
@@ -160,11 +162,15 @@ mod tests {
         sub_app.add_systems(FixedUpdate, fixed);
         let world = SubAppWorld::new(sub_app, apply, take).with_idle_check(idle_after_three);
         let mut cells = Cells::new();
-        cells.add(world, Placement::Inline);
+        let cell = World::new().spawn_empty().id();
+        cells
+            .add(cell, world, Placement::Inline)
+            .expect("a new label");
 
         let mut last = Vec::new();
         for tick in 1..=5 {
-            let outputs = block_on(cells.tick(Tick(tick), |_| 0)).expect("no world is lent");
+            let outputs = block_on(cells.tick(Tick(tick), &BTreeSet::from([cell]), |_| 0))
+                .expect("no world is lent");
             last = outputs
                 .into_iter()
                 .flat_map(|output| output.output)
@@ -181,11 +187,21 @@ mod tests {
         sub_app.add_systems(Startup, started);
         sub_app.add_systems(FixedUpdate, fixed);
         let mut cells = Cells::new();
-        let cell = cells.add(SubAppWorld::new(sub_app, apply, take), Placement::Thread);
+        let cell = World::new().spawn_empty().id();
+        cells
+            .add(
+                cell,
+                SubAppWorld::new(sub_app, apply, take),
+                Placement::Thread,
+            )
+            .expect("a new label");
 
         let mut outputs = Vec::new();
         for tick in 1..=2 {
-            outputs.extend(block_on(cells.tick(Tick(tick), |_| 7)).expect("no world is lent"));
+            outputs.extend(
+                block_on(cells.tick(Tick(tick), &BTreeSet::from([cell]), |_| 7))
+                    .expect("no world is lent"),
+            );
         }
 
         assert_eq!(

@@ -1,8 +1,15 @@
+use crate::empty_noise::empty_noise;
 use bevy_app::{App, AppExit};
+use bevy_state::state::State;
+use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
-use mcrs_minecraft_engine_server::{DataPack, DimensionWorldsPlugin, ServerCorePlugin};
+use mcrs_minecraft_engine_channel::ShutdownRequest;
+use mcrs_minecraft_engine_dimensions::{FirstStart, StartList};
+use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError, WorldStateWriter};
+use mcrs_minecraft_engine_login::ShutdownPlugin;
+use mcrs_minecraft_engine_server::{
+    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder, runner,
+};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -12,14 +19,31 @@ use mcrs_minecraft_save::{
     LevelDat, RespawnData, SaveError, SaveLock, WorldGenSettings, read_level_dat, write_level_dat,
     write_world_gen_settings,
 };
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use std::path::Path;
+use std::time::{Duration, Instant};
+
 fn started(worlds: DimensionWorldsPlugin) -> App {
     started_in(App::new(), worlds)
 }
 
-fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
+fn started_in(app: App, worlds: DimensionWorldsPlugin) -> App {
+    let mut app = assembled_in(app, worlds);
+    run_until(&mut app, |app| {
+        let written = !app.world().contains_resource::<FirstStart>()
+            && app.world().resource::<WorldStateWriter>().is_idle();
+        app.should_exit().is_some() || plays(app) && written
+    });
+    app
+}
+
+fn plays(app: &App) -> bool {
+    *app.world().resource::<State<AppState>>().get() == AppState::Playing
+}
+
+fn assembled_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
+    app.insert_resource(empty_noise());
     app.add_plugins((
         ServerCorePlugin {
             owns_task_pools: false,
@@ -30,10 +54,10 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
                     .display()
                     .to_string(),
             ),
-            data_pack: DataPack::Directory(
-                mcrs_minecraft_client_jar::vanilla_dir()
+            data_pack: DataPack::Pack(
+                mcrs_minecraft_client_jar::installed_vanilla()
                     .expect("the vanilla data pack is installed")
-                    .to_owned(),
+                    .clone(),
             ),
             ..Default::default()
         },
@@ -41,16 +65,30 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
     ));
     app.finish();
     app.cleanup();
-    app.update();
     app
+}
+
+fn run_until(app: &mut App, done: impl Fn(&App) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(45);
+    while !done(app) {
+        assert!(Instant::now() < deadline, "the server did not get there");
+        app.update();
+        runner::between_ticks(app);
+    }
+}
+
+fn file_names(dir: &Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect()
 }
 
 fn dimension_keys(app: &App) -> Vec<String> {
     app.world()
-        .resource::<DimensionList>()
-        .keys()
+        .resource::<StartList>()
         .iter()
-        .map(|key| key.as_str().to_owned())
+        .map(|row| row.key.as_str().to_owned())
         .collect()
 }
 
@@ -84,7 +122,7 @@ fn written_by_a_creator(dir: &Path) {
     .unwrap();
 }
 
-fn preset_dimensions() -> Dimensions {
+fn preset_dimensions() -> DimensionEntries {
     test_registries()
         .registry::<WorldPreset>()
         .and_then(|presets| {
@@ -158,7 +196,7 @@ fn a_world_opens_again_with_its_seed_and_its_settings() {
         prepare(&dir);
         let host = Uuid::from_u128(7);
         let first = started(DimensionWorldsPlugin {
-            world: Some(dir.clone()),
+            world: Some(WorldFolder::Save(dir.clone())),
             seed: 42,
             default_game_mode,
             host: Some(WorldHost {
@@ -182,7 +220,7 @@ fn a_world_opens_again_with_its_seed_and_its_settings() {
         drop(first);
 
         let second = started(DimensionWorldsPlugin {
-            world: Some(dir.clone()),
+            world: Some(WorldFolder::Save(dir.clone())),
             seed: 9,
             ..Default::default()
         });
@@ -217,13 +255,38 @@ fn a_world_opens_again_with_its_seed_and_its_settings() {
 }
 
 #[test]
+fn a_stop_before_the_first_files_leaves_a_folder_that_starts() {
+    let dir = scratch("stopped");
+    let worlds = || DimensionWorldsPlugin {
+        world: Some(WorldFolder::Save(dir.clone())),
+        ..Default::default()
+    };
+    let mut host = App::new();
+    host.add_plugins(ShutdownPlugin);
+    let mut stopped = assembled_in(host, worlds());
+    run_until(&mut stopped, plays);
+    assert!(stopped.world().contains_resource::<FirstStart>());
+    stopped.world_mut().write_message(ShutdownRequest);
+    run_until(&mut stopped, |app| app.should_exit().is_some());
+    assert_eq!(stopped.should_exit(), Some(AppExit::Success));
+    drop(stopped);
+    assert_eq!(file_names(&dir), ["session.lock"]);
+
+    let next = started(worlds());
+    assert_eq!(next.should_exit(), None);
+    assert!(dir.join("level.dat").exists());
+    drop(next);
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn a_world_that_does_not_read_does_not_start_and_keeps_its_files() {
     let dir = scratch("refused");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("level.dat_old"), b"damaged").unwrap();
 
     let app = started(DimensionWorldsPlugin {
-        world: Some(dir.clone()),
+        world: Some(WorldFolder::Save(dir.clone())),
         ..Default::default()
     });
 
@@ -234,12 +297,9 @@ fn a_world_that_does_not_read_does_not_start_and_keeps_its_files() {
         "{error:?}"
     );
     assert!(error.to_string().contains(dir.to_str().unwrap()), "{error}");
-    let left: Vec<_> = std::fs::read_dir(&dir)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name())
-        .filter(|name| name != "session.lock")
-        .collect();
-    assert_eq!(left, ["level.dat_old"]);
+    let mut left = file_names(&dir);
+    left.sort();
+    assert_eq!(left, ["level.dat_old", "session.lock"]);
     assert_eq!(
         std::fs::read(dir.join("level.dat_old")).unwrap(),
         b"damaged"
@@ -254,7 +314,7 @@ fn a_held_world_does_not_start_unless_its_lock_is_handed_in() {
     let dir = scratch("held");
     let lock = SaveLock::take(&dir).unwrap();
     let plugin = || DimensionWorldsPlugin {
-        world: Some(dir.clone()),
+        world: Some(WorldFolder::Save(dir.clone())),
         ..Default::default()
     };
 

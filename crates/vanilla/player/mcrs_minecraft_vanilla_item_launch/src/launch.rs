@@ -1,10 +1,10 @@
 use bevy_ecs::component::Component;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid, KeyedStream};
 use mcrs_minecraft_item_entity::{
     Cause, HandVelocity, ItemEntity, Start, block_form, default_form, hand_form,
 };
+use mcrs_minecraft_motion_state::Transform;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Launch {
@@ -51,7 +51,6 @@ impl Form {
 pub struct Launching {
     pub source: BirthSource,
     pub form: Form,
-    pub sequence: u64,
 }
 
 pub fn hand_launch(transform: Transform, eye_height: f32, source: u128, cause: Cause) -> Launch {

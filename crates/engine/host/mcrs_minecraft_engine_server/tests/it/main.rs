@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 mod connection_limits;
+mod empty_noise;
 mod frame_hook;
 mod movement_layers;
 mod new_world;

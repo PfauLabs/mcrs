@@ -1,28 +1,29 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::support::write_block;
 use bevy_app::{App, PluginGroup};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_engine_block::DimensionBlockRules;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
+use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells, DimensionExecutor};
 use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
-use mcrs_minecraft_engine_server::runner;
+use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
+use mcrs_minecraft_engine_world::WorldPlacement;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
 use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
@@ -33,39 +34,61 @@ pub const OVERWORLD: &str = "minecraft:overworld";
 
 const PATIENCE: Duration = Duration::from_secs(120);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BlockRules {
+    Inert,
+    Vanilla,
+}
+
 pub struct WorldServer {
-    pub worlds: Placement,
-    pub rules: DimensionBlockRules,
-    pub save: Option<PathBuf>,
+    pub blocks: BlockRules,
+    pub default_op_level: u8,
+    pub worlds: WorldPlacement,
+    pub executor: DimensionExecutor,
+    pub world: Option<WorldFolder>,
+    pub extend: fn(&mut App),
 }
 
 impl Default for WorldServer {
     fn default() -> Self {
         Self {
-            worlds: Placement::Inline,
-            rules: DimensionBlockRules::default(),
-            save: None,
+            blocks: BlockRules::Inert,
+            default_op_level: 0,
+            worlds: WorldPlacement::Inline,
+            executor: DimensionExecutor::default(),
+            world: None,
+            extend: |_| {},
         }
     }
 }
 
 impl WorldServer {
     pub fn start(self) -> App {
-        let mut plugins = MinecraftServerPlugins::embedded();
+        let mut plugins = MinecraftServerPlugins::embedded().with_local_packs(["beta".to_owned()]);
         plugins.core.asset_path = Some(assets().display().to_string());
         plugins.core.worlds = self.worlds;
         plugins.core.muxer = Placement::Inline;
         plugins.network.announce_on_lan = false;
         plugins.worlds.seed = 4;
+        plugins.worlds.level_entropy = Some(4);
         plugins.worlds.preset = "beta".to_owned();
-        plugins.worlds.world = self.save;
+        plugins.worlds.world = self.world;
+        plugins.worlds.default_op_level = self.default_op_level;
+        plugins.worlds.dimension_executor = self.executor;
         let mut app = App::new();
-        app.add_plugins(plugins.build());
-        app.insert_resource(self.rules);
+        match self.blocks {
+            BlockRules::Inert => {
+                app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
+                app.add_plugins(INERT_BLOCK_TABLES);
+            }
+            BlockRules::Vanilla => {
+                app.add_plugins(plugins);
+            }
+        }
+        (self.extend)(&mut app);
         app.finish();
         app.cleanup();
-        crate::support::update_until_playing(&mut app);
-        runner::between_ticks(&mut app);
+        crate::support::open_start_list(&mut app);
         app
     }
 }
@@ -76,6 +99,7 @@ pub fn cell_worlds(app: &mut App, label: Entity) -> Vec<&mut World> {
         .into_inner()
         .cell_sub_apps_mut(label)
         .map(bevy_app::SubApp::world_mut)
+        .into_iter()
         .collect()
 }
 
@@ -119,8 +143,12 @@ pub fn lockstep_tick(app: &mut App, label: Entity) -> Vec<OutboundPlayerPacket> 
 }
 
 pub fn tick_until(app: &mut App, label: Entity, what: &str, done: impl Fn(&mut World) -> bool) {
+    tick_host_until(app, what, |app| done(crate::host_app::world(app, label)));
+}
+
+pub fn tick_host_until(app: &mut App, what: &str, mut done: impl FnMut(&mut App) -> bool) {
     let deadline = Instant::now() + PATIENCE;
-    while !done(crate::host_app::world(app, label)) {
+    while !done(app) {
         assert!(Instant::now() < deadline, "{what} never happened");
         crate::host_app::tick(app);
     }
@@ -141,8 +169,9 @@ pub fn dimension_of(world: &mut World) -> Entity {
         .expect("the dimension entity")
 }
 
-pub fn place_block_entity(world: &mut World, entry: GeneratedBlockEntity) {
+pub fn place_block_entity(world: &mut World, entry: TypedBlockEntity) {
     let pos = entry.position();
+    let entry = SavedBlockEntity::from_typed(entry).expect("serialises");
     let dimension = dimension_of(world);
     let section = world
         .get::<SectionIndex>(dimension)
@@ -163,10 +192,7 @@ pub fn spawn_viewer(
         .spawn((
             Player,
             Transform::from_translation(position),
-            PlayerViewDistance {
-                distance: view_distance,
-                ..PlayerViewDistance::default()
-            },
+            PlayerViewDistance::new(view_distance, MaxViewDistance::default()),
             SentChunkView::default(),
             InDimension(dimension),
             Owner(session),
@@ -189,12 +215,5 @@ pub fn place(
             .any(|owner| owner.0 == actor),
         "the actor is in the world"
     );
-    let dimension = dimension_of(world);
-    world
-        .resource_mut::<Messages<BlockSetRequest>>()
-        .write(BlockSetRequest {
-            flags: BlockUpdateFlags::ALL,
-            recursion_left: BlockSetRequest::RECURSION_LIMIT,
-            ..BlockSetRequest::set(dimension, pos, state)
-        });
+    write_block(world, pos, state, BlockUpdateFlags::ALL);
 }

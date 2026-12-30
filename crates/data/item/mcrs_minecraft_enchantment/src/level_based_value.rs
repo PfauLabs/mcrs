@@ -1,8 +1,9 @@
-use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
-use mcrs_minecraft_registries::dispatch;
-use std::fmt;
+use std::cmp::Ordering;
 
-use serde::de::{self, MapAccess, Visitor};
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
+use mcrs_minecraft_numeric::{clamp_f32, pow_f32};
+
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -49,7 +50,7 @@ impl LevelBasedValue {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType)]
+#[data_value(registry = mcrs_minecraft_enchantment_key::enchantment_level_based_value_type_keys::EnchantmentLevelBasedValueType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DispatchedLevelBasedValue {
     Clamped {
@@ -80,36 +81,23 @@ pub enum DispatchedLevelBasedValue {
 
 impl<'de> Deserialize<'de> for LevelBasedValue {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct V;
+        read_held(d)
+    }
+}
 
-        impl<'de> Visitor<'de> for V {
-            type Value = LevelBasedValue;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a number or a level based value object")
+impl<'de> ReadHeld<'de> for LevelBasedValue {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() == DataKind::Map {
+            let value = held.read()?;
+            if let DispatchedLevelBasedValue::Clamped { min, max, .. } = &value
+                && max.partial_cmp(min) != Some(Ordering::Greater)
+            {
+                return Err(A::Error::custom("a clamped value with max <= min"));
             }
-
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<LevelBasedValue, E> {
-                Ok(LevelBasedValue::Constant(v as f32))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<LevelBasedValue, E> {
-                Ok(LevelBasedValue::Constant(v as f32))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<LevelBasedValue, E> {
-                Ok(LevelBasedValue::Constant(v as f32))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<LevelBasedValue, A::Error> {
-                <DispatchedLevelBasedValue as Deserialize>::deserialize(
-                    de::value::MapAccessDeserializer::new(map),
-                )
-                .map(LevelBasedValue::Dispatched)
-            }
+            Ok(LevelBasedValue::Dispatched(value))
+        } else {
+            held.read().map(LevelBasedValue::Constant)
         }
-
-        d.deserialize_any(V)
     }
 }
 

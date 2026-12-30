@@ -1,14 +1,16 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_player::LocalMotion;
+use mcrs_minecraft_client_player::{LocalMotion, LocalPlayerAvatar};
 use mcrs_minecraft_client_session::{InSession, LocalPlayer};
-use mcrs_minecraft_engine_entity_visual::host_living_entity;
+use mcrs_minecraft_engine_entity_visual::{HostTick, host_living_entity};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::Invisible;
 use mcrs_minecraft_entity_view::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,
 };
-use mcrs_minecraft_entity_visual::{Living, Motion, Placement, SyncedData};
+use mcrs_minecraft_entity_visual::{DrawnAt, Living, Motion, TickRun};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
+use mcrs_minecraft_motion_state::{Age, Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
@@ -28,7 +30,9 @@ pub struct InventoryFigurePlugin;
 
 impl Plugin for InventoryFigurePlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(spawn_inventory_figure).add_systems(
+        app.add_observer(spawn_inventory_figure)
+            .add_systems(PostUpdate, follow_local_player.before(EntitySlotSystems));
+        app.add_systems(
             PostUpdate,
             pose_inventory_figure
                 .after(FigurePlacementSystems)
@@ -46,7 +50,7 @@ impl Plugin for InventoryFigurePlugin {
                                         .or_else(
                                             any_match_filter::<(
                                                 With<LocalPlayer>,
-                                                Or<(Changed<SyncedData>, Changed<LocalMotion>)>,
+                                                Or<(Changed<Invisible>, Changed<LocalMotion>)>,
                                             )>,
                                         ),
                                 ),
@@ -62,10 +66,11 @@ pub struct InventoryFigure;
 
 #[must_use]
 pub(crate) fn inventory_figure(uuid: Uuid) -> Option<impl Bundle> {
-    let host = host_living_entity(EntityType::Player, uuid, Placement::default())?;
+    let host = host_living_entity(EntityType::Player, uuid, PhysicsTransform::default())?;
     Some((
         host,
         InventoryFigure,
+        HostTick::Held,
         EntityViews::FIGURE,
         FramePosed,
         HostLight,
@@ -92,26 +97,49 @@ pub(crate) fn spawn_inventory_figure(
     commands.spawn((figure, InSession(event.entity)));
 }
 
+type FollowedChanged = Or<(Changed<Age>, Changed<TickRun>, Changed<Living>)>;
+
+fn follow_local_player(
+    avatar: Single<
+        (&Age, &TickRun, &Living),
+        (
+            With<LocalPlayerAvatar>,
+            Without<InventoryFigure>,
+            FollowedChanged,
+        ),
+    >,
+    mut figures: Query<(&mut Age, &mut TickRun, &mut Living), With<InventoryFigure>>,
+) {
+    let (&age, &run, living) = avatar.into_inner();
+    for (mut figure_age, mut figure_run, mut figure) in &mut figures {
+        *figure_age = age;
+        figure_run.set_if_neq(run);
+        figure.walk = living.walk;
+        figure.hurt_time = living.hurt_time;
+    }
+}
+
 pub(crate) fn pose_inventory_figure(
     top: Option<Single<&ShowsFigure, With<TopScreen>>>,
     size: Res<GuiSize>,
     pointer: Res<GuiPointer>,
-    player: Query<(&SyncedData, Option<&LocalMotion>), With<LocalPlayer>>,
+    player: Query<(Option<&Invisible>, Option<&LocalMotion>), With<LocalPlayer>>,
     mut figures: Query<
-        (&mut Living, &mut Motion, &mut SyncedData),
+        (Entity, &mut Living, &mut DrawnAt, &mut Motion, &Pose),
         (With<InventoryFigure>, Without<LocalPlayer>),
     >,
     mut view: ResMut<FigureView>,
+    mut commands: Commands,
 ) {
-    let shown = player.single().ok().and_then(|(data, motion)| {
+    let shown = player.single().ok().and_then(|(invisible, motion)| {
         let placement = top.as_deref().and_then(|figure| figure.0)?;
-        (!data.is_invisible()).then_some((placement, motion))
+        (!invisible.is_some_and(|invisible| invisible.0)).then_some((placement, motion))
     });
     let Some((placement, motion)) = shown else {
         view.set_if_neq(FigureView(None));
         return;
     };
-    let pose = motion.map_or(Pose::Standing, |motion| motion.0.pose);
+    let pose = motion.map_or(Pose::Standing, |motion| motion.pose);
     let points = figure_projection::figure_points(placement, pose.player_dimensions());
     let angles = figure_projection::figure_angles(points.eye, pointer.point().ivec2().as_vec2());
     let frame = FigureFrame {
@@ -129,15 +157,21 @@ pub(crate) fn pose_inventory_figure(
     let body_yaw = -angles.turn;
     let head_yaw = 2.0 * body_yaw;
     let pitch = -angles.tilt;
-    for (mut living, motion, data) in &mut figures {
-        data.map_unchanged(|data| &mut data.pose).set_if_neq(pose);
+    for (figure, mut living, mut drawn_at, mut motion, &held) in &mut figures {
+        if held != pose {
+            commands.entity(figure).insert(pose);
+        }
         if living.body_yaw != body_yaw || living.head_yaw != head_yaw {
             living.body_yaw = body_yaw;
+            living.previous_body_yaw = body_yaw;
             living.head_yaw = head_yaw;
+            living.previous_head_yaw = head_yaw;
         }
-        motion
-            .map_unchanged(|motion| &mut motion.current.pitch)
-            .set_if_neq(pitch);
+        let DrawnAt(transform) = *drawn_at;
+        let turned = transform.with_rotation(Rotation::new(transform.rotation.yaw(), pitch));
+        if drawn_at.set_if_neq(DrawnAt(turned)) {
+            motion.previous.rotation = turned.rotation;
+        }
     }
 }
 
@@ -145,7 +179,12 @@ pub(crate) fn pose_inventory_figure(
 mod tests {
     use super::*;
     use crate::figure_projection::SURVIVAL_FIGURE_AT_ORIGIN;
+    use mcrs_minecraft_client_entity::ClientEntityPlugin;
+    use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession};
+    use mcrs_minecraft_entity_visual::HURT_TICKS;
     use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry, ScreenReplace};
+    use mcrs_minecraft_protocol::VarInt;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDamageEvent;
 
     #[test]
     fn the_figure_view_follows_the_figure_of_the_top_screen() {
@@ -161,7 +200,7 @@ mod tests {
                 framebuffer: UVec2::new(427, 240),
             });
         let world = app.world_mut();
-        world.spawn((LocalPlayer, SyncedData::default()));
+        world.spawn(LocalPlayer);
         let entry = ScreenEntry {
             replace: ScreenReplace::None,
         };
@@ -179,6 +218,52 @@ mod tests {
         assert!(shown(&mut app), "the inventory on top again");
         app.world_mut().despawn(inventory);
         assert!(!shown(&mut app), "the inventory closed");
+    }
+
+    #[test]
+    fn the_figure_has_the_clock_and_the_walk_of_the_local_player() {
+        let mut session =
+            TestSession::new((InventoryFigurePlugin, ClientEntityPlugin), LocalPlayer);
+        let mut living = Living::default();
+        living.walk.advance(1.0, 1.0);
+        let world = session.app.world_mut();
+        let avatar = world
+            .spawn((
+                host_living_entity(EntityType::Player, Uuid::nil(), PhysicsTransform::default())
+                    .unwrap(),
+                LocalPlayerAvatar,
+            ))
+            .insert((Age::new(100), living))
+            .id();
+        let figure = world.spawn(inventory_figure(Uuid::nil()).unwrap()).id();
+        session
+            .receive(ClientboundDamageEvent {
+                entity_id: VarInt(OWN_PLAYER),
+                damage_type: VarInt(0),
+                cause_entity_id: VarInt(0),
+                direct_entity_id: VarInt(0),
+                source_position: None,
+            })
+            .unwrap();
+        let clock = |app: &App, entity: Entity| {
+            let entity = app.world().entity(entity);
+            let living = entity.get::<Living>().unwrap();
+            (
+                entity.get::<Age>().unwrap().get(),
+                *entity.get::<TickRun>().unwrap(),
+                living.walk,
+                living.hurt_time,
+            )
+        };
+        for tick in [HostTick::Alone, HostTick::Stopped, HostTick::Stopped] {
+            let app = &mut session.app;
+            app.world_mut().entity_mut(avatar).insert(tick);
+            app.world_mut().run_schedule(FixedUpdate);
+            app.update();
+            assert_eq!(clock(app, figure), clock(app, avatar), "{tick:?}");
+        }
+        let figure = session.app.world().get::<Living>(figure).unwrap();
+        assert_eq!(figure.hurt_time, HURT_TICKS - 1);
     }
 
     #[test]

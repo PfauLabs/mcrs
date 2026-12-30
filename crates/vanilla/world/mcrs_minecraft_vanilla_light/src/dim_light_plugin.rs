@@ -3,20 +3,16 @@ use std::sync::Arc;
 use bevy_app::{App, FixedUpdate, Last, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::ScheduleLabel;
-use mcrs_engine_link::Placement;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnAwaitsLight, ColumnLightGate, LightGated, LoadCentres,
 };
-use mcrs_minecraft_engine_columns::ColumnProduction;
 use mcrs_minecraft_engine_section::{ColumnPosComponent, SectionIndex, SectionStageChanged};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
-use mcrs_minecraft_light_engine::block::LightRegistry;
-use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::world::Edit;
 
-use crate::cold_light::ColdLightPlugin;
+use crate::cold_light::{ColdLightLink, ColdLightPlugin};
 use crate::light_budget::LightBudget;
 use crate::light_link::LightLink;
 use crate::light_plugin::{LightPlugin, LightSet};
@@ -24,28 +20,16 @@ use crate::light_plugin::{LightPlugin, LightSet};
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct DimLightFeedSet;
 
-pub(crate) struct DimLightPlugin {
-    pub(crate) registry: Arc<LightRegistry>,
-    pub(crate) bounds: LightBounds,
-    pub(crate) sky: bool,
-}
+pub(crate) struct DimLightPlugin;
 
 impl Plugin for DimLightPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<LightBudget>();
-        if app.world().contains_resource::<ColumnProduction>() {
-            app.add_plugins(ColdLightPlugin {
-                registry: Arc::clone(&self.registry),
-                bounds: self.bounds,
-                sky: self.sky,
-            });
+        if app.world().contains_resource::<ColdLightLink>() {
+            app.add_plugins(ColdLightPlugin);
         }
         app.add_plugins(LightPlugin {
-            registry: Arc::clone(&self.registry),
-            bounds: self.bounds,
-            sky: self.sky,
             publish: FixedUpdate.intern(),
-            placement: Placement::Thread,
         })
         .configure_sets(FixedUpdate, LightSet::Publish.in_set(TickSet::DomainInput))
         .configure_sets(Last, DimLightFeedSet.before(LightSet::Intake))

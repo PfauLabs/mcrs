@@ -1,24 +1,8 @@
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
-use mcrs_minecraft_client_session::LocalPlayer;
+use mcrs_minecraft_client_session::{HudVisibility, LocalPlayer, hud_hidden};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_gui_screen::{HidesHud, ScreenStack};
-
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum HudVisibility {
-    #[default]
-    Shown,
-    Hidden,
-}
-
-impl HudVisibility {
-    fn toggle(&mut self) {
-        *self = match self {
-            Self::Shown => Self::Hidden,
-            Self::Hidden => Self::Shown,
-        };
-    }
-}
 
 pub struct HudVisibilityPlugin;
 
@@ -31,11 +15,6 @@ impl Plugin for HudVisibilityPlugin {
             ),
         );
     }
-}
-
-#[must_use]
-pub fn hud_hidden(hud: Option<&HudVisibility>) -> bool {
-    hud == Some(&HudVisibility::Hidden)
 }
 
 pub(crate) fn hud_blocked(
@@ -51,6 +30,10 @@ pub(crate) const fn has_survival_hud(mode: GameMode) -> bool {
 
 fn toggle_hud(stack: Option<Res<ScreenStack>>, mut hud: ResMut<HudVisibility>) {
     if stack.as_deref().is_none_or(ScreenStack::is_empty) {
-        hud.toggle();
+        let toggled = match *hud {
+            HudVisibility::Shown => HudVisibility::Hidden,
+            HudVisibility::Hidden => HudVisibility::Shown,
+        };
+        hud.set_if_neq(toggled);
     }
 }

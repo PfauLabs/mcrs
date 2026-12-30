@@ -21,18 +21,24 @@ enum Blend {
 
 pub(crate) fn send_effect_packets(
     mut changes: MessageReader<EffectChanged>,
-    owners: Query<&Owner>,
+    players: Query<(&Owner, Option<&ActiveEffects>)>,
     mut writer: MessageWriter<OutboundPlayerPacket>,
 ) {
     for changed in changes.read() {
-        let Ok(&Owner(session)) = owners.get(changed.target) else {
+        let Ok((&Owner(session), effects)) = players.get(changed.target) else {
             continue;
         };
+        let holds = |kind| effects.is_some_and(|effects| effects.contains(kind));
         match changed.change {
-            EffectChange::Added(effect) => send_update(&mut writer, session, effect, Blend::FadeIn),
-            EffectChange::Updated(effect) | EffectChange::Refreshed(effect) => {
+            EffectChange::Added(effect) if holds(effect.kind) => {
+                send_update(&mut writer, session, effect, Blend::FadeIn);
+            }
+            EffectChange::Updated(effect) | EffectChange::Refreshed(effect)
+                if holds(effect.kind) =>
+            {
                 send_update(&mut writer, session, effect, Blend::Instant);
             }
+            EffectChange::Added(_) | EffectChange::Updated(_) | EffectChange::Refreshed(_) => {}
             EffectChange::Removed(kind) => send_own_entity_state(
                 &mut writer,
                 session,

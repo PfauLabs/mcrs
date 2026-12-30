@@ -65,8 +65,6 @@ pub struct TerrainDrawEntries<'a> {
     pub atlas2: &'a TextureView,
     pub atlas3: &'a TextureView,
     pub atlas_sampler: &'a Sampler,
-    pub tints: &'a TextureView,
-    pub tint_sampler: &'a Sampler,
     pub animations: &'a Words,
     pub sprites: &'a Words,
     pub faces: &'a Words,
@@ -84,14 +82,12 @@ impl<'a> TerrainDrawEntries<'a> {
     pub const ATLAS2: u32 = 5;
     pub const ATLAS3: u32 = 6;
     pub const ATLAS_SAMPLER: u32 = 7;
-    pub const TINTS: u32 = 8;
-    pub const TINT_SAMPLER: u32 = 9;
-    pub const ANIMATIONS: u32 = 10;
-    pub const SPRITES: u32 = 11;
-    pub const FACES: u32 = 12;
-    pub const SECTIONS: u32 = 13;
-    pub const LIGHTMAP: u32 = 14;
-    pub const LIGHTMAP_SAMPLER: u32 = 15;
+    pub const ANIMATIONS: u32 = 8;
+    pub const SPRITES: u32 = 9;
+    pub const FACES: u32 = 10;
+    pub const SECTIONS: u32 = 11;
+    pub const LIGHTMAP: u32 = 12;
+    pub const LIGHTMAP_SAMPLER: u32 = 13;
 
     pub fn layout(path: RenderPath) -> BindGroupLayoutDescriptor {
         let words_layout = Words::layout(path);
@@ -108,10 +104,6 @@ impl<'a> TerrainDrawEntries<'a> {
                 .build(Self::ATLAS3, ShaderStages::FRAGMENT),
             sampler(SamplerBindingType::Filtering)
                 .build(Self::ATLAS_SAMPLER, ShaderStages::FRAGMENT),
-            texture_2d_array(TextureSampleType::Float { filterable: true })
-                .build(Self::TINTS, ShaderStages::FRAGMENT),
-            sampler(SamplerBindingType::Filtering)
-                .build(Self::TINT_SAMPLER, ShaderStages::FRAGMENT),
             words_layout.build(Self::ANIMATIONS, ShaderStages::FRAGMENT),
             words_layout.build(Self::SPRITES, ShaderStages::FRAGMENT),
             words_layout.build(Self::FACES, ShaderStages::FRAGMENT),
@@ -159,14 +151,6 @@ impl<'a> TerrainDrawEntries<'a> {
             BindGroupEntry {
                 binding: Self::ATLAS_SAMPLER,
                 resource: BindingResource::Sampler(self.atlas_sampler),
-            },
-            BindGroupEntry {
-                binding: Self::TINTS,
-                resource: BindingResource::TextureView(self.tints),
-            },
-            BindGroupEntry {
-                binding: Self::TINT_SAMPLER,
-                resource: BindingResource::Sampler(self.tint_sampler),
             },
             BindGroupEntry {
                 binding: Self::ANIMATIONS,

@@ -11,11 +11,13 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_item.workspace = true
-mcrs_minecraft_motion_state.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_kind.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_tasks.workspace = true
@@ -25,17 +27,15 @@ mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_motion_replication.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_entity.workspace = true
-mcrs_minecraft_entity_kind.workspace = true
-mcrs_minecraft_body_grid.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
@@ -47,6 +47,8 @@ mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_health.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_block.workspace = true
@@ -54,11 +56,11 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
 criterion = { workspace = true }
 mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_engine_mob_ai.workspace = true
+mcrs_minecraft_mob_control = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_random_tick.workspace = true

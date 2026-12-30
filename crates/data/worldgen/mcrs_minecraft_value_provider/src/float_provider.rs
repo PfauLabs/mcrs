@@ -1,8 +1,8 @@
-use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
+use crate::constant_or_dispatch::ConstantOrDispatch;
 use crate::int_provider::span_ordered;
 use crate::sample::normal;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_registries::dispatch;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -15,7 +15,7 @@ pub enum FloatProvider {
 
 impl<'de> Deserialize<'de> for FloatProvider {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match ConstantOrDispatch::deserialize(deserializer, BareForm::Constant)? {
+        match ConstantOrDispatch::deserialize(deserializer)? {
             ConstantOrDispatch::Bare(value)
             | ConstantOrDispatch::Dispatched(DispatchedFloatProvider::Constant { value }) => {
                 Ok(Self::Constant(value))
@@ -49,7 +49,7 @@ impl DispatchedFloatProvider {
     }
 }
 
-#[dispatch(registry = mcrs_minecraft_value_provider_key::float_provider_type_keys::FloatProviderType)]
+#[data_value(registry = mcrs_minecraft_value_provider_key::float_provider_type_keys::FloatProviderType)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DispatchedFloatProvider {
     Constant {
@@ -73,6 +73,20 @@ pub enum DispatchedFloatProvider {
 }
 
 impl FloatProvider {
+    pub fn bounds(&self) -> (f32, f32) {
+        use DispatchedFloatProvider::{ClampedNormal, Constant, Trapezoid, Uniform};
+        match *self {
+            Self::Constant(value) | Self::Dispatched(Constant { value }) => (value, value),
+            Self::Dispatched(Uniform {
+                min_inclusive,
+                max_exclusive,
+            }) => (min_inclusive, max_exclusive),
+            Self::Dispatched(ClampedNormal { min, max, .. } | Trapezoid { min, max, .. }) => {
+                (min, max)
+            }
+        }
+    }
+
     pub fn sample<R: Random>(self, rng: &mut R) -> f32 {
         use DispatchedFloatProvider::{ClampedNormal, Constant, Trapezoid, Uniform};
         match self {

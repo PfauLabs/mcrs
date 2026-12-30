@@ -72,6 +72,10 @@ example and the tests read them. An operator could not see a problem before a pl
 | A session does not end or does not finish its join | `mcrs_sessions` by `place`, `mcrs_join_seconds` |
 | The caches of columns and frames hold too much | `mcrs_column_cache_bytes`, `mcrs_frame_cache_bytes` |
 | One version of the client costs too much | `mcrs_packet_write_seconds_total`, `mcrs_framing_seconds_total` |
+| The compression waits for a thread of the background pool | `mcrs_column_pack_wait_seconds`, `mcrs_background_frame_wait_seconds`, `mcrs_pool_wait_seconds_total` |
+| The compression itself is slow | `mcrs_column_pack_seconds`, `mcrs_background_frame_seconds` |
+| Connections stop for a shared frame | `mcrs_frame_waits_total` |
+| Large batches of one connection go to the background pool | `mcrs_pooled_bytes_total` against `mcrs_writer_bytes_total` |
 | The server encodes the same packet again | `mcrs_shared_frames_sent_total` against `mcrs_shared_packets_total` |
 | Slow sockets hold memory | `mcrs_unsent_bytes`, `mcrs_unsent_bytes_max`, `mcrs_connections_behind` |
 | A dimension holds too many entities | `mcrs_dimension_minecraft_entities` by `type`, `mcrs_dimension_ecs_entities` |

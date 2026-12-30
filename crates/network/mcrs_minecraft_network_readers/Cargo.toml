@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_network_readers"
+description = "How a server reads the sockets of its players: one thread through io_uring or epoll, or one task for each connection"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_network.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_socket_recv.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true

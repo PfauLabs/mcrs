@@ -1,0 +1,13 @@
+JOIN
+WAIT 15
+setblock 0 -59 2 minecraft:note_block
+tp @a 0.5 -60 0.5 0 0
+item replace entity @a weapon.mainhand with minecraft:stone
+WAIT 15
+setblock 0 -59 2 minecraft:note_block
+tp @a 0.5 -60 0.5 0 0
+item replace entity @a weapon.mainhand with minecraft:stone
+WAIT 15
+setblock 0 -59 2 minecraft:note_block
+tp @a 0.5 -60 0.5 0 0
+item replace entity @a weapon.mainhand with minecraft:stone

@@ -14,9 +14,8 @@ use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, FloatProvider, IntProvider, LootContext, LootInputs,
     NamedEntries, Tool,
 };
-use mcrs_minecraft_loot_condition_bake::{
-    ConditionBaker, ConditionFile, FloatProviderFile, IntProviderFile, Reported, bake_named_entries,
-};
+use mcrs_minecraft_loot_condition_bake::{ConditionBaker, Reported, bake_named_entries};
+use mcrs_minecraft_loot_condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{LootIssue, LootTableFile, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_predicate::PredicateScratch;

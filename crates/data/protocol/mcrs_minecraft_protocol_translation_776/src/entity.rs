@@ -17,7 +17,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     DataEntry, DataPacket, Walks, map_entity_data, map_entity_value,
 };
 
-use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::stack;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -225,9 +224,8 @@ pub(crate) fn entity_data(
             stacks,
             e,
             serializer,
-            &HOVERS,
             Walks {
-                stack: stack::down,
+                rules: &stack::RULES,
                 particle,
             },
         )?;

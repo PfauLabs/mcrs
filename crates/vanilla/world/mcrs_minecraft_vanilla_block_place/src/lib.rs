@@ -1,7 +1,6 @@
 mod adventure_rules;
 mod block_pick_items;
 mod block_place_plugin;
-mod can_place_on;
 mod pick_block;
 mod pick_components;
 

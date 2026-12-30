@@ -3,11 +3,13 @@ use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_core::CaveSurface;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_noise::proto::HashableF64;
-use mcrs_minecraft_registries::{KeySet, dispatch};
+use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_value_provider::VerticalAnchor;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 
+#[data_value]
 #[derive(Hash, Eq, PartialEq, Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 #[cfg_attr(feature = "bevy", derive(bevy_asset::Asset, bevy_reflect::TypePath))]
@@ -20,6 +22,7 @@ impl mcrs_minecraft_resource::RegistryValue for MaterialRuleHolder {
     type Registry = crate::registry_keys::MaterialRule;
 }
 
+#[data_value]
 #[derive(Hash, Eq, PartialEq, Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 #[cfg_attr(feature = "bevy", derive(bevy_asset::Asset, bevy_reflect::TypePath))]
@@ -32,7 +35,7 @@ impl mcrs_minecraft_resource::RegistryValue for MaterialConditionHolder {
     type Registry = crate::registry_keys::MaterialConditionHolder;
 }
 
-#[dispatch(registry = crate::material_rule_type_keys::MaterialRuleType)]
+#[data_value(registry = crate::material_rule_type_keys::MaterialRuleType)]
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
 #[expect(
     clippy::large_enum_variant,
@@ -61,7 +64,7 @@ pub enum MaterialRule {
     },
 }
 
-#[dispatch(registry = crate::material_condition_type_keys::MaterialConditionType)]
+#[data_value(registry = crate::material_condition_type_keys::MaterialConditionType)]
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
 pub enum MaterialCondition {
     Biome {

@@ -1,23 +1,39 @@
-use bevy_ecs::component::Component;
-use mcrs_minecraft_item::Text;
+use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    SHARED_FLAG_GLOWING, SHARED_FLAG_INVISIBLE,
+    SHARED_FLAG_GLOWING, SHARED_FLAG_INVISIBLE, SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT,
 };
-use mcrs_minecraft_registries::Named;
 
-use crate::entry_value::{EntryValue, entry_value, flag_value};
+use crate::entry_value::{BitsValue, EntryData, EntryValue, flag_value};
 
-flag_value!(Invisible = SHARED_FLAG_INVISIBLE);
 flag_value!(Glowing = SHARED_FLAG_GLOWING);
-entry_value!(NameVisible(bool) = false => MetaDataValue::Boolean);
 
-#[derive(Component, Clone, Debug, Default, PartialEq)]
-#[component(immutable)]
-pub struct CustomName(pub Option<Text<Named>>);
+impl BitsValue for Invisible {
+    fn bits(&self) -> u8 {
+        if self.0 { SHARED_FLAG_INVISIBLE } else { 0 }
+    }
+}
+
+impl BitsValue for ShiftKey {
+    fn bits(&self) -> u8 {
+        if self.0 { SHARED_FLAG_SHIFT } else { 0 }
+    }
+}
+
+impl BitsValue for PlayerSprinting {
+    fn bits(&self) -> u8 {
+        if self.0 { SHARED_FLAG_SPRINT } else { 0 }
+    }
+}
+
+impl EntryValue for NameVisible {
+    fn entry(&self) -> EntryData {
+        EntryData::Value(MetaDataValue::Boolean(self.0))
+    }
+}
 
 impl EntryValue for CustomName {
-    fn entry(&self) -> MetaDataValue<'static> {
-        MetaDataValue::OptionalText(self.0.clone())
+    fn entry(&self) -> EntryData {
+        EntryData::OptionalText(self.0.clone())
     }
 }

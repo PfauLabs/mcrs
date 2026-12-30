@@ -1,12 +1,14 @@
 use alloc::borrow::ToOwned;
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 use core::net::{IpAddr, SocketAddr};
 use core::num::{NonZeroU32, NonZeroUsize};
 
-use mcrs_minecraft_core::Difficulty;
+use mcrs_minecraft_core::{Difficulty, MaxViewDistance};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::limit_setting::{LimitSetting, RateSetting};
 use crate::reader::{Reader, flag};
@@ -28,12 +30,64 @@ pub enum ForwardingProxies {
     Any,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ReadModeSetting {
+    #[default]
+    Auto,
+    IoUring,
+    Epoll,
+    Tokio,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DimensionExecutorSetting {
+    #[default]
+    Single,
+    Multi,
+}
+
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Secret(pub String);
 
 impl fmt::Debug for Secret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Secret(..)")
+    }
+}
+
+impl ReadModeSetting {
+    fn read_from<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
+        reader: &mut Reader<'_, L, R>,
+    ) -> Self {
+        reader
+            .read_or_stop(
+                "NETWORK_READ_MODE",
+                "auto, io_uring, epoll or tokio",
+                |raw| match raw.to_ascii_lowercase().as_str() {
+                    "auto" => Some(Self::Auto),
+                    "io_uring" => Some(Self::IoUring),
+                    "epoll" => Some(Self::Epoll),
+                    "tokio" => Some(Self::Tokio),
+                    _ => None,
+                },
+            )
+            .unwrap_or_default()
+    }
+}
+
+impl DimensionExecutorSetting {
+    fn read_from<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
+        reader: &mut Reader<'_, L, R>,
+    ) -> Self {
+        reader
+            .read_or_stop("DIMENSION_EXECUTOR", "single or multi", |raw| {
+                match raw.to_ascii_lowercase().as_str() {
+                    "single" => Some(Self::Single),
+                    "multi" => Some(Self::Multi),
+                    _ => None,
+                }
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -94,11 +148,15 @@ impl LoginModeSetting {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ServerSettings {
+    pub bind_address: Option<IpAddr>,
     pub port: Option<u16>,
     pub compute_threads: Option<NonZeroUsize>,
+    pub dimension_executor: DimensionExecutorSetting,
+    pub network_read_mode: ReadModeSetting,
     pub default_game_mode: Option<GameMode>,
     pub difficulty: Difficulty,
     pub mob_ai: bool,
+    pub debug_views: bool,
     pub lan_announce: bool,
     pub compression_threshold: Option<i32>,
     pub accept_transfers: bool,
@@ -113,18 +171,24 @@ pub struct ServerSettings {
     pub key_rotation_period_seconds: u32,
     pub proxy_upstreams: Vec<IpAddr>,
     pub world: WorldSettings,
+    pub max_view_distance: MaxViewDistance,
     pub metrics_address: Option<SocketAddr>,
     pub keep_spawn_loaded: bool,
+    pub short_update_tags: Option<Vec<ResourceLocationBuf>>,
 }
 
 impl Default for ServerSettings {
     fn default() -> Self {
         Self {
+            bind_address: None,
             port: None,
             compute_threads: None,
+            dimension_executor: DimensionExecutorSetting::default(),
+            network_read_mode: ReadModeSetting::default(),
             default_game_mode: None,
             difficulty: Difficulty::Easy,
             mob_ai: true,
+            debug_views: false,
             lan_announce: true,
             compression_threshold: None,
             accept_transfers: false,
@@ -139,8 +203,10 @@ impl Default for ServerSettings {
             key_rotation_period_seconds: 60,
             proxy_upstreams: Vec::new(),
             world: WorldSettings::default(),
+            max_view_distance: MaxViewDistance::DEFAULT,
             metrics_address: None,
             keep_spawn_loaded: false,
+            short_update_tags: None,
         }
     }
 }
@@ -159,11 +225,17 @@ impl ServerSettings {
                 forwarding_proxies,
             )
             .unwrap_or(defaults.forwarding_proxies);
+        let short_update_tags = short_update_tags(&mut reader);
         let settings = Self {
+            short_update_tags,
+            bind_address: reader
+                .read_or_stop("BIND_ADDRESS", "an IP address", |raw| raw.parse().ok()),
             port: reader.read("PORT", "a port from 1 to 65535", positive),
             compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
                 raw.parse().ok()
             }),
+            dimension_executor: DimensionExecutorSetting::read_from(&mut reader),
+            network_read_mode: ReadModeSetting::read_from(&mut reader),
             default_game_mode: reader.read("DEFAULT_GAMEMODE", "a game mode", |raw| {
                 raw.to_ascii_lowercase().parse().ok()
             }),
@@ -173,9 +245,10 @@ impl ServerSettings {
                 })
                 .unwrap_or(defaults.difficulty),
             mob_ai: reader.flag("MOB_AI", defaults.mob_ai),
+            debug_views: reader.flag("DEBUG_VIEWS", defaults.debug_views),
             lan_announce: reader.flag("LAN_ANNOUNCE", defaults.lan_announce),
             compression_threshold: reader.read("COMPRESSION_THRESHOLD", "a whole number", |raw| {
-                raw.parse().ok()
+                raw.parse().ok().map(|threshold: i32| threshold.max(-1))
             }),
             accept_transfers: reader.flag("ACCEPT_TRANSFERS", defaults.accept_transfers),
             enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),
@@ -219,6 +292,17 @@ impl ServerSettings {
                 )
                 .unwrap_or(defaults.proxy_upstreams),
             world: WorldSettings::read_from(&mut reader),
+            max_view_distance: reader
+                .read(
+                    "MAX_VIEW_DISTANCE",
+                    &format!(
+                        "columns from {} to {}",
+                        MaxViewDistance::MIN.columns(),
+                        MaxViewDistance::MAX.columns()
+                    ),
+                    |raw| raw.parse().ok().and_then(MaxViewDistance::new),
+                )
+                .unwrap_or(defaults.max_view_distance),
             metrics_address: reader.read("METRICS_ADDRESS", "an IP address with a port", |raw| {
                 raw.parse().ok()
             }),
@@ -226,6 +310,34 @@ impl ServerSettings {
         };
         (!reader.refused).then_some(settings)
     }
+}
+
+fn short_update_tags<L: Fn(&str) -> Option<String>, R: FnMut(SettingError)>(
+    reader: &mut Reader<'_, L, R>,
+) -> Option<Vec<ResourceLocationBuf>> {
+    let on = reader
+        .read_or_stop("SHORT_UPDATE_TAGS", "on or off", flag)
+        .unwrap_or_default();
+    let keep = reader.read_or_stop(
+        "SHORT_UPDATE_TAGS_KEEP",
+        "tag ids separated by commas",
+        tag_ids,
+    );
+    if !on && keep.as_ref().is_some_and(|keep| !keep.is_empty()) {
+        reader.conflict(
+            "SHORT_UPDATE_TAGS_KEEP",
+            "is set, but MCRS_SHORT_UPDATE_TAGS is off",
+        );
+    }
+    on.then(|| keep.unwrap_or_default())
+}
+
+fn tag_ids(raw: &str) -> Option<Vec<ResourceLocationBuf>> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(|id| ResourceLocationBuf::read(id.strip_prefix('#').unwrap_or(id)).ok())
+        .collect()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -281,8 +393,8 @@ fn positive(raw: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
     use alloc::vec::Vec;
-    use alloc::{format, vec};
 
     fn read(pairs: &[(&str, &str)]) -> (Option<ServerSettings>, Vec<&'static str>) {
         let mut rejected = Vec::new();
@@ -301,13 +413,17 @@ mod tests {
     #[test]
     fn each_setting_reads_its_spellings_and_a_bad_value_keeps_the_default() {
         let (settings, rejected) = read(&[
+            ("BIND_ADDRESS", " 127.0.0.1 "),
             ("PORT", " 25570 "),
             ("COMPUTE_THREADS", "8"),
+            ("DIMENSION_EXECUTOR", " Multi "),
+            ("NETWORK_READ_MODE", " IO_uring "),
             ("WORLD_SEED", "-1"),
             ("WORLD_PRESET", " Flat "),
             ("DEFAULT_GAMEMODE", " Survival "),
             ("DIFFICULTY", " Hard "),
             ("MOB_AI", "OFF"),
+            ("DEBUG_VIEWS", "on"),
             ("LAN_ANNOUNCE", " No "),
             ("COMPRESSION_THRESHOLD", "-1"),
             ("ACCEPT_TRANSFERS", "Yes"),
@@ -323,6 +439,7 @@ mod tests {
             ("LOCAL_PACKS", " worldgen, ,probe "),
             ("SPAWN", " 1.5, 70 ,-3 "),
             ("JOIN_DISTANCE", " 0 "),
+            ("MAX_VIEW_DISTANCE", " 96 "),
             ("METRICS_ADDRESS", " 127.0.0.1:9100 "),
             ("KEEP_SPAWN_LOADED", " On "),
             ("MAX_PLAYERS", " 500 "),
@@ -332,13 +449,18 @@ mod tests {
         assert_eq!(
             settings,
             Some(ServerSettings {
+                bind_address: Some([127, 0, 0, 1].into()),
                 port: Some(25570),
                 compute_threads: NonZeroUsize::new(8),
+                dimension_executor: DimensionExecutorSetting::Multi,
+                network_read_mode: ReadModeSetting::IoUring,
                 default_game_mode: Some(GameMode::Survival),
                 difficulty: Difficulty::Hard,
                 mob_ai: false,
+                debug_views: true,
                 lan_announce: false,
                 compression_threshold: Some(-1),
+                short_update_tags: None,
                 accept_transfers: true,
                 enable_status: true,
                 hide_online_players: true,
@@ -361,6 +483,7 @@ mod tests {
                     spawn: Some([1.5, 70.0, -3.0]),
                     join_distance: Some(0),
                 },
+                max_view_distance: MaxViewDistance::MAX,
                 metrics_address: Some(([127, 0, 0, 1], 9100).into()),
                 keep_spawn_loaded: true,
                 max_players: Some(500),
@@ -522,8 +645,10 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_proxy_setting_gives_no_settings() {
+    fn an_unreadable_address_or_proxy_setting_gives_no_settings() {
         for (name, value) in [
+            ("BIND_ADDRESS", "localhost"),
+            ("NETWORK_READ_MODE", "uring"),
             ("FORWARDING", "enabled"),
             ("FORWARDING_PROXIES", "velocity"),
             ("PROXY_UPSTREAMS", "192.0.2.1,localhost"),
@@ -557,6 +682,7 @@ mod tests {
             ("LOCAL_PACKS", "worldgen,../mcrs"),
             ("SPAWN", "1,2"),
             ("JOIN_DISTANCE", "33"),
+            ("MAX_VIEW_DISTANCE", "1"),
             ("METRICS_ADDRESS", "9100"),
         ]);
         let settings = settings.unwrap();
@@ -587,6 +713,7 @@ mod tests {
                 "LOCAL_PACKS",
                 "SPAWN",
                 "JOIN_DISTANCE",
+                "MAX_VIEW_DISTANCE",
                 "METRICS_ADDRESS"
             ]
         );

@@ -5,18 +5,19 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_column_cache::ClientSectionsPlugin;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_connection::PlayWriter;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
-use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_motion_state::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -26,14 +27,15 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::attack_counter_plugin::{self, AttackCounterPlugin};
+use crate::local_player_plugin::sprint_modifier;
 use mcrs_minecraft_client_column::AIR;
 use mcrs_minecraft_client_column_cache::{BlockPredictions, ColumnStore};
-use mcrs_minecraft_client_player::{LocalMotion, LocalPlayerTick, PermissionLevel};
+use mcrs_minecraft_client_player::{LocalMotion, LocalPlayerTick, PermissionLevel, Sprint};
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target::{BlockHit, Reach, Target};
-use mcrs_minecraft_client_world::frame_target::{Pickable, Targets, pick};
+use mcrs_minecraft_client_world::frame_target::{AimTargets, Pickable, Targets};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_item_equipment::PiercingWeapon;
@@ -58,6 +60,9 @@ impl Plugin for BlockBreakingPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<AttackCounterPlugin>() {
             app.add_plugins(AttackCounterPlugin);
+        }
+        if !app.is_plugin_added::<ClientSectionsPlugin>() {
+            app.add_plugins(ClientSectionsPlugin);
         }
         app.init_resource::<AttackInput>()
             .init_resource::<Attack>()
@@ -204,11 +209,11 @@ fn broken_state(blocks: &BlockDefinitions, old: BlockStateId) -> BlockStateId {
     }
 }
 
-fn knock_back_attacker(attacker: &mut PlayerState, attack_knockback: f32) {
-    let sprint = if attacker.sprint0 { 0.5 } else { 0.0 };
+fn knock_back_attacker(velocity: &mut DVec3, sprinting: &mut bool, attack_knockback: f32) {
+    let sprint = if *sprinting { 0.5 } else { 0.0 };
     if attack_knockback / 2.0 + sprint > 0.0 {
-        attacker.body.velocity *= DVec3::new(0.6, 1.0, 0.6);
-        attacker.sprint0 = false;
+        *velocity *= DVec3::new(0.6, 1.0, 0.6);
+        *sprinting = false;
     }
 }
 
@@ -222,14 +227,15 @@ fn is_operator_block(blocks: &BlockDefinitions, state: BlockStateId) -> bool {
 
 struct ClientWorld<'a, 'w, 's> {
     targets: &'a Query<'w, 's, Targets, Pickable>,
-    attacker: Option<Mut<'a, LocalMotion>>,
+    attacker: Option<(Mut<'a, Sprint>, Mut<'a, Velocity>)>,
+    stopped_sprint: bool,
     attack_knockback: f32,
     counter: Option<Mut<'a, AttackCounter>>,
     tick: Option<&'a GuiTick>,
     store: Mut<'a, ColumnStore>,
     predictions: Mut<'a, BlockPredictions>,
     blocks: &'a BlockDefinitions,
-    connection: &'a mut ClientConnection,
+    connection: PlayWriter<'a>,
     permission: PermissionLevel,
     piercing: bool,
     using_item: bool,
@@ -283,17 +289,19 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                 sequence: VarInt(0),
             }),
             Outgoing::Attack(entity) => {
-                let Ok((_, target, ..)) = self.targets.get(entity) else {
+                let Ok((_, target, .., &kind)) = self.targets.get(entity) else {
                     return;
                 };
                 self.connection.write_packet(&ServerboundAttack {
                     entity_id: VarInt(target.network_id),
                 });
                 self.reset_counter();
-                if target.kind == EntityType::Player
-                    && let Some(attacker) = self.attacker.as_mut()
+                if kind == EntityType::Player
+                    && let Some((sprint, velocity)) = self.attacker.as_mut()
                 {
-                    knock_back_attacker(&mut attacker.0, self.attack_knockback);
+                    let mut active = sprint.active;
+                    knock_back_attacker(&mut velocity.0, &mut active, self.attack_knockback);
+                    self.stopped_sprint |= sprint.set_if_neq(Sprint { active });
                 }
             }
             Outgoing::Spectate(entity) => {
@@ -330,34 +338,48 @@ fn attack(
     scripted: Res<ScriptedInput>,
     player: Single<
         (
+            Entity,
             &PhysicsTransform,
-            Option<&mut LocalMotion>,
+            Option<&LocalMotion>,
+            Option<(&mut Sprint, &mut Velocity)>,
             Option<&Attributes>,
             Option<&PlayerGameMode>,
             Option<&PermissionLevel>,
             Option<&mut AttackCounter>,
             Option<&Slots>,
             Option<&Selected>,
-            Option<&SyncedData>,
+            Option<&UsingItem>,
         ),
         With<LocalPlayer>,
     >,
     stacks: Option<Stacks>,
     tick: Option<Res<GuiTick>>,
-    connection: Option<Single<(&mut ClientConnection, &ConnectionState)>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
     blocks: Option<Res<Blocks>>,
     store: Option<ResMut<ColumnStore>>,
     predictions: Option<ResMut<BlockPredictions>>,
-    targets: Query<Targets, Pickable>,
+    mut targets: AimTargets,
+    mut commands: Commands,
 ) {
     let input = input.take().with(scripted.attack);
-    let (transform, motion, attributes, mode, permission, counter, slots, selected, synced) =
-        player.into_inner();
+    let (
+        entity,
+        transform,
+        motion,
+        attacker,
+        attributes,
+        mode,
+        permission,
+        counter,
+        slots,
+        selected,
+        using_item,
+    ) = player.into_inner();
     let (Some(reach), Some(connection), Some(mode), Some(blocks), Some(store), Some(predictions)) = (
         attributes
             .map(Attributes::instances)
             .and_then(Reach::from_instances),
-        connection,
+        connection.and_then(|connection| connection.into_inner().writer()),
         mode,
         blocks,
         store,
@@ -365,43 +387,38 @@ fn attack(
     ) else {
         return;
     };
-    let (mut connection, state) = connection.into_inner();
-    if *state != ConnectionState::Game {
-        return;
-    }
-    let target = pick(
-        transform,
-        motion.as_deref(),
-        reach,
-        &blocks,
-        &store,
-        &targets,
+    let target = targets.pick(
+        entity, transform, motion, attributes, reach, &blocks, &store,
     );
     let attack_knockback = attributes
         .and_then(|attributes| attributes.instances().value(Attribute::AttackKnockback))
         .unwrap_or(0.0) as f32;
     let mut world = ClientWorld {
-        targets: &targets,
-        attacker: motion,
+        targets: &targets.entities,
+        attacker,
+        stopped_sprint: false,
         attack_knockback,
         counter,
         tick: tick.as_deref(),
         store: store.into(),
         predictions: predictions.into(),
         blocks: &blocks,
-        connection: &mut connection,
+        connection,
         permission: permission.copied().unwrap_or_default(),
         piercing: slots
             .zip(selected)
-            .and_then(|(slots, selected)| slots.get(usize::from(selected.0)))
+            .and_then(|(slots, selected)| slots.selected(*selected))
             .and_then(|stack| stacks.as_ref()?.view(stack))
             .is_some_and(|view| {
                 let piercing: Option<PiercingWeapon> = view.get();
                 piercing.is_some()
             }),
-        using_item: synced.is_some_and(SyncedData::is_using_item),
+        using_item: using_item.is_some_and(|using| using.0),
     };
     attack.tick(input, target, mode.0, &mut world);
+    if world.stopped_sprint {
+        commands.trigger(sprint_modifier(entity, Sprint::default()));
+    }
 }
 
 #[cfg(test)]
@@ -644,12 +661,10 @@ mod tests {
             (true, 0.0, slowed),
             (false, 1.0, slowed),
         ] {
-            let mut attacker = PlayerState::default();
-            attacker.body.velocity = velocity;
-            attacker.sprint0 = sprinting;
-            knock_back_attacker(&mut attacker, attack_knockback);
+            let (mut moved, mut sprints) = (velocity, sprinting);
+            knock_back_attacker(&mut moved, &mut sprints, attack_knockback);
             assert_eq!(
-                (attacker.body.velocity, attacker.sprint0),
+                (moved, sprints),
                 (expected, false),
                 "sprinting {sprinting}, attack knockback {attack_knockback}"
             );

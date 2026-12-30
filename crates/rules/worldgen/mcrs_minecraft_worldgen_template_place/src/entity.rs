@@ -4,6 +4,7 @@ use std::io::Cursor;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -11,14 +12,12 @@ use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_worldgen_feature::template::{EntityKind, FrozenEntity};
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
 use mcrs_voxel::{BlockPos, ColumnPos};
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_nbt_serde::nbt_flag;
-
+#[data_value]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GeneratedEntity {
     #[serde(rename = "Pos")]
@@ -33,46 +32,46 @@ pub struct GeneratedEntity {
     pub passengers: Vec<GeneratedEntity>,
 }
 
-#[dispatch(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
+#[data_value(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum GeneratedKind {
     Witch {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Cat {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
         variant: ResourceLocationBuf,
         sound_variant: ResourceLocationBuf,
     },
     ElderGuardian {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Drowned {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
-        #[serde(rename = "IsBaby", deserialize_with = "nbt_flag")]
+        #[serde(rename = "IsBaby")]
         baby: bool,
         #[serde(default, skip_serializing_if = "Equipment::is_empty")]
         equipment: Equipment,
     },
     Chicken {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
-        #[serde(rename = "IsChickenJockey", deserialize_with = "nbt_flag")]
+        #[serde(rename = "IsChickenJockey")]
         jockey: bool,
         variant: ResourceLocationBuf,
         sound_variant: ResourceLocationBuf,
     },
     ZombieNautilus {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
         variant: ResourceLocationBuf,
     },
     Shulker {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     ItemFrame {
@@ -86,17 +85,17 @@ pub enum GeneratedKind {
         facing: Direction,
     },
     Evoker {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Vindicator {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
         #[serde(default, skip_serializing_if = "Equipment::is_empty")]
         equipment: Equipment,
     },
     Allay {
-        #[serde(rename = "LeftHanded", deserialize_with = "nbt_flag")]
+        #[serde(rename = "LeftHanded")]
         left_handed: bool,
     },
     Villager {
@@ -207,12 +206,8 @@ impl GeneratedEntity {
     }
 }
 
-fn own_random(rng: &WorldgenRandom, id: &str, pos: DVec3) -> XoroshiroRandom {
-    rng.source().clone().fork_hash(id).fork_at(IVec3::new(
-        pos.x.floor() as i32,
-        pos.y.floor() as i32,
-        pos.z.floor() as i32,
-    ))
+pub fn own_random(rng: &WorldgenRandom, name: &str, at: IVec3) -> XoroshiroRandom {
+    rng.source().clone().fork_hash(name).fork_at(at)
 }
 
 fn uuid(own: &mut XoroshiroRandom) -> [i32; 4] {
@@ -232,7 +227,7 @@ fn placed(
     kind: GeneratedKind,
     rng: &WorldgenRandom,
 ) -> GeneratedEntity {
-    let mut own = own_random(rng, kind.kind().as_static_str(), pos);
+    let mut own = own_random(rng, kind.kind().as_static_str(), pos.floor().as_ivec3());
     GeneratedEntity {
         pos: pos.to_array(),
         rotation,
@@ -326,7 +321,7 @@ pub fn allays(at: BlockPos, rng: &mut WorldgenRandom) -> Vec<GeneratedEntity> {
 pub fn shulker(at: BlockPos, rng: &WorldgenRandom) -> GeneratedEntity {
     let pos = bottom_centre(at);
     let kind = GeneratedKind::Shulker { left_handed: false };
-    let mut own = own_random(rng, kind.kind().as_static_str(), pos);
+    let mut own = own_random(rng, kind.kind().as_static_str(), pos.floor().as_ivec3());
     let uuid = uuid(&mut own);
     let yaw = own.next_f32() * std::f32::consts::TAU;
     GeneratedEntity {
@@ -621,16 +616,16 @@ mod tests {
     }
 
     fn tables() -> VariantTables {
-        let dir = mcrs_minecraft_worldgen_fixtures::vanilla_dir().join("cat_variant");
+        use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
+
         let cats: Vec<(ResourceLocationBuf, Vec<SpawnSelector<Named>>)> =
-            mcrs_minecraft_worldgen_fixtures::json_files(&dir)
+            vanilla_files("cat_variant", ".json")
                 .into_iter()
                 .map(|path| {
-                    let name = path.file_stem().unwrap().to_str().unwrap().to_owned();
-                    let variant: Variant =
-                        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+                    let name = std::path::Path::new(&path).file_stem().unwrap();
+                    let variant: Variant = serde_json::from_slice(&vanilla_file(&path)).unwrap();
                     (
-                        ResourceLocationBuf::minecraft(&name).unwrap(),
+                        ResourceLocationBuf::minecraft(name.to_str().unwrap()).unwrap(),
                         variant.spawn_conditions,
                     )
                 })

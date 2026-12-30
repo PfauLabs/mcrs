@@ -1,10 +1,11 @@
 use core::fmt;
 use core::num::NonZero;
+use mcrs_minecraft_data_value::data_value;
 use std::collections::{BTreeMap, HashMap};
 
 use bevy_math::{Rect, URect, UVec2};
 
-use mcrs_minecraft_codec::ObjectOnly;
+use mcrs_minecraft_codec::{CompactList, ObjectOnly};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_pack::{PackError, PackFiles, StackFile, pack_path};
 use serde::de::Error as _;
@@ -30,6 +31,7 @@ pub struct FontOptions {
     pub jp: Toggle,
 }
 
+#[data_value(refuse_null)]
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Filter {
@@ -84,6 +86,7 @@ impl Definition {
     }
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Provider {
@@ -107,8 +110,8 @@ struct TtfSpec {
     _oversample: f32,
     #[serde(default)]
     shift: [f32; 2],
-    #[serde(default, rename = "skip", deserialize_with = "string_or_strings")]
-    _skip: (),
+    #[serde(default, rename = "skip")]
+    _skip: CompactList<String>,
 }
 
 impl TtfSpec {
@@ -121,21 +124,6 @@ impl TtfSpec {
             })
         }
     }
-}
-
-fn string_or_strings<'de, D: Deserializer<'de>>(deserializer: D) -> Result<(), D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Strings {
-        One(String),
-        Many(Vec<String>),
-    }
-
-    match Strings::deserialize(deserializer)? {
-        Strings::One(text) => drop(text),
-        Strings::Many(list) => drop(list),
-    }
-    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -704,7 +692,7 @@ mod tests {
                     file: DEFAULT.to_owned(),
                     pack: "pack1".to_owned(),
                     reason: DefinitionError::Json {
-                        reason: "missing field `advances` at line 1 column 30".to_owned(),
+                        reason: "providers[0]: missing field `advances`".to_owned(),
                     },
                 }],
             ),
@@ -763,8 +751,7 @@ mod tests {
                     file: DEFAULT.to_owned(),
                     pack: "pack1".to_owned(),
                     reason: DefinitionError::Json {
-                        reason: "invalid type: sequence, expected an object at line 1 column 14"
-                            .to_owned(),
+                        reason: "providers[0]: expected an object".to_owned(),
                     },
                 }],
             ),

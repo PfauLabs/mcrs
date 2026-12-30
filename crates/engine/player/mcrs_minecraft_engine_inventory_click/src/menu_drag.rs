@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_inventory_menu::{MenuClosed, MenuOpened, Menus};
 use mcrs_minecraft_inventory_drag::Drag;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[component(storage = "SparseSet")]
 pub struct MenuDrag(pub(crate) Drag);
 
 pub(crate) fn start_drags(opened: On<MenuOpened>, mut commands: Commands) {

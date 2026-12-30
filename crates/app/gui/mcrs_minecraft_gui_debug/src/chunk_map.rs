@@ -10,7 +10,7 @@ use mcrs_minecraft_client_session::{CurrentDimension, LocalPlayer};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage, ColumnTraceBook};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
 const SPAN: i32 = 33;
 const CELL: f32 = 8.0;
@@ -194,14 +194,6 @@ fn spawn(mut commands: Commands) {
         });
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "formats the header text only while the F6 chunk map debug view is visible"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
 fn render(
     map: Res<ChunkMap>,
     mut root: Query<&mut Visibility, With<ChunkMapRoot>>,

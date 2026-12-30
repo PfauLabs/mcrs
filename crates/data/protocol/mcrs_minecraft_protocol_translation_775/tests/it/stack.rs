@@ -23,6 +23,7 @@ use mcrs_minecraft_protocol_translation_core::Edits;
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Frame, HopContext, Phase, Records, Schema, SessionState, Settings, TranslateError,
 };
+use mcrs_minecraft_snbt::parse_tag;
 
 use crate::capture::{Record, capture, packets, split};
 
@@ -175,7 +176,7 @@ fn run(
     carrier: &Carrier,
     input: &[u8],
 ) -> (Result<Vec<u8>, TranslateError>, u64) {
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let creative = carrier.id == serverbound_v775::play_serverbound::SET_CREATIVE_MODE_SLOT;
     let body = [carrier.head, input].concat();
     let body = if creative {
@@ -276,7 +277,7 @@ fn the_26_2_only_components_and_attributes_leave_a_stack_going_down() {
 }
 
 #[test]
-fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
+fn each_26_2_only_value_of_a_block_predicate_and_of_a_patch_is_removed_and_counted() {
     let apple = |protocol| item(protocol, "minecraft:apple");
     let sulfur = newer_id(DataComponentType::SulfurCubeContent);
     let can_break = |protocol| match protocol {
@@ -297,6 +298,25 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
     };
     let exact = [var(i32::from(sulfur)), nested_stack_of(apple(776), &[])].concat();
     let presence = [vec![0], var(i32::from(sulfur)), vec![10, 0]].concat();
+    let attributes = |keys: &str| {
+        let value = parse_tag(&format!(
+            "{{modifiers: {{contains: [{{attribute: {keys}}}]}}}}"
+        ))
+        .unwrap();
+        let kind = id(
+            776,
+            "minecraft:data_component_predicate_type",
+            "minecraft:attribute_modifiers",
+        );
+        let mut partial = [vec![1], var(kind)].concat();
+        value.encode(&mut partial).unwrap();
+        partial
+    };
+    let named_sulfur = typed_nbt(
+        776,
+        "minecraft:chest",
+        vec![("id", NbtTag::String("minecraft:potent_sulfur".to_owned()))],
+    );
     let cases = [
         (predicate(776, &[exact], &[]), predicate(775, &[], &[]), 1),
         (
@@ -305,9 +325,27 @@ fn each_test_entry_of_the_sulfur_cube_content_is_removed_and_counted() {
             1,
         ),
         (
+            predicate(
+                776,
+                &[],
+                &[attributes(r#"["minecraft:bounciness", "minecraft:armor"]"#)],
+            ),
+            predicate(775, &[], &[attributes(r#"["minecraft:armor"]"#)]),
+            1,
+        ),
+        (
             stack_of(apple(776), &[], &[sulfur]),
             stack_of(apple(775), &[], &[]),
             0,
+        ),
+        (
+            stack_of(
+                apple(776),
+                &[(newer_id(DataComponentType::BlockEntityData), named_sulfur)],
+                &[],
+            ),
+            stack_of(apple(775), &[], &[]),
+            1,
         ),
     ];
     for (source, expected, dropped) in cases {
@@ -609,7 +647,7 @@ fn locate_packet(protocol: i32, id: i32, mut body: &[u8], found: &mut Found) {
 #[test]
 fn every_stack_of_a_26_2_session_goes_down_and_every_stack_of_a_26_1_session_goes_up() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut down_found = Found::default();
     let captured = play_clientbound("776-items.cap");
     for (id, body) in &captured {
@@ -683,7 +721,7 @@ fn translate(
 
 fn configured() -> (HopContext, SessionState, i32) {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut song = None;
     for Record { phase, id, body } in capture(776) {
         for (id, mut body) in translate(&hop, &mut state, phase, id, &body)
@@ -825,7 +863,7 @@ fn a_stack_in_an_entry_of_a_trade_cost_gets_its_default_patch_and_the_cost_gets_
 #[test]
 fn the_trade_list_of_a_26_2_session_takes_the_bytes_of_the_26_1_session() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let find = |file, id| {
         play_clientbound(file)
             .into_iter()
@@ -879,7 +917,7 @@ fn offers(cost: i32, result: i32, entries: &[Vec<u8>]) -> Vec<u8> {
 #[test]
 fn a_26_2_only_entry_of_a_trade_cost_is_removed_and_counted() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let apple = |protocol| item(protocol, "minecraft:apple");
     let size = |kind| [var(i32::from(kind)), var(16)].concat();
     let offers = |protocol, entries: &[Vec<u8>]| offers(apple(protocol), apple(protocol), entries);
@@ -912,7 +950,7 @@ fn a_26_2_only_entry_of_a_trade_cost_is_removed_and_counted() {
 #[test]
 fn a_creative_slot_carries_its_stack_up() {
     let hop = hop();
-    let mut state = SessionState::new(Settings::default(), hop.newer, hop.older).unwrap();
+    let mut state = SessionState::new(Settings::default());
     let apple = |protocol| item(protocol, "minecraft:apple");
     let body = |protocol| {
         [
@@ -961,4 +999,55 @@ pub fn unlengthed(body: &[u8]) -> Vec<u8> {
     let mut out = slot.to_vec();
     strip_lengths(&SHAPES_776, stack, &mut out).unwrap();
     out
+}
+
+fn riding_cube(protocol: i32, cube: &str, held: &str) -> Vec<u8> {
+    let mut body = NbtCompound::new();
+    body.put_string("id", held.to_owned());
+    let mut equipment = NbtCompound::new();
+    equipment.put_component("body", body);
+    let mut passenger = NbtCompound::new();
+    passenger.put_string("id", cube.to_owned());
+    passenger.put_component("equipment", equipment);
+    let mut data = NbtCompound::new();
+    data.put(
+        "Passengers",
+        NbtTag::List(vec![NbtTag::Compound(passenger)]),
+    );
+    let mut out = var(id(protocol, "minecraft:entity_type", "minecraft:pig"));
+    data.encode(&mut out).unwrap();
+    out
+}
+
+#[test]
+fn a_bee_and_entity_data_take_the_same_substitutes_on_the_wire() {
+    let apple = |protocol| item(protocol, "minecraft:apple");
+    let data = |protocol, (cube, held)| {
+        (
+            DataComponentType::EntityData,
+            riding_cube(protocol, cube, held),
+        )
+    };
+    let bees = |protocol, (cube, held)| {
+        let occupant = [riding_cube(protocol, cube, held), var(10), var(20)].concat();
+        (DataComponentType::Bees, [var(1), occupant].concat())
+    };
+    let source = ("minecraft:sulfur_cube", "minecraft:cinnabar");
+    let target = ("minecraft:slime", "minecraft:granite");
+    for (kind, value, component, expected) in [
+        (data(776, source), data(775, target)),
+        (bees(776, source), bees(775, target)),
+    ]
+    .map(|(sent, got)| (sent.0, sent.1, got.0, got.1))
+    {
+        let stack = stack_of(apple(776), &[(newer_id(kind), value)], &[]);
+        assert_eq!(
+            stack_down(&stack),
+            (
+                stack_of(apple(775), &[(older_id(component), expected)], &[]),
+                0
+            ),
+            "{component:?}"
+        );
+    }
 }

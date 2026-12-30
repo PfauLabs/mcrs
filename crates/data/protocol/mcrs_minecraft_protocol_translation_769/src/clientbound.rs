@@ -3,7 +3,7 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{Editor, Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, walk_after_leading_var_int};
 
-use crate::saved::HOVERS;
+use crate::body::NBT_RULES;
 use crate::stack::RULES;
 use crate::state::State;
 
@@ -16,7 +16,7 @@ pub(crate) fn player_chat(
     c: &mut Ctx<'_, State>,
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
-    walk_after_leading_var_int(c, frame, &HOVERS, &RULES)
+    walk_after_leading_var_int(c, frame, &RULES)
 }
 
 pub(crate) fn player_team(
@@ -49,7 +49,7 @@ pub(crate) fn player_team(
 
 fn text(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
     let field = e.read::<WireNbt>()?;
-    HOVERS.text(e, &field)
+    NBT_RULES.text(e, &field)
 }
 
 fn rule(e: &mut Editor<'_, '_>, names: &[&str]) -> Result<(), TranslateError> {

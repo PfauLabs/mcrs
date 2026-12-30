@@ -5,13 +5,14 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::Single;
 use bevy_ecs::world::Ref;
+use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::replaceable_beside;
 use mcrs_minecraft_collision_world::block_at;
+use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_block::block_or_void;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_section::WorldView;
@@ -20,6 +21,7 @@ use mcrs_minecraft_falling_block::AfterMove;
 use mcrs_minecraft_falling_block::EntityDrops;
 use mcrs_minecraft_falling_block::Fall;
 use mcrs_minecraft_falling_block::Ground;
+use mcrs_minecraft_falling_block::Landing;
 use mcrs_minecraft_falling_block::LandingOutcome;
 use mcrs_minecraft_falling_block::LandingSite;
 use mcrs_minecraft_falling_block::Remains;
@@ -28,9 +30,7 @@ use mcrs_minecraft_falling_block::Silence;
 use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_motion_state::{Age, BodyState};
-use mcrs_minecraft_volume::BlockVolume;
-use mcrs_minecraft_volume::Unavailable;
+use mcrs_minecraft_motion_state::{Age, OnGround, Transform, Velocity};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -39,32 +39,29 @@ use crate::Landed;
 use crate::drop_item::drop_item;
 use crate::falling_block_rules::FallingBlockRules;
 
-#[derive(Clone, Copy, Debug)]
-struct Touchdown {
-    entity: Entity,
-    fall: Fall,
-    cell: TargetCell,
-}
-
 pub(crate) fn decide_falls(
     mut commands: Commands,
-    falls: Query<(Entity, &Falling, &EntityUuid, &Body, Ref<Age>, &StepOutcome)>,
+    falls: Query<(
+        Entity,
+        &Falling,
+        &EntityUuid,
+        &Transform,
+        &Velocity,
+        &OnGround,
+        Ref<Age>,
+        &StepOutcome,
+    )>,
     dimension: Single<(Entity, &DimensionTypeConfig), With<Dimension>>,
     world: WorldView,
-    rules: Res<FallingBlockRules>,
+    rules: Res<Baked<FallingBlockRules>>,
     definitions: Res<Blocks>,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
 ) {
     let (dimension, config) = *dimension;
     let Some(view) = world.get(dimension) else {
         return;
     };
-    let void_air = definitions.default_state_of(Block::VoidAir.id());
-    let state_at = |pos: BlockPos| match view.block(pos) {
-        Ok(state) => Some(state),
-        Err(Unavailable::Outside) => Some(void_air),
-        Err(_) => None,
-    };
+    let state_at = |pos: BlockPos| block_or_void(&view, &definitions, pos).ok();
     let tick = Tick {
         rules: &rules,
         definitions: &definitions,
@@ -73,39 +70,52 @@ pub(crate) fn decide_falls(
             min_y: config.min_y,
             height: config.height,
         },
-        entity_drops: entity_drops(game_rules.as_deref()),
+        entity_drops: entity_drops(&game_rules),
     };
-    for (entity, Falling(fall), key, body, age, outcome) in &falls {
+    for (entity, falling, key, transform, velocity, on_ground, age, outcome) in &falls {
         if ticked(&age)
-            && let Some(touchdown) = tick.after_move(
+            && let Some(cell) = tick.after_move(
                 commands.reborrow(),
                 entity,
-                fall,
+                &falling.fall,
                 Fallen {
                     key: *key,
-                    body: body.state(),
-                    age: age.get(),
+                    position: transform.translation,
+                    velocity: velocity.0,
+                    on_ground: on_ground.0,
+                    age: falling.age(*age),
                 },
                 outcome,
             )
+            && let Some(landing) = land_in(
+                tick.state_at,
+                &rules,
+                &definitions,
+                tick.entity_drops,
+                &falling.fall,
+                cell,
+            )
+            && landing.outcome != LandingOutcome::Wait
         {
-            tick.land(commands.reborrow(), touchdown);
+            commands.entity(entity).insert(Landed { landing, cell });
         }
     }
 }
 
-pub(crate) fn entity_drops(game_rules: Option<&GameRules>) -> EntityDrops {
-    if game_rules.is_none_or(|rules| rules.is_on(GameRule::EntityDrops)) {
+pub(crate) fn entity_drops(game_rules: &GameRules) -> EntityDrops {
+    if game_rules.is_on(GameRule::EntityDrops) {
         EntityDrops::On
     } else {
         EntityDrops::Off
     }
 }
 
-struct Fallen<'a> {
+struct Fallen {
     key: EntityUuid,
-    body: &'a BodyState,
-    age: u32,
+    position: DVec3,
+    velocity: DVec3,
+    on_ground: bool,
+    age: i32,
 }
 
 struct Tick<'a, S> {
@@ -122,19 +132,18 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
         mut commands: Commands<'_, '_>,
         entity: Entity,
         fall: &Fall,
-        motion: Fallen<'_>,
+        motion: Fallen,
         outcome: &StepOutcome,
-    ) -> Option<Touchdown> {
-        let body = motion.body;
+    ) -> Option<TargetCell> {
         let cell = fall.target_cell(
             &self.rules.table,
             self.definitions,
             self.state_at,
             outcome.start,
-            body.position,
-            body.velocity,
+            motion.position,
+            motion.velocity,
         );
-        let ground = if body.flags.on_ground {
+        let ground = if motion.on_ground {
             Ground::OnGround
         } else {
             Ground::Airborne
@@ -144,7 +153,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
             self.rules.settings,
             ground,
             cell.water,
-            block_at(body.position).y,
+            block_at(motion.position).y,
             self.height,
             self.entity_drops,
         );
@@ -156,48 +165,35 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
                         commands.reborrow(),
                         self.rules,
                         self.definitions,
+                        entity,
                         fall.carried,
-                        body.position,
+                        motion.position,
                         motion.key,
                     );
                 }
                 commands.entity(entity).despawn();
                 None
             }
-            AfterMove::Land => Some(Touchdown {
-                entity,
-                fall: *fall,
-                cell,
-            }),
+            AfterMove::Land => Some(cell),
         }
     }
+}
 
-    fn land(&self, mut commands: Commands<'_, '_>, touchdown: Touchdown) {
-        let table = &self.rules.table;
-        let target = touchdown.cell.pos;
-        let replaceable_at = |state| {
-            if replaceable_beside(self.definitions, state) {
-                Replaceable::Replaceable
-            } else {
-                Replaceable::Occupied
-            }
-        };
-        let Some(site) = LandingSite::read(
-            table,
-            self.definitions,
-            self.state_at,
-            touchdown.cell,
-            replaceable_at,
-        ) else {
-            return;
-        };
-        let landing = touchdown
-            .fall
-            .land(table, &site, self.entity_drops, Silence::Audible);
-        if landing.outcome != LandingOutcome::Wait {
-            commands
-                .entity(touchdown.entity)
-                .insert(Landed { landing, target });
+pub(crate) fn land_in(
+    state_at: impl Fn(BlockPos) -> Option<BlockStateId>,
+    rules: &FallingBlockRules,
+    definitions: &BlockDefinitions,
+    entity_drops: EntityDrops,
+    fall: &Fall,
+    cell: TargetCell,
+) -> Option<Landing> {
+    let replaceable = |state| {
+        if replaceable_beside(definitions, state) {
+            Replaceable::Replaceable
+        } else {
+            Replaceable::Occupied
         }
-    }
+    };
+    let site = LandingSite::read(&rules.table, definitions, state_at, cell, replaceable)?;
+    Some(fall.land(&rules.table, &site, entity_drops, Silence::Audible))
 }

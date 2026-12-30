@@ -1,0 +1,36 @@
+auto 200
+chat 60 fresh
+chat 100 look-fresh
+chat 140 fresh-full
+chat 180 look-fresh-full
+chat 220 late
+chat 260 look-late
+chat 300 late-eight
+chat 340 look-late-eight
+chat 380 mark
+chat 420 look-mark
+chat 460 respawn
+chat 500 look-respawn
+chat 540 relist
+chat 580 look-relist
+chat 620 leave
+chat 660 look-leave
+695 open_chat
+type 700 /msg Un
+chat 740 look-suggest
+775 close
+chat 790 rejoin
+chat 830 look-rejoin
+chat 870 rejoin-clean
+chat 910 look-rejoin-clean
+chat 950 unknown
+chat 990 look-unknown
+chat 1030 head
+chat 1070 look-head
+chat 1110 body
+chat 1150 look-body
+chat 1190 spectator
+chat 1230 look-spectator
+chat 1270 spectator-mode
+chat 1310 look-spectator-mode
+1360 leave

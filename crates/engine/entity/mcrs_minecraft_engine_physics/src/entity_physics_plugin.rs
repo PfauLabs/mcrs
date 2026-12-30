@@ -1,19 +1,14 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
-use bevy_ecs::schedule::ApplyDeferred;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::SystemCondition;
-use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_dimension::EntityIdCounter;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
-use mcrs_minecraft_engine_mob::MobPlugin;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::PhysicsTablesBuild;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -25,9 +20,7 @@ use crate::crowd_hits::has_crowds;
 use crate::crowd_hits::hit_crowds;
 use crate::despawn_expired::despawn_expired;
 use crate::despawn_expired::has_expired;
-use crate::mob_spawn::WaitingSpawns;
-use crate::mob_spawn::has_waiting_spawns;
-use crate::mob_spawn::spawn_mob_entities;
+use crate::mob_spawn::complete_mob;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EntityPhysicsPlugin;
@@ -43,25 +36,18 @@ impl Plugin for EntityPhysicsPlugin {
         if !app.is_plugin_added::<MobAttributesPlugin>() {
             app.add_plugins(MobAttributesPlugin);
         }
-        if !app.is_plugin_added::<MobPlugin>() {
-            app.add_plugins(MobPlugin);
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
         }
         app.init_resource::<BirthClock>();
-        app.init_resource::<CellEntityIds>();
+        app.init_resource::<EntityIdCounter>();
         app.init_resource::<CrowdDamageType>();
-        app.init_resource::<WaitingSpawns>();
-        app.add_message::<MobSpawnRequest>();
+        app.add_observer(complete_mob);
         app.add_systems(
             FixedUpdate,
-            (
-                find_crowd_damage_type.run_if(resource_exists_and_changed::<CurrentRegistries>),
-                spawn_mob_entities
-                    .run_if(on_message::<MobSpawnRequest>.or_else(has_waiting_spawns)),
-                ApplyDeferred,
-            )
-                .chain()
-                .in_set(TickSet::DomainInput)
-                .after(PhysicsTablesBuild),
+            find_crowd_damage_type
+                .run_if(resource_exists_and_changed::<CurrentRegistries>)
+                .in_set(TickSet::DomainInput),
         );
         app.add_systems(
             FixedUpdate,

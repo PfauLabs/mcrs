@@ -102,7 +102,7 @@ macro_rules! for_each_packet_table {
             configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::configuration) {
                 "cookie_request",
                 "custom_payload" => ClientboundCustomPayload<'a>,
-                "disconnect" => ClientboundDisconnect,
+                "disconnect" => ClientboundDisconnect<'a>,
                 "finish_configuration" => ClientboundFinishConfiguration,
                 "keep_alive" => ClientboundKeepAlive,
                 "ping",
@@ -135,7 +135,7 @@ macro_rules! for_each_packet_table {
                 "custom_click_action" => ServerboundCustomClickAction<'a>,
                 "accept_code_of_conduct" => ServerboundAcceptCodeOfConduct,
             }
-            game_clientbound: ClientboundGamePacket, Game, Clientbound in ($crate::game) {
+            game_clientbound: ClientboundGamePacket<'a>, Game, Clientbound in ($crate::game) {
                 "bundle_delimiter" => ClientboundBundleDelimiter,
                 "add_entity",
                 "add_entity_motion",
@@ -169,7 +169,7 @@ macro_rules! for_each_packet_table {
                 "debug/event",
                 "debug_sample",
                 "delete_chat",
-                "disconnect" => ClientboundDisconnect,
+                "disconnect" => ClientboundDisconnect<'a>,
                 "disguised_chat",
                 "entity_event",
                 "entity_position_sync",

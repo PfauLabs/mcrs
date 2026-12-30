@@ -30,6 +30,7 @@ pub(crate) const TYPES: [PathType; 27] = [
     PathType::BigMobsCloseToDanger,
 ];
 
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, PartialEq)]
 pub struct MalusTable([f32; 27]);
 impl Default for MalusTable {

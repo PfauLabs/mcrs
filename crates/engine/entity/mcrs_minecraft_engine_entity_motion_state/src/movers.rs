@@ -18,6 +18,7 @@ impl Movers {
 
     pub fn extend(&mut self, moved: impl IntoIterator<Item = Entity>) {
         self.0.extend(moved);
+        self.0.sort_unstable();
     }
 
     pub fn clear(&mut self) {

@@ -1,3 +1,6 @@
+use bevy_ecs::system::RunSystemOnce;
+use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_motion_state::Velocity;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -19,33 +22,39 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
-use mcrs_minecraft_engine_block::BlockSimulationSet;
-use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
+use mcrs_minecraft_engine_block_update::FallRequest;
+use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_columns::ScheduledTicks;
 use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
+    Dimension, DimensionPlugins, DimensionTypeConfig, EntityIdCounter, InDimension,
 };
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
-use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
-use mcrs_minecraft_engine_entity_motion_state::BodySet;
-use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
+use mcrs_minecraft_engine_physics_fixtures::{INERT_BLOCK_TABLES, InertBlocks};
+use mcrs_minecraft_engine_section::{
+    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
+    reconcile_columns,
+};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
+use mcrs_minecraft_engine_world::DimensionPlugin;
+use mcrs_minecraft_falling_block::AtLanding;
 use mcrs_minecraft_falling_block::CONCRETE_PAIRS_PATH;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
+use mcrs_minecraft_falling_block::Fall;
+use mcrs_minecraft_falling_block::ItemDrop;
 use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_falling_block::Settings;
+use mcrs_minecraft_falling_block::Start;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelEvent;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries};
-use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
+use mcrs_minecraft_vanilla_falling_block::PendingFall;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::SectionBlocksMut;
@@ -95,55 +104,59 @@ pub fn item_of(name: &str) -> Kind {
 pub fn app(settings: Settings) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let (blocks, items) = test_corpus();
-    let mut ids = CellEntityIds::default();
-    ids.add(EntityIdRange::starting_at(2).unwrap());
     let mut app = App::new();
-    app.configure_sets(
-        FixedUpdate,
-        (
-            TickSet::DomainInput,
-            TickSet::ClientInput,
-            TickSet::Simulate,
-            TickSet::WorldWrite,
-            TickSet::Project,
-            TickSet::Output,
-        )
-            .chain(),
-    )
-    .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
-    .configure_sets(FixedUpdate, BlockSimulationSet.before(BodySet::Requests))
-    .insert_resource(ids)
-    .insert_resource(blocks.clone())
-    .insert_resource(items.clone())
-    .insert_resource(CurrentRegistries::new(test_registries().clone()))
-    .insert_resource(PhysicsTables::new(TABLES.clone()))
-    .init_resource::<GameTime>()
-    .init_resource::<BirthClock>()
-    .insert_resource(test_item_table())
-    .add_plugins((
-        ItemPlugin,
-        EntityMotionPlugin,
-        EntityMotionReplicationPlugin,
-        ItemEntityPlugin,
-        BlockSimulationPlugin::INERT,
-        FallingBlockPlugin {
-            settings,
-            concrete_pairs: vec![PackConcretePairs {
-                pack: "mcrs".to_owned(),
-                file: PAIRS.clone(),
-            }],
-        },
-    ))
-    .add_systems(FixedUpdate, advance_clock.in_set(TickSet::DomainInput));
+    app.configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
+        .init_resource::<EntityIdCounter>()
+        .insert_resource(blocks.clone())
+        .insert_resource(items.clone())
+        .insert_resource(CurrentRegistries::new(test_registries().clone()))
+        .insert_resource(Baked::new(TABLES.clone()))
+        .init_resource::<GameTime>()
+        .add_message::<OutboundPlayerPacket>()
+        .init_resource::<BirthClock>()
+        .init_resource::<ScheduledTicks>()
+        .insert_resource(test_item_table())
+        .add_plugins((
+            DimensionPlugin,
+            ItemPlugin,
+            EntityMotionPlugin,
+            EntityMotionReplicationPlugin,
+            ItemEntityPlugin,
+            INERT_BLOCK_TABLES,
+            BlockSimulationPlugin::<InertBlocks, InertBlocks>::default(),
+            FallingBlockPlugin {
+                settings,
+                concrete_pairs: vec![PackConcretePairs {
+                    pack: "mcrs".to_owned(),
+                    file: PAIRS.clone(),
+                }],
+            },
+        ))
+        .add_systems(FixedUpdate, advance_clock.in_set(TickSet::DomainInput));
+    app.world_mut()
+        .remove_resource::<DimensionPlugins>()
+        .unwrap()
+        .build(&"minecraft:overworld".parse().unwrap(), app.main_mut());
+    app.finish();
+    app.cleanup();
     let stone = state("stone");
     let world = app.world_mut();
     let mut index = SectionIndex::new();
+    let dimension = world
+        .spawn((
+            Dimension,
+            DimensionTypeConfig::new(-64, 384),
+            ColumnIndex::default(),
+        ))
+        .id();
     for x in -1..=1 {
         for z in -1..=1 {
             for y in -4..=3 {
                 let state = if y < 0 { stone } else { BlockStateId::AIR };
                 let pos = SectionPos::new(x, y, z);
-                let section = world.spawn_empty().id();
+                let stage = SectionStage::Loaded;
+                let section = world.spawn((pos, InDimension(dimension), stage)).id();
+                world.write_message(SectionStageChanged::spawned(section, pos, dimension, stage));
                 index.insert(pos, section);
                 index.land(
                     pos,
@@ -155,7 +168,8 @@ pub fn app(settings: Settings) -> App {
             }
         }
     }
-    world.spawn((Dimension, DimensionTypeConfig::new(-64, 384), index));
+    world.entity_mut(dimension).insert(index);
+    world.run_system_once(reconcile_columns).unwrap();
     app.world_mut().run_schedule(FixedFirst);
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {
@@ -205,6 +219,29 @@ pub fn drop_block(world: &mut World, pos: BlockPos, state: BlockStateId) {
     world.write_message(FallRequest { pos, state });
 }
 
+pub fn start_fall(
+    world: &mut World,
+    cell: BlockPos,
+    state: BlockStateId,
+    position: DVec3,
+) -> Entity {
+    set_block(world, cell, state);
+    let pending = PendingFall {
+        start: Start {
+            leftover: BlockStateId::AIR,
+            position,
+            falling_block: Fall {
+                carried: state,
+                item_drop: ItemDrop::Allowed,
+                at_landing: AtLanding::Settle,
+                start: *cell,
+            },
+        },
+        expected: state,
+    };
+    world.spawn(pending).id()
+}
+
 pub fn falling_blocks(world: &mut World) -> Vec<(Entity, Falling)> {
     world
         .query::<(Entity, &Falling)>()
@@ -214,7 +251,8 @@ pub fn falling_blocks(world: &mut World) -> Vec<(Entity, Falling)> {
 }
 
 pub fn set_velocity(world: &mut World, entity: Entity, velocity: DVec3) {
-    world.write_message(BodyRequest::new(entity, BodyWrite::Velocity(velocity)));
+    let mut stored = world.get_mut::<Velocity>(entity).expect("a falling block");
+    stored.0 = velocity;
 }
 
 pub fn item_kinds(world: &mut World) -> Vec<Kind> {

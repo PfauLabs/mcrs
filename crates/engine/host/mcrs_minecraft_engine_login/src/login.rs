@@ -9,8 +9,10 @@ use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_engine_connection::{
     ConnectionBuffers, LoginMode, NetworkSet, PreGamePass, ServerSideConnection, add_pre_game_pass,
+    compression_threshold,
 };
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network_server::{ForwardedIdentity, ForwardingRefusal, forwarding_query};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
@@ -20,10 +22,10 @@ use mcrs_minecraft_protocol::{WritePacket, uuid};
 use mcrs_minecraft_text::Text;
 
 use crate::admission::{ChatSessionId, JoinBuckets, LoginReplies};
-pub use crate::admission::{JoinLimits, JoinRate, NetworkCompressionThreshold};
+pub use crate::admission::{JoinLimits, JoinRate};
 use crate::admission_request::request_auth;
 use crate::login_clock::{LoginStarted, start_login_clock};
-pub use crate::login_settings::LoginSettings;
+pub use crate::login_settings::{LoginSettings, ServicesKeysSource};
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
 use crate::online_login::{FinishOnlineLogins, OnlineLogin, OnlineLoginPlugin, OnlineStart};
 use crate::session_state::{LoginState, SessionsById};
@@ -31,8 +33,8 @@ use crate::singleplayer_profile::{claims_host, hello_profile};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_tick::BirthClock;
 
-use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
-use mcrs_minecraft_engine_session::PlayerSessionCounter;
+use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
+use mcrs_minecraft_engine_session::{PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, WorldHost};
 
 #[derive(Default)]
@@ -48,7 +50,7 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<BirthClock>();
         app.init_resource::<OpList>();
         app.init_resource::<ServerProfile>();
-        app.init_resource::<NetworkCompressionThreshold>();
+        compression_threshold(app.world_mut());
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
         add_pre_game_pass(app);
@@ -120,7 +122,8 @@ pub(crate) fn handle_hello_packet(
         con.kick(
             commands.entity(event.entity),
             DisconnectCause::InvalidName,
-            invalid_player_name_reason(),
+            &invalid_player_name_reason(),
+            &NoNames,
         );
         return;
     }
@@ -149,7 +152,8 @@ pub(crate) fn handle_hello_packet(
             con.kick(
                 commands.entity(event.entity),
                 DisconnectCause::Forwarding,
-                refusal.reason(),
+                &refusal.reason(),
+                &NoNames,
             );
             return;
         }
@@ -161,7 +165,8 @@ pub(crate) fn handle_hello_packet(
                 Err(reason) => con.kick(
                     commands.entity(event.entity),
                     DisconnectCause::Internal,
-                    reason,
+                    &reason,
+                    &NoNames,
                 ),
             }
             return;
@@ -174,7 +179,8 @@ pub(crate) fn handle_hello_packet(
             con.kick(
                 commands.entity(event.entity),
                 DisconnectCause::NotVerified,
-                reason,
+                &reason,
+                &NoNames,
             );
         }
     }
@@ -201,7 +207,8 @@ pub(crate) fn handle_custom_query_answer(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::Forwarding,
-                refusal.reason(),
+                &refusal.reason(),
+                &NoNames,
             );
             return;
         }
@@ -219,28 +226,18 @@ fn slow_login_reason() -> Text {
     Text::translate("multiplayer.disconnect.slow_login", Vec::new())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "builds the disconnect text only for a login that timed out"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub(crate) fn end_slow_logins(
     mut logins: Query<(
         Entity,
         &mut ServerSideConnection,
         &ConnectionState,
         &LoginStarted,
-        Option<&LoginState>,
         Option<&GameProfile>,
     )>,
-    departing: Query<(Entity, &Departing)>,
     clock: Res<BirthClock>,
     mut commands: Commands,
 ) {
-    for (connection, mut con, &state, started, login, profile) in &mut logins {
+    for (connection, mut con, &state, started, profile) in &mut logins {
         if state != ConnectionState::Login || !started.timed_out(*clock) {
             continue;
         }
@@ -248,21 +245,9 @@ pub(crate) fn end_slow_logins(
         con.kick(
             commands.entity(connection),
             DisconnectCause::LoginTimedOut,
-            slow_login_reason(),
+            &slow_login_reason(),
+            &NoNames,
         );
-        let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
-            continue;
-        };
-        for (record, departing) in &departing {
-            if departing.profile.id == profile.id {
-                tracing::warn!(
-                    dim = ?departing.dim,
-                    session = ?departing.session,
-                    "a dimension never confirmed saving a departed player; no longer waiting for it"
-                );
-                commands.entity(record).try_despawn();
-            }
-        }
     }
 }
 
@@ -306,7 +291,8 @@ pub(crate) fn handle_login_acknowledged(
         con.kick(
             commands.entity(event.entity),
             DisconnectCause::UnexpectedPacket,
-            premature_acknowledgement_reason(),
+            &premature_acknowledgement_reason(),
+            &NoNames,
         );
         return;
     }
@@ -330,6 +316,7 @@ pub(crate) fn on_login_accepted(
     trigger: On<Insert<LoginState>>,
     login_state: Query<(&LoginState, &GameProfile)>,
     mut session_counter: ResMut<PlayerSessionCounter>,
+    anchors: Res<SessionAnchors>,
     mut commands: Commands,
 ) {
     let connection_entity = trigger.event().entity;
@@ -340,7 +327,8 @@ pub(crate) fn on_login_accepted(
         return;
     }
 
-    let session = (profile.clone(), SessionBundle::new(session_counter.next()));
+    let session = session_counter.next(|session| anchors.get(session).is_some());
+    let session = (profile.clone(), SessionBundle::new(session));
     commands
         .entity(connection_entity)
         .queue_silenced(move |mut connection: EntityWorldMut| {

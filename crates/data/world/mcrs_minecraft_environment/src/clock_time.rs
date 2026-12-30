@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::is_default;
+use mcrs_minecraft_codec::{is_default, is_one};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -15,10 +15,6 @@ pub struct ClockTime {
 
 fn default_rate() -> f32 {
     1.0
-}
-
-fn is_one(value: &f32) -> bool {
-    *value == 1.0
 }
 
 impl Default for ClockTime {

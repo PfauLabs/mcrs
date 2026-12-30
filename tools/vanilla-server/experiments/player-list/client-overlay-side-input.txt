@@ -1,0 +1,14 @@
+auto 200
+chat 40 made
+chat 240 /kill @s
+chat 440 /execute in minecraft:the_nether run tp @s 0.5 100 0.5
+chat 640 /execute in minecraft:overworld run tp @s 0.5 -60 0.5 0 0
+840 open_chat
+type 860 /msg
+1200 close
+chat 1220 /gamemode spectator
+chat 1620 /gamemode creative
+chat 1640 /tp @s 2.5 -60 0.5 0 0
+chat 1660 made-entity
+chat 1860 made-real
+chat 2060 transfer

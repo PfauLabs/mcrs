@@ -2,21 +2,24 @@ use std::path::Path;
 
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::{Command, RunSystemOnce};
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
-use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity_motion::{Kinematics, entity_dimensions};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
+use mcrs_minecraft_engine_health::{Died, RespawnRequest};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_death::{DeathMessage, PlayerDeathSet};
-use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{EntityTeleportRequest, player_network_id};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
@@ -26,7 +29,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_lang::Language;
-use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::{BodyState, OnGround, Transform, Velocity};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::Bounded;
@@ -39,14 +42,16 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::position_delta;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
 use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
-use crate::command::commands::load_stone_column;
+use crate::command::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, Kill, PlayServer, health_updates, kills, sent_to};
+use crate::mob::item_summon;
 use crate::packet_viewer::PacketViewer;
 use crate::support::chats;
 
@@ -245,7 +250,7 @@ fn start() -> PlayServer {
 pub(crate) struct MobEntity {
     pub(crate) entity: Entity,
     pub(crate) id: EntityId,
-    pub(crate) body: BodyState,
+    pub(crate) state: BodyState,
     pub(crate) key: EntityUuid,
     pub(crate) entity_type: EntityType,
 }
@@ -253,12 +258,12 @@ pub(crate) struct MobEntity {
 pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
     let world = server.world();
     let mut mobs: Vec<MobEntity> = world
-        .query_filtered::<(Entity, &MotionId, &Body, &EntityUuid, &EntityType), With<Mob>>()
+        .query_filtered::<(Entity, &MotionId, Kinematics, &EntityUuid, &EntityType), With<Mob>>()
         .iter(world)
-        .map(|(entity, id, body, &key, &entity_type)| MobEntity {
+        .map(|(entity, id, state, &key, &entity_type)| MobEntity {
             entity,
             id: id.0,
-            body: *body.state(),
+            state: state.state(),
             key,
             entity_type,
         })
@@ -270,7 +275,7 @@ pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
 fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
     mob_entities(server)
         .iter()
-        .map(|mob| mob.body.position)
+        .map(|mob| mob.state.position)
         .collect()
 }
 
@@ -305,7 +310,7 @@ fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
 
     let mobs = mob_entities(&mut server);
     assert_eq!(mobs.len(), 1, "one summon makes one mob");
-    let id = mobs[0].id.0 as i32;
+    let id = wire_id(mobs[0].id).0;
     let uuid = Uuid::from_u128(mobs[0].key.as_u128());
     assert_eq!(
         viewer.seen.get(..4),
@@ -366,7 +371,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     );
     viewer.receive(server.ticks(operator, 5));
     let pig = &mob_entities(&mut server)[0];
-    let (entity, id) = (pig.entity, pig.id.0 as i32);
+    let (entity, id) = (pig.entity, wire_id(pig.id).0);
     let attribute_updates = |viewer: &mut Viewer| -> Vec<Seen> {
         viewer
             .seen
@@ -667,10 +672,119 @@ fn assert_each_death_in_order(viewer: &Viewer) {
     assert!(viewer.positions.is_empty(), "the client holds no pig");
 }
 
+#[derive(Clone, Copy)]
+enum Move {
+    Walk,
+    Teleport(DVec3),
+    Stay,
+}
+
+#[test]
+fn a_search_finds_each_entity_through_the_section_that_holds_it() {
+    let mut server = item_summon::start();
+    load_stone_column(&mut server);
+    load_stone_column_at(&mut server, 1, 0);
+    let (operator, _) = server.join(OPERATOR, "op");
+    let mut viewer = Viewer::new();
+    viewer.receive(server.ticks(operator, 2));
+    let at = |x: f64, y: f64, z: f64| Aabb::of_entity(DVec3::new(x, y, z), 0.2, 0.2);
+    let cases = [
+        (
+            "a mob that walks over a section border",
+            EntityType::Pig,
+            "summon minecraft:pig 15.7 64 2.5",
+            Move::Walk,
+            at(16.9, 64.0, 2.5),
+            at(4.0, 64.0, 2.5),
+        ),
+        (
+            "a mob that is searched in the tick of its teleport",
+            EntityType::Pig,
+            "summon minecraft:pig 4.5 64 5.5",
+            Move::Teleport(DVec3::new(24.5, 64.0, 5.5)),
+            at(24.5, 64.0, 5.5),
+            at(4.5, 64.0, 5.5),
+        ),
+        (
+            "a mob whose box overlaps from the next section",
+            EntityType::Pig,
+            "summon minecraft:pig 15.8 64 8.5",
+            Move::Stay,
+            at(16.15, 64.0, 8.5),
+            at(24.0, 64.0, 8.5),
+        ),
+        (
+            "a mob above the world",
+            EntityType::Pig,
+            "summon minecraft:pig 4.5 64 11.5",
+            Move::Teleport(DVec3::new(24.5, 1000.0, 11.5)),
+            at(24.5, 1000.0, 11.5),
+            at(4.5, 1000.0, 11.5),
+        ),
+        (
+            "an item",
+            EntityType::Item,
+            "summon minecraft:item 4.5 64 14.5 {Item:{id:\"minecraft:stone\",count:1}}",
+            Move::Stay,
+            at(4.5, 64.0, 14.5),
+            at(24.5, 64.0, 14.5),
+        ),
+    ];
+    for (case, kind, summon, movement, near, far) in cases {
+        let before = entities_of(&mut server, kind);
+        let (key, _) = run(&mut server, operator, &mut viewer, summon);
+        assert_eq!(key, "commands.summon.success", "{case}");
+        viewer.receive(server.ticks(operator, 1));
+        let added: Vec<Entity> = entities_of(&mut server, kind)
+            .into_iter()
+            .filter(|entity| !before.contains(entity))
+            .collect();
+        let [entity] = added[..] else {
+            panic!("{case}: one entity is summoned, not {added:?}");
+        };
+        match movement {
+            Move::Walk => {
+                server
+                    .world()
+                    .entity_mut(entity)
+                    .insert(Velocity(DVec3::new(0.8, 0.0, 0.0)));
+                viewer.receive(server.ticks(operator, 3));
+                server.freeze();
+            }
+            Move::Teleport(position) => {
+                let to = Transform::default().with_translation(position);
+                let outcome = EntityTeleportRequest::to(entity, to).apply(server.world());
+                assert_eq!(outcome.map(|place| place.transform), Ok(to), "{case}");
+            }
+            Move::Stay => {}
+        }
+        let mut finds = |area: Aabb| {
+            server
+                .world()
+                .run_system_once(move |entities: NearbyEntities| {
+                    let mut found = false;
+                    entities.of_types_near(area, &[kind], |other| found |= other == entity);
+                    found
+                })
+                .expect("the search runs")
+        };
+        assert_eq!((finds(near), finds(far)), (true, false), "{case}");
+    }
+}
+
+fn entities_of(server: &mut PlayServer, kind: EntityType) -> Vec<Entity> {
+    let world = server.world();
+    world
+        .query::<(Entity, &EntityType)>()
+        .iter(world)
+        .filter_map(|(entity, &other)| (other == kind).then_some(entity))
+        .collect()
+}
+
 #[test]
 fn commands_select_mobs_and_players() {
     execute_as_sorted_entities_forks_players_and_mobs_in_one_order();
-    teleport_goes_to_a_mob_and_refuses_to_move_one();
+    teleport_goes_to_a_mob_and_moves_it();
     kill_of_players_and_mobs_counts_each_victim();
     two_summons_with_one_uuid_in_one_tick_make_one_mob();
 }
@@ -707,7 +821,7 @@ fn execute_as_sorted_entities_forks_players_and_mobs_in_one_order() {
     );
 }
 
-fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
+fn teleport_goes_to_a_mob_and_moves_it() {
     let mut server = start();
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
@@ -736,21 +850,74 @@ fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
         )
     );
 
-    let packets = server.send(
+    server.freeze();
+    let pig = mob_entities(&mut server)[0].entity;
+    server
+        .world()
+        .entity_mut(pig)
+        .insert((Velocity(DVec3::new(0.5, -1.0, 0.5)), OnGround(false)));
+    let (key, _) = run(
+        &mut server,
         operator,
-        &ServerboundChatCommand {
-            command: Bounded("tp @e 0 64 0"),
-        },
+        &mut viewer,
+        "tp @e[type=minecraft:pig] ~ 70 8.5",
     );
-    let reply = chats(&packets).pop().expect("the teleport replies");
-    let TextContent::Text { text } = &crate::support::unwrapped(&reply).content else {
-        panic!("a plain-text failure: {reply:?}");
-    };
+    assert_eq!(key, "commands.teleport.success.location.single");
+    let operator_entity = server.player(operator);
+    let operator_x = server.world().get::<Transform>(operator_entity);
+    let x = operator_x.expect("the operator has a place").translation.x;
+    let world = server.world();
     assert_eq!(
-        text.as_ref(),
-        "teleport does not move or face a mob yet; only players can be victims or facing targets",
-        "teleport refuses a mob victim"
+        Moved {
+            position: world.get::<Transform>(pig).map(|at| at.translation),
+            velocity: world.get::<Velocity>(pig).copied(),
+            on_ground: world.get::<OnGround>(pig).copied(),
+        },
+        Moved {
+            position: Some(DVec3::new(x, 70.0, 8.5)),
+            velocity: Some(Velocity(DVec3::new(0.5, 0.0, 0.0))),
+            on_ground: Some(OnGround(true)),
+        }
     );
+
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        "attribute @e[type=minecraft:pig,limit=1] minecraft:scale base set 2",
+    );
+    assert_eq!(key, "commands.attribute.base_value.set.success");
+    let pig_type = entity_dimensions(EntityType::Pig, None).expect("a pig has a size");
+    let eyes = 70.0 + 2.0 * f64::from(pig_type.eye_height);
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        &format!(
+            "execute anchored eyes run tp @e[type=minecraft:pig] 8.5 70 8.5 facing 8.5 {eyes} 18.5"
+        ),
+    );
+    assert_eq!(key, "commands.teleport.success.location.single");
+    let turned = server.world().get::<Transform>(pig);
+    let pitch = turned.expect("the pig has a place").rotation.pitch();
+    assert!(pitch.abs() < 1e-3, "the scaled eyes look level: {pitch}");
+    let (key, _) = run(
+        &mut server,
+        operator,
+        &mut viewer,
+        "execute if entity @e[type=minecraft:pig,x=8,y=71,z=8,dx=0,dy=0,dz=0]",
+    );
+    assert_eq!(
+        key, "commands.execute.conditional.pass_count",
+        "a volume holds a scaled pig above the height of its type"
+    );
+}
+
+#[derive(Debug, PartialEq)]
+struct Moved {
+    position: Option<DVec3>,
+    velocity: Option<Velocity>,
+    on_ground: Option<OnGround>,
 }
 
 #[test]
@@ -978,6 +1145,10 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     let sessions = [target_session, watcher_session];
     let run = |server: &mut PlayServer, command| run_command(server, target, sessions, command);
     let _ = run(&mut server, "gamemode survival");
+    let health_entry = |health| Seen::Data {
+        id,
+        health: Some(health),
+    };
 
     for (command, hurt_animations, health) in [
         ("damage @s 4 minecraft:mob_attack", vec![id], 16.0),
@@ -985,13 +1156,9 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
     ] {
         let _ = server.ticks_all(20);
         let round = run(&mut server, command);
-        let health = || Seen::Data {
-            id,
-            health: Some(health),
-        };
         assert_eq!(
             round.data,
-            [vec![health()], vec![health()]],
+            [vec![health_entry(health)], vec![health_entry(health)]],
             "{command}: the hit player and its viewer get the health entry"
         );
         assert_eq!(
@@ -1017,14 +1184,14 @@ fn a_hit_and_the_death_of_a_player_reach_the_player_and_its_viewer() {
 
     let _ = server.ticks_all(20);
     let round = run(&mut server, "kill @s");
-    let dying = || Seen::Dying {
+    let dying = Seen::Dying {
         id,
         health: Some(0.0),
     };
     assert_eq!(
         round.data,
-        [vec![dying()], vec![dying()]],
-        "the death sends the dying pose and the health in one entity data packet"
+        [vec![health_entry(0.0)], vec![dying]],
+        "the death sends one entity data packet: the health to the dying player, the pose too to its viewer"
     );
     assert_eq!(
         round.deaths,

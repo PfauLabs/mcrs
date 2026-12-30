@@ -1,5 +1,8 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_resource_id::Id;
+
 use crate::DamageTags;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -17,10 +20,9 @@ impl DamageTypeRules {
     }
 
     #[must_use]
-    pub fn tags(&self, damage_type: u32) -> DamageTags {
-        usize::try_from(damage_type)
-            .ok()
-            .and_then(|index| self.rows.get(index))
+    pub fn tags(&self, damage_type: Id<DamageType>) -> DamageTags {
+        self.rows
+            .get(damage_type.index())
             .copied()
             .unwrap_or_default()
     }

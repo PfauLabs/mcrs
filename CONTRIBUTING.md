@@ -33,7 +33,7 @@ refactor and a second fix go in their own pull requests.
 - One crate group, such as `mcrs_minecraft_worldgen_*`.
 - No new crate, no new dependency, no new subsystem without a published RFD. See
   [docs/rfd/0001-requests-for-discussion.md](docs/rfd/0001-requests-for-discussion.md).
-- No change to `.github/`, `xtask/`, `.config/`, `clippy.toml` or `AGENTS.md` unless the issue asks
+- No change to `.github/`, `.config/`, `clippy.toml` or `AGENTS.md` unless the issue asks
   for it.
 
 Split a larger change into a stack of pull requests, and agree on the split in the issue first.
@@ -46,6 +46,9 @@ without an issue.
 Say what you changed, how you checked it, and what you saw. Paste the commands and their actual
 output. "Tests pass" is not evidence. A change to the client, the renderer or the GUI needs a
 screenshot before and after.
+
+CI does not test the crates that depend on wgpu. If you change one of them, or a crate that one of
+them uses directly, run its tests locally. `AGENTS.md`, "Testing", has the command that lists them.
 
 ### Say which models you used
 

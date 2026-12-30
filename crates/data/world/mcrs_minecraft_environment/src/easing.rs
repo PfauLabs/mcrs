@@ -1,6 +1,7 @@
 use std::f32::consts::PI;
 use std::fmt;
 
+use mcrs_minecraft_data_value::{DataKind, DataValueRef};
 use mcrs_minecraft_environment_attribute::read_float;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::ser::SerializeMap;
@@ -262,29 +263,45 @@ impl Easing {
         }
     }
 
-    pub(crate) fn read(tag: &NbtTag) -> Result<Easing, String> {
-        match tag {
-            NbtTag::String(name) => NamedEasing::ALL
+    pub(crate) fn read(source: DataValueRef<'_>) -> Result<Easing, String> {
+        if let Some(name) = source.as_str() {
+            return NamedEasing::ALL
                 .into_iter()
                 .find(|easing| easing.name() == name)
                 .map(Easing::Named)
-                .ok_or_else(|| format!("unknown easing `{name}`")),
-            NbtTag::Compound(fields) => {
-                let Some(NbtTag::List(points)) = fields.get("cubic_bezier") else {
-                    return Err("expected an easing name or `cubic_bezier`".to_owned());
-                };
-                let [x1, y1, x2, y2] = points.as_slice() else {
-                    return Err("`cubic_bezier` holds four numbers".to_owned());
-                };
-                let number = |tag: &NbtTag| read_float(tag).map_err(|error| error.to_string());
-                let curve = [number(x1)?, number(y1)?, number(x2)?, number(y2)?];
-                if !(0.0..=1.0).contains(&curve[0]) || !(0.0..=1.0).contains(&curve[2]) {
-                    return Err("the x of a cubic Bézier control point is not in [0; 1]".to_owned());
-                }
-                Ok(Easing::CubicBezier(curve))
-            }
-            _ => Err("expected an easing name or `cubic_bezier`".to_owned()),
+                .ok_or_else(|| format!("unknown easing `{name}`"));
         }
+        if source.kind() != DataKind::Map {
+            return Err("expected an easing name or `cubic_bezier`".to_owned());
+        }
+        let curve = source.get("cubic_bezier");
+        let Some(mut points) = curve.and_then(list_items) else {
+            return Err("expected an easing name or `cubic_bezier`".to_owned());
+        };
+        let (Some(x1), Some(y1), Some(x2), Some(y2), None) = (
+            points.next(),
+            points.next(),
+            points.next(),
+            points.next(),
+            points.next(),
+        ) else {
+            return Err("`cubic_bezier` holds four numbers".to_owned());
+        };
+        let number = |point: DataValueRef<'_>| read_float(point).map_err(|error| error.to_string());
+        let curve = [number(x1)?, number(y1)?, number(x2)?, number(y2)?];
+        if !(0.0..=1.0).contains(&curve[0]) || !(0.0..=1.0).contains(&curve[2]) {
+            return Err("the x of a cubic Bézier control point is not in [0; 1]".to_owned());
+        }
+        Ok(Easing::CubicBezier(curve))
+    }
+}
+
+pub(crate) fn list_items(
+    value: DataValueRef<'_>,
+) -> Option<impl ExactSizeIterator<Item = DataValueRef<'_>>> {
+    match value.as_nbt() {
+        Some(NbtTag::ByteArray(_) | NbtTag::IntArray(_) | NbtTag::LongArray(_)) => None,
+        _ => value.items(),
     }
 }
 

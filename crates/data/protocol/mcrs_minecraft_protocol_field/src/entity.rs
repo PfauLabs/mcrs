@@ -1,25 +1,26 @@
 use crate::GlobalPos;
 use crate::WireLookup;
-use crate::player::HumanoidArm;
 use glam::{Vec3, Vec4};
-use mcrs_minecraft_core::{BlockStateNumber, Direction};
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
     FrogVariant, PigSoundVariant, PigVariant, WolfSoundVariant, WolfVariant, ZombieNautilusVariant,
 };
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
-use mcrs_minecraft_registries::{FromWire, Named, ResolveError, Wire, WireId};
+use mcrs_minecraft_registries::{FromWire, ResolveError, Wire, WireId};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{BlockStates, Decode, Encode};
 use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use mcrs_voxel::BlockPos;
@@ -55,9 +56,8 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for MetadataEntry<'a> {
 pub const METADATA_END: u8 = 0xFF;
 
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct MobLooks {
-    pub no_ai: bool,
-    pub left_handed: bool,
     pub type_entries: Vec<MetadataEntry<'static>>,
 }
 
@@ -90,7 +90,7 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for Metadata<'a> {
 }
 
 impl Metadata<'_> {
-    pub fn check<L: NameLookup>(
+    pub fn check<L: NameIds + IdNames>(
         self,
         lookup: &WireLookup<'_>,
         names: &L,
@@ -168,8 +168,8 @@ pub enum MetaDataValue<'a> {
     VarLong(VarLong),
     Float(f32),
     String(&'a str),
-    Text(Text<Named>),
-    OptionalText(Option<Text<Named>>),
+    Text(RawText<'a>),
+    OptionalText(Option<RawText<'a>>),
     Slot(WireStack),
     Boolean(bool),
     Rotations(Vec3),
@@ -205,7 +205,7 @@ pub enum MetaDataValue<'a> {
     Vec3(Vec3),
     Quaternion(Vec4),
     ResolvableProfile(Profile),
-    HumanoidArm(HumanoidArm),
+    HumanoidArm(MainArm),
     DyeColor(DyeColor),
 }
 

@@ -1,5 +1,8 @@
 use bevy_app::{App, Plugin};
+use mcrs_minecraft_entity_kind::HeadLimits;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible};
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_protocol_field::entity_data_index as index;
 
 use crate::EntityDataAppExt;
@@ -14,7 +17,8 @@ use crate::display_values::{
 };
 use crate::interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 use crate::item_frame_values::{Front, ItemRotation};
-use crate::shared_values::{CustomName, Glowing, Invisible, NameVisible};
+use crate::mob_values::{LeftHanded, NoAi};
+use crate::shared_values::Glowing;
 use crate::text_display_values::{
     DefaultBackground, DisplayText, LineWidth, SeeThrough, TextAlignment, TextBackground,
     TextOpacity, TextShadow,
@@ -32,7 +36,8 @@ pub struct EntityDataPlugin;
 impl Plugin for EntityDataPlugin {
     fn build(&self, app: &mut App) {
         app.entity_data(EntityType::ALL)
-            .bits::<(Invisible, Glowing)>(index::SHARED_FLAGS)
+            .bit::<Invisible>(index::SHARED_FLAGS)
+            .bit::<Glowing>(index::SHARED_FLAGS)
             .entry::<CustomName>(index::CUSTOM_NAME)
             .entry::<NameVisible>(index::NAME_VISIBLE);
         app.entity_data(&DISPLAYS)
@@ -61,9 +66,10 @@ impl Plugin for EntityDataPlugin {
             .entry::<LineWidth>(index::TEXT_DISPLAY_LINE_WIDTH)
             .entry::<TextBackground>(index::TEXT_DISPLAY_BACKGROUND)
             .entry::<TextOpacity>(index::TEXT_DISPLAY_OPACITY)
-            .bits::<(TextShadow, SeeThrough, DefaultBackground, TextAlignment)>(
-                index::TEXT_DISPLAY_FLAGS,
-            );
+            .bit::<TextShadow>(index::TEXT_DISPLAY_FLAGS)
+            .bit::<SeeThrough>(index::TEXT_DISPLAY_FLAGS)
+            .bit::<DefaultBackground>(index::TEXT_DISPLAY_FLAGS)
+            .bit::<TextAlignment>(index::TEXT_DISPLAY_FLAGS);
         app.entity_data(&[EntityType::Interaction])
             .entry::<InteractionWidth>(index::INTERACTION_WIDTH)
             .entry::<InteractionHeight>(index::INTERACTION_HEIGHT)
@@ -74,12 +80,25 @@ impl Plugin for EntityDataPlugin {
             .entry::<ShownItem>(index::ITEM_FRAME_ITEM)
             .entry::<ItemRotation>(index::ITEM_FRAME_ROTATION);
         app.entity_data(&[EntityType::ArmorStand])
-            .bits::<(Small, ShowArms, NoBasePlate, Marker)>(index::ARMOR_STAND_FLAGS)
+            .bit::<Small>(index::ARMOR_STAND_FLAGS)
+            .bit::<ShowArms>(index::ARMOR_STAND_FLAGS)
+            .bit::<NoBasePlate>(index::ARMOR_STAND_FLAGS)
+            .bit::<Marker>(index::ARMOR_STAND_FLAGS)
             .entry::<HeadPose>(index::ARMOR_STAND_HEAD)
             .entry::<BodyPose>(index::ARMOR_STAND_BODY)
             .entry::<LeftArmPose>(index::ARMOR_STAND_LEFT_ARM)
             .entry::<RightArmPose>(index::ARMOR_STAND_RIGHT_ARM)
             .entry::<LeftLegPose>(index::ARMOR_STAND_LEFT_LEG)
             .entry::<RightLegPose>(index::ARMOR_STAND_RIGHT_LEG);
+        let mobs: Vec<EntityType> = EntityType::ALL
+            .iter()
+            .copied()
+            .filter(|&kind| HeadLimits::of(kind).is_some())
+            .collect();
+        app.entity_data(&mobs)
+            .bit::<NoAi>(index::MOB_FLAGS)
+            .bit::<LeftHanded>(index::MOB_FLAGS);
+        app.entity_data(&[EntityType::Wolf])
+            .entry::<Anger>(index::WOLF_ANGER_END);
     }
 }

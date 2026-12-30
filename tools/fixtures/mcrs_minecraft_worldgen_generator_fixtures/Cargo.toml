@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_worldgen_staging.workspace = true
 mcrs_minecraft_worldgen_corpus_fixtures.workspace = true

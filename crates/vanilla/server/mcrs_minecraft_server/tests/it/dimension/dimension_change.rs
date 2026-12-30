@@ -6,11 +6,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, DifficultyEdit, Look};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to};
 use mcrs_minecraft_engine_channel::{edit_ops, edit_server};
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_edge::{Answers, MuxerPlacement, deliver_answers};
-use mcrs_minecraft_engine_entity::{
-    ChangeDimensionRequest, DimensionChangeCause, Rotation, Transform,
-};
 use mcrs_minecraft_engine_host::{OpListHostPlugin, ServerStateHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_server::take_dim_outputs;
@@ -19,6 +15,7 @@ use mcrs_minecraft_engine_shared::{EditOps, GameProfile, PlayerFlying, PlayerOpL
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClock};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -28,14 +25,14 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundSetEntityData,
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
-use mcrs_minecraft_protocol_field::entity_data_index::{AIR_SUPPLY, HEALTH, POSE, SHARED_FLAGS};
+use mcrs_minecraft_protocol_field::entity_data_index::{
+    AIR_SUPPLY, HEALTH, PLAYER_MAIN_ARM, PLAYER_SKIN_PARTS, SHARED_FLAGS,
+};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_replication_codec::LIST_INTERVAL_TICKS;
-use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -60,21 +57,14 @@ fn position_of(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> boo
         .unwrap_or_else(|| panic!("{packets:?}"))
 }
 
-fn the_end() -> ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension> {
-    "minecraft:the_end".parse().unwrap()
-}
-
 fn request_the_end(server: &mut PlayServer, overworld: Entity, anchor: Entity) {
     let (player, transform) = player_in(server, overworld, anchor).unwrap();
-    server
-        .world_in(overworld)
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: the_end(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(
+        server.world_in(overworld),
+        player,
+        "minecraft:the_end",
+        transform,
+    );
 }
 
 fn count(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> bool) -> usize {
@@ -134,11 +124,20 @@ fn the_change_packets_carry_the_player(
         respawn < event && event < moved && moved < loading,
         "respawn {respawn}, level {event}, position {moved}, chunk load start {loading}"
     );
-    let first = own_decoded::<ClientboundSetEntityData>(&packets[respawn..])
-        .next()
-        .expect("the client keeps its old entries, so the server states them again");
-    let told: Vec<u8> = first.metadata.0.iter().map(|entry| entry.index).collect();
-    assert_eq!(told, [SHARED_FLAGS, AIR_SUPPLY, POSE, HEALTH]);
+    let told: Vec<Vec<u8>> = own_decoded::<ClientboundSetEntityData>(&packets[respawn..])
+        .map(|packet| packet.metadata.0.iter().map(|entry| entry.index).collect())
+        .collect();
+    assert_eq!(
+        told,
+        [[
+            SHARED_FLAGS,
+            AIR_SUPPLY,
+            HEALTH,
+            PLAYER_MAIN_ARM,
+            PLAYER_SKIN_PARTS
+        ]],
+        "the client keeps its old entries, so the server states them again, one time"
+    );
 }
 
 fn the_level_packets_are_in_the_order_of_the_spec(
@@ -207,8 +206,7 @@ fn the_game_mode_is_told_once(joined: &[PacketPayload], changed: &[PacketPayload
     assert_eq!(respawn_mode, Some(mode));
 
     let is_abilities = |packet: &PacketPayload| matches!(packet, PacketPayload::PlayerAbilities(_));
-    let is_list_entry =
-        |packet: &PacketPayload| matches!(packet, PacketPayload::PlayerInfoUpdate { .. });
+    let is_list_entry = |packet: &PacketPayload| matches!(packet, PacketPayload::PlayerInfo(_));
     let is_mode_event = |packet: &PacketPayload| {
         matches!(
             packet,
@@ -361,15 +359,7 @@ fn a_join_and_a_dimension_change_send_their_packets_as_the_client_needs_them() {
         translation: DVec3::new(100.5, 49.0, 0.5),
         rotation: Rotation::new(90.0, 0.0),
     };
-    server
-        .world()
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: the_end(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(server.world(), player, "minecraft:the_end", transform);
 
     let mut changed = server.ticks(anchor, 1);
     assert!(player_in(&mut server, overworld, anchor).is_none());
@@ -453,25 +443,19 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
             session,
             PacketPayload::SetChunkCacheRadius(ClientboundChunkCacheRadius { radius: VarInt(31) }),
         ));
-    world
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: the_end(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(world, player, "minecraft:the_end", transform);
 
     server.app.update();
     take_dim_outputs(server.app.world_mut());
     deliver_answers(server.app.world_mut(), Answers::All);
 
-    let mut sent: Vec<OutboundPlayerPacket> = server
+    let sent: Vec<OutboundPlayerPacket> = server
         .app
         .world_mut()
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()
         .collect();
+    let mut sent = host_app::with_crowd_bytes(server.app.world(), sent);
     let held = sent
         .iter()
         .position(|packet| {
@@ -503,7 +487,7 @@ fn muxer_bytes_precede_the_respawn(muxer: Placement) {
         "{muxer:?}: the move of the watched player in the tick the mover left comes before the respawn {respawn}: {replicated:?}"
     );
 
-    let later = server.ticks(mover, 2 * LIST_INTERVAL_TICKS as usize);
+    let later = server.ticks(mover, 40);
     let records: Vec<i32> = host_app::replicated(&later)
         .into_iter()
         .map(|(id, _)| id)
@@ -596,7 +580,7 @@ fn the_observers_see_the_mover_with_its_network_id(
     assert!(
         !packets
             .iter()
-            .any(|packet| matches!(packet.data, PacketPayload::PlayerInfoUpdate { .. })),
+            .any(|packet| matches!(packet.data, PacketPayload::PlayerInfo(_))),
         "the own entry of the walker is not sent again"
     );
 }
@@ -647,7 +631,7 @@ fn the_hidden_chat_holds(server: &mut PlayServer, anchor: Entity) {
         .iter()
         .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session))
         .filter_map(|packet| match &packet.data {
-            PacketPayload::SystemChat(chat) => match &chat.content.to_text().unwrap().content {
+            PacketPayload::SystemChat { content, .. } => match &content.content {
                 TextContent::Translate { translate, .. } => Some(translate.to_string()),
                 _ => None,
             },
@@ -712,7 +696,7 @@ fn a_change_a_player_cannot_complete_leaves_it_where_it_is(
 #[test]
 fn a_player_keeps_its_state_across_a_dimension_change() {
     let mut app = host_app::make_host_app();
-    app.add_dimension_plugin(ChatPlugin);
+    app.add_plugins(ChatPlugin);
     let mut server = PlayServer::start_in(
         app,
         &[

@@ -1,3 +1,5 @@
+use mcrs_minecraft_codec::ObjectOnly;
+use mcrs_minecraft_data_value::data_value;
 use std::collections::BTreeMap;
 
 use glam::{DVec3, Vec3};
@@ -152,7 +154,7 @@ pub struct ModelFile {
 
 impl ModelFile {
     pub fn parse(bytes: &[u8]) -> Result<Self, ModelFileError> {
-        let raw: RawModel =
+        let ObjectOnly(raw): ObjectOnly<RawModel> =
             serde_json::from_slice(bytes).map_err(|error| ModelFileError::Syntax {
                 message: error.to_string(),
             })?;
@@ -231,6 +233,7 @@ fn normalized(id: &str) -> Result<String, ModelFileError> {
     Ok(ResourceLocation::read(id)?.to_string())
 }
 
+#[data_value(refuse_null)]
 #[derive(Deserialize)]
 struct RawModel {
     parent: Option<String>,
@@ -241,6 +244,7 @@ struct RawModel {
     display: Option<BTreeMap<String, RawTransform>>,
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum RawSlot {
@@ -273,6 +277,7 @@ impl RawSlot {
     }
 }
 
+#[data_value(refuse_null)]
 #[derive(Deserialize)]
 struct RawTransform {
     rotation: Option<Vec<f32>>,
@@ -298,6 +303,7 @@ impl RawTransform {
     }
 }
 
+#[data_value(refuse_null)]
 #[derive(Deserialize)]
 struct RawElement {
     from: [f64; 3],
@@ -348,6 +354,7 @@ impl RawElement {
     }
 }
 
+#[data_value(refuse_null)]
 #[derive(Deserialize)]
 struct RawFace {
     texture: String,
@@ -378,6 +385,7 @@ impl RawFace {
     }
 }
 
+#[data_value(refuse_null)]
 #[derive(Deserialize)]
 struct RawRotation {
     origin: [f64; 3],

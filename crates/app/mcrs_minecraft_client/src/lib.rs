@@ -7,7 +7,7 @@
 mod client_plugins;
 mod client_terrain_plugin;
 pub mod config;
-#[cfg(all(feature = "control", unix))]
+#[cfg(all(feature = "control", not(target_family = "wasm")))]
 pub mod control;
 #[cfg(not(target_family = "wasm"))]
 pub mod game_directory;

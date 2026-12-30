@@ -5,7 +5,6 @@ use mcrs_minecraft_damage::{Hit, Knockback};
 use mcrs_minecraft_engine_damage::{HitKey, PendingHits};
 use mcrs_minecraft_engine_player_state::LastMove;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::attack_knockback::{AttackHit, AttackKnockback, AttackKnockbacks};
 use crate::attack_target::{Target, Targets};
@@ -32,7 +31,8 @@ impl Sweep<'_> {
         pending: &mut PendingHits,
         knockbacks: &mut AttackKnockbacks,
     ) {
-        targets.living_in(self.target.bounds.inflate(GROWTH), |other| {
+        let area = self.target.bounds.inflate(GROWTH);
+        let mut hit = |other: Target| {
             if self.takes(&other)
                 && let Some(key) = pending.push_follow_up(self.primary, other.hit, self.hit)
             {
@@ -46,7 +46,11 @@ impl Sweep<'_> {
                     hit: AttackHit::Sweep,
                 });
             }
-        });
+        };
+        if self.pvp {
+            targets.living_players(area, &mut hit);
+        }
+        targets.living_mobs(area, &mut hit);
     }
 
     fn takes(&self, other: &Target) -> bool {
@@ -54,7 +58,6 @@ impl Sweep<'_> {
             && other.hit.entity != self.target.hit.entity
             && other.alive
             && !other.spectator
-            && (self.pvp || other.kind != EntityType::Player)
             && other.hit.position.distance_squared(self.from) < RANGE_SQUARED
     }
 }

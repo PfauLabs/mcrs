@@ -1,8 +1,7 @@
-use core::fmt;
-
+use mcrs_minecraft_data_value::{DataKind, DataValue};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use serde::de::{MapAccess, Visitor, value};
-use serde::{Deserialize, Deserializer};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct NbtPredicate(pub(crate) NbtCompound);
@@ -14,26 +13,23 @@ impl PartialEq for NbtPredicate {
     }
 }
 
-impl<'de> Deserialize<'de> for NbtPredicate {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        d.deserialize_any(CompoundVisitor).map(NbtPredicate)
+impl Serialize for NbtPredicate {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&mcrs_minecraft_snbt::write_compound(&self.0))
     }
 }
 
-struct CompoundVisitor;
-
-impl<'de> Visitor<'de> for CompoundVisitor {
-    type Value = NbtCompound;
-
-    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("a compound or its SNBT text")
-    }
-
-    fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<NbtCompound, E> {
-        mcrs_minecraft_snbt::parse_compound(text).map_err(E::custom)
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<NbtCompound, A::Error> {
-        NbtCompound::deserialize(value::MapAccessDeserializer::new(map))
+impl<'de> Deserialize<'de> for NbtPredicate {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let value = DataValue::deserialize(d)?;
+        if let Some(text) = value.as_ref().as_str() {
+            return mcrs_minecraft_snbt::parse_compound(text)
+                .map(NbtPredicate)
+                .map_err(D::Error::custom);
+        }
+        if value.as_ref().kind() != DataKind::Map {
+            return Err(D::Error::custom("expected a compound or its SNBT text"));
+        }
+        value.read::<NbtCompound, D::Error>().map(NbtPredicate)
     }
 }

@@ -1,15 +1,13 @@
-mod dispatch;
-
 use proc_macro::TokenStream;
-use proc_macro2::{Span, TokenStream as Tokens};
+use proc_macro2::{Span, TokenStream as Tokens, TokenTree};
 use quote::{ToTokens, format_ident, quote};
 use syn::meta::ParseNestedMeta;
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
 use syn::visit_mut::VisitMut;
 use syn::{
-    Attribute, Data, DeriveInput, Error, Expr, Field, Fields, GenericParam, Ident, LitStr, Result,
-    Token, Type, TypeParamBound, parse_macro_input, parse_quote,
+    Attribute, Data, DeriveInput, Error, Expr, Field, Fields, GenericParam, Ident, LitStr, Meta,
+    Result, Token, Type, TypeParamBound, parse_macro_input, parse_quote,
 };
 
 #[proc_macro_attribute]
@@ -20,14 +18,6 @@ pub fn registry_value(args: TokenStream, item: TokenStream) -> TokenStream {
         Ok(()) => input.into_token_stream().into(),
         Err(error) => error.into_compile_error().into(),
     }
-}
-
-#[proc_macro_attribute]
-pub fn dispatch(args: TokenStream, item: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(item as DeriveInput);
-    dispatch::dispatch(args, input)
-        .unwrap_or_else(Error::into_compile_error)
-        .into()
 }
 
 #[proc_macro_derive(Resolve)]
@@ -52,7 +42,7 @@ struct Form {
     to_resolved: &'static str,
     from_resolved: &'static str,
     resolver: &'static str,
-    namer: &'static str,
+    namer: &'static [&'static str],
 }
 
 const RESOLVE: Form = Form {
@@ -61,7 +51,7 @@ const RESOLVE: Form = Form {
     to_resolved: "resolve",
     from_resolved: "name",
     resolver: "Resolver",
-    namer: "Namer",
+    namer: &["Namer", "Resolver"],
 };
 
 const FROM_WIRE: Form = Form {
@@ -70,7 +60,7 @@ const FROM_WIRE: Form = Form {
     to_resolved: "from_wire",
     from_resolved: "to_wire",
     resolver: "WireNames",
-    namer: "WireNames",
+    namer: &["WireNames"],
 };
 
 fn has_serde_bound(attrs: &[Attribute]) -> Result<bool> {
@@ -114,10 +104,29 @@ fn bound_serde(input: &mut DeriveInput) -> Result<()> {
         0,
         parse_quote!(#[derive(::mcrs_minecraft_registries::Resolve)]),
     );
+    name_mode(&mut input.attrs);
     Ok(())
 }
 
-pub(crate) fn insert_attr(attrs: &mut Vec<Attribute>, at: usize, attr: Attribute) {
+fn name_mode(attrs: &mut [Attribute]) {
+    for attr in attrs {
+        if let Meta::List(list) = &mut attr.meta
+            && let Some(segment) = list.path.segments.last()
+            && segment.ident == "data_value"
+            && reads_registry(&list.tokens)
+        {
+            let args = &list.tokens;
+            list.tokens = quote!(mode = ::mcrs_minecraft_registries::Named, #args);
+        }
+    }
+}
+
+fn reads_registry(args: &Tokens) -> bool {
+    let mut args = args.clone().into_iter();
+    args.any(|token| matches!(token, TokenTree::Ident(name) if name == "registry"))
+}
+
+fn insert_attr(attrs: &mut Vec<Attribute>, at: usize, attr: Attribute) {
     let mut rest = std::mem::take(attrs).into_iter();
     attrs.extend(rest.by_ref().take(at));
     attrs.push(attr);
@@ -322,7 +331,7 @@ fn resolve(input: &DeriveInput, form: &Form) -> Result<Tokens> {
     let to_resolved_fn = format_ident!("{}", form.to_resolved);
     let from_resolved_fn = format_ident!("{}", form.from_resolved);
     let resolver = format_ident!("{}", form.resolver);
-    let namer = format_ident!("{}", form.namer);
+    let namer = form.namer.iter().map(|bound| format_ident!("{}", bound));
     let name = &input.ident;
     let resolved_ty = quote!(#name<#krate::Resolved>);
     let other_ty = quote!(#name<#krate::#other>);
@@ -367,7 +376,7 @@ fn resolve(input: &DeriveInput, form: &Form) -> Result<Tokens> {
                 ::core::result::Result::Ok(match named { #(#resolve_arms,)* })
             }
 
-            fn #from_resolved_fn<C: #krate::#namer>(
+            fn #from_resolved_fn<C: #(#krate::#namer)+*>(
                 &self,
                 names: &C,
             ) -> ::core::result::Result<#other_ty, #krate::ResolveError> {

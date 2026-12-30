@@ -1,6 +1,6 @@
 use std::fs;
-use std::io::{self, Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::io::{Read, Write};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::process::Command;
 use std::time::Duration;
 
@@ -115,9 +115,4 @@ pub fn status_ping(port: u16) -> bool {
     }
     let mut reply = [0u8; 64];
     stream.read(&mut reply).is_ok_and(|n| n > 4)
-}
-
-pub fn free_port() -> io::Result<u16> {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-    Ok(listener.local_addr()?.port())
 }

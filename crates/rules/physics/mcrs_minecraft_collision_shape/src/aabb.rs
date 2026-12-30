@@ -15,7 +15,7 @@ impl Aabb {
     }
 
     #[must_use]
-    pub fn of_body(position: DVec3, width: f32, height: f32) -> Self {
+    pub fn of_entity(position: DVec3, width: f32, height: f32) -> Self {
         let half_width = f64::from(width / 2.0);
         Self {
             min: DVec3::new(position.x - half_width, position.y, position.z - half_width),

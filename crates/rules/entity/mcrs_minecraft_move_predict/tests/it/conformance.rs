@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use glam::DVec3;
 use mcrs_minecraft_client_ticks::Event;
 use mcrs_minecraft_client_ticks::Recording;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_motion_state::MotionEffects;
@@ -332,7 +332,7 @@ impl Server {
             applied: self.applied,
             seen: self.applied,
         };
-        let view = View::new(&self.world, &NoBodies, &self.tables);
+        let view = View::new(&self.world, &NoEntities, &self.tables);
         let outcome = self.prediction.tick(view, &[] as &[Pusher], &self.tick);
         self.tick.sprint = None;
         self.tick.item_use = None;

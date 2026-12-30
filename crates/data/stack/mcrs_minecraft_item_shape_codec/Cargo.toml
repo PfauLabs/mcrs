@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_item_shape_codec"
-description = "The saved and the wire codecs of an item component value, read and written by its shape"
+description = "The saved and the wire codecs of an item component value, read and written by its shape, and the walk that rewrites a saved value in place"
 version.workspace = true
 edition.workspace = true
 
@@ -11,16 +11,21 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_registry_catalog.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_snbt.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_wire.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+unicode-properties.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true

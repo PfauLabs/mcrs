@@ -39,7 +39,7 @@ impl Session {
     fn new() -> Self {
         Self {
             hop: HopContext::new(schema(776), schema(775)).unwrap(),
-            state: SessionState::new(Settings::default(), schema(776), schema(775)).unwrap(),
+            state: SessionState::new(Settings::default()),
         }
     }
 

@@ -3,22 +3,19 @@ use bevy_ecs::{
     query::{Has, QueryData, With},
     system::{Query, Res, SystemParam},
 };
-use glam::DVec3;
-use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_damage::{Dying, Health, HitTarget};
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{Body, body_dimensions};
+use mcrs_minecraft_engine_damage::HitTarget;
+use mcrs_minecraft_engine_entity_motion::{Contacts, entity_bounds};
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
+use mcrs_minecraft_engine_entity_query::NearbyEntities;
+use mcrs_minecraft_engine_health::{Dying, Health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::{ClientLevel, PlayerShape, TeleportSync};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_replication::wire_id;
-
-const STALE_ROW_MARGIN: f64 = 4.0;
+use mcrs_minecraft_motion_state::Transform;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TargetClass {
@@ -58,7 +55,7 @@ pub(crate) struct PlayerTarget {
     entity: Entity,
     key: &'static EntityUuid,
     transform: &'static Transform,
-    body: PlayerBody,
+    shape: PlayerShape,
     mode: Option<&'static PlayerGameMode>,
     dying: Has<Dying>,
 }
@@ -66,7 +63,6 @@ pub(crate) struct PlayerTarget {
 impl PlayerTargetItem<'_, '_> {
     fn target(&self) -> Target {
         let position = self.transform.translation;
-        let dimensions = self.body.dimensions();
         Target {
             hit: HitTarget {
                 entity: self.entity,
@@ -77,37 +73,36 @@ impl PlayerTargetItem<'_, '_> {
             alive: !self.dying,
             living: true,
             spectator: self.mode.is_some_and(|mode| mode.0 == GameMode::Spectator),
-            bounds: Aabb::of_body(position, dimensions.width, dimensions.height),
+            bounds: self.shape.bounds(position),
         }
     }
 }
 
 #[derive(QueryData)]
-pub(crate) struct BodyTarget {
+pub(crate) struct TargetedEntity {
     entity: Entity,
     key: &'static EntityUuid,
     kind: &'static EntityType,
-    body: &'static Body,
+    transform: &'static Transform,
     attributes: Option<&'static Attributes>,
     dying: Has<Dying>,
     living: Has<Health>,
 }
 
-impl BodyTargetItem<'_, '_> {
+impl TargetedEntityItem<'_, '_> {
     fn target(&self) -> Option<Target> {
-        let position = self.body.state().position;
-        let dimensions = body_dimensions(*self.kind, self.attributes)?;
+        let bounds = entity_bounds(self.transform.translation, *self.kind, self.attributes)?;
         Some(Target {
             hit: HitTarget {
                 entity: self.entity,
                 key: *self.key,
-                position,
+                position: self.transform.translation,
             },
             kind: *self.kind,
             alive: !self.dying,
             living: self.living,
             spectator: false,
-            bounds: Aabb::of_body(position, dimensions.width, dimensions.height),
+            bounds,
         })
     }
 }
@@ -115,35 +110,46 @@ impl BodyTargetItem<'_, '_> {
 #[derive(SystemParam)]
 pub(crate) struct Targets<'w, 's> {
     players: Query<'w, 's, PlayerTarget, With<Owner>>,
-    bodies: Query<'w, 's, BodyTarget>,
+    entities: Query<'w, 's, TargetedEntity, With<Contacts>>,
+    teleports: Query<'w, 's, &'static TeleportSync>,
     ids: Option<Res<'w, NetworkIds>>,
-    grid: Option<Res<'w, BodyGrid>>,
+    live: NearbyEntities<'w, 's>,
 }
 
 impl Targets<'_, '_> {
-    pub(crate) fn with_id(&self, id: i32) -> Option<Target> {
-        self.of_entity(self.ids.as_deref()?.get(id)?)
+    pub(crate) fn named_by(&self, sender: Entity, id: i32) -> Option<Target> {
+        let target = self.of_entity(self.ids.as_deref()?.get(id)?)?;
+        (target.kind == EntityType::Player || self.client_level(sender) == ClientLevel::Current)
+            .then_some(target)
+    }
+
+    pub(crate) fn client_level(&self, sender: Entity) -> ClientLevel {
+        self.teleports
+            .get(sender)
+            .map_or(ClientLevel::Current, TeleportSync::client_level)
     }
 
     fn of_entity(&self, entity: Entity) -> Option<Target> {
         match self.players.get(entity) {
             Ok(player) => Some(player.target()),
-            Err(_) => self.bodies.get(entity).ok()?.target(),
+            Err(_) => self.entities.get(entity).ok()?.target(),
         }
     }
 
-    pub(crate) fn living_in(&self, area: Aabb, mut each: impl FnMut(Target)) {
-        let (Some(ids), Some(grid)) = (self.ids.as_deref(), self.grid.as_deref()) else {
-            return;
-        };
-        grid.rows_in(area.inflate(DVec3::splat(STALE_ROW_MARGIN)), |row| {
-            let target = ids
-                .get(wire_id(row.id).0)
-                .and_then(|entity| self.of_entity(entity))
-                .filter(|target| target.living && target.bounds.intersects(&area));
-            if let Some(target) = target {
-                each(target);
-            }
+    pub(crate) fn living_players(&self, area: Aabb, mut each: impl FnMut(Target)) {
+        self.live.players_near(area, |player| {
+            self.living(player, area).into_iter().for_each(&mut each);
         });
+    }
+
+    pub(crate) fn living_mobs(&self, area: Aabb, mut each: impl FnMut(Target)) {
+        self.live.mobs_near(area, |mob| {
+            self.living(mob, area).into_iter().for_each(&mut each);
+        });
+    }
+
+    fn living(&self, entity: Entity, area: Aabb) -> Option<Target> {
+        self.of_entity(entity)
+            .filter(|target| target.living && target.bounds.intersects(&area))
     }
 }

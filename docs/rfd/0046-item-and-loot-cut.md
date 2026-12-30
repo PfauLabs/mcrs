@@ -410,10 +410,10 @@ The checks of each step:
      (REG-FLD-442). `Resolve::name` writes them through `write_saved`.
    - Wire: `WireTemplate` of `item_stack_wire` holds the bytes of a template in the order id,
      count, patch (STK-TPL-003). The packet decode scans the frame and keeps the bytes.
-   The codecs of `item_stack_saved` and `item_stack_wire` need a `NameLookup`. Thus `Resolver`
-   gains `number_in` and `tag_number_in`, and `Namer` gains `name_in` and `tag_name_in`. Each
-   takes the key of a registry and has no default body. Two private adapters in `item` give a
-   `NameLookup` over a `Resolver` and over a `Namer`. `ItemHoverMap` moves fields between
+   The codecs of `item_stack_saved` and `item_stack_wire` need the name traits `NameIds` and `IdNames`. Thus
+   `Resolver` gains `number_in` and `tag_number_in`, and `Namer` gains `name_in` and `tag_name_in`. Each takes
+   the key of a registry and has no default body. Two private adapters in `item` give a `NameIds` over a
+   `Resolver`, and both traits over a `Resolver` that is also a `Namer`. `ItemHoverMap` moves fields between
    `ItemHover` of `text` and `SavedItem` and needs no context.
 2. **The owner of `SwingAnimationKind`.** RFD 30 puts `SwingKind` in `swing`, a rules crate.
    `protocol_clientbound` names the type in a packet field, and a data crate must not depend on
@@ -585,9 +585,10 @@ replaces the part of RFD 44 that finds no cut. The witnesses are `vanilla_block_
 
 - `loot_condition` keeps its name and holds the context, the nodes and the evaluation: 14 files
   and `lib.rs`, 15 entries. It has no file form and no baker.
-- `loot_condition_bake` is a new crate in `crates/rules/inventory`. It holds the file forms and
-  the bake: 10 files and `lib.rs`, 11 entries. It depends on `loot_condition`. The tests of
-  `tests/it/` that read JSON, bake it and evaluate it move to it, because it sees both crates.
+- `loot_condition_bake` is a new crate in `crates/rules/inventory`. It holds the bake, and
+  `loot_condition_file` of `crates/data` holds the file forms. It depends on `loot_condition`.
+  The tests of `tests/it/` that read JSON, bake it and evaluate it move to it, because it sees
+  both crates.
 - The tree of `vanilla_block_drops` holds `loot_condition` and not `loot_condition_bake`. The
   tree of `loot_table` shows the same. `loot_table_bake` takes both crates. `loot_table` takes
   `loot_condition_bake` as a dev-dependency only, for one inline test.

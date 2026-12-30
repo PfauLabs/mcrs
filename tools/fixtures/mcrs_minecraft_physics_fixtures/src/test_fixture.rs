@@ -5,9 +5,9 @@ use mcrs_minecraft_entity_key::mix;
 
 use crate::TestBlocks;
 use crate::TestWorld;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
+use mcrs_minecraft_collision_query::PushFlags;
+use mcrs_minecraft_collision_query::PushRow;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
@@ -39,8 +39,8 @@ impl TestFixture {
     }
 
     #[must_use]
-    pub fn view(&self) -> View<'_, TestWorld, NoBodies> {
-        View::new(&self.world, &NoBodies, &self.tables)
+    pub fn view(&self) -> View<'_, TestWorld, NoEntities> {
+        View::new(&self.world, &NoEntities, &self.tables)
     }
 
     #[must_use]
@@ -56,18 +56,18 @@ impl TestFixture {
     }
 
     #[must_use]
-    pub fn mob(index: u32, x: f64, z: f64) -> GridRow {
-        let id = EntityId(u64::from(index) + 1);
-        GridRow {
+    pub fn mob(index: u32, x: f64, z: f64) -> PushRow {
+        let id = EntityId(index + 1);
+        PushRow {
             position: DVec3::new(x, 0.0, z),
             previous: DVec3::new(x, 0.0, z),
             half_width: 0.3,
             height: 1.95,
             key: EntityUuid::from_u128(u128::from(index)),
-            id,
+            host: u64::from(index),
             root_vehicle: id,
             team: TeamSlot::default(),
-            flags: GridFlags::PUSHABLE,
+            flags: PushFlags::PUSHABLE,
             push_targets: PushTargets::Each,
         }
     }

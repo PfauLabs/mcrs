@@ -1,0 +1,115 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  full:
+    runs-on: [self-hosted, mcrs]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: run the full test tier
+        run: scripts/test-workspace.sh --profile full
+
+      - name: build and test a tree exported from git
+        if: ${{ !cancelled() }}
+        run: scripts/check-exported-build.sh
+
+  miri:
+    runs-on: [self-hosted, mcrs]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: run the tests of the item engine under Miri
+        env:
+          MIRIFLAGS: -Zmiri-ignore-leaks
+        run: |
+          rustup component add miri rust-src
+          cargo miri nextest run --locked -p mcrs_minecraft_engine_item --profile miri
+
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_RESOLVER_FEATURE_UNIFICATION: selected
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: run clippy on the launcher, the server and the client for Windows
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends g++-mingw-w64-x86-64
+          rustup toolchain install --profile minimal
+          rustup target add x86_64-pc-windows-gnu
+          cargo clippy --locked --target x86_64-pc-windows-gnu --all-targets -p mcrs -p mcrs_minecraft_mcp -p mcrs_minecraft_client_control -p mcrs_minecraft_client --features mcrs_minecraft_client/control -- -D warnings -D clippy::disallowed_methods
+
+  fork-lint-cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install --profile minimal
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          shared-key: fork-lint
+
+      - name: build what the lint job of a fork needs
+        run: |
+          cargo build --locked -p mcrs_minecraft_keys_generator
+          cargo clippy --workspace --all-targets --features mcrs_minecraft_client/dev --locked
+          cargo clippy --workspace --lib --bins --locked
+          cargo clippy -p mcrs_minecraft_server --lib --no-default-features --features client-jar --config 'resolver.feature-unification="selected"' --locked
+
+  fork-tests:
+    uses: ./.github/workflows/fork-tests.yml
+    with:
+      save-cache: true
+
+  report:
+    needs: [full, miri, windows, fork-lint-cache, fork-tests]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: open or update the issue that is assigned to the owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: andreypfau
+          TITLE: the nightly run fails
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The nightly run failed on ${GITHUB_REF_NAME} at ${GITHUB_SHA}: ${RUN_URL}"
+          number=$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number,title --jq "map(select(.title == \"${TITLE}\"))[0].number // empty")
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --body "${body}"
+          else
+            gh issue create --title "${TITLE}" --body "${body}" --assignee "${OWNER}"
+          fi

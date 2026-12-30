@@ -606,8 +606,27 @@ at 0, the entity dies. The death occurs one time for each entity. It does these 
    one. `player-attack.md` states the credit.
 2. Change to the dying state. From now on, the entity is not alive.
 3. Send the death event (DMG-DTH-002).
-4. Drop the loot and the experience. Loot is out of scope. `experience.md` states the
-   experience (XP-DRP-001). The drop uses the source of the death and the time since the last hit by a player.
+4. Drop the loot and the experience. `experience.md` states the experience (XP-DRP-001). The
+   drop uses the source of the death and the time since the last hit by a player.
+   - A mob drops the loot table `minecraft:entities/<type>` of its entity type, when the game rule
+     `mob_drops` is true. `mob-animals.md`, ANIM-DROP-001, states the animals.
+   - The table gets the dying entity, the death position, the damage source, the attacking entity,
+     the direct attacking entity and the last damage player. DMG-DEV-005 states the inputs that are
+     absent.
+   - The key of the loot stream contains the UUID of the mob. It is the value that LOOT-RND-009
+     asks for to tell the source apart.
+   - A mob with a loot table seed other than 0 uses no key. It uses the generator of LOOT-RND-004
+     for a seeded table.
+   - The roll reads the on-ground flag, the items that a player holds or wears, the blocks, the
+     weather and the clocks.
+   - A plugin point fires one time for each death of a mob when `mob_drops` is true. It also fires
+     when the table is absent, is empty, gives no stack or does not roll. The list of stacks is
+     then empty.
+   - At this point, a plugin can change the stacks before the item entities appear. To refuse a
+     stack, it destroys the stack. To change a stack, it changes the components of the stack. To add
+     a stack, it makes the stack and launches it.
+   - After the plugins, the server launches only the stacks of the death that have no place. A stack
+     that a plugin put into a container stays there.
 5. Send the entity event 3 to the tracking players (DMG-NET-003).
 6. Set the pose to `dying` (DMG-NET-002).
 
@@ -1009,7 +1028,7 @@ Kind: semantic. Confidence: medium.
 | items: helmets with `damages_helmet` (the amount × 0.75), the wear of armor, the protection of enchantments, the immunity of enchantments, the totem of undying | Out of scope. | DMG-HIT-002, DMG-RED-003, DMG-DTH-001 |
 | the attack of a player, the knockback of an attack, the kill credit, the sweep | `player-attack.md` (ATK-DMG-001 to ATK-DMG-005, ATK-KB-001 to ATK-KB-005, ATK-SWP-001, ATK-SWP-002, ATK-CRD-001 to ATK-CRD-004) | DMG-SRC-002, DMG-HIT-005 |
 | the experience of a death | `experience.md` (XP-DRP-001 to XP-DRP-003) | DMG-DTH-001 step 4 |
-| loot and the drop of equipment | item entities are out of scope; `player-death.md` states the drop of a player (PLD-DRP-001 to PLD-DRP-006) | DMG-DTH-001 step 4 |
+| the drops that a mob type adds beside its loot table, also equipment | out of scope; DMG-DEV-005 lists them, `mob-animals.md` states the saddle (ANIM-DROP-004), `player-death.md` states the drop of a player (PLD-DRP-001 to PLD-DRP-006) | DMG-DTH-001 step 4 |
 | effects as a system: `resistance`, `absorption`, `fire_resistance`, and the effects that act on a hit | `status-effects.md` (EFX-ACT-001 to EFX-ACT-011) | DMG-RED-002, DMG-RED-004 |
 | fire, lava, drowning, freezing, suffocation, the void and the world border | `environment-damage.md` (ENV-FIR-001 to ENV-BRD-002) | DMG-HIT-001, DMG-PLR-001 |
 | the inside actions that damage: cactus, campfire, sweet berry bush, fire, lava cauldron | `environment-damage.md` (ENV-CTC-001 to ENV-CTC-004) | PHY-RCH-007 |
@@ -1114,6 +1133,41 @@ Kind: semantic. Confidence: medium.
   not 11 at the start of the tick, a differential test compares
   the health after the tick. Else it does not compare the health (DMG-ORD-003). It does not compare the damage type of `damage_event`, the knockback, the
   `hurt_animation` packet or the hurt sound of that tick.
+
+### DMG-DEV-005: Loot inputs and drops that are absent
+
+- **Rule:** DMG-DTH-001 step 4.
+- **Reference:** the loot table of a mob reads more facts of the death and of the world. The game
+  also adds drops beside the table.
+- **Reason:** mcrs does not have all these inputs and drops yet. A predicate on an absent value
+  fails (`predicates.md`, PRED-GEN-004).
+- **Facts that mcrs has, but that the loot roll does not read yet:**
+  - The environment attributes.
+- **Facts that mcrs does not have yet:**
+  - The equipment of a mob.
+  - The age and the supporting block of a player. Thus a predicate on them fails for a player.
+  - The fire state. Thus the meat drops raw.
+  - The baby state. Thus each mob drops loot as an adult.
+  - The colour and the sheared state of a sheep. Thus a sheep drops no wool.
+  - The player record of `player-attack.md`, ATK-CRD-001, and its time window. The last damage
+    player is present only when a player is the causing entity of the hit that kills.
+  - The scores and the command storage.
+  - The size of a slime or a magma cube, and the variant of a frog. Thus the conditions on them
+    fail.
+- **Other gaps:**
+  - The luck of the last damage player is not an input of the roll.
+  - The server does not read a loot table or a loot table seed from the saved data of one mob on
+    disk. `/summon` reads `DeathLootTable` and `DeathLootTableSeed`.
+  - A player rolls no loot table of its own at its death.
+  - The drops that a type adds beside its table are absent: the worn and held equipment, a carried
+    block and a carried inventory. The item in the mouth of a fox and the star of the wither are
+    also absent.
+  - The effects of the killer on the drops are absent. A charged creeper gives no head. A villager
+    that is converted at its death still drops.
+- **Visible to the client:** yes. The stacks of a death can differ.
+- **Bug reference:** none.
+- **Test:** a differential test of loot uses an adult mob that does not burn and that had no
+  earlier hit by a player. It does not compare the wool.
 
 ## 14. Unresolved
 

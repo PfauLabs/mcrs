@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_physics_fixtures"
-description = "The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed bodies and the state of a recorded player tick for the physics tests and benches"
+description = "The test world, the test blocks, the kernel fixture, the motion rows of the moving kinds, the listed entities and the state of a recorded player tick for the physics tests and benches"
 version.workspace = true
 edition.workspace = true
 publish = false

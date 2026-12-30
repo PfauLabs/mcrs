@@ -1,13 +1,13 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
-use mcrs_minecraft_body_grid::PushOutcome;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::push_entity;
-use mcrs_minecraft_collision_query::BodyView;
-use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::EntityColliders;
+use mcrs_minecraft_collision_query::PushOutcome;
+use mcrs_minecraft_collision_query::PushRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::push_entity;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -26,12 +26,12 @@ const DECAY: f64 = 0.98;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ServerCopy<'a> {
     pub start: DVec3,
-    pub row: &'a GridRow,
+    pub row: &'a PushRow,
     pub rules: PushRules,
     pub stream: KeyedStream,
 }
 
-pub fn server_part<B: BodyView, W: CollisionWorld>(
+pub fn server_part<B: EntityColliders, W: CollisionWorld>(
     view: View<'_, W, B>,
     state: &mut PlayerState,
     copy: &ServerCopy<'_>,
@@ -63,7 +63,7 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
     block_effects::apply(view, &context, &mut body, None, actions);
     state.body = body;
     push_entity(
-        view.bodies,
+        view.colliders,
         row,
         &copy.rules,
         &copy.stream,
@@ -72,7 +72,7 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
     )
 }
 
-pub fn server_jump<W: CollisionWorld, B: BodyView>(
+pub fn server_jump<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     state: &mut PlayerState,
     yaw: f32,

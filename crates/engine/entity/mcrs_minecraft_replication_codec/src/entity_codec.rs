@@ -1,54 +1,67 @@
+use crate::debug_ledger::DebugLedger;
 use crate::delivery::Delivery;
 use crate::delta_base::DeltaBase;
 use crate::hold_set::HoldSet;
-use crate::list_packets::{Profile, game_mode_packet};
+use crate::list_packets::AddProfile;
 use crate::mob_trackers::MobTrackers;
 use crate::motion::Motion;
 use crate::player_input::PlayerInput;
-use crate::player_list::{Dispatch, Member, PlayerList, ProfileNeed};
 use crate::subject_attributes::SubjectAttributes;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_engine_tile_delta::{
-    BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, SubjectRange, Tier, TileBlob,
-    TileDelta, ViewerBytes, ViewerId,
+    CrowdTable, EntityChange, EntityEvent, Hold, Part, ReplicationCodec, SubjectEvent, TileDelta,
+    ViewerBytes, ViewerId,
 };
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
-use mcrs_minecraft_protocol::{Result, VarInt};
+use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundAddEntity, ClientboundRemoveEntities, ClientboundSetEntityData,
+    ClientboundAddEntity, ClientboundRemoveEntities,
 };
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_replication::{
-    Listing, MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, Recipients,
-    ReplicationData, record, wire_id,
+    EntityDataRecord, EntryBytes, MobReport, MobSignal, PlayerData, PlayerProfile, PlayerSpawn,
+    Recipients, ReplicationData, record, wire_id,
 };
 use std::collections::BTreeMap;
 use std::mem;
 use uuid::Uuid;
 
+const SIGNALS_OF_AN_ENTITY: usize = 8;
+
 #[derive(Debug, Default)]
 pub struct EntityCodec {
-    list: PlayerList,
     subjects: BTreeMap<EntityId, Subject>,
     owners: BTreeMap<ViewerId, EntityId>,
     holds: HoldSet,
-    latency: BTreeMap<ViewerId, i32>,
+    closed: SortedVec<ViewerId, Itself>,
     tick: u64,
-    generation: u64,
     delimiter: Option<Bytes>,
     delivery: Delivery,
-    dispatches: Vec<Dispatch>,
     mobs: MobTrackers,
-    attributed: Vec<EntityId>,
-    posed: Vec<EntityId>,
+    debug: DebugLedger,
+    moving: Vec<EntityId>,
+    restated: Vec<EntityId>,
+    unsent: Vec<UnsentEntries>,
     signals: BTreeMap<SignalKey, PendingSignal>,
-    respawns: BTreeMap<EntityId, usize>,
+    next_signal: usize,
+    ended_entities: BTreeMap<EntityId, EntityEnds>,
+}
+
+#[derive(Clone, Debug)]
+struct UnsentEntries {
+    subject: EntityId,
+    order: usize,
+    entries: EntryBytes,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct EntityEnds {
+    first: usize,
+    last: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -80,22 +93,29 @@ impl PendingSignal {
 struct Subject {
     viewer: ViewerId,
     uuid: Uuid,
-    username: String,
-    properties: Vec<Property>,
     motion: Motion,
-    game_mode: GameMode,
     attributes: SubjectAttributes,
-    entries: PlayerEntries,
-    sent_entries: PlayerEntries,
-    listing: Listing,
+    held: EntryBytes,
+    spawn_profile: Option<PlayerProfile>,
+    is_hidden: bool,
 }
 
 impl Subject {
-    fn profile(&self) -> Profile<'_> {
-        Profile {
-            id: self.uuid,
-            username: &self.username,
-            properties: &self.properties,
+    fn write_change(&mut self, id: VarInt, bytes: &mut BytesMut) {
+        if let Err(error) = self.attributes.write_unsent(id, bytes) {
+            tracing::warn!("the attributes of a player did not encode: {error:#}");
+        }
+        self.attributes.mark_sent();
+    }
+
+    fn write_entries(&self, id: VarInt, unsent: &[UnsentEntries], bytes: &mut BytesMut) {
+        for UnsentEntries { entries, .. } in unsent {
+            if let Err(error) = write_record_of(id, entries, bytes) {
+                tracing::warn!(
+                    viewer = ?self.viewer,
+                    "the entries of a player did not encode: {error:#}"
+                );
+            }
         }
     }
 }
@@ -112,120 +132,128 @@ impl EntityCodec {
     }
 
     fn join(&mut self, subject: EntityId, spawn: &PlayerSpawn) {
-        self.generation = self.generation.wrapping_add(1);
+        self.unsent.retain(|unsent| unsent.subject != subject);
         self.owners.insert(spawn.viewer, subject);
+        self.debug.remove_viewer(spawn.viewer);
         self.delivery.remember(spawn.viewer);
-        self.list.join(subject, spawn.viewer.0, spawn.uuid);
         self.subjects.insert(
             subject,
             Subject {
                 viewer: spawn.viewer,
                 uuid: spawn.uuid,
-                username: spawn.username.clone(),
-                properties: spawn.properties.clone(),
                 motion: Motion::new(&spawn.pose, self.tick),
-                game_mode: spawn.game_mode,
-                attributes: SubjectAttributes::with_stored(
-                    mcrs_minecraft_entity::attribute_bases(EntityType::Player),
-                    spawn.attributes.clone(),
-                ),
-                entries: spawn.entries,
-                sent_entries: spawn.entries,
-                listing: spawn.listing,
+                attributes: SubjectAttributes::new(mcrs_minecraft_entity::attribute_bases(
+                    EntityType::Player,
+                )),
+                held: spawn.held.clone(),
+                spawn_profile: spawn.spawn_profile.clone(),
+                is_hidden: false,
             },
         );
     }
 
-    fn change_game_mode(&mut self, subject: EntityId, game_mode: GameMode) -> Result<()> {
-        let Some(state) = self.subjects.get_mut(&subject) else {
-            return Ok(());
-        };
-        if state.game_mode == game_mode {
-            return Ok(());
-        }
-        state.game_mode = game_mode;
-        let packet = game_mode_packet(state.uuid, game_mode)?;
-        let holders: Vec<ViewerId> = self
-            .list
-            .holders(subject)
-            .filter_map(|holder| self.subjects.get(&holder))
-            .map(|holder| holder.viewer)
-            .collect();
-        for viewer in holders {
-            self.delivery.owe(viewer, packet.clone());
-        }
-        Ok(())
-    }
-
-    fn despawn(&mut self, subject: EntityId) -> Result<()> {
-        self.generation = self.generation.wrapping_add(1);
+    fn despawn(&mut self, subject: EntityId) {
         let Some(state) = self.subjects.remove(&subject) else {
-            return Ok(());
+            return;
         };
         let viewer = state.viewer;
         if self.owners.get(&viewer) == Some(&subject) {
             self.owners.remove(&viewer);
+            self.debug.remove_viewer(viewer);
             self.delivery.remember(viewer);
-            self.latency.remove(&viewer);
-            self.holds.remove_viewer(viewer);
+            self.closed.insert(viewer, OnEqual::Keep);
         }
-        if let Some(packet) = self.list.leave(subject)? {
-            self.delivery.owe(viewer, packet);
-        }
-        Ok(())
     }
 
-    fn apply_events(&mut self, delta: &TileDelta<ReplicationData>) -> Result<()> {
-        let mut entered = Vec::new();
+    fn apply_events(&mut self, delta: &TileDelta<ReplicationData>) {
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
+            if matches!(
+                event,
+                EntityEvent::Hide | EntityEvent::Show | EntityEvent::Respawn | EntityEvent::Despawn
+            ) {
+                self.end_entity(subject);
+            }
             match event {
                 EntityEvent::Spawn(data) | EntityEvent::Move(data) | EntityEvent::Data(data) => {
                     match data {
-                        ReplicationData::Player(data) => self.apply_player(subject, data)?,
+                        ReplicationData::Player(data) => self.apply_player(subject, data),
                         ReplicationData::Mob(report) => self.apply_mob(subject, report),
                     }
                 }
-                EntityEvent::Enter { .. } if self.mobs.contains(subject) => {}
-                EntityEvent::Enter { .. } => {
-                    self.generation = self.generation.wrapping_add(1);
-                    entered.push(subject);
+                EntityEvent::Enter { .. }
+                | EntityEvent::Leave { .. }
+                | EntityEvent::Hide
+                | EntityEvent::Show
+                | EntityEvent::Respawn => {}
+                EntityEvent::Despawn if self.mobs.contains(subject) => {
+                    self.mobs.despawn(subject);
+                    self.debug.remove_subject(subject);
                 }
-                EntityEvent::Leave { .. } | EntityEvent::Hide => {}
-                EntityEvent::Show => self.restart_motion(subject),
-                EntityEvent::Respawn => {
-                    self.respawns.entry(subject).or_insert(self.signals.len());
-                    self.restart_motion(subject);
-                }
-                EntityEvent::Despawn if self.mobs.contains(subject) => self.mobs.despawn(subject),
-                EntityEvent::Despawn => self.despawn(subject)?,
+                EntityEvent::Despawn => self.despawn(subject),
             }
         }
-        for subject in entered {
-            self.refresh(subject);
+        if !self.closed.is_empty() {
+            self.holds.remove_viewers(&self.closed);
+            self.closed.clear();
         }
-        Ok(())
     }
 
-    fn apply_player(&mut self, subject: EntityId, data: &PlayerData) -> Result<()> {
+    fn end_entity(&mut self, subject: EntityId) {
+        let end = self.next_signal;
+        self.ended_entities
+            .entry(subject)
+            .and_modify(|ends| ends.last = end)
+            .or_insert(EntityEnds {
+                first: end,
+                last: end,
+            });
+    }
+
+    fn entity_start(&self, subject: EntityId) -> usize {
+        self.ended_entities
+            .get(&subject)
+            .map_or(0, |ends| ends.last)
+    }
+
+    fn hide_gone_entities(&mut self, table: &CrowdTable) {
+        for &subject in table.changed_entities() {
+            if table.change(subject) == EntityChange::Gone
+                && let Some(state) = self.subjects.get_mut(&subject)
+            {
+                state.is_hidden = true;
+            }
+        }
+    }
+
+    fn apply_player(&mut self, subject: EntityId, data: &PlayerData) {
         match data {
             PlayerData::Spawn(spawn) => self.join(subject, spawn),
             PlayerData::Pose(pose) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
-                    state.motion.record(self.tick, pose);
+                    state.motion.record(pose);
+                    self.moving.push(subject);
                 }
             }
-            PlayerData::GameMode(game_mode) => self.change_game_mode(subject, *game_mode)?,
             PlayerData::Attribute(attribute) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
                     state.attributes.record(attribute);
-                    self.attributed.push(subject);
+                    self.restated.push(subject);
                 }
             }
-            PlayerData::Entries(entries) => {
+            PlayerData::Reported(report) => {
                 if let Some(state) = self.subjects.get_mut(&subject) {
-                    state.entries = *entries;
-                    self.posed.push(subject);
+                    state.held.clone_from(&report.held);
+                    let order = self
+                        .unsent
+                        .last()
+                        .map_or(0, |last| last.order.wrapping_add(1));
+                    self.unsent.push(UnsentEntries {
+                        subject,
+                        order,
+                        entries: report.changed.clone(),
+                    });
+                    self.restated.push(subject);
                 }
             }
             PlayerData::Swing {
@@ -242,27 +270,31 @@ impl EntityCodec {
                 self.signal(subject, swing, *recipients);
             }
             PlayerData::Signal(signal) => self.signal(subject, *signal, signal.recipients()),
-            PlayerData::Listing(listing) => self.set_listing(subject, *listing),
-        }
-        Ok(())
-    }
-
-    fn set_listing(&mut self, subject: EntityId, listing: Listing) {
-        if let Some(state) = self.subjects.get_mut(&subject)
-            && state.listing != listing
-        {
-            state.listing = listing;
-            self.generation = self.generation.wrapping_add(1);
+            PlayerData::SpawnProfile(profile) => {
+                if let Some(state) = self.subjects.get_mut(&subject) {
+                    state.spawn_profile.clone_from(profile);
+                }
+            }
+            PlayerData::DebugReceiver(receiver) => {
+                if let Some(state) = self.subjects.get(&subject) {
+                    self.debug.set_receiver(state.viewer, *receiver);
+                }
+            }
         }
     }
 
     fn apply_mob(&mut self, subject: EntityId, report: &MobReport) {
         match report {
             MobReport::Spawn(spawn) => self.mobs.spawn(subject, spawn, self.tick),
-            MobReport::Move(state) => self.mobs.record(subject, *state),
+            MobReport::Move(state) => self.mobs.record(subject, *state, self.tick),
             MobReport::Stack(stack) => self.mobs.record_stack(subject, stack),
             MobReport::Entries(entries) => self.mobs.record_entries(subject, entries),
             MobReport::Attribute(attribute) => self.mobs.record_attribute(subject, attribute),
+            MobReport::Debug(change) => {
+                if self.mobs.contains(subject) {
+                    self.debug.record(subject, change);
+                }
+            }
             MobReport::Signal(signal @ MobSignal::Swing { .. }) => {
                 self.signal(subject, *signal, signal.recipients());
             }
@@ -275,17 +307,13 @@ impl EntityCodec {
         }
     }
 
-    fn restart_motion(&mut self, subject: EntityId) {
-        if let Some(state) = self.subjects.get_mut(&subject) {
-            state.motion.restart(self.tick);
-        }
-    }
-
     fn signal(&mut self, subject: EntityId, signal: MobSignal, recipients: Recipients) {
+        self.make_room(subject, signal);
         let key = SignalKey {
             subject,
-            order: self.signals.len(),
+            order: self.next_signal,
         };
+        self.next_signal = self.next_signal.wrapping_add(1);
         let pending = PendingSignal {
             signal,
             recipients,
@@ -294,22 +322,42 @@ impl EntityCodec {
         self.signals.insert(key, pending);
     }
 
+    fn make_room(&mut self, subject: EntityId, signal: MobSignal) {
+        let start = self.entity_start(subject);
+        let of_entity = SignalKey {
+            subject,
+            order: start,
+        }..=SignalKey {
+            subject,
+            order: usize::MAX,
+        };
+        let waiting = self.signals.range(of_entity);
+        if waiting.clone().count() < SIGNALS_OF_AN_ENTITY {
+            return;
+        }
+        let kind = mem::discriminant(&signal);
+        let mut same_kind =
+            waiting.filter(|(_, pending)| mem::discriminant(&pending.signal) == kind);
+        if let Some(oldest) = same_kind.next().map(|(&key, _)| key) {
+            self.signals.remove(&oldest);
+        }
+    }
+
     fn send_signals(&mut self) {
-        let respawns = mem::take(&mut self.respawns);
+        self.next_signal = 0;
+        let ended_entities = mem::take(&mut self.ended_entities);
         for (SignalKey { subject, order }, mut pending) in mem::take(&mut self.signals) {
             let owner = self.subjects.get(&subject).map(|state| state.viewer);
-            let of_last_body = respawns.get(&subject).is_some_and(|&start| order < start);
-            let holders = if of_last_body {
+            let of_last_entity = ended_entities
+                .get(&subject)
+                .is_some_and(|ends| order < ends.last);
+            let holders = if of_last_entity {
                 &[]
             } else {
                 self.holds.holders(subject)
             };
-            let observers = holders
-                .iter()
-                .copied()
-                .filter(|&viewer| Some(viewer) != owner);
             let informed = owner.filter(|_| pending.recipients == Recipients::SelfAndObservers);
-            for viewer in observers.chain(informed) {
+            for viewer in holders.iter().copied().chain(informed) {
                 let Some(packet) = pending.packet(subject) else {
                     break;
                 };
@@ -318,54 +366,87 @@ impl EntityCodec {
         }
     }
 
-    fn write_blob(
-        &mut self,
-        subjects: &[EntityId],
-        mut write: impl FnMut(&mut Motion, VarInt, &mut BytesMut) -> Result<()>,
-    ) -> Result<TileBlob> {
-        let mut bytes = BytesMut::new();
-        let mut ranges = Vec::new();
-        for &subject in subjects {
+    fn write_moves(&mut self, tick: u64, table: &mut CrowdTable) {
+        let Self {
+            moving, subjects, ..
+        } = self;
+        moving.sort_unstable();
+        moving.dedup();
+        moving.retain(|&subject| {
+            let Some(state) = subjects.get_mut(&subject).filter(|state| !state.is_hidden) else {
+                return false;
+            };
+            state.motion.write_due(subject, tick, table);
+            !state.motion.is_settled()
+        });
+    }
+
+    fn write_signals(&mut self, table: &mut CrowdTable) {
+        let mut signals = self.signals.iter_mut().peekable();
+        while let Some(&(&SignalKey { subject, .. }, _)) = signals.peek() {
+            let state = self.subjects.get(&subject);
+            if state.is_none_or(|state| state.is_hidden) {
+                while signals.next_if(|(key, _)| key.subject == subject).is_some() {}
+                continue;
+            }
+            let start = self
+                .ended_entities
+                .get(&subject)
+                .map_or(0, |ends| ends.last);
+            table.write(subject, Part::Signals, |bytes| {
+                while let Some((key, pending)) = signals.next_if(|(key, _)| key.subject == subject)
+                {
+                    if key.order < start {
+                        continue;
+                    }
+                    if let Some(packet) = pending.packet(subject) {
+                        bytes.extend_from_slice(&packet);
+                    }
+                }
+            });
+        }
+    }
+
+    fn write_state(&mut self, table: &mut CrowdTable) {
+        self.restated.sort_unstable();
+        self.restated.dedup();
+        self.unsent
+            .sort_unstable_by_key(|unsent| (unsent.subject, unsent.order));
+        for subject in self.restated.drain(..) {
             let Some(state) = self.subjects.get_mut(&subject) else {
                 continue;
             };
-            let start = bytes.len();
-            write(&mut state.motion, wire_id(subject), &mut bytes)?;
-            if bytes.len() > start {
-                ranges.push(SubjectRange {
-                    subject,
-                    range: start..bytes.len(),
-                });
+            if state.is_hidden {
+                state.attributes.mark_sent();
+                continue;
             }
+            table.write(subject, Part::State, |bytes| {
+                state.write_change(wire_id(subject), bytes);
+                state.write_entries(wire_id(subject), unsent_of(&self.unsent, subject), bytes);
+            });
         }
-        Ok(TileBlob {
-            bytes: bytes.freeze(),
-            ranges,
-        })
+        self.unsent.clear();
+    }
+
+    fn last_signals(&mut self, subject: EntityId) -> impl Iterator<Item = Bytes> {
+        let ended = self.ended_entities.get(&subject).map(|ends| ends.first);
+        let last = self.signals.range_mut(
+            SignalKey { subject, order: 0 }..SignalKey {
+                subject,
+                order: ended.unwrap_or(usize::MAX),
+            },
+        );
+        last.filter(|(_, pending)| pending.signal.precedes_removal())
+            .filter_map(move |(_, pending)| pending.packet(subject))
     }
 
     fn release_all(&mut self, viewer: ViewerId, subjects: &[EntityId], chunks: &mut Vec<Bytes>) {
-        let own = self.owners.get(&viewer).copied();
         for &subject in subjects {
             if self.holds.remove(viewer, subject) {
-                let end = self.respawns.get(&subject).copied().unwrap_or(usize::MAX);
-                let last = self.signals.range_mut(
-                    SignalKey { subject, order: 0 }..SignalKey {
-                        subject,
-                        order: end,
-                    },
-                );
-                chunks.extend(
-                    last.filter(|(_, pending)| pending.signal.precedes_removal())
-                        .filter_map(|(_, pending)| pending.packet(subject)),
-                );
+                chunks.extend(self.last_signals(subject));
             }
-            if self.mobs.lose(viewer, subject) {
-                continue;
-            }
-            if let Some(own) = own {
-                self.list.release(own, subject, self.tick);
-            }
+            self.mobs.lose(viewer, subject);
+            self.debug.lose(viewer, subject);
         }
         let entity_ids: Vec<VarInt> = subjects.iter().copied().map(wire_id).collect();
         match record(&ClientboundRemoveEntities { entity_ids }) {
@@ -374,158 +455,29 @@ impl EntityCodec {
         }
     }
 
-    fn spawn_chunks(
-        &mut self,
-        viewer: ViewerId,
-        subject: EntityId,
-        tier: Tier,
-        chunks: &mut Vec<Bytes>,
-    ) -> Result<()> {
+    fn spawn_bundle(&mut self, subject: EntityId) -> Result<Option<Bytes>> {
         let delimiter = self.delimiter()?;
-        let Some(state) = self.subjects.get_mut(&subject) else {
-            return Ok(());
+        let Some(state) = self.subjects.get(&subject) else {
+            return Ok(None);
         };
-        let uuid = state.uuid;
-        let Some(add_player) = state
-            .motion
-            .spawn(tier, |base| add_player(wire_id(subject), uuid, base))?
-        else {
-            return Ok(());
-        };
-        let need = match self.owners.get(&viewer) {
-            Some(&own) => self.list.acquire(own, subject),
-            None => ProfileNeed::Send,
-        };
-        let profile = match need {
-            ProfileNeed::Send => Some(self.list.profile_packet(
-                subject,
-                &state.profile(),
-                state.game_mode,
-            )?),
-            ProfileNeed::Skip => None,
-        };
-        chunks.push(delimiter.clone());
-        chunks.extend(profile);
-        chunks.push(add_player);
-        let entries = state.entries.changed_from(Some(&PlayerEntries::default()));
-        if !entries.is_empty() {
-            chunks.push(record(&ClientboundSetEntityData {
-                entity_id: wire_id(subject),
-                metadata: Metadata(entries),
-            })?);
-        }
-        let mut attributes = BytesMut::new();
-        state
-            .attributes
-            .write_spawn(wire_id(subject), &mut attributes)?;
-        if !attributes.is_empty() {
-            chunks.push(attributes.freeze());
-        }
-        chunks.push(delimiter);
-        self.holds.insert(viewer, subject);
-        Ok(())
-    }
-
-    fn send_attributes(&mut self) {
-        let Self {
-            attributed,
-            subjects,
-            holds,
-            delivery,
-            ..
-        } = self;
-        for subject in attributed.drain(..) {
-            let Some(state) = subjects.get_mut(&subject) else {
-                continue;
+        let mut bundle = BytesMut::new();
+        bundle.extend_from_slice(&delimiter);
+        if let Some(profile) = &state.spawn_profile {
+            let add = AddProfile {
+                uuid: state.uuid,
+                profile,
             };
-            let mut bytes = BytesMut::new();
-            if let Err(error) = state.attributes.write_unsent(wire_id(subject), &mut bytes) {
-                tracing::warn!("the attributes of a player did not encode: {error:#}");
-                continue;
-            }
-            state.attributes.mark_sent();
-            if bytes.is_empty() {
-                continue;
-            }
-            let packet = bytes.freeze();
-            for &viewer in holds.holders(subject) {
-                delivery.owe(viewer, packet.clone());
-            }
+            write_record(&mut bundle, &add)?;
         }
-    }
-
-    fn send_entries(&mut self) {
-        let Self {
-            posed,
-            subjects,
-            holds,
-            delivery,
-            ..
-        } = self;
-        for subject in posed.drain(..) {
-            let Some(state) = subjects.get_mut(&subject) else {
-                continue;
-            };
-            let changed = state.entries.changed_from(Some(&state.sent_entries));
-            state.sent_entries = state.entries;
-            if changed.is_empty() {
-                continue;
-            }
-            let packet = match record(&ClientboundSetEntityData {
-                entity_id: wire_id(subject),
-                metadata: Metadata(changed),
-            }) {
-                Ok(packet) => packet,
-                Err(error) => {
-                    tracing::warn!("the pose entries of a player did not encode: {error:#}");
-                    continue;
-                }
-            };
-            for &viewer in holds.holders(subject) {
-                delivery.owe(viewer, packet.clone());
-            }
-        }
-    }
-
-    fn update_list(&mut self) -> Result<()> {
-        let mut roster: Vec<Member<'_>> = Vec::new();
-        if self.list.reads_roster(self.tick, self.generation) {
-            roster.extend(self.subjects.iter().map(|(&subject, state)| {
-                Member {
-                    player: subject,
-                    position: state
-                        .motion
-                        .latest()
-                        .map_or_else(Default::default, |pose| pose.position),
-                    profile: state.profile(),
-                    game_mode: state.game_mode,
-                    latency: self.latency.get(&state.viewer).copied().unwrap_or(0),
-                    listing: state.listing,
-                }
-            }));
-        }
-        let holds = &self.holds;
-        let subjects = &self.subjects;
-        let sees = |viewer: EntityId, subject: EntityId| {
-            subjects
-                .get(&viewer)
-                .is_some_and(|state| holds.contains(state.viewer, subject))
-        };
-        let result = self.list.update(
-            self.tick,
-            self.generation,
-            &roster,
-            sees,
-            &mut self.dispatches,
-        );
-        let mut dispatches = mem::take(&mut self.dispatches);
-        for Dispatch { viewer, packet } in dispatches.drain(..) {
-            if let Some(state) = self.subjects.get(&viewer) {
-                self.delivery.owe(state.viewer, packet);
-            }
-        }
-        self.dispatches = dispatches;
-        result
+        let id = wire_id(subject);
+        write_record(
+            &mut bundle,
+            &add_player(id, state.uuid, state.motion.spawn_base()),
+        )?;
+        write_record_of(id, &state.held, &mut bundle)?;
+        state.attributes.write_spawn(id, &mut bundle)?;
+        bundle.extend_from_slice(&delimiter);
+        Ok(Some(bundle.freeze()))
     }
 }
 
@@ -535,44 +487,51 @@ impl ReplicationCodec for EntityCodec {
 
     fn apply(&mut self, tick: u64, delta: &TileDelta<ReplicationData>) {
         self.tick = tick;
-        if let Err(error) = self.apply_events(delta) {
-            tracing::warn!("the events of a tile did not encode: {error:#}");
-        }
+        self.apply_events(delta);
     }
 
-    fn blob(&mut self, tick: u64, tier: Tier, subjects: &[EntityId], kind: BlobKind) -> TileBlob {
-        match kind {
-            BlobKind::Keyframe => self
-                .write_blob(subjects, |motion, id, bytes| match motion.base(tier) {
-                    Some(base) => base.keyframe(id, bytes),
-                    None => Ok(()),
-                })
-                .unwrap_or_else(|error| {
-                    tracing::warn!("a keyframe of a tile did not encode: {error:#}");
-                    TileBlob::default()
-                }),
-            BlobKind::Delta => {
-                self.tick = tick;
-                self.write_blob(subjects, |motion, id, bytes| {
-                    motion.encode(id, tier, tick, bytes)
-                })
-                .unwrap_or_else(|error| {
-                    tracing::warn!("the moves of a tile did not encode: {error:#}");
-                    TileBlob::default()
-                })
-            }
-        }
-    }
-
-    fn refresh(&mut self, subject: EntityId) {
+    fn start_entity(&mut self, subject: EntityId) {
         if let Some(state) = self.subjects.get_mut(&subject) {
-            state.motion.refresh();
+            state.motion.restart(self.tick);
+            state.is_hidden = false;
+        }
+    }
+
+    fn write_news(&mut self, tick: u64, table: &mut CrowdTable) {
+        self.tick = tick;
+        self.hide_gone_entities(table);
+        self.write_moves(tick, table);
+        self.write_signals(table);
+        self.write_state(table);
+    }
+
+    fn write_removal(&mut self, subject: EntityId, table: &mut CrowdTable) {
+        table.write(subject, Part::LastSignals, |bytes| {
+            for packet in self.last_signals(subject) {
+                bytes.extend_from_slice(&packet);
+            }
+        });
+        table.write(subject, Part::Removal, |bytes| {
+            let removal = ClientboundRemoveEntities {
+                entity_ids: vec![wire_id(subject)],
+            };
+            if let Err(error) = write_record(bytes, &removal) {
+                tracing::warn!("a removal did not encode: {error:#}");
+            }
+        });
+    }
+
+    fn write_spawn(&mut self, subject: EntityId, table: &mut CrowdTable) {
+        match self.spawn_bundle(subject) {
+            Ok(Some(bundle)) => table.put_spawn(subject, bundle),
+            Ok(None) => {}
+            Err(error) => tracing::warn!("a spawn bundle did not encode: {error:#}"),
         }
     }
 
     fn hold(&mut self, viewer: ViewerId, change: Hold<'_>, chunks: &mut Vec<Bytes>) {
         match change {
-            Hold::Gain { subject, .. } if self.mobs.contains(subject) => {
+            Hold::Gain { subject } => {
                 let gained = self.delimiter().and_then(|delimiter| {
                     self.mobs.gain(
                         viewer,
@@ -587,17 +546,13 @@ impl ReplicationCodec for EntityCodec {
                     tracing::warn!("the spawn bundle of a mob did not encode: {error:#}");
                 }
             }
-            Hold::Gain { subject, tier } => {
-                if let Err(error) = self.spawn_chunks(viewer, subject, tier, chunks) {
-                    tracing::warn!("a spawn bundle did not encode: {error:#}");
-                }
-            }
             Hold::Lose { subjects } => {
                 self.release_all(viewer, subjects, chunks);
             }
             Hold::Forget => {
                 self.delivery.drop_owed(viewer);
                 self.mobs.forget(viewer);
+                self.debug.forget(viewer);
                 self.holds.remove_viewer(viewer);
                 if self.owners.contains_key(&viewer) {
                     self.delivery.forget(viewer);
@@ -614,34 +569,44 @@ impl ReplicationCodec for EntityCodec {
         if let Some(position) = self.mobs.position(subject) {
             return Some(position);
         }
-        let pose = self.subjects.get(&subject)?.motion.latest()?;
-        Some(pose.position.to_array())
+        Some(self.subjects.get(&subject)?.motion.position())
     }
 
     fn finish_tick(&mut self, tick: u64, out: &mut Vec<ViewerBytes>) {
         self.tick = tick;
         self.send_signals();
-        self.send_attributes();
-        self.send_entries();
         self.mobs.finish_tick(tick, &self.holds, &mut self.delivery);
-        if let Err(error) = self.update_list() {
-            tracing::warn!("the player list did not encode: {error:#}");
-        }
+        self.debug
+            .finish_tick(&self.holds, &self.mobs, &mut self.delivery);
         self.delivery.drain(out);
     }
 
     fn receive(&mut self, input: PlayerInput) {
         match input {
-            PlayerInput::Latency { viewer, latency } => {
-                self.latency.insert(viewer, latency);
-            }
             PlayerInput::Backlog { viewer, backlog } => self.mobs.set_backlog(viewer, backlog),
         }
     }
+
+    fn is_behind(&self, viewer: ViewerId) -> bool {
+        self.mobs.is_behind(viewer)
+    }
 }
 
-fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
-    record(&ClientboundAddEntity {
+fn unsent_of(unsent: &[UnsentEntries], subject: EntityId) -> &[UnsentEntries] {
+    let from = unsent.partition_point(|unsent| unsent.subject < subject);
+    let to = unsent.partition_point(|unsent| unsent.subject <= subject);
+    unsent.get(from..to).unwrap_or_default()
+}
+
+fn write_record_of(id: VarInt, entries: &EntryBytes, bytes: &mut BytesMut) -> Result<()> {
+    match EntityDataRecord::of(id, entries) {
+        Some(record) => write_record(bytes, &record),
+        None => Ok(()),
+    }
+}
+
+fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> ClientboundAddEntity {
+    ClientboundAddEntity {
         id,
         uuid,
         kind: EntityType::Player,
@@ -651,24 +616,29 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
         yaw: base.yaw,
         head_yaw: base.yaw,
         data: VarInt(0),
-    })
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use mcrs_engine_tile_delta::is_update_due;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item_stack_wire::WireStack;
+    use mcrs_minecraft_protocol::Encode;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
-        ClientboundSetEntityData, ClientboundSwingAnimation, ClientboundTakeItemEntity,
+        ClientboundMoveEntityPos, ClientboundSetEntityData, ClientboundSwingAnimation,
+        ClientboundTakeItemEntity, VecDelta,
     };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity_data_index::SHARED_FLAGS;
     use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
     use mcrs_minecraft_wire::Decode;
+    use std::iter;
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
-    use mcrs_minecraft_replication::{MobSignal, MobSpawn, MobState, SpawnLook};
+    use mcrs_minecraft_replication::{MobSignal, MobSpawn, MobState, PlayerEntryReport, SpawnLook};
 
     const ITEM: EntityId = EntityId(7);
     const PLAYER: EntityId = EntityId(3);
@@ -713,14 +683,7 @@ mod tests {
         );
 
         let mut spawn = Vec::new();
-        codec.hold(
-            VIEWER,
-            Hold::Gain {
-                subject: ITEM,
-                tier: Tier::NEAREST,
-            },
-            &mut spawn,
-        );
+        codec.hold(VIEWER, Hold::Gain { subject: ITEM }, &mut spawn);
         let id = wire_id(ITEM);
         let add = record(&ClientboundAddEntity {
             id,
@@ -783,24 +746,22 @@ mod tests {
     const LATE_VIEWER: ViewerId = ViewerId(12);
     const SUBJECT_VIEWER: ViewerId = ViewerId(13);
 
-    fn setup_swing_codec() -> EntityCodec {
-        use mcrs_minecraft_replication::Pose;
-
-        let mut codec = EntityCodec::default();
-        let spawn = PlayerSpawn {
-            viewer: SUBJECT_VIEWER,
+    fn player_spawn(viewer: ViewerId) -> PlayerSpawn {
+        PlayerSpawn {
+            viewer,
             uuid: Uuid::from_u128(99),
-            username: "Alice".to_owned(),
-            properties: Vec::new(),
-            pose: Pose {
+            pose: mcrs_minecraft_replication::Pose {
                 position: DVec3::new(0.5, 64.0, 0.5),
                 look: Look::default(),
             },
-            game_mode: GameMode::Survival,
-            listing: Listing::Listed,
-            attributes: Vec::new(),
-            entries: PlayerEntries::default(),
-        };
+            spawn_profile: None,
+            held: EntryBytes::default(),
+        }
+    }
+
+    fn setup_player_codec() -> EntityCodec {
+        let mut codec = EntityCodec::default();
+        let spawn = player_spawn(SUBJECT_VIEWER);
         codec.apply(
             0,
             &TileDelta {
@@ -811,19 +772,7 @@ mod tests {
                 }],
             },
         );
-        let mut out = Vec::new();
-        for viewer in [OBSERVER_A, OBSERVER_B, SUBJECT_VIEWER] {
-            codec.hold(
-                viewer,
-                Hold::Gain {
-                    subject: PLAYER,
-                    tier: Tier::NEAREST,
-                },
-                &mut out,
-            );
-        }
-        let mut drained = Vec::new();
-        codec.finish_tick(0, &mut drained);
+        assert_eq!(finish_by_viewer(&mut codec, 0), BTreeMap::new());
         codec
     }
 
@@ -857,135 +806,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn player_swings_share_one_encoded_buffer_across_observers_only_and_never_replay() {
-        let mut codec = setup_swing_codec();
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![swing_event(
-                    Hand::Off,
-                    SwingAnimationKind::Stab,
-                    9,
-                    Recipients::Observers,
-                )],
-            },
-        );
-        let packets_by_viewer = finish_by_viewer(&mut codec, 1);
-        let expected = record(&ClientboundSwingAnimation {
-            entity_id: wire_id(PLAYER),
-            hand: Hand::Off,
-            animation: SwingAnimationKind::Stab,
-            duration: VarInt(9),
-        })
-        .unwrap();
-
-        let observer_a = packets_by_viewer.get(&OBSERVER_A).expect("observer A");
-        let observer_b = packets_by_viewer.get(&OBSERVER_B).expect("observer B");
-        assert_eq!(observer_a.as_slice(), std::slice::from_ref(&expected));
-        assert_eq!(observer_b.as_slice(), std::slice::from_ref(&expected));
-        assert_eq!(
-            observer_a[0].as_ptr(),
-            observer_b[0].as_ptr(),
-            "SWG-PKT-001: observers share one encoded Bytes buffer"
-        );
-        assert!(
-            !packets_by_viewer.contains_key(&SUBJECT_VIEWER),
-            "SWG-DST-001: observer-only swing excludes actor"
-        );
-
-        let mut late_spawn = Vec::new();
-        codec.hold(
-            LATE_VIEWER,
-            Hold::Gain {
-                subject: PLAYER,
-                tier: Tier::NEAREST,
-            },
-            &mut late_spawn,
-        );
-        assert!(
-            !late_spawn.contains(&expected),
-            "SWG-DST-002: transient swing never enters spawn backlog"
-        );
-    }
-
-    #[test]
-    fn self_included_player_swing_reaches_owner_once_and_works_without_observers() {
-        let mut codec = setup_swing_codec();
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![swing_event(
-                    Hand::Main,
-                    SwingAnimationKind::Whack,
-                    6,
-                    Recipients::SelfAndObservers,
-                )],
-            },
-        );
-        let by_viewer = finish_by_viewer(&mut codec, 1);
-        let expected = record(&ClientboundSwingAnimation {
-            entity_id: wire_id(PLAYER),
-            hand: Hand::Main,
-            animation: SwingAnimationKind::Whack,
-            duration: VarInt(6),
-        })
-        .unwrap();
-        let owner = by_viewer.get(&SUBJECT_VIEWER).expect("owner");
-        let observer_a = by_viewer.get(&OBSERVER_A).expect("observer A");
-        let observer_b = by_viewer.get(&OBSERVER_B).expect("observer B");
-        assert_eq!(owner.as_slice(), std::slice::from_ref(&expected));
-        assert_eq!(observer_a.as_slice(), std::slice::from_ref(&expected));
-        assert_eq!(observer_b.as_slice(), std::slice::from_ref(&expected));
-        assert_eq!(
-            owner[0].as_ptr(),
-            observer_a[0].as_ptr(),
-            "owner and observers share one encoded Bytes buffer"
-        );
-
-        let mut lost = Vec::new();
-        for viewer in [OBSERVER_A, OBSERVER_B, SUBJECT_VIEWER] {
-            codec.hold(
-                viewer,
-                Hold::Lose {
-                    subjects: &[PLAYER],
-                },
-                &mut lost,
-            );
-        }
-        codec.apply(
-            2,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![swing_event(
-                    Hand::Off,
-                    SwingAnimationKind::Stab,
-                    12,
-                    Recipients::SelfAndObservers,
-                )],
-            },
-        );
-        let solo = finish_by_viewer(&mut codec, 2);
-        let solo_expected = record(&ClientboundSwingAnimation {
-            entity_id: wire_id(PLAYER),
-            hand: Hand::Off,
-            animation: SwingAnimationKind::Stab,
-            duration: VarInt(12),
-        })
-        .unwrap();
-        assert_eq!(
-            solo.get(&SUBJECT_VIEWER).map(Vec::as_slice),
-            Some(std::slice::from_ref(&solo_expected)),
-            "solo self-included swing still reaches its owner"
-        );
-        assert!(
-            !solo.contains_key(&OBSERVER_A) && !solo.contains_key(&OBSERVER_B),
-            "non-holding observers receive nothing"
-        );
-    }
-
     fn setup_pig_codec(pig: EntityId) -> EntityCodec {
         let mut codec = EntityCodec::default();
         let state = MobState {
@@ -1011,14 +831,7 @@ mod tests {
         );
         let mut out = Vec::new();
         for viewer in [OBSERVER_A, OBSERVER_B] {
-            codec.hold(
-                viewer,
-                Hold::Gain {
-                    subject: pig,
-                    tier: Tier::NEAREST,
-                },
-                &mut out,
-            );
+            codec.hold(viewer, Hold::Gain { subject: pig }, &mut out);
         }
         let _ = finish_by_viewer(&mut codec, 0);
         codec
@@ -1065,14 +878,7 @@ mod tests {
         );
 
         let mut late = Vec::new();
-        codec.hold(
-            LATE_VIEWER,
-            Hold::Gain {
-                subject: pig,
-                tier: Tier::NEAREST,
-            },
-            &mut late,
-        );
+        codec.hold(LATE_VIEWER, Hold::Gain { subject: pig }, &mut late);
         assert!(
             !late.contains(&expected),
             "SWG-DST-002: mob swing never replays on late join"
@@ -1115,66 +921,32 @@ mod tests {
         );
     }
 
+    fn publish_player(
+        codec: &mut EntityCodec,
+        tick: u64,
+        events: &[EntityEvent<ReplicationData>],
+    ) -> CrowdTable {
+        let events = events
+            .iter()
+            .map(|event| SubjectEvent {
+                subject: PLAYER,
+                event: event.clone(),
+            })
+            .collect();
+        let tile = TileKey::new(0, 0, 0);
+        codec.apply(tick, &TileDelta { tile, events });
+        let mut table = CrowdTable::default();
+        codec.write_news(tick, &mut table);
+        codec.write_removal(PLAYER, &mut table);
+        codec.write_spawn(PLAYER, &mut table);
+        table
+    }
+
     #[test]
-    fn player_swings_skip_lost_observers_and_same_tick_despawn() {
-        let mut codec = setup_swing_codec();
-        let expected = record(&ClientboundSwingAnimation {
-            entity_id: wire_id(PLAYER),
-            hand: Hand::Off,
-            animation: SwingAnimationKind::Stab,
-            duration: VarInt(9),
-        })
-        .unwrap();
-
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![swing_event(
-                    Hand::Off,
-                    SwingAnimationKind::Stab,
-                    9,
-                    Recipients::Observers,
-                )],
-            },
-        );
-        let mut lost = Vec::new();
-        codec.hold(
-            OBSERVER_A,
-            Hold::Lose {
-                subjects: &[PLAYER],
-            },
-            &mut lost,
-        );
-        let by_viewer = finish_by_viewer(&mut codec, 1);
-        assert!(
-            !by_viewer.contains_key(&OBSERVER_A),
-            "same-tick Hold::Lose must not receive SwingAnimation after RemoveEntities"
-        );
-        assert_eq!(
-            by_viewer.get(&OBSERVER_B).map(Vec::as_slice),
-            Some(std::slice::from_ref(&expected)),
-            "remaining observer still receives the swing"
-        );
-
-        codec.apply(
-            2,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![
-                    swing_event(
-                        Hand::Main,
-                        SwingAnimationKind::Whack,
-                        6,
-                        Recipients::SelfAndObservers,
-                    ),
-                    SubjectEvent {
-                        subject: PLAYER,
-                        event: EntityEvent::Despawn,
-                    },
-                ],
-            },
-        );
+    fn the_signals_of_a_player_are_records_of_the_entity_that_sent_them() {
+        let swing =
+            |recipients| swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event;
+        let signal = |signal| EntityEvent::Data(PlayerData::Signal(signal).into());
         let whack = record(&ClientboundSwingAnimation {
             entity_id: wire_id(PLAYER),
             hand: Hand::Main,
@@ -1182,204 +954,260 @@ mod tests {
             duration: VarInt(6),
         })
         .unwrap();
-        let mut left = Vec::new();
-        codec.hold(
-            OBSERVER_B,
-            Hold::Lose {
-                subjects: &[PLAYER],
-            },
-            &mut left,
-        );
-        let after_despawn = finish_by_viewer(&mut codec, 2);
-        assert!(
-            !left.contains(&whack),
-            "a swing does not precede the removal"
-        );
-        assert!(
-            after_despawn
-                .values()
-                .all(|chunks| chunks.iter().all(|chunk| chunk != &whack)),
-            "same-tick Despawn must not emit a queued SwingAnimation"
-        );
+        let packet = |signal: MobSignal| signal.encode(PLAYER).unwrap().unwrap();
+        let (died, removed) = (packet(MobSignal::Died), packet(MobSignal::Removed));
+        let drown = packet(MobSignal::Drown);
+        let none = Bytes::new();
+        let kept = Bytes::from([&drown[..], &whack.repeat(7)].concat());
+        let rows = [
+            (
+                "a crowd of swings keeps the newest ones and each other signal",
+                iter::once(signal(MobSignal::Drown))
+                    .chain(iter::repeat_n(swing(Recipients::Observers), 20))
+                    .collect(),
+                [&kept, &drown, &drown],
+            ),
+            (
+                "a body between two respawns sends nothing",
+                vec![
+                    signal(MobSignal::Died),
+                    EntityEvent::Respawn,
+                    signal(MobSignal::Drown),
+                    swing(Recipients::Observers),
+                    EntityEvent::Respawn,
+                    signal(MobSignal::Removed),
+                ],
+                [&removed, &died, &drown],
+            ),
+            (
+                "a swing for observers",
+                vec![swing(Recipients::Observers)],
+                [&whack, &none, &none],
+            ),
+            (
+                "a swing that the player sees too",
+                vec![swing(Recipients::SelfAndObservers)],
+                [&whack, &none, &whack],
+            ),
+            (
+                "a player that drowns sees it too, and a viewer that loses it as well",
+                vec![signal(MobSignal::Drown)],
+                [&drown, &drown, &drown],
+            ),
+            (
+                "the last signal is ready for a viewer that loses the player",
+                vec![signal(MobSignal::Removed)],
+                [&removed, &removed, &none],
+            ),
+            (
+                "a respawn ends the body that sent the first signals",
+                vec![
+                    signal(MobSignal::Died),
+                    swing(Recipients::Observers),
+                    EntityEvent::Respawn,
+                    signal(MobSignal::Removed),
+                ],
+                [&removed, &died, &none],
+            ),
+            (
+                "a hidden player sends its last signal first",
+                vec![signal(MobSignal::Removed), EntityEvent::Hide],
+                [&none, &removed, &none],
+            ),
+            (
+                "a player that leaves sends its last signal and no swing",
+                vec![
+                    swing(Recipients::SelfAndObservers),
+                    signal(MobSignal::Removed),
+                    EntityEvent::Despawn,
+                ],
+                [&none, &removed, &none],
+            ),
+        ];
+        for (case, events, expected) in rows {
+            check_signals(case, &events, expected, &whack);
+        }
     }
 
-    #[test]
-    fn a_viewer_that_loses_a_player_gets_its_last_signal_before_the_removal() {
-        let mut codec = setup_swing_codec();
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![SubjectEvent {
-                    subject: PLAYER,
-                    event: EntityEvent::Data(PlayerData::Signal(MobSignal::Removed).into()),
-                }],
-            },
+    fn check_signals(
+        case: &str,
+        events: &[EntityEvent<ReplicationData>],
+        [signals, last_signals, own]: [&Bytes; 3],
+        whack: &Bytes,
+    ) {
+        let mut codec = setup_player_codec();
+        let table = publish_player(&mut codec, 1, events);
+        let mut sent = finish_by_viewer(&mut codec, 1);
+        assert_eq!(
+            [
+                table.part(PLAYER, Part::Signals),
+                table.part(PLAYER, Part::LastSignals),
+                &sent.remove(&SUBJECT_VIEWER).unwrap_or_default().concat(),
+            ],
+            [&signals[..], &last_signals[..], &own[..]],
+            "{case}"
         );
-        let mut lost = Vec::new();
-        codec.hold(
-            OBSERVER_A,
-            Hold::Lose {
-                subjects: &[PLAYER],
-            },
-            &mut lost,
-        );
-        let smoke = MobSignal::Removed.encode(PLAYER).unwrap().unwrap();
+        assert_eq!(sent, BTreeMap::new(), "{case}: only the player itself");
         let removal = record(&ClientboundRemoveEntities {
             entity_ids: vec![wire_id(PLAYER)],
+        });
+        assert_eq!(table.part(PLAYER, Part::Removal), &removal.unwrap()[..]);
+        if let Some(spawn) = table.spawn(PLAYER) {
+            assert!(
+                !spawn.windows(whack.len()).any(|bytes| bytes == &whack[..]),
+                "{case}: SWG-DST-002"
+            );
+        }
+        let next = publish_player(&mut codec, 2, &[]);
+        assert!(
+            next.part(PLAYER, Part::Signals).is_empty(),
+            "{case}: no replay"
+        );
+    }
+
+    #[test]
+    fn a_hidden_player_makes_no_row_and_its_first_records_start_from_its_spawn() {
+        let mut codec = setup_player_codec();
+        let tile = TileKey::new(0, 0, 0);
+        let step = |x: f64| {
+            let pose = mcrs_minecraft_replication::Pose {
+                position: DVec3::new(x, 64.0, 0.5),
+                look: Look::default(),
+            };
+            EntityEvent::Move(PlayerData::Pose(pose).into())
+        };
+        let swing = || {
+            let recipients = Recipients::Observers;
+            swing_event(Hand::Main, SwingAnimationKind::Whack, 6, recipients).event
+        };
+        let mut news = |tick, events: Vec<EntityEvent<ReplicationData>>, change| {
+            let events = events.into_iter().map(|event| SubjectEvent {
+                subject: PLAYER,
+                event,
+            });
+            let events = events.collect();
+            codec.apply(tick, &TileDelta { tile, events });
+            let mut table = CrowdTable::default();
+            match change {
+                EntityChange::Same => {}
+                EntityChange::Renewed => codec.start_entity(PLAYER),
+                EntityChange::Gone => table.change_entity(PLAYER, EntityChange::Gone),
+            }
+            codec.write_news(tick, &mut table);
+            finish_by_viewer(&mut codec, tick);
+            table
+        };
+        let updates = |table: &CrowdTable| {
+            [Part::Update, Part::Signals, Part::State]
+                .into_iter()
+                .filter(|&part| table.pick(PLAYER, part).is_some())
+                .count()
+        };
+        let gone = vec![step(1.0), swing(), EntityEvent::Hide];
+        assert_eq!(updates(&news(1, gone, EntityChange::Gone)), 0);
+        for tick in 2..200 {
+            let hidden = news(
+                tick,
+                vec![step(tick as f64), swing(), entries(2)],
+                EntityChange::Same,
+            );
+            assert!(hidden.is_empty(), "tick {tick}");
+        }
+        let back = vec![step(200.0), EntityEvent::Show];
+        assert_eq!(updates(&news(200, back, EntityChange::Renewed)), 0);
+
+        let due = (201..).find(|&tick| is_update_due(PLAYER, tick)).unwrap();
+        let shown = news(due, vec![step(200.5), entries(0)], EntityChange::Same);
+        let id = wire_id(PLAYER);
+        let moved = record(&ClientboundMoveEntityPos {
+            entity_id: id,
+            delta: VecDelta::Linear([2048, 0, 0]),
+            on_ground: true,
         })
         .unwrap();
-        assert_eq!(lost, [smoke.clone(), removal.clone()]);
-        let finished = finish_by_viewer(&mut codec, 1);
-        assert_eq!(
-            (finished.get(&OBSERVER_A), finished.get(&OBSERVER_B)),
-            (None, Some(&vec![smoke.clone()])),
-            "each viewer gets the signal once"
-        );
-
-        codec.apply(
-            2,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: [
-                    EntityEvent::Data(PlayerData::Signal(MobSignal::Removed).into()),
-                    EntityEvent::Despawn,
-                ]
-                .map(|event| SubjectEvent {
-                    subject: PLAYER,
-                    event,
-                })
-                .into(),
-            },
-        );
-        let mut left = Vec::new();
-        codec.hold(
-            OBSERVER_B,
-            Hold::Lose {
-                subjects: &[PLAYER],
-            },
-            &mut left,
-        );
-        assert_eq!(
-            left,
-            [smoke, removal],
-            "a player that leaves the dimension sends its last signal first"
-        );
+        assert_eq!(shown.part(PLAYER, Part::Update), &moved[..]);
+        assert_eq!(shown.part(PLAYER, Part::State), &flags_record(0)[..]);
     }
 
-    #[test]
-    fn a_signal_reaches_only_the_holders_of_the_body_that_sent_it() {
-        let mut codec = setup_swing_codec();
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: [
-                    EntityEvent::Data(PlayerData::Signal(MobSignal::Died).into()),
-                    swing_event(
-                        Hand::Main,
-                        SwingAnimationKind::Whack,
-                        6,
-                        Recipients::Observers,
-                    )
-                    .event,
-                    EntityEvent::Respawn,
-                    EntityEvent::Data(PlayerData::Signal(MobSignal::Removed).into()),
-                ]
-                .map(|event| SubjectEvent {
-                    subject: PLAYER,
-                    event,
-                })
-                .into(),
-            },
-        );
-        let mut renewed = Vec::new();
-        for change in [
-            Hold::Lose {
-                subjects: &[PLAYER],
-            },
-            Hold::Gain {
-                subject: PLAYER,
-                tier: Tier::NEAREST,
-            },
-        ] {
-            codec.hold(OBSERVER_A, change, &mut renewed);
+    fn flags(shared_flags: i8) -> MetadataEntry<'static> {
+        MetadataEntry {
+            index: SHARED_FLAGS,
+            value: MetaDataValue::Byte(shared_flags),
         }
-        let died = MobSignal::Died.encode(PLAYER).unwrap().unwrap();
-        let removed = MobSignal::Removed.encode(PLAYER).unwrap().unwrap();
-        assert_eq!(renewed.first(), Some(&died));
-        assert!(!renewed.contains(&removed));
+    }
+
+    fn entries(shared_flags: i8) -> EntityEvent<ReplicationData> {
+        let mut changed = Vec::new();
+        flags(shared_flags).encode(&mut changed).unwrap();
+        let report = PlayerEntryReport {
+            changed: EntryBytes::copy_of(&changed),
+            held: EntryBytes::default(),
+        };
+        EntityEvent::Data(PlayerData::Reported(report).into())
+    }
+
+    fn flags_record(shared_flags: i8) -> Bytes {
+        record(&ClientboundSetEntityData {
+            entity_id: wire_id(PLAYER),
+            metadata: Metadata(vec![flags(shared_flags)]),
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn the_last_value_goes_out_last_after_another_player_joins_again() {
+        const OTHER: EntityId = EntityId(5);
+        let mut codec = setup_player_codec();
+        let other = |event| SubjectEvent {
+            subject: OTHER,
+            event,
+        };
+        let player = |event| SubjectEvent {
+            subject: PLAYER,
+            event,
+        };
+        let join = || {
+            other(EntityEvent::Spawn(
+                PlayerData::Spawn(player_spawn(LATE_VIEWER)).into(),
+            ))
+        };
+        let events = vec![
+            join(),
+            other(entries(1)),
+            other(entries(2)),
+            player(entries(2)),
+            join(),
+            player(entries(8)),
+        ];
+        let tile = TileKey::new(0, 0, 0);
+        codec.apply(1, &TileDelta { tile, events });
+        let mut table = CrowdTable::default();
+        codec.write_news(1, &mut table);
         assert_eq!(
-            finish_by_viewer(&mut codec, 1).get(&OBSERVER_A),
-            Some(&vec![removed])
+            table.part(PLAYER, Part::State),
+            [flags_record(2), flags_record(8)].concat()
         );
     }
 
     #[test]
-    fn a_shown_player_spawns_where_it_stands_for_every_tier() {
-        let mut codec = setup_swing_codec();
-        let at = DVec3::new(500.0, 70.0, -500.0);
+    fn a_shown_player_spawns_where_it_stands() {
+        let mut codec = setup_player_codec();
         let pose = mcrs_minecraft_replication::Pose {
-            position: at,
+            position: DVec3::new(500.0, 70.0, -500.0),
             look: Look::default(),
         };
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: [
-                    EntityEvent::Hide,
-                    EntityEvent::Move(PlayerData::Pose(pose).into()),
-                    EntityEvent::Show,
-                ]
-                .map(|event| SubjectEvent {
-                    subject: PLAYER,
-                    event,
-                })
-                .into(),
-            },
-        );
-        let add = add_player(
-            wire_id(PLAYER),
-            Uuid::from_u128(99),
-            &DeltaBase::new(&pose, 1),
-        )
-        .unwrap();
-        for tier in Tier::ALL {
-            let mut spawn = Vec::new();
-            codec.hold(
-                ViewerId(20 + tier.index() as u64),
-                Hold::Gain {
-                    subject: PLAYER,
-                    tier,
-                },
-                &mut spawn,
-            );
-            assert!(spawn.contains(&add), "{tier:?}");
-        }
-    }
+        let events = [
+            EntityEvent::Hide,
+            EntityEvent::Move(PlayerData::Pose(pose).into()),
+            EntityEvent::Show,
+        ];
+        publish_player(&mut codec, 1, &events);
+        codec.start_entity(PLAYER);
+        let table = publish_player(&mut codec, 1, &[]);
 
-    #[test]
-    fn a_drown_signal_reaches_both_the_owner_and_tracking_observers() {
-        let mut codec = setup_swing_codec();
-        codec.apply(
-            1,
-            &TileDelta {
-                tile: TileKey::new(0, 0, 0),
-                events: vec![SubjectEvent {
-                    subject: PLAYER,
-                    event: EntityEvent::Data(PlayerData::Signal(MobSignal::Drown).into()),
-                }],
-            },
-        );
-        let expected = MobSignal::Drown.encode(PLAYER).unwrap().unwrap();
-        let sent = finish_by_viewer(&mut codec, 1);
-        for viewer in [SUBJECT_VIEWER, OBSERVER_A, OBSERVER_B] {
-            assert_eq!(
-                sent.get(&viewer).map(Vec::as_slice),
-                Some(std::slice::from_ref(&expected)),
-                "viewer {viewer:?} must receive entity event 67 (drown)"
-            );
-        }
+        let base = DeltaBase::new(&pose);
+        let add = record(&add_player(wire_id(PLAYER), Uuid::from_u128(99), &base)).unwrap();
+        let spawn = table.spawn(PLAYER).unwrap();
+        assert!(spawn.windows(add.len()).any(|bytes| bytes == add));
     }
 }

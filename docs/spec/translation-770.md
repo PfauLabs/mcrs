@@ -83,6 +83,12 @@ run. A rule cites an experiment by its name.
   run. The files are `inject-click-custom.txt`, `inject-click-dialog.txt`, `inject-source-ui.txt`,
   `inject-hover-item.txt` and `inject-hover-attribute.txt`. Read whether the client closes the
   session, and the packet that its report names.
+- **Server load of texts:** run `run.sh` for 1.21.5 and for 1.21.6. The console sets each block of
+  the table of TR770-TXT-001, and summons a pig and a text display. It does this three times for
+  each text field, with a click event `custom`, `show_dialog` and, as the control, `open_url`. Read
+  the data of each block and of each entity with `data get`, and read the log. The experiment makes
+  no stack in a brushable block or a vault, and no spawner. A campfire cooks its items at once, so
+  it gives no result.
 - **Client disconnect:** the injector sends a `disconnect` of CONFIGURATION with a literal text to
   the client of 1.21.5 (`inject-disconnect.txt`).
 - **Client packets:** the client of 1.21.5 decodes the frames of `translation-772/inject-t.txt`.
@@ -225,9 +231,9 @@ counts and the order, `design` for the map. Kind: wire. Confidence: high.
 | TR770-ENT-003 | `set_entity_data` of a happy ghast with no index that stays, when the hop sends no packet for it | `dropped` | each packet |
 | TR770-ENT-005 | `add_entity` over the limit of kept ids | `dropped` and `entity_cap_reached` | each packet |
 | TR770-TXT-001 | a click event `show_dialog` or `custom` | `degraded` | each click event |
-| TR770-TXT-002 | a value or a hover with no 770 form | `degraded` | each removed key, or each removed hover |
+| TR770-TXT-002; `translation-nbt.md`, TRN-NBT-004 | a component in NBT, or a hover, with no 770 form | `degraded` | each removed key, or each removed hover |
 | TR770-ITEM-002 | the display `hidden` or `override` of a modifier that stays | `degraded` | each modifier |
-| TR770-ITEM-005 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
+| `translation-nbt.md`, TRN-NBT-005 | an entry of `minecraft:debug_stick_state` with a source-only block key | `degraded` | each entry |
 | TR770-SB-005 | a known pack in the answer of the client | `pruned` | each pack |
 | `translation-claims.md`, TRC-CLM-004 | a never-matching claim that the up hop makes | `resynced` | each claim |
 
@@ -309,14 +315,12 @@ Confidence: medium.
 
 - **Observer:** the 1.21.5 client.
 - **Behavior:** as TR777-CFG-001, with 771 and 770 in place of 778 and 777. The version of the
-  core pack is the name of the release, `1.21.5` or `1.21.6`. The down hop sends the offer of the
-  server as it is. TR770-SB-005 states the answer.
+  core pack is the name of the release, `1.21.5` or `1.21.6`. TR770-SB-005 states the answer.
 - **Experiment, server capture:** the server of each release offers the core pack with the name of
   its release.
 
-Provenance: `black_box_confirmed` (server capture) for the pack version, `design` for the full
-bodies. Reason: the down hop changes a body (TR770-CFG-003), so the server must send each body.
-Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (server capture) for the pack version, `design` for the rest. Kind:
+wire. Confidence: high.
 
 ### TR770-CFG-002: Synchronized registries
 
@@ -407,11 +411,13 @@ Confidence: high.
 - **Behavior:** a String value that is a key of the mapped set maps to its substitute
   (section 4). This applies to a String in a compound and to a String element of a list.
   `minecraft:dried_ghast` is a block and an item, and both map to `minecraft:sniffer_egg`.
+- **Key with no namespace:** `translation-nbt.md`, TRN-NBT-007, gives the places where such a String
+  is a reference.
 - **Sound with no substitute:** the String becomes the compound of the direct form. An example is
   the field `sound_event` of a song (TR770-CFG-003).
-- **Texts and components:** a text maps by section 7, and a compound `components` maps by
-  TR770-ITEM-006. The two rules find a value by its field. The map by value does not apply inside
-  a text.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,
+  TRN-NBT-002, never change. A text maps by section 7, and a compound
+  `components` maps by TR770-ITEM-006.
 - **Not mapped:** the down hop never maps by value a key of a registry out of the mapped set.
 - **Entity data in an item:** the String `id` in `minecraft:entity_data` and
   `minecraft:block_entity_data` of an item stack stays (TR770-ITEM-004).
@@ -571,8 +577,8 @@ progress. Kind: semantic. Confidence: medium.
   substitute. An example is the stack size 1 of a harness and of a disc.
 - **Where:** the items "Nested stacks", "Other stacks" and "No default values" of TR775-SUB-013
   apply. A stack in NBT gets only the key of the substitute and TR770-ITEM-006.
-- **Cooldown group:** the String key of `cooldown` maps by the first table when it is a source-only
-  item key.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Experiment, client join, 770 form:** the 1.21.5 client stays with a leather horse armour that
   has a value of `minecraft:equippable` with the model of a harness and a colour. It stays with a
   stack that names its song by key.
@@ -796,13 +802,14 @@ Reason: the client ignores the bytes, so they only cost space. Kind: wire. Confi
   - a reference by key, by TR770-CFG-005. Examples are the sherds of a decorated pot, the item in
     it, the display item of a vault and the entity of a spawner;
   - a compound `components` of an item stack, by TR770-ITEM-006;
-  - a text, by TR770-TXT-001 and TR770-TXT-002. Examples are the lines of a sign and a custom
-    name.
-- **Experiment, line of a sign:** the 1.21.6 server sends a sign with the click event `custom` in
-  one line. When the click event stays, the 1.21.5 client discards the four lines of that side.
+  - a text, by TR770-TXT-001 and TR770-TXT-002. The table of TR770-TXT-001 names each text field.
+- **Result of an unknown value:** the client decodes the NBT when it loads the block entity, not
+  when it decodes the packet. A value that does not decode writes an error to the log. It does not
+  close the session.
 - **Dried ghast:** the block has no block entity, and its substitute has none.
 
 Provenance: `black_box_confirmed` (packet sweeps, `registries.json` of both folders) for the form,
+`source_suggested` for the result of an unknown value, because no run gives such NBT to the client,
 `design` for the map. Kind: wire. Confidence: medium.
 
 ---
@@ -859,7 +866,7 @@ Provenance: `black_box_confirmed` (packet sweeps, `registries.json` of both fold
 |--------|------|
 | `registry_data`, `update_tags`, `select_known_packs` | section 2 |
 | `show_dialog`, `clear_dialog` | section 3 |
-| `cooldown` | TR770-SUB-002 |
+| `cooldown` | TR770-SUB-002; `translation-nbt.md`, TRN-NBT-006 |
 | `sound`, `sound_entity`, `stop_sound` | TR770-SUB-004, TR770-SUB-005 |
 | `update_attributes` | TR770-SUB-006, TR770-ENT-004 |
 | `award_stats` | TR770-SUB-007 |
@@ -1028,15 +1035,17 @@ Confidence: medium.
   - `custom`, with the String `id` and the optional NBT `payload`.
 - **Same actions:** `open_url`, `run_command`, `suggest_command`, `change_page` and
   `copy_to_clipboard` have the same form in both versions.
-- **Client agreement:** the client of 770 decodes each click event when it decodes the packet. An
-  action that it does not have closes the session.
+- **Client agreement:** the client of 770 decodes a text of a packet, of a component or of a hover
+  when it decodes the packet. An action that it does not have then closes the session. The NBT of a
+  block entity is different, as item "Block entity" states.
 - **Behavior:** the down hop removes `click_event` from a style when its action is `show_dialog` or
   `custom`. The text, its hover and the other fields of the style stay.
 - **Count:** each removed click event adds 1 to `degraded`.
 - **Where:** each text and each style of TR775-SUB-016, at each depth (TR775-SUB-015, item
   "Depth"). This includes:
   - the texts in a component of an item stack and in the entity data;
-  - the texts in a body and in the NBT of a block entity;
+  - the texts in a body;
+  - each text field of the NBT of a block entity, as item "Text fields of a block entity" states;
   - the texts of a compound `components` in NBT.
 - **Page of a book in NBT:** an entry of `pages` of `minecraft:written_book_content` is a text, or a
   compound with the text `raw` and the optional text `filtered`. The rule applies to each of these
@@ -1044,16 +1053,60 @@ Confidence: medium.
 - **Experiment, page of a book:** the 1.21.6 server sends the hover of a written book in
   `system_chat`. The page is a compound with the key `raw`. The 1.21.5 client closes the session when
   the click event `show_dialog` stays in `raw`.
+- **Text fields of a block entity:** the table gives each text that `block_entity_data` and the
+  block entities of a chunk can hold (`block-entity-sync.md`, BES-KEY-001).
+
+| Block entity | Text fields |
+|--------------|-------------|
+| sign, hanging sign | each element of `messages` and of `filtered_messages`, in `front_text` and in `back_text` |
+| banner, beacon, command block | `CustomName` |
+| skull | `custom_name` |
+| command block | `LastOutput` |
+| test instance block | `error_message` in the compound `data` |
+| spawner | `CustomName` and `text` of the compound `entity` in `SpawnData`, and of each entity in its `Passengers` |
+| trial spawner | the same fields of the compound `entity` in `spawn_data` |
+| banner, and each block entity with an item stack | each text of a compound `components` (TR770-ITEM-006) |
+
+- **Stacks of a block entity:** the last row includes these stacks:
+  - `item` of a decorated pot and of a brushable block;
+  - `Items` of a campfire;
+  - `display_item` of a vault;
+  - a stack of the entity of a spawner.
+- **Not a text:** these values are Strings with no style, and they stay:
+  - `message` of a test block;
+  - `name`, `author` and `metadata` of a structure block;
+  - each value of a jigsaw block.
+- **Field with no reader:** the client of 770 does not read `errors` of a test instance block. The
+  down hop does not have to change its texts.
+- **Block entity:** the client of 770 decodes these texts when it loads the NBT into the block
+  entity. An unknown action does not close the session. When the click event stays, the client has
+  these results:
+
+| Field | Result of an unknown action |
+|-------|-----------------------------|
+| `messages`, `CustomName`, `custom_name`, `LastOutput`, a text in `components` | the text stays, and only its click event is lost |
+| `filtered_messages` | the list is lost, and the side shows `messages` to each player |
+| `error_message` | the full compound `data` is lost, and the block has its default values |
+| `text` of a text display | the full text is lost |
+
+- **Last output:** the client reads `LastOutput` only when `TrackOutput` is true. The screen of the
+  command block shows it as a String with no style, so a player cannot click it.
 - **Result for a player:** the text shows, and a click on it does nothing.
+- **Experiment, server load of texts:** the 1.21.5 server gives the results of the table for
+  `custom` and for `show_dialog`. It writes the unknown name to its log. The control keeps each
+  value. The 1.21.6 server keeps each click event in each field.
 - **Experiment, new features:** the 1.21.6 server sends both actions in `system_chat`, in these
   forms.
 - **Experiment, client injection, source form:** the 1.21.5 client closes the session at a
   `system_chat` with the action `custom`, and at one with the action `show_dialog`.
 
 Provenance: `black_box_confirmed` (new features, client injection, source form) for the forms and
-the close, `design` for the removal. Reason: no action of 770 opens a dialog or sends an id to the
-server. A command in place of the action would run in the name of the player. Kind: wire.
-Confidence: high.
+the close, `source_suggested_black_box_confirmed` (server load of texts) for the results in a block
+entity, `design` for the removal. `source_suggested` for the same decode in the client and for the
+item "Last output", because no run gives such NBT to the client. Reason: no action of 770
+opens a dialog or sends an id to the server. A command in place of the action would run in the name
+of the player. In a block entity, the removal keeps each value that the client would lose, and it
+writes no error to the log. Kind: wire. Confidence: high for a packet, medium for a block entity.
 
 ### TR770-TXT-002: Hover of a text
 
@@ -1069,9 +1122,8 @@ Confidence: high.
   3. `id` of `show_entity` maps by TR770-SUB-003.
   4. The text of `show_text` and the `name` of `show_entity` map by this rule and by
      TR770-TXT-001.
-- **No 770 form:** a value of `components`, `id`, `count` or `uuid` with no 770 form goes away. The
-  item "Removal" of TR772-TXT-002 applies, with 770 in place of 772. Each removed key and each
-  removed hover adds 1 to `degraded`.
+- **No 770 form:** a value of `components`, `id`, `count` or `uuid` with no 770 form goes away by
+  `translation-nbt.md`, TRN-NBT-004.
 - **Where:** as TR770-TXT-001.
 - **Other fields:** each other value of a text stays. Thus the name of a new item in a text shows
   as a key, for example `item.minecraft.red_harness`.
@@ -1162,12 +1214,14 @@ map. Kind: wire. Confidence: high.
 | shearing sound | sound event holder | no | yes |
 
 - **Down hop:** it removes the last two fields. The equip sound maps by TR770-SUB-004. In a direct
-  holder set, each entity type maps by a join by key. The hop removes a source-only type from the
-  set. The set by tag stays.
+  holder set, each entity type maps by a join by key. `minecraft:happy_ghast` maps to its substitute
+  `minecraft:ghast` (TR770-SUB-003), as in the persistent form (TR770-ITEM-006). The set by tag
+  stays.
 - **Up hop:** it adds "can be sheared" with `false`, and the shearing sound
   `minecraft:item.shears.snip` in the registered form.
-- **Count:** the removal adds to no counter. The server alone uses the two fields, and the client
-  of 771 shows them in no tooltip (TR777-GEN-004, step 7).
+- **Count:** the removal of the two fields adds to no counter. The server alone uses them, and the
+  client of 771 shows them in no tooltip (TR777-GEN-004, item "Same meaning", case 3). The substitute
+  of an entity type also adds to no counter (step 5).
 - **Persistent form:** 771 adds the keys `can_be_sheared` and `shearing_sound`. The server omits
   each key that has its default value. The defaults are `false` and `minecraft:item.shears.snip`.
   The defaults of the other fields are `true` for `dispensable`, `swappable` and `damage_on_hurt`,
@@ -1216,29 +1270,31 @@ high.
 ### TR770-ITEM-005: State of a debug stick
 
 - **Observer:** the 1.21.5 client.
-- **Behavior:** as TR772-ITEM-007, with 771 and 770 in place of 773 and 772, and with no rename. The
-  down hop removes the entry with the key `minecraft:dried_ghast` from
-  `minecraft:debug_stick_state`. It does not write the substitute. Each removed entry adds 1 to
-  `degraded`.
-- **Up hop:** the value stays.
+- **Behavior:** `translation-nbt.md`, TRN-NBT-005, applies in both directions. This hop has no rename.
+  The only source-only block is `minecraft:dried_ghast`, so the down hop removes only the entry with
+  this key.
 
-Provenance: `design`. Reason: as TR772-ITEM-007. The sniffer egg does not have the properties of
-the dried ghast. Kind: wire. Confidence: medium.
+Provenance: `black_box_confirmed` (`blocks.json` of both folders) for the blocks. TRN-NBT-005 gives
+the rest. Kind: wire. Confidence: high.
 
 ### TR770-ITEM-006: Components in NBT
 
 - **Observer:** the 1.21.5 client.
 - **Scope:** each compound `components` of an item stack in NBT, for example in a hover, in a block
   entity and in an NBT predicate.
-- **Behavior:** the down hop changes these values, by their field:
+- **Behavior:** the down hop changes these values by `translation-nbt.md`, TRN-NBT-001 and
+  TRN-NBT-003:
   1. In `minecraft:attribute_modifiers`, it removes each modifier whose `type` is a source-only
      attribute.
   2. In each component, a key of an item, a block, an entity type or a sound maps by section 4.
      The key of a sound with no substitute becomes the compound of the direct form.
   3. Each text maps by section 7.
-  4. In `minecraft:debug_stick_state`, it removes the entry of TR770-ITEM-005.
+  4. `minecraft:debug_stick_state` changes by TR770-ITEM-005, not by item 2.
 - **Kept keys:** the keys `display` of a modifier, and `can_be_sheared` and `shearing_sound` of
   `minecraft:equippable` stay. The client of 770 ignores them. They add to no counter.
+- **Up hop:** the client of 770 sends none of these keys back. The up hop adds none of them. In 771,
+  the absent keys have the values of the persistent form in TR770-ITEM-002 and TR770-ITEM-003.
+  Thus the network form and the NBT get the same value.
 - **NBT predicate:** the rule applies also to the exact components and to the partial predicates of
   an item predicate. The item keys `items` of the predicate map by TR770-SUB-002.
 - **Source-only attribute in a partial predicate:** the down hop removes the whole partial predicate
@@ -1407,8 +1463,17 @@ does not send. Kind: wire. Confidence: high.
   red harness puts a leather horse armour with a red colour on the server.
 - **Lost values:** the server stack loses the values that the down hop removed. Examples are the
   display of a modifier and a shearing sound.
+- **Shearing sound:** each `minecraft:equippable` that comes back has the shearing sound
+  `minecraft:item.shears.snip`, in the network form and in NBT. This includes an equippable that the
+  server had with no shearing sound or with another one. The hop does not keep the first value. It adds to no counter: the value is a field of the server (TR777-GEN-004, item "Same
+  meaning", case 3), and the up hop removes nothing.
+- **Result for a lock:** a lock can have a `minecraft:equippable` as an exact component. After a
+  creative player moves the stack with the lock, only a key item with the shearing sound
+  `minecraft:item.shears.snip` opens it. A key item that made the same round trip has this sound.
+  A key item that kept another shearing sound does not open it.
 
-Provenance: `black_box_confirmed` (`registries.json` of both folders) for the keys, `design` for
+Provenance: `black_box_confirmed` (`registries.json` of both folders for the keys,
+`docs/spec/fixtures/item-component-absent-fields.json` for the absent shearing sound), `design` for
 the map. Reason: the up hop cannot know the source of a stack, because a player can make the same
 stack. Kind: wire. Confidence: high.
 
@@ -1440,12 +1505,11 @@ and it never gives a false match. Kind: semantic. Confidence: medium.
 ### TR770-SB-005: Answer of known packs
 
 - **Observer:** the 1.21.6 server, the 1.21.5 client and a user of the library.
-- **Behavior:** as TR771-SB-003, with 771 and 770 in place of 772 and 771. The up hop writes the
-  answer `select_known_packs` as an empty list. Each pack that it removes adds 1 to `pruned`.
-- **Result:** the server sends the body of each entry of each synchronized registry.
+- **Behavior:** as TR771-SB-003, with 771 and 770 in place of 772 and 771. The core pack of `1.21.5`
+  becomes the core pack of `1.21.6`.
 
-Provenance: `design`. Reason: the down hop cannot change a body that it does not get
-(TR770-CFG-003). Kind: wire. Confidence: medium.
+Provenance: `design`. Reason: TR777-CFG-001 gives the change of the version. Kind: wire. Confidence:
+medium.
 
 ### TR770-SB-006: Packets that the client cannot send
 
@@ -1487,6 +1551,7 @@ Each row is a result that a 1.21.5 player sees, and the rule that states it.
 | an inline dialog in a command shows as an error, and the command runs | TR770-CMD-001 |
 | a click on some stacks makes the server send the slot again | TR770-SB-004 |
 | a creative player who moves a substitute puts the substitute on the server | TR770-SB-003 |
+| a creative player who moves an equippable item sets its shearing sound to that of the shears | TR770-SB-003 |
 
 ---
 

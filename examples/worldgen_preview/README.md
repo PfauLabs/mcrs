@@ -6,16 +6,13 @@ data pack author sees the terrain of a pack without a server or a client.
 
 ```sh
 cargo run --release -p mcrs_minecraft_worldgen_preview -- \
-  --assets assets --vanilla path/to/vanilla --pack path/to/pack \
+  --assets assets --pack path/to/pack \
   --seed 2 --from -2,-2 --to 1,1 --out preview --slice x=0 --slice z=-8
 ```
 
 The arguments:
 
 - `--assets`: the `assets` directory of this repository.
-- `--vanilla`: the `data/minecraft` tree of the pinned client jar.
-  `mcrs_minecraft_client_jar::vanilla_dir` gives it after
-  `cargo run -p mcrs_minecraft_client_jar --example fetch`.
 - `--pack`: a data pack directory with `pack.mcmeta` and `data/`. Repeat it for
   more packs; a later pack is above an earlier one, and every extra pack is
   above the packs of this repository.
@@ -37,6 +34,9 @@ The arguments:
   router at sea level (JSON, see below). A dimension without a noise router is
   an error.
 - `--climate-step`: blocks between two climate samples. The default is 4.
+
+The vanilla pack comes from the pinned client jar, which the example downloads when no
+launcher installed it.
 
 The images, with north at the top:
 

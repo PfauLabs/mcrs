@@ -11,7 +11,9 @@ use crate::frame::{
     DeflatedBody, FaultKind, FrameError, PacketHead, TransformFault, Translated, append_frame,
     append_headed_frame,
 };
-use crate::{CompressionThreshold, Encode, ErrorKind, Packet, PacketError};
+use crate::{
+    CompressionThreshold, Decode, Encode, ErrorKind, Packet, PacketError, PacketUnpacker, VarInt,
+};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -83,8 +85,8 @@ impl PacketEncoder {
         self.compress = None;
     }
 
-    pub fn capacity(&self) -> usize {
-        self.framed.capacity()
+    pub fn reserve(&mut self, additional: usize) {
+        self.framed.reserve(additional);
     }
 
     pub fn take(&mut self) -> Vec<u8> {
@@ -131,6 +133,16 @@ pub fn write_headed_record(
         records.extend_from_slice(body);
         Ok(())
     })
+}
+
+pub fn write_raw_record(records: &mut impl BufMut, packet: &[u8]) -> crate::Result<()> {
+    let length = u32::try_from(packet.len()).map_err(|_| ErrorKind::TooLong {
+        len: packet.len(),
+        max: u32::MAX as usize,
+    })?;
+    records.put_u32(length);
+    records.put_slice(packet);
+    Ok(())
 }
 
 fn append_record(
@@ -210,6 +222,76 @@ pub fn record_packets(records: &[u8]) -> impl Iterator<Item = Result<&[u8], Trun
         rest = tail.unwrap_or_default();
         Some(packet.ok_or(TruncatedRecord))
     })
+}
+
+const PACKED: CompressionThreshold = CompressionThreshold(0);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackedPacket {
+    bytes: Bytes,
+    packed_at: CompressionThreshold,
+    unpacked_len: usize,
+    id: i32,
+}
+
+impl PackedPacket {
+    pub fn pack(
+        packet: &[u8],
+        threshold: CompressionThreshold,
+        encoder: &mut PacketEncoder,
+    ) -> Result<Self, FrameError> {
+        let VarInt(id) = VarInt::decode(&mut &*packet).map_err(|_| FrameError::MalformedId)?;
+        let (packed_at, bytes) = if threshold.is_on() {
+            encoder.clear();
+            encoder.append_encoded(packet, PACKED)?;
+            let bytes = Bytes::copy_from_slice(encoder.framed());
+            encoder.clear();
+            (PACKED, bytes)
+        } else {
+            let mut framed = Vec::new();
+            append_frame(&mut framed, packet, threshold, &mut None)?;
+            (threshold, Bytes::from(framed))
+        };
+        Ok(Self {
+            bytes,
+            packed_at,
+            unpacked_len: packet.len(),
+            id,
+        })
+    }
+
+    #[must_use]
+    pub fn id(&self) -> i32 {
+        self.id
+    }
+
+    #[must_use]
+    pub fn bytes(&self) -> &Bytes {
+        &self.bytes
+    }
+
+    #[must_use]
+    pub fn packed_at(&self) -> CompressionThreshold {
+        self.packed_at
+    }
+
+    #[must_use]
+    pub fn unpacked_len(&self) -> usize {
+        self.unpacked_len
+    }
+
+    #[must_use]
+    pub fn serves(&self, threshold: CompressionThreshold) -> bool {
+        if self.packed_at.is_on() {
+            threshold.compresses(self.unpacked_len)
+        } else {
+            !threshold.is_on()
+        }
+    }
+
+    pub fn unpack<'a>(&'a self, unpacker: &'a mut PacketUnpacker) -> Result<&'a [u8], FrameError> {
+        unpacker.unpack(&self.bytes, self.packed_at)
+    }
 }
 
 #[cfg(test)]

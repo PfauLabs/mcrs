@@ -1,23 +1,29 @@
-use bevy_app::{App, Plugin};
+use bevy_app::{App, AppExit, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Query, ResMut, SystemSet, any_with_component};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use mcrs_minecraft_engine_cells::{DimCells, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_cells::{DimCells, GenerationClaim, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_dimensions::GeneratorTypes;
+use tracing::error;
 
 use crate::column_answers::ColumnAnswers;
 use crate::column_requests::ColumnRequests;
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct GenerationPlugin;
+pub(crate) struct GenerationPlugin;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GenerationSet {
+    Collect,
+    Request,
     Deliver,
     Route,
 }
 
 impl Plugin for GenerationPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GeneratorTypes>();
+        app.register_required_components::<GenerationClaim, ColumnRequests>();
+        app.register_required_components::<GenerationClaim, ColumnAnswers>();
         app.configure_sets(
             TickDimensions,
             (
@@ -34,6 +40,17 @@ impl Plugin for GenerationPlugin {
                 .run_if(any_with_component::<ColumnRequests>),
         );
     }
+
+    fn finish(&self, app: &mut App) {
+        let repeated = app
+            .world()
+            .get_resource::<GeneratorTypes>()
+            .and_then(GeneratorTypes::repeated);
+        if let Some(id) = repeated {
+            error!(%id, "two plugins add one generator type");
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
 }
 
 fn route_column_requests(
@@ -48,10 +65,10 @@ fn route_column_requests(
     for (label, mut requests) in &mut requests {
         requests.apply_coverage(cells.take_coverage(label));
         for ask in cells.take_generation_asks(label) {
-            requests.ask(ask.cell, ask.column, ask.pin, ask.kind);
+            requests.ask(ask.column, ask.pin, ask.kind);
         }
-        for (cell, centres) in cells.take_load_centres(label) {
-            requests.set_centres(cell, centres);
+        for centres in cells.take_load_centres(label) {
+            requests.set_centres(centres);
         }
     }
 }
@@ -65,8 +82,11 @@ fn deliver_generated_columns(
             continue;
         }
         for answer in answers.drain_in_column_order() {
-            let askers = requests.take_askers(answer.column);
-            cells.deliver_generated(label, answer, askers.as_deref().unwrap_or(&[]));
+            if requests.forget_ask(answer.column).is_some() {
+                cells.deliver_generated(label, answer);
+            } else {
+                cells.put_generated(label, answer);
+            }
         }
     }
 }

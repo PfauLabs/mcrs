@@ -356,7 +356,7 @@ fn percentile(log: &str, label: &str) -> Option<f64> {
 fn once(root: &Path, bin: &Path, options: &Options, rep: u32) -> Result<Report, BenchError> {
     let dir = std::env::temp_dir().join(format!("mcrs-genbench-{}-{rep}", std::process::id()));
     remove_dir(&dir)?;
-    let port = probe::free_port().map_err(BenchError::NoPort)?;
+    let port = mcrs_minecraft_fixtures::free_port().map_err(BenchError::NoPort)?;
     let mut server = spawn(root, bin, options, &dir, port)?;
     let result = measure(&mut server, &dir, port, options.radius, rep);
     if result.is_err()

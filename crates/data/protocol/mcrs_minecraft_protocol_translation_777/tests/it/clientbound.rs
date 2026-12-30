@@ -204,34 +204,44 @@ fn add_entity_of_a_frostbite_spawns_a_zombie() {
 
 #[test]
 fn zombie_entity_data_loses_index_19() {
+    let family = [
+        "zombie",
+        "husk",
+        "drowned",
+        "zombified_piglin",
+        "zombie_villager",
+        "frostbite",
+    ];
     let cases: [(&[u8], Option<&[u8]>); 2] = [
         (&[19, 8, 1, 0xFF], None),
         (&[20, 1, 5, 0xFF], Some(&[19, 1, 5, 0xFF])),
     ];
-    for (entries, expected) in cases {
-        let mut session = Driver::player(7);
-        run(
-            &mut session,
-            source::ADD_ENTITY,
-            &spawn(3, id(778, "entity_type", "zombie")),
-        );
-        let expected: Vec<_> = expected
-            .map(|entries| {
-                (
-                    target::SET_ENTITY_DATA,
-                    [var_int(3), entries.to_vec()].concat(),
-                )
-            })
-            .into_iter()
-            .collect();
+    for kind in family {
+        for (entries, expected) in cases {
+            let mut session = Driver::player(7);
+            run(
+                &mut session,
+                source::ADD_ENTITY,
+                &spawn(3, id(778, "entity_type", kind)),
+            );
+            let expected: Vec<_> = expected
+                .map(|entries| {
+                    (
+                        target::SET_ENTITY_DATA,
+                        [var_int(3), entries.to_vec()].concat(),
+                    )
+                })
+                .into_iter()
+                .collect();
 
-        let records = run(
-            &mut session,
-            source::SET_ENTITY_DATA,
-            &[var_int(3), entries.to_vec()].concat(),
-        );
+            let records = run(
+                &mut session,
+                source::SET_ENTITY_DATA,
+                &[var_int(3), entries.to_vec()].concat(),
+            );
 
-        assert_eq!(records, expected, "{entries:?}");
+            assert_eq!(records, expected, "{kind} {entries:?}");
+        }
     }
 }
 
@@ -996,13 +1006,22 @@ fn player_entry() -> Vec<u8> {
 pub(crate) fn show_item(id: &str, components: &[&str]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for key in components {
-        compound.put(key, NbtTag::Compound(NbtCompound::new()));
+        let value = if *key == "minecraft:rarity" {
+            NbtTag::from("rare")
+        } else {
+            NbtTag::Compound(NbtCompound::new())
+        };
+        compound.put(key, value);
     }
+    shown_item(id, compound)
+}
+
+fn shown_item(id: &str, components: NbtCompound) -> NbtTag {
     hovered(
         "show_item",
         &[
             ("id", NbtTag::from(id)),
-            ("components", NbtTag::Compound(compound)),
+            ("components", NbtTag::Compound(components)),
         ],
     )
 }
@@ -1264,21 +1283,13 @@ fn each_status_and_score_text_maps_its_hover() {
     }
 }
 
-#[test]
-fn a_hover_maps_its_item_and_entity_keys_by_field() {
+fn hover_rows() -> [HoverRow; 10] {
     let rarity = ["minecraft:rarity"];
     let dispense = ["minecraft:dispense_behavior", "minecraft:rarity"];
     let kept = chat(&show_item("minecraft:stone", &rarity));
-    for (session, id, expected_id, (body, expected)) in layout_rows() {
-        let mut session = session();
-        assert_eq!(
-            run(&mut session, id, &body),
-            vec![(expected_id, expected)],
-            "{id}"
-        );
-        assert_eq!(session.counters().dropped, 0, "{id}");
-    }
-    let table: [HoverRow; 9] = [
+    let mut invalid = NbtCompound::new();
+    invalid.put("minecraft:rarity", NbtTag::Compound(NbtCompound::new()));
+    [
         (
             game,
             source::SYSTEM_CHAT,
@@ -1296,6 +1307,16 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             (
                 target::SYSTEM_CHAT,
                 chat(&show_item("minecraft:stone", &rarity)),
+            ),
+            1,
+        ),
+        (
+            game,
+            source::SYSTEM_CHAT,
+            chat(&shown_item("minecraft:stone", invalid)),
+            (
+                target::SYSTEM_CHAT,
+                chat(&show_item("minecraft:stone", &[])),
             ),
             1,
         ),
@@ -1360,8 +1381,21 @@ fn a_hover_maps_its_item_and_entity_keys_by_field() {
             (target::SET_PLAYER_TEAM, team(&entity("minecraft:zombie"))),
             0,
         ),
-    ];
-    for (session, id, body, expected, dropped) in table.into_iter().chain(dialog_rows()) {
+    ]
+}
+
+#[test]
+fn a_hover_maps_its_item_and_entity_keys_by_field() {
+    for (session, id, expected_id, (body, expected)) in layout_rows() {
+        let mut session = session();
+        assert_eq!(
+            run(&mut session, id, &body),
+            vec![(expected_id, expected)],
+            "{id}"
+        );
+        assert_eq!(session.counters().dropped, 0, "{id}");
+    }
+    for (session, id, body, expected, dropped) in hover_rows().into_iter().chain(dialog_rows()) {
         let mut session = session();
         assert_eq!(run(&mut session, id, &body), vec![expected], "{id}");
         assert_eq!(session.counters().degraded, dropped, "{id}");

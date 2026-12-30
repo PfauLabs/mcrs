@@ -4,14 +4,15 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
-use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::Deserialize;
 
 use crate::common::ensure;
 use crate::plain_golden::hash_of;
+use crate::plain_golden::json;
 use crate::plain_golden::json_of;
+use crate::plain_golden::read_golden_input;
 use crate::plain_golden::read_json;
 use crate::plain_golden::read_saved_value;
 use crate::plain_golden::same_json;
@@ -286,8 +287,8 @@ fn check(row: &Recorded, scratch: &mut HashScratch) -> Result<(), String> {
     let component = type_of(kind);
     let recorded = network_nbt(&row.nbt);
     let value = match &row.input {
-        Some(input) => read_json(component, input)
-            .map_err(|error| format!("{case}: {kind} reads {input}: {error}"))?,
+        Some(input) => read_golden_input(component, kind, input, &json(&row.json))
+            .map_err(|error| format!("{case}: {error}"))?,
         None => read_saved_value(component, TagDeserializer(&recorded))
             .map_err(|error| format!("{case}: reads the recorded NBT: {error}"))?,
     };
@@ -309,7 +310,7 @@ fn check(row: &Recorded, scratch: &mut HashScratch) -> Result<(), String> {
         )
     };
     let nbt = saved(&value);
-    ensure(same(&nbt, &recorded), || {
+    ensure(nbt.eq_unordered(&recorded), || {
         format!("{case}: nbt {nbt:?} is not {recorded:?}")
     })?;
     let from_nbt = read_saved_value(component, TagDeserializer(&recorded))

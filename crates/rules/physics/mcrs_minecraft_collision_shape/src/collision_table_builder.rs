@@ -2,7 +2,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use glam::DVec3;
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockStateId, StateTable};
 
 use crate::{
     Aabb, BlockFlags, BlockMotion, BoxRange, CollisionTable, InsideEffect, InsideShape, PathType,
@@ -29,6 +29,7 @@ pub enum ContextShape {
 #[derive(Debug)]
 pub struct CollisionTableBuilder {
     table: CollisionTable,
+    states: Vec<StateCollision>,
     interned: BTreeMap<Vec<u64>, ShapeId>,
 }
 
@@ -39,7 +40,7 @@ impl CollisionTableBuilder {
     pub fn new() -> Self {
         let mut builder = Self {
             table: CollisionTable {
-                states: Vec::new(),
+                states: StateTable::default(),
                 shapes: Vec::new(),
                 inside_boxes: Vec::new(),
                 powder_snow_deep_inside: BoxRange { start: 0, end: 0 },
@@ -48,6 +49,7 @@ impl CollisionTableBuilder {
                 scaffolding_bottom: ShapeId(0),
                 powder_snow_deep: ShapeId(0),
             },
+            states: Vec::new(),
             interned: BTreeMap::new(),
         };
         builder.table.full_cube = builder
@@ -79,7 +81,7 @@ impl CollisionTableBuilder {
     }
 
     pub fn push(&mut self, spec: StateSpec<'_>) -> Option<BlockStateId> {
-        let number = u16::try_from(self.table.states.len()).ok()?;
+        let number = u16::try_from(self.states.len()).ok()?;
         let mut flags = spec.flags;
         if spec.boxes.iter().any(leaves_unit_cube) {
             flags |= BlockFlags::LARGE;
@@ -94,7 +96,7 @@ impl CollisionTableBuilder {
             InsideBoxes::Boxes(boxes) => InsideShape::Boxes(self.push_inside_boxes(boxes)?),
             InsideBoxes::Collision => InsideShape::Collision,
         };
-        self.table.states.push(StateCollision {
+        self.states.push(StateCollision {
             class,
             flags,
             inside: spec.inside,
@@ -102,12 +104,16 @@ impl CollisionTableBuilder {
             motion: spec.motion,
             path: spec.path,
         });
-        BlockStateId::checked(number, self.table.states.len())
+        BlockStateId::checked(number, self.states.len())
     }
 
     #[must_use]
     pub fn build(self) -> CollisionTable {
-        self.table
+        let mut table = self.table;
+        table.states = StateTable::from_rows(self.states, StateCollision::key).unwrap_or_default();
+        table.shapes.shrink_to_fit();
+        table.inside_boxes.shrink_to_fit();
+        table
     }
 
     fn push_inside_boxes(&mut self, boxes: &[Aabb]) -> Option<BoxRange> {

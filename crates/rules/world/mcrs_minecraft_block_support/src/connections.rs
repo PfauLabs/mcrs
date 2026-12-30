@@ -3,18 +3,22 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, ShapeId};
 use mcrs_minecraft_block::placement_filter::FaceTest;
 use mcrs_minecraft_block::side_height::SideHeight;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, PlaceRequest, Placement, StepBlocks, StepSchedule, WriteRefusal,
+    BlockBehaviour, OtherPart, PlaceRequest, Placement, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites, WorldKinds, WriteRefusal,
 };
 use mcrs_minecraft_block_key::{block_keys::Block, block_tag_keys as tags};
 use mcrs_minecraft_core::{Axis, Direction, direction::DirectionSet};
+use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::TagKey;
-use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_volume::Unavailable;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, StateTable};
+use std::collections::BTreeMap;
 
 use crate::block_support::BlockSupport;
 use crate::face_test::{self, Rect};
+use crate::parts::BlockParts;
 use crate::placing::{BlockPlacing, Spot};
 
 const LID_REGIONS: [Rect; 5] = [
@@ -121,11 +125,26 @@ struct Kit {
 struct StateSubject {
     kit: u16,
     value: u8,
-    offset: u32,
+    table: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Subject {
+    kit: Kit,
+    value: u8,
+    table: u16,
+    state: BlockStateId,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Interned {
+    kit: u16,
+    value: u8,
+    offset: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Baked {
     kit: Kit,
     value: u8,
     offset: u32,
@@ -136,9 +155,53 @@ pub struct SupportAndConnections {
     pub support: BlockSupport,
     pub connections: BlockConnections,
     pub placing: BlockPlacing,
+    pub parts: BlockParts,
+    pub gravity: GravityStates,
 }
 
-impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
+const FALL_DELAY: i32 = 2;
+
+impl SupportAndConnections {
+    fn schedule_fall<W: StepSchedule<WorldKinds>>(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
+        if let Some(block) = self.gravity.gravity_block(state) {
+            world.schedule_block_tick(at, block, FALL_DELAY, TickUrgency::Normal);
+        }
+    }
+}
+
+impl BlockBehaviour<WorldKinds> for SupportAndConnections {
+    fn block_tick<
+        W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+    >(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
+        if world
+            .state(at + Direction::Down.normal())
+            .is_ok_and(|below| self.gravity.falls(state, below))
+        {
+            world.start_fall(at, state);
+        }
+    }
+
+    fn placed<W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>>(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        new: BlockStateId,
+        _old: BlockStateId,
+        _moved_by_piston: bool,
+    ) {
+        self.schedule_fall(world, at, new);
+    }
+
     fn place(
         &self,
         request: &PlaceRequest,
@@ -159,12 +222,10 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         if !placing.replaceable(replaced, held, Spot::Adjacent) {
             return Err(WriteRefusal::NotPlaceable);
         }
-        let state = placing
-            .placed_state(held, request, replaced)
-            .ok_or(WriteRefusal::NotPlaceable)?;
+        let placement = placing.placement(held, request, target, replaced, &mut read)?;
         let state = self
             .connections
-            .adapt(state, target, PropertySet::EMPTY, &mut read)
+            .adapt(placement.state, target, PropertySet::EMPTY, &mut read)
             .map_err(unloaded)?;
         let stays = self
             .support
@@ -173,10 +234,19 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
             })
             .map_err(unloaded)?;
         if stays {
-            Ok(Placement { target, state })
+            Ok(Placement { state, ..placement })
         } else {
             Err(WriteRefusal::Unsupported)
         }
+    }
+
+    fn other_part(
+        &self,
+        at: BlockPos,
+        state: BlockStateId,
+        read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Option<OtherPart> {
+        self.parts.other(at, state, read)
     }
 
     fn adapt_state(
@@ -189,7 +259,7 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         self.connections.adapt(state, at, listed, read)
     }
 
-    fn update_shape<W: StepBlocks + StepSchedule<K>>(
+    fn update_shape<W: StepBlocks + StepSchedule<WorldKinds>>(
         &self,
         world: &mut W,
         at: BlockPos,
@@ -198,6 +268,7 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
         neighbour: BlockPos,
         neighbour_state: BlockStateId,
     ) -> BlockStateId {
+        self.schedule_fall(world, at, state);
         let next = self
             .support
             .update_shape(world, at, state, from, neighbour, neighbour_state);
@@ -215,29 +286,18 @@ impl<K: Kinds> BlockBehaviour<K> for SupportAndConnections {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BlockConnections {
-    neighbours: Box<[Bits]>,
-    subjects: Box<[Option<StateSubject>]>,
+    neighbours: StateTable<Bits>,
+    subjects: StateTable<Option<StateSubject>>,
     kits: Vec<Kit>,
-    states: Vec<BlockStateId>,
-}
-
-impl SupportAndConnections {
-    #[must_use]
-    pub fn inert(definitions: &BlockDefinitions) -> Self {
-        Self {
-            support: BlockSupport::inert(definitions),
-            connections: BlockConnections::default(),
-            placing: BlockPlacing::bake(definitions),
-        }
-    }
+    tables: Box<[Box<[i32]>]>,
 }
 
 impl BlockConnections {
     pub fn bake(definitions: &BlockDefinitions, registries: &Registries) -> Self {
         let block_bits = bake_block_bits(definitions, registries);
         let count = definitions.state_count();
-        let mut neighbours = vec![Bits::empty(); count].into_boxed_slice();
-        let mut subjects = vec![None; count].into_boxed_slice();
+        let mut neighbours = vec![Bits::empty(); count];
+        let mut subjects: Vec<Option<Interned>> = vec![None; count];
         let mut shapes = ShapeMasks::default();
         let mut states = Vec::new();
         let mut kits = Vec::new();
@@ -269,11 +329,27 @@ impl BlockConnections {
                 }
             }
         }
+        let neighbours = StateTable::from_rows(neighbours, Bits::bits).unwrap_or_default();
+        let mut known = BTreeMap::new();
+        let mut tables = Vec::new();
+        let subjects = subjects.into_iter().map(|subject: Option<Interned>| {
+            let subject = subject?;
+            let kind = kits.get(usize::from(subject.kit))?.kind;
+            Some(StateSubject {
+                kit: subject.kit,
+                value: subject.value,
+                table: delta_table(&states, subject.offset, kind, &mut known, &mut tables)?,
+            })
+        });
+        let subjects = StateTable::from_rows(subjects, |subject| {
+            subject.map(|subject| (subject.kit, subject.value, subject.table))
+        })
+        .unwrap_or_default();
         Self {
             neighbours,
             subjects,
             kits,
-            states,
+            tables: tables.into_boxed_slice(),
         }
     }
 
@@ -397,25 +473,24 @@ impl BlockConnections {
     }
 
     fn subject(&self, state: BlockStateId) -> Option<Subject> {
-        let row = self.subjects.get(state.index()).copied().flatten()?;
+        let row = self.subjects.get(state).copied().flatten()?;
         Some(Subject {
             kit: *self.kits.get(usize::from(row.kit))?,
             value: row.value,
-            offset: row.offset,
+            table: row.table,
+            state,
         })
     }
 
     fn neighbour(&self, state: BlockStateId) -> Bits {
-        self.neighbours
-            .get(state.index())
-            .copied()
-            .unwrap_or_default()
+        self.neighbours.get(state).copied().unwrap_or_default()
     }
 
     fn lookup(&self, subject: Subject, code: u8) -> Option<BlockStateId> {
-        self.states
-            .get((subject.offset as usize).checked_add(usize::from(code))?)
-            .copied()
+        let table = self.tables.get(usize::from(subject.table))?;
+        let number = i32::from(subject.state.number()) - table.get(usize::from(subject.value))?
+            + table.get(usize::from(code))?;
+        BlockStateId::checked(u16::try_from(number).ok()?, self.subjects.len())
     }
 }
 
@@ -560,7 +635,7 @@ fn bake_subject(
     neighbour: Bits,
     states: &mut Vec<BlockStateId>,
     offsets: &mut [Option<u32>],
-) -> Option<Subject> {
+) -> Option<Baked> {
     if flags.contains(Bits::WOOD_FENCE) {
         bake_side(entry, state, SubjectKind::WoodenFence, states, offsets)
     } else if flags.contains(Bits::OTHER_FENCE) {
@@ -582,7 +657,7 @@ fn bake_subject(
         } else {
             SubjectKind::GateZ
         };
-        Some(Subject {
+        Some(Baked {
             kit: Kit {
                 kind,
                 sides: [PropertySet::EMPTY; 4],
@@ -608,18 +683,49 @@ fn side_bits(entry: &BlockEntry) -> [PropertySet; 4] {
     Direction::HORIZONTAL.map(|dir| property_bit(entry, dir.name()))
 }
 
-fn intern_kit(kits: &mut Vec<Kit>, subject: Subject) -> Option<StateSubject> {
+fn intern_kit(kits: &mut Vec<Kit>, subject: Baked) -> Option<Interned> {
     let kit = if let Some(index) = kits.iter().position(|known| *known == subject.kit) {
         index
     } else {
         kits.push(subject.kit);
         kits.len() - 1
     };
-    Some(StateSubject {
+    Some(Interned {
         kit: u16::try_from(kit).ok()?,
         value: subject.value,
         offset: subject.offset,
     })
+}
+
+fn table_len(kind: SubjectKind) -> usize {
+    match kind {
+        SubjectKind::WoodenFence | SubjectKind::OtherFence | SubjectKind::PaneOrBars => 16,
+        SubjectKind::Wall => usize::from(WALL_STATES),
+        SubjectKind::GateX | SubjectKind::GateZ => 2,
+    }
+}
+
+fn delta_table(
+    states: &[BlockStateId],
+    offset: u32,
+    kind: SubjectKind,
+    known: &mut BTreeMap<Vec<i32>, u16>,
+    tables: &mut Vec<Box<[i32]>>,
+) -> Option<u16> {
+    let start = usize::try_from(offset).ok()?;
+    let window = states.get(start..start.checked_add(table_len(kind))?)?;
+    let base = i32::from(window.first()?.number());
+    let deltas: Vec<i32> = window
+        .iter()
+        .map(|state| i32::from(state.number()) - base)
+        .collect();
+    if let Some(&table) = known.get(&deltas) {
+        return Some(table);
+    }
+    let table = u16::try_from(tables.len()).ok()?;
+    tables.push(deltas.clone().into_boxed_slice());
+    known.insert(deltas, table);
+    Some(table)
 }
 
 fn keep_listed(subject: Subject, code: u8, listed: PropertySet) -> u8 {
@@ -754,7 +860,7 @@ fn bake_side(
     kind: SubjectKind,
     states: &mut Vec<BlockStateId>,
     offsets: &mut [Option<u32>],
-) -> Option<Subject> {
+) -> Option<Baked> {
     let (mut mask, mut sides_cleared) = (0u8, state);
     for (i, dir) in Direction::HORIZONTAL.into_iter().enumerate() {
         if bool_prop(entry, state, dir.name())? {
@@ -773,7 +879,7 @@ fn bake_side(
         }
         Some(())
     })?;
-    Some(Subject {
+    Some(Baked {
         kit: Kit {
             kind,
             sides: side_bits(entry),
@@ -789,7 +895,7 @@ fn bake_wall(
     state: BlockStateId,
     states: &mut Vec<BlockStateId>,
     offsets: &mut [Option<u32>],
-) -> Option<Subject> {
+) -> Option<Baked> {
     let (mut code, mut sides_cleared) = (0u8, state);
     for (i, dir) in Direction::HORIZONTAL.into_iter().enumerate() {
         let side = entry.side_height(state, dir.name())?;
@@ -809,7 +915,7 @@ fn bake_wall(
         }
         Some(())
     })?;
-    Some(Subject {
+    Some(Baked {
         kit: Kit {
             kind: SubjectKind::Wall,
             sides: side_bits(entry),

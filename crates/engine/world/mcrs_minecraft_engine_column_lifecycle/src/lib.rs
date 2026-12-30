@@ -6,6 +6,7 @@ mod light_gate;
 mod load_centres;
 mod pending_spawn;
 mod simulation;
+mod span_coverage;
 mod ticket;
 mod trace;
 
@@ -21,6 +22,7 @@ pub use light_gate::SectionRelit;
 pub use load_centres::LoadCentres;
 pub use pending_spawn::PendingSpawn;
 pub use simulation::HeldSimulationArea;
+pub use simulation::PlayerSimulationPlugin;
 pub use simulation::SectionSimulation;
 pub use simulation::SimulationArea;
 pub use simulation::SimulationDistance;

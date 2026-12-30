@@ -1,10 +1,11 @@
 use crate::command::commands::{
     GUEST, OPERATOR, command_host, error_context, red, sent_tree, translated,
 };
-use crate::host_app::{self, PlayServer};
+use crate::host_app::{self, PlayServer, label_of};
 use crate::support::{chats, replies};
 use bevy_app::App;
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::SystemIdMarker;
 use bevy_ecs::system::lifetimeless::SQuery;
 use mcrs_command::Limits;
 use mcrs_command_reader::{IntegerArgument, StringArgument, StringValue};
@@ -20,10 +21,10 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
-use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
@@ -83,7 +84,7 @@ fn owned(value: StringValue) -> String {
 
 fn land_everyone(
     call: Call<StringValue>,
-    mut players: Query<&mut ClientOnGround>,
+    mut players: Query<&mut OnGround, With<Player>>,
     mut output: CommandOutput,
 ) -> CommandResult {
     let landed = players.iter_mut().map(|mut ground| ground.0 = true).count();
@@ -204,7 +205,7 @@ fn ask(server: &mut PlayServer, player: Entity, text: &str) -> Shown {
     let reply = reply.expect("every request gets a reply");
     let shown = reply.suggestions.iter().map(|suggestion| {
         let tooltip = suggestion.tooltip.as_ref();
-        let tooltip = tooltip.map(|text| text.to_text().unwrap().map(&ItemHoverMap).unwrap());
+        let tooltip = tooltip.map(|text| text.clone().map(&ItemHoverMap).unwrap());
         (suggestion.text.to_string(), tooltip)
     });
     (reply.start.0, shown.collect())
@@ -309,6 +310,39 @@ fn a_plugin_command_suggests_from_live_data_and_runs() {
     for (line, expected) in ran {
         let expected: Vec<Text<Named>> = expected.iter().map(|&text| text.into_text()).collect();
         assert_eq!(replies(&mut server, op, line), expected, "{line}");
+    }
+}
+
+fn command_systems(server: &mut PlayServer) -> [usize; 2] {
+    ["minecraft:overworld", "minecraft:the_nether"].map(|key| {
+        let dim = label_of(&server.app, key);
+        let world = server.world_in(dim);
+        let mut systems = world.query::<&SystemIdMarker>();
+        let systems = systems.iter(world).map(|system| format!("{system:?}"));
+        systems
+            .filter(|system| system.contains("command_effects::ask::"))
+            .count()
+    })
+}
+
+#[test]
+fn a_dimension_makes_the_system_of_a_command_on_its_first_run() {
+    let mut app = command_host(Limits::default());
+    add_commands(&mut app);
+    let dimensions = [
+        ("minecraft:overworld", "minecraft:overworld"),
+        ("minecraft:the_nether", "minecraft:the_nether"),
+    ];
+    let mut server = PlayServer::start_in(app, &dimensions, &[(OPERATOR, 2)], 0);
+    assert_eq!(command_systems(&mut server), [0, 0]);
+    let (op, _) = server.join(OPERATOR, "Op");
+    for run in ["first", "second"] {
+        assert_eq!(
+            replies(&mut server, op, "shop item bread"),
+            ["bread None None".into_text()],
+            "{run} run"
+        );
+        assert_eq!(command_systems(&mut server), [1, 0], "{run} run");
     }
 }
 
@@ -923,15 +957,7 @@ fn a_player_who_changes_dimension_ends_what_waits() {
 
     let player = server.player(op);
     let transform = *server.world().get::<Transform>(player).unwrap();
-    server
-        .world()
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: NETHER.parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(server.world(), player, NETHER, transform);
     let packets = server.ticks(op, 6);
     let failed = red(translated("command.failed", &[]));
     assert_eq!(suggested(&packets), [Vec::<String>::new()]);

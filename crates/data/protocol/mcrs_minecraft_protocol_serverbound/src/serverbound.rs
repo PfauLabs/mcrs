@@ -3,6 +3,7 @@ use bitfield_struct::bitfield;
 use derive_more::From;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_core::{Direction, Look};
+use mcrs_minecraft_debug_value::DebugType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
@@ -139,6 +140,11 @@ pub struct ServerboundCookieResponse<'a>(pub CookieResponse<'a>);
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode, From)]
 pub struct ServerboundCustomPayload<'a>(pub ServerboundPayload<'a>);
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ServerboundDebugSubscriptionRequest {
+    pub types: Bounded<Vec<DebugType>, 32>,
+}
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode, From)]
 pub struct ServerboundPong(pub Pong);

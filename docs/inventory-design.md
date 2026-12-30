@@ -111,7 +111,7 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 Notes:
 
 - `inventory_file` cannot be `no_std` now.
-- A crate without Bevy under `crates/{base,wire,network,data,rules}` takes Bevy only as a feature. No check of `xtask` tests this.
+- A crate without Bevy under `crates/{base,wire,network,data,rules}` takes Bevy only as a feature. No check tests this.
 
 Dependency rules:
 
@@ -234,8 +234,8 @@ pub struct PlayerItems {
 }
 pub struct PlayerInventoryFile { pub items: PlayerItems, pub kept_equipment: NbtCompound }
 pub enum FileError { NotACompound, BadShape(&'static str), Stack { key: &'static str, cause: SavedError } }
-pub fn read<L: NameLookup>(player: &NbtCompound, names: &L) -> Result<PlayerInventoryFile, FileError>;
-pub fn write<L: NameLookup>(file: &PlayerInventoryFile, names: &L, player: &mut NbtCompound)
+pub fn read<L: NameIds + Prototypes>(player: &NbtCompound, names: &L) -> Result<PlayerInventoryFile, FileError>;
+pub fn write<L: NameIds + IdNames>(file: &PlayerInventoryFile, names: &L, player: &mut NbtCompound)
     -> Result<(), FileError>;
 ```
 
@@ -500,7 +500,7 @@ Every engine path that changes the content of a slot writes `SlotChanged`:
 - the hooks of `InSlot`: a stack enters or leaves a slot (`put_at`, `put_in`, `swap_with`,
   `drop_at`, a despawn, `load_inventory`);
 - the commit of a request, for each entry of the plan;
-- `give` and `give_or_drop` on a holder;
+- `give` on a holder;
 - `consume`, `set`, `unset` and `reset` on a stack that has `InSlot`;
 - `touch`, for a system that writes `Count` or an item component in place.
 

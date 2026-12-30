@@ -16,7 +16,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     entity_ref, entity_type, hidden_window, map_entity_data, map_entity_value, map_particle,
 };
 
-use crate::saved::HOVERS;
 use crate::stack;
 use crate::state::{Anger, State};
 
@@ -130,6 +129,11 @@ fn anger_index(kind: Option<EntityType>, index: u8) -> bool {
     })
 }
 
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    let kind = Some(kind);
+    (kept_index(kind, index) && !anger_index(kind, index)).then_some(index)
+}
+
 fn written_serializer(down: &Remaps, serializer: i32) -> Option<i32> {
     match down.from.entity_data.kind(serializer)? {
         EntityDataKind::HumanoidArm => down.to.entity_data.id(EntityDataKind::Byte),
@@ -239,9 +243,8 @@ fn mapped_value(
         stacks,
         e,
         serializer,
-        &HOVERS,
         Walks {
-            stack: stack::down,
+            rules: &stack::RULES,
             particle: |stacks, e| map_particle(stacks, e, stack::down),
         },
     )

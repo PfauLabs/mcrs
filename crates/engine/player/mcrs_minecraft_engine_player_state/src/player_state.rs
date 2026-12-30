@@ -7,15 +7,17 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::Cell;
 
+use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use mcrs_minecraft_entity_value::FrozenTicks;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_text::Text;
-use serde::de::{Error as _, Visitor};
+use serde::de::{DeserializeOwned, Error as _, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[must_use]
-pub fn player_state_keys() -> &'static [&'static str] {
+pub fn state_keys<T: DeserializeOwned + fmt::Debug>() -> &'static [&'static str] {
     struct FieldNames(Cell<&'static [&'static str]>);
 
     #[derive(Debug)]
@@ -60,7 +62,7 @@ pub fn player_state_keys() -> &'static [&'static str] {
     }
 
     let names = FieldNames(Cell::new(&[]));
-    if let Ok(unexpected) = PlayerFileState::deserialize(&names) {
+    if let Ok(unexpected) = T::deserialize(&names) {
         tracing::error!("the field collector produced a value: {unexpected:?}");
     }
     names.0.get()
@@ -316,18 +318,49 @@ fn is_default_icon(icon: &LocatorBarIcon) -> bool {
     *icon == LocatorBarIcon::default()
 }
 
-#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct PlayerFood {
+    #[serde(rename = "foodLevel")]
+    pub level: i32,
+    #[serde(rename = "foodSaturationLevel")]
+    pub saturation: f32,
+    #[serde(rename = "foodExhaustionLevel")]
+    pub exhaustion: f32,
+}
+
+impl Default for PlayerFood {
+    fn default() -> Self {
+        Self {
+            level: 20,
+            saturation: 5.0,
+            exhaustion: 0.0,
+        }
+    }
+}
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FireTicks(pub i16);
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PortalCooldown(pub i32);
+
+#[derive(Bundle, Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerFileState {
+    pub food: PlayerFood,
+    pub fire: FireTicks,
+    pub frozen: FrozenTicks,
+    pub portal_cooldown: PortalCooldown,
+}
+
+#[derive(Component, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[component(storage = "SparseSet")]
+#[serde(default)]
+pub struct CarriedFileState {
     #[serde(rename = "Motion")]
     pub motion: [f64; 3],
-    pub fall_distance: f64,
-    #[serde(rename = "Fire")]
-    pub fire: i16,
     #[serde(rename = "Invulnerable")]
     pub invulnerable: bool,
-    #[serde(rename = "PortalCooldown")]
-    pub portal_cooldown: i32,
     #[serde(skip_serializing_if = "is_zero")]
     pub invulnerable_time: i32,
     #[serde(rename = "CustomName", skip_serializing_if = "Option::is_none")]
@@ -340,8 +373,6 @@ pub struct PlayerFileState {
     pub no_gravity: bool,
     #[serde(rename = "Glowing", skip_serializing_if = "is_false")]
     pub glowing: bool,
-    #[serde(rename = "TicksFrozen", skip_serializing_if = "is_zero")]
-    pub ticks_frozen: i32,
     #[serde(rename = "HasVisualFire", skip_serializing_if = "is_false")]
     pub has_visual_fire: bool,
     #[serde(
@@ -356,7 +387,6 @@ pub struct PlayerFileState {
     pub passengers: Vec<EntitySave>,
     #[serde(rename = "Team", skip_serializing)]
     pub team: Option<String>,
-
     #[serde(rename = "FallFlying")]
     pub fall_flying: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -376,20 +406,13 @@ pub struct PlayerFileState {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_explosion_impact_pos: Option<[f64; 3]>,
     pub current_impulse_context_reset_grace_time: i32,
-
     #[serde(
         rename = "previousPlayerGameType",
         skip_serializing_if = "Option::is_none"
     )]
     pub previous_player_game_type: Option<i32>,
-    #[serde(rename = "foodLevel")]
-    pub food_level: i32,
     #[serde(rename = "foodTickTimer")]
     pub food_tick_timer: i32,
-    #[serde(rename = "foodSaturationLevel")]
-    pub food_saturation_level: f32,
-    #[serde(rename = "foodExhaustionLevel")]
-    pub food_exhaustion_level: f32,
     #[serde(rename = "XpLevel")]
     pub xp_level: i32,
     #[serde(rename = "XpTotal")]
@@ -430,63 +453,4 @@ pub struct PlayerFileState {
     pub root_vehicle: Option<RootVehicle>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ender_pearls: Vec<EntitySave>,
-}
-
-impl Default for PlayerFileState {
-    fn default() -> Self {
-        Self {
-            motion: [0.0; 3],
-            fall_distance: 0.0,
-            fire: 0,
-            invulnerable: false,
-            portal_cooldown: 0,
-            invulnerable_time: 0,
-            custom_name: None,
-            custom_name_visible: false,
-            silent: false,
-            no_gravity: false,
-            glowing: false,
-            ticks_frozen: 0,
-            has_visual_fire: false,
-            tags: Vec::new(),
-            data: NbtCompound::new(),
-            passengers: Vec::new(),
-            team: None,
-            fall_flying: false,
-            sleeping_pos: None,
-            brain: Brain::default(),
-            last_hurt_by_player: None,
-            last_hurt_by_player_memory_time: None,
-            last_hurt_by_mob: None,
-            ticks_since_last_hurt_by_mob: None,
-            locator_bar_icon: LocatorBarIcon::default(),
-            current_explosion_impact_pos: None,
-            current_impulse_context_reset_grace_time: 0,
-            previous_player_game_type: None,
-            food_level: 20,
-            food_tick_timer: 0,
-            food_saturation_level: 5.0,
-            food_exhaustion_level: 0.0,
-            xp_level: 0,
-            xp_total: 0,
-            score: 0,
-            xp_progress: 0.0,
-            xp_seed: 0,
-            sleep_timer: 0,
-            last_death_location: None,
-            respawn: None,
-            seen_credits: false,
-            spawn_extra_particles_on_fall: false,
-            raid_omen_position: None,
-            entered_nether_pos: None,
-            last_explosion_impact_pos: None,
-            warden_spawn_tracker: WardenSpawnTracker::default(),
-            recipe_book: RecipeBook::default(),
-            post_effects: Vec::new(),
-            shoulder_entity_left: None,
-            shoulder_entity_right: None,
-            root_vehicle: None,
-            ender_pearls: Vec::new(),
-        }
-    }
 }

@@ -2,11 +2,14 @@ use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
+use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::system::SystemState;
+use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
@@ -14,31 +17,39 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_damage::Hit;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{GameTime, count_game_tick};
-use mcrs_minecraft_engine_damage::{Dying, HitTarget, InitialHealth, PendingHits, spawn_health};
-use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_damage::{HitTarget, PendingHits};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::{
-    Body, BodyStart, Gait, Orientation, moves_as_living, spawn_server_body,
+    BodyStart, Gait, Kinematics, moves_as_living, orientation_state,
 };
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_mob_ai::AiDriver;
-use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
-use mcrs_minecraft_engine_mob_ai::MobAiSet;
+use mcrs_minecraft_engine_health::{Dying, InitialHealth, spawn_health, type_max_health};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_motion_state::{
+    BodyRotation, BodyState, MoveInput, OrientationState, Steering, Transform, Velocity,
+    WantedRotation,
+};
 use mcrs_minecraft_random::WorldSeed;
 
-use crate::moving_body::{body_of, rest_of};
-use crate::still_ai::still_ai;
+use crate::moving_entity::{mob_start, moving_state, rest_of, spawn_server_entity};
+use crate::still_ai::StillAiPlugin;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_physics::mob_body;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
+use mcrs_minecraft_engine_section::{
+    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
+    WorldViewMut, reconcile_columns,
+};
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
@@ -47,15 +58,9 @@ use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey, WriterKey};
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -66,13 +71,24 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
-use mcrs_minecraft_engine_damage::type_max_health;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
 const HEIGHT: u32 = 4096;
+
+pub fn load_section(world: &mut World, dimension: Entity, at: SectionPos, state: BlockStateId) {
+    let stage = SectionStage::Loaded;
+    let section = world.spawn((at, InDimension(dimension), stage)).id();
+    let Some(mut index) = world.get_mut::<SectionIndex>(dimension) else {
+        return;
+    };
+    index.insert(at, section);
+    let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
+    index.land(at, section, blocks, None, Ticking::Static);
+    world.write_message(SectionStageChanged::spawned(section, at, dimension, stage));
+    let _ = world.run_system_once(reconcile_columns);
+}
 
 pub struct TestScene {
     pub app: App,
@@ -126,7 +142,7 @@ impl TestScene {
                 orientation,
                 ..BodyStart::new(body)
             };
-            let id = EntityId(u64::from(index));
+            let id = EntityId(index);
             spawns.push((id, key, body.position, start, orientation, motion, steering));
         }
         spawns.sort_by_key(|(_, key, position, ..)| (TileKey::at(*position), *key));
@@ -163,20 +179,8 @@ impl TestScene {
     pub fn empty(tables: Tables) -> Self {
         ComputeTaskPool::get_or_init(TaskPool::default);
         let mut app = App::new();
-        app.configure_sets(
-            FixedUpdate,
-            (
-                TickSet::DomainInput,
-                TickSet::ClientInput,
-                TickSet::Simulate,
-                TickSet::WorldWrite,
-                TickSet::Project,
-                TickSet::Output,
-            )
-                .chain(),
-        )
-        .insert_resource(PhysicsTables::new(tables))
-        .add_plugins(EntityPhysicsPlugin);
+        app.insert_resource(Baked::new(tables))
+            .add_plugins((DimensionPlugin, EntityPhysicsPlugin));
         app.edit_schedule(FixedUpdate, |schedule| {
             schedule.set_build_settings(ScheduleBuildSettings {
                 ambiguity_detection: LogLevel::Error,
@@ -187,8 +191,10 @@ impl TestScene {
             .world_mut()
             .spawn((
                 Dimension,
+                OVERWORLD.to_buf(),
                 DimensionTypeConfig::new(MIN_Y, HEIGHT),
                 SectionIndex::new(),
+                ColumnIndex::default(),
             ))
             .id();
         Self {
@@ -200,14 +206,7 @@ impl TestScene {
     }
 
     pub fn load_section(&mut self, at: SectionPos, state: BlockStateId) {
-        let world = self.app.world_mut();
-        let section = world.spawn_empty().id();
-        let Some(mut index) = world.get_mut::<SectionIndex>(self.dimension) else {
-            return;
-        };
-        index.insert(at, section);
-        let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
-        index.land(at, section, blocks, None, Ticking::Static);
+        load_section(self.app.world_mut(), self.dimension, at, state);
     }
 
     pub fn set_block(&mut self, at: BlockPos, state: BlockStateId) -> Result<BlockStateId, Denied> {
@@ -261,10 +260,6 @@ impl TestScene {
     ) -> Entity {
         let world = self.app.world_mut();
         let living = moves_as_living(entity_type);
-        let mob = Mob {
-            looks: MobLooks::default(),
-            tags: Vec::new(),
-        };
         let mut commands = world.commands();
         let mut spawned = commands.spawn_empty();
         let kind = if living {
@@ -276,8 +271,8 @@ impl TestScene {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, entity_type, start);
-        spawned.insert(mob);
+        spawn_server_entity(spawned.reborrow(), key, entity_type, start);
+        spawned.insert(Mob);
         let entity = spawned.id();
         world.flush();
         if living {
@@ -288,13 +283,57 @@ impl TestScene {
     }
 
     #[must_use]
-    pub fn body(&self, entity: Entity) -> Option<BodyState> {
-        body_of(self.app.world(), entity)
+    pub fn spawn_mob(&mut self, uuid: u128, kind: EntityType, at: DVec3) -> Entity {
+        let world = self.app.world_mut();
+        let mob = world
+            .commands()
+            .spawn((
+                Mob,
+                kind,
+                EntityUuid::from_u128(uuid),
+                Transform {
+                    translation: at,
+                    ..Transform::IDENTITY
+                },
+            ))
+            .id();
+        world.flush();
+        self.step();
+        mob
+    }
+
+    #[must_use]
+    pub fn velocity_mut(&mut self, entity: Entity) -> Option<Mut<'_, Velocity>> {
+        self.app.world_mut().get_mut::<Velocity>(entity)
+    }
+
+    pub fn spawn_player(&mut self, uuid: u128, at: DVec3) -> Entity {
+        self.app
+            .world_mut()
+            .spawn((
+                Player,
+                Owner(PlayerSession(1)),
+                EntityUuid::from_u128(uuid),
+                Transform {
+                    translation: at,
+                    ..Transform::IDENTITY
+                },
+                Pose::Standing,
+            ))
+            .id()
+    }
+
+    #[must_use]
+    pub fn state(&self, entity: Entity) -> Option<BodyState> {
+        moving_state(self.app.world(), entity)
     }
 
     #[must_use]
     pub fn orientation(&self, entity: Entity) -> Option<OrientationState> {
-        (self.app.world().get::<Orientation>(entity)).map(|orientation| *orientation.state())
+        let held = self.app.world().get_entity(entity).ok()?;
+        held.get::<Transform>()
+            .zip(held.get::<BodyRotation>())
+            .map(|(transform, rotation)| orientation_state(transform, rotation))
     }
 
     #[must_use]
@@ -306,11 +345,11 @@ impl TestScene {
     pub fn hit(&mut self, entity: Entity, hit: Hit) -> Option<HitTarget> {
         let world = self.app.world_mut();
         let key = *world.get::<EntityUuid>(entity)?;
-        let body = body_of(world, entity)?;
+        let state = moving_state(world, entity)?;
         let target = HitTarget {
             entity,
             key,
-            position: body.position,
+            position: state.position,
         };
         world.resource_mut::<PendingHits>().push(
             target,
@@ -321,15 +360,15 @@ impl TestScene {
         Some(target)
     }
 
-    pub fn bodies(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
+    pub fn states(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
         let world = self.app.world_mut();
-        let mut query = world.query::<(Entity, &EntityUuid, &Body)>();
-        let mut bodies: Vec<(Entity, EntityUuid, BodyState)> = query
+        let mut query = world.query::<(Entity, &EntityUuid, Kinematics)>();
+        let mut states: Vec<(Entity, EntityUuid, BodyState)> = query
             .iter(world)
-            .map(|(entity, key, body)| (entity, *key, *body.state()))
+            .map(|(entity, key, kinematics)| (entity, *key, kinematics.state()))
             .collect();
-        bodies.sort_by_key(|(_, key, _)| *key);
-        bodies
+        states.sort_by_key(|(_, key, _)| *key);
+        states
     }
 
     pub fn step(&mut self) {
@@ -501,11 +540,11 @@ impl TestScene {
             .into_iter()
             .map(|(index, position)| {
                 let key = EntityUuid::from_u128(u128::from(index));
-                let id = EntityId(u64::from(index));
+                let id = EntityId(index);
                 let pig = self.spawn_with_health(
                     id,
                     key,
-                    mob_body(position),
+                    mob_start(position),
                     EntityType::Pig,
                     type_max_health(EntityType::Pig),
                 );
@@ -518,8 +557,7 @@ impl TestScene {
 
     fn add_still_ai(&mut self) {
         self.app
-            .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
-            .insert_resource(AiDriver::new(still_ai))
+            .add_plugins(StillAiPlugin)
             .insert_resource(WorldSeed(0))
             .insert_resource(GameTime(0))
             .add_systems(
@@ -527,7 +565,7 @@ impl TestScene {
                 count_game_tick
                     .after(TickSet::DomainInput)
                     .before(TickSet::ClientInput)
-                    .before(MobAiSet)
+                    .before(MobSet::Think)
                     .run_if(tick_runs_normally),
             );
     }

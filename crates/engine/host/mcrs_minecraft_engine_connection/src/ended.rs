@@ -7,6 +7,7 @@ use mcrs_minecraft_network::EndReason;
 use crate::telemetry::BridgeTelemetry;
 
 #[derive(Component, Clone, Copy, Debug)]
+#[component(storage = "SparseSet")]
 pub(crate) struct Ended(pub(crate) DisconnectCause);
 
 pub(crate) fn count_end(mut world: DeferredWorld, context: HookContext) {

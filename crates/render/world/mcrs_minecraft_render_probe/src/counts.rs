@@ -54,13 +54,6 @@ impl ReportedCounts {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        reason = "the render counters are atomics that change detection does not see, so the copy runs on every frame"
-    )
-)]
 pub(super) fn report_counts(counts: Res<FrameCounts>, reported: Res<ReportedCounts>) {
     let copy = |to: &AtomicU32, from: &AtomicU32| {
         to.store(from.load(Ordering::Relaxed), Ordering::Relaxed);

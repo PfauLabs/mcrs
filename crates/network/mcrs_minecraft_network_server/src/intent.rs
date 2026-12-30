@@ -4,16 +4,19 @@ use crate::forwarding::ForwardedIdentity;
 use crate::listen_error::EncodeError;
 use crate::session_error::SessionError;
 use bytes::Bytes;
-use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
-use mcrs_minecraft_network::{ConnectionPackets, DisconnectBodies, FrameHook, Peer, RawConnection};
-use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
+use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
+use mcrs_minecraft_network::{
+    ConnectionPackets, DisconnectBodies, FrameHook, Framing, Peer, RawConnection, StartFraming,
+};
+use mcrs_minecraft_network_readers::Readers;
+use mcrs_minecraft_protocol::frame::{CloseClass, FrameTransform, TransformSelector};
 use mcrs_minecraft_protocol::handshake::{BungeeCordHandshake, Intent, ServerboundHandshake};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::PingRequest;
 use mcrs_minecraft_protocol::status::PongResponse;
-use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol::{EndpointProfile, configuration, game};
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{RawText, Text};
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
 use tokio::sync::watch;
@@ -29,10 +32,12 @@ pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) own: ConnectionPackets,
     pub(crate) selector: S,
     pub(crate) wake: Option<flume::Sender<()>>,
+    pub(crate) start_framing: Option<StartFraming<S::Transform>>,
     pub(crate) bungeecord: Option<BungeeCordTrust>,
+    pub(crate) readers: Readers<S::Transform>,
 }
 
-pub struct AcceptedConnection<T> {
+pub struct AcceptedConnection<T: FrameTransform> {
     pub raw: Box<RawConnection<T>>,
     pub identity: Option<ForwardedIdentity>,
 }
@@ -69,6 +74,9 @@ impl DisconnectTexts {
             (CloseClass::Timeout, &self.timeout),
         ] {
             let json = serde_json::to_string(text)?;
+            let mut nbt = Vec::new();
+            text.encode(&mut nbt)?;
+            let reason = RawText::decode(&mut nbt.as_slice())?;
             bodies = bodies
                 .with(
                     class,
@@ -79,15 +87,10 @@ impl DisconnectTexts {
                 .with(
                     class,
                     &configuration::ClientboundDisconnect {
-                        reason: text.clone(),
+                        reason: reason.reborrow(),
                     },
                 )?
-                .with(
-                    class,
-                    &game::ClientboundDisconnect {
-                        reason: text.clone(),
-                    },
-                )?;
+                .with(class, &game::ClientboundDisconnect { reason })?;
         }
         Ok(bodies)
     }
@@ -202,16 +205,17 @@ pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
                 }
                 None => (peer, None),
             };
-            let raw = io
-                .with_pre_game_wake(settings.wake.clone())
-                .into_raw_connection(
-                    peer,
-                    profile,
-                    Inbound::FromClient,
-                    transform,
-                    Some(settings.own),
-                    frame_hook,
-                );
+            let raw = settings.readers.connect(
+                io.with_pre_game_wake(settings.wake.clone()),
+                peer,
+                profile,
+                transform,
+                settings.own,
+                Framing {
+                    hook: frame_hook,
+                    start: settings.start_framing,
+                },
+            )?;
             settings
                 .connections
                 .send(AcceptedConnection {

@@ -10,15 +10,13 @@ use mcrs_minecraft_item_icon::{IconMeshes, IconSources, ItemIcon, resolve};
 use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation};
 
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
@@ -33,16 +31,13 @@ pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
     .expect("the creative report is in the assets");
     let report = CreativeReport::read(&bytes).expect("the creative report is valid");
     let registries = test_registries();
-    let vanilla = [ResourceLocation::read("minecraft:vanilla")
-        .expect("a valid feature id")
-        .to_buf()];
     let built = BuiltCreativeContent::build(
         &report,
         SessionInputs {
             names: &RegistryNames::new(registries, &TABLE),
             items: &TABLE,
             registries,
-            enabled_features: &vanilla[..],
+            enabled_features: &EnabledFeatures::default(),
             operator: OperatorCondition::Met,
         },
     );
@@ -54,11 +49,7 @@ pub const GUI: ItemModelContext = ItemModelContext::new(DisplayContext::Gui);
 pub fn stack(path: &str, count: u8) -> ItemStack {
     let name = format!("minecraft:{path}");
     let location = ResourceLocation::read(&name).expect("the test names a valid id");
-    let kind = Kind(
-        TABLE
-            .id(NameTable::Item, location)
-            .expect("the test names an item"),
-    );
+    let kind = Kind(TABLE.id(location).expect("the test names an item"));
     ItemStack::new(kind, Count::new(count).expect("the test count is valid"))
 }
 

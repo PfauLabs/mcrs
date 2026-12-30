@@ -15,14 +15,14 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
-use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_protocol_clientbound::clientbound::OpenScreen;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::menu_content::SyncedMenu;
 use crate::menu_content::menu_content;
 use crate::menu_sync::MenuSync;
 use crate::send_full_state::FullSends;
+use crate::sent_selected::SentSelected;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
@@ -74,7 +74,7 @@ pub(crate) fn open_menu_sync(
             ));
             commands
                 .entity(viewer)
-                .insert_if_new(LastContainerId::default());
+                .insert_if_new((LastContainerId::default(), SentSelected::default()));
             if !sends.0.contains(&viewer) {
                 sends.0.push(viewer);
             }
@@ -86,15 +86,11 @@ pub(crate) fn open_menu_sync(
     };
     let container_id = last.advance();
     let mut sync = MenuSync::new(layout.len());
-    if let Some(&Owner(session)) = owner
-        && let Some(title) = title
-            .and_then(|MenuTitle(text)| RawText::from_text(text).ok())
-            .or_else(|| RawText::from_text(&MenuTitle::default().0).ok())
-    {
-        let screen = ClientboundOpenScreen {
+    if let Some(&Owner(session)) = owner {
+        let screen = OpenScreen {
             container_id: VarInt(i32::from(container_id)),
             menu_type: kind,
-            title,
+            title: title.map_or_else(|| MenuTitle::default().0, |MenuTitle(text)| text.clone()),
         };
         packets.write(to(session, PacketPayload::OpenScreen(screen)));
         let content = menu_content(

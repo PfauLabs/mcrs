@@ -1,4 +1,4 @@
-use mcrs_minecraft_chunk::{LightLayer, LightStorage, SectionNibbles as LightNibbles};
+use mcrs_minecraft_chunk::{LightLayer, LightStorage};
 use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
@@ -87,7 +87,7 @@ pub(crate) fn pack_chunk(
                 }
                 Some(LightStorage::Uniform(n)) => {
                     set_bit(mask, bit_idx);
-                    arrays.push(LightChunk(*LightNibbles::filled(*n).0));
+                    arrays.push(LightChunk([n | n << 4; 2048]));
                 }
                 Some(LightStorage::Dense(arr)) => {
                     set_bit(mask, bit_idx);
@@ -211,6 +211,7 @@ pub(crate) fn build_stored_light_data(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_chunk::SectionNibbles as LightNibbles;
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use std::sync::Arc;
 

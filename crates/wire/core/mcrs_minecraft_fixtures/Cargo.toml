@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_fixtures"
-description = "Oracle fixtures by name, checked against the corpus version"
+description = "Oracle fixtures by name, checked against the corpus version, and what a test or a tool needs from its machine: the workspace root and a free port"
 version.workspace = true
 edition.workspace = true
 publish = false

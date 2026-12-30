@@ -1,0 +1,38 @@
+[package]
+name = "mcrs_minecraft_lobby_bench"
+description = "Loads a real server process with bots over TCP like a lobby after a restart, and records every tick, queue, join stage and resource of the run"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "lobby-bench"
+path = "src/main.rs"
+doctest = false
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+mcrs_minecraft_lobby_crowd.workspace = true
+mcrs_minecraft_lobby_scenario.workspace = true
+mcrs_minecraft_lobby_server.workspace = true
+mcrs_process_usage.workspace = true
+mcrs_test_alloc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[target.'cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))'.dependencies]
+tikv-jemallocator = "0.7"
+
+[features]
+default = []
+spans = ["mcrs_minecraft_lobby_server/spans"]
+tracy = ["mcrs_minecraft_lobby_server/tracy"]
+count-allocations = ["mcrs_minecraft_lobby_server/count-allocations"]

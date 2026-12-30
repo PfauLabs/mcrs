@@ -1,11 +1,9 @@
 use crate::SimulationVolume;
 use crate::access::SimulatedSections;
 use crate::cx::{Cx, Lane, bump};
-use crate::message::{Message, MessageBody, PlaceWrite};
-use crate::output::{StepError, StepOutput};
-use crate::shard::{Env, Phase, PhaseInput, StepAt, StepState};
-use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
-use mcrs_minecraft_collision_query::BodyView;
+use crate::message::{Message, MessageBody};
+use crate::output::StepError;
+use mcrs_minecraft_block_behaviour::BlockBehaviour;
 use mcrs_minecraft_random_tick::TickKey;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::Collected;
@@ -29,61 +27,37 @@ fn delivers_events<V: SimulatedSections>(volume: &V, section: SectionPos) -> boo
             .contains(crate::SectionProperties::DELIVERS_BLOCK_EVENTS)
 }
 
-fn validate<K: Kinds, V: Volume>(volume: &V, inbound: &[Message<K>]) -> Result<(), StepError> {
+pub(crate) fn validate<K: Kinds, V: Volume>(
+    volume: &V,
+    inbound: &[Message<K>],
+) -> Result<(), StepError> {
     for message in inbound {
-        let section = message.section();
-        if matches!(volume.access(section), Access::Read | Access::Foreign) {
-            return Err(StepError::NotOwned { section });
-        }
+        check_owned(volume, message.section())?;
     }
     Ok(())
 }
 
-pub fn step<K, V, F, B, P, O>(
-    state: StepState<'_, K>,
-    at: StepAt,
-    volume: &mut V,
-    env: &Env<'_, F, B, P>,
-    input: PhaseInput<'_, K, O>,
-    out: &mut StepOutput<K>,
-) -> Result<(), StepError>
-where
-    K: Kinds,
-    V: SimulationVolume,
-    F: BlockFacts<K>,
-    B: BlockBehaviour<K>,
-    O: BodyView,
-    P: OrderingPolicy,
-{
-    state.shard.chain.reset();
-    validate(&*volume, input.inbound)?;
-    let mut cx = Cx::new(state, volume, out, env, at.now);
-    ingress(&mut cx, input);
-    match at.phase {
-        Phase::Ingress => {}
-        Phase::BlockTicks => block_phase(&mut cx, env.policy),
-        Phase::FluidTicks => fluid_phase(&mut cx, env.policy),
-        Phase::BlockEvents => event_phase(&mut cx),
+pub(crate) fn check_owned<V: Volume>(volume: &V, section: SectionPos) -> Result<(), StepError> {
+    match volume.access(section) {
+        Access::Read | Access::Foreign => Err(StepError::NotOwned { section }),
+        Access::Write | Access::Unloaded | Access::Outside => Ok(()),
     }
-    Ok(())
 }
 
 fn is_update<K: Kinds>(message: &Message<K>) -> bool {
     matches!(message.body, MessageBody::Update(_))
 }
 
-fn ingress<K, V, F, B, O>(cx: &mut Cx<'_, K, V, F, B>, input: PhaseInput<'_, K, O>)
+pub(crate) fn ingress<K, V, B>(cx: &mut Cx<'_, K, V, B>, inbound: &[Message<K>])
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
-    let mut rest = input.inbound;
+    let mut rest = inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
-            apply(cx, *first, input.places, input.bodies);
+            apply(cx, *first);
             rest = tail;
             continue;
         }
@@ -94,14 +68,13 @@ where
         cx.seed_chain(run);
         rest = after;
     }
-    cx.run_follow_ups(None);
+    cx.run_follow_ups();
 }
 
-fn block_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
+pub(crate) fn block_phase<K, V, B, P>(cx: &mut Cx<'_, K, V, B>, policy: &P)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
     P: OrderingPolicy,
 {
@@ -127,11 +100,10 @@ where
     cx.shard.collected_blocks = collected;
 }
 
-fn fluid_phase<K, V, F, B, P>(cx: &mut Cx<'_, K, V, F, B>, policy: &P)
+pub(crate) fn fluid_phase<K, V, B, P>(cx: &mut Cx<'_, K, V, B>, policy: &P)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
     P: OrderingPolicy,
 {
@@ -152,11 +124,10 @@ where
     cx.shard.collected_fluids = collected;
 }
 
-fn event_phase<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>)
+pub(crate) fn event_phase<K, V, B>(cx: &mut Cx<'_, K, V, B>)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     loop {
@@ -181,41 +152,22 @@ where
     }
 }
 
-pub(crate) fn apply<K, V, F, B, O>(
-    cx: &mut Cx<'_, K, V, F, B>,
-    message: Message<K>,
-    places: &[PlaceWrite],
-    bodies: &O,
-) where
+pub(crate) fn apply<K, V, B>(cx: &mut Cx<'_, K, V, B>, message: Message<K>)
+where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
-    O: BodyView,
 {
     cx.shard.clock.observe(message.stamp);
     let sequence = message.stamp;
     match message.body {
         MessageBody::Set {
-            id,
             kind,
             pos,
             state,
             flags,
             limit,
-        } => cx.write(id, kind, pos, state, flags, limit),
-        MessageBody::FollowUp { writes, .. } => cx.run_follow_ups(Some(writes)),
-        MessageBody::Place {
-            id,
-            clicked,
-            index,
-            limit,
-        } => {
-            let write = usize::try_from(index)
-                .ok()
-                .and_then(|index| places.get(index));
-            cx.place(id, clicked, limit, write, bodies);
-        }
+        } => cx.write(kind, pos, state, flags, limit),
         MessageBody::BlockTick {
             pos,
             block,
@@ -267,47 +219,44 @@ pub(crate) fn apply<K, V, F, B, O>(
     }
 }
 
-pub(crate) fn run_block_tick<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, tick: Collected<K::Block>)
+pub(crate) fn run_block_tick<K, V, B>(cx: &mut Cx<'_, K, V, B>, tick: Collected<K::Block>)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     cx.shard.ticking.remove(&(tick.pos, tick.kind));
     let behaviour = cx.behaviour;
     if let Ok(state) = cx.state(tick.pos)
-        && cx.facts.block_of(state) == tick.kind
+        && cx.facts.of(state).block == tick.kind
     {
         behaviour.block_tick(cx, tick.pos, state);
     }
 }
 
-pub(crate) fn run_fluid_tick<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, tick: Collected<K::Fluid>)
+pub(crate) fn run_fluid_tick<K, V, B>(cx: &mut Cx<'_, K, V, B>, tick: Collected<K::Fluid>)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     let behaviour = cx.behaviour;
     if let Ok(state) = cx.state(tick.pos)
-        && cx.facts.fluid_of(state) == Some(tick.kind)
+        && cx.facts.of(state).fluid == Some(tick.kind)
     {
         behaviour.fluid_tick(cx, tick.pos, state, tick.kind);
     }
 }
 
-pub(crate) fn deliver<K, V, F, B>(cx: &mut Cx<'_, K, V, F, B>, event: BlockEvent<K::Block>)
+pub(crate) fn deliver<K, V, B>(cx: &mut Cx<'_, K, V, B>, event: BlockEvent<K::Block>)
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     let behaviour = cx.behaviour;
     if let Ok(state) = cx.state(event.pos)
-        && cx.facts.block_of(state) == event.block
+        && cx.facts.of(state).block == event.block
         && behaviour.block_event(cx, event.pos, state, event.a, event.b)
     {
         cx.out.delivered.push(event);

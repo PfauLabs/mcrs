@@ -5,8 +5,9 @@ use bevy::input::InputPlugin;
 use bevy::prelude::*;
 use bevy::time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_minecraft_client_connection::LeaveRequest;
-use mcrs_minecraft_client_local_server::test_support::update_until;
+use mcrs_minecraft_client_local_server::test_support::{offline_server, update_until};
 use mcrs_minecraft_client_local_world::LocalServerStopped;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world_time::LocalWorldPause;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -49,6 +50,7 @@ impl Sides {
 }
 
 fn watch_server(server: &mut App) {
+    offline_server(server);
     server.add_systems(FixedLast, (mirror_game_time, count_server_tick));
 }
 
@@ -122,9 +124,20 @@ fn a_screen_that_pauses_stops_the_world_ticks_of_the_local_world_until_it_closes
         "the client runs no world tick and keeps its partial tick and game time"
     );
 
+    let connection = app
+        .world_mut()
+        .query_filtered::<Entity, With<JoinedGame>>()
+        .single(app.world())
+        .unwrap();
+    let joined = app
+        .world_mut()
+        .entity_mut(connection)
+        .take::<JoinedGame>()
+        .unwrap();
     app.world_mut().despawn(pausing);
     app.update();
-    assert_both_tick(app, "the screen that pauses closed");
+    assert_both_tick(app, "the screen that pauses closed after the join ended");
+    app.world_mut().entity_mut(connection).insert(joined);
 
     app.world_mut().despawn(running);
     app.world_mut()

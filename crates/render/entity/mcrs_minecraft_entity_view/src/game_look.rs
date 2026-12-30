@@ -59,7 +59,7 @@ impl GameLook {
 mod tests {
     use bevy::prelude::*;
     use mcrs_minecraft_entity_library::host_properties;
-    use mcrs_minecraft_entity_visual::{SyncedData, VariantId};
+    use mcrs_minecraft_entity_value::{Baby, VariantId};
     use mcrs_minecraft_registries::{
         Coverage, Declaration, Entry, Registries, RegistriesBuilder, RegistryInput, Source,
     };
@@ -157,16 +157,21 @@ mod tests {
             ),
             (2, false, "geometry.pig.v3", MISSING_TEXTURE),
         ] {
-            let variant = Id::checked(number, 3).map(VariantId::Pig);
-            let data = SyncedData {
-                variant,
-                baby,
-                ..SyncedData::default()
-            };
+            let variant = VariantId::Pig(Id::checked(number, 3).unwrap());
             let mut pig = app.world_mut().spawn(living_entity(EntityType::Pig));
-            let pig = pig.insert(data).id();
+            let pig = pig.insert((variant, Baby(baby))).id();
             app.update();
             assert_eq!(drawn(&app, pig), [geometry, texture], "{number} {baby}");
         }
+
+        let pig = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
+        app.update();
+        let default = drawn(&app, pig);
+        let variant = VariantId::Pig(Id::checked(1, 3).unwrap());
+        app.world_mut().entity_mut(pig).insert(variant);
+        app.update();
+        let warm = ["geometry.pig.v3", "minecraft:entity/cow/cow_warm"];
+        assert_eq!(drawn(&app, pig), warm, "a variant that changes alone");
+        assert_ne!(default, warm);
     }
 }

@@ -1,3 +1,4 @@
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_registries::{KeySet, Named};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
@@ -11,7 +12,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use glam::IVec3;
 
 use super::placement::PlacementModifier;
-use super::placer::{BiomeMask, Modifier, Predicate, Rule, StateMask, single_state};
+use super::placer::{BiomeMask, Modifier, Predicate, Rule, single_state};
 use super::proto::{Feature, FeatureStepList, PlacedFeature, PlacedFeatureSet, ProcessorList};
 use super::rule_test::RuleTest;
 use super::sort::build_features_per_step;
@@ -20,8 +21,8 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::predicate::{BlockPredicate, Offset};
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
-use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Direction;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -610,7 +611,7 @@ mod tests {
         }
 
         fn states(&self, _query: StateQuery<'_>) -> Option<StateMask> {
-            Some(Arc::new(FixedBitSet::with_capacity(1)))
+            Some(StateMask::default())
         }
 
         fn biomes(

@@ -1,0 +1,27 @@
+[package]
+name = "mcrs_minecraft_tab_list"
+description = "The rows that a client must hold for its tab list and the smallest changes that give them: columns, list orders with gaps, made UUIDs and the exceptions of one viewer"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+hashbrown.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+uuid = { version = "1.18.1", default-features = false }
+
+[dev-dependencies]
+criterion.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_test_alloc.workspace = true
+
+[[bench]]
+name = "table"
+harness = false

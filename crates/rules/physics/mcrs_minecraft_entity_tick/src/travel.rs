@@ -5,9 +5,9 @@ use mcrs_minecraft_trig::Sine;
 use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
-use crate::move_body;
-use crate::move_body::friction_below;
-use mcrs_minecraft_collision_query::BodyView;
+use crate::move_entity;
+use crate::move_entity::friction_below;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::BlockFlags;
@@ -39,7 +39,7 @@ pub struct TravelInput<'a> {
     pub player: bool,
 }
 
-pub fn travel<W: CollisionWorld, B: BodyView>(
+pub fn travel<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     input: &TravelInput<'_>,
     body: &mut BodyState,
@@ -76,7 +76,7 @@ pub fn travel<W: CollisionWorld, B: BodyView>(
         gravity: effective_gravity(input.mover.gravity, slow_falling, velocity.y),
         ..*input.mover
     };
-    let outcome = move_body::move_body(view, &mover, body, MoverKind::Own, velocity, scratch);
+    let outcome = move_entity::move_entity(view, &mover, body, MoverKind::Own, velocity, scratch);
     let gravity = effective_gravity(input.mover.gravity, slow_falling, body.velocity.y);
     if (climb.is_some() || input.climbs_powder_snow)
         && (body.flags.horizontal_collision || input.jump)
@@ -112,7 +112,7 @@ pub fn effective_gravity(gravity: f64, slow_falling: bool, vertical: f64) -> f64
     }
 }
 
-pub fn ground_friction<W: CollisionWorld, B: BodyView>(
+pub fn ground_friction<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     body: &BodyState,
     friction_modifier: f32,
@@ -166,7 +166,7 @@ pub enum Climb {
     Other,
 }
 
-pub fn climbable<W: CollisionWorld, B: BodyView>(
+pub fn climbable<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     position: DVec3,
 ) -> Option<Climb> {

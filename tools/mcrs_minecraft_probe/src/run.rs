@@ -974,7 +974,7 @@ fn order_of(action: &Action) -> Option<(&str, Order)> {
             },
         )),
         Action::ClientMainArm { client, arm } => {
-            Some((client.as_str(), Order::ClientMainArm((*arm).into())))
+            Some((client.as_str(), Order::ClientMainArm(*arm)))
         }
         Action::PunchExtraByte { client } => Some((client.as_str(), Order::PunchExtraByte)),
         Action::Join(_)

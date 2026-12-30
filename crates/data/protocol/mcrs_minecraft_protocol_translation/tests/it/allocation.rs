@@ -1,6 +1,9 @@
+use crate::unknown_names::compound;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::table::row_of;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
@@ -11,7 +14,7 @@ use mcrs_minecraft_protocol_layout::layouts;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
-use mcrs_minecraft_protocol_translation::{Hop, up};
+use mcrs_minecraft_protocol_translation::{Hop, Selector, up};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_test_alloc::allocations;
 
@@ -91,6 +94,67 @@ fn award_stats() -> Vec<u8> {
     )
 }
 
+fn string_field(name: &str, value: &str) -> Vec<u8> {
+    let text = |text: &str| [&(text.len() as u16).to_be_bytes(), text.as_bytes()].concat();
+    [vec![8], text(name), text(value)].concat()
+}
+
+fn chat_with_a_player_hover() -> Vec<u8> {
+    let hover = [
+        vec![10, 0, 11],
+        b"hover_event".to_vec(),
+        string_field("action", "show_entity"),
+        string_field("id", "minecraft:player"),
+        string_field("name", "Bob"),
+        string_field("uuid", "00000000-0000-0000-0000-000000000001"),
+        vec![0],
+    ]
+    .concat();
+    let text = [vec![10], string_field("text", "Bob"), hover, vec![0, 0]].concat();
+    packet(clientbound_v778::play_clientbound::SYSTEM_CHAT, &text)
+}
+
+fn cursor_with_nbt() -> Vec<u8> {
+    let string = |value: &str| NbtTag::String(value.to_owned());
+    let item = compound(vec![
+        ("Slot", NbtTag::Byte(0)),
+        ("id", string("minecraft:stone")),
+        ("count", NbtTag::Int(1)),
+    ]);
+    let chest = compound(vec![("Items", NbtTag::List(vec![item]))]);
+    let entity = compound(vec![
+        ("NoAI", NbtTag::Byte(1)),
+        ("Health", NbtTag::Float(10.0)),
+        ("Tags", NbtTag::List(vec![string("a"), string("b")])),
+    ]);
+    let component = |name| var_int(registry_id(778, "minecraft:data_component_type", name));
+    let data = |tag: &NbtTag| {
+        let mut bytes = Vec::new();
+        tag.encode(&mut bytes).unwrap();
+        bytes
+    };
+    packet(
+        clientbound_v778::play_clientbound::SET_CURSOR_ITEM,
+        &[
+            var_int(1),
+            var_int(registry_id(778, "minecraft:item", "minecraft:stick")),
+            var_int(2),
+            var_int(0),
+            component("minecraft:block_entity_data"),
+            var_int(registry_id(
+                778,
+                "minecraft:block_entity_type",
+                "minecraft:chest",
+            )),
+            data(&chest),
+            component("minecraft:entity_data"),
+            var_int(registry_id(778, "minecraft:entity_type", "minecraft:pig")),
+            data(&entity),
+        ]
+        .concat(),
+    )
+}
+
 const HOPS: [Hop; 9] = [
     Hop::V777,
     Hop::V776,
@@ -123,31 +187,10 @@ fn target(hop: Hop, name: &str) -> i32 {
     row_of(play.names, name).unwrap()
 }
 
-fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
-    let common = vec![
-        (
-            "renumber only",
-            packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-            "keep_alive",
-        ),
-        (
-            "block update",
-            packet(
-                clientbound_v778::play_clientbound::BLOCK_UPDATE,
-                &[vec![0; 8], var_int(1)].concat(),
-            ),
-            "block_update",
-        ),
-        (
-            "entity data",
-            packet(
-                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
-                &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
-            ),
-            "set_entity_data",
-        ),
-    ];
-    let specific = match hop {
+type AllocationCase = (&'static str, Vec<u8>, &'static str);
+
+fn specific_cases(hop: Hop) -> Vec<AllocationCase> {
+    match hop {
         Hop::V777 => vec![
             (
                 "player info without a display name",
@@ -206,16 +249,65 @@ fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
             ),
         ],
         _ => Vec::new(),
+    }
+}
+
+fn cases(hop: Hop) -> Vec<AllocationCase> {
+    let common = vec![
+        (
+            "renumber only",
+            packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
+            "keep_alive",
+        ),
+        (
+            "block update",
+            packet(
+                clientbound_v778::play_clientbound::BLOCK_UPDATE,
+                &[vec![0; 8], var_int(1)].concat(),
+            ),
+            "block_update",
+        ),
+        (
+            "entity data",
+            packet(
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
+                &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
+            ),
+            "set_entity_data",
+        ),
+        (
+            "cooldown of an item that keeps its key",
+            packet(
+                clientbound_v778::play_clientbound::COOLDOWN,
+                &[var_int(15), b"minecraft:stone".to_vec(), var_int(20)].concat(),
+            ),
+            "cooldown",
+        ),
+    ];
+    let hovers = match hop {
+        Hop::V777 | Hop::V776 | Hop::V775 | Hop::V774 | Hop::V773 => vec![
+            (
+                "chat with a hover that no hop changes",
+                chat_with_a_player_hover(),
+                "system_chat",
+            ),
+            (
+                "stack with NBT that no hop changes",
+                cursor_with_nbt(),
+                "set_cursor_item",
+            ),
+        ],
+        _ => Vec::new(),
     };
-    [common, specific].concat()
+    [common, specific_cases(hop), hovers].concat()
 }
 
 #[test]
 fn a_warm_chain_translates_without_allocating() {
     for hop in HOPS {
         let cases = cases(hop);
-        let session = hop.session(Settings::default()).unwrap();
-        let mut pipeline = Pipeline::play(hop.route(), session);
+        let session = Selector::default().session(hop).unwrap();
+        let mut pipeline = Pipeline::play(session);
         for (_, packet, _) in &cases {
             pipeline.pump(packet);
             pipeline.pump(packet);
@@ -249,8 +341,9 @@ fn a_warm_chain_translates_without_allocating() {
 }
 
 const BIOMES: i32 = 4;
-const BIOME_CELLS: usize = 4096;
+const BIOME_CELLS: u16 = 4096;
 const BIOME_BITS: usize = 8;
+const SECTIONS: i32 = 3;
 
 fn registry_data(registry: &str, entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let string = |value: &str| [var_int(value.len() as i32), value.as_bytes().to_vec()].concat();
@@ -275,11 +368,11 @@ fn int_tag(name: &str, value: i32) -> Vec<u8> {
     .concat()
 }
 
-fn level_configuration() -> Vec<Vec<u8>> {
+pub(crate) fn level_configuration() -> Vec<Vec<u8>> {
     let dimension = [
         vec![10],
         int_tag("min_y", 0),
-        int_tag("height", 16),
+        int_tag("height", 16 * SECTIONS),
         vec![0],
     ]
     .concat();
@@ -300,29 +393,52 @@ fn level_configuration() -> Vec<Vec<u8>> {
     ]
 }
 
-fn mixed_biomes() -> Vec<u8> {
-    let per_long = 64 / BIOME_BITS;
-    let words: Vec<u8> = (0..BIOME_CELLS / per_long)
+fn packed(bits: usize, cells: &[u16]) -> Vec<u8> {
+    cells
+        .chunks(64 / bits)
         .flat_map(|word| {
-            let packed = (0..per_long).fold(0u64, |packed, slot| {
-                let cell = word * per_long + slot;
-                packed | (((cell & 1) as u64) << (slot * BIOME_BITS))
+            let packed = word.iter().enumerate().fold(0u64, |packed, (slot, cell)| {
+                packed | (u64::from(*cell) << (slot * bits))
             });
             packed.to_be_bytes()
         })
-        .collect();
+        .collect()
+}
+
+fn mixed_biomes() -> Vec<u8> {
+    let cells: Vec<u16> = (0..BIOME_CELLS).map(|cell| cell % 2).collect();
     [
         vec![BIOME_BITS as u8],
         var_int(2),
         var_int(0),
         var_int(1),
-        words,
+        packed(BIOME_BITS, &cells),
     ]
     .concat()
 }
 
 fn mixed_biome_chunk() -> Vec<u8> {
-    let section = [vec![0, 0, 0, 0, 0], var_int(0), mixed_biomes()].concat();
+    mixed_biome_chunk_with(&var_int(0))
+}
+
+pub(crate) fn mixed_biome_chunk_with(block_entities: &[u8]) -> Vec<u8> {
+    let indices: Vec<u16> = (0..4096u16).map(|cell| cell % 16).collect();
+    let palette: Vec<u8> = (1..=16).flat_map(var_int).collect();
+    let states: Vec<u16> = (0..4096u16).map(|cell| cell % 300 + 1).collect();
+    let single = [vec![0, 0, 0, 0, 0], var_int(0)].concat();
+    let indirect = [
+        vec![0x10, 0, 0, 0, 4],
+        var_int(16),
+        palette,
+        packed(4, &indices),
+    ]
+    .concat();
+    let direct = [vec![0x10, 0, 0, 0, 16], packed(16, &states)].concat();
+    let blocks: [Vec<u8>; SECTIONS as usize] = [single, indirect, direct];
+    let section: Vec<u8> = blocks
+        .into_iter()
+        .flat_map(|blocks| [blocks, mixed_biomes()].concat())
+        .collect();
     let heightmaps = [var_int(1), var_int(1), var_int(1), vec![0; 8]].concat();
     packet(
         clientbound_v778::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
@@ -332,7 +448,7 @@ fn mixed_biome_chunk() -> Vec<u8> {
             heightmaps,
             var_int(i32::try_from(section.len()).unwrap()),
             section,
-            var_int(0),
+            block_entities.to_vec(),
             vec![0; 4],
         ]
         .concat(),
@@ -340,7 +456,7 @@ fn mixed_biome_chunk() -> Vec<u8> {
 }
 
 fn mixed_chunks_biomes() -> Vec<u8> {
-    let biomes = mixed_biomes();
+    let biomes = mixed_biomes().repeat(SECTIONS as usize);
     packet(
         clientbound_v778::play_clientbound::CHUNKS_BIOMES,
         &[
@@ -378,8 +494,8 @@ fn a_warm_chunk_with_a_biome_resample_translates_without_allocating() {
         ),
     ];
     for (name, settings, chunk, target) in cases {
-        let session = Hop::V777.session(settings).unwrap();
-        let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
+        let session = Selector::from(settings).session(Hop::V777).unwrap();
+        let mut pipeline = Pipeline::configured(session, &level_configuration());
         pipeline.pump(&chunk);
         pipeline.pump(&chunk);
 
@@ -420,8 +536,8 @@ fn a_warm_chunk_and_a_warm_cat_variant_reach_each_hop_without_allocating() {
         ),
     ];
     for hop in HOPS {
-        let session = hop.session(Settings::default()).unwrap();
-        let mut pipeline = Pipeline::configured(hop.route(), session, &level_configuration());
+        let session = Selector::default().session(hop).unwrap();
+        let mut pipeline = Pipeline::configured(session, &level_configuration());
         pipeline.pump(&packet(
             clientbound_v778::play_clientbound::ADD_ENTITY,
             &spawn(CAT, EntityType::Cat),
@@ -467,8 +583,7 @@ fn a_warm_inbound_packet_translates_without_allocating() {
         ),
     ];
     for (name, id, body, target) in cases {
-        let route = Hop::V776.route();
-        let mut session = Hop::V776.session(Settings::default()).unwrap();
+        let mut session = Selector::default().session(Hop::V776).unwrap();
         session.shared.phase = Phase::Game;
         let frame = PacketFrame {
             id,
@@ -478,28 +593,16 @@ fn a_warm_inbound_packet_translates_without_allocating() {
         let mut out = Vec::new();
         for _ in 0..2 {
             out.clear();
-            up(route, &mut session, &frame, &mut out, &mut buffers).unwrap();
+            up(&mut session, &frame, &mut out, &mut buffers).unwrap();
         }
 
         out.clear();
         let before = allocations();
-        up(route, &mut session, &frame, &mut out, &mut buffers).unwrap();
+        up(&mut session, &frame, &mut out, &mut buffers).unwrap();
         let allocated = allocations() - before;
 
         assert_eq!(allocated, 0, "{name}");
         let ids: Vec<_> = out.iter().map(|frame| frame.id).collect();
         assert_eq!(ids, [target], "{name}");
     }
-}
-
-#[test]
-fn the_buffers_state_the_memory_that_a_chunk_takes() {
-    assert_eq!(TranslationBuffers::default().capacity(), 0);
-    let session = Hop::V777.session(Settings::default()).unwrap();
-    let mut pipeline = Pipeline::configured(Hop::V777.route(), session, &level_configuration());
-    pipeline.pump(&mixed_biome_chunk());
-    let [(_, chunk)] = &pipeline.sent()[..] else {
-        panic!("one chunk");
-    };
-    assert!(pipeline.buffers.capacity() >= chunk.len());
 }

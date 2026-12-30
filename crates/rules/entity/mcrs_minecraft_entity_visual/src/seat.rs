@@ -1,14 +1,17 @@
+use std::f32::consts::PI;
+
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::{Pose, Scaling};
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
-use crate::client_entity::buried_warden;
-use crate::placement::Placement;
-use crate::synced_data::{BodyData, SyncedData};
+use crate::entity_form::{EntityForm, KindData};
 use crate::walk::Walk;
 
 use EntityType as T;
@@ -17,15 +20,19 @@ const HORSE_STANDING: u8 = 0x20;
 const POLAR_BEAR_STAND_TICKS: u8 = 6;
 const SHULKER_PEEK_UNIT: f32 = 0.01;
 const SHULKER_PEEK_STEP: f32 = 0.05;
-const SLEEPING_SIZE: f32 = 0.2;
+const SLEEPING_SIZE: EntitySize = EntitySize::new(0.2, 0.2, 0.2);
+const NO_SIZE: EntitySize = EntitySize::new(0.0, 0.0, 0.0);
+const INTERACTION_EYE_FACTOR: f32 = 0.85;
+const BURIED_WARDEN_HEIGHT: f32 = 1.0;
+const BURIED_WARDEN_EYE_HEIGHT: f32 = 0.85;
 const HUMANOID_VEHICLE: f64 = 0.6;
 const SNIFFER_DIGGING_HEIGHT: f32 = 1.75 - 0.4;
-const CAMEL_WIDTH: f32 = 1.7;
+const SNIFFER_DIGGING_EYE_HEIGHT: f32 = 0.81;
 const CAMEL_HEIGHT: f32 = 2.375;
 const CAMEL_SITTING_DROP: f32 = 1.43;
-const CAMEL_BABY_WIDTH: f32 = 0.95;
-const CAMEL_BABY_HEIGHT: f32 = 1.4;
-const CAMEL_BABY_SITTING_HEIGHT: f32 = 0.425;
+const CAMEL_SITTING_EYE_HEIGHT: f32 = 0.845;
+const CAMEL_BABY: EntitySize = EntitySize::new(0.95, 1.4, 1.38);
+const CAMEL_BABY_SITTING: EntitySize = EntitySize::new(0.95, 0.425, 0.41);
 const CAMEL_SEAT_DROP: f32 = 0.2;
 const CAMEL_ADULT_ANCHOR: f64 = 0.375;
 const CAMEL_BABY_ANCHOR: f64 = 0.09375;
@@ -41,7 +48,7 @@ const CUBE_SEAT_DROP: f64 = 0.015_625;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct BodyTicks {
+pub struct KindTicks {
     pub stand: f32,
     pub previous_stand: f32,
     pub stand_ticks: u8,
@@ -49,10 +56,18 @@ pub struct BodyTicks {
     pub peek: f32,
 }
 
-impl BodyTicks {
-    pub fn advance(&mut self, body: &BodyData) {
-        match *body {
-            BodyData::HorseFlags(flags) => {
+impl KindTicks {
+    pub const LARGEST: Self = Self {
+        stand: 0.0,
+        previous_stand: 0.0,
+        stand_ticks: POLAR_BEAR_STAND_TICKS,
+        previous_stand_ticks: POLAR_BEAR_STAND_TICKS,
+        peek: 1.0,
+    };
+
+    pub fn advance(&mut self, kind_data: &KindData) {
+        match *kind_data {
+            KindData::HorseFlags(flags) => {
                 let u = self.stand;
                 self.previous_stand = u;
                 self.stand = if flags & HORSE_STANDING != 0 {
@@ -61,7 +76,7 @@ impl BodyTicks {
                     (u + ((0.8 * u * u * u - u) * 0.6 - 0.05)).max(0.0)
                 };
             }
-            BodyData::Standing(standing) => {
+            KindData::Standing(standing) => {
                 self.previous_stand_ticks = self.stand_ticks;
                 self.stand_ticks = if standing {
                     self.stand_ticks
@@ -71,7 +86,7 @@ impl BodyTicks {
                     self.stand_ticks.saturating_sub(1)
                 };
             }
-            BodyData::Shulker { peek, .. } => {
+            KindData::Shulker { peek, .. } => {
                 let target = f32::from(peek) * SHULKER_PEEK_UNIT;
                 self.peek = numeric::clamp_f32(
                     target,
@@ -85,10 +100,10 @@ impl BodyTicks {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct SeatBody<'a> {
+pub struct SeatVehicle<'a> {
     pub kind: EntityType,
-    pub data: &'a SyncedData,
-    pub ticks: BodyTicks,
+    pub form: EntityForm,
+    pub ticks: KindTicks,
     pub walk: Option<&'a Walk>,
 }
 
@@ -108,16 +123,16 @@ pub struct Seat {
 
 impl Seat {
     #[must_use]
-    pub fn of(vehicle: SeatBody<'_>, at: &Placement, game_time: i64) -> Self {
+    pub fn of(vehicle: SeatVehicle<'_>, at: &Transform, game_time: i64) -> Self {
         let ride = ride(vehicle.kind);
         let shape = shape(vehicle, ride);
-        let data = vehicle.data;
-        let sc = if data.baby {
-            data.scale as f32 * ride.age_scale
+        let form = vehicle.form;
+        let sc = if form.baby.0 {
+            form.scale.0 as f32 * ride.age_scale
         } else {
-            data.scale as f32
+            form.scale.0 as f32
         };
-        let rule = match (ride.own, data.body) {
+        let rule = match (ride.own, form.kind_data) {
             (Own::Boat { chest }, _) => Rule::Boat {
                 seat: EntitySize::of(vehicle.kind).height / 3.0,
                 chest,
@@ -127,10 +142,10 @@ impl Seat {
                 chest,
             },
             (Own::Minecart, _) => Rule::Minecart,
-            (Own::Camel, BodyData::LastPoseTick(last_pose_tick)) => Rule::Camel(Camel {
+            (Own::Camel, Some(KindData::LastPoseTick(last_pose_tick))) => Rule::Camel(Camel {
                 sc,
-                height: shape.height,
-                baby: data.baby,
+                height: shape.size.height,
+                baby: form.baby.0,
                 last_pose_tick,
                 game_time,
             }),
@@ -144,28 +159,29 @@ impl Seat {
                 let lift = 0.12 * angle * 2.0 * walk.speed.current.min(0.25);
                 Rule::Strider { lift: lift * sc }
             }
-            (Own::Cube, BodyData::Size(size)) => Rule::Cube {
-                seat: f64::from(shape.height) - CUBE_SEAT_DROP * f64::from(size) * f64::from(sc),
+            (Own::Cube, Some(KindData::Size(size))) => Rule::Cube {
+                seat: f64::from(shape.size.height)
+                    - CUBE_SEAT_DROP * f64::from(size) * f64::from(sc),
             },
             _ => Rule::Points,
         };
         Self {
-            position: at.position,
-            yaw: at.yaw,
+            position: at.translation,
+            yaw: at.rotation.yaw(),
             shape,
             rule,
         }
     }
 
     #[must_use]
-    pub fn position(&self, passenger: SeatBody<'_>, slot: SeatSlot) -> DVec3 {
+    pub fn position(&self, passenger: SeatVehicle<'_>, slot: SeatSlot) -> DVec3 {
         let rider = ride(passenger.kind);
         let point = self.point(slot, rider);
         let below = match rider.spider {
             Some(lift) => {
                 let own = shape(passenger, rider);
-                if self.shape.width <= own.width {
-                    DVec3::new(0.0, lift * f64::from(passenger.data.scale as f32), 0.0)
+                if self.shape.size.width <= own.size.width {
+                    DVec3::new(0.0, lift * f64::from(passenger.form.scale.0 as f32), 0.0)
                 } else {
                     own.vehicle()
                 }
@@ -322,6 +338,14 @@ impl Factor {
         }
     }
 
+    fn size(self, size: EntitySize) -> EntitySize {
+        EntitySize::new(
+            size.width * self.width,
+            size.height * self.height,
+            size.eye_height * self.height,
+        )
+    }
+
     fn point(self, point: DVec3) -> DVec3 {
         DVec3::new(
             point.x * f64::from(self.width),
@@ -339,34 +363,24 @@ enum Points {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Shape {
-    width: f32,
-    height: f32,
+    size: EntitySize,
     passengers: Points,
     vehicle: DVec3,
     factors: [Factor; 3],
 }
 
 impl Shape {
-    fn new(size: (f32, f32), passengers: Points, vehicle: f64, factors: [Factor; 3]) -> Self {
-        let (width, height) = factors.iter().fold(size, |(width, height), factor| {
-            (width * factor.width, height * factor.height)
-        });
+    fn new(base: EntitySize, passengers: Points, vehicle: f64, factors: [Factor; 3]) -> Self {
         Self {
-            width,
-            height,
+            size: factors.iter().fold(base, |size, factor| factor.size(size)),
             passengers,
             vehicle: DVec3::new(0.0, vehicle, 0.0),
             factors,
         }
     }
 
-    fn fixed(width: f32, height: f32, passenger: f64) -> Self {
-        Self::new(
-            (width, height),
-            Points::One(DVec3::new(0.0, passenger, 0.0)),
-            0.0,
-            [Factor::ONE; 3],
-        )
+    fn fixed(size: EntitySize, passenger: f32) -> Self {
+        Self::new(size, Points::One(up(f(passenger))), 0.0, [Factor::ONE; 3])
     }
 
     fn passenger(&self, index: usize) -> DVec3 {
@@ -391,29 +405,91 @@ impl Shape {
     }
 }
 
-fn shape(body: SeatBody<'_>, ride: Ride) -> Shape {
-    let data = body.data;
-    let scale = Factor::both(data.scale as f32);
-    if data.pose == Pose::Sleeping {
-        return Shape::fixed(SLEEPING_SIZE, SLEEPING_SIZE, f64::from(SLEEPING_SIZE));
+#[must_use]
+pub fn entity_size(kind: EntityType, form: EntityForm, ticks: &KindTicks) -> EntitySize {
+    let vehicle = SeatVehicle {
+        kind,
+        form,
+        ticks: KindTicks {
+            stand_ticks: ticks.previous_stand_ticks,
+            ..*ticks
+        },
+        walk: None,
+    };
+    shape(vehicle, ride(kind)).size
+}
+
+#[must_use]
+pub fn entity_box(kind: EntityType, form: EntityForm, ticks: &KindTicks, at: DVec3) -> Aabb {
+    if let Some(KindData::Shulker { attach_face, .. }) = form.kind_data {
+        let side = form.scale.0 as f32;
+        let opening = 0.5 - 0.5 * Sine::Nearest.sin(f64::from((0.5 + ticks.peek) * PI));
+        let away = attach_face.opposite().normal().as_dvec3();
+        return Aabb::of_entity(at, side, side).expand_towards(away * f64::from(opening * side));
     }
-    if let Some(buried) = buried_warden(body.kind, data.pose) {
-        return Shape::fixed(buried.width, buried.height, f64::from(buried.height));
+    let size = entity_size(kind, form, ticks);
+    Aabb::of_entity(at, size.width, size.height)
+}
+
+fn shape(vehicle: SeatVehicle<'_>, ride: Ride) -> Shape {
+    let form = vehicle.form;
+    let type_size = EntitySize::of(vehicle.kind);
+    if let Some(KindData::Interaction {
+        width,
+        height,
+        size_received,
+    }) = form.kind_data
+    {
+        let point = if size_received { height } else { 0.0 };
+        let size = EntitySize::new(width, height, INTERACTION_EYE_FACTOR * point);
+        return Shape::fixed(size, point);
     }
-    let type_size = EntitySize::of(body.kind);
-    let age = if data.baby {
+    if attribute_bases(vehicle.kind).is_none() {
+        return adult_shape(type_size, ride, [Factor::ONE; 3]);
+    }
+    if form.pose == Pose::Sleeping {
+        return Shape::fixed(SLEEPING_SIZE, SLEEPING_SIZE.height);
+    }
+    let scale = Factor::both(form.scale.0 as f32);
+    let age = if form.baby.0 {
         Factor::both(ride.age_scale)
     } else {
         Factor::ONE
     };
-    match (body.kind, data.body) {
+    if let Some(replaced) = replaced_shape(vehicle, type_size, age, scale) {
+        return replaced;
+    }
+    let state = state_factor(vehicle);
+    let mut shape = match ride.baby {
+        Some(baby) if form.baby.0 => Shape::new(
+            baby.size.of(type_size),
+            Points::One(baby.passenger),
+            baby.vehicle,
+            [Factor::ONE, state, scale],
+        ),
+        _ => adult_shape(type_size, ride, [age, state, scale]),
+    };
+    if let Some(eye_height) = ride.baby_eye_height.filter(|_| form.baby.0) {
+        shape.size.eye_height = eye_height * state.height * scale.height;
+    }
+    shape
+}
+
+fn replaced_shape(
+    vehicle: SeatVehicle<'_>,
+    type_size: EntitySize,
+    age: Factor,
+    scale: Factor,
+) -> Option<Shape> {
+    let form = vehicle.form;
+    Some(match (vehicle.kind, form.kind_data) {
         (EntityType::Player | EntityType::Mannequin, _) => {
-            let dimensions = data.pose.player_dimensions();
+            let dimensions = form.pose.player_dimensions();
             let factors = match dimensions.scaling {
                 Scaling::Fixed => [Factor::ONE; 3],
                 Scaling::Scalable => [Factor::ONE, Factor::ONE, scale],
             };
-            let vehicle = match data.pose {
+            let vehicle = match form.pose {
                 Pose::FallFlying
                 | Pose::Swimming
                 | Pose::SpinAttack
@@ -421,105 +497,99 @@ fn shape(body: SeatBody<'_>, ride: Ride) -> Shape {
                 | Pose::Dying => 0.0,
                 _ => HUMANOID_VEHICLE,
             };
-            return Shape::new(
-                (dimensions.width, dimensions.height),
-                Points::One(DVec3::new(0.0, f64::from(dimensions.height), 0.0)),
+            Shape::new(
+                EntitySize::new(dimensions.width, dimensions.height, dimensions.eye_height),
+                Points::One(up(f(dimensions.height))),
                 vehicle,
                 factors,
+            )
+        }
+        (EntityType::ArmorStand, Some(KindData::Marker(true))) => Shape::fixed(NO_SIZE, 0.0),
+        (EntityType::Warden, _) if matches!(form.pose, Pose::Digging | Pose::Emerging) => {
+            let size = EntitySize::new(
+                type_size.width,
+                BURIED_WARDEN_HEIGHT,
+                BURIED_WARDEN_EYE_HEIGHT,
             );
+            Shape::fixed(size, size.height)
         }
-        (
-            EntityType::Interaction,
-            BodyData::Interaction {
-                width,
-                height,
-                size_received,
-            },
-        ) => {
-            let point = if size_received { height } else { 0.0 };
-            return Shape::fixed(width, height, f64::from(point));
-        }
-        (EntityType::ArmorStand, BodyData::Marker(true)) => return Shape::fixed(0.0, 0.0, 0.0),
         (EntityType::Camel | EntityType::CamelHusk, _) => {
-            let sitting = data.pose == Pose::Sitting;
-            let size = match (data.baby, sitting) {
-                (false, false) => (CAMEL_WIDTH, CAMEL_HEIGHT),
-                (false, true) => (CAMEL_WIDTH, CAMEL_HEIGHT - CAMEL_SITTING_DROP),
-                (true, false) => (CAMEL_BABY_WIDTH, CAMEL_BABY_HEIGHT),
-                (true, true) => (CAMEL_BABY_WIDTH, CAMEL_BABY_SITTING_HEIGHT),
+            let size = match (form.baby.0, form.pose == Pose::Sitting) {
+                (false, false) => type_size,
+                (false, true) => EntitySize::new(
+                    type_size.width,
+                    CAMEL_HEIGHT - CAMEL_SITTING_DROP,
+                    CAMEL_SITTING_EYE_HEIGHT,
+                ),
+                (true, false) => CAMEL_BABY,
+                (true, true) => CAMEL_BABY_SITTING,
             };
-            return Shape::new(
+            Shape::new(
                 size,
                 Points::One(DVec3::ZERO),
                 0.0,
                 [Factor::ONE, Factor::ONE, scale],
-            );
-        }
-        (EntityType::Sniffer, BodyData::Digging(true)) => {
-            return Shape::new(
-                (type_size.width, SNIFFER_DIGGING_HEIGHT),
-                Points::One(DVec3::new(0.0, f64::from(SNIFFER_DIGGING_HEIGHT), 0.0)),
-                0.0,
-                [age, Factor::ONE, scale],
-            );
-        }
-        _ => {}
-    }
-    let state = state_factor(body);
-    match ride.baby {
-        Some(baby) if data.baby => Shape::new(
-            baby.size.of(type_size),
-            Points::One(baby.passenger),
-            baby.vehicle,
-            [Factor::ONE, state, scale],
-        ),
-        _ => {
-            let passengers = if ride.passengers.is_empty() {
-                Points::One(DVec3::new(0.0, f64::from(type_size.height), 0.0))
-            } else {
-                Points::List(ride.passengers)
-            };
-            Shape::new(
-                (type_size.width, type_size.height),
-                passengers,
-                ride.vehicle,
-                [age, state, scale],
             )
         }
-    }
+        (EntityType::Sniffer, Some(KindData::Digging(true))) => {
+            let size = EntitySize::new(
+                type_size.width,
+                SNIFFER_DIGGING_HEIGHT,
+                SNIFFER_DIGGING_EYE_HEIGHT,
+            );
+            Shape::new(
+                size,
+                Points::One(up(f(size.height))),
+                0.0,
+                [age, Factor::ONE, scale],
+            )
+        }
+        _ => return None,
+    })
 }
 
-fn state_factor(body: SeatBody<'_>) -> Factor {
-    match (body.kind, body.data.body) {
-        (EntityType::Goat, _) if body.data.pose == Pose::LongJumping => Factor::both(0.7),
-        (EntityType::Phantom, BodyData::Size(size)) => Factor::both(1.0 + 0.15 * size as f32),
-        (EntityType::Pufferfish, BodyData::PuffState(state)) => Factor::both(match state {
+fn adult_shape(size: EntitySize, ride: Ride, factors: [Factor; 3]) -> Shape {
+    let passengers = if ride.passengers.is_empty() {
+        Points::One(up(f(size.height)))
+    } else {
+        Points::List(ride.passengers)
+    };
+    Shape::new(size, passengers, ride.vehicle, factors)
+}
+
+fn state_factor(vehicle: SeatVehicle<'_>) -> Factor {
+    match (vehicle.kind, vehicle.form.kind_data) {
+        (EntityType::Goat, _) if vehicle.form.pose == Pose::LongJumping => Factor::both(0.7),
+        (EntityType::Phantom, Some(KindData::Size(size))) => Factor::both(1.0 + 0.15 * size as f32),
+        (EntityType::Pufferfish, Some(KindData::PuffState(state))) => Factor::both(match state {
             0 => 0.5,
             1 => 0.7,
             _ => 1.0,
         }),
-        (EntityType::Salmon, BodyData::SizeType(size)) => Factor::both(match size.clamp(0, 2) {
-            0 => 0.5,
-            2 => 1.5,
-            _ => 1.0,
-        }),
+        (EntityType::Salmon, Some(KindData::SizeType(size))) => {
+            Factor::both(match size.clamp(0, 2) {
+                0 => 0.5,
+                2 => 1.5,
+                _ => 1.0,
+            })
+        }
         (
             EntityType::Slime | EntityType::MagmaCube | EntityType::SulfurCube,
-            BodyData::Size(size),
+            Some(KindData::Size(size)),
         ) => Factor::both(size as f32),
         (
             EntityType::Shulker,
-            BodyData::Shulker {
+            Some(KindData::Shulker {
                 attach_face: Direction::Down,
                 ..
-            },
+            }),
         ) => Factor {
             width: 1.0,
-            height: 1.0 + body.ticks.peek,
+            height: 1.0 + vehicle.ticks.peek,
         },
         (EntityType::PolarBear, _) => Factor {
             width: 1.0,
-            height: 1.0 + f32::from(body.ticks.stand_ticks) / 6.0,
+            height: 1.0 + f32::from(vehicle.ticks.stand_ticks) / 6.0,
         },
         _ => Factor::ONE,
     }
@@ -544,10 +614,10 @@ enum BabySize {
 }
 
 impl BabySize {
-    fn of(self, adult: EntitySize) -> (f32, f32) {
+    fn of(self, adult: EntitySize) -> EntitySize {
         match self {
-            Self::Box { width, height } => (width, height),
-            Self::Scaled(k) => (adult.width * k, adult.height * k),
+            Self::Box { width, height } => EntitySize::new(width, height, adult.eye_height),
+            Self::Scaled(k) => Factor::both(k).size(adult),
         }
     }
 }
@@ -565,6 +635,7 @@ struct Ride {
     vehicle: f64,
     age_scale: f32,
     baby: Option<BabyBox>,
+    baby_eye_height: Option<f32>,
     own: Own,
     animal: bool,
     sits_low: bool,
@@ -576,6 +647,7 @@ const DEFAULT_RIDE: Ride = Ride {
     vehicle: 0.0,
     age_scale: 0.5,
     baby: None,
+    baby_eye_height: None,
     own: Own::None,
     animal: false,
     sits_low: false,
@@ -589,12 +661,18 @@ fn ride(kind: EntityType) -> Ride {
         .unwrap_or(DEFAULT_RIDE)
 }
 
+#[must_use]
+pub fn is_boat(kind: EntityType) -> bool {
+    matches!(ride(kind).own, Own::Boat { .. } | Own::Raft { .. })
+}
+
 #[derive(Clone, Copy)]
 enum Edit {
     Passengers(&'static [DVec3]),
     Vehicle(f64),
     AgeScale(f32),
     Baby(BabyBox),
+    BabyEyeHeight(f32),
     Own(Own),
     Animal,
     SitsLow,
@@ -608,6 +686,7 @@ impl Edit {
             Self::Vehicle(y) => ride.vehicle = y,
             Self::AgeScale(scale) => ride.age_scale = scale,
             Self::Baby(baby) => ride.baby = Some(baby),
+            Self::BabyEyeHeight(height) => ride.baby_eye_height = Some(height),
             Self::Own(own) => ride.own = own,
             Self::Animal => ride.animal = true,
             Self::SitsLow => ride.sits_low = true,
@@ -908,6 +987,7 @@ const EDITS: &[(&[EntityType], Edit)] = &[
         &[T::Turtle],
         scaled(0.3, times(DVec3::new(0.0, f(0.4), f(-0.25)), 0.3)),
     ),
+    (&[T::SulfurCube], scaled(1.0, DVec3::ZERO)),
     (&[T::Horse], scaled(0.7, times(up(f(1.6 - 0.125)), 0.7))),
     (
         &[T::ZombieHorse, T::SkeletonHorse],
@@ -928,6 +1008,31 @@ const EDITS: &[(&[EntityType], Edit)] = &[
             times(DVec3::new(0.0, f(1.6 + 0.031_25), f(-0.3125)), 0.5),
         ),
     ),
+    (&[T::Pig], Edit::BabyEyeHeight(0.406_25)),
+    (&[T::Squid, T::GlowSquid], Edit::BabyEyeHeight(0.37)),
+    (&[T::Cow, T::Mooshroom], Edit::BabyEyeHeight(0.69)),
+    (&[T::Sheep], Edit::BabyEyeHeight(0.656_25)),
+    (&[T::Panda, T::Chicken], Edit::BabyEyeHeight(0.281_25)),
+    (&[T::Goat], Edit::BabyEyeHeight(0.593_75)),
+    (
+        &[T::Fox, T::Wolf, T::Ocelot, T::Cat, T::PolarBear],
+        Edit::BabyEyeHeight(0.343_75),
+    ),
+    (&[T::Dolphin, T::Axolotl], Edit::BabyEyeHeight(0.093_75)),
+    (&[T::Hoglin, T::Zoglin], Edit::BabyEyeHeight(0.625)),
+    (&[T::Strider], Edit::BabyEyeHeight(0.4375)),
+    (&[T::Rabbit], Edit::BabyEyeHeight(0.39)),
+    (&[T::Villager], Edit::BabyEyeHeight(0.63)),
+    (
+        &[T::Zombie, T::Frostbite, T::Drowned],
+        Edit::BabyEyeHeight(0.775),
+    ),
+    (&[T::Husk], Edit::BabyEyeHeight(0.825)),
+    (&[T::ZombifiedPiglin, T::Piglin], Edit::BabyEyeHeight(0.78)),
+    (&[T::ZombieVillager], Edit::BabyEyeHeight(0.67)),
+    (&[T::HappyGhast], Edit::BabyEyeHeight(0.468_75)),
+    (&[T::Armadillo], Edit::BabyEyeHeight(0.218_75)),
+    (&[T::ArmorStand], Edit::BabyEyeHeight(0.9875)),
     (BOATS, Edit::Own(Own::Boat { chest: false })),
     (CHEST_BOATS, Edit::Own(Own::Boat { chest: true })),
     (&[T::BambooRaft], Edit::Own(Own::Raft { chest: false })),
@@ -946,7 +1051,7 @@ const EDITS: &[(&[EntityType], Edit)] = &[
     (&[T::CaveSpider], Edit::Spider(0.218_75)),
 ];
 
-const RIDES: [Ride; EntityType::ALL.len()] = {
+static RIDES: [Ride; EntityType::ALL.len()] = {
     let mut table = [DEFAULT_RIDE; EntityType::ALL.len()];
     let mut edits = EDITS;
     while let Some(((kinds, edit), rest)) = edits.split_first() {

@@ -50,6 +50,7 @@ pub enum Shape {
         chars: Option<CharRange>,
     },
     Name,
+    TagName,
     Entry(NameTable),
     Word(&'static [Word]),
     Text,
@@ -70,7 +71,7 @@ pub enum Shape {
     },
     Record {
         fields: &'static [Field],
-        bare: Option<u8>,
+        bare: Option<Bare>,
     },
     Set {
         item: NodeId,
@@ -159,8 +160,24 @@ impl Field {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldDefault {
     Absent,
+    Unstated,
     Constant(&'static [u8]),
     Field(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bare {
+    Value(u8),
+    Element(u8),
+}
+
+impl Bare {
+    #[must_use]
+    pub const fn field(self) -> u8 {
+        match self {
+            Self::Value(field) | Self::Element(field) => field,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,6 +227,7 @@ pub enum OutOfRange {
 pub enum IntForm {
     Plain,
     Colour,
+    IntColour,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

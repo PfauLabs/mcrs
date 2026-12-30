@@ -8,6 +8,7 @@ use rustc_hash::{FxBuildHasher, FxHashSet};
 
 use crate::column_ticket::ColumnCoverage;
 use crate::coverage::Coverage;
+use crate::hot_ticket::HotTicket;
 use crate::pending_spawn::PendingSpawn;
 
 pub const LOADING_RINGS: i32 = 2;
@@ -16,6 +17,7 @@ const LIT_RINGS: i32 = LOADING_RINGS - 1;
 
 #[derive(Component, Debug)]
 pub struct ColumnLoading {
+    held: Coverage<HotTicket>,
     tickets: Coverage<ColumnPos>,
     lit: Coverage<ColumnPos>,
     covered: Coverage<ColumnPos>,
@@ -27,6 +29,7 @@ pub struct ColumnLoading {
 impl ColumnLoading {
     pub fn bounded(section_y: RangeInclusive<i32>) -> Self {
         Self {
+            held: Coverage::default(),
             tickets: Coverage::default(),
             lit: Coverage::default(),
             covered: Coverage::default(),
@@ -44,6 +47,33 @@ impl ColumnLoading {
         self
     }
 
+    pub(crate) fn shift_area(
+        &mut self,
+        old: Option<HotTicket>,
+        new: Option<HotTicket>,
+        mut coverage: impl FnMut(ColumnCoverage),
+    ) {
+        let (emptied, entered) = self.held.shift(old, new, |area| {
+            tracing::error!(?area, "released a hot area that was never held");
+        });
+        if let Some(entered) = entered {
+            let added = entered
+                .columns()
+                .filter(|&column| emptied.is_none_or(|area| !area.contains(column)));
+            for column in added {
+                self.add_ticket(column, &mut coverage);
+            }
+        }
+        if let Some(emptied) = emptied {
+            let dropped = emptied
+                .columns()
+                .filter(|&column| entered.is_none_or(|area| !area.contains(column)));
+            for column in dropped {
+                self.remove_ticket(column, &mut coverage);
+            }
+        }
+    }
+
     pub(crate) fn add_ticket(
         &mut self,
         column: ColumnPos,
@@ -56,6 +86,7 @@ impl ColumnLoading {
             section_y,
             pending_spawn,
             pending_release,
+            ..
         } = self;
         tickets.raise(once(column), |column| {
             lit.raise(column.square(LIT_RINGS), |_| {});
@@ -81,6 +112,7 @@ impl ColumnLoading {
             section_y,
             pending_spawn,
             pending_release,
+            ..
         } = self;
         tickets.lower(
             once(column),

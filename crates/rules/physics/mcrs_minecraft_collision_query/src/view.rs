@@ -2,7 +2,7 @@ use crate::Tables;
 
 pub struct View<'a, W, B> {
     pub world: &'a W,
-    pub bodies: &'a B,
+    pub colliders: &'a B,
     pub tables: &'a Tables,
 }
 
@@ -16,10 +16,10 @@ impl<W, B> Copy for View<'_, W, B> {}
 
 impl<'a, W, B> View<'a, W, B> {
     #[must_use]
-    pub fn new(world: &'a W, bodies: &'a B, tables: &'a Tables) -> Self {
+    pub fn new(world: &'a W, colliders: &'a B, tables: &'a Tables) -> Self {
         Self {
             world,
-            bodies,
+            colliders,
             tables,
         }
     }

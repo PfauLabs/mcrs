@@ -1,7 +1,7 @@
 # RFD 57: Entity replication inside the dimension world
 
 - Authors: andreypfau
-- State: discussion
+- State: published
 - Labels: engine, network, replication
 
 This RFD moves entity replication from the host into the dimension world. Replication is the
@@ -73,7 +73,7 @@ row says something else.
 | The fence of a target | None by epoch, after the removal of the placement epoch; `8de506f690` still has it. A packet reaches a player who is in the world. A `Disconnect` also reaches a player who is joining | `bridge.rs`, the match on `PacketTarget` |
 | Ids | Players take odd ids from the session. Other entities take even ids from a range that the host grants at the creation of a world and on request. `wire_id` truncates the id to 32 bits without a check | `network_id.rs`, `entity_ids.rs`, `sub_app_builder.rs`, `wire_id.rs` |
 | `MotionHold` | The server freezes an entity without an id. The client uses the same marker to keep an entity out of the motion step | `grep -rn MotionHold crates` |
-| View distance | `PlayerViewDistance` stores the request of the client, not clamped. No crate implements the property `entity-broadcast-range-percentage` | `chunk_view.rs`; `grep -rn broadcast crates` |
+| View distance | `PlayerViewDistance` holds the request of the client, clamped to `MaxViewDistance` of the player or of its dimension. No crate implements the property `entity-broadcast-range-percentage` | `chunk_view.rs`; `grep -rn broadcast crates` |
 
 Facts about the game enter this RFD as rules of the specifications. A model wrote them, so they
 describe the game and do not prove it. Before a step changes behaviour, an agent that did not
@@ -100,11 +100,21 @@ write the rule checks each rule that the step names against the game, with the t
   the same id.
 - **IEN-NET-004.** The pickup of an item comes before its removal.
 
-These statements about the game are not rules yet and are not checked: all players of the
-server are in the tab list; a client drops a player subject whose profile entry did not arrive
-first; the period of the latency update; the update interval of a player subject; join and leave
-messages go to all players; the order of the profile removal and the entity removal at a leave;
-an entity that changes dimension gets a new id.
+- **PLIST-SCP-001, PLIST-JOIN-001, PLIST-JOIN-002, PLIST-JOIN-004.** All listed players of the
+  server are in the tab list of every client. The profile entry comes before the spawn, and a client
+  drops a player subject whose profile entry did not arrive first.
+- **PLIST-LAT-001.** The latency update has a period of 600 to 601 ticks, for all players at once.
+  mcrs deviates (PLIST-DEV-001 of `docs/spec/player-list.md`). Each player has its own turn one time
+  in 600 ticks. At the turn, the server sends the latency of that player only if it changed.
+- **PLIST-JOIN-001, PLIST-DEP-001.** Join and leave messages go to all players.
+- **PLIST-DEP-002.** At a leave, the entity removal and the profile removal can come in either
+  order. When the same UUID joins again, both removals come before the new entry and the new spawn.
+- **PLIST-UNL-001 to PLIST-UNL-007.** An extension of mcrs, not a fact about the game. A plugin
+  can mark a player as unlisted. Only its own client then lists it. A viewer gets the profile of
+  the player immediately before each spawn of the player.
+
+These statements about the game are not rules yet and are not checked: the update interval of a
+player subject; an entity that changes dimension gets a new id.
 The step that depends on each one gets a rule first.
 
 ## Proposal
@@ -127,14 +137,15 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 | `Viewers` | a subject | materialized derived state of positions, view distances, held columns and visibility | the pairing system | a sorted small vector of viewer entities; the encode system reads the session and the epoch from the viewer |
 | last-sent state | a subject | authoritative: what the clients of its viewers hold, the position base included | the encode system | one value for each subject, shared by all its viewers, as the game does |
 | entity data entries | a subject | derived state, written by the crate that knows the type | vanilla or engine systems of that type | the wire-ready entries; the encode system compares them with the last-sent entries |
-| `HiddenPlayer` | a player | authoritative | a plugin | exists today; the publisher derives the removal of a corpse from `Dying` |
+| `Hidden<R>`, `HiddenEntity<R>`, `Unlisted<R>` | a player | authoritative | the plugin with the type `R` | exist today; the publisher derives the removal of a corpse from `Dying` |
+| `HiddenBy` | a player | materialized derived state of the three components above | the hooks of these components | exists today; the engine reads it, because it cannot name the type `R`; the host gets each change of the listing through `DimOutput` |
 | placement epoch | a player | authoritative copy of a host fact, set once per arrival | the arrival of the player through `DimInput` | the epoch of the placement of the session in this world |
 | `HeldColumns` | a player | authoritative: what the client holds | the system that sends columns | a set of column positions |
-| view distance | a player | authoritative | the serverbound client settings | `PlayerViewDistance`, which exists |
+| view distance | a player | derived state of `ClientViewDistance` and `MaxViewDistance` | the system that computes it from both | `PlayerViewDistance`, which exists |
 
 The game keeps one last-sent state for each subject, not one for each pair. A new viewer gets
 the spawn bundle from the position base, and the update of the same tick moves it from there, as
-TRK-SPN-002 states. The tiers need one base per tier today; without tiers, one base is enough.
+TRK-SPN-002 states.
 
 The entity data entries are the extension point for types. The engine has no vanilla behaviour,
 so it cannot know an item stack or a block state. A vanilla crate writes the entries of its type
@@ -143,8 +154,8 @@ into the component. The encode system reads only the component.
 ### One pairing system
 
 The pairing system applies TRK-RNG-001 and TRK-RNG-002 to every subject. Players, mobs and items
-use one rule. The range comes from the type table of the specification. The system clamps the
-view distance when it reads it, because `PlayerViewDistance` keeps the request. The percentage
+use one rule for the range. The range comes from the type table of the specification. The system uses
+`PlayerViewDistance` as it is, because that value is already clamped. The percentage
 is a field of the replication plugin, 100 by default, and the server settings fill it
 (determination 12).
 
@@ -168,7 +179,7 @@ viewer that moved, it re-checks the subjects of the sections in range.
 The system finds the candidates in an index of subjects by column. The index has one owner and
 changes only when a subject changes column. The index is a resource of the dimension world.
 `BodyGrid` of physics is not the index: physics rebuilds it each pass by 32-block tiles, and
-pairing needs columns and changes only.
+pairing needs columns and changes only. (Superseded: `BodyGrid` no longer exists.)
 
 **Removal paths.**
 
@@ -192,6 +203,28 @@ pairing needs columns and changes only.
   distance in the same tick is not missed: its own re-check drops each viewer entity that no
   longer exists.
 
+### A limit and bands for players (superseded)
+
+A viewer shows each player in its tracking range at the full rate, as in the game. An operator could
+turn on a limit of shown players and three slower update rates for far players. That was an
+experiment, and the maintainer removed it. The reason is its cost: an extra crate and three update
+rates for an option that was off by default.
+
+The measurement that started the experiment stays true. With 192 shown players at 2,500 players in a
+crowd lobby, the server sent 382 Mbit/s. At 5,000 players in one place, the host `Muxer` of that time
+needed 59 to 95 ms for one tick and fell behind without a bound.
+
+The host `Muxer` chooses the players today (`docs/replication.md`, sections 7.3 and 7.4). These parts
+stay valid when replication moves into the dimension world:
+
+- the grid of the positions and the choice of the players in reach;
+- the phase of each player and its update interval of 2 ticks;
+- the record table of a tick, with one update record for each player that is due.
+
+The shown set of a viewer then becomes a component of the viewer. For players, it replaces
+`Viewers` of the subject: the encode system copies the records of the shown set for each viewer.
+The shown set is the only record of the players that the client holds.
+
 ### One encode system
 
 The encode system runs in parallel over the subjects that are due and have at least one viewer
@@ -204,14 +237,16 @@ last-sent state. The functions take `&` data and a caller's buffer. They hold no
 data.
 
 - **Encode once.** The update of a subject is encoded once and goes to all its viewers. The
+  update of a player is encoded once in a tick in which it is due. The
   spawn bundle of a subject is encoded once in a tick, from the position base, and goes to all
-  its new viewers.
+  its new viewers. The bundle of an unlisted player starts with its profile-only entry
+  (PLIST-UNL-003).
 - **Temporal facts.** Swings, hurt, death, pickup and entity events are messages in the
   dimension world. The encode system reads them and sends each to the viewers of its subject. A
   hurt (DMG-NET-001) and a swing also go to the own player where the specification says so. A
   subject with no viewer still sends them.
-- **Own client.** The state of the own player for its own client keeps its separate path: pose
-  entries, own attributes, health. It writes `OutboundPlayerPacket` once, not also an
+- **Own client.** The state of the own player for its own client keeps its separate path:
+  entity data entries without the pose, own attributes, health. It writes `OutboundPlayerPacket` once, not also an
   intermediate form.
 
 **The order on one connection.** The author proposes this order for each viewer in a tick:
@@ -345,18 +380,31 @@ reports the facts that only it knows through events in `DimOutput`. Each event h
 | a player entered the world | login, dimension change |
 | a player left the world | disconnect, dimension change |
 | a player changed its game mode | — |
+| a player became listed or unlisted | — |
 
 The host sends a join message only for a login, and a leave message only for a disconnect. A
 dimension change changes no entry of the tab list. A respawn in the same world is no event: no
 entity leaves the world, and the visibility trigger of the pairing system covers it. The host applies game mode
 changes to the tab list and sends them to all connections.
 
-A client is believed to drop a player subject whose profile entry did not arrive first. No rule
-states this yet. The author proposes this order on one connection: the host writes the entry of
-a new player to every connection at the login, before it forwards the first `DimOutput` that
-holds the spawn of that player. A new connection gets the full list at its login, before its
-first `DimOutput`. At a disconnect, the order of the profile removal and the entity removal waits
-for its rule. A connection is one ordered stream, so the host controls both orders.
+A client drops a player subject whose profile entry did not arrive first (PLIST-JOIN-004). On one
+connection, the host writes the entry of a new player to every connection at the login, before it
+forwards the first `DimOutput` that holds the spawn of that player (PLIST-JOIN-001). A new
+connection gets the full list at its login, before its first `DimOutput` (PLIST-JOIN-002). At a
+disconnect, the host sends the profile removal at once and does not wait for the entity removal
+(PLIST-DEP-002). A connection sends the packets of the list before the entity packets that wait,
+so an entry never arrives after its spawn.
+
+An unlisted player has two senders, because the host does not know who sees whom:
+
+- The host sends its full entry to its own client only. It sends the change of the mark and the
+  removal at the departure to the others (PLIST-UNL-002, PLIST-UNL-004, PLIST-UNL-005).
+- The sender of the entity packets sends the profile-only entry, in the same lane as the spawn
+  and immediately before it (PLIST-UNL-003). It sends no other packet of the list.
+
+The two senders need no common order. The profile-only entry changes nothing in a client that
+has the entry, and only the host removes an entry (PLIST-UNL-006). The event of a login carries
+the mark, so the host sends no entry of a player that is unlisted from its first tick.
 
 ### Held columns are a player component
 
@@ -387,10 +435,12 @@ keeps only this part, and the column step deletes it.
 - **`MotionHold`.** The server stops using `MotionHold` for ids. The client keeps the marker for
   its own motion step (determination 14).
 - **Equal ids in two worlds.** Two worlds can give the same id. The client sees one dimension
-  behind the epoch fence, so this is safe for the protocol. A log or a message across worlds names
-  a dimension and an id.
-- **Width.** An id fits the 32-bit wire id. The counter checks the width, and `wire_id` returns
-  an error instead of a truncation. A player id is `2s + 1` of the session `s`, so the host
+  behind the epoch fence, so this is safe for the clientbound packets. The fence does not cover
+  the serverbound packets. A serverbound id that arrives before the accept of the `player_position`
+  after `respawn` belongs to the old dimension. Until that accept, such an id resolves only to a
+  player (TRK-ID-004). A log or a message across worlds names a dimension and an id.
+- **Width.** An id fits the 32-bit wire id. `EntityId` and `PlayerSession` hold 32 bits, so
+  `wire_id` has nothing to truncate. A player id is `2s + 1` of the session `s`, so the host
   session counter covers `[1, 2^30)`. At the end it wraps to 1 and skips the live sessions, as
   the id counter does. `player_network_id` does not truncate. No login limit for the lifetime of
   the server follows.
@@ -424,8 +474,8 @@ This map is a proposal of the author. It adds no crate.
 - `mcrs_minecraft_replication_codec` (no Bevy) keeps the packet functions: the step of a mob
   tracker, the choice of a move packet, the spawn bundles, the list packets. It takes the value
   types of `mcrs_minecraft_replication` that the functions read: `AttributeState`,
-  `PlayerEntries`, `Pose`, `record`, `wire_id`. It loses `EntityCodec`, `HoldSet`, `DeltaBase`
-  per tier, `Motion`, `Delivery`, `MobTrackers`, `PlayerInput`, `Backlog`, the policy of
+  `PlayerEntries`, `Pose`, `record`, `wire_id`. It loses `EntityCodec`, `HoldSet`,
+  `Delivery`, `MobTrackers`, `PlayerInput`, `Backlog`, the policy of
   `PlayerList` and the throttle state. Of the mob trackers, only the tracker step stays.
 - `mcrs_minecraft_engine_entity_motion_replication` (engine) holds `Viewers`, the last-sent
   component, the entity data entries component, the index by column, the pairing system and the
@@ -442,11 +492,11 @@ By the end of the migration these go. A re-export of an old path is not a deleti
 
 | Item | Crate or file |
 |---|---|
-| `Muxer`, `Muxers`, planner, viewer, subscription, tile reach, tile stream, view | `mcrs_engine_muxer`, in step 3; `chunk_stream` stays for the columns |
-| each item but `ViewerId`: `TileDelta`, `TileDeltas`, `TileBlob`, `Tier`, `EntityEvent`, `ViewerBytes`, `ReplicationCodec` | `mcrs_engine_tile_delta`, in step 3; `ViewerId` stays for the columns |
+| `Muxer`, `Muxers`, viewer, crowd view, tile reach, tile stream, view | `mcrs_engine_muxer`, in step 3; `chunk_stream` stays for the columns |
+| each item but `ViewerId` and the record table: `TileDelta`, `TileDeltas`, `EntityEvent`, `ViewerBytes`, `ReplicationCodec` | `mcrs_engine_tile_delta`, in step 3; `ViewerId` stays for the columns |
 | `chunk_stream`, `ViewerId`, and the crates `mcrs_engine_muxer` and `mcrs_engine_tile_delta` | in the column step |
 | `ReplicationData`, `PlayerData`, `MobReport` | `mcrs_minecraft_replication`, in step 3; the crate goes in step 4 |
-| `EntityCodec`, `HoldSet`, `DeltaBase` per tier, `Motion`, `Delivery`, `MobTrackers` (the tracker step stays), `PlayerInput`, `Backlog`, the policy of `PlayerList` | `mcrs_minecraft_replication_codec` |
+| `EntityCodec`, `HoldSet`, `Delivery`, `MobTrackers` (the tracker step stays), `PlayerInput`, `Backlog`, the policy of `PlayerList` | `mcrs_minecraft_replication_codec` |
 | `EntityReplication`, `TileDeltaLog`, the Muxer plugin, the backlog, the entity part of `MuxerStage` and `MuxerLink` | `mcrs_minecraft_engine_edge` |
 | `MuxerStage`, `MuxerLink` | `mcrs_minecraft_engine_edge`, in the column step |
 | `PacketPayload::Replication`, `QueuedPacket::Records`, `append_deferred` and the deferred lane | `mcrs_minecraft_engine_bus`, `mcrs_minecraft_engine_bridge`, `mcrs_minecraft_network` |
@@ -467,8 +517,8 @@ goes:
 
 - the terms viewer, subject, tile, tier, delta base and spawn bundle get their own definitions;
 - the even ids of the section on ids follow the allocation of this RFD;
-- TRK-RNG-003 loses the choice of pairing by tiles and the cap and budget text;
-- the update of a player subject loses the reference to the tiers;
+- TRK-RNG-003 loses the choice of pairing by tiles and keeps no limit of shown players;
+- the update of a player subject keeps its update interval of 2 ticks;
 - the row on the ground flag of a player subject names the codec of this RFD;
 - TRK-DEV-006 goes (section "A subject at rest").
 
@@ -497,11 +547,13 @@ records each difference from the list in the pull request.
    join and leave messages to all players. The events of `DimOutput`, with their causes, feed it.
    The host builds the list packets with the functions of `mcrs_minecraft_replication_codec`.
    Deletes the policy of `PlayerList` and its use in `EntityCodec`: the roster, the profile entry
-   before a spawn, the latency map and its feed through `MuxerLink`, the join and leave messages,
-   the nearest-80 policy, the linger, the period of 1200 ticks and the player count in the header.
-   Behaviour: the tab list matches the game. Rules: new rules for the scope of the list, the
-   profile entry before a spawn, the latency period, and the causes and order of join and leave,
-   written first.
+   before the spawn of a listed player, the latency map and its feed through `MuxerLink`, the
+   join and leave messages, the nearest-80 policy, the linger, the period of 1200 ticks and the
+   player count in the header.
+   `EntityCodec` keeps the profile-only entry before each spawn of an unlisted player. It keeps
+   no record of the entries of a client.
+   Behaviour: the tab list matches the game when no player is unlisted. Rules:
+   `docs/spec/player-list.md`, PLIST-SCP-001 to PLIST-UNL-007.
 3. **All entities in the dimension world.** Mobs, items, falling blocks and players move
    together, so one connection never has entity bytes in two lanes. Add `Viewers`, the last-sent
    component, the entity data entries, the placement epoch, the index, the leave queue, the
@@ -510,14 +562,14 @@ records each difference from the list in the pull request.
    that order. Migrate `mcrs_minecraft_vanilla_item_entity`, `mcrs_minecraft_vanilla_falling_block`
    and the engine mob and player systems, with their tests, to the entries and the messages.
    Deletes:
-   - in `mcrs_engine_muxer`: `Muxer`, `Muxers`, planner, viewer, subscription, tile reach, tile
+   - in `mcrs_engine_muxer`: `Muxer`, `Muxers`, viewer, crowd view, tile reach, tile
      stream and view; `chunk_stream` stays;
-   - in `mcrs_engine_tile_delta`: each item but `ViewerId`, among them `TileDelta`, `TileDeltas`,
-     `TileBlob`, `Tier`, `EntityEvent`, `ViewerBytes` and `ReplicationCodec`; `ViewerId` stays;
+   - in `mcrs_engine_tile_delta`: `TileDelta`, `TileDeltas`, `EntityEvent`, `ViewerBytes` and
+     `ReplicationCodec`; `ViewerId` and the record table stay;
    - in `mcrs_minecraft_replication`: `ReplicationData`, `PlayerData` and `MobReport`;
-   - in `mcrs_minecraft_replication_codec`: `EntityCodec`, `HoldSet`, `DeltaBase` per tier,
-     `Motion`, `Delivery`, `MobTrackers` with its throttle state, `PlayerInput` and `Backlog`; the
-     tracker step stays as a function over the last-sent component;
+   - in `mcrs_minecraft_replication_codec`: `EntityCodec`, `HoldSet`, `Delivery`,
+     `MobTrackers` with its throttle state, `PlayerInput` and `Backlog`; the tracker step stays as a
+     function over the last-sent component, and the delta base of a player moves into that component;
    - in the host: `EntityReplication`, the Muxer plugin, the backlog, `TileDeltaLog`, the entity
      part of `MuxerStage` and `MuxerLink`, `ClientOutput.tiles`, the stamp of `DimOutput` packets,
      `PacketPayload::Replication`, `QueuedPacket::Records` and `append_deferred`;
@@ -527,8 +579,7 @@ records each difference from the list in the pull request.
 
    After this step, no entity uses the first model. The pull request carries the bench with many
    moving players in one dimension, before and after, and the counting-allocator test of the
-   batch. Behaviour: the range is capped by the view distance; every player in range at its full
-   rate; a slow client no longer loses moves; a subject at rest refreshes as the game does;
+   batch. Behaviour: the range is capped by the view distance; each player in range, at the full rate; a slow client no longer loses moves; a subject at rest refreshes as the game does;
    hidden and respawned players by PLD-DTH-002 and PLD-NET-005. Rules: TRK-RNG-001, TRK-RNG-002
    without the column condition, TRK-SPN-001, TRK-SPN-002, TRK-UPD-001 to TRK-UPD-017,
    IEN-NET-004, PLD-DTH-002, PLD-NET-005, DMG-NET-003, DMG-NET-004, and a new rule for the update
@@ -550,12 +601,13 @@ needs step 4 and the column pipeline.
 
 ## What is dropped
 
-The maintainer dropped these behaviours from the default. Each one can come back later as an
+The maintainer dropped these behaviours. Each dropped behaviour can come back later as an
 optional plugin, after a measurement shows the need and the maintainer chooses it by the
 procedure of RFD 2. Below the limit of such a plugin, the result must equal the game.
 
-- Distance tiers for players, and their per-tier bases and keyframes.
-- The cap of visible players and the layers by rank.
+- Distance tiers of tiles, their keyframes and their stepped paths.
+- The layers by rank inside a tile, and their cap.
+- The limit of shown players and the slower update rates by rank.
 - The byte budget per viewer and its accumulator.
 - The pairing of players by a square of tiles.
 - The throttle of a slow connection that drops mob moves and resends state later.
@@ -574,8 +626,8 @@ by distance, density control, edges as processes, a parallel Muxer.
 - **#155 closes.** Its premise of a subscription by chunk in the edge core is superseded. Its
   goal remains: a broadcast is encoded once and framed once. The encode system and
   `SharedFrames` meet it. The pull request of step 3 shows the counter test.
-- **#156 is reframed.** The default is the game. A visibility budget becomes a possible plugin.
-  Its issue asks for a measurement first, and names the result that would justify the plugin.
+- **#156 is reframed.** The measurement that its issue asks for exists for a crowd lobby. A limit
+  of shown players or a budget by bytes stays a possible plugin.
 - **Affected:** #784 (the tracker without the engine: the packet functions are that API), #157
   (the measurement of player info), #163 (the edge as a process: the host keeps framing and
   encryption), #787 (the order of block packets with entity packets: both now come from the
@@ -606,8 +658,8 @@ by distance, density control, edges as processes, a parallel Muxer.
 - **Tick cost.** Pairing and encoding now run inside the tick of a dimension. The work follows
   change and due refreshes, but a crowd that moves at once costs time in that tick. The bench of
   step 3 measures it.
-- **Bandwidth in a crowd.** Without tiers and a budget, a large crowd costs each viewer more
-  bytes. This is the cost of parity. A plugin answers it when a measurement asks.
+- **Bandwidth in a crowd.** The moves of players grow with the square of the players in view. No
+  byte budget answers a connection that is slower than that traffic.
 - **No backpressure.** Today the deferred lane drains only when the socket has room, and the
   throttle sheds mob moves. After step 3, the queue of a slow client grows. The writer task
   ends it when the socket does not take one batch in 30 s. The bridge ends it when the unsent
@@ -630,16 +682,17 @@ The maintainer accepted these points on 2026-12-16.
    one pairing system, one encode system. The host `Muxer`, `EntityCodec`, `ReplicationCodec`
    and the off-tick stage go.
 4. The defaults are those of the game: the tracking range of TRK-RNG-001, which is the range of
-   the type within the view distance. No tiers, cap, budget, square of 4 tiles, throttle, list of
-   the 80 nearest or latency of 60 seconds.
+   the type within the view distance. No budget, square of 4 tiles, throttle, list of the 80
+   nearest or latency of 60 seconds. The option to limit the shown players is removed (section "A
+   limit and bands for players").
 5. The host owns the connections, the sessions, the latency and the tab list. `DimOutput`
    feeds it.
 6. The held columns of a client are a player component in its dimension world.
 7. The host gives player ids, stable across dimensions. Each dimension world allocates the other
    ids from its own range. `MotionHold` goes.
 8. Encode once and frame once stay.
-9. #102 and #155 close with this work. #156 is reframed: a budget is a possible plugin, after a
-   measurement.
+9. #102 and #155 close with this work. #156 is reframed: a budget by bytes is a possible plugin,
+   after a measurement.
 
 The maintainer accepted these points of the review on 2026-12-16.
 
@@ -678,8 +731,8 @@ The maintainer accepted these points of the review on 2026-12-16.
 
 - A bench of step 3 where pairing and encoding of a crowd in one dimension exceed the tick
   budget of that dimension.
-- A measurement where the bytes per viewer of a realistic crowd exceed what a client connection
-  carries. That result is the case for the plugin of #156, not for a return of the host model.
+- A measurement where the bytes per viewer of a realistic crowd
+  exceed what a client connection carries. That result is the case for the plugin of #156, not for a return of the host model.
 - A measurement where the memory of stalled connections without backpressure is a problem
   before the kick.
 - A need to see across a boundary of worlds, such as a split of one dimension into shards. Then
@@ -749,7 +802,7 @@ against the code. All 13 hold and are changed in the text:
    `EntityIdCounter` replaces `CellEntityIds`.
 10. The ranges start at 2 today. The counter covers `[2, 2^31)` and wraps to 2.
 11. `player_network_id` truncates. The session counter now checks the width.
-12. A respawn in the same world toggles `HiddenPlayer` and moves no entity. The cause "respawn"
+12. A respawn in the same world toggles the visibility and moves no entity. The cause "respawn"
     is gone from the events.
 13. `Viewers` now holds only viewer entities. The encode system reads the session and the epoch
     from the viewer.
@@ -802,3 +855,21 @@ Rejected: none.
 - The design note that this RFD replaces. `docs/replication.md`.
 - Pull request #1277: a dimension is one world.
 - Issues #102, #155, #156, #157, #163, #784, #787.
+
+## Status
+
+2026-12-25: step 1 is built. Each dimension world gives the ids of its entities.
+
+2026-12-25: step 3 is not built, so the host `Muxer` still chooses what each viewer receives. It
+follows determination 4 for players: the record table is in the host until step 3 moves it. Two rules bound the work of the choice:
+
+- When the product of the viewers and the players that are not hidden is more than 128 × 128, a viewer
+  gets a plan at its turn, one tick in ten. A new viewer and a viewer that moved more than 8 blocks
+  get it earlier. One plan gains each player in reach.
+- When no visible player changed its position, a viewer that stands still and has a full choice
+  gets no plan.
+
+One rule bounds the delay of the host `Muxer`. When the ends of 2 or more ticks wait, one step applies
+all of them and sends one output with the newest state. Without this rule, a slow thread sends each old
+tick, and its delay grows without a bound. The update interval counts outputs, not ticks, so no player
+starves in an overload (`docs/replication.md`, section 7.12).

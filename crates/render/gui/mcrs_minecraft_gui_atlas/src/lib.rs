@@ -14,4 +14,4 @@ pub use gui_sprite_id::GuiSpriteId;
 pub use gui_texture_id::GuiTextureId;
 pub use inflate_zip::inflate_zip;
 pub use sprite::{Border, GuiSprite, Scaling, ScalingError};
-pub use stitch_request::{StitchRequest, StitchRequests, background_region};
+pub use stitch_request::{StitchRequest, StitchRequests};

@@ -27,6 +27,8 @@ except where this file or `AGENTS.md` says otherwise. `AGENTS.md` wins on a conf
   `[workspace.dependencies]`, and `#![no_std]` with `alloc`, or a commit message that names the
   dependency that needs `std`. A crate under `crates/{base,wire,network,data,rules}` does not
   require Bevy. No automatic check confirms the Bevy rule or the `no_std` rule.
+- A hand-written source file does not end in `_keys.rs`. `mcrs_minecraft_keys_generator` owns these
+  files and deletes the ones that it does not write.
 - A system function is never `pub` only so that another crate can order against it. Export a
   `SystemSet` and put the system in it. A public system is a promise that a caller can add it
   without the plugin, with every resource and message it reads.
@@ -60,6 +62,7 @@ Search these crates before you write a helper.
 - Random sources: `mcrs_minecraft_random`; `Random`.
 - Atomic file write: `mcrs_atomic_file`; `write_atomic`.
 - Format codes after a section sign: `mcrs_minecraft_text`; `FormatCode::from_char`.
+- Yaw and pitch: `Look` of `mcrs_minecraft_core` for raw angles, `Rotation` of `mcrs_minecraft_motion_state` for a limited rotation. Do not add a third type.
 
 A table of the wire level (format codes, colour names, key names) has one parser in its
 canonical home. A crate that reads the same characters matches on that type and never lists

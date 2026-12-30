@@ -1,9 +1,8 @@
-use bevy_app::{App, SubApp};
+use bevy_app::App;
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_command_context::{CommandResult, CommandTargets, PlayerEntry};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_login::login::JoinLimits;
-use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaNodesExt, join_names};
 
@@ -22,12 +21,6 @@ pub(crate) fn add(app: &mut App) {
         let mut list = list.runs_with(run, |(), _| Listing::Names);
         list.literal("uuids").runs_with(run, |(), _| Listing::Uuids);
     });
-}
-
-pub(crate) fn copy_join_limits(host: &World, _: &DimensionBuild<'_>, sub_app: &mut SubApp) {
-    if let Some(limits) = host.get_resource::<JoinLimits>() {
-        sub_app.insert_resource(*limits);
-    }
 }
 
 fn name_and_uuid(player: &PlayerEntry) -> Text {

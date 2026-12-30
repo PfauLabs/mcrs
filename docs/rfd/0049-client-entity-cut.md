@@ -51,13 +51,13 @@ The author read the facts at commit `9c2614f7f`. Each `cargo tree` command ran w
 | `entity_damaged` | 11 | `EntityDamaged` |
 | `item_entity_stack` | 8 | `ItemEntityStack` |
 | `fuse` | 24 | `Fuse` and the system that burns it |
-| `tracked_velocity` | 107 | `TrackedVelocity` and the system that ticks it |
+| `tracked_velocity` | 107 | `VelocityApproach` and the system that ticks it and `Velocity` |
 | `orb_interpolation` | 107 | `OrbInterpolation` and the system that steps it |
 | `ticked` | 6 | `ticked`, which tells if the tick changed the `Age` of an entity |
 | `motion_tick` | 16 | `MotionTick` and the system that advances it |
 | `simulated_motion` | 35 | the start state of a simulated entity |
 | `simulated_step` | 86 | the step of the simulated entities |
-| `project_simulated_positions` | 16 | the copy of the simulated position into `Motion` |
+| `project_simulated_positions` | 16 | the copy of the simulated position into `Motion` (superseded, see "The public names") |
 | `remove_spent_entities` | 63 | the removal of a spent item, falling block, TNT or orb |
 | `client_tables` | 27 | a second copy of the collision tables |
 | `entity_light` | 90 | the light sample at the eye of an entity |
@@ -73,7 +73,7 @@ client client_entity client_headless
 
 `client_headless` adds `ClientEntityPlugin` to the core plugins of the bot. `client` adds it in
 `web.rs`. A test of `client` reads `EntityDamaged`. No other crate names an item of the crate.
-`NetworkEntities`, `TrackedVelocity`, `OrbInterpolation`, `ItemEntityStack`, `AddEntityData`,
+`NetworkEntities`, `OrbInterpolation`, `ItemEntityStack`, `AddEntityData`,
 `Fuse`, `DEATH_EVENT`, `WORLD_LIMIT` and the module `delta` have no user outside the crate. The
 hit of `sync_path` in the tests of `protocol_clientbound` is the name of a test, not a call.
 
@@ -204,7 +204,7 @@ three values of `entity_visual_frame` from the truth that `client_entity` keeps.
 |---|---|---|---|
 | `EntityLight` | `Motion`, `SyncedData`, the light of `ColumnStore` | `client_entity` | `client_entity_view` |
 | `SleepingBed` | `SyncedData::sleeping_position`, the blocks of `ColumnStore`, the bed tag | `client_entity` | `client_entity_view` |
-| `TickVelocity` | `TrackedVelocity` at each entity tick | `client_entity` | `client_entity_view` |
+| `TickVelocity` | `Velocity` at each entity tick | `client_entity` | `client_entity_view` |
 
 Each value is materialized derived state with one owner. The cost model does not change.
 `EntityLight` changes when `Motion` or `SyncedData` of an entity changes, or when a column of its
@@ -217,13 +217,13 @@ drawing state of an entity, and it runs none of the four systems of light and be
 This is a change of design, not a move of files.
 
 - Today `receive.rs` adds `SleepingBed` and `TickVelocity` to a player in its spawn bundle. After
-  the change, `client_entity_view` adds them. An observer of `Add` on `TrackedVelocity` adds
-  `TickVelocity::new` with the value of `TrackedVelocity` to an entity of the kind `Player`. That
+  the change, `client_entity_view` adds them. An observer of `Add` on `VelocityApproach` adds
+  `TickVelocity::new` with the value of `Velocity` to an entity of the kind `Player`. That
   is the start value of today. `SleepingBed` gets the default value, as today.
-- Today `tick_velocities` advances `TickVelocity` after it sets the next `TrackedVelocity`. After
-  the change, a system of `client_entity_view` advances `TickVelocity` from `TrackedVelocity`
+- Today `tick_velocities` advances `TickVelocity` after it sets the next `Velocity`. After
+  the change, a system of `client_entity_view` advances `TickVelocity` from `Velocity`
   after the set `ClientEntityMotion`, in the same fixed tick. It gives the same value, because
-  no system writes `TrackedVelocity` between the two.
+  no system writes `Velocity` between the two.
 - `ticked` moves to `tick.rs` of `engine_entity_visual`, the file that advances `Age`. It tells if
   that system changed the `Age` of an entity in this tick. `client_entity` calls it from three
   files and `client_entity_view` calls it from one. It needs no new dependency.
@@ -239,16 +239,21 @@ This is a change of design, not a move of files.
 
 | Name | Crate, file | Change |
 |---|---|---|
-| `ClientEntityMotion` | `client_entity`, `plugin.rs` | New. A `SystemSet` and a schedule label, not a name space. In `FixedUpdate` it holds `tick_velocities` and the two runs of `project_simulated_positions`. In `PostUpdate` it holds the run of `project_simulated_positions`. |
+| `ClientEntityMotion` | `client_entity`, `plugin.rs` | New. A `SystemSet` and a schedule label, not a name space. In `FixedUpdate` it holds `tick_velocities` and the two runs of `project_simulated_positions`. In `PostUpdate` it holds the run of `project_simulated_positions`. Superseded in part: see the text below this table. |
 | `ticked` | `engine_entity_visual`, `tick.rs` | New public function. It leaves `client_entity`. |
 | `motion_path`, `sync_path` | `client_entity`, `receive_movement.rs` | The module `delta` ends. The two functions become private. They have no user outside the crate. |
 | `EntityDamaged` | `client_entity`, `receive.rs` | It moves by open question 1 and keeps its path at the crate root. |
 | `AddEntityData` | `client_entity` | No change. Open question 2. |
 | the systems of `entity_light.rs` and `sleeping_beds.rs` | `client_entity_view` | `pub(crate)`. `ClientEntityRenderPlugin` adds them. |
 
+Superseded: the text of this RFD about `project_simulated_positions`. The system and its module no
+longer exist. The `Transform` of a client entity holds its current position and its current rotation,
+and each reader takes them from there. `Motion` holds the previous values and the state of the
+interpolation. `ClientEntityMotion` holds only `tick_velocities`, in `FixedUpdate`.
+
 No item becomes public only for a test. No step leaves a re-export of a moved item.
 
-`client_entity_view` gets a normal dependency on `client_entity`: it reads `TrackedVelocity` and
+`client_entity_view` gets a normal dependency on `client_entity`: it reads `VelocityApproach` and
 orders after `ClientEntityMotion`. The one crate above `client_entity_view` is `client`, which
 holds `client_entity` today. Thus no user pays for a new crate.
 
@@ -267,8 +272,8 @@ Open question 1 is accepted. Thus the crate ends at 14 entries, with a margin of
 
 The 14 entries of `client_entity` after step 2: `lib`, `plugin`, `receive`, `receive_movement`,
 `network_entities`, `add_entity_data`, `item_entity_stack`, `fuse`, `tracked_velocity`,
-`orb_interpolation`, `motion_tick`, `simulated_step`, `project_simulated_positions`,
-`remove_spent_entities`.
+`orb_interpolation`, `motion_tick`, `simulated_step`, `project_simulated_positions` (superseded, see
+"The public names"), `remove_spent_entities`.
 
 The new description of `client_entity`: "The client entities that the server adds: the packets
 that add, move and change an entity, the network id of each entity, and the local steps of the

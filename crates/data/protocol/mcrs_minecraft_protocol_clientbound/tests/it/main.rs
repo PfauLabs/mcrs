@@ -13,12 +13,14 @@ mod entity {
 }
 mod session {
     mod chat_wire;
+    mod debug_views;
     mod display_packets;
     mod experience_packets;
     mod inventory_packets;
     mod join_packets;
     mod serverbound_game_packets;
     mod text;
+    mod value_forms;
 }
 mod world {
     mod block_entity_wire;

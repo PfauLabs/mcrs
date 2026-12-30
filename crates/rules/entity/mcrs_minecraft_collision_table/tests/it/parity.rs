@@ -1,14 +1,14 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_body_grid::push_entity;
 use mcrs_minecraft_collision_query::EntityCollider;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::PushFlags;
+use mcrs_minecraft_collision_query::PushRow;
+use mcrs_minecraft_collision_query::PushRules;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::TeamSlot;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::push_entity;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -27,7 +27,7 @@ use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_physics_fixtures::ListedBodies;
+use mcrs_minecraft_physics_fixtures::ListedEntities;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 
 use crate::common;
@@ -74,16 +74,16 @@ fn replay(
         for (min, max, state) in fixture::changes_before(fixture, tick) {
             world.fill(min, max, state);
         }
-        let rows: Vec<GridRow> = entities
+        let rows: Vec<PushRow> = entities
             .iter()
             .enumerate()
-            .filter_map(|(index, entity)| grid_row(entity, index))
+            .filter_map(|(index, entity)| push_row(entity, index))
             .collect();
-        let bodies = ListedBodies {
+        let colliders = ListedEntities {
             colliders: colliders.to_vec(),
             rows,
         };
-        let view = View::new(&world, &bodies, tables);
+        let view = View::new(&world, &colliders, tables);
         for (index, entity) in entities.iter_mut().enumerate() {
             if entity.failure.is_some() {
                 continue;
@@ -91,7 +91,7 @@ fn replay(
             let Some(Some(expected)) = entity.recorded.ticks.get(tick).copied() else {
                 continue;
             };
-            let own = grid_row(entity, index);
+            let own = push_row(entity, index);
             actions.clear();
             let living = entity.row.category.is_living();
             let orientation = OrientationState::default();
@@ -119,7 +119,7 @@ fn replay(
             if let Some(own) = own {
                 let stream = KeyedStream::new(&own.key, tick as u64);
                 push_entity(
-                    &bodies,
+                    &colliders,
                     &own,
                     &rules,
                     &stream,
@@ -133,23 +133,23 @@ fn replay(
     }
 }
 
-fn grid_row(entity: &Simulated<'_>, index: usize) -> Option<GridRow> {
+fn push_row(entity: &Simulated<'_>, index: usize) -> Option<PushRow> {
     entity.row.category.is_living().then(|| {
-        let id = EntityId(index as u64 + 1);
+        let id = EntityId(index as u32 + 1);
         let width = entity.row.dimensions.width;
-        GridRow {
+        PushRow {
             position: entity.body.position,
             previous: entity.body.position,
             half_width: width / 2.0,
             height: entity.row.dimensions.height,
             key: EntityUuid::from_u128(u128::from(index as u32)),
-            id,
+            host: u64::from(id.0),
             root_vehicle: id,
             team: TeamSlot::default(),
             flags: if entity.recorded.kind == "armor_stand" {
-                GridFlags::empty()
+                PushFlags::empty()
             } else {
-                GridFlags::PUSHABLE
+                PushFlags::PUSHABLE
             },
             push_targets: if entity.recorded.kind == "armor_stand" {
                 PushTargets::None
@@ -184,7 +184,7 @@ fn server_entities_follow_the_vanilla_fixtures() {
             .filter_map(|recorded| {
                 let sample = recorded.ticks.first().copied().flatten()?;
                 Some(EntityCollider {
-                    bounds: Aabb::of_body(DVec3::from_array(sample.pos), 1.0, 1.0),
+                    bounds: Aabb::of_entity(DVec3::from_array(sample.pos), 1.0, 1.0),
                     id: EntityId(1000),
                 })
             })

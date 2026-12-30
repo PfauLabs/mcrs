@@ -7,7 +7,7 @@ use crate::spread_table::SpreadTable;
 #[inline]
 fn spread(
     from: CellIndex,
-    field: &LightField,
+    field: &mut LightField,
     table: &SpreadTable,
     blocks: &BlockSnapshot,
     registry: &LightRegistry,
@@ -58,7 +58,7 @@ fn spread(
 }
 
 pub fn relax(
-    field: &LightField,
+    field: &mut LightField,
     table: &SpreadTable,
     blocks: &BlockSnapshot,
     registry: &LightRegistry,

@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_codec.workspace = true
 fixedbitset.workspace = true
 glam.workspace = true
 mcrs_minecraft_block.workspace = true
@@ -18,10 +19,10 @@ mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
@@ -33,6 +34,10 @@ mcrs_voxel.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
+mcrs_minecraft_item_stack_saved.workspace = true
+mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_snbt.workspace = true
 serde_json.workspace = true

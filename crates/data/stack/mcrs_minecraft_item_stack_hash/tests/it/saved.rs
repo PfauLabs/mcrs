@@ -45,8 +45,6 @@ use crate::plain_golden::json_of;
 use crate::plain_golden::read_json;
 use crate::plain_golden::type_of;
 use mcrs_minecraft_fixtures::unhex;
-use mcrs_minecraft_item_stack_fixtures::same;
-use mcrs_minecraft_item_stack_fixtures::same_map;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;
@@ -74,7 +72,7 @@ fn with_components(components: &str) -> NbtCompound {
 
 fn assert_same(actual: &NbtCompound, expected: &NbtCompound, case: &str) {
     assert!(
-        same_map(actual, expected),
+        actual.eq_unordered(expected),
         "{case}: wrote {}, expected {}",
         write_compound(actual),
         write_compound(expected)
@@ -678,11 +676,22 @@ fn the_optional_form_is_an_empty_map_and_the_slot_is_an_unsigned_byte() {
         Ok(Some(stone.clone()))
     );
 
-    let slots: [(&str, Result<u8, SavedError>); 4] = [
+    let slots: [(&str, Result<u8, SavedError>); 12] = [
         (r#"{id:"stone"}"#, Ok(0)),
         (r#"{id:"stone",Slot:5b}"#, Ok(5)),
         (r#"{id:"stone",Slot:-1b}"#, Ok(255)),
-        (r#"{id:"stone",Slot:5}"#, Err(SavedError::BadSlot)),
+        (r#"{id:"stone",Slot:5}"#, Ok(5)),
+        (r#"{id:"stone",Slot:5L}"#, Ok(5)),
+        (r#"{id:"stone",Slot:1.75d}"#, Ok(1)),
+        (r#"{id:"stone",Slot:-0.5d}"#, Ok(0)),
+        (r#"{id:"stone",Slot:-1}"#, Err(SavedError::BadSlot)),
+        (r#"{id:"stone",Slot:257}"#, Err(SavedError::BadSlot)),
+        (
+            r#"{id:"stone",Slot:4294967297.0d}"#,
+            Err(SavedError::BadSlot),
+        ),
+        (r#"{id:"stone",Slot:NaNd}"#, Err(SavedError::BadSlot)),
+        (r#"{id:"stone",Slot:"1"}"#, Err(SavedError::BadSlot)),
     ];
     for (input, expected) in slots {
         let read = read_saved_with_slot(&saved(input), &Names).map(|slotted| slotted.slot);
@@ -835,7 +844,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let written = patch.get(&key).expect("the writer wrote the component");
         let expected = tag_of(&bytes);
         if matches!(expected, NbtTag::Compound(_) | NbtTag::List(_)) {
-            assert!(same(written, &expected), "{} {hex}", value.kind);
+            assert!(written.eq_unordered(&expected), "{} {hex}", value.kind);
         } else {
             assert_eq!(bytes_of(written), bytes, "{} {hex}", value.kind);
         }

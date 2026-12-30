@@ -251,21 +251,6 @@ fn write_sky(sky: Option<Res<Sky>>, extracted: Option<Res<ExtractedSky>>, queue:
     queue.write_buffer(&sky.uniform, 0, bytemuck::bytes_of(&extracted.uniform));
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the pipelines are queued only when the sky effects or the transparency mode change"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the system writes a cached pipeline only after it finds the entry missing or stale, so each write is a change"
-    )
-)]
 fn prepare_sky(
     sky: Option<ResMut<Sky>>,
     extracted: Option<Res<ExtractedSky>>,
@@ -335,13 +320,6 @@ fn sky_pipeline(sky: &Sky, draw: &SkyDraw) -> RenderPipelineDescriptor {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the system writes a cached bind group only after it finds the entry missing or stale, so each write is a change"
-    )
-)]
 fn prepare_sky_bind_groups(
     mut commands: Commands,
     binds: Option<ResMut<SkyBindGroups>>,

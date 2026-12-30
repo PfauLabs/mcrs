@@ -192,7 +192,7 @@ fn inv_ins_003_a_pickup_skips_each_slot_that_refuses_the_stack() {
 #[test]
 fn ien_pck_001_standing_player_pickup_reach_bounds() {
     let feet = DVec3::new(0.5, -60.0, 0.5);
-    let reach = pickup_box(Aabb::of_body(feet, 0.6, 1.8), None);
+    let reach = pickup_box(Aabb::of_entity(feet, 0.6, 1.8), None);
     let cases = [
         (DVec3::new(1.40, 0.0, 0.0), true),
         (DVec3::new(1.45, 0.0, 0.0), false),
@@ -201,15 +201,15 @@ fn ien_pck_001_standing_player_pickup_reach_bounds() {
         (DVec3::new(0.0, 2.30, 0.0), false),
     ];
     for (offset, reached) in cases {
-        let item = Aabb::of_body(feet + offset, 0.25, 0.25);
+        let item = Aabb::of_entity(feet + offset, 0.25, 0.25);
         assert_eq!(reach.intersects(&item), reached, "offset {offset}");
     }
 }
 
 #[test]
 fn ien_pck_001_a_passenger_reaches_around_its_vehicle_with_no_vertical_growth() {
-    let player = Aabb::of_body(DVec3::new(0.0, 1.0, 0.0), 0.6, 1.8);
-    let vehicle = Aabb::of_body(DVec3::new(3.0, 0.0, 0.0), 1.4, 0.5);
+    let player = Aabb::of_entity(DVec3::new(0.0, 1.0, 0.0), 0.6, 1.8);
+    let vehicle = Aabb::of_entity(DVec3::new(3.0, 0.0, 0.0), 1.4, 0.5);
     let reach = pickup_box(player, Some(vehicle));
     assert_eq!(reach.max.x, vehicle.max.x + 1.0);
     assert_eq!([reach.min.y, reach.max.y], [vehicle.min.y, player.max.y]);

@@ -483,15 +483,15 @@ input crate.
 |-|-|-|-|
 | `mcrs_minecraft_resource` | 1, `crates/base/vocab` | adds `resolve_error.rs`, the resolution traits in `id.rs`, and a path-first order of `ResourceLocation` | 7 |
 | `mcrs_minecraft_wire` | 2, `crates/wire` | adds `from_wire.rs`, `wire_id.rs` and `registry_id.rs` | 15 |
-| `mcrs_minecraft_registries` | 4, `crates/data/registry` | the store, the declarations, the diagnostics, the builder, the network snapshot | 15 |
+| `mcrs_minecraft_registries` | 4, `crates/data/registry` | the store, the declarations, the diagnostics, the builder, the network snapshot | 14 |
 | `mcrs_minecraft_registry_load` (new) | 4, `crates/data/registry` | the data pack input | 6 |
 | `mcrs_minecraft_registry_receive` (new) | 4, `crates/data/registry` | the network input | 2 |
 
 `crates/data/registry` holds 11 crates today and 13 after. Both new crates use `std`, because
 `mcrs_minecraft_registries` and `mcrs_minecraft_datapack` do.
 
-**`mcrs_minecraft_registries`, 15 entries:** `bevy.rs`, `builder.rs`, `declaration.rs`,
-`diagnostics.rs`, `dispatch.rs`, `lib.rs`, `network.rs`, `origin.rs`, `refs.rs`, `registries.rs`,
+**`mcrs_minecraft_registries`, 14 entries:** `bevy.rs`, `builder.rs`, `declaration.rs`,
+`diagnostics.rs`, `lib.rs`, `network.rs`, `origin.rs`, `refs.rs`, `registries.rs`,
 `registry.rs`, `source.rs`, `tag_entry.rs`, `tags.rs`, `wire.rs`.
 
 - `builder.rs` is `load.rs` without the file reader. It holds `RegistriesBuilder`, the trait and
@@ -544,9 +544,8 @@ crate has `mcrs_minecraft_engine_registries`, and the receive crate has
 0 crates on each side. Migration step 4 removes the edge, and it is the step that removes the
 line of `wide-directory`.
 
-`dispatch.rs` (1,255 lines) holds the serde support of the attribute `#[dispatch]`. It names no
-registry type. It stays, because no crate uses it without `mcrs_minecraft_registries`, so a crate
-for it has no witness.
+The serde support of a registry value is the attribute `#[data_value(registry = R)]` of
+`mcrs_minecraft_data_value` (RFD 78).
 
 ### Items that become public
 
@@ -625,7 +624,7 @@ Steps 2 to 4 are implemented. This section lists each place where the code diffe
 above. The text above stays as the record of the design.
 
 - `Registries::stack` and `known_packs` do not exist. `Loaded.stack` holds the pack stack. The new
-  resource `KnownPacks` in `mcrs_minecraft_engine_registries` serves `start_configuration`.
+  resource `SelectedPacks` in `mcrs_minecraft_engine_registries` serves `start_configuration`.
 - `Origin` keeps one field, `known: bool`.
 - `Typed` is in `mcrs_minecraft_datapack`.
 - `mcrs_minecraft_registry_receive` depends on `mcrs_minecraft_datapack`, because it uses

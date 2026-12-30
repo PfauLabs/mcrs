@@ -1,29 +1,28 @@
 use crate::disconnect_cause::DisconnectCause;
+use crate::disguised_line::DisguisedLine;
 use crate::player_chat::UnsignedPlayerChat;
-use alloc::string::String;
+use crate::typed_suggestions::TypedSuggestions;
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bytes::{BufMut, Bytes, BytesMut};
+use core::ops::Range;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::frame::PacketLife;
-use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Encode, Packet};
+use mcrs_minecraft_protocol::{Encode, PackedPacket, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockDestruction, ClientboundBlockEntityData,
     ClientboundBlockEvent, ClientboundBlockUpdate, ClientboundChangeDifficulty,
     ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundChunkCacheRadius,
-    ClientboundCommandSuggestions, ClientboundContainerClose, ClientboundContainerSetContent,
-    ClientboundContainerSetSlot, ClientboundDisguisedChat, ClientboundEntityEvent,
-    ClientboundEntityPositionSync, ClientboundForgetLevelChunk, ClientboundGameEvent,
-    ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate, ClientboundLogin,
-    ClientboundOpenScreen, ClientboundPlayerAbilities, ClientboundPlayerCombatKill,
-    ClientboundPlayerLookAt, ClientboundPlayerPosition, ClientboundRespawn,
-    ClientboundSectionBlocksUpdate, ClientboundSetChunkCacheCenter, ClientboundSetCursorItem,
-    ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
-    ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundContainerClose, ClientboundContainerSetContent, ClientboundContainerSetSlot,
+    ClientboundEntityEvent, ClientboundEntityPositionSync, ClientboundForgetLevelChunk,
+    ClientboundGameEvent, ClientboundHurtAnimation, ClientboundLevelEvent, ClientboundLightUpdate,
+    ClientboundLogin, ClientboundPing, ClientboundPlayerAbilities, ClientboundPlayerLookAt,
+    ClientboundPlayerPosition, ClientboundRespawn, ClientboundSectionBlocksUpdate,
+    ClientboundSetChunkCacheCenter, ClientboundSetCursorItem, ClientboundSetHealth,
+    ClientboundSetHeldSlot, ClientboundSetTime, ClientboundTabList, ClientboundTickingState,
+    ClientboundTickingStep, OpenScreen,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
@@ -36,12 +35,21 @@ pub struct OutboundPlayerPacket {
     pub data: PacketPayload,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct BatchNumber(pub u64);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CrowdPicks {
+    pub batch: BatchNumber,
+    pub picks: Range<u32>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PacketTarget {
     SinglePlayer(PlayerSession),
     AllInDim(Entity),
     AllPlayers,
-    PlayerSet(SmallVec<[PlayerSession; 8]>),
+    PlayerSet(SmallVec<[PlayerSession; 2]>),
 }
 
 pub fn to(session: PlayerSession, data: PacketPayload) -> OutboundPlayerPacket {
@@ -99,7 +107,7 @@ pub fn to_target(target: PacketTarget, data: PacketPayload) -> OutboundPlayerPac
 
 #[derive(Clone, Debug)]
 pub enum PacketPayload {
-    LightUpdate(ClientboundLightUpdate<'static>),
+    LightUpdate(Box<ClientboundLightUpdate<'static>>),
     BlockUpdate(ClientboundBlockUpdate),
     SectionBlocksUpdate(ClientboundSectionBlocksUpdate<'static>),
     BlockEntityData(ClientboundBlockEntityData),
@@ -113,60 +121,60 @@ pub enum PacketPayload {
     },
     ChunkLoad {
         column: ColumnPos,
-        packet: Bytes,
-        life: PacketLife,
+        packet: PackedPacket,
     },
     ChunkUnload(ClientboundForgetLevelChunk),
     ChunkBatchStart(ClientboundChunkBatchStart),
     ChunkBatchFinished(ClientboundChunkBatchFinished),
     Replication(Vec<Bytes>),
+    Crowd(CrowdPicks),
     EntityPosSync(ClientboundEntityPositionSync),
-    PlayerLogin(ClientboundLogin),
-    Respawn(ClientboundRespawn),
+    PlayerLogin(Box<ClientboundLogin>),
+    Respawn(Box<ClientboundRespawn>),
     OpLevelEntityEvent(ClientboundEntityEvent),
     SetChunkCacheCenter(ClientboundSetChunkCacheCenter),
     SetChunkCacheRadius(ClientboundChunkCacheRadius),
-    PlayerInfoUpdate {
-        entry: PlayerInfoEntry,
-    },
+    PlayerInfo(Bytes),
     TabList(ClientboundTabList<'static>),
     PlayerPosition(ClientboundPlayerPosition),
     PlayerLookAt(ClientboundPlayerLookAt),
     PlayerAbilities(ClientboundPlayerAbilities),
     OwnEntityState(Bytes),
-    SystemChat(ClientboundSystemChatPacket<'static>),
-    PlayerChat(UnsignedPlayerChat),
-    DisguisedChat(ClientboundDisguisedChat<'static>),
+    Scenery {
+        column: ColumnPos,
+        packet: Bytes,
+    },
+    Ping(ClientboundPing),
+    SystemChat {
+        content: Text,
+        overlay: bool,
+    },
+    PlayerChat(Box<UnsignedPlayerChat>),
+    DisguisedChat(Box<DisguisedLine>),
     GameEvent(ClientboundGameEvent),
     Commands {
         packet: Bytes,
         life: PacketLife,
     },
-    CommandSuggestions(ClientboundCommandSuggestions<'static>),
+    CommandSuggestions(TypedSuggestions),
     SetTime(ClientboundSetTime),
     ChangeDifficulty(ClientboundChangeDifficulty),
     TickingState(ClientboundTickingState),
     TickingStep(ClientboundTickingStep),
     SetHealth(ClientboundSetHealth),
     HurtAnimation(ClientboundHurtAnimation),
-    PlayerCombatKill(ClientboundPlayerCombatKill<'static>),
+    PlayerCombatKill {
+        player_id: VarInt,
+        message: Text,
+    },
     SetHeldSlot(ClientboundSetHeldSlot),
     ContainerSetContent(ClientboundContainerSetContent),
     ContainerSetSlot(ClientboundContainerSetSlot),
     SetCursorItem(ClientboundSetCursorItem),
-    OpenScreen(ClientboundOpenScreen<'static>),
+    OpenScreen(OpenScreen<Text>),
     ContainerClose(ClientboundContainerClose),
     CustomPayload {
         channel: ResourceLocationBuf,
         data: Bytes,
     },
-}
-
-#[derive(Clone, Debug)]
-pub struct PlayerInfoEntry {
-    pub player_uuid: Uuid,
-    pub username: String,
-    pub properties: Vec<Property>,
-    pub game_mode: GameMode,
-    pub listed: bool,
 }

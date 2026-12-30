@@ -223,12 +223,10 @@ fn schedule_refresh(
     refresh.active = shown || refresh.logging || overlay.is_changed();
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn refresh_active(refresh: Res<Refresh>) -> bool {
     refresh.active
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn refresh_logging(refresh: Res<Refresh>) -> bool {
     refresh.logging
 }

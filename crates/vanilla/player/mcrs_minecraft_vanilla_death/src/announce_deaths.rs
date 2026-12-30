@@ -10,6 +10,6 @@ pub(crate) fn announce_deaths(
     writer.write_batch(
         described
             .read()
-            .filter_map(|message| announce_to(PacketTarget::AllPlayers, &message.text)),
+            .map(|message| announce_to(PacketTarget::AllPlayers, &message.text)),
     );
 }

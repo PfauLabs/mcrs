@@ -5,6 +5,7 @@ use crate::data::FROM_NATIVE;
 use crate::data::Span;
 use crate::data::TO_NATIVE;
 use crate::data::UP;
+use crate::data::entry;
 use crate::direction::Direction;
 use crate::schema::Schema;
 use crate::schema::{Domain, Registry};
@@ -14,7 +15,7 @@ use mcrs_minecraft_protocol_layout::{Layouts, layouts};
 #[derive(Clone, Copy, Debug)]
 enum Route {
     Identity { len: u32 },
-    Star(Span),
+    Table(&'static [[u8; 2]]),
     Chain,
 }
 
@@ -60,7 +61,8 @@ impl Remap {
             table
                 .get(index)
                 .and_then(|row| row.get(other.index()).copied().flatten())
-                .map(Route::Star)
+                .and_then(Span::entries)
+                .map(Route::Table)
                 .ok_or(missing(other))
         };
         let route = if from == to {
@@ -71,6 +73,14 @@ impl Remap {
             star(&TO_NATIVE, from)?
         } else if from == native {
             star(&FROM_NATIVE, to)?
+        } else if from.index().abs_diff(to.index()) == 1 {
+            let table = if from < to { &UP } else { &DOWN };
+            table
+                .get(index)
+                .and_then(|hops| hops.get(low.index()).copied().flatten())
+                .and_then(Span::entries)
+                .map(Route::Table)
+                .ok_or(missing(to))?
         } else {
             Route::Chain
         };
@@ -98,11 +108,12 @@ impl Remap {
         self.domain
     }
 
+    #[inline]
     #[must_use]
     pub fn get(&self, id: u32) -> Option<u32> {
         match self.route {
             Route::Identity { len } => (id < len).then_some(id),
-            Route::Star(span) => span.get(id),
+            Route::Table(entries) => entry(entries, id),
             Route::Chain => self.chain(id),
         }
     }

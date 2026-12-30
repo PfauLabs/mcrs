@@ -10,7 +10,7 @@ use mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{
-    FrameTransform, PacketFrame, TransformFault, TransformSelector, Translated,
+    FrameTransform, PacketFrame, Subjects, TransformFault, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -20,10 +20,12 @@ use mcrs_minecraft_protocol::{
     PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundMapItemData,
-    ClientboundPlayerPosition, ClientboundSetPlayerTeam, ClientboundSetSubtitleText,
+    BossBarOperation, ClientboundBossEvent, ClientboundClearTitles, ClientboundEntityPositionSync,
+    ClientboundMapItemData, ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,
+    ClientboundMoveEntityRot, ClientboundPlayerPosition, ClientboundRotateHead,
+    ClientboundSetEntityMotion, ClientboundSetPlayerTeam, ClientboundSetSubtitleText,
     ClientboundSetTitleText, ClientboundSetTitlesAnimation, ClientboundSound,
-    ClientboundSoundEntity, ClientboundStopSound,
+    ClientboundSoundEntity, ClientboundStopSound, PositionPath, VecDelta,
 };
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771 as clientbound_v771;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v772 as clientbound_v772;
@@ -32,10 +34,12 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v774 as clientbound_v774;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v775 as clientbound_v775;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
 use mcrs_minecraft_protocol_clientbound::{MapArea, MapDecoration, MapRegion};
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use mcrs_minecraft_protocol_serverbound::packet_ids::v774 as serverbound_v774;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v778 as serverbound_v778;
 use mcrs_minecraft_protocol_translation::TranslationBuffers;
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
+use mcrs_minecraft_protocol_translation_core::{Counters, put_raw};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::{Sound, SoundCategory, SoundPosition};
 use mcrs_minecraft_team::{
@@ -102,10 +106,14 @@ impl Copies {
     }
 
     fn send(&mut self, packet: &[u8]) -> Vec<Packet> {
+        self.send_about(packet, Subjects::Any)
+    }
+
+    fn send_about(&mut self, packet: &[u8], subjects: Subjects) -> Vec<Packet> {
         let mut queued = BytesMut::new();
         let records = match self
             .queue
-            .outbound(packet, &mut queued, &mut self.buffers)
+            .outbound(packet, subjects, &mut queued, &mut self.buffers)
             .unwrap()
         {
             Translated::Unchanged => vec![packet.to_vec()],
@@ -114,8 +122,12 @@ impl Copies {
                 .map(<[u8]>::to_vec)
                 .collect(),
         };
+        assert!(
+            subjects != Subjects::Players || records.iter().all(|record| split(record).0 >= 0),
+            "no record of a player waits for the state of its session"
+        );
         if let Some(fact) = self.queue.take_inbound_fact() {
-            self.reader.apply_inbound_fact(&fact).unwrap();
+            self.reader.apply_inbound_fact(fact);
         }
         let mut wire = Vec::new();
         for record in records {
@@ -129,12 +141,21 @@ impl Copies {
                 Translated::Written => wire.extend(records_of(&sent).into_iter().map(owned)),
             }
         }
+        if let Some(fact) = self.queue.take_outbound_fact() {
+            self.writer.apply_outbound_fact(fact).unwrap();
+        }
         assert!(
             wire.iter().all(|(id, _)| *id >= 0),
             "only client packets reach the socket"
         );
         self.received.extend(wire.iter().cloned());
         wire
+    }
+
+    fn counters(&self) -> Counters {
+        let mut counters = self.queue.tally();
+        counters.add(self.writer.tally());
+        counters
     }
 
     fn receive(&mut self, id: i32, body: &[u8]) -> Result<Vec<Packet>, TransformFault> {
@@ -651,6 +672,167 @@ fn only_a_respawn_to_another_level_forgets_the_entities_of_the_last_level() {
     );
 }
 
+struct Block {
+    subjects: Subjects,
+    packets: Vec<Vec<u8>>,
+}
+
+impl Block {
+    fn new(subjects: Subjects, packets: Vec<Vec<u8>>) -> Self {
+        Self { subjects, packets }
+    }
+
+    fn records(&self) -> BytesMut {
+        let mut records = BytesMut::new();
+        for packet in &self.packets {
+            put_raw(&mut records, packet).unwrap();
+        }
+        records
+    }
+}
+
+fn appearance(entity: i32, kind: EntityType) -> Vec<Vec<u8>> {
+    use clientbound_v778::play_clientbound as id;
+    let health = [vec![9, 3], 7.0f32.to_be_bytes().to_vec()].concat();
+    let data = [var(entity), vec![0, 0, 2], health, vec![0xFF]].concat();
+    let mut attributes = [var(entity), var(2)].concat();
+    for key in ["movement_speed", "waypoint_transmit_range"] {
+        attributes.extend(var(registry_id(
+            778,
+            "minecraft:attribute",
+            &format!("minecraft:{key}"),
+        )));
+        attributes.extend(0.25f64.to_be_bytes());
+        attributes.extend(var(0));
+    }
+    vec![
+        packet(id::BUNDLE_DELIMITER, &[]),
+        packet(id::ADD_ENTITY, &spawn(entity, kind)),
+        packet(id::SET_ENTITY_DATA, &data),
+        packet(id::UPDATE_ATTRIBUTES, &attributes),
+        packet(id::BUNDLE_DELIMITER, &[]),
+    ]
+}
+
+fn activity(entity: i32) -> Vec<Vec<u8>> {
+    use clientbound_v778::play_clientbound as id;
+    let entity_id = VarInt(entity);
+    let delta = VecDelta::Linear([312, -87, 1204]);
+    let (x_rot, y_rot) = (ByteAngle(9), ByteAngle(40));
+    let on_ground = true;
+    let head = ClientboundRotateHead {
+        entity_id,
+        y_head_rot: y_rot,
+    };
+    let step = ClientboundMoveEntityPos {
+        entity_id,
+        delta: delta.clone(),
+        on_ground,
+    };
+    let turned_step = ClientboundMoveEntityPosRot {
+        entity_id,
+        delta,
+        y_rot,
+        x_rot,
+        on_ground,
+    };
+    let turn = ClientboundMoveEntityRot {
+        entity_id,
+        on_ground,
+        y_rot,
+        x_rot,
+    };
+    let sync = ClientboundEntityPositionSync {
+        entity_id,
+        position: PositionPath::Linear(DVec3::new(1.5, 64.0, -3.25)),
+        look: Look::default(),
+        head_yaw: 30.0,
+        on_ground,
+    };
+    let motion = ClientboundSetEntityMotion {
+        entity_id,
+        velocity: LpVec3(DVec3::new(0.1, 0.4, 0.0)),
+    };
+    let flags = [var(entity), vec![0, 0, 8, 0xFF]].concat();
+    vec![
+        packet(id::ROTATE_HEAD, &encoded(&head)),
+        packet(id::MOVE_ENTITY_POS, &encoded(&step)),
+        packet(id::MOVE_ENTITY_POS_ROT, &encoded(&turned_step)),
+        packet(id::MOVE_ENTITY_ROT, &encoded(&turn)),
+        packet(id::ENTITY_POSITION_SYNC, &encoded(&sync)),
+        packet(id::SET_ENTITY_MOTION, &encoded(&motion)),
+        packet(
+            id::ENTITY_EVENT,
+            &[&entity.to_be_bytes()[..], &[3]].concat(),
+        ),
+        packet(id::SET_ENTITY_DATA, &flags),
+    ]
+}
+
+fn players_among_mannequins() -> Vec<Block> {
+    use clientbound_v778::play_clientbound as id;
+    const MANNEQUIN: i32 = 12;
+    const PLAYERS: [i32; 2] = [13, 15];
+    let removal = |entity| vec![packet(id::REMOVE_ENTITIES, &[var(1), var(entity)].concat())];
+    let travel = |level| Block::new(Subjects::Any, vec![packet(id::RESPAWN, &respawn(level))]);
+    let mut blocks = Vec::new();
+    for level in ["minecraft:overworld", "minecraft:the_nether"] {
+        blocks.push(travel(level));
+        for kind in [
+            EntityType::Mannequin,
+            EntityType::Zombie,
+            EntityType::Mannequin,
+        ] {
+            let [first, second] = PLAYERS;
+            blocks.extend([
+                Block::new(Subjects::Players, appearance(first, EntityType::Player)),
+                Block::new(Subjects::Introduced, appearance(MANNEQUIN, kind)),
+                Block::new(Subjects::Players, appearance(second, EntityType::Player)),
+                Block::new(Subjects::Players, activity(first)),
+                Block::new(Subjects::Any, activity(MANNEQUIN)),
+                Block::new(Subjects::Players, activity(second)),
+                Block::new(Subjects::Players, removal(first)),
+                Block::new(Subjects::Any, removal(MANNEQUIN)),
+                Block::new(Subjects::Players, removal(second)),
+            ]);
+        }
+        blocks.push(Block::new(
+            Subjects::Introduced,
+            appearance(MANNEQUIN, EntityType::Mannequin),
+        ));
+    }
+    blocks
+}
+
+#[test]
+fn players_among_mannequins_reach_a_client_unchanged_through_the_shared_form() {
+    let blocks = players_among_mannequins();
+    for protocol in [769, 770, 771, 772, 773, 774, 775, 777] {
+        let mut shared = Copies::joined(protocol, <[u8]>::to_vec);
+        let mut alone = Copies::joined(protocol, <[u8]>::to_vec);
+        for (at, block) in blocks.iter().enumerate() {
+            let records = block.records();
+            assert!(
+                block.subjects == Subjects::Any
+                    || shared.queue.shares_records(&records, block.subjects),
+                "{protocol} {at}"
+            );
+            if block.packets.len() == appearance(0, EntityType::Player).len() {
+                assert_eq!(Transform::subjects(&records), block.subjects, "{at}");
+            }
+            for packet in &block.packets {
+                assert_eq!(
+                    shared.send_about(packet, block.subjects),
+                    alone.send(packet),
+                    "{protocol} {at} {}",
+                    split(packet).0
+                );
+            }
+        }
+        assert_eq!(shared.counters(), alone.counters(), "{protocol}");
+    }
+}
+
 fn encoded(value: &impl Encode) -> Vec<u8> {
     let mut out = Vec::new();
     value.encode(&mut out).unwrap();
@@ -658,7 +840,7 @@ fn encoded(value: &impl Encode) -> Vec<u8> {
 }
 
 fn plain(value: &str) -> RawText<'static> {
-    RawText::from_text(&Text::<ItemHover>::text(value.to_owned())).unwrap()
+    raw_text(&Text::<ItemHover>::text(value.to_owned()))
 }
 
 fn hovered(entity: &str) -> RawText<'static> {
@@ -668,7 +850,12 @@ fn hovered(entity: &str) -> RawText<'static> {
         uuid: Uuid::from_u128(0x00000001_00000002_00000003_00000004),
         name: None,
     });
-    RawText::from_text(&text).unwrap()
+    raw_text(&text)
+}
+
+fn raw_text(text: &Text) -> RawText<'static> {
+    let bytes = encoded(text);
+    RawText::decode(&mut bytes.as_slice()).unwrap().into_owned()
 }
 
 fn sound(protocol: i32, key: &str) -> i32 {

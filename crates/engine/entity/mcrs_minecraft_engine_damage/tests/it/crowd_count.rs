@@ -3,6 +3,7 @@ use mcrs_minecraft_engine_damage::{CrowdCounts, CrowdMember, Seat};
 use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 
 use crate::scene;
+use crate::scene::ANY_DAMAGE;
 use crate::scene::{CrowdHit, Executor, Place};
 
 const CROWDED: u128 = 2;
@@ -23,7 +24,7 @@ fn crowd_hit_lands(members: &[(u128, Seat)], killed: &[u128], candidates: u32, f
     let command = WriterKey::Command { sequence: 0 };
     for &key in killed {
         let target = if key == 1 { lower } else { higher };
-        scene::push_in_pass(&mut app, scene::request(target, 100.0, 0, command));
+        scene::push_in_pass(&mut app, scene::request(target, 100.0, ANY_DAMAGE, command));
     }
     let writer = WriterKey::Entity {
         key: EntityUuid::from_u128(CROWDED),
@@ -43,7 +44,7 @@ fn crowd_hit_lands(members: &[(u128, Seat)], killed: &[u128], candidates: u32, f
                 counts: CrowdCounts { candidates, free },
                 limit: LIMIT,
             }),
-            ..scene::request(crowded, 1.0, 0, writer)
+            ..scene::request(crowded, 1.0, ANY_DAMAGE, writer)
         },
     );
     scene::tick(&mut app);
@@ -121,7 +122,7 @@ fn a_packet_crowd_hit_keeps_a_higher_key_that_died_earlier_in_the_queue() {
     let higher = scene::living(&mut app, 3, 1.0);
     let command = WriterKey::Command { sequence: 0 };
     for target in [higher, lower] {
-        scene::push(&mut app, scene::request(target, 100.0, 0, command));
+        scene::push(&mut app, scene::request(target, 100.0, ANY_DAMAGE, command));
     }
     let writer = WriterKey::Entity {
         key: EntityUuid::from_u128(CROWDED),
@@ -140,7 +141,7 @@ fn a_packet_crowd_hit_keeps_a_higher_key_that_died_earlier_in_the_queue() {
                 },
                 limit: LIMIT,
             }),
-            ..scene::request(crowded, 1.0, 0, writer)
+            ..scene::request(crowded, 1.0, ANY_DAMAGE, writer)
         },
     );
     scene::tick(&mut app);

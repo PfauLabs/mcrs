@@ -866,7 +866,11 @@ fn a_server_chest_opens_its_screen_takes_a_click_and_closes_it() {
 
 #[test]
 fn a_server_close_of_the_inventory_menu_closes_its_screen() {
-    let mut world = LocalWorld::join("inventory-server-close", |_| {}, add_input);
+    let mut world = LocalWorld::join(
+        "inventory-server-close",
+        test_support::offline_server,
+        add_input,
+    );
     play(&mut world.app, &[Event::Key(KeyCode::KeyE)]);
     assert_ne!(
         world.menu_screen(),

@@ -14,6 +14,7 @@ use crate::material::PushReaction;
 use crate::material::map::MapColor;
 use crate::side_height::SideHeight;
 use crate::state_condition::{ConditionError, StateCondition, StateInputs};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{Direction, DirectionSet};
@@ -39,12 +40,12 @@ bitflags::bitflags! {
         const EMISSIVE_RENDERING = 1 << 6;
         const IS_SOLID_RENDER = 1 << 7;
         const IS_COLLISION_SHAPE_FULL_BLOCK = 1 << 8;
-        const HAS_BLOCK_ENTITY = 1 << 9;
         const IS_SIGNAL_SOURCE = 1 << 10;
         const REDSTONE_CONDUCTOR = 1 << 11;
         const STICKY = 1 << 12;
         const LEGACY_SOLID = 1 << 13;
         const SHADES_CORNERS = 1 << 14;
+        const OPENS_MENU = 1 << 15;
     }
 }
 
@@ -100,6 +101,7 @@ pub struct BlockStateData {
     pub experience: Option<ExperienceId>,
     pub fluid: Option<FluidState>,
     pub sound_set: Option<SoundSetId>,
+    pub block_entity: Option<BlockEntityType>,
     pub flags: BlockStateFlags,
 }
 
@@ -209,7 +211,7 @@ impl BlockEntry {
         self.state_at(offset)
     }
 
-    pub fn digit(&self, property: &str) -> Option<(&BlockProperty, u16)> {
+    fn digit(&self, property: &str) -> Option<(&BlockProperty, u16)> {
         let index = self.properties.index_of(property)?;
         let (property, later) = self.properties.0.get(index..)?.split_first()?;
         let stride = later.iter().map(|p| p.values.len() as u16).product();
@@ -219,7 +221,7 @@ impl BlockEntry {
 
 #[derive(Debug)]
 pub struct BlockDefinitions {
-    states: Vec<BlockStateData>,
+    states: Box<[BlockStateData]>,
     shapes: Vec<Box<[Aabb]>>,
     loot: Vec<ResourceLocationBuf>,
     experience: Vec<IntProvider>,
@@ -230,7 +232,7 @@ pub struct BlockDefinitions {
     ignite_of: FxHashMap<BlockStateId, u32>,
     full_faces: Vec<DirectionSet>,
     blocks: Vec<BlockEntry>,
-    owners: Vec<Id<Block>>,
+    owners: Box<[Id<Block>]>,
     ids: hashbrown::HashMap<ResourceLocationBuf, Id<Block>>,
 }
 
@@ -329,6 +331,11 @@ impl BlockDefinitions {
     #[inline]
     pub fn block_index(&self, id: BlockStateId) -> Option<Id<Block>> {
         self.owners.get(id.index()).copied()
+    }
+
+    #[inline]
+    pub fn replaces_block(&self, old: BlockStateId, new: BlockStateId) -> bool {
+        self.block_index(old) != self.block_index(new)
     }
 
     #[inline]
@@ -531,6 +538,7 @@ const UNCLAIMED: BlockStateData = BlockStateData {
     experience: None,
     fluid: None,
     sound_set: None,
+    block_entity: None,
     flags: BlockStateFlags::empty(),
 };
 
@@ -853,14 +861,14 @@ impl Builder {
             BlockStateFlags::SHADES_CORNERS,
         );
         flag(
-            components.block_entity.is_some(),
-            BlockStateFlags::HAS_BLOCK_ENTITY,
-        );
-        flag(
             components.redstone_producer.is_some(),
             BlockStateFlags::IS_SIGNAL_SOURCE,
         );
         flag(movable.sticky == Sticky::Same, BlockStateFlags::STICKY);
+        flag(
+            components.opens_menu.unwrap_or(false),
+            BlockStateFlags::OPENS_MENU,
+        );
         flag(
             components
                 .redstone_conductivity
@@ -915,6 +923,9 @@ impl Builder {
             experience,
             fluid,
             sound_set,
+            block_entity: components
+                .block_entity
+                .map(|block_entity| block_entity.kind),
             flags,
         })
     }
@@ -968,7 +979,7 @@ impl Builder {
             .collect::<Result<_, _>>()?;
         let full_faces = self.bake_full_faces();
         Ok(BlockDefinitions {
-            states: std::mem::take(&mut self.states),
+            states: std::mem::take(&mut self.states).into_boxed_slice(),
             shapes: std::mem::take(&mut self.shapes),
             loot: std::mem::take(&mut self.loot).into_values(),
             experience: std::mem::take(&mut self.experience),

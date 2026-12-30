@@ -374,8 +374,8 @@ fn an_entry_file_is_decoded_as_text_then_as_its_value() {
             Expected::Field("exhaustion"),
         ),
         (
-            br#"{"message_id":"a","exhaustion":0.1,"exhaustion":5.0}"#,
-            Expected::Fails,
+            br#"{"message_id":"a","exhaustion":"bad","exhaustion":5.0}"#,
+            Expected::Loads("a"),
         ),
         (
             br#"{"message_id":"a","exhaustion":0.1} // x"#,
