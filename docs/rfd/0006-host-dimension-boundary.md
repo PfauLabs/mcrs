@@ -244,6 +244,19 @@ pub struct DimOutput<X: SharedSet> {
 }
 ```
 
+A dimension holds the packets of a tick in the resource `InboundPackets`, one `Vec`. One system
+drains it and raises `Received<R>` for each packet. A plugin observes `Received<R>` to get a
+packet.
+
+A packet that no observer watches does not enter a tick. The `DimOutput` of a dimension reports
+the packet ids that it saw and that no observer of its world watches. The host keeps one set for
+each dimension and one set for its own world. The bridge drops the part of a packet that its set
+names. The bridge sends a packet id that it does not know. The rate limit, the check of the body
+and the move guard see each packet before the bridge reads the sets. A packet with no observer
+at the last report of its world is dropped, not delayed. Thus an observer that a plugin adds
+during the run sees packets only from the next report on. The same is true for an entity observer
+of a player that enters a dimension.
+
 `ToDim` stays a closed enum of the engine. It carries the things that only the engine routes:
 a spawn, a despawn, a transfer, an order, a command and a ticket request. Data of a consumer
 goes through `X` and never through `ToDim`.

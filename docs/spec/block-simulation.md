@@ -850,6 +850,8 @@ Provenance: `source_suggested`. Confidence: high.
         - O had a block entity.
         - S does not keep that block entity.
 
+        S keeps the block entity only if O and S are two blocks of the block tag `minecraft:copper_chests`, or two blocks of the block tag `minecraft:copper_golem_statues`. A state of the same block type does not change the block type.
+
         If F does not have *skip-block-entity-effects*, the pre-removal side effects of the old block entity run. The server removes the block entity.
      5. The removal side effect of O runs if both of these conditions are true:
         - The block type changed, or S is of one of the rail block types: `minecraft:rail`, `minecraft:powered_rail`, `minecraft:detector_rail` or `minecraft:activator_rail`. The test uses the block type, not a tag.

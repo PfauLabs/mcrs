@@ -5,6 +5,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Query};
+use mcrs_minecraft_block::block_entity_groups::BlockEntityGroups;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_columns::RawBlockEntities;
 use mcrs_minecraft_engine_section::{BlockEntities, DimensionViewMut};
@@ -149,7 +150,7 @@ impl BlockEntityJoin {
             None => self.found.clear(),
         }
         if !*knows_replaced && self.found.iter().any(Option::is_some) {
-            self.collect_replaced(entities.writes, entities.blocks);
+            self.collect_replaced(entities);
             *knows_replaced = true;
         }
         let join = &*self;
@@ -163,12 +164,12 @@ impl BlockEntityJoin {
         })
     }
 
-    fn collect_replaced(&mut self, writes: &[BlockWrite], blocks: &Blocks) {
+    fn collect_replaced(&mut self, entities: &StepBlockEntities) {
+        let (groups, blocks) = (entities.groups, entities.blocks);
         self.replaced.clear();
         self.replaced.extend(
-            writes
-                .iter()
-                .filter(|write| blocks.replaces_block(write.old, write.new))
+            (entities.writes.iter())
+                .filter(|write| !groups.keeps_block_entity(blocks, write.old, write.new))
                 .map(|write| write.pos),
         );
         self.replaced.sort_unstable_by_key(|&pos| by_section(pos));
@@ -249,7 +250,7 @@ impl BroadcastMarks {
         kept: &mut Query<&'static mut RawBlockEntities>,
     ) {
         let join = &mut self.scratch.join;
-        join.collect_replaced(entities.writes, entities.blocks);
+        join.collect_replaced(entities);
         let same_section =
             |&a: &BlockPos, &b: &BlockPos| SectionPos::from(a) == SectionPos::from(b);
         for positions in join.replaced.chunk_by(same_section) {
@@ -301,6 +302,7 @@ pub(crate) struct StepBlockEntities<'a> {
     pub(crate) view: &'a DimensionViewMut<'a>,
     pub(crate) block_entities: &'a BlockEntities<'a, 'a>,
     pub(crate) blocks: &'a Blocks,
+    pub(crate) groups: &'a BlockEntityGroups,
     pub(crate) writes: &'a [BlockWrite],
 }
 

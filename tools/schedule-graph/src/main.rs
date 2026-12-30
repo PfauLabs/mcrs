@@ -73,7 +73,7 @@ fn dimension_schedules(assets: &Path) -> Result<Vec<(String, CapturedSchedule)>>
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.core.asset_path = Some(assets.display().to_string());
     plugins.network.announce_on_lan = false;
-    "minecraft:debug_all_block_states".clone_into(&mut plugins.worlds.preset);
+    "minecraft:flat".clone_into(&mut plugins.worlds.preset);
     let (sender, captured) = channel();
     let mut app = App::new();
     app.add_plugins(plugins).add_dimension_plugin_to(

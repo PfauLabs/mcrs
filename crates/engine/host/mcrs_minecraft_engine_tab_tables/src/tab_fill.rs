@@ -5,8 +5,7 @@ use mcrs_minecraft_engine_tab_list::{TabNodeKind, TabPlayers, TabSource};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_tab_list::{
-    Audience, ColumnWriter, Look, PlaceId, PlaceWriter, PlayerRow, RowLatency, TabContent,
-    TooManyColumns,
+    Audience, ColumnWriter, Look, PlaceId, PlaceWriter, RowLatency, TabContent, TooManyColumns,
 };
 use mcrs_minecraft_text::Text;
 
@@ -26,10 +25,12 @@ struct PlayersPlace<'a> {
     limit: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct SortedRow {
-    row: PlayerRow,
+    order: Reverse<i32>,
+    spectates: bool,
     name_place: usize,
+    player: usize,
 }
 
 #[derive(Debug)]
@@ -199,29 +200,34 @@ impl Fill<'_> {
         }
         let list = self.list;
         let players = self.players;
-        let shown = players.iter().filter(|player| shows(source, list, player));
+        let shown = players.iter().enumerate();
+        let shown = shown.filter(|(_, player)| shows(source, list, player));
         self.rows.clear();
-        self.rows.extend(shown.map(|player| SortedRow {
-            row: player.row(place.look, self.texts, names),
+        self.rows.extend(shown.map(|(at, player)| SortedRow {
+            order: Reverse(player.order(place.look)),
+            spectates: player.shown_game_mode(place.look) == GameMode::Spectator,
             name_place: player.name_place,
+            player: at,
         }));
         if self.rows.is_empty() {
             return;
         }
-        self.rows
-            .sort_unstable_by_key(|SortedRow { row, name_place }| {
-                let spectates = row.look.game_mode == GameMode::Spectator;
-                (Reverse(row.order), spectates, *name_place)
-            });
+        self.rows.sort_unstable();
         let mut left = place.limit;
-        self.rows.retain(|SortedRow { row, .. }| {
+        self.rows.retain(|sorted| {
             let fits = left > 0;
-            if !row.hidden {
+            if players
+                .get(sorted.player)
+                .is_some_and(|player| !player.is_hidden())
+            {
                 left = left.saturating_sub(1);
             }
             fits
         });
-        let rows = self.rows.drain(..).map(|sorted| sorted.row);
+        let rows = self.rows.drain(..).filter_map(|sorted| {
+            let player = players.get(sorted.player)?;
+            Some(player.row(place.look, self.texts, names))
+        });
         if let Err(error) = places.players(place.id, place.audience, rows) {
             tracing::error!(?list, "the players did not enter the tab list: {error}");
         }

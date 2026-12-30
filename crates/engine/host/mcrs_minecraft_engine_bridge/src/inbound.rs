@@ -10,7 +10,9 @@ use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_connection::{
     InboundPacketRate, InboundRateLimit, ReadStop, ServerSideConnection,
 };
-use mcrs_minecraft_engine_packet_events::{Fault, Malformed, PacketDispatcher, Trigger};
+use mcrs_minecraft_engine_packet_events::{
+    Fault, Malformed, PacketDispatcher, PacketIds, Trigger, UnobservedPackets,
+};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_item_shape::NoNames;
@@ -41,8 +43,10 @@ enum Outcome {
 }
 
 struct Arrival {
+    id: i32,
     trigger: Trigger,
     data: Bytes,
+    raises: bool,
     routed: Option<RoutedPacket>,
 }
 
@@ -69,6 +73,8 @@ struct Reader<'a, 'w, 's> {
     sessions: &'a Sessions<'w, 's>,
     dispatcher: &'a PacketDispatcher,
     rate_limit: InboundRateLimit,
+    dim_inputs: &'a DimInputs,
+    host_unobserved: PacketIds,
 }
 
 pub fn bridge_inbound(
@@ -86,6 +92,7 @@ pub fn bridge_inbound(
     mut queue_held: Local<usize>,
     sessions: Sessions,
     mut dim_inputs: ResMut<DimInputs>,
+    mut unobserved: ResMut<UnobservedPackets>,
     mut dispatcher: ResMut<PacketDispatcher>,
     mut lanes: Local<Vec<InboundLane>>,
 ) {
@@ -113,6 +120,8 @@ pub fn bridge_inbound(
             sessions: &sessions,
             dispatcher: &dispatcher,
             rate_limit,
+            dim_inputs: &dim_inputs,
+            host_unobserved: unobserved.ids(),
         };
         share(
             pool,
@@ -130,7 +139,12 @@ pub fn bridge_inbound(
             for outcome in outcomes.by_ref().take(visit.outcomes) {
                 match outcome {
                     Outcome::Arrived(arrival) => {
-                        arrival.apply(visit.entity, commands.reborrow(), &mut dim_inputs);
+                        arrival.apply(
+                            visit.entity,
+                            commands.reborrow(),
+                            &mut dim_inputs,
+                            &mut unobserved,
+                        );
                     }
                     Outcome::Ended(end) => {
                         end.apply(visit, commands.reborrow(), &mut dispatcher);
@@ -187,20 +201,27 @@ impl Reader<'_, '_, '_> {
                 Some(Verdict::Forward) | None => {}
             }
             if let Some(trigger) = trigger {
-                outcomes.push(Outcome::Arrived(Arrival {
-                    trigger,
-                    data: received.payload.clone(),
-                    routed: routed_dim(placed).map(|(session, dim)| RoutedPacket {
-                        dim,
-                        packet: InboundPlayerPacket {
-                            session,
-                            id,
-                            data: received.payload,
-                            trigger,
-                            arrival: received.timestamp,
-                        },
-                    }),
-                }));
+                let raises = !self.host_unobserved.contains(id);
+                let routed =
+                    routed_dim(placed).filter(|&(_, dim)| !self.dim_inputs.is_unobserved(dim, id));
+                if raises || routed.is_some() {
+                    outcomes.push(Outcome::Arrived(Arrival {
+                        id,
+                        trigger,
+                        data: received.payload.clone(),
+                        raises,
+                        routed: routed.map(|(session, dim)| RoutedPacket {
+                            dim,
+                            packet: InboundPlayerPacket {
+                                session,
+                                id,
+                                data: received.payload,
+                                trigger,
+                                arrival: received.timestamp,
+                            },
+                        }),
+                    }));
+                }
             }
             if self.dispatcher.ends_state(ConnectionState::Game, id) {
                 break;
@@ -218,8 +239,17 @@ fn routed_dim(placed: Option<(PlayerSession, Place)>) -> Option<(PlayerSession, 
 }
 
 impl Arrival {
-    fn apply(self, connection: Entity, commands: Commands<'_, '_>, dim_inputs: &mut DimInputs) {
-        self.trigger.raise(commands, connection, self.data);
+    fn apply(
+        self,
+        connection: Entity,
+        commands: Commands<'_, '_>,
+        dim_inputs: &mut DimInputs,
+        unobserved: &mut UnobservedPackets,
+    ) {
+        if self.raises {
+            unobserved.note(self.id, self.trigger);
+            self.trigger.raise(commands, connection, self.data);
+        }
         if let Some(RoutedPacket { dim, packet }) = self.routed {
             dim_inputs.send_serverbound(dim, packet);
         }

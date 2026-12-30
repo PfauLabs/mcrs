@@ -69,6 +69,7 @@ pub(crate) fn publish_player_spawns(
             tile,
             visibility,
             sight,
+            position: transform.translation,
         });
     }
 }

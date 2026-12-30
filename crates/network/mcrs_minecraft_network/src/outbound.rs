@@ -432,6 +432,10 @@ impl<T: FrameTransform> WriterQueue<T> {
         }
     }
 
+    pub(crate) fn sends_inbound_facts(&self) -> bool {
+        self.transform.sends_inbound_facts()
+    }
+
     pub(crate) fn take_inbound_fact(&mut self) -> Option<T::InboundFact> {
         self.transform.take_inbound_fact()
     }

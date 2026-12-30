@@ -3,8 +3,10 @@ use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, PlaceRequest, PlacedCell, Placement, WorldKinds, WriteRefusal,
 };
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_support::{BlockPlacing, Spot};
+use mcrs_minecraft_block_support::{BlockConnections, BlockPlacing, Spot, SupportAndConnections};
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_fixtures::test_registries_with;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -386,5 +388,89 @@ fn plc_prt_005_side_face_cursor_and_door_balance() {
                 })
             }
         );
+    }
+}
+
+#[test]
+fn chp_plc_005_the_read_positions_do_not_depend_on_a_result() {
+    let east = P + Direction::East.normal();
+    let west = P + Direction::West.normal();
+    let chest = state("chest", &[]);
+    for (face, sneaking, expected) in [
+        (Direction::Up, false, &[P, east, west][..]),
+        (Direction::West, false, &[P, east, west]),
+        (Direction::West, true, &[P, east]),
+        (Direction::East, true, &[P, west]),
+        (Direction::Up, true, &[P]),
+        (Direction::Down, true, &[P]),
+    ] {
+        for found in [BlockStateId::AIR, chest] {
+            let request = PlaceRequest {
+                clicked: P,
+                face,
+                cursor: [0.5, 0.5, 0.5],
+                yaw: 0.0,
+                pitch: 0.0,
+                sneaking,
+                held: chest,
+            };
+            let mut read = Vec::new();
+            let placed = BlockBehaviour::<WorldKinds>::place(&RULES.1, &request, |pos| {
+                read.push(pos);
+                Ok(if pos == P { BlockStateId::AIR } else { found })
+            });
+            assert!(placed.is_ok(), "{face:?}: {placed:?}");
+            read.sort_by_key(|pos| (pos.x, pos.y, pos.z));
+            read.dedup();
+            let mut expected = expected.to_vec();
+            expected.sort_by_key(|pos| (pos.x, pos.y, pos.z));
+            assert_eq!(read, expected, "{face:?}, sneak {sneaking}, {found:?}");
+        }
+    }
+}
+
+fn only_two_copper_chests() -> Registries {
+    test_registries_with(|additions| {
+        additions.files.insert(
+            "two_copper_chests",
+            "data/minecraft/tags/block/copper_chests.json",
+            r#"{"replace":true,"values":["minecraft:waxed_copper_chest","minecraft:exposed_copper_chest"]}"#,
+        );
+        additions
+            .embedded_packs
+            .push("two_copper_chests".to_owned());
+    })
+}
+
+#[test]
+fn chp_plc_003_no_pair_when_the_merged_block_is_outside_the_tag() {
+    let connections = BlockConnections::bake(blocks(), &only_two_copper_chests());
+    let rules = SupportAndConnections {
+        connections,
+        ..RULES.1.clone()
+    };
+    let held = state("waxed_copper_chest", &[]);
+    let exposed = state("exposed_copper_chest", &[]);
+    let east = P + Direction::East.normal();
+    let west = P + Direction::West.normal();
+    for (at_west, kind) in [(held, "right"), (BlockStateId::AIR, "single")] {
+        let request = PlaceRequest {
+            clicked: P,
+            face: Direction::Up,
+            cursor: [0.5, 0.5, 0.5],
+            yaw: 0.0,
+            pitch: 0.0,
+            sneaking: false,
+            held,
+        };
+        let placed = BlockBehaviour::<WorldKinds>::place(&rules, &request, |pos| {
+            Ok(match pos {
+                pos if pos == east => exposed,
+                pos if pos == west => at_west,
+                _ => BlockStateId::AIR,
+            })
+        })
+        .map(|placement| placement.state);
+        assert_eq!(placed, Ok(state("waxed_copper_chest", &[("type", kind)])));
     }
 }

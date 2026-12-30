@@ -1,4 +1,6 @@
+pub mod block_entity_groups;
 pub mod block_schema;
+pub mod chest;
 pub mod definition;
 mod fluid_surface;
 pub mod material;

@@ -37,6 +37,10 @@ impl Viewer {
         }
     }
 
+    pub(crate) fn subject(&self) -> Option<EntityId> {
+        self.view.subject
+    }
+
     pub(crate) fn retarget(&mut self, view: View) {
         self.view = view;
     }

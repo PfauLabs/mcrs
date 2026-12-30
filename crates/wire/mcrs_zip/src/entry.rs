@@ -58,44 +58,61 @@ impl Record {
 
 impl Entry {
     pub fn inflate(&self, local: &[u8]) -> Result<Vec<u8>, ZipError> {
-        let name = || self.name.clone();
-        let (Some(LOCAL_HEADER), Some(name_len), Some(extra_len)) =
-            (u32_at(local, 0), u16_at(local, 26), u16_at(local, 28))
-        else {
-            return Err(ZipError::NoLocalHeader { name: name() });
+        let packed = Packed {
+            method: self.method,
+            crc32: self.crc32,
+            compressed: self.compressed,
+            size: self.size,
         };
-        let data = LOCAL_HEADER_LEN
-            .checked_add(usize::from(name_len))
-            .and_then(|start| start.checked_add(usize::from(extra_len)))
-            .zip(usize::try_from(self.compressed).ok())
-            .and_then(|(start, compressed)| local.get(start..start.checked_add(compressed)?))
-            .ok_or_else(|| ZipError::EntryTruncated { name: name() })?;
-        let size =
-            usize::try_from(self.size).map_err(|_| ZipError::BadChecksum { name: name() })?;
-        let mut bytes = Vec::with_capacity(size.min(MAX_PREALLOCATED));
-        match self.method {
-            0 => bytes.extend_from_slice(data),
-            8 => {
-                flate2::read::DeflateDecoder::new(data)
-                    .take(self.size.saturating_add(1))
-                    .read_to_end(&mut bytes)
-                    .map_err(|source| ZipError::Inflate {
-                        name: name(),
-                        source,
-                    })?;
-            }
-            method => {
-                return Err(ZipError::UnknownMethod {
-                    name: name(),
-                    method,
-                });
-            }
-        }
-        let mut crc = flate2::Crc::new();
-        crc.update(&bytes);
-        if crc.sum() != self.crc32 || bytes.len() != size {
-            return Err(ZipError::BadChecksum { name: name() });
-        }
-        Ok(bytes)
+        inflate(&self.name, packed, local)
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Packed {
+    pub(crate) method: u16,
+    pub(crate) crc32: u32,
+    pub(crate) compressed: u64,
+    pub(crate) size: u64,
+}
+
+pub(crate) fn inflate(name: &str, packed: Packed, local: &[u8]) -> Result<Vec<u8>, ZipError> {
+    let name = || name.to_owned();
+    let (Some(LOCAL_HEADER), Some(name_len), Some(extra_len)) =
+        (u32_at(local, 0), u16_at(local, 26), u16_at(local, 28))
+    else {
+        return Err(ZipError::NoLocalHeader { name: name() });
+    };
+    let data = LOCAL_HEADER_LEN
+        .checked_add(usize::from(name_len))
+        .and_then(|start| start.checked_add(usize::from(extra_len)))
+        .zip(usize::try_from(packed.compressed).ok())
+        .and_then(|(start, compressed)| local.get(start..start.checked_add(compressed)?))
+        .ok_or_else(|| ZipError::EntryTruncated { name: name() })?;
+    let size = usize::try_from(packed.size).map_err(|_| ZipError::BadChecksum { name: name() })?;
+    let mut bytes = Vec::with_capacity(size.min(MAX_PREALLOCATED));
+    match packed.method {
+        0 => bytes.extend_from_slice(data),
+        8 => {
+            flate2::read::DeflateDecoder::new(data)
+                .take(packed.size.saturating_add(1))
+                .read_to_end(&mut bytes)
+                .map_err(|source| ZipError::Inflate {
+                    name: name(),
+                    source,
+                })?;
+        }
+        method => {
+            return Err(ZipError::UnknownMethod {
+                name: name(),
+                method,
+            });
+        }
+    }
+    let mut crc = flate2::Crc::new();
+    crc.update(&bytes);
+    if crc.sum() != packed.crc32 || bytes.len() != size {
+        return Err(ZipError::BadChecksum { name: name() });
+    }
+    Ok(bytes)
 }
