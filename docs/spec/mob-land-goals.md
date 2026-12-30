@@ -191,12 +191,9 @@ list of the iron golem is this:
 ### LGOAL-DEV-001: The candidates of a monster kind are equal
 
 - **Rule:** LGOAL-ALL-004.
-- **Reference:** the walk value of a candidate `p` is `0.5 - L(p)`, with `L(p) = lerp(a, c, 1)` in
-  f32 and `a`, `c` and `l` as GOAL-POS-004 defines them. Thus a search selects the darkest of its
-  candidates.
-- **This server:** all candidates of a monster kind have the same walk value. The first successful
-  try wins.
-- **Reason:** the server has no light on the server side.
+- **Reference:** a search selects the darkest of its candidates.
+- **Reason:** mcrs has no light on the server side. All candidates of a monster kind have the same
+  walk value, and the first successful try wins.
 - **Visible to the client:** yes, where the light differs between the candidates. There a monster
   does not prefer the darker place.
 - **Bug reference:** none.
