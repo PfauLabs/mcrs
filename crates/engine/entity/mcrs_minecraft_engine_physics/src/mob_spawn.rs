@@ -69,6 +69,13 @@ pub(crate) fn spawn_mob_entities(
             tracing::warn!(?entity_type, "this type is not a mob; the spawn is refused");
             continue;
         }
+        if !(request.position.is_finite() && request.velocity.0.is_finite()) {
+            tracing::warn!(
+                uuid = request.uuid,
+                "the position or the velocity is not finite; the spawn is refused"
+            );
+            continue;
+        }
         let id = ids.allocate(|id| network_ids.as_ref().is_some_and(|live| live.is_live(id)));
         let mut start = mob_start(request.position);
         start.body.flags.on_ground = request.extras.on_ground;

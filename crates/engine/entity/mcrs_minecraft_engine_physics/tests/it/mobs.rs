@@ -32,7 +32,7 @@ use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_motion_state::{MoveInput, Steering, Transform, WantedRotation};
+use mcrs_minecraft_motion_state::{MoveInput, Steering, Transform, Velocity, WantedRotation};
 use mcrs_minecraft_resource_id::Id;
 
 const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");
@@ -339,14 +339,20 @@ fn a_later_request_with_the_uuid_of_a_mob_makes_no_second_mob() {
 }
 
 #[test]
-fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
+fn a_refused_spawn_request_makes_no_mob_and_takes_no_id() {
     let mut scene = TestScene::new(1, 0, 0, 1);
-    for (entity_type, uuid) in [(EntityType::Zombie, 4), (EntityType::Pig, 5)] {
-        scene.app.world_mut().write_message(MobSpawnRequest::new(
-            entity_type,
-            DVec3::new(5.5, f64::from(FLOOR), 5.5),
-            uuid,
-        ));
+    let at = DVec3::new(5.5, f64::from(FLOOR), 5.5);
+    let requests = [
+        MobSpawnRequest::new(EntityType::Zombie, at, 4),
+        MobSpawnRequest::new(EntityType::Pig, at.with_x(f64::NAN), 6),
+        MobSpawnRequest {
+            velocity: Velocity(DVec3::Y * f64::INFINITY),
+            ..MobSpawnRequest::new(EntityType::Pig, at, 7)
+        },
+        MobSpawnRequest::new(EntityType::Pig, at, 5),
+    ];
+    for request in requests {
+        scene.app.world_mut().write_message(request);
     }
     scene.step();
 
