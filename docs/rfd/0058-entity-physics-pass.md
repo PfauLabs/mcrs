@@ -287,7 +287,7 @@ points inside the phases.
    gate (DMG-PLR-002):
    `HealthSet::PlayerCooldown`, `DamageSet::PlayerCollect` to `DamageSet::PlayerApply`, and
    `HealthSet::PlayerCount`. Then the effect tick of each player (EFX-TCK-001). Then
-   `DamageSet::Report`. Then the respawns, the drops of the dead players and the entry into a level
+   `DamageSet::Report`. Then the drops of the dead players, the respawns and the entry into a level
    run, and the health and player requests apply, before `Project`. The body requests are superseded.
 10. **Merge point**: the grants of the AI proposals (AIT-CPL-002) and the claim arbitration
     (PHY-CMP-017). They are not requests, and this RFD does not design them.
@@ -317,7 +317,8 @@ All systems of the world stop at a sync point, so each one must have a reader:
 | `Simulate`, at `FallingBlockSet::LandingReview` | `Landed` | the review and the landings |
 | `WorldWrite`, before the apply of the hits | `PendingFall`, the effect edits and the respawn requests | the review of the falls, the air of the players and the hits |
 | `WorldWrite`, after the apply of the hits | `Dying` and the falling blocks | the counts of the players |
-| `WorldWrite`, after the respawns | the start state of a new life | the death messages and the drops |
+| `WorldWrite`, after `DamageSet::Report` | the changes that a reader of a death makes, and the items of the closed menu | the drops and the death messages |
+| `WorldWrite`, after the respawns | the start state of a new life | `apply_health_requests` and `enter_levels` |
 | `Project`, two times | the columns, the sections and the facts about the players | the section stages and tickets, then the wake of the blocks and the death screen |
 | after `Project` | the new sections and the slot writes of plugins | the fetch of the section data, the launch of the drops |
 | before `Output` | the item entities of the drops | no engine system: Bevy puts a sync point before each exclusive system, here the save of the players |

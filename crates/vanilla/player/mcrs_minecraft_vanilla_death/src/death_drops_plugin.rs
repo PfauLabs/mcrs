@@ -10,7 +10,8 @@ use mcrs_minecraft_engine_health::Died;
 use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_health::RespawnRequest;
-use mcrs_minecraft_engine_player_flow::{EnterLevelSet, InboundPlayerDespawnSet};
+use mcrs_minecraft_engine_player_death::PlayerDeathSet;
+use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
@@ -34,22 +35,24 @@ impl Plugin for DeathDropsPlugin {
         app.add_message::<Died>()
             .add_message::<RespawnRequest>()
             .add_message::<InboundPlayerDespawn>()
+            .configure_sets(
+                FixedUpdate,
+                PlayerDropSet
+                    .in_set(TickSet::WorldWrite)
+                    .after_ignore_deferred(DamageSet::Report)
+                    .before_ignore_deferred(PlayerDeathSet::Respawn),
+            )
             .add_systems(
                 FixedUpdate,
                 (
-                    close_menu_at_death
-                        .run_if(on_message::<Died>)
-                        .in_set(DamageSet::Report),
+                    close_menu_at_death.run_if(on_message::<Died>),
                     (
                         drop_inventory.run_if(on_message::<Died>),
                         drop_held_at_respawn.run_if(on_message::<RespawnRequest>),
                     )
-                        .chain_ignore_deferred()
-                        .in_set(TickSet::WorldWrite)
-                        .after(DamageSet::Report)
-                        .before_ignore_deferred(EnterLevelSet)
-                        .before_ignore_deferred(HealthSet::Requests),
+                        .chain_ignore_deferred(),
                 )
+                    .chain()
                     .in_set(PlayerDropSet),
             )
             .add_systems(

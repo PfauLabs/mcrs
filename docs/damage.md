@@ -236,9 +236,15 @@ not have it, so an app counts each tick one time. On the client, the own player 
 - The commands of both runs apply one time, before `HealthSet::PlayerCount`. `DamageSet::Report` then
   sees `Dying` of each death. A system between `DamageSet::Apply` and `HealthSet::PlayerCount` tests
   `Health::has_health`, because `Dying` is not there yet.
-- The open menu of a dead player closes in `DamageSet::Report`. Its inventory drops after that set
-  and before `EnterLevelSet`, so the closed menu gives its items back first.
-- `HealthSet::Requests` follows `DamageSet::Report`. There `apply_health_requests` applies the
+- `PlayerDropSet` follows `DamageSet::Report`. There the open menu of a dead player closes and gives
+  its items back. Then the inventory drops. A system that must run after these drops orders itself
+  after `PlayerDropSet` in `TickSet::WorldWrite`, not in `DamageSet::Report`.
+- `PlayerDeathSet::Respawn` follows `PlayerDropSet`. There a `RespawnRequest` applies and triggers
+  `Revived`. Thus a plugin can write the request in `DamageSet::Report` of the tick of the death: the
+  old inventory drops first, and the items that an observer of `Revived` gives stay with the player.
+- A game mode that a system of `DamageSet::Report` changes applies before the drops, and a spectator
+  drops nothing. To drop the inventory first, change the game mode in an observer of `Revived`.
+- `HealthSet::Requests` follows `PlayerDeathSet::Respawn`. There `apply_health_requests` applies the
   reset of a respawn.
 
 Each system visits only its part of a work list, not the population. The list holds the entities
@@ -300,7 +306,7 @@ Rules:
 
 | User | How the design serves it |
 |------|--------------------------|
-| PvP minigame | A system in `DamageSet::PacketFilter` removes lobby hits and friendly fire. The kill feed reads `Died` with `Cause`. It omits the death screen plugin and the respawn plugin, and writes `RespawnRequest` or sets spectator mode itself. |
+| PvP minigame | A system in `DamageSet::PacketFilter` removes lobby hits and friendly fire. The kill feed reads `Died` with `Cause`. It omits the death screen plugin and the respawn plugin, and writes `RespawnRequest` in `DamageSet::Report`. An observer of `Revived` gives the kit or sets spectator mode. |
 | Creative or build server | It adds no environment damage plugin. `/kill` still writes a `DamageRequest`. |
 | RPG server | A data pack adds damage types. Damage indicators and lifesteal read `HitReport` in `Damaged`. |
 | Headless bot | It reads `Health` and `Dying` on its own player. The damage event packet gives the `Cause`. |

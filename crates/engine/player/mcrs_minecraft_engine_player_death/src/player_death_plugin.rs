@@ -76,16 +76,20 @@ impl Plugin for PlayerDeathPlugin {
             FixedUpdate,
             respawn_players
                 .run_if(on_message::<RespawnRequest>)
-                .in_set(TickSet::WorldWrite)
-                .after_ignore_deferred(DamageSet::Report)
-                .before(HealthSet::Requests),
+                .in_set(PlayerDeathSet::Respawn),
         );
         app.configure_sets(
             FixedUpdate,
-            EnterLevelSet
-                .in_set(TickSet::WorldWrite)
-                .after(respawn_players)
-                .before_ignore_deferred(PlayerMotionSet::Requests),
+            (
+                PlayerDeathSet::Respawn
+                    .in_set(TickSet::WorldWrite)
+                    .after_ignore_deferred(DamageSet::Report)
+                    .before(HealthSet::Requests),
+                EnterLevelSet
+                    .in_set(TickSet::WorldWrite)
+                    .after(PlayerDeathSet::Respawn)
+                    .before_ignore_deferred(PlayerMotionSet::Requests),
+            ),
         );
     }
 }
