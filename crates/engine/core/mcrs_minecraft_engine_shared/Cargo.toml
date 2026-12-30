@@ -37,7 +37,7 @@ mcrs_minecraft_text.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
+thiserror = { workspace = true, features = ["std"] }
 tracing.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
