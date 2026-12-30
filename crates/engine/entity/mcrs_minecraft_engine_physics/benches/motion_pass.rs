@@ -183,6 +183,7 @@ impl ComponentsSide {
             (
                 TickSet::DomainInput,
                 TickSet::ClientInput,
+                TickSet::Decide,
                 TickSet::Simulate,
                 TickSet::WorldWrite,
                 TickSet::Project,
