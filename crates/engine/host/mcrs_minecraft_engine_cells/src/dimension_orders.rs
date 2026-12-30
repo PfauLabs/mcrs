@@ -334,7 +334,6 @@ pub(crate) fn advance_orders(
         logged_differences,
     } = &mut *orders;
     *can_start |= !ended.is_empty();
-    let occupied = doors.occupied();
     let mut folders = FolderTurn::Free;
     for Order { called, step } in list.iter_mut() {
         let key = &called.order.key;
@@ -368,7 +367,7 @@ pub(crate) fn advance_orders(
                 None => OrderStep::Saving(label),
                 Some(written) => OrderStep::written(written),
             },
-            OrderStep::Evicting(label) if !occupied.contains(&label) => {
+            OrderStep::Evicting(label) if !doors.is_occupied(label) => {
                 OrderStep::Answered(Ok(DimensionOutcome::Done))
             }
             step @ OrderStep::Evicting(_) => step,
