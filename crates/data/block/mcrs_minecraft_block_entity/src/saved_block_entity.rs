@@ -211,6 +211,7 @@ fn read_as(kind: BlockEntityType, compound: NbtCompound, front: JigsawFront) -> 
         return kept(compound, None);
     }
     let mut loaded = compound.clone();
+    loaded.child_tags.retain(|(key, _)| key != "keepPacked");
     apply_load_defaults(kind, &mut loaded, front);
     let (entry, unread) = ModelledBlockEntity::new(kind, loaded);
     match entry

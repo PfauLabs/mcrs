@@ -240,10 +240,8 @@ fn copy_all(
 ) {
     let mut data = NbtCompound::new();
     for (key, value) in entity.clone() {
-        let removed = matches!(
-            key.as_str(),
-            "id" | "x" | "y" | "z" | "keepPacked" | "components"
-        ) || keys.iter().any(|(listed, _)| *listed == key)
+        let removed = matches!(key.as_str(), "id" | "x" | "y" | "z" | "components")
+            || keys.iter().any(|(listed, _)| *listed == key)
             || (keys.contains(&LOOT) && key == SEED)
             || (kind == "command_block" && COMMAND_BLOCK_STATE_KEYS.contains(&key.as_str()));
         if !removed {
@@ -521,7 +519,7 @@ mod tests {
         case(
             "lock-empty",
             "beacon",
-            r#"{id:"minecraft:beacon",lock:{},Levels:2,keepPacked:0b}"#,
+            r#"{id:"minecraft:beacon",lock:{},Levels:2}"#,
             r#"{"minecraft:block_entity_data":{Levels:2,id:"minecraft:beacon"}}"#,
         ),
         case(

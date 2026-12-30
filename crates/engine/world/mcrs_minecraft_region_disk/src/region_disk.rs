@@ -963,12 +963,13 @@ mod tests {
 
         let mut disk = RegionDisk::new(dir.clone(), one_section(), blocks, registries);
         let read = read_back(&mut disk, ColumnPos::new(0, 0));
-        let expected: Vec<_> = written
-            .block_entities
-            .iter()
-            .map(as_the_writer_has_it)
-            .collect();
-        assert_eq!(compounds(&read.block_entities), compounds(&expected));
+        let saved = |column: &[SavedBlockEntity]| {
+            column
+                .iter()
+                .map(|entity| entity.saved().clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(saved(&read.block_entities), saved(&written.block_entities));
         assert_eq!(read.structures, written.structures);
         assert_eq!(read.post_processing, written.post_processing);
         assert_eq!(read.upgrade_data.sides, written.upgrade_data.sides);
@@ -1025,8 +1026,7 @@ mod tests {
             )
             .unwrap();
             chunk = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
-            let expected: Vec<_> = entries.iter().map(as_the_writer_has_it).collect();
-            assert_eq!(chunk.block_entities, expected);
+            assert_eq!(chunk.block_entities, entries);
             let _ = std::fs::remove_dir_all(&dir);
         }
     }
@@ -1068,17 +1068,22 @@ mod tests {
             chest([6, 2, 3], "test:on_stone"),
             chest([1, 40, 3], "test:outside"),
         ];
+        let lost = |entry: SavedBlockEntity| {
+            let mut compound = entry.saved().clone();
+            compound.put_byte("keepPacked", 0);
+            SavedBlockEntity::Kept(compound)
+        };
         let loaded = vec![
             chest([1, 2, 3], "test:wrapped"),
             chest([2, 2, 3], "test:later"),
-            furnace([3, 2, 3]),
+            lost(furnace([3, 2, 3])),
             chest([3, 2, 3], "test:beside_a_kept_entry"),
             chest([4, 2, 3], "test:beside_a_kept_entry"),
             nameless([4, 2, 3]),
-            furnace([5, 2, 3]),
-            furnace([5, 2, 3]),
-            chest([6, 2, 3], "test:on_stone"),
-            chest([1, 40, 3], "test:outside"),
+            lost(furnace([5, 2, 3])),
+            lost(furnace([5, 2, 3])),
+            lost(chest([6, 2, 3], "test:on_stone")),
+            lost(chest([1, 40, 3], "test:outside")),
         ];
         let kinds = |entries: &[SavedBlockEntity]| {
             entries
@@ -1099,8 +1104,13 @@ mod tests {
         )
         .unwrap();
         let read = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
-        let expected: Vec<_> = loaded.iter().map(as_the_writer_has_it).collect();
-        assert_eq!(compounds(&read.block_entities), compounds(&expected));
+        let compounds = |entries: &[SavedBlockEntity]| {
+            entries
+                .iter()
+                .map(|entity| entity.saved().clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(compounds(&read.block_entities), compounds(&loaded));
         assert_eq!(
             kinds(&read.block_entities),
             [
@@ -1108,23 +1118,6 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    fn compounds(entries: &[SavedBlockEntity]) -> Vec<mcrs_minecraft_nbt::nbt_tag::NbtCompound> {
-        entries
-            .iter()
-            .map(|entity| entity.saved().clone())
-            .collect()
-    }
-
-    fn as_the_writer_has_it(entity: &SavedBlockEntity) -> SavedBlockEntity {
-        let Some(entry) = entity.modelled() else {
-            return entity.clone();
-        };
-        let mut compound = entity.saved().clone();
-        compound.put_byte("keepPacked", 0);
-        let at = entry.position().expect("a placed block entity");
-        SavedBlockEntity::read_placed(compound, entry.kind(), at, JigsawFront::default()).entity
     }
 
     fn place(column: &mut StoredColumn, block: Block, [x, y, z]: [usize; 3]) {
