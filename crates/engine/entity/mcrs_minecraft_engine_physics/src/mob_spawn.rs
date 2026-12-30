@@ -24,7 +24,6 @@ use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
 use mcrs_minecraft_entity_value::CustomName;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::BodyState;
@@ -66,14 +65,7 @@ pub(crate) fn spawn_mob_entities(
             continue;
         }
         let entity_type = request.entity_type;
-        if !has_kind(entity_type) {
-            tracing::warn!(
-                ?entity_type,
-                "this mob type has no type data; the spawn is refused"
-            );
-            continue;
-        }
-        if HeadLimits::of(entity_type).is_none() {
+        if !MobSpawnRequest::accepts(entity_type) {
             tracing::warn!(?entity_type, "this type is not a mob; the spawn is refused");
             continue;
         }

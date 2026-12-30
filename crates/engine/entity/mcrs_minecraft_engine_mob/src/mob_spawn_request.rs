@@ -1,5 +1,6 @@
 use bevy_ecs::message::Message;
 use glam::DVec3;
+use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Rotation;
 use mcrs_minecraft_motion_state::Velocity;
@@ -19,6 +20,11 @@ pub struct MobSpawnRequest {
 }
 
 impl MobSpawnRequest {
+    #[must_use]
+    pub const fn accepts(entity_type: EntityType) -> bool {
+        has_kind(entity_type) && HeadLimits::of(entity_type).is_some()
+    }
+
     #[must_use]
     pub fn new(entity_type: EntityType, position: DVec3, uuid: u128) -> Self {
         Self {

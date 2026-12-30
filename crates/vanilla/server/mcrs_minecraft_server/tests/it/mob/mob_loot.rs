@@ -172,7 +172,7 @@ const CASES: [Case; 8] = [
 ];
 
 #[derive(Clone, Copy)]
-enum Observing {
+pub(crate) enum Observing {
     Nothing,
     Cancel,
     AddStone,
@@ -222,7 +222,7 @@ fn hold(drops: On<MobDeathDrops>, mut commands: Commands) {
     }
 }
 
-fn start(observing: Observing) -> (PlayServer, Entity) {
+pub(crate) fn start(observing: Observing) -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
     app.insert_resource(test_item_table());
     app.add_plugins((

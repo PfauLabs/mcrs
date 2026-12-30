@@ -1,20 +1,22 @@
+use core::num::NonZeroI64;
+
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_entity_data::NoAi;
-use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
+use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable, EntityIndex, Mob};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::{BodyRotation, Transform};
-use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MobLooks};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
 use serde_json::{Map, Value, json};
 
-use crate::command::commands::load_stone_column;
-use crate::mob::item_summon::{run, start};
+use crate::host_app::PlayServer;
+use crate::mob::item_summon::run;
+use crate::mob::mob_loot::{Observing, start};
+use crate::support::dropped;
 
-const OPERATOR: Uuid = Uuid::from_u128(1);
 const KEYS_WITHOUT_STATE: [&str; 4] = ["Age:", "InLove:", "EggLayTime:", "equipment:"];
 
 fn fixture() -> Value {
@@ -25,26 +27,42 @@ fn fixture() -> Value {
     serde_json::from_str(&text).expect("the fixture is JSON")
 }
 
-fn fixture_rows() -> Vec<(String, Value)> {
-    fixture()["summon_key"]
-        .as_array()
-        .expect("the rows")
-        .iter()
+fn rows_of(array: &str) -> Vec<Value> {
+    fixture()[array].as_array().expect("the rows").clone()
+}
+
+fn command_of(row: &Value) -> &str {
+    row["commands"][0].as_str().expect("a command")
+}
+
+fn loads_here(row: &Value) -> bool {
+    let command = command_of(row);
+    let saves_no_lock = row["values"].get("AgeLocked").is_some_and(Value::is_null);
+    !KEYS_WITHOUT_STATE.iter().any(|key| command.contains(key))
+        && !(saves_no_lock && command.contains("AgeLocked:"))
+}
+
+fn value_rows() -> Vec<(String, Value)> {
+    ["summon_key", "summon_type", "summon_loot", "summon_number"]
+        .into_iter()
+        .flat_map(rows_of)
+        .filter(|row| row.get("values").is_some() && loads_here(row))
         .map(|row| {
-            let command = row["commands"][0].as_str().expect("a command");
-            (command.to_owned(), row["values"].clone())
+            let command = command_of(&row).to_owned();
+            let mut values = row["values"].clone();
+            if command.contains("no_such_table") {
+                values["DeathLootTable"] = "nothing".into();
+            }
+            (command, values)
         })
-        .filter(|(command, _)| !KEYS_WITHOUT_STATE.iter().any(|key| command.contains(key)))
         .collect()
 }
 
 fn rotation_rows() -> Vec<(String, Value)> {
-    fixture()["load"]
-        .as_array()
-        .expect("the rows")
+    rows_of("load")
         .iter()
         .filter_map(|row| {
-            let command = row["commands"][0].as_str().expect("a command");
+            let command = command_of(row);
             let angles = row["values"]
                 .get("Rotation")?
                 .as_array()
@@ -66,14 +84,26 @@ fn name<R: Registered>(registries: &Registries, id: Id<R>) -> Value {
 }
 
 fn look_values(kind: EntityType, looks: &MobLooks, registries: &Registries) -> Map<String, Value> {
+    let (variant, sound_variant) = match kind {
+        EntityType::Pig | EntityType::Cow | EntityType::Chicken => {
+            (Some("minecraft:temperate"), Some("minecraft:classic"))
+        }
+        EntityType::Cat => (Some("minecraft:black"), Some("minecraft:classic")),
+        EntityType::Wolf => (Some("minecraft:pale"), Some("minecraft:classic")),
+        EntityType::Frog => (Some("minecraft:temperate"), None),
+        _ => (None, None),
+    };
+    let ageable = !matches!(
+        kind,
+        EntityType::Frog | EntityType::ZombifiedPiglin | EntityType::Warden
+    );
     let mut values = Map::new();
-    values.insert("AgeLocked".into(), 0.into());
+    values.insert("AgeLocked".into(), ageable.then_some(0).into());
+    values.insert("variant".into(), variant.into());
+    values.insert("sound_variant".into(), sound_variant.into());
     if kind == EntityType::Sheep {
         values.insert("Color".into(), 0.into());
         values.insert("Sheared".into(), 0.into());
-    } else {
-        values.insert("variant".into(), "minecraft:temperate".into());
-        values.insert("sound_variant".into(), "minecraft:classic".into());
     }
     for entry in &looks.type_entries {
         let (key, value) = match (entry.index, &entry.value) {
@@ -115,17 +145,65 @@ fn values_of(world: &World, uuid: u128) -> Map<String, Value> {
         "head and body".into(),
         json!([body.head_yaw, body.body_yaw]),
     );
+    let loot = mob.get::<DeathLootTable>().expect("the loot keys of a mob");
+    let table = match loot.table {
+        DeathTable::OfKind => Value::Null,
+        DeathTable::Table(id) => name(registries, id),
+        DeathTable::Nothing => "nothing".into(),
+    };
+    values.insert("DeathLootTable".into(), table);
+    values.insert(
+        "DeathLootTableSeed".into(),
+        loot.seed.map(NonZeroI64::get).into(),
+    );
     values
+}
+
+fn a_death_drops_what_the_loot_keys_select(server: &mut PlayServer, operator: Entity) {
+    let rows = rows_of("summon_loot");
+    for (row, number) in rows
+        .iter()
+        .filter(|row| row.get("drops").is_some())
+        .zip(0..)
+    {
+        let tag = format!("loot{number}");
+        let summon = command_of(row).replace(r#"["t"]"#, &format!(r#"["{tag}"]"#));
+        let damage = row["commands"][1].as_str().expect("a damage command");
+        let damage = damage.replace("tag=t,", &format!("tag={tag},"));
+        assert_eq!(run(server, operator, &summon), "commands.summon.success");
+        server.ticks(operator, 2);
+        run(server, operator, &damage);
+        server.ticks(operator, 2);
+
+        let mut expected = row["drops"].as_array().expect("the drops").clone();
+        let random = expected.iter().any(|drop| drop["count"] == "random");
+        let mut found: Vec<Value> = dropped(server.world_in(server.dim))
+            .into_iter()
+            .map(|stack| {
+                let count = if random {
+                    "random".into()
+                } else {
+                    Value::from(stack.count)
+                };
+                json!({ "id": stack.item.location().to_string(), "count": count })
+            })
+            .collect();
+        for drops in [&mut expected, &mut found] {
+            drops.sort_by_key(Value::to_string);
+        }
+        assert_eq!(found, expected, "{}", command_of(row));
+        if !found.is_empty() {
+            run(server, operator, "kill @e[type=item]");
+        }
+    }
 }
 
 #[test]
 fn trk_sum_005_each_key_sets_its_value_or_the_default() {
-    let mut server = start();
-    load_stone_column(&mut server);
-    let (operator, _) = server.join(OPERATOR, "op");
-    server.ticks(operator, 2);
+    let (mut server, operator) = start(Observing::Nothing);
+    a_death_drops_what_the_loot_keys_select(&mut server, operator);
 
-    for ((command, expected), uuid) in fixture_rows().into_iter().chain(rotation_rows()).zip(2..) {
+    for ((command, expected), uuid) in value_rows().into_iter().chain(rotation_rows()).zip(2..) {
         let line = command.replacen('{', &format!("{{UUID:[I;0,0,0,{uuid}],"), 1);
         assert_eq!(
             run(&mut server, operator, &line),
@@ -142,7 +220,15 @@ fn trk_sum_005_each_key_sets_its_value_or_the_default() {
         }
     }
 
+    for row in rows_of("summon_type") {
+        if let Some(error) = row.get("error") {
+            let command = command_of(&row);
+            assert_eq!(run(&mut server, operator, command), *error, "{command}");
+        }
+    }
+
     for line in [
+        "summon frog 8 -60 8 {AgeLocked:1b}",
         "summon pig 8 -60 8 {Color:1b}",
         "summon pig 8 -60 8 {Sheared:1b}",
         "summon pig 8 -60 8 {EggLayTime:5}",

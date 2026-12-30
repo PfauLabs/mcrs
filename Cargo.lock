@@ -7501,6 +7501,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_motion_state",

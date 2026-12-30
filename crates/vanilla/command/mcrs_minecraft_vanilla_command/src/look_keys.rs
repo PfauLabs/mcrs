@@ -33,7 +33,9 @@ impl LookKeys {
         registries: Option<&Registries>,
     ) -> Option<()> {
         match (key, entity_type) {
-            ("AgeLocked", _) if is_ageable(entity_type) => self.age_locked = boolean(tag),
+            ("AgeLocked", _) if is_ageable(entity_type) && entity_type != EntityType::Frog => {
+                self.age_locked = boolean(tag);
+            }
             ("variant", _) => {
                 let index = VariantIndices::of(entity_type).variant?;
                 self.variant = variant(entity_type, tag, registries)

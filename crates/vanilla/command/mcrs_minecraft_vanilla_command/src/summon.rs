@@ -103,18 +103,6 @@ enum Summon {
     Item(SummonedItem),
 }
 
-fn is_server_mob(entity_type: EntityType) -> bool {
-    matches!(
-        entity_type,
-        EntityType::Pig
-            | EntityType::Cow
-            | EntityType::Sheep
-            | EntityType::Chicken
-            | EntityType::ZombifiedPiglin
-            | EntityType::Warden
-    )
-}
-
 fn read_summon(
     entity_type: EntityType,
     nbt: Option<NbtCompound>,
@@ -126,7 +114,7 @@ fn read_summon(
         let uuid = item.uuid;
         return Some((Summon::Item(item), uuid));
     }
-    if !is_server_mob(entity_type) {
+    if !MobSpawnRequest::accepts(entity_type) {
         return None;
     }
     Some(match nbt {
@@ -170,7 +158,7 @@ fn summon_entity(
         nbt,
     } = call.input;
     let entity_type = EntityType::get(name).ok_or_else(CommandFailure::failed)?;
-    if entity_type == EntityType::Player {
+    if matches!(entity_type, EntityType::Player | EntityType::FishingBobber) {
         return Err(CommandFailure::translate(
             "entity.not_summonable",
             vec![name.to_string().into()],
@@ -300,14 +288,18 @@ fn read_keys(
                     .collect();
             }
             ("DeathLootTable", NbtTag::String(table)) => {
-                let table = ResourceLocation::parse(&table)?;
-                let table = registries?.entries::<LootTable>()?.by_name(table)?;
-                extras.death_loot.table = DeathTable::Table(table);
+                if let Some(table) = ResourceLocation::parse(&table) {
+                    let tables = registries?.entries::<LootTable>()?;
+                    extras.death_loot.table = tables
+                        .by_name(table)
+                        .map_or(DeathTable::Nothing, DeathTable::Table);
+                }
             }
             ("DeathLootTableSeed", seed) => {
-                extras.death_loot.seed = NonZeroI64::new(Number::of(&seed)?.to_i64());
+                extras.death_loot.seed =
+                    Number::of(&seed).and_then(|seed| NonZeroI64::new(seed.to_i64()));
             }
-            ("CustomName" | "Tags" | "UUID" | "PersistenceRequired", _) => {}
+            ("CustomName" | "Tags" | "UUID" | "PersistenceRequired" | "DeathLootTable", _) => {}
             (key, tag) => looks.read(key, &tag, entity_type, registries)?,
         }
     }
