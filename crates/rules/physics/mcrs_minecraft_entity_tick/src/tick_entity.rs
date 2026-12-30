@@ -28,6 +28,7 @@ use crate::rest::same_bits;
 use crate::travel;
 use crate::travel::FluidTravel;
 use crate::travel::TravelInput;
+use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
@@ -352,30 +353,15 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         && body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z <= CLIP
         && !moves;
     let velocity_before_move = body.velocity;
-    let falls = match category {
-        Category::Item => !float(body),
-        Category::ExperienceOrb if eyes_in_water => {
-            swim(body);
-            false
-        }
-        Category::ExperienceOrb => {
-            let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
-            !intersects(
-                view,
-                &mover.query_entity(body),
-                bounds,
-                &mut scratch.entities,
-            )
-        }
-        _ => true,
-    };
-    if falls {
-        body.velocity.y -= gravity;
-    }
-    if category == Category::ExperienceOrb && in_lava(view, body.position) {
-        body.velocity = lava_hop(moving.key, moving.game_time);
-        outcome.needs_sync = true;
-    }
+    outcome.needs_sync = accelerate(
+        view,
+        category,
+        &mover,
+        body,
+        eyes_in_water,
+        moving.game_time,
+        &mut scratch.entities,
+    );
     let fall_velocity = body.velocity.y;
     let mut dy = 0.0;
     if !resting_item {
@@ -436,6 +422,37 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
             || body.fluid.in_lava();
     }
     outcome
+}
+
+fn accelerate<W: CollisionWorld, B: EntityColliders>(
+    view: View<'_, W, B>,
+    category: Category,
+    mover: &Mover,
+    body: &mut BodyState,
+    eyes_in_water: bool,
+    game_time: i64,
+    scratch_entities: &mut Vec<EntityCollider>,
+) -> bool {
+    let falls = match category {
+        Category::Item => !float(body),
+        Category::ExperienceOrb if eyes_in_water => {
+            swim(body);
+            false
+        }
+        Category::ExperienceOrb => {
+            let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
+            !intersects(view, &mover.query_entity(body), bounds, scratch_entities)
+        }
+        _ => true,
+    };
+    if falls {
+        body.velocity.y -= mover.gravity;
+    }
+    let hops = category == Category::ExperienceOrb && in_lava(view, body.position);
+    if hops {
+        body.velocity = lava_hop(mover.key, game_time);
+    }
+    hops
 }
 
 fn float(body: &mut BodyState) -> bool {
