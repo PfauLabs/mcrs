@@ -13,7 +13,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_player::{
-    LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition, Sprint, local_dimensions,
+    LocalMotion, LocalPlayerAvatar, LocalPlayerTick, Sprint, local_dimensions,
 };
 use mcrs_minecraft_client_session::{
     ChunkCacheRadius, LocalPlayer, RequestedViewDistance, look_direction,
@@ -289,7 +289,7 @@ fn follow_render_distance(
 }
 
 fn flies(motion: Option<&LocalMotion>) -> bool {
-    motion.is_some_and(|motion| motion.0.flight0)
+    motion.is_some_and(|motion| motion.flight0)
 }
 
 fn walking_speed(speeds: Option<&AbilitySpeeds>) -> f32 {
@@ -339,7 +339,7 @@ fn tick_camera(
     mut filters: Single<&mut CameraFilters, With<PlayerCamera>>,
 ) {
     let (motion, speeds, attributes, &sprint) = *player;
-    let eye = local_dimensions(motion).eye_height;
+    let eye = local_dimensions(motion, attributes).eye_height;
     let flight = Motion {
         flying: flies(motion),
         movement_speed: movement_speed(attributes, sprint),
@@ -354,7 +354,7 @@ fn place_camera(
     player: Single<
         (
             &PhysicsTransform,
-            &PreviousPosition,
+            &mcrs_minecraft_entity_visual::Motion,
             Option<&LocalMotion>,
             Option<&AbilitySpeeds>,
             &Sprint,
@@ -384,7 +384,7 @@ fn place_camera(
         movement_speed: movement_speed(attributes, sprint),
     };
     let filters = *filters.get_or_settle(
-        local_dimensions(motion).eye_height,
+        local_dimensions(motion, attributes).eye_height,
         target_zoom(flight, walking_speed(speeds), options.effect_scale),
     );
     let (death_time, death_ended, run) = avatar.map_or((None, false, TickRun::Ticks), |avatar| {
@@ -393,7 +393,7 @@ fn place_camera(
     });
     let partial_tick = run.partial_tick(time.overstep_fraction());
 
-    let frame_position = previous.lerp(
+    let frame_position = previous.previous.translation.lerp(
         current.translation,
         run.partial_tick(time.overstep_fraction_f64()),
     );
@@ -476,8 +476,10 @@ fn detect_camera_medium(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_attribute_key::{AttributeBases, TypeBase};
+    use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_motion_state::Rotation;
-    use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_pose::Pose;
 
     #[test]
@@ -496,11 +498,11 @@ mod tests {
         assert!((start - 1.1).abs() < 1e-6, "flying alone is {start}");
         let target = target_zoom(sprinting, walking_speed, options.effect_scale);
         let mut filters = ViewFilters {
-            eye: Ticked::new(local_dimensions(None).eye_height),
+            eye: Ticked::new(local_dimensions(None, None).eye_height),
             zoom: Ticked::new(start),
         };
         for expected in [82.775, 85.6625, 87.10625, 87.828125, 88.18906] {
-            filters.tick(local_dimensions(None).eye_height, target);
+            filters.tick(local_dimensions(None, None).eye_height, target);
             let fov = f32::from(options.fov) * filters.zoom.current;
             assert!((fov - expected).abs() < 1e-4, "{fov} != {expected}");
         }
@@ -531,18 +533,30 @@ mod tests {
 
     #[test]
     fn the_eye_filter_moves_half_of_the_way_to_the_eye_height_of_a_crouch() {
-        let mut state = PlayerState::default();
-        let standing = local_dimensions(Some(&LocalMotion(state))).eye_height;
-        state.pose = Pose::Crouching;
-        let crouching = local_dimensions(Some(&LocalMotion(state))).eye_height;
+        let mut motion = LocalMotion::default();
+        let standing = local_dimensions(Some(&motion), None).eye_height;
+        motion.pose = Pose::Crouching;
+        let crouching = local_dimensions(Some(&motion), None).eye_height;
         let mut eye = Ticked::new(standing);
         for expected in [0.175, 0.0875, 0.04375] {
             approach(&mut eye, crouching);
             let step = eye.previous - eye.current;
             assert!((step - expected).abs() < 1e-5, "{step} != {expected}");
         }
-        state.attributes.scale = 2.0;
-        assert_eq!(local_dimensions(Some(&LocalMotion(state))).eye_height, 2.54);
+        let mut world = World::new();
+        let player = world.spawn_empty().id();
+        const DOUBLED: &[TypeBase] = &[TypeBase {
+            attribute: Attribute::Scale,
+            base: 2.0,
+        }];
+        let bases = AttributeBases::new(&[], DOUBLED);
+        spawn_attributes(
+            world.commands().entity(player),
+            AttributeInstances::new(bases),
+        );
+        world.flush();
+        let attributes = world.get::<Attributes>(player);
+        assert_eq!(local_dimensions(Some(&motion), attributes).eye_height, 2.54);
     }
 
     #[test]

@@ -277,7 +277,7 @@ temporal fact. A command is truth with one source.
 | `MotionHold` | `mcrs_minecraft_engine_entity_motion_state` | a plugin that holds a body; no system of the server inserts it | command |
 | `MobAiState<A>` | `mcrs_minecraft_engine_mob_ai` | `set_mind` and `clear_mind` on the commands of the mob, else the default mind from the `KindMindPlugin` of the mob type; `think_mobs<A>` | truth of the mind |
 | `AiMemory` | same, private | `think_mobs<A>` | truth of the mind |
-| `PreviousPosition` | `mcrs_minecraft_client_local_player` | the capture system, after the apply systems | materialized, until one position |
+| `Motion.previous` of the local player | `mcrs_minecraft_client_player` | the capture system, after the apply systems | materialized; it replaces `PreviousPosition` |
 
 The spawn functions of the motion crate take the entity type. The caller gives a start of the kind
 of the motion row of the type. On a mismatch, the functions insert nothing. A reader of a
@@ -673,9 +673,18 @@ the entities that it steps.
 - `give_sprint_modifier` compares the sprint state of the gait with the modifier in the instance,
   and triggers an `AttributeEdit` on a difference. It keeps no state.
 
-**One position.** The target is one position component for each entity, players included. Then
-the `Transform` of a player, the position in the visual `Motion` and `PreviousPosition` are no
-longer copies. `Dropped` holds no position now. `StepOutcome::start` is the one start of a step.
+**One position.** Each entity has one position component, players included. On the client,
+`Transform`, `Velocity`, `OnGround` and `FallDistance` of the local player are the truth.
+`LocalMotion` holds only the kernel state that no component holds. The tick system builds the
+state of the kernel for each step and writes the result back. It reads the attributes and the
+abilities from their components at that time. The camera reads the previous position from
+`Motion`. `PreviousPosition` is removed (superseded). `Dropped` holds no position.
+`StepOutcome::start` is the one start of a step.
+
+The crosshair, the spectator view of a chest and the control socket of the client find entities
+through their chunk sections. They do not see an entity in a column that is not loaded.
+`LargestEntity` gives the size of a search. On the client, it also grows to the size that the entity
+data gives to an entity.
 
 ### The push neighbours
 
@@ -712,9 +721,9 @@ components of this moment.
   above or below the world is in the edge section of its column.
 - Only a section that its column lists, that is a loaded section, holds entities.
 - The search visits the sections that the box touches after it grows by `LargestEntity`: half of
-  its width to each side and its height downward.
-- `LargestEntity` is the largest width and height, with the scale, of the entities of the dimension
-  world, players included. It only grows. One huge entity makes each search of the world wider, but never wrong.
+  its width to each side, its height downward and its depth upward.
+- `LargestEntity` is the largest width, height and depth, with the scale, of the entities of the
+  dimension world, players included. The depth is the part of a box below its position. It only grows. One huge entity makes each search of the world wider, but never wrong.
 - The search finds only the entities that a section holds. It does not find an entity in a column
   that is not loaded.
 - `mobs_near` and `of_types_near` give each entity of the sections that the grown box touches. The
@@ -896,8 +905,8 @@ The design needs these edits:
   reads a wrong value with no error.
 - **End ticks for the timers.** A body that does not tick still counts, and the save keeps counts.
 - **A stored `Defence`.** It needs a refresh path for each of its three sources.
-- **Copies for the local player: `LocalMotion`, `Sprint`, a last sent modifier.** Each needs a
-  system that keeps it current.
+- **Copies for the local player: a position or an attribute in `LocalMotion`, a second `Sprint`,
+  a last sent modifier.** Each needs a system that keeps it current.
 - **A wanted rotation that follows `Changed<Orientation>`.** It cannot tell a step from a request.
 - **A position after the step in `StepOutcome`, or a `MotionKind`.** Each is a stored copy.
 - **`Mob::kind` and `Mob::uuid` beside `EntityType` and `EntityUuid`.** Two places for one fact.

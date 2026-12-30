@@ -1,7 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_player::{
-    LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition,
-};
+use mcrs_minecraft_client_player::{LocalMotion, LocalPlayerAvatar, LocalPlayerTick};
 use mcrs_minecraft_client_session::{InSession, LocalPlayer, LocalPlayerSpawned};
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_visual::{
@@ -89,15 +87,7 @@ fn views_of(
 }
 
 fn feed_local_player_tick(
-    player: Single<
-        (
-            Entity,
-            &PhysicsTransform,
-            &PreviousPosition,
-            Option<&Riding>,
-        ),
-        With<LocalPlayer>,
-    >,
+    player: Single<(Entity, &PhysicsTransform, &Motion, Option<&Riding>), With<LocalPlayer>>,
     avatar: Single<
         (
             Entity,
@@ -122,7 +112,7 @@ fn feed_local_player_tick(
     }
     tick.set_if_neq(riding.map_or(HostTick::Alone, |riding| HostTick::After(riding.0)));
     let yaw = transform.rotation.yaw();
-    let from = transform.with_translation(**previous);
+    let from = transform.with_translation(previous.previous.translation);
     motion.previous = from;
     let started = motion.start(
         from,
@@ -142,7 +132,7 @@ fn place_local_player_avatar(
     player: Single<
         (
             &PhysicsTransform,
-            &PreviousPosition,
+            &Motion,
             &LocalMotion,
             &Health,
             Option<&Invisible>,
@@ -166,12 +156,14 @@ fn place_local_player_avatar(
 ) {
     let (transform, previous, local, health, invisible, game_mode) = player.into_inner();
     let (avatar, mut placed, &pose, &shown, run, living, mut views) = avatar.into_inner();
-    placed.set_if_neq(DrawnAt(transform.with_translation(previous.lerp(
-        transform.translation,
-        run.partial_tick(time.overstep_fraction_f64()),
-    ))));
-    if pose != local.0.pose {
-        commands.entity(avatar).insert(local.0.pose);
+    placed.set_if_neq(DrawnAt(transform.with_translation(
+        previous.previous.translation.lerp(
+            transform.translation,
+            run.partial_tick(time.overstep_fraction_f64()),
+        ),
+    )));
+    if pose != local.pose {
+        commands.entity(avatar).insert(local.pose);
     }
     let health = ShownHealth(health.state().health);
     if shown != health {
@@ -182,7 +174,7 @@ fn place_local_player_avatar(
     } else {
         views_of(
             *mode,
-            local.0.pose,
+            local.pose,
             invisible.copied().unwrap_or_default(),
             game_mode.map(|mode| mode.0).unwrap_or_default(),
         )
@@ -209,7 +201,6 @@ mod tests {
     use mcrs_minecraft_entity_kind::CORPSE_REMOVAL_TICKS;
     use mcrs_minecraft_entity_visual::ClientEntity;
     use mcrs_minecraft_motion_state::{Age, Rotation};
-    use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -222,10 +213,7 @@ mod tests {
     fn spawn_player(app: &mut App, position: DVec3, yaw: f32, pitch: f32) -> Entity {
         let player = app
             .world_mut()
-            .spawn((
-                player_at(position, yaw, pitch),
-                LocalMotion(PlayerState::default()),
-            ))
+            .spawn((player_at(position, yaw, pitch), LocalMotion::default()))
             .id();
         give_health(app, player, 20.0);
         player
@@ -379,11 +367,7 @@ mod tests {
             app.world_mut()
                 .entity_mut(player)
                 .insert(Invisible(invisible));
-            app.world_mut()
-                .get_mut::<LocalMotion>(player)
-                .unwrap()
-                .0
-                .pose = pose;
+            app.world_mut().get_mut::<LocalMotion>(player).unwrap().pose = pose;
             app.update();
             let expected = if drawn {
                 EntityViews::WORLD
@@ -429,11 +413,7 @@ mod tests {
             EntityViews(0),
         ));
         for (pose, health) in [(Pose::Swimming, 7.0), (Pose::Crouching, 0.0)] {
-            app.world_mut()
-                .get_mut::<LocalMotion>(player)
-                .unwrap()
-                .0
-                .pose = pose;
+            app.world_mut().get_mut::<LocalMotion>(player).unwrap().pose = pose;
             give_health(&mut app, player, health);
             app.update();
             assert_eq!(

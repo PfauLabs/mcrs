@@ -10,7 +10,7 @@ use crate::request_respawn::{self, RequestRespawn};
 use crate::send_chat::{SendChat, send_chat};
 use crate::wheel_input::{WheelInput, WheelInputSet};
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_column_cache::{ClientSectionsPlugin, ColumnStore};
 use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_session::{LocalPlayer, SessionSet, session_boundary};
 use mcrs_minecraft_server_ticking::WorldTicks;
@@ -19,6 +19,9 @@ pub struct ClientWorldPlugin;
 
 impl Plugin for ClientWorldPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<ClientSectionsPlugin>() {
+            app.add_plugins(ClientSectionsPlugin);
+        }
         app.register_required_components::<LocalPlayer, FrameTarget>()
             .register_required_components::<LocalPlayer, EyeInWater>()
             .init_resource::<WheelInput>()
