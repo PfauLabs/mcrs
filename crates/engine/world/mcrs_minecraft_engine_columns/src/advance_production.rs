@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_session::{ChunkTrackingView, SentChunkView};
 use mcrs_voxel::ColumnPos;
 
 use crate::column_production::{ColumnProduction, Lights, is_loaded};
-use crate::column_snapshot::ColumnSnapshots;
+use crate::column_snapshot::ClientColumns;
 use crate::column_store::ColumnStoreLink;
 use crate::column_unproduced::ColumnUnproduced;
 
@@ -52,7 +52,7 @@ pub(crate) fn advance_production<H: HeldColumns>(
         &DimensionTypeConfig,
         Option<&H>,
     )>,
-    snapshots: ColumnSnapshots,
+    snapshots: ClientColumns,
     sent_views: Query<&SentChunkView>,
     mut placed: MessageReader<BlockPlaced>,
     mut coverage: MessageReader<ColumnCoverage>,

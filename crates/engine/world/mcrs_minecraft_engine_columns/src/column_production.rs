@@ -13,7 +13,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_light::ColumnLight;
-use crate::column_snapshot::ColumnSnapshots;
+use crate::column_snapshot::ClientColumns;
 use crate::column_store::{ColumnStoreLink, Delivery, NoColumn};
 use mcrs_minecraft_anvil::StoredColumn;
 
@@ -375,7 +375,7 @@ impl ColumnProduction {
     pub(crate) fn take_snapshots(
         &mut self,
         dim_row: Option<(&ColumnLoading, &ColumnIndex, &DimensionTypeConfig)>,
-        snapshots: &ColumnSnapshots,
+        snapshots: &ClientColumns,
         store: &mut ColumnStoreLink,
         lights: Lights,
         pending: &mut Vec<ColumnPos>,
