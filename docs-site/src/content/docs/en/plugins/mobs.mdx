@@ -215,7 +215,7 @@ commands.queue(EntityTeleportRequest {
 
 `EntityTeleportRequest::to` alone keeps the velocity and the yaw of the body. The command returns the new `Place`: the dimension and the `Transform`. It returns `Err(TeleportRefusal::NoMotion)` for an entity without motion and `Err(TeleportRefusal::NoEntity)` for an entity that does not exist. A position outside the world returns `Err(TeleportRefusal::OutOfWorld)`. A rotation or a velocity that is not finite returns `Err(TeleportRefusal::NotFinite)`. A mob cannot change dimension: another dimension returns `Err(TeleportRefusal::OtherDimension)`. A queued command logs a refusal as a warning.
 
-An observer of `EntityTeleportChange` changes two fields: `to` and `cancelled`. A write to `entity` or `from` has no effect. The command checks the destination after the observers, so a destination outside the world or a rotation that is not finite moves nothing.
+An observer of `EntityTeleportChange` changes two fields: `to` and `cancelled`. A write to `entity` or `from` has no effect. The command checks the destination after the observers, so a destination outside the world or a rotation that is not finite moves nothing. What an observer queued also applies before the move: if an observer despawns the entity, the command returns `Err(TeleportRefusal::NoEntity)`.
 
 ```rust
 app.add_observer(|mut change: On<EntityTeleportChange>| {

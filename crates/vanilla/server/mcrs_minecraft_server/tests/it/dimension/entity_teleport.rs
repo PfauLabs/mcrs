@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::{Command, Query, ResMut};
+use bevy_ecs::system::{Command, Commands, Query, ResMut};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END};
@@ -23,6 +23,8 @@ enum Victim {
 enum Observer {
     Watches,
     Cancels,
+    Despawns,
+    MovesFirst,
 }
 
 type Outcome = Result<(), TeleportRefusal>;
@@ -32,6 +34,13 @@ struct Shown {
     from: Place,
     transform: Transform,
     on_ground: OnGround,
+}
+
+fn detour() -> Transform {
+    Transform {
+        translation: DVec3::new(-6.5, 80.0, 12.5),
+        rotation: Rotation::new(-45.0, 5.0),
+    }
 }
 
 #[derive(Resource, Default)]
@@ -72,8 +81,23 @@ fn start(observer: Observer) -> (PlayServer, Entity, Entity) {
     watch(server.world_in(end));
     let world = server.world();
     watch(world);
-    if let Observer::Cancels = observer {
-        world.add_observer(|mut change: On<EntityTeleportChange>| change.cancelled = true);
+    match observer {
+        Observer::Watches => {}
+        Observer::Cancels => {
+            world.add_observer(|mut change: On<EntityTeleportChange>| change.cancelled = true);
+        }
+        Observer::Despawns => {
+            world.add_observer(|change: On<EntityTeleportChange>, mut commands: Commands| {
+                commands.entity(change.entity).despawn();
+            });
+        }
+        Observer::MovesFirst => {
+            world.add_observer(|change: On<EntityTeleportChange>, mut commands: Commands| {
+                if change.to.transform != detour() {
+                    commands.queue(EntityTeleportRequest::to(change.entity, detour()));
+                }
+            });
+        }
     }
     (server, end, anchor)
 }
@@ -82,6 +106,7 @@ fn start(observer: Observer) -> (PlayServer, Entity, Entity) {
 fn a_teleport_is_told_once_where_the_entity_is_after_its_move() {
     const REFUSED: Outcome = Err(TeleportRefusal::OtherDimension);
     const CANCELLED: Outcome = Err(TeleportRefusal::Cancelled);
+    const GONE: Outcome = Err(TeleportRefusal::NoEntity);
     let cases = [
         (Victim::Player, OVERWORLD, Observer::Watches, Ok(())),
         (Victim::Mob, OVERWORLD, Observer::Watches, Ok(())),
@@ -90,6 +115,10 @@ fn a_teleport_is_told_once_where_the_entity_is_after_its_move() {
         (Victim::Player, OVERWORLD, Observer::Cancels, CANCELLED),
         (Victim::Mob, OVERWORLD, Observer::Cancels, CANCELLED),
         (Victim::Player, THE_END, Observer::Cancels, CANCELLED),
+        (Victim::Mob, OVERWORLD, Observer::Despawns, GONE),
+        (Victim::Player, OVERWORLD, Observer::MovesFirst, Ok(())),
+        (Victim::Mob, OVERWORLD, Observer::MovesFirst, Ok(())),
+        (Victim::Player, THE_END, Observer::MovesFirst, Ok(())),
     ];
     for (victim, dimension, observer, expected) in cases {
         let case = format!("{victim:?} to {dimension:?}, {observer:?}");
@@ -124,18 +153,32 @@ fn a_teleport_is_told_once_where_the_entity_is_after_its_move() {
         .apply(world);
 
         assert_eq!(outcome, expected.map(|()| to.clone()), "{case}");
-        if expected.is_err() {
+        if expected == GONE {
+            assert!(world.get_entity(entity).is_err(), "{case}");
+        } else if expected.is_err() {
             assert_eq!(world.get(entity), Some(&from.transform), "{case}");
             assert_eq!(world.get(entity), Some(&OnGround(false)), "{case}");
             assert_eq!(host_app::pending_teleport(world, entity), pending, "{case}");
         }
         let changes = expected.is_ok() && to.dimension != from.dimension;
-        let told = expected.map(|()| Shown {
-            from,
-            transform: to.transform,
-            on_ground: OnGround(true),
-        });
-        let (here, there): (Vec<Shown>, Vec<Shown>) = told.into_iter().partition(|_| !changes);
+        let stop = Place {
+            dimension: from.dimension.clone(),
+            transform: detour(),
+        };
+        let stops = match (observer, expected) {
+            (_, Err(_)) => vec![],
+            (Observer::MovesFirst, Ok(())) => vec![from, stop, to],
+            (_, Ok(())) => vec![from, to],
+        };
+        let mut here: Vec<Shown> = stops
+            .windows(2)
+            .map(|step| Shown {
+                from: step[0].clone(),
+                transform: step[1].transform,
+                on_ground: OnGround(true),
+            })
+            .collect();
+        let there: Vec<Shown> = here.pop_if(|_| changes).into_iter().collect();
         assert_eq!(shown_in(&mut server, overworld), here, "{case}");
         server.ticks(anchor, 3);
         assert_eq!(shown_in(&mut server, overworld), [], "{case}");

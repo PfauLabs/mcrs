@@ -161,13 +161,15 @@ impl Command for EntityTeleportRequest {
             dimension: dimension.unwrap_or_else(|| from.dimension.clone()),
             transform: arrival.transform,
         };
+        let origin = from.dimension.clone();
         let mut change = EntityTeleportChange {
             entity,
-            from: from.clone(),
+            from,
             to: asked.clone(),
             cancelled: false,
         };
         world.trigger_ref(&mut change);
+        world.flush();
         if change.cancelled {
             return Err(TeleportRefusal::Cancelled);
         }
@@ -182,7 +184,11 @@ impl Command for EntityTeleportRequest {
         if !(rotation.yaw().is_finite() && rotation.pitch().is_finite()) {
             return Err(TeleportRefusal::NotFinite);
         }
-        let (mover, _) = self::mover(world, entity)?;
+        let (mover, left) = self::mover(world, entity)?;
+        let from = Place {
+            dimension: origin,
+            transform: left,
+        };
         let stays = destination.dimension == from.dimension;
         match mover {
             Mover::Mob if !stays => return Err(TeleportRefusal::OtherDimension),
@@ -190,7 +196,7 @@ impl Command for EntityTeleportRequest {
             Mover::Player(session) => {
                 let arrival = if destination.dimension != asked.dimension {
                     arrival.redirected(destination.transform, DimensionChange::Changes)
-                } else if destination.transform != asked.transform {
+                } else if destination.transform != asked.transform || left != held {
                     arrival.redirected(destination.transform, DimensionChange::Stays)
                 } else {
                     arrival
