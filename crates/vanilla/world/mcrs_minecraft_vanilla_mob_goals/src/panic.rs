@@ -10,6 +10,7 @@ use mcrs_voxel::BlockPos;
 use crate::parts::PANIC_SEARCH;
 use crate::random_position;
 use crate::random_position::SearchRange;
+use crate::random_position::WalkValue;
 
 const PANIC_FRESH_TICKS: u64 = 40;
 
@@ -44,6 +45,7 @@ pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>
         turn.world,
         view.position,
         PANIC_SEARCH_RANGE,
+        WalkValue::Grass,
         &mut turn.random(PANIC_SEARCH),
     )
 }

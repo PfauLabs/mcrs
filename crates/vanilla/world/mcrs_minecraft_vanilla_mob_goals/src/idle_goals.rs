@@ -1,3 +1,4 @@
+use mcrs_minecraft_goals::GoalKey;
 use mcrs_minecraft_goals::GoalList;
 use mcrs_minecraft_goals::KeyedGoal;
 use mcrs_minecraft_mob_ai::AiRules;
@@ -13,7 +14,7 @@ use mcrs_voxel::BlockPos;
 use crate::goal_names;
 use crate::look_around::LookAroundGoal;
 use crate::look_at_player::LookAtPlayerGoal;
-use crate::stroll::STROLL_SPEED;
+use crate::random_position::WalkValue;
 use crate::stroll::stroll_can_continue;
 use crate::stroll::stroll_start_destination;
 use crate::stroll::walk_to;
@@ -21,6 +22,13 @@ use crate::stroll::walk_to;
 pub const IDLE_RULES: AiRules = AiRules {
     idle_reset_range: 32.0,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IdleSettings {
+    pub look_range: f64,
+    pub stroll_speed: f32,
+    pub walk: WalkValue,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub enum IdleGoal {
@@ -41,6 +49,13 @@ impl IdleGoal {
             ),
         };
         KeyedGoal::new(key, GoalList::Action, priority, flags)
+    }
+
+    #[must_use]
+    pub fn named(key: GoalKey) -> Option<Self> {
+        [Self::Stroll, Self::LookAtPlayer, Self::LookAround]
+            .into_iter()
+            .find(|goal| goal.keyed(0).key == key)
     }
 
     #[must_use]
@@ -66,7 +81,7 @@ impl IdleGoals {
         &mut self,
         goal: IdleGoal,
         turn: &Turn<'_, W, P>,
-        look_range: f64,
+        settings: IdleSettings,
     ) -> bool
     where
         W: GoalWorld + ?Sized,
@@ -74,10 +89,11 @@ impl IdleGoals {
     {
         match goal {
             IdleGoal::Stroll => {
-                self.destination = stroll_start_destination(turn).map(BlockPos::from);
+                self.destination =
+                    stroll_start_destination(turn, settings.walk).map(BlockPos::from);
                 self.destination.is_some()
             }
-            IdleGoal::LookAtPlayer => self.look_at_player.can_start(turn, look_range),
+            IdleGoal::LookAtPlayer => self.look_at_player.can_start(turn, settings.look_range),
             IdleGoal::LookAround => LookAroundGoal::can_start(turn),
         }
     }
@@ -86,7 +102,7 @@ impl IdleGoals {
         &mut self,
         goal: IdleGoal,
         turn: &Turn<'_, W, P>,
-        look_range: f64,
+        settings: IdleSettings,
     ) -> bool
     where
         W: GoalWorld + ?Sized,
@@ -94,20 +110,25 @@ impl IdleGoals {
     {
         match goal {
             IdleGoal::Stroll => stroll_can_continue(turn, turn.view.path == Progress::Running),
-            IdleGoal::LookAtPlayer => self.look_at_player.can_continue(turn, look_range),
+            IdleGoal::LookAtPlayer => self.look_at_player.can_continue(turn, settings.look_range),
             IdleGoal::LookAround => self.look_around.can_continue(turn),
         }
     }
 
-    pub fn start<W, P>(&mut self, goal: IdleGoal, turn: &Turn<'_, W, P>, intents: &mut Intents)
-    where
+    pub fn start<W, P>(
+        &mut self,
+        goal: IdleGoal,
+        turn: &Turn<'_, W, P>,
+        intents: &mut Intents,
+        settings: IdleSettings,
+    ) where
         W: GoalWorld + ?Sized,
         P: PlayerRows + ?Sized,
     {
         match goal {
             IdleGoal::Stroll => {
                 if let Some(destination) = self.destination.take() {
-                    walk_to(intents, destination, STROLL_SPEED);
+                    walk_to(intents, destination, settings.stroll_speed);
                 }
             }
             IdleGoal::LookAtPlayer => self.look_at_player.start(turn),

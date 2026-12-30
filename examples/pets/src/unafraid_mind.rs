@@ -5,9 +5,13 @@ use mcrs_minecraft_mob_ai::{
 };
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_resource::TagKey;
-use mcrs_minecraft_vanilla_mob_goals::{IDLE_RULES, IdleGoal, IdleGoals};
+use mcrs_minecraft_vanilla_mob_goals::{IDLE_RULES, IdleGoal, IdleGoals, IdleSettings, WalkValue};
 
-const LOOK_BLOCKS: f64 = 6.0;
+const SETTINGS: IdleSettings = IdleSettings {
+    look_range: 6.0,
+    stroll_speed: 1.0,
+    walk: WalkValue::Grass,
+};
 
 const GOALS: [KeyedGoal; 3] = [
     IdleGoal::Stroll.keyed(6),
@@ -66,16 +70,16 @@ struct UnafraidTurn<'s, 't, 'a, W: ?Sized, P: ?Sized> {
 
 impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for UnafraidTurn<'_, '_, '_, W, P> {
     fn can_start(&mut self, goal: usize) -> bool {
-        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_start(idle, self.turn, LOOK_BLOCKS))
+        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_start(idle, self.turn, SETTINGS))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
-        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_continue(idle, self.turn, LOOK_BLOCKS))
+        IdleGoal::at(goal).is_some_and(|idle| self.idle.can_continue(idle, self.turn, SETTINGS))
     }
 
     fn start(&mut self, goal: usize) {
         if let Some(idle) = IdleGoal::at(goal) {
-            self.idle.start(idle, self.turn, self.intents);
+            self.idle.start(idle, self.turn, self.intents, SETTINGS);
         }
     }
 

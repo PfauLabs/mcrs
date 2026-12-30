@@ -1,10 +1,14 @@
 use bevy_app::PluginGroup;
 use bevy_app::PluginGroupBuilder;
+use mcrs_minecraft_vanilla_mobs::CaveSpiderPlugin;
 use mcrs_minecraft_vanilla_mobs::ChickenPlugin;
 use mcrs_minecraft_vanilla_mobs::CowPlugin;
+use mcrs_minecraft_vanilla_mobs::CreeperPlugin;
+use mcrs_minecraft_vanilla_mobs::IronGolemPlugin;
 use mcrs_minecraft_vanilla_mobs::PeacefulDespawnPlugin;
 use mcrs_minecraft_vanilla_mobs::PigPlugin;
 use mcrs_minecraft_vanilla_mobs::SheepPlugin;
+use mcrs_minecraft_vanilla_mobs::SpiderPlugin;
 use mcrs_minecraft_vanilla_mobs::WolfPlugin;
 
 pub struct VanillaMobsPlugins;
@@ -17,6 +21,10 @@ impl PluginGroup for VanillaMobsPlugins {
             .add(SheepPlugin)
             .add(ChickenPlugin)
             .add(WolfPlugin)
+            .add(SpiderPlugin)
+            .add(CaveSpiderPlugin)
+            .add(CreeperPlugin)
+            .add(IronGolemPlugin)
             .add(PeacefulDespawnPlugin)
     }
 }
@@ -29,6 +37,10 @@ impl VanillaMobsPlugins {
             .disable::<SheepPlugin>()
             .disable::<ChickenPlugin>()
             .disable::<WolfPlugin>()
+            .disable::<SpiderPlugin>()
+            .disable::<CaveSpiderPlugin>()
+            .disable::<CreeperPlugin>()
+            .disable::<IronGolemPlugin>()
             .disable::<PeacefulDespawnPlugin>()
     }
 }

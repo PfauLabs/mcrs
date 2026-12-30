@@ -25,7 +25,9 @@ use mcrs_minecraft_resource::TagKey;
 use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
+use mcrs_minecraft_vanilla_mob_goals::IdleSettings;
 use mcrs_minecraft_vanilla_mob_goals::PANIC as PANIC_GOAL;
+use mcrs_minecraft_vanilla_mob_goals::WalkValue;
 use mcrs_minecraft_vanilla_mob_goals::float_goal;
 use mcrs_minecraft_vanilla_mob_goals::float_tick;
 use mcrs_minecraft_vanilla_mob_goals::panic_destination;
@@ -55,7 +57,11 @@ const FLOAT: usize = 0;
 const PANIC: usize = 1;
 const IDLE: usize = 2;
 
-const LOOK_RANGE: f64 = 6.0;
+const SETTINGS: IdleSettings = IdleSettings {
+    look_range: 6.0,
+    stroll_speed: 1.0,
+    walk: WalkValue::Grass,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FarmAnimalGoals {
@@ -158,7 +164,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
                 .flatten();
             return self.destination.is_some();
         }
-        idle_goal(goal).is_some_and(|idle| self.idle.can_start(idle, turn, LOOK_RANGE))
+        idle_goal(goal).is_some_and(|idle| self.idle.can_start(idle, turn, SETTINGS))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
@@ -169,7 +175,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
         if goal == PANIC {
             return turn.view.path == Progress::Running;
         }
-        idle_goal(goal).is_some_and(|idle| self.idle.can_continue(idle, turn, LOOK_RANGE))
+        idle_goal(goal).is_some_and(|idle| self.idle.can_continue(idle, turn, SETTINGS))
     }
 
     fn start(&mut self, goal: usize) {
@@ -179,7 +185,7 @@ impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for FarmAnimalTurn<'_,
                 walk_to(self.intents, destination, self.panic_speed);
             }
         } else if let Some(idle) = idle_goal(goal) {
-            self.idle.start(idle, turn, self.intents);
+            self.idle.start(idle, turn, self.intents, SETTINGS);
         }
     }
 

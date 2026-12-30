@@ -2,6 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::CellFlags;
 use mcrs_minecraft_mob_ai::GoalWorld;
+use mcrs_minecraft_mob_ai::GroundCell;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -22,10 +23,26 @@ impl SearchRange {
 
 const TRIES: u32 = 10;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WalkValue {
+    Grass,
+    Even,
+}
+
+impl WalkValue {
+    fn of(self, cell: GroundCell) -> f32 {
+        match self {
+            Self::Grass => cell.walk_value,
+            Self::Even => 0.0,
+        }
+    }
+}
+
 pub(crate) fn default_search<W: GoalWorld + ?Sized>(
     world: &W,
     feet: DVec3,
     range: SearchRange,
+    walk: WalkValue,
     random: &mut KeyedRandom,
 ) -> Option<DVec3> {
     best_of_tries(feet, range, random, |candidate| {
@@ -33,7 +50,7 @@ pub(crate) fn default_search<W: GoalWorld + ?Sized>(
         let valid = world.build_height().contains(&candidate.y)
             && cell.flags.contains(CellFlags::STABLE_FLOOR)
             && cell.malus == 0.0;
-        valid.then_some((candidate, cell.walk_value))
+        valid.then_some((candidate, walk.of(cell)))
     })
 }
 
@@ -41,6 +58,7 @@ pub(crate) fn land_search<W: GoalWorld + ?Sized>(
     world: &W,
     feet: DVec3,
     range: SearchRange,
+    walk: WalkValue,
     random: &mut KeyedRandom,
 ) -> Option<DVec3> {
     let height = world.build_height();
@@ -57,7 +75,7 @@ pub(crate) fn land_search<W: GoalWorld + ?Sized>(
             cell = world.cell(candidate);
         }
         let valid = !cell.flags.contains(CellFlags::WATER) && cell.malus == 0.0;
-        valid.then_some((candidate, cell.walk_value))
+        valid.then_some((candidate, walk.of(cell)))
     })
 }
 

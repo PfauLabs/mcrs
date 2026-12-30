@@ -30,11 +30,13 @@ use mcrs_minecraft_vanilla_mob_goals::HURT_BY_TARGET;
 use mcrs_minecraft_vanilla_mob_goals::IDLE_RULES;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoal;
 use mcrs_minecraft_vanilla_mob_goals::IdleGoals;
+use mcrs_minecraft_vanilla_mob_goals::IdleSettings;
 use mcrs_minecraft_vanilla_mob_goals::PREY_TARGET;
 use mcrs_minecraft_vanilla_mob_goals::PREY_WAIT;
 use mcrs_minecraft_vanilla_mob_goals::RESET_UNIVERSAL_ANGER;
 use mcrs_minecraft_vanilla_mob_goals::SKELETON_TARGET;
 use mcrs_minecraft_vanilla_mob_goals::SKELETON_WAIT;
+use mcrs_minecraft_vanilla_mob_goals::WalkValue;
 use mcrs_minecraft_vanilla_mob_goals::float_goal;
 use mcrs_minecraft_vanilla_mob_goals::float_tick;
 use mcrs_minecraft_vanilla_mob_goals::should_float;
@@ -65,7 +67,11 @@ const TARGETS: usize = 5;
 const FLOAT: usize = TARGETS;
 const IDLE: usize = FLOAT + 1;
 
-const LOOK_RANGE: f64 = 8.0;
+const SETTINGS: IdleSettings = IdleSettings {
+    look_range: 8.0,
+    stroll_speed: 1.0,
+    walk: WalkValue::Grass,
+};
 const TARGET_INTERVAL: u32 = 10;
 const ANGER: AngerDuration = AngerDuration {
     shortest: 400,
@@ -205,7 +211,7 @@ where
         if goal == FLOAT {
             return should_float(turn.view);
         }
-        Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_start(idle, turn, LOOK_RANGE))
+        Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_start(idle, turn, SETTINGS))
     }
 
     fn can_continue(&mut self, goal: usize) -> bool {
@@ -216,8 +222,7 @@ where
         if goal == FLOAT {
             return should_float(turn.view);
         }
-        Self::idle_goal(goal)
-            .is_some_and(|idle| self.goals.idle.can_continue(idle, turn, LOOK_RANGE))
+        Self::idle_goal(goal).is_some_and(|idle| self.goals.idle.can_continue(idle, turn, SETTINGS))
     }
 
     fn start(&mut self, goal: usize) {
@@ -225,7 +230,7 @@ where
         if let Some(slot) = self.goals.targets.get_mut(goal) {
             slot.start(turn, self.intents);
         } else if let Some(idle) = Self::idle_goal(goal) {
-            self.goals.idle.start(idle, turn, self.intents);
+            self.goals.idle.start(idle, turn, self.intents, SETTINGS);
         }
     }
 
