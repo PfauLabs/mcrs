@@ -44,7 +44,7 @@ impl MotionRow {
     }
 
     #[must_use]
-    pub fn other(category: Category, dimensions: Dimensions, gravity: f64) -> Self {
+    fn other(category: Category, dimensions: Dimensions, gravity: f64) -> Self {
         Self {
             category,
             dimensions,
