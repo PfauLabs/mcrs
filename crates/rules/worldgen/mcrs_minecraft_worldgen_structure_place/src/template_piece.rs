@@ -207,18 +207,10 @@ mod tests {
         let table = mcrs_minecraft_loot::loot_table_keys::CHESTS_IGLOO_CHEST.to_string();
         let mut stream = WorldgenRandom::new(7);
         let [_, second, third] = std::array::from_fn(|_| stream.next_java_long());
-        for (id, loot, next) in [
-            (
-                "minecraft:chest",
-                (Some(table.as_str()), Some(second)),
-                third,
-            ),
-            (
-                "minecraft:trapped_chest",
-                (Some(table.as_str()), Some(second)),
-                third,
-            ),
-            ("minecraft:barrel", (None, None), second),
+        for (id, seed, next) in [
+            ("minecraft:chest", Some(second), third),
+            ("minecraft:trapped_chest", Some(second), third),
+            ("minecraft:barrel", None, second),
         ] {
             let template = template_of_one_container(id);
             let manifest = TemplateManifest {
@@ -272,18 +264,16 @@ mod tests {
                     reference: IVec3::ZERO,
                 },
             );
-            let saved: Vec<_> = region
-                .block_entities
+            let mut expected: Vec<SavedBlockEntity> = template.palettes[0]
                 .iter()
-                .map(|entity| {
-                    let saved = entity.saved();
-                    (
-                        saved.get_string("LootTable"),
-                        saved.get_long("LootTableSeed"),
-                    )
-                })
+                .filter_map(|(_, entity)| entity.cloned())
                 .collect();
-            assert_eq!(saved, [loot], "{id}");
+            expected[0].set_position(BlockPos::new(0, 4, 0));
+            if let Some(seed) = seed {
+                let chest = expected[0].modelled_mut().expect("a modelled container");
+                chest.set_loot(table.clone(), seed).expect("a loot table");
+            }
+            assert_eq!(region.block_entities, expected, "{id}");
             assert_eq!(rng.next_java_long(), next, "{id}");
         }
     }
