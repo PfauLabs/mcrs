@@ -3,6 +3,9 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_test_alloc::allocations;
+use mcrs_voxel::BlockPos;
+
+use crate::read_in_own_block;
 
 fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
     let mut compound = NbtCompound::new();
@@ -73,10 +76,9 @@ fn case(name: &'static str, kind: BlockEntityType, input: NbtCompound, want: Nbt
 }
 
 fn check(cases: Vec<Case>) {
-    for mut case in cases {
-        case.input
-            .put_string("id", case.kind.as_static_str().to_owned());
-        let entry = SavedBlockEntity::read(case.input, |_| case.front).entity;
+    for case in cases {
+        let at = BlockPos::new(1, 1, 1);
+        let entry = SavedBlockEntity::read_placed(case.input, case.kind, at, case.front).entity;
         let sent = entry
             .modelled()
             .map(|entry| entry.client_data(case.phase, corpus()));
@@ -91,7 +93,7 @@ fn check(cases: Vec<Case>) {
 }
 
 fn loaded(input: NbtCompound, case: &str) -> SavedBlockEntity {
-    let read = SavedBlockEntity::read(input, |_| JigsawFront::default());
+    let read = read_in_own_block(input);
     assert!(read.fault.is_none(), "{case}: {:?}", read.fault);
     read.entity
 }
@@ -646,7 +648,7 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let loaded = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).entity;
+        let loaded = read_in_own_block(input.clone()).entity;
         for (name, tag) in input.child_tags {
             let kept = loaded.saved().get(&name);
             assert!(
@@ -857,7 +859,7 @@ fn a_type_that_is_not_modelled_is_saved_as_it_was() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let entry = loaded(input.clone(), saved);
+        let entry = read_in_own_block(input.clone()).entity;
         assert_eq!(entry, SavedBlockEntity::Kept(input), "{saved}");
     }
 }
@@ -871,7 +873,7 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let read = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default());
+        let read = read_in_own_block(input.clone());
         assert!(read.fault.is_some(), "{saved}");
         let entry = read.entity;
         for (name, tag) in input.child_tags {

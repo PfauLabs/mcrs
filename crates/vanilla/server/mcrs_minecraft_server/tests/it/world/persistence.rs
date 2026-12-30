@@ -16,6 +16,7 @@ use mcrs_engine_store::{BatchRecord, DiskStore};
 use mcrs_minecraft_anvil::{StoredColumn, StructureStart};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -640,23 +641,27 @@ fn kept_entry_cases(
     turned: BlockStateId,
 ) -> Vec<KeptCase> {
     let at = |x: i32| BlockPos::new(x, KEPT_Y, 3);
-    let entry = |id: &str, pos: Option<BlockPos>| {
+    let chest_entry = |pos: Option<BlockPos>| {
         let mut compound = NbtCompound::new();
-        compound.put_string("id", id.to_owned());
+        compound.put_string("id", "minecraft:chest".to_owned());
         if let Some(pos) = pos {
             compound.put_int("x", pos.x);
             compound.put_int("y", pos.y);
             compound.put_int("z", pos.z);
         }
         compound.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
-        SavedBlockEntity::read(compound, |_| JigsawFront::default()).entity
+        compound
     };
     let kept = |pos| {
-        let mut compound = entry("minecraft:chest", pos).saved().clone();
+        let mut compound = chest_entry(pos);
         compound.put_string("id", "test:unknown".to_owned());
         SavedBlockEntity::Kept(compound)
     };
-    let valid = |pos| entry("minecraft:chest", pos);
+    let valid = |pos: Option<BlockPos>| {
+        let at = pos.expect("a valid entry has a position");
+        let front = JigsawFront::default();
+        SavedBlockEntity::read_placed(chest_entry(pos), BlockEntityType::Chest, at, front).entity
+    };
 
     let case = |name, position: Option<BlockPos>, writes, saved: Vec<_>, left| KeptCase {
         name,

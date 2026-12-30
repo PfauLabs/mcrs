@@ -54,20 +54,6 @@ impl fmt::Display for NoLootTable {
 impl std::error::Error for NoLootTable {}
 
 impl SavedBlockEntity {
-    pub fn read(
-        mut compound: NbtCompound,
-        front: impl FnOnce(Option<BlockPos>) -> JigsawFront,
-    ) -> Loaded {
-        write_axes_as_ints(&mut compound);
-        match compound.get_string("id").and_then(BlockEntityType::read) {
-            Some(kind) => {
-                let at = position_in(&compound);
-                read_as(kind, compound, || front(at))
-            }
-            None => kept(compound, None),
-        }
-    }
-
     pub fn read_placed(
         mut compound: NbtCompound,
         kind: BlockEntityType,
@@ -76,7 +62,7 @@ impl SavedBlockEntity {
     ) -> Loaded {
         compound.put_string("id", kind.as_static_str().to_owned());
         put_position(&mut compound, at);
-        read_as(kind, compound, || front)
+        read_as(kind, compound, front)
     }
 
     pub fn read_in_column(
@@ -99,7 +85,7 @@ impl SavedBlockEntity {
             (None, _) => kept(compound, Some("it names no block entity type")),
             (_, None) => kept(compound, Some("it has no position")),
             (Some(kind), Some(at)) => match block(at) {
-                Some((of_block, front)) if of_block == kind => read_as(kind, compound, || front),
+                Some((of_block, front)) if of_block == kind => read_as(kind, compound, front),
                 _ => kept(
                     compound,
                     Some("the block at its position has no block entity of this type"),
@@ -269,16 +255,12 @@ impl ModelledBlockEntity {
     }
 }
 
-fn read_as(
-    kind: BlockEntityType,
-    compound: NbtCompound,
-    front: impl FnOnce() -> JigsawFront,
-) -> Loaded {
+fn read_as(kind: BlockEntityType, compound: NbtCompound, front: JigsawFront) -> Loaded {
     if !is_modelled(kind) {
         return kept(compound, None);
     }
     let mut loaded = compound.clone();
-    apply_load_defaults(kind, &mut loaded, front());
+    apply_load_defaults(kind, &mut loaded, front);
     let (entry, unread) = ModelledBlockEntity::new(kind, loaded);
     match entry
         .check_nested()

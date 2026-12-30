@@ -604,7 +604,8 @@ mod tests {
     use mcrs_engine_store::{ChunkVersion, DiskStore};
     use mcrs_minecraft_anvil::{Chunk, PaletteNames, StoredSection, StoredTick};
     use mcrs_minecraft_biome_file::BiomeFile;
-    use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
+    use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
+    use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_chunk::{
@@ -906,11 +907,19 @@ mod tests {
             .references
             .insert(id, BTreeSet::from([ColumnPos::new(4, 5)]));
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
-        chunk.block_entities.push(kept(raw));
+        chunk.block_entities.push(SavedBlockEntity::Kept(raw));
         let spawner =
             TypedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
         let spawner = SavedBlockEntity::from_typed(spawner).unwrap();
-        chunk.block_entities.push(kept(spawner.saved().clone()));
+        chunk.block_entities.push(
+            SavedBlockEntity::read_placed(
+                spawner.saved().clone(),
+                BlockEntityType::MobSpawner,
+                BlockPos::new(7, 8, 9),
+                JigsawFront::default(),
+            )
+            .entity,
+        );
         place(&mut chunk, Block::Spawner, [7, 8, 9]);
         chunk.structures = structures;
         chunk.post_processing = vec![vec![5], Vec::new()];
@@ -991,7 +1000,14 @@ mod tests {
         let mut nameless = NbtCompound::new();
         nameless.put_int("id", 7);
         nameless.put_string("x", "east".to_owned());
-        let entries = [kept(raw), kept(chest), kept(nameless)];
+        let placed = |compound, kind, at| {
+            SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default()).entity
+        };
+        let entries = [
+            placed(raw, BlockEntityType::MobSpawner, BlockPos::new(1, 2, 3)),
+            placed(chest, BlockEntityType::Chest, BlockPos::new(2, 2, 3)),
+            SavedBlockEntity::Kept(nameless),
+        ];
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
         chunk.block_entities.extend(entries.clone());
         place(&mut chunk, Block::Spawner, [1, 2, 3]);
@@ -1017,19 +1033,22 @@ mod tests {
 
     #[test]
     fn a_column_loads_each_block_entity_by_its_position_and_the_block_there() {
-        let entry = |id: Option<&str>, [x, y, z]: [i32; 3], table: &str| {
+        let entry = |kind: Option<BlockEntityType>, [x, y, z]: [i32; 3], table: &str| {
             let mut compound = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-            if let Some(id) = id {
-                compound.put_string("id", id.to_owned());
-            }
             compound.put_int("x", x);
             compound.put_int("y", y);
             compound.put_int("z", z);
             compound.put_string("LootTable", table.to_owned());
-            kept(compound)
+            match kind {
+                Some(kind) => {
+                    let at = BlockPos::new(x, y, z);
+                    SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default()).entity
+                }
+                None => SavedBlockEntity::Kept(compound),
+            }
         };
-        let chest = |at, table| entry(Some("minecraft:chest"), at, table);
-        let furnace = |at| entry(Some("minecraft:furnace"), at, "test:furnace");
+        let chest = |at, table| entry(Some(BlockEntityType::Chest), at, table);
+        let furnace = |at| entry(Some(BlockEntityType::Furnace), at, "test:furnace");
         let nameless = |at| entry(None, at, "test:nameless");
 
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
@@ -1102,13 +1121,6 @@ mod tests {
             .blocks
             .make_mut()
             .set_cell(x, y, z, state);
-    }
-
-    fn kept(compound: mcrs_minecraft_nbt::nbt_tag::NbtCompound) -> SavedBlockEntity {
-        SavedBlockEntity::read(compound, |_| {
-            mcrs_minecraft_block_entity::JigsawFront::default()
-        })
-        .entity
     }
 
     fn disk_in(dir: PathBuf) -> RegionDisk {

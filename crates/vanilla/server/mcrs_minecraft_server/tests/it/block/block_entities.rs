@@ -8,7 +8,7 @@ use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_block_entity::{
-    BeeOccupant, EndGatewayData, JigsawFront, SavedBlockEntity, TypedBlockEntity,
+    BeeOccupant, EndGatewayData, SavedBlockEntity, TypedBlockEntity,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::VERSION;
@@ -291,9 +291,7 @@ fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
         let mut stack = NbtCompound::new();
         stack.put_string("id", "minecraft:bread".to_owned());
         saved.put_list("Items", vec![NbtTag::Compound(stack)]);
-        let entry = SavedBlockEntity::read(saved, |_| JigsawFront::default()).entity;
-        assert!(entry.is_opaque(), "{id:?}");
-        entry
+        SavedBlockEntity::Kept(saved)
     };
 
     let without_data = ChunkDataBlockEntity {

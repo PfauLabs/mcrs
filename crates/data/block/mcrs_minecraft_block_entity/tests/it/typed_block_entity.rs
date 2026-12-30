@@ -11,11 +11,13 @@ use mcrs_minecraft_resource::rl;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::{
-    BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, HopperData, JigsawFront,
-    Joint, NoLootTable, SavedBlockEntity, SavedItem, SignText, Text, TypedBlockEntity, Uuid,
-    VaultConfig, is_loot_container,
+    BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, HopperData, Joint,
+    NoLootTable, SavedBlockEntity, SavedItem, SignText, Text, TypedBlockEntity, Uuid, VaultConfig,
+    is_loot_container,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+
+use crate::read_in_own_block;
 
 const POS: BlockPos = BlockPos::new(1, -2, 3);
 
@@ -302,7 +304,7 @@ fn at_pos(compound: &NbtCompound) -> NbtCompound {
 }
 
 fn decoded(compound: NbtCompound) -> Option<TypedBlockEntity> {
-    let read = SavedBlockEntity::read(compound, |_| JigsawFront::default());
+    let read = read_in_own_block(compound);
     if read.fault.is_some() {
         return None;
     }
@@ -466,11 +468,7 @@ fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
 fn foreign_ids_are_not_entities_and_only_containers_want_a_seed() {
     let mut nbt = NbtCompound::new();
     nbt.put_string("id", "example:unknown".to_owned());
-    assert!(
-        SavedBlockEntity::read(nbt, |_| JigsawFront::default())
-            .entity
-            .is_opaque()
-    );
+    assert!(read_in_own_block(nbt).entity.is_opaque());
     assert!(is_loot_container(BlockEntityType::Chest));
     assert!(!is_loot_container(BlockEntityType::BrushableBlock));
     assert!(!is_loot_container(BlockEntityType::StructureBlock));
@@ -682,13 +680,10 @@ fn assert_same(actual: &NbtCompound, expected: &NbtCompound, id: &str) {
 fn unknown_keys_of_every_typed_kind_survive_load_save_and_a_move() {
     for entity in one_of_each() {
         let stored = to_nbt_compound(&entity).unwrap();
-        let mut input = SavedBlockEntity::read(stored, |_| JigsawFront::default())
-            .entity
-            .saved()
-            .clone();
+        let mut input = read_in_own_block(stored).entity.saved().clone();
         with_unknown_keys_in(&mut input);
         let id = input.get_string("id").unwrap().to_owned();
-        let mut saved = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).entity;
+        let mut saved = read_in_own_block(input.clone()).entity;
         assert!(!saved.is_opaque(), "{id}");
         assert_same(saved.saved(), &input, &id);
 
@@ -714,7 +709,7 @@ fn a_position_of_any_number_type_is_stored_as_ints() {
             input.put("x", x.clone());
             input.put_short("y", -2);
             input.put_long("z", 3);
-            let saved = SavedBlockEntity::read(input, |_| JigsawFront::default()).entity;
+            let saved = read_in_own_block(input).entity;
             assert_eq!(
                 saved.position(),
                 Some(BlockPos::new(7, -2, 3)),
@@ -760,7 +755,7 @@ fn a_loot_table_goes_only_to_a_modelled_block_that_can_hold_one() {
             item.put_int("count", 1);
             input.put_component(stacks, item);
         }
-        let mut saved = SavedBlockEntity::read(at_pos(&input), |_| JigsawFront::default()).entity;
+        let mut saved = read_in_own_block(at_pos(&input)).entity;
         let before = saved.clone();
         assert_eq!(set_loot(&mut saved, 0), want, "{id}");
         if want.is_err() {
@@ -816,7 +811,7 @@ fn a_container_holds_a_loot_table_or_stacks_and_never_both() {
             other => panic!("{keys}: {other:?}"),
         };
         input.put_string("id", id.to_owned());
-        let read = SavedBlockEntity::read(at_pos(&input), |_| JigsawFront::default());
+        let read = read_in_own_block(at_pos(&input));
         assert_eq!(read.fault.is_none(), decodes, "{id} {keys}");
     }
 }

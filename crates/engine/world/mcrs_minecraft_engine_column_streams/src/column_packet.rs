@@ -200,6 +200,7 @@ fn client_heightmaps<'a>(
 mod tests {
     use mcrs_minecraft_anvil::StoredSection;
     use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity};
+    use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
     use mcrs_minecraft_chunk::{
         BlockLight, ChunkBlocks, ColumnHeights, LightStorage, PalettedContainer, SectionKind,
@@ -212,7 +213,7 @@ mod tests {
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
     use mcrs_minecraft_volume::ColumnLayout;
-    use mcrs_voxel::LocalPos;
+    use mcrs_voxel::{BlockPos, LocalPos};
 
     use super::*;
 
@@ -379,16 +380,14 @@ mod tests {
 
     #[test]
     fn a_position_has_one_chunk_entry_and_the_valid_block_entity_gives_it() {
-        let entry = |kind: &str, x: i32| {
-            let mut compound = NbtCompound::new();
-            compound.put_string("id", kind.to_owned());
-            compound.put_int("x", x);
-            compound.put_int("y", 0);
-            compound.put_int("z", 0);
-            SavedBlockEntity::read(compound, |_| JigsawFront::default()).entity
+        let sign = |x: i32| {
+            let at = BlockPos::new(x, 0, 0);
+            let front = JigsawFront::default();
+            SavedBlockEntity::read_placed(NbtCompound::new(), BlockEntityType::Sign, at, front)
+                .entity
         };
         let kept = |x| {
-            let mut compound = entry("minecraft:sign", x).saved().clone();
+            let mut compound = sign(x).saved().clone();
             compound.put_string("id", "test:unknown".to_owned());
             SavedBlockEntity::Kept(compound)
         };
@@ -401,13 +400,7 @@ mod tests {
             None,
             None,
         )];
-        stored.block_entities = vec![
-            kept(0),
-            entry("minecraft:sign", 0),
-            kept(1),
-            kept(1),
-            entry("minecraft:sign", 2),
-        ];
+        stored.block_entities = vec![kept(0), sign(0), kept(1), kept(1), sign(2)];
 
         let sent = chunk_entries(
             ColumnPos::new(0, 0),
