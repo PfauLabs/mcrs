@@ -9,7 +9,7 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{PreGamePass, TickWake, Woken, run_pre_game_pass};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_dimensions::StartList;
+use mcrs_minecraft_engine_dimensions::{FirstStart, StartList};
 use mcrs_minecraft_engine_login::login::JoinLimits;
 use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin};
@@ -43,8 +43,8 @@ fn playing(mut app: App) -> App {
         assert!(Instant::now() < deadline, "the server never played");
         app.update();
     }
-    while !start_list_is_open(&app) {
-        assert!(Instant::now() < deadline, "the start list never opened");
+    while !start_list_is_open(&app) || app.world().contains_resource::<FirstStart>() {
+        assert!(Instant::now() < deadline, "the first start never ended");
         app.update();
         between_ticks(&mut app);
     }

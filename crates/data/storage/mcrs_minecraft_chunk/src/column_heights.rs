@@ -3,12 +3,28 @@ use core::num::NonZeroU32;
 use crate::{Bits, PackedArray};
 use mcrs_voxel::SectionPos;
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct ColumnHeights {
     longs: Vec<u64>,
     bits: Bits,
     height: u32,
     min_y: i32,
+}
+
+impl Clone for ColumnHeights {
+    fn clone(&self) -> Self {
+        Self {
+            longs: self.longs.clone(),
+            ..*self
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        self.longs.clone_from(&source.longs);
+        self.bits = source.bits;
+        self.height = source.height;
+        self.min_y = source.min_y;
+    }
 }
 
 impl ColumnHeights {

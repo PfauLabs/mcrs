@@ -17,6 +17,7 @@ The label `design` marks a rule that states a choice of mcrs where the game stat
 - **Named folder**: a directory with the columns of one dimension that a user of the library names
   in a template (SAVE-DIM-001). It is not in the save directory of the server.
 - **Column**: one 16 by 16 chunk column.
+- **Block column**: the blocks at one x and one z of a dimension. A column has 256 block columns.
 - **Region**: the 32 by 32 group of columns that one `r.<x>.<z>.mca` file holds.
 - **Stored column**: the form of a column while it is cold or on disk.
 - **Dirty column**: a stored column that the data layer must write to a region file, and that the
@@ -464,7 +465,7 @@ adds the order of the writes, and the keys and files that those rules do not sta
 2. Before the local server starts, the client writes `level.dat` one time, with the keys of the
    column "Before the start" of the table below.
 3. At the first start of a world whose `initialized` is 0, the local server chooses the world
-   spawn. It places the bonus chest when `bonus_chest` is 1. Then it sets `initialized` to 1.
+   spawn (SAVE-NEW-004). It places the bonus chest when `bonus_chest` is 1. Then it sets `initialized` to 1.
 4. The first save of the local server writes `level.dat` again, with the keys of the column
    "After the first save". The previous `level.dat` becomes `level.dat_old`.
 5. The first save also writes the saved data files of SAVE-DATA-001 (`weather.dat`,
@@ -511,9 +512,8 @@ first start.
 
 1. At the first start, before the first player joins, the server sets `spawn` and sets
    `initialized` to 1. SAVE-NEW-003, paragraph "The first writes", states the moment of this
-   write. The spawn is the default of SAVE-LEVEL-001: the overworld, `0 0 0`, yaw 0 and pitch 0
-   (SAVE-DEV-002). A join then places a new player as SAVE-PLAYER-001, "Default position", states
-   for `S` at `0 0 0`.
+   write. SAVE-NEW-004 states the choice of the spawn. The server places no bonus chest
+   (SAVE-DEV-002). A join then places a new player as SAVE-PLAYER-001, "Default position", states.
 2. Each write of `level.dat` after the first start writes `initialized` 1.
 3. In a local world, the client plugin gives the UUID of the host to the server. The server then
    writes that UUID as `singleplayer_uuid` at each write of `level.dat`. The player file of the
@@ -538,7 +538,8 @@ first start.
 <save>/dimensions/<namespace>/<path>/region/r.<x>.<z>.mca
 ```
 
-Provenance: `design` for step 1 and for the absence of `level.dat_old` (SAVE-FILE-002).
+Provenance: `source_suggested_black_box_confirmed` for the write of step 1 (E11). `design` for the
+moment of that write and for the absence of `level.dat_old` (SAVE-FILE-002).
 `source_suggested` for steps 2 to 5: the game writes `initialized` 1 after the first start and
 the UUID of the host at each save of a local world. Kind: file format. Confidence: medium.
 
@@ -556,7 +557,7 @@ then uses the `level.dat` that SAVE-LEVEL-002 restores.
 | missing | present | makes a new world. It reads the seed and the dimensions from the file. |
 | missing | missing | makes a new world. It first writes `world_gen_settings.dat`. |
 
-For a new world, the server writes these files before its first tick, at the moment that the
+For a new world, the server writes these files before the first player joins, at the moment that the
 paragraph "The first writes" states:
 
 1. When `world_gen_settings.dat` is missing, the server writes it with the seed of its plugin
@@ -570,7 +571,7 @@ paragraph "The first writes" states:
      configuration states none;
    - `difficulty_settings`: `difficulty` `normal`, `hardcore` 0, `locked` 0;
    - `allowCommands` 0;
-   - `initialized` 1 and the `spawn` of SAVE-NEW-002, because this start is the first start;
+   - `initialized` 1 and the `spawn` of SAVE-NEW-004, because this start is the first start;
    - `Time` 0, `LastPlayed`, and the version keys of SAVE-LEVEL-001.
 
 The order makes a stop between the two writes harmless: the next start finds a new world with its
@@ -586,12 +587,17 @@ that of `dimension-generator.md`, DIM-GEN-004.
 2. When a dimension of the start list cannot open (DIM-GEN-006), the server does not start. It
    changes no file. The start returns an error that names the dimension and the cause.
 3. When each dimension is ready, the server writes `world_gen_settings.dat`, when it is missing.
-4. Then the server writes `level.dat` with `initialized` 1.
-5. Each other write comes after these two. Examples are `birth_clock.dat`, the other saved data
+4. Then the server chooses the spawn (SAVE-NEW-004). It loads or generates the columns that the
+   choice needs. The columns that it generates stay in memory, because step 6 writes them.
+5. Then the server writes `level.dat` with that `spawn` and with `initialized` 1.
+6. Each other write comes after these two. Examples are `birth_clock.dat`, the other saved data
    files, `dimension.dat`, a region file and a player file.
 
+A join waits in the configuration phase until step 5 is complete, as it waits for the start list
+(SAVE-PLAYER-001, paragraph "Closed dimension"). The game time does not advance until then.
+
 A world that the mcrs client made has the two files before its first start, and its `initialized` is
-0 (`client-world-screens.md`, WORLD-WRITE-002, step 3). Step 3 then writes nothing, and step 4
+0 (`client-world-screens.md`, WORLD-WRITE-002, step 3). Step 3 then writes nothing, and step 5
 replaces `level.dat`. When the start fails, the two files stay as the client wrote them. The next
 start is a first start again.
 
@@ -599,8 +605,9 @@ start is a first start again.
 | --- | --- | --- |
 | a dimension fails, and the server made the world | `session.lock` | makes a new world |
 | a dimension fails, and the client made the world | `session.lock`, the two files of the client | is a first start with the same seed |
-| a stop between steps 3 and 4, and the server made the world | also `world_gen_settings.dat` | makes a new world with the same seed |
-| a stop after step 4 | also `level.dat` | opens the world |
+| a stop between steps 3 and 5, and the server made the world | also `world_gen_settings.dat` | makes a new world with the same seed and chooses the same spawn |
+| a stop between steps 3 and 5, and the client made the world | `session.lock`, the two files of the client | is a first start with the same seed, and chooses the same spawn |
+| a stop after step 5 | also `level.dat` | opens the world |
 
 The plugin configuration can state a default game mode. When the server opens a world with a
 `level.dat`, it writes the stated mode to `GameType` before the first tick. When the configuration
@@ -614,6 +621,159 @@ into the save, because then the next start fails too. `source_suggested` for the
 world: the vanilla server writes the name of the
 world folder, the game mode of its configuration and commands off. Kind: semantic. Confidence:
 medium.
+
+## SAVE-NEW-004: The choice of the first spawn
+
+- **Observer:** a player in normal play, and a save file.
+- **When:** the server chooses the spawn at each first start (SAVE-NEW-002), and at no other start. The
+  choice replaces a `spawn` that `level.dat` already has. A world whose `initialized` is 1 or absent
+  keeps its `spawn`, also when that `spawn` is the default of SAVE-LEVEL-001.
+- **Dimension:** the choice uses the overworld. When the start list has no overworld, it uses the first
+  dimension of the start list. `spawn.dimension` is the key of that dimension.
+- **Rotation:** `spawn.yaw` and `spawn.pitch` are 0.
+- **Debug world:** when the generator type of the dimension is `minecraft:debug`, `spawn.pos` is
+  `0 80 0`. The server tests no column. The other effects of a debug world are outside this document.
+
+For each other generator type, the server does these steps:
+
+1. It selects the start column (SAVE-NEW-005).
+2. It tests the 121 columns of the square of radius 5 around the start column, in the order of the
+   paragraph "Order of the columns".
+3. In each column, it tests the 256 block columns. It starts at the lowest x and tests each z from low
+   to high. Then it goes to the next x.
+4. The test of a block column is items 1 to 3 of PLD-RSP-005 (`player-death.md`). The first block column
+   that gives a candidate position ends the search. `spawn.pos` is that candidate position: the block
+   above the first full top face.
+5. When no block column of the 121 columns gives a candidate position, `spawn.pos` is the fallback
+   position.
+
+**Order of the columns.** The first column is the start column. Then the server tests the rings
+`k` = 1 to 5. The table gives the offsets of ring `k` from the start column. Each row starts after the
+last offset of the row before it.
+
+| Part of ring `k` | From | To |
+| --- | --- | --- |
+| 1 | x `k`, z `1 - k` | x `k`, z `k` |
+| 2 | x `k - 1`, z `k` | x `-k`, z `k` |
+| 3 | x `-k`, z `k - 1` | x `-k`, z `-k` |
+| 4 | x `1 - k`, z `-k` | x `k`, z `-k` |
+
+Thus the first ten offsets are `0 0`, `1 0`, `1 1`, `0 1`, `-1 1`, `-1 0`, `-1 -1`, `0 -1`, `1 -1` and
+`2 -1`. The last offset is `5 -5`.
+
+**Fallback position.** The x and z are the lowest x and z of the start column plus 8. The y is the spawn
+height of the generator (PLD-RSP-005, item 1), or the minimum height when that is larger. The spawn
+height is thus the minimum height plus the number of layers for a flat generator, and 64 for each other
+generator. The server does not test the blocks at the fallback position.
+
+**What has no effect.** Item 4 of PLD-RSP-005 does not apply, so the blocks above the full top face can
+close the box of a player. The spawn placement of a join corrects this (SAVE-PLAYER-001). The game mode,
+`respawn_radius` and the world border also have no effect. The sea level has an effect only through
+the fluid blocks that the generator makes.
+
+**Columns of the test.** The server tests a column only when it is fully generated, with its structures
+and its placed features. It needs no column after the one that ends the search. A column of a region file
+keeps its saved blocks. When the server cannot get the blocks of a column, because the generation fails
+or the saved column is unreadable, it goes to the next column.
+
+**What the seed does not fix.** In the game, the y of `spawn.pos` can differ between two first starts
+with the same seed and data pack. A tree near the border of a column can put leaves over the block column
+of the spawn. The full top face is then a face of the leaves. The trees of a column depend on the order in
+which the game decorates the columns around it (`generation-stages.md`, GEN-DEV-004). The start column, the
+column of the spawn, x and z have one value for each world of the fixture.
+
+mcrs gives one y for each seed and data pack (`generation-stages.md`, GEN-STG-009). That y can be a value that
+no start of the game gives.
+
+The fixture marks a world with more than one y in the game. Its row has the field `compare`, with the names of
+the values that a test compares. The names `x` and `z` are the first and the last number of `spawn`. The field
+`reason` states why. A test compares each field of a row with no `compare`.
+
+| Dimension | `spawn.pos` |
+| --- | --- |
+| flat, with the four layers of the default flat preset | `0 -60 0` |
+| flat, with one layer of `minecraft:air` | `8 -63 8` |
+| flat, with an empty list `layers` | `8 -64 8` |
+| flat, with 3 layers of `minecraft:stone` and 10 layers of `minecraft:water` | `8 -51 8` |
+| a plugin type that makes only air | `8 64 8` |
+| the dimension type and the generator of the nether, with the seed 42 | `0 66 0` |
+| debug | `0 80 0` |
+
+Provenance: `source_suggested_black_box_confirmed` by the list `spawns` of
+`docs/spec/fixtures/persistence/first-spawn.json` and by the experiments E11, E13, E14 and E15. `design` for a start
+list with no overworld, for a plugin type and for a column with no blocks: the game has no such start
+list and no plugin type. Reason for the plugin type: it gets the values of a generator with no
+`spawn_target`. Kind: semantic. Confidence: high.
+
+## SAVE-NEW-005: The start column of the first spawn
+
+- **Observer:** a player in normal play. The same seed gives the same spawn as the game.
+- **Inputs:** the generator of the dimension and the seed of its recipe.
+- **No climate:** the start column is the column `0 0` in each of these cases:
+  - The generator type is not `minecraft:noise`. Examples are `minecraft:flat` and a plugin type.
+  - The noise settings have an empty list `spawn_target`. In the vanilla data pack, these are
+    `minecraft:nether`, `minecraft:end`, `minecraft:caves` and `minecraft:floating_islands`.
+- **Climate:** for each other noise generator, the server finds the climate position. The start column is
+  the column that contains it.
+
+**Climate targets.** The noise settings are the entry of the registry `minecraft:worldgen/noise_settings`
+that the field `settings` of the generator names, or the object in that field. Its field `spawn_target` is a list of climate
+targets. A climate target is an object. Each key is the id of a density function, and each value is a range
+of two floats or one float. One float is a range with two equal ends.
+
+In the vanilla data pack, `minecraft:overworld`, `minecraft:amplified` and `minecraft:large_biomes` have two
+climate targets. The two differ only in the range of `minecraft:overworld/ridges`, which is -1.0 through
+-0.16 or 0.16 through 1.0. The range of `minecraft:overworld/continents`, or of
+`minecraft:overworld_large_biomes/continents`, is -0.11 through 1.0. This range
+keeps the climate position away from the oceans, and the range of `ridges` keeps it away from the rivers.
+
+**Score of a position.** The position has the integer coordinates `x` and `z`. All integers are 64-bit.
+
+1. The server samples each density function of the climate targets with the seed of the dimension. The
+   sample point is `(4 × floor(x / 4), 0, 4 × floor(z / 4))`.
+2. It multiplies the 32-bit float by 10000 as a 32-bit float and removes the fraction. The result is `v`. The
+   same operation gives the ends `a` and `b` of the range.
+3. The distance of a key is `a - v` when `v` is less than `a`, and `v - b + 1` when `v` is not less than
+   `b`. In each other case it is 0.
+4. The distance of a climate target is the sum of the squares of the distances of its keys.
+5. The score is `4194304 × m + x × x + z × z`. `m` is the smallest distance of the climate targets.
+
+**Search.** The first best position is `0 0`. The server then does two searches. The centre of the outer search
+is `0 0`. The centre of the inner search is the best position after the outer search.
+
+| Search | Rings `k` | Radius `r` of ring `k` |
+| --- | --- | --- |
+| outer | 1 to 4 | `512 × k` |
+| inner | 1 to 16 | `32 × k` |
+
+Each search tests its rings from the smallest to the largest. The positions of one ring are these:
+
+1. The angle `t` starts at 0. It is a 32-bit float.
+2. The position is x `cx + trunc(r × sin(t))` and z `cz + trunc(r × cos(t))`. `cx` and `cz` are the centre. The
+   function `trunc` removes the fraction. The sine and the cosine are 64-bit.
+3. When the score of the position is less than the score of the best position, it becomes the best
+   position. An equal score changes nothing.
+4. The server adds the 32-bit float `1 / k` to `t`. When `t` is not more than 2π, it goes to step 2.
+
+The best position after the inner search is the climate position. The two searches and the position `0 0`
+together have 928 positions.
+
+| World preset | Seed | Climate position | Start column | `spawn.pos` |
+| --- | --- | --- | --- | --- |
+| `minecraft:normal` | -7517531312216179592 | `67 -95` | `4 -6` | `64 70 -96`, y not fixed |
+| `minecraft:normal` | 1 | `163 170` | `10 10` | `160 78 160`, y not fixed |
+| `minecraft:normal` | 3 | `0 0` | `0 0` | `0 79 0` |
+| `minecraft:normal` | 6 | `-62 523` | `-4 32` | `-64 72 512` |
+| `minecraft:normal` | 42 | `-31 6` | `-2 0` | `-32 71 0` |
+| `minecraft:large_biomes` | 1 | `912 -1235` | `57 -78` | `912 64 -1248` |
+
+A y with the text "not fixed" is the y of one start of the game (SAVE-NEW-004). The fixture has more seeds. It
+also has worlds whose data pack replaces `spawn_target`: their search goes on to a later column, or their
+climate position has a distance that is not 0.
+
+Provenance: `source_suggested_black_box_confirmed` by
+`docs/spec/fixtures/persistence/first-spawn.json` and by the experiments E11 and E12. Kind: semantic.
+Confidence: high.
 
 ## SAVE-LEVEL-002: The backup `level.dat_old`
 
@@ -2101,6 +2261,8 @@ differences from SAVE-NEW-003 and SAVE-LEVEL-002:
    that names the file.
 3. When only `level.dat_old` exists, the server reads it and does not rename it.
 4. A game mode or a difficulty of the plugin configuration applies to this run only.
+5. When `initialized` is 0, the server chooses the spawn (SAVE-NEW-004). The choice applies to this run
+   only.
 
 **Columns.** The data layer keeps each column of a write request in memory for as long as its
 dimension is open. A read request gets that column first (SAVE-IO-001), and then the column of the
@@ -2468,8 +2630,8 @@ dimension and position. A later open of the closed dimension does not move the p
 
 Provenance of this paragraph: `design`. Kind: deviation.
 
-With the default `spawn` of SAVE-LEVEL-001, `S` is `0 0 0` in the overworld. The default game
-mode of the world then gives these positions:
+A world can have the default `spawn` of SAVE-LEVEL-001. `S` is then `0 0 0` in the overworld. The
+default game mode of the world gives these positions:
 
 - survival or creative: a surface position at most `respawn_radius` columns from x 0 and z 0. When
   no candidate is valid, it is the height fix of `0 0 0`;
@@ -2745,18 +2907,17 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E8 | SAVE-CHUNK-001, `container-loot.md` CTL-GEN-004 | Run `tools/vanilla-server/experiments/block-entity-invalid/run.py`. It places a template with compounds that are not valid. Then it changes the entries of `block_entities` of one column and lets the server load and save that column. Then run `jigsaw.py` in the same directory. It places a template of one jigsaw block or one structure block for each case, with a structure and with `place template`. It also starts new worlds that generate such a structure. | With `run.py`, the server starts in each case, and the template and the column load. SAVE-DEV-022 and CTL-DEV-002 state the result of each entry. With `jigsaw.py`, the output is `jigsaw.jsonl`, and CTL-GEN-004 and CTL-DEV-005 state the result of each case. |
 | E9 | SAVE-CHUNK-001, `block-entity-sync.md` BES-KEY-006 and BES-NET-003 | Run `tools/vanilla-server/experiments/block-entity-invalid/entries.py` with the path of an output file. It places moving pistons, chests, a sign and a skull, and stops the server. Then it writes the entries of the column: one `blockState` for each piston, and one or two entries for each other position. It starts the server again, reads the chunk packet and the data of each block, and stops the server. | The output is `entries.jsonl` in the same directory. Of two valid entries, the later one gives the block entity. SAVE-DEV-022 states each other result of two entries. BES-KEY-006 states the `blockState` of each piston in the client data and in the next save. |
 | E10 | SAVE-PLAYER-002 | Write a chunk of the entity region files with three `marker` entities. Give them the `Pos` `[4e7d, 100d, 0d]`, `[0d, 3e7d, 0d]` and `[NaN, 100d, 0d]`, and give the first one the `Motion` `[NaN, 1d, 1d]`. Start the game, force-load the columns and read `Pos` and `Motion`. | The first has x 30000512 and the velocity 0 on each axis. The second has y 20000000. The third does not exist. |
+| E11 | SAVE-NEW-002 step 1, SAVE-NEW-004, SAVE-NEW-005 | In a new folder, start the server jar that `tools/vanilla-server/run.sh fetch` gets, with `level-type` and `level-seed` of a case of the fixture list `spawns`. When the case has a `spawn_target`, put a data pack in the folder first. The pack replaces that field of `minecraft:overworld` in the noise settings. Send `save-all flush` and `stop`. Read `level.dat`. From the region files, calculate the first block column that SAVE-NEW-004 accepts. | `spawn` has the value of the fixture, with yaw 0 and pitch 0, and `initialized` is 1. The calculated position is equal in each case. `column_index` is the number of columns before the column of the spawn. It is `null` for the fallback position. |
+| E12 | SAVE-NEW-005 | Repeat the start of E11 for each case of the fixture list `start_columns`, with `generate-structures` `false`. Add a pack that sets `final_density` to -1.0 and `default_fluid` to `minecraft:air` in the noise settings, and removes `aquifers`. Then call the game with no server for the climate position of 314 seeds. Do this for `minecraft:overworld` and for `minecraft:large_biomes`, each with its own climate targets and with those of the last two cases. Calculate each climate position as SAVE-NEW-005 states. | Each world is empty, so `spawn.pos` is the fallback position. It gives the start column of the fixture, with y 64. The calculated climate position is equal for each seed. |
+| E13 | SAVE-NEW-004 | Repeat the start of E11 for each row of the table of dimensions of SAVE-NEW-004, except the row of the plugin type. Then start a world with a dimension type whose `min_y` is 80. Its noise settings give only water up to y 100. In the world with the generator of the nether, read the blocks at `0 65 0` and `0 66 0`. | `spawn.pos` has the value of the table. In the world of water, the y of `spawn.pos` is 80, and the block there is `minecraft:water`. In the world of the nether, the two blocks are `minecraft:netherrack`: the scan starts at y 65, and item 4 of PLD-RSP-005 does not apply. |
+| E14 | SAVE-NEW-004 | In a world of E11, run `setworldspawn 100 100 100`. Stop the server and start it again. Read `level.dat`. Then set `initialized` to 0 in `level.dat` and start the server again. | After the second start, `spawn.pos` is `100 100 100`. After the third start, it is the position of the first start again. |
+| E15 | SAVE-NEW-004, `generation-stages.md` GEN-DEV-004 | Repeat the start of E11 for each case of the fixture list `spawns`, each time in a new folder. Use different numbers of processors from 1 to 8, with the option `-XX:ActiveProcessorCount` of Java. Start each case with a `spawn_target` four times, and each other case at least eight times. Read `spawn`, and find the tree above the grass of that block column. | The start column, `column_index`, x and z have the value of the fixture in each start. The y has more than one value in four worlds. `minecraft:normal` with the seed 1 gives 70, 74 and 78. With the seed 12345 it gives 142, 145 and 146. With the seed -7517531312216179592 it gives 66, 69 and 70. `minecraft:large_biomes` with the seed 42 gives 108, 110, 111 and 115. Each other case gives one y. With the seed 1, the y 78 comes from a birch with its lowest log at `160 70 161`. The y 74 comes from an oak with its lowest log at `158 70 161`. With the y 70, no tree is over the block column. |
 
 ## Unresolved
 
 - **U3.** The game probably builds the points of interest again from the blocks that it loads when
   the `poi` directory is missing. No experiment confirms it. No rule exists yet. SAVE-LIMITS-001 states that the server
   neither reads nor writes `poi`.
-
-- **U4.** The game chooses the spawn of a new world at its first start (SAVE-NEW-001, step 3).
-  No rule states this choice. The game selects a start column from the field `spawn_target` of
-  the noise settings and the climate noises of the world. Then it tests the columns of the chunks
-  around that column with items 1 to 3 of `player-death.md`, PLD-RSP-005. mcrs keeps the default
-  spawn until a rule states the choice (SAVE-NEW-002, step 1, and SAVE-DEV-002).
 
 - **U5.** The admission limit has a value for the sum of the bytes of the dirty columns
   (SAVE-IO-007). No rule states the size of one dirty column for this sum. It can be the memory of
@@ -2786,19 +2947,17 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Bug reference:** `none`.
 - **Test:** a differential test uses no save with this damage.
 
-### SAVE-DEV-002: The first start keeps the default spawn
+### SAVE-DEV-002: The first start places no bonus chest
 
 - **Rule:** SAVE-NEW-002, step 1.
-- **Reference:** at the first start, the game chooses a spawn on the surface of a column that
-  the climate selects, and it places the bonus chest when `bonus_chest` is 1.
-- **Reason:** no rule states the choice of the game yet. Item U4 of the section "Unresolved" holds
-  the open point.
-- **Visible to the client:** yes. A new player of a new world enters near x 0 and z 0 of the
-  overworld, at the position that SAVE-PLAYER-001, paragraph "Default position", gives for
-  `S` at `0 0 0`. In the game, the player enters near the spawn that the game chose. mcrs places
-  no bonus chest.
+- **Reference:** at the first start, after the choice of the spawn, the game places the bonus chest near
+  the spawn when `bonus_chest` is 1.
+- **Reason:** the bonus chest is outside this document. A server makes a new world with `bonus_chest` 0
+  (SAVE-NEW-003), so only a world of a client can ask for the chest.
+- **Visible to the client:** yes, in a world with `bonus_chest` 1. The world has no chest near the spawn. The
+  choice of the spawn does not depend on the chest.
 - **Bug reference:** `none`.
-- **Test:** a differential test does not compare the spawn of a new world.
+- **Test:** a differential test uses only new worlds with `bonus_chest` 0.
 
 ### SAVE-DEV-003: A damaged `level.dat` does not fall back to the backup
 
