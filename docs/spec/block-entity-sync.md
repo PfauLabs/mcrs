@@ -559,7 +559,7 @@ STK-SAV-006 and deviation D23 of `item-stack.md` state the result for the compon
 | `minecraft:skull` | `profile` | the saved form of `minecraft:profile` (STK-SHP-023) |
 | `minecraft:banner` | `patterns` | the saved form of `minecraft:banner_patterns` (STK-SHP-059) |
 | `minecraft:banner` | `components` | a map from the id of a component type to the saved form of that component |
-| `minecraft:campfire`, `minecraft:shelf` | `Items` | a list; each element is a saved stack (STK-SAV-001) with the key `Slot` |
+| `minecraft:campfire`, `minecraft:shelf` | `Items` | a list; each element is a saved stack with slot (STK-SAV-010). BES-KEY-007 states the slots |
 | `minecraft:brushable_block`, `minecraft:decorated_pot` | `item` | a saved stack |
 | `minecraft:decorated_pot` | `sherds` | the saved form of `minecraft:pot_decorations` |
 | `minecraft:vault` | `shared_data` | `display_item`, a saved stack; `connected_players`; `connected_particles_range` |
@@ -645,6 +645,36 @@ BES-KEY-002, for `minecraft:hanging_sign`, and for the components `minecraft:buc
 Confidence: high, medium for the `source_suggested` parts. Experiment E6 agrees for each other row
 of the table.
 
+### BES-KEY-007: Slots of `Items`
+
+- **Observer:** the vanilla client, through the bytes on the wire. A player, through the stacks on a
+  campfire or a shelf. A server owner, through a save file.
+- **Input:** the key `Items` of a `minecraft:campfire` or a `minecraft:shelf`. A campfire has the
+  slots 0 to 3. A shelf has the slots 0 to 2.
+- **Read:** STK-SAV-010 states the slot of each element. The type of a numeric tag does not matter.
+- **Client data:** `Items` has one element for each slot that holds a stack, and no other element.
+  `Slot` is always a Byte tag, also when the saved data has another numeric type or no `Slot`.
+- **Save:** the next save has the list as it is written, also with an element that gives no stack.
+  When the server changes the value of `Items`, the save has the elements of the client data.
+
+| `Items` in the saved data | `Items` in the client data |
+|---------------------------|----------------------------|
+| one stack with `Slot` `1b`, `1s`, `1`, `1L`, `1.0f`, `1.0d`, `1.75f` or `1.75d` | the stack with `Slot:1b` |
+| one stack with `Slot:-0.5d` | the stack with `Slot:0b` |
+| one stack with no `Slot` | the stack with `Slot:0b` |
+| one stack with `Slot:"1"` | the stack with `Slot:0b` |
+| one stack with a slot after the last slot: `4b` for a campfire, `3b` for a shelf, or `200` for each | `[]` |
+| one stack with `Slot:-1b` or `Slot:-1` | `[]` |
+| one stack with `Slot:257` or `Slot:-255` | `[]` (deviation D24 of `item-stack.md`) |
+| a stack with `Slot:100`, then a stack with `Slot:1` | the second stack with `Slot:1b` |
+| two stacks with one slot, also with two numeric types | the later stack |
+| two stacks with no `Slot` | the later stack with `Slot:0b` |
+
+Provenance: `black_box_confirmed`
+(`tools/vanilla-server/experiments/block-entity-invalid/slots.jsonl`); `design` for the bullet Save
+and for the row with `Slot:257`. Kind: wire, deviation for the save and for that row. Confidence:
+high. Experiment E9 agrees for each other row, with `setblock` and with a save file.
+
 ---
 
 ## 4. Experiments
@@ -652,7 +682,7 @@ of the table.
 Use a vanilla server of the game version of `assets/minecraft/version.json`. For E1, set
 `network-compression-threshold=-1` and connect one scripted client. For E2 and E3, the script
 starts the server, the frame tee of `tools/mcrs_minecraft_client_recorder` and the vanilla client.
-For E5 and E6, the script starts the server and a scripted client.
+For E5, E6 and E9, the script starts the server and a scripted client.
 
 | Experiment | Steps | Rule |
 |------------|-------|------|
@@ -664,6 +694,7 @@ For E5 and E6, the script starts the server and a scripted client.
 | E6 | Run `tools/vanilla-server/experiments/block-entity-nested-keys/nested.py` with the path of an output file. It places one block entity of each type of BES-KEY-006 with an unknown key at each depth, and block entities with an invalid value. It also places a sign with an inline dialog, and command blocks with and without data. A piston moves one block, and `tick freeze` keeps the two moving blocks. Then the script stops the server, renames known keys in the region file to unknown keys and starts the server again. A row of the output holds the client data, the data of the next save and the paths of the unknown keys in each of them. Result: `record.jsonl` in the same directory. The client data and the next save have an unknown key only in a free compound. The unknown keys of the first level are also absent from the next save. | BES-KEY-006, BES-KEY-001, BES-KEY-002, BES-KEY-003 |
 | E7 | Put a relay between the vanilla server and the vanilla client. In a chunk entry and in a `block_entity_data` packet, replace the `CustomName` of a `minecraft:banner`, one line of a sign and one of two stacks of a campfire. For each text, use a text with a hover event of an unknown item, and then the map `{bold:1b}`. For the stack, use an unknown item. Expected: the session stays in each case. The sign shows each line for the first text, and four empty lines for the second value. The campfire shows the other stack. | BES-NET-006 |
 | E8 | This experiment did not run. Do the steps of E2 with these 23 types: `minecraft:trapped_chest`, `minecraft:ender_chest`, `minecraft:jukebox`, `minecraft:dispenser`, `minecraft:dropper`, `minecraft:brewing_stand`, `minecraft:enchanting_table`, `minecraft:end_portal`, `minecraft:daylight_detector`, `minecraft:hopper`, `minecraft:comparator`, `minecraft:shulker_box`, `minecraft:smoker`, `minecraft:blast_furnace`, `minecraft:lectern`, `minecraft:bell`, `minecraft:beehive`, `minecraft:sculk_sensor`, `minecraft:calibrated_sculk_sensor`, `minecraft:sculk_catalyst`, `minecraft:sculk_shrieker`, `minecraft:chiseled_bookshelf` and `minecraft:crafter`. Give each container a stack, a `CustomName` and a `lock`. Give a second container of each type of CTL-HLD-001 a `LootTable` and a `LootTableSeed`. Expected: the entry data of each type is the end tag, and no type gets a `block_entity_data`. | BES-KEY-001, BES-NET-005 |
+| E9 | Run `tools/vanilla-server/experiments/block-entity-invalid/slots.py` with the path of an output file. It places a campfire, a shelf and a chest for each list of `Slot` tags with `setblock`. Then it stops the server, writes the same lists into the region file and starts the server again. A row of the output holds the slots and the counts of the client data and of the next save. Result: `slots.jsonl` in the same directory. The two sources give the same result. The next save of the game is equal to the client data. A chest holds the same stacks as the other two blocks, in the slots 0 to 26. The entry data of the chest is the end tag. | BES-KEY-007, STK-SAV-010 |
 
 ## 5. Intentional deviations
 
@@ -684,10 +715,10 @@ For E5 and E6, the script starts the server and a scripted client.
 
 ### Unknown keys and invalid values stay in the save
 
-- **Rule:** BES-KEY-006.
+- **Rule:** BES-KEY-006 and BES-KEY-007.
 - **Reference:** the vanilla server does not keep an unknown key. The next save of the column has no
   unknown key, at the first level and inside a value. Only a free compound keeps its keys. The next
-  save also has no invalid value.
+  save also has no invalid value, and no stack of `Items` that BES-KEY-007 makes absent.
 - **Reason:** SAVE-CHUNK-001 keeps the saved form of a block entity. A server owner or a plugin can
   hold data at an unknown key, and the server must not lose it. An invalid value can come from a
   data pack that the owner removed, for example a banner pattern.

@@ -2324,6 +2324,11 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
   such a write request can fail to come. No rule states whether a failed column counts for the
   admission limit, or what ends the delay after a disk failure (SAVE-IO-007).
 
+- **U7.** `Items` of a block entity with no client data, for example a chest, can have a stack that
+  gets no slot. Its slot is after the last slot, or a later stack has the same slot (`item-stack.md`,
+  STK-SAV-010). The game loads the other stacks, and the next save does not have that stack. No rule
+  states whether mcrs loses the stack or makes a kept entry of the compound (SAVE-CHUNK-001, case 5).
+
 ## Intentional deviations
 
 ### SAVE-DEV-001: A world with no seed does not open
