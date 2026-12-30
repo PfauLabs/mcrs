@@ -655,10 +655,10 @@ fn simulate<W: CollisionWorld>(
         let toucher = Toucher {
             entity: at.entity,
             key: at.key,
-            path_lava: lent.state.fluid.path_lava,
         };
-        if toucher.path_lava || !actions.is_empty() {
-            contacts.scope(|list| list.push(cache, toucher, actions));
+        let fluid = &lent.state.fluid;
+        if fluid.path_lava || !actions.is_empty() {
+            contacts.scope(|list| list.push(cache, toucher, actions, fluid));
         }
     }
     actions.clear();

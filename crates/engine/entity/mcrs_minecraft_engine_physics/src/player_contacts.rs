@@ -72,15 +72,11 @@ impl BlockPass for PlayerContactPass<'_, '_, '_> {
             }
             self.actions.clear();
             let path = MovePath { start, end };
-            let fluid = touch_blocks(view, key, shape.dimensions(), path, self.actions);
-            if self.actions.is_empty() && !fluid.path_lava {
+            touch_blocks(view, key, shape.dimensions(), path, self.actions);
+            if self.actions.is_empty() {
                 continue;
             }
-            let toucher = Toucher {
-                entity,
-                key,
-                path_lava: fluid.path_lava,
-            };
+            let toucher = Toucher { entity, key };
             self.contacts.record(blocks, toucher, self.actions);
         }
     }

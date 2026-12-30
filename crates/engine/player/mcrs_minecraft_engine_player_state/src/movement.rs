@@ -41,7 +41,7 @@ use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_tick::MovePath;
-use mcrs_minecraft_entity_tick::block_effects::water_on_path;
+use mcrs_minecraft_entity_tick::block_effects::fluids_on_path;
 use mcrs_minecraft_entity_tick::fluid_contact;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
@@ -391,12 +391,13 @@ impl MovingPlayers<'_, '_> {
                 table: &tables.collision,
             };
             let view = View::new(&world, &NoEntities, tables);
-            if water_on_path(view, path, shape.dimensions()) {
-                contact
-                    .reborrow()
-                    .map_unchanged(|contact| &mut contact.path_water)
-                    .set_if_neq(true);
-            }
+            let swept = fluids_on_path(view, path, shape.dimensions());
+            let known = **contact;
+            contact.set_if_neq(FluidContact {
+                path_water: known.path_water || swept.path_water,
+                path_lava: known.path_lava || swept.path_lava,
+                ..known
+            });
         }
         transform.set_if_neq(transform.with_translation(next));
         if let Some(mut last_move) = last_move {

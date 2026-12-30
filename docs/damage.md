@@ -306,7 +306,8 @@ Rules:
 - `FireDamagePlugin` owns the hits of burning, fire and lava. The resource `BlockContacts` is the
   request for the block contacts. Without it, no pass collects them. The motion pass gives the
   contacts of a mob. `touch_player_blocks` gives the contacts of a player, from the path that
-  `AcceptedPath` keeps. The plugin runs before `DamageSet::CollectCrowds`. For a player,
+  `AcceptedPath` keeps. The fluid contact of a path is in `FluidContact`. For a player, the handler
+  of a move packet writes it. The plugin runs before `DamageSet::CollectCrowds`. For a player,
   `burn_players` runs before the air supply and `touch_players` runs after it (ENV-ORD-001).
 - The component `FireTicks` holds the fire ticks. Each player has it, and a mob has it only while it
   burns. `OnFire` is derived from it after the burning hit. A plugin cancels or changes an ignition

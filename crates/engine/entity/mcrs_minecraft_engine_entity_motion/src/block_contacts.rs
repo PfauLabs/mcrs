@@ -9,6 +9,7 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
+use mcrs_minecraft_motion_state::FluidContact;
 use mcrs_voxel::BlockStateId;
 
 use crate::pass_queue::PassQueue;
@@ -18,7 +19,6 @@ use crate::pass_queue::QueueList;
 pub struct Toucher {
     pub entity: Entity,
     pub key: EntityUuid,
-    pub path_lava: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,6 +45,7 @@ impl ContactList {
         world: &W,
         toucher: Toucher,
         actions: &[BlockAction],
+        fluid: &FluidContact,
     ) {
         let start = self.blocks.len();
         self.blocks
@@ -53,7 +54,7 @@ impl ContactList {
                 BlockAction::Step(_) | BlockAction::Fall { .. } | BlockAction::Bounce(_) => None,
             }));
         let blocks = start..self.blocks.len();
-        if blocks.is_empty() && !toucher.path_lava {
+        if blocks.is_empty() && !fluid.path_lava {
             return;
         }
         self.entries.push(BlockContact { toucher, blocks });
@@ -93,7 +94,9 @@ impl BlockContacts {
         toucher: Toucher,
         actions: &[BlockAction],
     ) {
-        self.queues.scope(|list| list.push(world, toucher, actions));
+        let fluid = FluidContact::default();
+        self.queues
+            .scope(|list| list.push(world, toucher, actions, &fluid));
         self.queues.recount();
     }
 

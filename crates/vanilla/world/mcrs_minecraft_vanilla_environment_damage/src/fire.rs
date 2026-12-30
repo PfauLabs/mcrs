@@ -73,7 +73,7 @@ impl FireStep<'_, '_> {
             .filter(|_| victim.alive);
         let mut touched = FireContact {
             fire: false,
-            lava: contact.is_some_and(|contact| contact.toucher.path_lava),
+            lava: victim.alive && (victim.fluid.path_lava || victim.fluid.in_lava()),
             extinguisher: victim.alive && (victim.fluid.path_water || victim.fluid.in_water()),
         };
         let fire_damage = contact.and_then(|contact| self.walk(contact, &mut touched));
