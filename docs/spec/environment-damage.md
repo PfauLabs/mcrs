@@ -261,7 +261,7 @@ the dying state at the start of the step (`entity-damage.md`, DMG-DTH-004).
 
 The order is visible. An entity that stands in fire and in water in one tick takes the `in_fire`
 hit and is extinguished in that tick. Contact blocks of other kinds (section 5) hit at the point
-where their block comes in the walk of the box. Section 13 records the walk as U2.
+where their block comes in the walk of the box (`entity-fluids.md`, FLD-DET-005).
 
 Provenance: `source_suggested`. Kind: deviation (`entity-damage.md`, DMG-DEV-003). Confidence:
 medium.
@@ -640,10 +640,6 @@ They give the entity data entry 1 (the air supply) and the entry 9 (the health) 
 
 ## 13. Unresolved
 
-- **U2.** The block effects of one tick can come in several steps along the path of a long move,
-  for example a fast fall. ENV-FIR-010 states the order inside one step. The order between two steps,
-  and the number of steps in one tick, are not specified. PHY-GRV-014 has the same open point as
-  its U7.
 - **U3.** PHY-INP-021 defines the blocks that cause suffocation for the client push-out. ENV-WAL-001
   uses the same definition for the server hit. Both must agree.
 - **U4.** The set of the types that the air rule of ENV-AIR-006 covers comes from the reference.
