@@ -6,7 +6,9 @@ mod first_start;
 mod generator_types;
 mod start_list;
 
-pub use dimension_answer::{DimensionAnswer, DimensionError, DimensionOutcome, RecipeField};
+pub use dimension_answer::{
+    DimensionAnswer, DimensionError, DimensionOutcome, RecipeField, StoppedFiles,
+};
 pub use dimension_order::{DimensionAction, DimensionOrder, DimensionOrders};
 pub use dimension_template::{DimensionStorage, DimensionTemplate, OpenAtStart};
 pub use dimensions::Dimensions;

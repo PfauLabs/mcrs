@@ -21,7 +21,7 @@ use crate::dim_tick::{TickDimensions, TickDimensionsSet};
 use crate::dimension_orders::{
     DeletedFolder, Orders, advance_orders, call_start_orders, deleted_folder_empties,
     deleted_folder_waits, empty_deleted_folder, finish_deleted_folder, orders_can_start,
-    orders_run, start_orders,
+    orders_go_on, orders_run, start_orders,
 };
 use crate::folder_claims::FolderClaims;
 use crate::roster::PlayerRoster;
@@ -59,7 +59,8 @@ impl Plugin for DimCellsPlugin {
                 advance_orders.run_if(orders_run),
                 start_orders.run_if(orders_can_start),
             )
-                .chain(),
+                .chain()
+                .run_if(orders_go_on),
         );
         app.init_resource::<WallClockStart>();
         app.add_message::<DimOpened>();

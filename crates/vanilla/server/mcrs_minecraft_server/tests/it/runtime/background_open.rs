@@ -12,12 +12,12 @@ use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
+use mcrs_minecraft_engine_cells::{ClosedDoor, DimCells, DimSubAppHandle};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
 use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave, WorldSource};
 use mcrs_minecraft_engine_dimensions::{
-    DimensionAction, DimensionAnswer, DimensionOutcome, DimensionStorage, DimensionTemplate,
-    GeneratorFailure, GeneratorType, OpenAtStart, StartList,
+    DimensionAction, DimensionAnswer, DimensionError, DimensionOutcome, DimensionStorage,
+    DimensionTemplate, GeneratorFailure, GeneratorType, OpenAtStart, StartList, StoppedFiles,
 };
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_server::{close_dimensions, open_dimensions, take_dim_outputs};
@@ -28,7 +28,8 @@ use mcrs_minecraft_region_disk::RegionDisk;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, rl};
 use mcrs_minecraft_save::{
-    SaveLock, StartDimension, StartListChange, change_start_dimensions, read_start_dimensions,
+    Autosave, SaveLock, StartDimension, StartListChange, change_start_dimensions,
+    read_start_dimensions,
 };
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
@@ -196,18 +197,21 @@ fn a_dimension_closed_while_it_opens_leaves_nothing_and_can_open_again() {
     ask_open(&mut app, NETHER);
     tick_until_open(&mut app, NETHER);
 
-    keep_answers(&mut app);
+    keep_stop_answers(&mut app);
     let create = DimensionAction::Create(Box::new(plot_template(&save)));
     host_app::order_dimension(&mut app, "test:plot", create);
-    app.world_mut()
-        .resource_mut::<DimCells>()
-        .request_last_save();
-    tick_until_answered(&mut app);
+    let started = Instant::now();
+    while !SaveLock::is_held(&save.join("plot")).unwrap() {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the opening locks no folder"
+        );
+        tick(&mut app);
+    }
+    stop(&mut app);
     assert_eq!(
-        app.world().resource::<Answers>().0,
-        [Err(
-            "the dimension was not built: the server stops".to_owned()
-        )]
+        app.world().resource::<StopAnswers>().0,
+        [Err(Some(StoppedFiles::Unchanged))]
     );
     let started = Instant::now();
     while SaveLock::is_held(&save.join("plot")).unwrap() {
@@ -221,32 +225,76 @@ fn a_dimension_closed_while_it_opens_leaves_nothing_and_can_open_again() {
     std::fs::remove_dir_all(save).unwrap();
 }
 
+fn stop(app: &mut App) {
+    app.world_mut()
+        .resource_mut::<DimCells>()
+        .request_last_save();
+    between_ticks(app);
+}
+
 #[cfg(unix)]
-#[test]
-fn a_stop_waits_for_the_first_files_of_an_opening_and_its_answer_names_them() {
-    let save = scratch_world("stopped_writes");
+struct BlockedStartList {
+    path: PathBuf,
+    content: Vec<u8>,
+}
+
+#[cfg(unix)]
+impl BlockedStartList {
+    fn new(save: &Path) -> Self {
+        let path = save.join("data/mcrs/start_dimensions.dat");
+        let content = std::fs::read(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let pipe = std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .unwrap();
+        assert!(pipe.success());
+        Self { path, content }
+    }
+
+    fn pass_one_read(&self) {
+        std::fs::write(&self.path, &self.content).unwrap();
+    }
+
+    fn pass_one_read_when_the_main_thread_waits(self) {
+        IoTaskPool::get()
+            .spawn_local(async move { self.pass_one_read() })
+            .detach();
+    }
+}
+
+#[cfg(unix)]
+fn server_that_starts_another_dimension(test: &str) -> (App, PathBuf) {
+    let save = scratch_world(test);
     let mut app = running_server();
     app.insert_resource(WorldSource(save.clone()));
     app.insert_resource(WorldSave(save.clone()));
-    keep_answers(&mut app);
-    let key = |key: &str| key.parse::<ResourceKeyBuf<Dimension>>().unwrap();
     let entry = StartListChange::Put(StartDimension::default());
-    change_start_dimensions(&save, key("test:earlier"), entry).unwrap();
-    let start_list = save.join("data/mcrs/start_dimensions.dat");
-    let earlier = std::fs::read(&start_list).unwrap();
-    std::fs::remove_file(&start_list).unwrap();
-    let pipe = std::process::Command::new("mkfifo")
-        .arg(&start_list)
-        .status()
-        .unwrap();
-    assert!(pipe.success());
+    change_start_dimensions(&save, "test:earlier".parse().unwrap(), entry).unwrap();
+    (app, save)
+}
 
-    let template = DimensionTemplate {
-        open_at_start: OpenAtStart::Yes,
-        ..flat_template(dimension_type_keys::THE_NETHER)
-    };
-    let create = DimensionAction::Create(Box::new(template));
-    host_app::order_dimension(&mut app, "test:island", create);
+#[cfg(unix)]
+fn started_dimensions(save: &Path) -> Vec<(String, Autosave)> {
+    let path = save.join("data/mcrs/start_dimensions.dat");
+    assert!(
+        std::fs::metadata(path).unwrap().is_file(),
+        "the start list is not written"
+    );
+    let list = read_start_dimensions(save).unwrap();
+    list.into_iter()
+        .map(|(key, start)| (key.as_str().to_owned(), start.autosave))
+        .collect()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_waits_for_the_first_files_of_an_opening_and_its_answer_names_them() {
+    let (mut app, save) = server_that_starts_another_dimension("stopped_writes");
+    keep_stop_answers(&mut app);
+    let start_list = BlockedStartList::new(&save);
+
+    host_app::order_dimension(&mut app, "test:island", create_started_island());
     let recipe = save.join("dimensions/test/island/data/mcrs/dimension.dat");
     let started = Instant::now();
     while !recipe.exists() {
@@ -256,27 +304,114 @@ fn a_stop_waits_for_the_first_files_of_an_opening_and_its_answer_names_them() {
         );
         tick(&mut app);
     }
-    IoTaskPool::get()
-        .spawn_local(async move { std::fs::write(start_list, earlier).unwrap() })
-        .detach();
-    app.world_mut()
-        .resource_mut::<DimCells>()
-        .request_last_save();
-    between_ticks(&mut app);
+    start_list.pass_one_read_when_the_main_thread_waits();
+    stop(&mut app);
 
     assert_eq!(
-        app.world().resource::<Answers>().0,
-        [Err("the dimension was not built: the server stops after it wrote the files of the dimension".to_owned())]
+        app.world().resource::<StopAnswers>().0,
+        [Err(Some(StoppedFiles::Written))]
     );
-    let listed = ["test:earlier", "test:island"];
     assert_eq!(
-        read_start_dimensions(&save).unwrap(),
-        listed
-            .map(|listed| (key(listed), StartDimension::default()))
-            .into()
+        started_dimensions(&save),
+        [
+            ("test:earlier".to_owned(), Autosave::On),
+            ("test:island".to_owned(), Autosave::On)
+        ]
     );
     drop(app);
     std::fs::remove_dir_all(save).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_waits_for_the_order_that_writes_and_the_order_behind_it_changes_nothing() {
+    let rows = [
+        (
+            "a change of the start list",
+            DimensionAction::SetOpenAtStart(OpenAtStart::No),
+            Ok(DimensionOutcome::Done),
+            None,
+        ),
+        (
+            "a change of the autosave",
+            DimensionAction::SetAutosave(Autosave::Off),
+            Ok(DimensionOutcome::Done),
+            Some(Autosave::Off),
+        ),
+        (
+            "a delete that leaves the start list",
+            DimensionAction::Delete,
+            Err(Some(StoppedFiles::Unchanged)),
+            None,
+        ),
+    ];
+    for (name, action, answer, island) in rows {
+        let (mut app, save) = server_that_starts_another_dimension("stopped_orders");
+        host_app::order_dimension(&mut app, "test:island", create_started_island());
+        tick_until_answered(&mut app);
+        keep_stop_answers(&mut app);
+        let label = host_app::label_of(&app, "test:island");
+        let start_list = BlockedStartList::new(&save);
+
+        let deletes = matches!(action, DimensionAction::Delete);
+        host_app::order_dimension(&mut app, "test:island", action);
+        let behind = DimensionAction::SetOpenAtStart(OpenAtStart::Yes);
+        host_app::order_dimension(&mut app, "test:island", behind);
+        tick(&mut app);
+        if deletes {
+            start_list.pass_one_read();
+            let started = Instant::now();
+            while app.world().get::<ClosedDoor>(label).is_none() {
+                assert!(
+                    started.elapsed() < Duration::from_secs(30),
+                    "the delete does not close its dimension"
+                );
+                tick(&mut app);
+            }
+        }
+        start_list.pass_one_read_when_the_main_thread_waits();
+        stop(&mut app);
+
+        assert_eq!(
+            app.world().resource::<StopAnswers>().0,
+            [answer, Err(Some(StoppedFiles::Unchanged))],
+            "{name}"
+        );
+        let mut listed = vec![("test:earlier".to_owned(), Autosave::On)];
+        listed.extend(island.map(|autosave| ("test:island".to_owned(), autosave)));
+        assert_eq!(started_dimensions(&save), listed, "{name}");
+        assert!(
+            save.join("dimensions/test/island/data/mcrs/dimension.dat")
+                .is_file(),
+            "{name}"
+        );
+        drop(app);
+        std::fs::remove_dir_all(save).unwrap();
+    }
+}
+
+#[cfg(unix)]
+fn create_started_island() -> DimensionAction {
+    DimensionAction::Create(Box::new(DimensionTemplate {
+        open_at_start: OpenAtStart::Yes,
+        ..flat_template(dimension_type_keys::THE_NETHER)
+    }))
+}
+
+#[derive(Resource, Default)]
+struct StopAnswers(Vec<Result<DimensionOutcome, Option<StoppedFiles>>>);
+
+fn keep_stop_answers(app: &mut App) {
+    app.init_resource::<StopAnswers>();
+    app.add_observer(
+        |answer: On<DimensionAnswer>, mut answers: ResMut<StopAnswers>| {
+            let result = answer.result.as_ref();
+            answers.0.push(result.copied().map_err(|error| match error {
+                DimensionError::ServerStops(files) => Some(*files),
+                _ => None,
+            }));
+        },
+    );
 }
 
 #[derive(Resource, Default)]

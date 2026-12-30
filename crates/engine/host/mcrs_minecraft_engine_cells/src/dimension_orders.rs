@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_dimension::{RunningDimensions, WorldSave, WorldSource}
 use mcrs_minecraft_engine_dimensions::{
     DimensionAction, DimensionAnswer, DimensionError, DimensionOrder, DimensionOrders,
     DimensionOutcome, DimensionStorage, DimensionTemplate, FirstStart, GeneratorTypes, OpenAtStart,
-    StartList,
+    StartList, StoppedFiles,
 };
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::{CurrentRegistries, Resolver};
@@ -31,10 +31,10 @@ use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use tracing::{error, warn};
 
 use crate::dim::DimSubAppHandle;
-use crate::dim_cells::{ClosingDimensions, DimCells};
+use crate::dim_cells::{ClosingDimensions, DimCells, EndedClose};
 use crate::dim_opening::{
     AskedOpening, OPENING_BUDGET, Opening, OpeningProgress, StartError, StartFailures,
-    dimension_pool, write_first_files,
+    dimension_pool, wait_for, write_first_files,
 };
 use crate::dimension_door::{ClosedDoor, DimensionDoors};
 use crate::folder_claims::{Claimed, FolderAccess, FolderClaims, TakenLock};
@@ -109,6 +109,14 @@ impl OrderStep {
             Err(DimensionError::NotWritten)
         })
     }
+
+    fn settled(self, written: Option<bool>, next_tick: NextTick) -> Self {
+        match (written, next_tick) {
+            (Some(written), _) => Self::written(written),
+            (None, NextTick::Comes) => self,
+            (None, NextTick::DoesNotCome) => Self::written(false),
+        }
+    }
 }
 
 fn take_answered(
@@ -136,6 +144,13 @@ impl Orders {
     fn call(&mut self, called: impl IntoIterator<Item = CalledOrder>) {
         self.list.extend(called.into_iter().map(Order::from));
         self.can_start = true;
+    }
+
+    fn call_host(&mut self, called: impl IntoIterator<Item = DimensionOrder>) {
+        self.call(called.into_iter().map(|order| CalledOrder {
+            caller: Caller::Host,
+            order,
+        }));
     }
 
     fn call_before_waiting(&mut self, called: impl IntoIterator<Item = CalledOrder>) {
@@ -193,6 +208,10 @@ pub(crate) struct DimensionHost<'w, 's> {
     doors: DimensionDoors<'w, 's>,
     settings: Query<'w, 's, (&'static DimensionStorage, &'static Autosave)>,
     closing: Res<'w, ClosingDimensions>,
+}
+
+pub(crate) fn orders_go_on(cells: Res<DimCells>) -> bool {
+    !cells.saves_last()
 }
 
 pub(crate) fn orders_can_start(orders: Res<Orders>, host: Res<DimensionOrders>) -> bool {
@@ -282,10 +301,7 @@ pub(crate) fn start_orders(
     deleted: Res<DeletedFolder>,
     mut host: HostOrders,
 ) {
-    orders.call(called.0.drain(..).map(|order| CalledOrder {
-        caller: Caller::Host,
-        order,
-    }));
+    orders.call_host(called.0.drain(..));
     orders.can_start = false;
     let closing = dimensions.closing.0.iter();
     let closing: Vec<_> = closing
@@ -581,33 +597,96 @@ pub fn open_dimensions(app: &mut App) -> Result<(), StartError> {
         advance_openings(host);
         StartFailures::check(host).and_then(|()| finish_first_start(host))
     };
-    if saves_last || started.is_err() {
-        cancel_openings(host);
+    if started.is_err() {
+        settle_orders(host, NextTick::DoesNotCome);
+    } else if saves_last {
+        settle_orders(host, NextTick::Comes);
     }
     started
 }
 
-fn cancel_openings(host: &mut World) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NextTick {
+    Comes,
+    DoesNotCome,
+}
+
+fn settle_orders(host: &mut World, next_tick: NextTick) {
+    let called = host
+        .get_resource_mut::<DimensionOrders>()
+        .map(|mut called| mem::take(&mut called.0));
     let Some(mut orders) = host.get_resource_mut::<Orders>() else {
         return;
     };
-    let cancelled: Vec<_> = orders
-        .list
-        .extract_if(.., |order| matches!(order.step, OrderStep::Opening(..)))
-        .filter_map(|Order { called, step }| match step {
-            OrderStep::Opening(_, opening) => Some((called, opening)),
-            _ => None,
-        })
-        .collect();
-    for (called, opening) in cancelled {
-        let stopped = opening.cancel();
+    orders.call_host(called.into_iter().flatten());
+    let mut list = mem::take(&mut orders.list);
+    let ended = host
+        .get_resource_mut::<DimCells>()
+        .map_or_else(Vec::new, |mut cells| cells.take_ended_closes());
+    for Order { called, step } in &mut list {
+        *step = settle(
+            host,
+            mem::replace(step, OrderStep::Waiting),
+            &ended,
+            next_tick,
+        );
         if let Some(mut claims) = host.get_resource_mut::<FolderClaims>() {
             claims.release_failed(&called.order.key);
         }
+    }
+    if let Some(mut deleted) = host.get_resource_mut::<DeletedFolder>()
+        && let DeletedFolder::Emptying(emptying) = &mut *deleted
+    {
+        wait_for(emptying);
+        *deleted = DeletedFolder::Emptied;
+    }
+    for (called, result) in take_answered(&mut list) {
         if !matches!(called.caller, Caller::Start(_)) {
-            answer(host, called, Err(stopped));
+            answer(host, called, result);
         }
     }
+    host.get_resource_or_init::<Orders>().list = list;
+}
+
+fn settle(
+    host: &mut World,
+    step: OrderStep,
+    ended: &[EndedClose],
+    next_tick: NextTick,
+) -> OrderStep {
+    let stopped = DimensionError::ServerStops(StoppedFiles::Unchanged);
+    let error = match step {
+        OrderStep::Waiting
+        | OrderStep::Resolving(_)
+        | OrderStep::Claiming(_)
+        | OrderStep::AwaitingFlush(_)
+        | OrderStep::Evicting(_)
+        | OrderStep::CheckingDeletion(..)
+        | OrderStep::ClosingDeleted(..) => stopped,
+        OrderStep::Reading(task) => return OrderStep::Answered(wait_for(task)),
+        OrderStep::Locking(_, task) => match wait_for(task) {
+            Ok(_) => stopped,
+            Err(error) => error.into(),
+        },
+        OrderStep::Unlisting(_, _, task) => match wait_for(task) {
+            Ok(()) => stopped,
+            Err(error) => error.into(),
+        },
+        OrderStep::Opening(outcome, opening) => opening.cancel(outcome),
+        OrderStep::Saving(label) => {
+            let written = host
+                .get_resource_mut::<DimCells>()
+                .and_then(|mut cells| cells.saved(label));
+            return OrderStep::Saving(label).settled(written, next_tick);
+        }
+        OrderStep::Closing(label) => {
+            let end = ended.iter().find(|end| end.label == label);
+            let written = end.map(|end| end.written);
+            return OrderStep::Closing(label).settled(written, next_tick);
+        }
+        step @ OrderStep::Answered(_) => return step,
+    };
+    OrderStep::Answered(Err(error))
 }
 
 fn advance_openings(host: &mut World) {

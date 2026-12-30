@@ -163,10 +163,18 @@ time. When two calls ask for one folder, the call that started first gets it. A 
 its own key has not started, so it does not hold a folder back from a later call. When a dimension on
 the folder still closes, the opening waits for the end of its flush. The other calls continue.
 
-When the server stops, it cancels each opening. An opening that has not started its files writes none of
-them. When an opening already writes its files, the server waits for the end of the write. The dimension
-does not open, and its files stay in the save. Then the folder is released and the call gets an error.
-The error states that the files are written, or why the write failed.
+When the server saves for the last time, it settles the whole list before it releases the world lock.
+From then on, no call starts. A call that waits, or that only reads, gets the error `ServerStops` and
+changes nothing. When a call already writes files, the server waits for the end of the write. A finished
+change of a live setting gets its usual answer. `save` and `close` get the result of the last save.
+
+An opening that has not started its files writes none of them. When an opening already writes its files,
+the dimension does not open, and its files stay in the save. The folder is released before the answer. A
+`delete` that has only removed its entry from the start list does not continue. The files of its
+dimension stay.
+
+`ServerStops` states if the call changed the files of the dimension: `Unchanged` or `Written`. When the
+write failed, the answer is the error of the write.
 
 `evict` closes the door first: a player who travels or joins to the dimension goes to the world spawn. Then
 the dimension moves its own players with `ChangeDimensionRequest`. The door stays closed until the

@@ -1,3 +1,4 @@
+use std::fmt;
 use std::path::PathBuf;
 
 use bevy_ecs::entity::Entity;
@@ -26,6 +27,21 @@ pub enum DimensionOutcome {
     LoadedOther(RecipeField),
     AlreadyOpen,
     Done,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StoppedFiles {
+    Unchanged,
+    Written,
+}
+
+impl fmt::Display for StoppedFiles {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Unchanged => "the call did not change the files of the dimension",
+            Self::Written => "the call wrote the files of the dimension",
+        })
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -85,6 +101,8 @@ pub enum DimensionError {
     },
     #[error("the dimension was not built: {0}")]
     NotBuilt(String),
+    #[error("the server stops, and {0}")]
+    ServerStops(StoppedFiles),
     #[error("the registries are not loaded")]
     NoRegistries,
     #[error(transparent)]

@@ -19,7 +19,9 @@ use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
     DimensionLabel, DimensionTypeId, RunningDimension, RunningDimensions, WorldSave,
 };
-use mcrs_minecraft_engine_dimensions::{DimensionError, FirstStart, StartList, WorldFiles};
+use mcrs_minecraft_engine_dimensions::{
+    DimensionError, DimensionOutcome, FirstStart, StartList, StoppedFiles, WorldFiles,
+};
 use mcrs_minecraft_engine_shared::{SavedSpawn, Weather};
 use mcrs_minecraft_engine_world::{StageHosts, WorldPlacement};
 use mcrs_minecraft_region_disk::RegionDisk;
@@ -141,15 +143,16 @@ impl Opening {
         }
     }
 
-    pub(crate) fn cancel(self) -> DimensionError {
-        let reason = match self {
-            Self::Asked(_) | Self::Building(..) | Self::Built(..) => "the server stops",
+    pub(crate) fn cancel(self, outcome: DimensionOutcome) -> DimensionError {
+        let files = match self {
+            Self::Asked(_) | Self::Building(..) | Self::Built(..) => StoppedFiles::Unchanged,
             Self::Writing(_, write) => match wait_for(write) {
-                Ok(_) => "the server stops after it wrote the files of the dimension",
+                Ok(_) if outcome == DimensionOutcome::Created => StoppedFiles::Written,
+                Ok(_) => StoppedFiles::Unchanged,
                 Err(error) => return error,
             },
         };
-        DimensionError::NotBuilt(reason.to_owned())
+        DimensionError::ServerStops(files)
     }
 
     fn start(host: &mut World, asked: AskedOpening, acted: &mut bool) -> OpeningProgress {
@@ -232,7 +235,7 @@ pub(crate) fn write_first_files(host: &World, files: WorldFiles) -> Result<(), S
     Ok(())
 }
 
-fn wait_for<T>(work: impl Future<Output = T>) -> T {
+pub(crate) fn wait_for<T>(work: impl Future<Output = T>) -> T {
     let mut work = pin!(work);
     loop {
         if let Some(done) = check_ready(&mut work) {
