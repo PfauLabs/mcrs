@@ -139,6 +139,7 @@ fn fld_phy_002_and_003_a_mob_slows_and_sinks_in_a_fluid() {
         } else {
             FluidContact {
                 lava_height: height,
+                path_lava: true,
                 ..FluidContact::default()
             }
         };
@@ -161,6 +162,7 @@ fn fld_det_003_and_phy_001_a_path_through_water_removes_the_fall() {
         let (end, actions) = tick(&world, EntityType::Pig, start, Steering::default());
         let expected = FluidContact {
             path_water: is_water,
+            path_lava: !is_water,
             ..FluidContact::default()
         };
         assert_eq!(end.fluid, expected, "{fluid}");
