@@ -63,7 +63,7 @@ impl AppendLoot {
     fn apply(
         &self,
         kind: Option<BlockEntityType>,
-        pos: IVec3,
+        rng: &mut LegacyRandom,
         held: &mut Option<FrozenBlockEntity>,
     ) {
         let takes_table = kind
@@ -72,8 +72,7 @@ impl AppendLoot {
             return;
         }
         let compound = &mut held.get_or_insert_default().compound;
-        let seed = LegacyRandom::new(block_pos_seed(pos)).next_java_long();
-        put_loot_table(compound, self.loot_table.clone(), seed);
+        put_loot_table(compound, self.loot_table.clone(), rng.next_java_long());
     }
 }
 
@@ -575,7 +574,7 @@ fn apply_rules<W: WorldGenVolume, R>(
             b.state = rule.output;
             if let Some(loot) = &rule.modifier {
                 let kind = site.states.block_entity_of(b.state);
-                loot.apply(kind, b.world_pos, &mut b.entity);
+                loot.apply(kind, &mut rng, &mut b.entity);
             }
             return;
         }
@@ -1605,26 +1604,49 @@ mod tests {
     }
 
     #[test]
-    fn append_loot_seeds_from_the_positional_random_and_names_the_entity() {
+    fn append_loot_takes_the_next_long_of_the_rule_random_and_names_the_entity() {
         let mut template = template();
         template.palettes[0] = plain([block([1, 1, 1], DIRT)]);
-        let chain = vec![rule(
-            Rule::MatchingStates(mask_of([DIRT.0])),
-            SUSPICIOUS_SAND,
+        let loot = || {
             Some(AppendLoot {
                 loot_table: "minecraft:archaeology/desert_well".to_owned(),
-            }),
-        )];
-        let (region, entities, ..) = place(&placement(&template, &chain, Rotation::None, None));
-        assert_eq!(
-            region.writes,
-            vec![(BlockPos::new(5, 6, 5), SUSPICIOUS_SAND)]
-        );
-        let expected_seed = LegacyRandom::new(block_pos_seed(IVec3::new(5, 6, 5))).next_java_long();
-        let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
-        assert_eq!(compound.get_string("id"), Some("minecraft:brushable_block"));
-        assert_eq!(compound.get_long("LootTableSeed"), Some(expected_seed));
-        assert_eq!(compound.get_int("x"), Some(5));
+            })
+        };
+        let matching = || Rule::MatchingStates(mask_of([DIRT.0]));
+        let random = |probability: f32| Rule::RandomStates {
+            states: mask_of([DIRT.0]),
+            probability,
+        };
+        let to_sand = |input: Rule| compiled_rule(input, SUSPICIOUS_SAND, loot());
+        let cases = [
+            ("block_match", vec![to_sand(matching())], 0),
+            ("random_block_match", vec![to_sand(random(1.0))], 1),
+            (
+                "a failed random rule, then block_match",
+                vec![to_sand(random(0.0)), to_sand(matching())],
+                1,
+            ),
+        ];
+        for (name, rules, draws) in cases {
+            let chain = vec![CompiledProcessor::Rule(rules)];
+            let (region, entities, ..) = place(&placement(&template, &chain, Rotation::None, None));
+            assert_eq!(
+                region.writes,
+                vec![(BlockPos::new(5, 6, 5), SUSPICIOUS_SAND)]
+            );
+            let mut replay = LegacyRandom::new(block_pos_seed(IVec3::new(5, 6, 5)));
+            for _ in 0..draws {
+                replay.next_f32();
+            }
+            let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
+            assert_eq!(compound.get_string("id"), Some("minecraft:brushable_block"));
+            assert_eq!(
+                compound.get_long("LootTableSeed"),
+                Some(replay.next_java_long()),
+                "{name}"
+            );
+            assert_eq!(compound.get_int("x"), Some(5));
+        }
     }
 
     #[test]
