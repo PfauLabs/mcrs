@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
+use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_dimension::DimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
@@ -54,6 +55,7 @@ fn test_app() -> (App, Entity) {
                 tile: TileKey::new(0, 0, 0),
                 visibility: Visibility::Shown,
                 sight: RowSight::default(),
+                position: DVec3::ZERO,
             },
         ))
         .id();
