@@ -8,7 +8,7 @@ use bevy_ecs::message::{Message, MessageCursor, Messages};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
-use bevy_ecs::system::{Res, ResMut};
+use bevy_ecs::system::{Query, Res, ResMut};
 use bevy_ecs::world::{Mut, World};
 use mcrs_engine_cell::{SubAppWorld, Tick};
 use mcrs_minecraft_core::WorldDifficulty;
@@ -288,22 +288,23 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
         answer.deliver(world);
     }
     if let Some(spawn) = input.evict_to {
-        evict_players(world, &spawn);
+        world.insert_resource(spawn);
     }
 }
 
-fn evict_players(world: &mut World, spawn: &WorldSpawn) {
-    let Some(mut players) = world.try_query_filtered::<Entity, With<Player>>() else {
-        return;
-    };
-    let evicted: Vec<Entity> = players.iter(world).collect();
-    let mut departures = world.get_resource_or_init::<DepartureRequests>();
-    for player in evicted {
-        departures.order(DepartureRequest {
-            player,
-            to: spawn.dimension.clone(),
-            arrival: Arrival::at_world_spawn(spawn.transform),
-        });
+pub(crate) fn evict_players(
+    spawn: Res<WorldSpawn>,
+    players: Query<Entity, With<Player>>,
+    mut departures: ResMut<DepartureRequests>,
+) {
+    for player in &players {
+        if departures.destination(player).is_none() {
+            departures.order(DepartureRequest {
+                player,
+                to: spawn.dimension.clone(),
+                arrival: Arrival::at_world_spawn(spawn.transform),
+            });
+        }
     }
 }
 
@@ -321,6 +322,7 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
         ..DimOutput::default()
     };
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
+    world.remove_resource::<WorldSpawn>();
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
     drain_into(world, &mut output.prepared);
     drain_into(world, &mut output.client.packets);

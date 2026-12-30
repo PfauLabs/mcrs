@@ -1,12 +1,16 @@
+use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Command, Commands, Query, ResMut};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END, THE_NETHER};
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_cells::ClosedDoor;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{RespawnRequest, Revived};
 use mcrs_minecraft_engine_player_state::{
     Arrival, EnterLevel, EntityTeleportChange, EntityTeleportRequest, EntityTeleported, Place,
@@ -396,4 +400,25 @@ fn a_teleport_after_a_respawn_in_one_tick_gives_the_place_of_the_respawned_playe
             "{case}"
         );
     }
+}
+
+#[test]
+fn a_player_that_teleports_in_each_tick_leaves_a_dimension_that_closes() {
+    let (mut server, end, _) = start(Observer::Watches);
+    let (anchor, _) = server.join_in(end, Uuid::from_u128(2), "Bouncer");
+    host_app::sub_app(&mut server.app, end).add_systems(
+        FixedUpdate,
+        |players: Query<Entity, With<Player>>, mut commands: Commands| {
+            for player in &players {
+                commands.queue(EntityTeleportRequest::to(player, detour()));
+            }
+        },
+    );
+    let host = server.app.world_mut();
+    host.entity_mut(end).insert(ClosedDoor::Evicted);
+
+    server.ticks(anchor, 4);
+
+    let overworld = server.dim;
+    assert!(server.player_in(overworld, anchor).is_some());
 }

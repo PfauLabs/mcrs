@@ -1,5 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Query, Res, SystemParam};
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -19,7 +20,7 @@ pub enum ClosedDoor {
     Closing,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Resource, Clone, Debug, PartialEq)]
 pub(crate) struct WorldSpawn {
     pub(crate) label: Entity,
     pub(crate) dimension: ResourceKeyBuf<Dimension>,

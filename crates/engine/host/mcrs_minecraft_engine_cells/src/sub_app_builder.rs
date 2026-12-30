@@ -1,15 +1,17 @@
 use std::path::PathBuf;
 
-use bevy_app::{FixedPreUpdate, FixedUpdate, Last, PluginsState, SubApp};
+use bevy_app::{FixedPreUpdate, FixedUpdate, Last, PluginsState, PostUpdate, SubApp};
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
 use mcrs_engine_store::Backing;
 use tracing::warn;
 
-use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
+use crate::dim_tick::{DimInbox, drain_dim_inbox, evict_players, inbox_holds_messages};
+use crate::dimension_door::WorldSpawn;
 use crate::folder_claims::FolderAccess;
 use crate::own_players::{OwnPlayers, report_own_players};
 use crate::resolve_dimension::NewDimensionFile;
@@ -266,6 +268,10 @@ fn add_engine_parts(sub_app: &mut SubApp, rules: Option<DimensionBlockRules>) {
         rules.add_to(sub_app);
     }
     sub_app.add_plugins((BlockRequestPlugin, DimPlayerPlugin));
+    sub_app.add_systems(
+        PostUpdate,
+        evict_players.run_if(resource_exists::<WorldSpawn>),
+    );
     sub_app.add_plugins(DimHeightmapPlugin);
     sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
 }
