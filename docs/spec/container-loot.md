@@ -67,6 +67,13 @@ version above. Each rule states its kind, as `docs/spec/README.md` defines it.
   `dispensers/trial_chambers/corridor` and `dispensers/trial_chambers/chamber`. The pots name the
   table `pots/trial_chambers/corridor`. These tables have the type `chest`. Thus a template gives a
   table to a dispenser and to a decorated pot, and not only to a chest or a barrel.
+- The data markers of CTL-GEN-005 in the same templates. The templates `shipwreck`, `igloo` and
+  `end_city` have 44, 1 and 5 markers for a container. The block below each of them is a
+  `minecraft:chest` with a compound and no `LootTable`. Each block of a type of CTL-HLD-001 in a
+  vanilla template has a compound.
+- `crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures/template_placement.bin`:
+  its census of the blocks with a block entity marks each block whose placement takes the draw of
+  CTL-GEN-002. The 33 blocks have the 9 block entity types of CTL-HLD-001.
 - `assets/mcrs/reports/registries.json`: the entries of `minecraft:block_entity_type`,
   `minecraft:entity_type` and `minecraft:trigger_type`.
 - The loot fixture `crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla/loot.bin` of the loot
@@ -134,8 +141,8 @@ A failure of the decode has this result for each carrier of the compound:
 
 | Carrier | Result |
 |---------|--------|
-| a block entity of a saved chunk | the column cannot be decoded. Its region is quarantined, and the column reads as missing (SAVE-QUARANTINE-001) |
-| a block entity of a template | the template does not load. `place template` that names it fails with `commands.place.template.invalid`. The load mode of a structure block that names it shows `structure_block.load_not_found`. No block changes |
+| a block entity of a saved chunk | the column loads. The compound is a kept entry: it gives no block entity, and the next save has it (`persistence.md`, SAVE-CHUNK-001) |
+| a block entity of a template | the template loads, and each placement puts the block. The compound is a kept entry at the position of the block (CTL-GEN-004) |
 | the compound of a command, for example `data merge`, `setblock`, `fill` or `summon` | the command fails with an error. No block and no entity changes |
 | `minecraft:block_entity_data` of a stack (CTL-HLD-003, CTL-GEN-003) | the player places the block, and the block entity does not get the data of the component. The other components of the stack apply as PLC-INV-008 of `block-placing.md` states |
 
@@ -389,7 +396,8 @@ of section 2. These vanilla sources do this:
 
 The generator of each source, the order of its draws and the positions belong to the documents of
 the structures and the features. Thus the seed of each container depends on the world
-seed and on the position of the structure.
+seed and on the position of the structure. For a container of a data marker, CTL-GEN-005 states the
+draw and its order.
 
 **CTL-GEN-002** (`source_suggested`, semantic, confidence medium). The placement of a template puts
 its blocks in this order:
@@ -401,16 +409,37 @@ its blocks in this order:
 In each group, the order is ascending by `y`, then by `x`, then by `z`, in the coordinates of the
 template before the rotation. The block entity of a block with a compound can be a loot container.
 For each such block that the placement puts, the placement takes one 64-bit draw from its
-generator. The draw replaces the field `LootTableSeed` of the compound. Then the block entity loads
-the compound (CTL-HLD-002). Thus:
+generator. In a compound with `LootTable`, the draw replaces the field `LootTableSeed`. Then the block
+entity loads the compound (CTL-HLD-002, CTL-GEN-004).
+
+The draw applies to each of the 9 block entity types of CTL-HLD-001, and to no other type. The block
+that the placement puts gives the type. This is the block after the processors, and not the block of
+the template. Thus:
 
 - a compound with `LootTable` gives an unrolled container with the table of the compound and a new
   seed. The vanilla templates give tables to chests, barrels, dispensers and decorated pots
   (section 0.3);
 - a compound without `LootTable` gives no table, but it still takes its draw. That draw changes
   the seeds of the later containers of the placement;
+- a compound that does not decode also takes its draw;
 - a block that the placement does not put takes no draw. Such a block is outside the bounding box
-  of the placement, or outside the build height, or a processor removes it.
+  of the placement, or outside the build height, or a processor removes it;
+- a block of a loot container with no compound takes no draw of this rule;
+- a `minecraft:brushable_block` takes no draw, also when its compound has `LootTable`.
+
+The placement takes the draws in the order of the blocks. These parts of a placement have a fixed
+relation to the draws:
+
+- **Processors:** they run on all blocks before the placement puts the first block. A processor that
+  takes draws from the generator of the placement thus takes them before the first 64-bit draw.
+- **Modifier `append_loot`:** its seed comes from a separate generator for the block position. It
+  takes no draw from the generator of the placement. When the block is a loot container, the 64-bit
+  draw then replaces that seed. A `minecraft:brushable_block` keeps that seed.
+- **Water and entities:** the water of a block and the entities of the template take no draw from
+  the generator of the placement.
+- **Data markers:** CTL-GEN-005 states their draws, which come after all draws of this rule.
+
+The census of `template_placement.bin` confirms the types (section 0.3).
 
 The generator of the placement is as follows:
 
@@ -440,6 +469,121 @@ table reference and a seed directly, with the fields of CTL-HLD-002:
 A compound with `LootTable` and without `LootTableSeed` gives the seed 0. Thus each chest that
 `setblock` places with only `LootTable` rolls from a keyed stream (CTL-ROL-007).
 
+**CTL-GEN-004** (`black_box_confirmed` for the type, the file with no template, the jigsaw block and
+the structure block, `design` for the kept entry and the rows of CTL-DEV-005, semantic, confidence
+high). A template can come from a data pack, and its compounds can hold each NBT value. A block can
+also have no compound. Neither a compound nor its absence fails the template or stops the start of
+the server.
+
+- **Type:** the block that the placement puts gives the block entity type. The fields `id`, `x`, `y`
+  and `z` of the compound have no effect. Thus a compound with no `id`, or with an unknown `id`, loads
+  as each other compound of that block.
+- **Block with no block entity:** the compound has no effect.
+- **Kept entry:** the server puts the block, and the compound is a kept entry in the cases 5 and 6
+  of `persistence.md`, SAVE-CHUNK-001. The kept entry has the `id` of the type and the position of
+  the placed block. Each other key is as in the template, with the seed of CTL-GEN-002.
+- **Invalid value of a sent key:** the block gets its block entity, as SAVE-CHUNK-001 states.
+- **Jigsaw block:** a structure replaces a `minecraft:jigsaw` of its template by the block state of
+  `final_state`. For a template of a pool element, the table below gives the result. A fixed type is a
+  structure type that names its templates itself, for example `minecraft:igloo`. For a template of a
+  fixed type, `worldgen-jigsaw.md`, JIG-GEN-002, gives the result.
+- **Other keys of a jigsaw block:** a value of `name`, `target`, `pool`, `joint`,
+  `placement_priority` or `selection_priority` that is not valid gives the default of
+  `block-entity-sync.md`, BES-KEY-003. The structure then uses the jigsaw block with that default.
+- **Structure block:** a structure does not place a `minecraft:structure_block`. The world keeps its
+  block. A compound with the `mode` `"DATA"` is a data marker of the structure. A structure block
+  with no compound, with no `mode`, or with a `mode` that is not a name of BES-KEY-003 is no data
+  marker, and it has no other effect.
+- **`place template`:** this command replaces no jigsaw block and no structure block. It places each
+  of them with the data of its compound. `final_state` stays as it is, also when it gives no block
+  state. A block with no compound gets the data of a block with no load (BES-KEY-003).
+- **Log:** when the server reads the template, it logs one warning for each of these:
+  - a compound of case 5;
+  - an invalid value of a sent key;
+  - a `final_state` that gives no block state;
+  - a jigsaw block with no compound.
+
+  The warning has the key of the template, the type, the position in the template and the error.
+- **File with no template:** when the server cannot read the file, it logs an error with the key.
+  The template then does not exist.
+  - `place template` fails with `commands.place.template.invalid`. The load mode of a structure block
+    shows `structure_block.load_not_found`.
+  - An element of a template pool that names it places nothing. The structure keeps its other pieces,
+    and the server starts.
+  - A structure type can name a template itself, and not through a pool. `docs/structures.md`, T6,
+    gives the result for such a template.
+
+| Jigsaw block of a pool element | Result |
+|--------------------------------|--------|
+| `final_state` gives a block state | that block state, with no compound |
+| `final_state` is `minecraft:structure_void` | no block; the world keeps its block |
+| no `final_state`, or a tag that is not a String | `minecraft:air` |
+| `final_state` gives no block state | no block; the world keeps its block |
+| no compound | the jigsaw block stays; it is not in the list of `docs/structures.md`, J4 (CTL-DEV-005) |
+
+A `final_state` gives no block state in these cases: the empty string, an invalid name, an unknown
+block, an unknown property and an invalid value of a property. A compound after the block state has
+no effect.
+
+Reason for one rule: a compound that does not decode has the same result in a template and in a saved
+chunk. The owner of the data finds the value in the log and in the save, and the world loads.
+SAVE-DEV-022 records the reference. Evidence: `record.jsonl` and, for a jigsaw block and a structure
+block, `jigsaw.jsonl` in `tools/vanilla-server/experiments/block-entity-invalid/`.
+
+**CTL-GEN-005** (`source_suggested`, `design` for the kept entry, semantic, confidence medium). The
+observers are a player and a data pack, through the stacks of the containers. In world generation, a
+structure of a fixed type (CTL-GEN-004) places its template. Then it reads the data markers in its
+bounding box, in the order of group 3 of CTL-GEN-002. The text of a marker is its field `metadata`.
+A marker for a container has one of these forms. The comparison of the text is exact and does not
+ignore case.
+
+| Structure type | Text of the marker | Position of the container | Types that get the table | Table |
+|----------------|--------------------|---------------------------|--------------------------|-------|
+| `minecraft:shipwreck` | is `map_chest`, `treasure_chest` or `supply_chest` | the block below the marker | each block entity type of CTL-HLD-001 | `chests/shipwreck_map`, `chests/shipwreck_treasure` or `chests/shipwreck_supply` |
+| `minecraft:end_city` | starts with `Chest` | the block below the marker | each block entity type of CTL-HLD-001 | `chests/end_city_treasure` |
+| `minecraft:igloo` | is `chest` | the block below the marker | only `minecraft:chest` and `minecraft:trapped_chest` | `chests/igloo_chest` |
+| `minecraft:ocean_ruin` | is `chest` | the position of the marker, where the structure puts a `minecraft:chest` | that chest | `chests/underwater_ruin_big` for a large ruin, `chests/underwater_ruin_small` for a small ruin |
+| `minecraft:woodland_mansion` | starts with `Chest` | the position of the marker, where the structure puts a `minecraft:chest` | that chest | `chests/woodland_mansion` |
+
+- **Draw:** the structure takes one 64-bit draw for each container that gets a table. The draw comes
+  from the generator of the placement, and it becomes the seed. It comes after all draws of
+  CTL-GEN-002 for the template, and before the next marker.
+- **Second draw:** a container of the template with a compound already took a draw of CTL-GEN-002.
+  The marker takes one more draw. The table and the seed of the marker replace those of the compound,
+  and the container holds no stack (CTL-HLD-002).
+- **Table of the compound:** the container gets the table and takes the draw also when its compound
+  has no `LootTable`, or when the template has no compound for it.
+- **No draw:** a marker takes no draw in these cases:
+  - its text has no row in the table;
+  - the block below it has no block entity, or a block entity of a type that does not get the table.
+    Example: a `minecraft:barrel` below the marker of an igloo gets no table and takes no draw;
+  - the position of a marker of a woodland mansion already holds the block `minecraft:chest`.
+- **Kept entry:** the compound of the container can be a kept entry (CTL-GEN-004). The marker takes
+  its draw, and the kept entry does not change.
+- **Entities:** a marker that makes an entity takes no draw from the generator of the placement. The
+  entity uses a different generator. Examples are `drowned` of an ocean ruin, `Mage`, `Warrior` and
+  `Group of Allays` of a woodland mansion, and `Sentry` and `Elytra` of an end city. Thus such a
+  marker does not change the seed of a later container.
+- **Other structures:** a data marker in a template of a pool element, of a `minecraft:ruined_portal`
+  or of a `minecraft:nether_fossil` has no effect and takes no draw.
+
+Each draw changes the later draws of the same generator, and thus the seeds of the later containers.
+In the vanilla templates, each marker of the first three rows is above a `minecraft:chest` (section
+0.3). Only a data pack thus shows the difference between their types.
+
+Experiment, which did not run:
+
+1. Make a data pack that replaces the template of the igloo and each template of the shipwrecks.
+2. In each template, put one marker above each of the 9 block entity types of CTL-HLD-001.
+3. Give each container a compound with no `LootTable`.
+4. Put one more container of the type `minecraft:chest` below the last marker in the order.
+5. Generate one structure of each type with a known world seed.
+6. Read `LootTable` and `LootTableSeed` of each container with `data get block`.
+
+The rule expects a table in each container of the shipwreck. In the igloo, only the chests and the
+trapped chest have a table. The seeds are successive 64-bit draws, with no draw for the other
+containers.
+
 ## 5. Intentional deviations, unresolved items
 
 ### 5.1 Intentional deviations
@@ -466,10 +610,13 @@ A compound with `LootTable` and without `LootTableSeed` gives the seed 0. Thus e
 - **Reference**: the load ignores the stacks of a compound with `LootTable` and a non-empty `Items`
   list or a stack in `item`. The container rolls its table, and the stacks are lost. The load also
   ignores `LootTableSeed` without `LootTable`, and the next save does not write it. The vanilla
-  server never writes either form.
-- **Visible to the client**: yes, only through a command, a custom template or a custom stack. A
-  `data merge`, `setblock`, `fill`, `summon` or `place template` with such a compound gives an
-  error in place of a container (CTL-HLD-002).
+  server never writes either form. It logs nothing for either form. The result is the same in a saved
+  chunk and in a template
+  (`tools/vanilla-server/experiments/block-entity-invalid/record.jsonl`).
+- **Visible to the client**: yes, only through a command, a custom template, a custom stack or a save
+  that a tool changed. A `data merge`, `setblock`, `fill` or `summon` with such a compound gives an
+  error in place of a container. In a template and in a saved chunk, the block has no block entity
+  (CTL-HLD-002).
 - **Test**: a differential test does not use such a compound.
 
 **CTL-DEV-003.**
@@ -491,6 +638,22 @@ A compound with `LootTable` and without `LootTableSeed` gives the seed 0. Thus e
   drop of the break gets the stacks some ticks after the event.
 - **Test**: a differential test compares the slots and the stacks after the roll is complete. It
   does not compare the tick of the stacks.
+
+**CTL-DEV-005.**
+
+- **Rule**: CTL-GEN-004, a jigsaw block with no compound, and a structure block with no valid
+  `mode`.
+- **Reference**: the assembly of a jigsaw structure fails for a jigsaw block with no compound. The
+  placement of a structure fails for a structure block whose compound has no valid `mode`. In both
+  cases `place structure` fails with an unexpected error, and the generation of the column fails. A
+  new world that has such a structure near its spawn never completes its start. For a structure
+  block with no compound, the reference agrees with the rule. For a `final_state` that gives no
+  block state, it logs an error at each placement, and not one warning at the read of the template.
+- **Reason**: one block of a data pack must not stop the server. A jigsaw block with no compound
+  stays, as in a fixed type.
+- **Visible to the client**: yes, only for a data pack with such a template. The player sees a
+  structure where the vanilla server has no column.
+- **Test**: a differential test does not use such a template.
 
 ### 5.2 Unresolved
 

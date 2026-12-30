@@ -16,7 +16,7 @@ mod world_kinds;
 pub use behaviour::BlockBehaviour;
 pub use block_facts::{BlockFacts, FactFlags, StateFacts};
 pub use movement::Movement;
-pub use placement::{OtherPart, PlaceRequest, Placement, WriteKind, WriteRefusal};
+pub use placement::{OtherPart, PlaceRequest, PlacedCell, Placement, WriteKind, WriteRefusal};
 pub use step_blocks::StepBlocks;
 pub use step_schedule::StepSchedule;
 pub use step_updates::StepUpdates;

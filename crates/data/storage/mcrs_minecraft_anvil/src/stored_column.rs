@@ -1,10 +1,9 @@
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column_ticks::ColumnTicks;
@@ -20,8 +19,7 @@ pub struct StoredColumn {
     pub last_update: i64,
     pub min_section_y: i32,
     pub sections: Vec<StoredSection>,
-    pub block_entities: Vec<GeneratedBlockEntity>,
-    pub unknown_block_entities: Vec<NbtCompound>,
+    pub block_entities: Vec<SavedBlockEntity>,
     pub heightmaps: ColumnHeightmapSet,
     pub retrogen: Option<RetroGen>,
     pub structures: ChunkStructures,
@@ -42,7 +40,6 @@ impl StoredColumn {
             min_section_y,
             sections: Vec::new(),
             block_entities: Vec::new(),
-            unknown_block_entities: Vec::new(),
             heightmaps,
             retrogen: None,
             structures: ChunkStructures::default(),

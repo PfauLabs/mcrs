@@ -9,7 +9,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_equipment::{
     AttributeModifier, AttributeModifiers, ModifierDisplay, SlotGroup,
 };
-use mcrs_minecraft_item_shape::{Holds, NoNames};
+use mcrs_minecraft_item_shape::{Holds, NoNames, TextTape};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
@@ -24,6 +24,7 @@ use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{
     IssueOwner, LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::DamageSource;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
@@ -225,6 +226,13 @@ fn shaped_value_decode_cases() -> Vec<(String, bool)> {
         (
             r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
              "pages": [{"text": "a", "hover_event": {"action": "show_text", "value": "b"}}]}"#
+                .to_owned(),
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
+             "pages": [{"text": "a",
+                        "hover_event": {"action": "show_item", "id": "minecraft:stone"}}]}"#
                 .to_owned(),
             true,
         ),
@@ -636,6 +644,28 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     );
     assert_eq!(random, expected);
     assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
+
+    let hover: NbtTag = serde_json::from_str(
+        r#"{"text": "a", "hover_event": {"action": "show_item", "id": "minecraft:stick"}}"#,
+    )
+    .expect("a text parses");
+    let mut text = Vec::new();
+    TextTape::record(&hover, &mut text).expect("a text records");
+    let mut shown = modifiers[0];
+    shown.display = ModifierDisplay::Override(TextTape::binary(&text));
+    let written = sword
+        .clone()
+        .set_typed(AttributeModifiers::new(&[shown]), &NoNames, &items)
+        .expect("a display override with a hover stays");
+    let view = StackWithTable::new(&written, &items);
+    let held: AttributeModifiers<'_> = Holds::get(&view).expect("the written modifiers");
+    assert!(
+        matches!(
+            held.iter().next().map(|modifier| modifier.display),
+            Some(ModifierDisplay::Override(_))
+        ),
+        "a display override with a hover stays"
+    );
 }
 
 fn reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier() {

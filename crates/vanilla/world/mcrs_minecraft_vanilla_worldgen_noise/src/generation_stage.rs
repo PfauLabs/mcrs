@@ -1,7 +1,7 @@
 use bevy_tasks::{Task, TaskPool};
 use mcrs_engine_link::{InFlight, Step, TaskOutcome};
 use mcrs_minecraft_anvil::{ChunkStructures, StoredSection, StructureStart};
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, LOADING_RINGS};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
@@ -159,7 +159,7 @@ struct PackInputs {
     col: ColumnPos,
     merged: Arc<FilledSnapshot>,
     starts: Option<Vec<(ColumnPos, Start)>>,
-    block_entities: Vec<GeneratedBlockEntity>,
+    block_entities: Vec<SavedBlockEntity>,
 }
 
 pub(crate) struct GenerationStage {

@@ -1,6 +1,6 @@
 use alloc::boxed::Box;
 
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_hash::matches_hashed;
 use mcrs_minecraft_item_stack_hash::{HashError, HashScratch};
@@ -15,7 +15,7 @@ pub enum SlotView {
 }
 
 impl SlotView {
-    pub fn matches<L: NameLookup>(
+    pub fn matches<L: NameIds + IdNames>(
         &self,
         stack: Option<&ItemStack>,
         names: &L,

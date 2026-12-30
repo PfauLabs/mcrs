@@ -1,3 +1,4 @@
+pub(crate) const MAX_COUNT: i32 = 99;
 pub(crate) const ID: &str = "id";
 pub(crate) const COUNT: &str = "count";
 pub(crate) const COMPONENTS: &str = "components";

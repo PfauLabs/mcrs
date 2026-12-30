@@ -1,34 +1,33 @@
 use alloc::string::String;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::Fate;
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
-};
-use mcrs_minecraft_item_shape_codec::SavedPlace;
-use mcrs_minecraft_nbt::split_wire;
+use mcrs_minecraft_item_shape::{NodeId, ShapeError, Token};
 use mcrs_minecraft_protocol::nbt::split_wire_below;
 use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Malformed, RepeatedIds, TranslateError, sound_holder,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, KeySubstitute, MissingComponent, RecipeRules, RemovalCut,
-    StackForm, StackRules, StackSplice, Stacks, TagForm, debug_stick_node, mapped_component,
-    names_source_only_attribute, no_prelude, slot_display, substitute_key,
+    AdvancementPosition, KeySubstitute, MissingComponent, RecipeRules, RemovalCut, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, mapped_component, no_prelude, slot_display,
 };
 
-use crate::body::{self, HOVERS};
+use crate::body::NBT_RULES;
 use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOUND_IDS};
 
-const ITEM: &str = "minecraft:item";
+const ENTITY_TYPE: &str = "minecraft:entity_type";
 const SHEARING_SOUND: &str = "minecraft:item.shears.snip";
 const HIDDEN_DEFAULT: i32 = 0;
 const OVERRIDE: i32 = 2;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -43,7 +42,6 @@ pub(crate) static RULES: StackRules = StackRules {
         repeated: RepeatedIds::Drop,
         ..RecipeRules::NATIVE
     },
-    text: |e, field| HOVERS.text(e, field),
 };
 
 pub(crate) fn down(
@@ -58,17 +56,16 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice { core })
+    hop_patch(core, input, level, Cases)
 }
 
 #[derive(Clone, Copy)]
 enum Special {
     AttributeModifiers,
     Equippable,
-    UseCooldown,
-    Holder,
 }
+
+struct Cases;
 
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
@@ -83,17 +80,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         match self.core.component_key(component)? {
             DataComponentType::AttributeModifiers => Some(Special::AttributeModifiers),
             DataComponentType::Equippable => Some(Special::Equippable),
-            DataComponentType::UseCooldown if self.core.direction() == Direction::Down => {
-                Some(Special::UseCooldown)
-            }
-            DataComponentType::UseRemainder
-            | DataComponentType::ChargedProjectiles
-            | DataComponentType::BundleContents
-            | DataComponentType::Container
-                if self.core.direction() == Direction::Down =>
-            {
-                Some(Special::Holder)
-            }
             _ => None,
         }
     }
@@ -172,9 +158,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let Some(id) = holder.checked_sub(1) else {
             let mut key: String = self.read(input)?;
             let range: Option<f32> = self.read(input)?;
-            match self.core.direction() {
-                Direction::Down => substitute_key(&KEY_SUBSTITUTES, &mut key),
-                Direction::Up => substitute_key(&KEY_RENAMES, &mut key),
+            let table: &[KeySubstitute] = match self.core.direction() {
+                Direction::Down => &KEY_SUBSTITUTES,
+                Direction::Up => &KEY_RENAMES,
+            };
+            if let Some(row) = KeySubstitute::rows(table, &key).first() {
+                key = row.substitute.into();
             }
             return self.write(out, &(VarInt(0), key, range));
         };
@@ -200,7 +189,11 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             else {
                 return Err(self.core.fail(TranslateError::Internal));
             };
-            let gone = newer.key(id).is_some_and(|key| older.id(key).is_none());
+            let gone = newer.key(id).is_some_and(|key| {
+                older.id(key).is_none()
+                    && KeySubstitute::of(&KEY_SUBSTITUTES, key.as_static_str(), ENTITY_TYPE)
+                        .is_none()
+            });
             if gone {
                 return Ok(None);
             }
@@ -230,6 +223,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             if let Some(target) = self.entity_type(id)? {
                 self.write(&mut ids, &target)?;
                 kept = kept.saturating_add(1);
+            } else {
+                self.core.count(1);
             }
         }
         let kept = self.core.var_int(kept)?;
@@ -264,141 +259,35 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         }
         self.core.replace(at, input, &RawBytes(&out)).map(drop)
     }
-
-    fn use_cooldown(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
-        let at = *input;
-        let seconds: f32 = self.read(input)?;
-        let Some(mut group) = self.read::<Option<String>>(input)? else {
-            return Ok(());
-        };
-        let Some(row) = KeySubstitute::of(&KEY_SUBSTITUTES, &group, ITEM) else {
-            return Ok(());
-        };
-        group.clear();
-        group.push_str(row.substitute);
-        self.core
-            .replace(at, input, &(seconds, Some(group)))
-            .map(drop)
-    }
-
-    fn source_only_attribute_named(&mut self, mut nbt: &'a [u8]) -> Result<bool, ShapeError> {
-        let start = nbt;
-        split_wire(&mut nbt)
-            .map_err(|_| self.core.fail(TranslateError::Malformed(Malformed::Stack)))?;
-        let tag = self.core.saved_tag(Token {
-            at: start,
-            rest: nbt,
-        })?;
-        Ok(names_source_only_attribute(HOVERS.layouts, &tag))
-    }
-
-    fn custom_data_predicate(&self, node: NodeId) -> bool {
-        let from = self.core.remaps().from;
-        from.data_component_predicate_types
-            .and_then(|order| order.id_u16(DataComponentPredicateType::CustomData))
-            .is_some_and(|at| from.stacks.predicate_root(at) == Some(node))
-    }
-
-    fn saved_down(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        if self.core.direction() == Direction::Up {
-            return Ok(());
-        }
-        let remaps = self.core.remaps();
-        let shapes = remaps.from.stacks;
-        let walk: fn(&mut _) -> u64 = if debug_stick_node(remaps.from, node) {
-            body::debug_stick
-        } else if SavedPlace::of(shapes, remaps.to.stacks, node).is_some()
-            && !self.custom_data_predicate(node)
-        {
-            body::saved
-        } else {
-            return Ok(());
-        };
-        let mut tag = self.core.saved_tag(nbt)?;
-        let before = tag.clone();
-        let lost = walk(&mut tag);
-        self.core.count(lost);
-        if tag != before {
-            self.core.replace(nbt.at, nbt.rest, &tag)?;
-        }
-        Ok(())
-    }
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
-
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
-    }
-
-    fn predicate(
-        &mut self,
-        id: i32,
-        start: &'a [u8],
-        token: Token<'a>,
-    ) -> Result<Patch, ShapeError> {
-        if self.core.direction() == Direction::Down
-            && self.core.predicate_key(id) == Some(DataComponentPredicateType::AttributeModifiers)
-            && self.source_only_attribute_named(token.rest)?
-        {
-            return Ok(Patch::Drop(id));
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Option<Fate>, ShapeError> {
+        let ComponentAt {
+            component,
+            input,
+            level,
+            ..
+        } = at;
+        let mut splice = Splice { core };
+        match splice.special(component) {
+            Some(Special::AttributeModifiers) => splice.attribute_modifiers(input, level)?,
+            Some(Special::Equippable) => splice.equippable(input)?,
+            None => return Ok(None),
         }
-        self.core.predicate(id, start, token)
+        Ok(Some(Fate::Kept))
     }
 
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.core.retarget_component(raw, token)
-    }
-
-    fn takes(&self, component: ComponentType) -> bool {
-        self.special(component).is_some()
-    }
-
-    fn value(
+    fn saved(
         &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        match self.special(component) {
-            Some(Special::AttributeModifiers) => self.attribute_modifiers(input, level),
-            Some(Special::Equippable) => self.equippable(input),
-            Some(Special::UseCooldown) => self.use_cooldown(input),
-            Some(Special::Holder) => self.core.holder(walk, root, input, level),
-            None => walk.value(root, input, level, self),
-        }
-    }
-
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        self.saved_down(node, nbt)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+        core: &mut StackSplice<'_, 'a, '_>,
+        node: NodeId,
+        nbt: Token<'a>,
+    ) -> Result<Fate, ShapeError> {
+        core.saved_nbt_down(node, nbt)
     }
 }

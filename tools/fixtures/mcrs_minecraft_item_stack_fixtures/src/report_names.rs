@@ -2,8 +2,8 @@ use mcrs_minecraft_fixtures::workspace_root;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_reports::Names;
 use mcrs_minecraft_reports::ReportError;
 use mcrs_minecraft_reports::registries;
@@ -108,7 +108,7 @@ impl ReportNames {
     }
 
     #[must_use]
-    pub fn differences(&self, lookup: &impl NameLookup) -> Vec<String> {
+    pub fn differences(&self, lookup: &(impl NameIds + IdNames)) -> Vec<String> {
         let mut differences = Vec::new();
         for report in &self.tables {
             let registry = report.table.registry();
@@ -130,11 +130,17 @@ impl ReportNames {
     }
 }
 
-impl NameLookup for ReportNames {
+impl NameIds for ReportNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         position(&self.table(table)?.entries, name)
     }
 
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        position(&self.table(table)?.tags, name)
+    }
+}
+
+impl IdNames for ReportNames {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         Some(
             self.table(table)?
@@ -142,10 +148,6 @@ impl NameLookup for ReportNames {
                 .get(usize::from(id))?
                 .as_location(),
         )
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        position(&self.table(table)?.tags, name)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {

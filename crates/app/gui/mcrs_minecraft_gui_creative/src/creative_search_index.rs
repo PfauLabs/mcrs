@@ -6,9 +6,6 @@ use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::AttackBases;
@@ -60,7 +57,6 @@ impl CreativeSearchIndex {
             tag_ids.push(tag);
             index.tag_names.push(name.clone());
         }
-        let names = RegistryNames::new(registries, items);
         let attack = AttackBases::of(None, attribute_bases(EntityType::Player));
         let mut tooltip = Vec::new();
         for stack in &search_list {
@@ -68,7 +64,6 @@ impl CreativeSearchIndex {
             if let Some(language) = language {
                 let sources = PartSources {
                     items,
-                    names: &names,
                     enchantments,
                     attack,
                     language,
@@ -84,9 +79,7 @@ impl CreativeSearchIndex {
                 );
             }
             index.entries.push(SearchEntry {
-                item: items
-                    .name(NameTable::Item, stack.kind().0)
-                    .map(ResourceLocation::to_buf),
+                item: items.name(stack.kind().0).map(ResourceLocation::to_buf),
                 parts: parts_start..index.parts.len(),
                 tags: tags_start..index.tags.len(),
             });
@@ -144,13 +137,7 @@ impl CreativeSearchIndex {
         let mut inputs = TooltipInputs::new(sources.attack, sources.enchantments);
         inputs.view = TooltipView::Creative;
         tooltip.clear();
-        mcrs_minecraft_item_tooltip::append_tooltip_parts(
-            stack,
-            sources.items,
-            sources.names,
-            &inputs,
-            tooltip,
-        );
+        mcrs_minecraft_item_tooltip::append_tooltip_parts(stack, sources.items, &inputs, tooltip);
         for part in tooltip.iter() {
             let part = search_part(&sources.language.plain_text(part));
             if !part.is_empty() {
@@ -162,7 +149,6 @@ impl CreativeSearchIndex {
 
 struct PartSources<'a> {
     items: &'a ItemTable,
-    names: &'a RegistryNames<'a>,
     enchantments: &'a EnchantmentTooltips,
     attack: AttackBases,
     language: &'a ClientLanguage,

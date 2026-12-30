@@ -1,27 +1,27 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::Fate;
+use mcrs_minecraft_item_shape::StackSite;
 use mcrs_minecraft_item_shape::{
-    CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, PatchEntry, Shape, ShapeError, Token,
-    WireCheck, WireSink,
+    CheckOnly, Cut, Field, IdForm, NameTable, NodeId, Patch, Shape, ShapeError, Token, WireCheck,
+    WireSink,
 };
 use mcrs_minecraft_protocol::nbt::WireNbt;
-use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, MALFORMED, Malformed, Part, Remap, Remaps, RepeatedIds, TranslateError,
     id_set, mapped_id_set,
 };
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
-    StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude, slot_display,
-    substitute_of,
+    AdvancementPosition, KeySubstitute, MissingComponent, RecipeRules, RemovalCut, StackForm,
+    StackRules, StackSplice, Stacks, TagForm, TrimPattern, mapped_component, no_prelude,
+    slot_display,
 };
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::component_form::{debug_stick, ingredient, property, template};
+use crate::body::NBT_RULES;
+use crate::component_form::{ingredient, property, template};
 use crate::data::{HIDDEN_DEFAULTS, KEY_RENAMES};
-use crate::saved::{HOVERS, lock_down, lock_up, text_up};
-use crate::text::Conversion;
 use crate::tooltip::{
     Display, FLAGGED, HIDE_ADDITIONAL_TOOLTIP, HIDE_TOOLTIP, HiddenDefault, HiddenEntry, Types,
 };
@@ -36,13 +36,14 @@ const SHARED_PREDICATE_FIELDS: usize = 3;
 const BY_KEY: u8 = 0;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
     component: mapped_component,
     missing: MissingComponent::Drop,
     droppable: &[],
-    removal_cut: RemovalCut::Counted,
+    removal_cut: RemovalCut::ByHistory,
     tags: TagForm::Name,
     displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
@@ -50,7 +51,6 @@ pub(crate) static RULES: StackRules = StackRules {
         repeated: RepeatedIds::Drop,
         trim_pattern: TrimPattern::Template,
     },
-    text: |e, field| HOVERS.text(e, field),
 };
 
 pub(crate) fn advancements_tail(
@@ -130,12 +130,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     fn component_down(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
         let is_value = self.reads_value();
         let id = u32::try_from(raw).map_err(|_| self.malformed())?;
-        let key = self
-            .core
-            .remaps()
-            .from
-            .data_component_types
-            .and_then(|order| order.key(id));
+        let key = self.core.remaps().from.data_component_types.key(id);
         match key {
             Some(DataComponentType::TooltipDisplay) => {
                 if is_value {
@@ -159,9 +154,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             _ => {}
         }
         self.mentioned.insert(id);
-        let patch = self.core.retarget_component(raw, token)?;
-        self.uncounted = !is_value && patch == Patch::Drop(raw);
-        Ok(patch)
+        self.core.retarget_component(raw, token)
     }
 
     fn component_up(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
@@ -169,7 +162,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         let remaps = self.core.remaps();
         let name = u32::try_from(raw)
             .ok()
-            .and_then(|id| remaps.from.data_component_types?.name(id));
+            .and_then(|id| remaps.from.data_component_types.name(id));
         let hidden = match name {
             Some(HIDE_TOOLTIP) => Display {
                 hides_all: true,
@@ -196,12 +189,8 @@ impl<'a> Splice<'_, '_, 'a, '_> {
 
     fn close_down(mut self) -> Result<(), ShapeError> {
         let remaps = self.core.remaps();
-        let (Some(newer), Some(older)) = (
-            remaps.from.data_component_types,
-            remaps.to.data_component_types,
-        ) else {
-            return Err(self.internal());
-        };
+        let newer = remaps.from.data_component_types;
+        let older = remaps.to.data_component_types;
         let display = self.display.unwrap_or_default();
         let additional = Types::additional(remaps.from);
         for (name, hides) in [
@@ -261,7 +250,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             .remaps()
             .to
             .data_component_types
-            .and_then(|order| order.id(DataComponentType::TooltipDisplay))
+            .id(DataComponentType::TooltipDisplay)
             .ok_or_else(|| self.internal())?;
         let id = self.core.var_int(id)?;
         self.core.add_entry(&(id, display))
@@ -296,7 +285,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                 .remaps()
                 .to
                 .data_component_types
-                .and_then(|order| order.id(component))
+                .id(component)
                 .ok_or_else(|| self.internal())?;
             let mut hidden = Types::default();
             hidden.insert(id);
@@ -342,39 +331,22 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             return self.core.text(token);
         }
         let mut text = self.core.saved_tag(token)?;
-        let before = text.clone();
-        let pruned = text_up(&mut text);
+        let pruned = NBT_RULES.tree(Direction::Up, &mut text);
         self.core.count(pruned);
-        self.replace_changed(token, &before, &text)
+        self.core.replace_changed(token.at, token.rest, &text)
     }
 
-    fn lock(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
+    fn lock(&mut self, input: &mut &'a [u8]) -> Result<Fate, ShapeError> {
         let at = *input;
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut lock = self.core.saved_tag(token)?;
-        let before = lock.clone();
-        let lost = match self.core.direction() {
-            Direction::Down => lock_down(&HOVERS, &mut lock),
-            Direction::Up => lock_up(&mut lock),
-        };
-        let Conversion::Done(lost) = lost else {
-            return self.core.remove_later(at);
+        let Ok(lost) = NBT_RULES.lock(self.core.direction(), &mut lock) else {
+            return Ok(Fate::Removed);
         };
         self.core.count(lost);
-        self.replace_changed(token, &before, &lock)
-    }
-
-    fn replace_changed(
-        &mut self,
-        token: Token<'a>,
-        before: &NbtTag,
-        after: &NbtTag,
-    ) -> Result<(), ShapeError> {
-        if before != after {
-            self.core.replace(token.at, token.rest, after)?;
-        }
-        Ok(())
+        self.core.replace_changed(token.at, token.rest, &lock)?;
+        Ok(Fate::Kept)
     }
 
     fn trim(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -479,7 +451,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             for field in added {
                 let at = *input;
                 let entries = self.peek::<VarInt>(at)?.0;
-                walk.value(field.shape, input, level, &mut CheckOnly)?;
+                walk.nested(field.shape, input, level, &mut CheckOnly)?;
                 self.core.remove(at, input)?;
                 self.core.count(u64::try_from(entries).unwrap_or(0));
             }
@@ -526,7 +498,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                     Ok(())
                 })?;
             } else {
-                walk.value(field.shape, input, level, self)?;
+                walk.nested(field.shape, input, level, self)?;
             }
         }
         self.core.edit(input, |e| {
@@ -550,7 +522,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         if !self.down() {
             let start = self.core.field(at, at)?;
             self.core.insert(&start, &true)?;
-            return walk.value(root, input, level, self);
+            return walk.nested(root, input, level, self);
         }
         if self.peek::<u8>(at)? == BY_KEY {
             let id = self.instrument_id(at)?;
@@ -570,7 +542,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             return Err(self.internal());
         };
         let holder = cases.get(1).copied().ok_or_else(|| self.internal())?;
-        walk.value(holder, input, level, self)
+        walk.nested(holder, input, level, self)
     }
 
     fn block_state(&mut self, input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -593,10 +565,11 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         self.core.edit(input, |e| e.read::<WireNbt>().map(drop))?;
         let token = Token { at, rest: input };
         let mut state = self.core.saved_tag(token)?;
-        let before = state.clone();
-        let removed = debug_stick(self.core.direction(), &mut state);
+        let removed = NBT_RULES
+            .debug_stick(self.core.direction(), &mut state)
+            .map_err(|_| ShapeError::Malformed)?;
         self.core.count(removed);
-        self.replace_changed(token, &before, &state)
+        self.core.replace_changed(token.at, token.rest, &state)
     }
 }
 
@@ -612,12 +585,12 @@ fn entity_type_id_up(remaps: &Remaps, id: u32) -> Result<i32, TranslateError> {
         .from
         .entity_types
         .and_then(|order| order.name(id))
-        .and_then(|key| substitute_of(&KEY_RENAMES, key))
-        .and_then(|key| {
+        .and_then(|key| KeySubstitute::rows(&KEY_RENAMES, key).first())
+        .and_then(|row| {
             remaps
                 .to
                 .entity_types?
-                .id_of(ResourceLocation::split_unchecked(key))
+                .id_of(ResourceLocation::split_unchecked(row.substitute))
         });
     match newer {
         Some(id) => i32::try_from(id).map_err(|_| TranslateError::Internal),
@@ -639,7 +612,7 @@ fn state_matcher(direction: Direction, e: &mut Editor<'_, '_>) -> Result<(), Tra
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
+    type Mark = Part<'a, ()>;
 
     fn entry(
         &mut self,
@@ -658,9 +631,24 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         }
     }
 
+    fn stack(
+        &mut self,
+        _walk: WireCheck<'_>,
+        site: StackSite<'a>,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let form = match site {
+            StackSite::Wire(_) => StackForm::Stack,
+            StackSite::Template | StackSite::Slot(_) => StackForm::Template,
+        };
+        self.core.nested(form, input, level)
+    }
+
     fn takes(&self, component: ComponentType) -> bool {
         self.core.component_key(component).is_some_and(|key| {
             flag_of(key).is_some()
+                || self.down() && key == DataComponentType::UseCooldown
                 || matches!(
                     key,
                     DataComponentType::Tool
@@ -670,10 +658,6 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                         | DataComponentType::BlockState
                         | DataComponentType::DebugStickState
                         | DataComponentType::Lock
-                        | DataComponentType::UseRemainder
-                        | DataComponentType::ChargedProjectiles
-                        | DataComponentType::BundleContents
-                        | DataComponentType::Container
                 )
         })
     }
@@ -685,7 +669,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let Some(key) = self.core.component_key(component) else {
             return Err(self.internal());
         };
@@ -696,7 +680,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             | DataComponentType::DyedColor
             | DataComponentType::JukeboxPlayable => {
                 let node = self.unflagged(walk, root)?;
-                walk.value(node, input, level, self)?;
+                walk.nested(node, input, level, self)?;
             }
             DataComponentType::CanPlaceOn | DataComponentType::CanBreak => {
                 let node = self.unflagged(walk, root)?;
@@ -714,24 +698,26 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             }
             DataComponentType::BlockState => self.block_state(input)?,
             DataComponentType::DebugStickState => self.debug_stick_state(input)?,
-            DataComponentType::Lock => self.lock(input)?,
-            _ => self.core.holder(walk, root, input, level)?,
+            DataComponentType::Lock => {
+                if self.lock(input)? == Fate::Removed {
+                    return Ok(Fate::Removed);
+                }
+            }
+            DataComponentType::UseCooldown => self.core.use_cooldown(input)?,
+            _ => return Err(self.internal()),
         }
-        self.flag(key, input)
+        self.flag(key, input)?;
+        Ok(Fate::Kept)
     }
 
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
+    fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
         if self.values_left.is_none() {
             self.values_left = Some(self.peek::<VarInt>(count.at)?.0);
         }
         self.core.hold(count)
     }
 
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
+    fn recount(&mut self, count: Part<'a, ()>, kept: u32) -> Result<(), ShapeError> {
         self.core.recount(count, kept)
     }
 
@@ -744,5 +730,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         self.text_token(token)
+    }
+
+    fn saved(&mut self, _: NodeId, _: Token<'a>) -> Result<Fate, ShapeError> {
+        Ok(Fate::Kept)
     }
 }

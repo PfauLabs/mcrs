@@ -230,7 +230,6 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 rustc-hash.workspace = true
 serde_json.workspace = true
-flume.workspace = true
 mcrs_minecraft_light_engine = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_command_tree.workspace = true
 mcrs_command.workspace = true

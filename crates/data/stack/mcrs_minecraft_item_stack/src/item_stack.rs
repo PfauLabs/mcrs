@@ -2,7 +2,7 @@ use crate::Count;
 use crate::ItemTemplate;
 use crate::Kind;
 use crate::PatchEntry;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
@@ -61,7 +61,7 @@ impl ItemStack {
         self.template
     }
 
-    pub fn set_typed<'a, T: TypedWrite<'a>, L: NameLookup>(
+    pub fn set_typed<'a, T: TypedWrite<'a>, L: NameIds>(
         mut self,
         value: T,
         names: &L,

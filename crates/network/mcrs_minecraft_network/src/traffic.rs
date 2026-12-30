@@ -4,6 +4,7 @@ use tokio::sync::watch;
 
 use crate::Instant;
 use crate::keep_alive::{Answer, Challenge};
+use crate::session_end::EndReason;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Traffic {
@@ -71,9 +72,87 @@ impl PoolWork {
     }
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct Ends {
+    reader: Option<Box<EndReason>>,
+    writer: Option<Box<EndReason>>,
+}
+
+impl Ends {
+    pub(crate) fn is_open(&self) -> bool {
+        self.reader.is_none() || self.writer.is_none()
+    }
+
+    pub(crate) fn reader(&self) -> Option<EndReason> {
+        self.reader.as_deref().copied()
+    }
+
+    pub(crate) fn writer(&self) -> Option<EndReason> {
+        self.writer.as_deref().copied()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LinkSide {
+    Reader,
+    Writer,
+}
+
+pub(crate) struct EndReport {
+    link: watch::Sender<LinkState>,
+    side: LinkSide,
+}
+
+impl EndReport {
+    pub(crate) fn new(link: watch::Sender<LinkState>, side: LinkSide) -> Self {
+        Self { link, side }
+    }
+
+    pub(crate) fn send(&self, reason: EndReason) {
+        self.link.send_if_modified(|link| {
+            let end = match self.side {
+                LinkSide::Reader => &mut link.ends.reader,
+                LinkSide::Writer => &mut link.ends.writer,
+            };
+            let is_first = end.is_none();
+            end.get_or_insert_with(|| Box::new(reason));
+            is_first
+        });
+    }
+}
+
+impl Drop for EndReport {
+    fn drop(&mut self) {
+        self.send(EndReason::Internal);
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Load {
+    pub(crate) packets: usize,
+    pub(crate) bytes: usize,
+}
+
+impl Load {
+    pub(crate) fn add(&mut self, bytes: usize) {
+        self.packets = self.packets.wrapping_add(1);
+        self.bytes = self.bytes.wrapping_add(bytes);
+    }
+
+    pub(crate) fn since(self, earlier: Self) -> Self {
+        Self {
+            packets: self.packets.wrapping_sub(earlier.packets),
+            bytes: self.bytes.wrapping_sub(earlier.bytes),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct LinkState {
     traffic: Traffic,
+    pub(crate) ends: Ends,
+    pub(crate) read: Load,
+    pub(crate) reads_ended: bool,
     pub(crate) challenge: Option<Challenge>,
     pub(crate) answer: Option<Answer>,
     pub(crate) reader_waits: bool,

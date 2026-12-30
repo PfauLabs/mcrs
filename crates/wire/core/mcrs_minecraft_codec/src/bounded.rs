@@ -3,7 +3,7 @@ use core::fmt;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::int_value::int_value;
+use crate::int_value::{cut_int_value, int_value};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Bounded<const MIN: i32, const MAX: i32, const DEFAULT: i32 = 0>(pub i32);
@@ -47,7 +47,7 @@ impl fmt::Display for OutOfRange {
 impl core::error::Error for OutOfRange {}
 
 impl<const MIN: i32, const MAX: i32, const DEFAULT: i32> Bounded<MIN, MAX, DEFAULT> {
-    pub fn new(value: i32) -> Result<Self, OutOfRange> {
+    pub(crate) fn new(value: i32) -> Result<Self, OutOfRange> {
         if (MIN..=MAX).contains(&value) {
             Ok(Bounded(value))
         } else {
@@ -62,6 +62,21 @@ impl<const MIN: i32, const MAX: i32, const DEFAULT: i32> Bounded<MIN, MAX, DEFAU
             max: MAX,
         }
     }
+}
+
+pub fn cut_bounded<
+    'de,
+    D: Deserializer<'de>,
+    const MIN: i32,
+    const MAX: i32,
+    const DEFAULT: i32,
+>(
+    deserializer: D,
+) -> Result<Bounded<MIN, MAX, DEFAULT>, D::Error> {
+    if deserializer.is_human_readable() {
+        return Bounded::deserialize(deserializer);
+    }
+    Bounded::new(cut_int_value(deserializer)?).map_err(D::Error::custom)
 }
 
 impl<'de, const MIN: i32, const MAX: i32, const DEFAULT: i32> Deserialize<'de>

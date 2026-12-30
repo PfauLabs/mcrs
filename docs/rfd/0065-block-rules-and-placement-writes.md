@@ -201,7 +201,7 @@ set calculates nothing and sends no shape update.
 ### One placement contract
 
 `BlockBehaviour::place` takes the `PlaceRequest` and a read that returns a `Result`. It returns
-`Placement { target, state }`, or a `WriteRefusal`. The request holds the clicked position, the face,
+`Placement { target, state, additional }`, or a `WriteRefusal`. The request holds the clicked position, the face,
 the cursor, the look, the sneak and the state that the held item places. The vanilla hook runs, in the
 order of PLC-ORD-001:
 
@@ -210,9 +210,17 @@ order of PLC-ORD-001:
 - step 12: the state from the item and the click, with the connections of the target;
 - step 13: the support test, which reads the target as the new state.
 
-The kernel then runs step 14 and step 15 on the result. Step 14 tests the collision shape of the
-state against the box of the placer from the request and against the other blockers. Step 15 is the
-section access of the target: a target outside the dimension refuses the write with `OutsideWorld`.
+For a door, bed or tall plant, the hook checks that the second position is replaceable and returns
+a `PlacedCell { pos, state }` in `additional` (PLC-PRT-001 to PLC-PRT-004). A placement can also
+change an existing neighbour, as when chests join (PLC-PRT-006). A single-cell placement sets
+`additional` to `None`. Door hinges follow PLC-PRT-005.
+Step 14 tests only the target shape against the placer and the other blockers (PLC-ENT-004).
+Step 15 checks write access to every section involved before either part changes.
+
+Both cells enter the volume before either sends neighbour updates (PLC-PRT-007). Each changed cell adds one
+to `changed_writes`. An unchanged cell sends no updates. If the second write fails, the kernel
+restores the first cell before reporting the refusal. The turn consumes one item whenever at least
+one cell changed.
 
 - The hook reads every position that it needs, in a set that does not depend on the results
   (PLC-LOD-001). A read that fails refuses the placement with `Unloaded`.

@@ -226,7 +226,7 @@ impl Resolve for BlockStateValue {
         Ok(named)
     }
 
-    fn name<C: Namer>(&self, _: &C) -> Result<Self, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, _: &C) -> Result<Self, ResolveError> {
         Ok(self.clone())
     }
 }

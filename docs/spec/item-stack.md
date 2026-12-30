@@ -123,6 +123,8 @@ states the shape of eight values that are not components (standalone roots).
 - `tools/item-component-samples/repeated-keys-and-zero.json`: the cases of experiment E45.
 - `tools/item-component-samples/book_and_numbers.py`: the script that writes the cases of
   experiment E46.
+- `docs/spec/fixtures/item-component-absent-fields.json`: the meaning of each absent field in each
+  release (experiment E47). `tools/vanilla-oracle/absent-fields/measure.py` writes it.
 - `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
   pack of experiment E43.
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
@@ -523,6 +525,12 @@ reports the error. The reader then does one of these:
 In `minecraft:enchantments` and `minecraft:stored_enchantments`, a reader of a world file drops only
 the entry with the unknown enchantment. It keeps the other entries of the component. A stack whose
 `id` names no item has no partial result.
+
+In `minecraft:sign_text_front` and `minecraft:sign_text_back`, a reader of a world file repairs the
+value by the table of BES-KEY-005 (`block-entity-sync.md`). For example, a value with an unknown
+`color` keeps its lines and gets the colour `black`. When that table gives the default side text, the
+reader drops the entry of the component. The stack then has the value of the prototype. Experiment
+E5 of `block-entity-sync.md` shows this paragraph for a sign stack in a chest.
 
 The experiment read a chest and an entity from a save. It used no player file and no
 `minecraft:stored_enchantments`. These two have the provenance `source_suggested`. Deviation D23
@@ -3184,10 +3192,28 @@ The key `read` with the value `lenient` beside the shape of a field changes the 
 form. A value of the field that is not valid for its shape gives an absent field. The reader then
 takes the default of the field, or keeps no value when the field has no default. The map stays
 valid. This is an exception to STK-SHP-001. The key does not change the writer or the wire form.
-Two fields have this key:
+Three fields have this key:
 
 - `range` of an inline sound event, with no default (STK-SHP-029);
-- `duration` of an entry of `minecraft:suspicious_stew_effects`, with the default 160 (STK-SHP-044).
+- `duration` of an entry of `minecraft:suspicious_stew_effects`, with the default 160 (STK-SHP-044);
+- `filtered_messages` of a sign text, with the value of `messages` as the default (STK-SHP-071).
+
+The key applies to the full value of the field. When one element of a list is not valid, the full
+list is not valid. `translation-nbt.md`, TRN-NBT-004, states what a translation hop does with such a
+value.
+
+The shape `tag_name` holds the identifier of a tag. Its saved form is a String with the prefix `#`
+before the identifier.
+
+A field can have an unstated default. The file gives no key `default` for such a field, and the
+field is not `optional`. A release of STK-SHP-086 nevertheless takes a value for the absent field,
+for example a sound or an empty map. The fixture of STK-SHP-086 states that value. The writer of the
+saved form always writes such a field.
+
+The key `bare` of a `record` names one field. The value of that field can stand in place of the
+map. A release can also have a bare element: one element of that field, which is a list, stands in
+place of the map. The list `bare` of the fixture of STK-SHP-086 states each release and each bare
+element.
 
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
@@ -3353,6 +3379,12 @@ filtered lines are different, each writer writes them. Experiment E35 shows it: 
 4 lines equal to `messages` gives a saved form without `filtered_messages`. The writer of the saved
 form always writes `messages`, because it is necessary. The shape file gives `color` and
 `has_glowing_text` `write: always`, so the writer of the saved form always writes them too.
+
+An invalid `filtered_messages` in the saved form is not an error for any reader. The value then has
+filtered lines that are equal to `messages`. This applies also when only one of the 4 texts is not
+valid. An invalid `color` and an invalid `has_glowing_text` are errors (STK-SHP-001). Only the
+reader of a world file repairs these two fields (STK-SAV-006). Experiment E5 of
+`block-entity-sync.md` shows these results for a command argument and for a sign stack in a chest.
 
 For example, `{"messages":["a","b","",""]}` has the wire form
 `08 0001 61 08 0001 62 08 0000 08 0000 00 0F 00`. Each line is a String tag of network NBT. Limits:
@@ -3640,6 +3672,44 @@ the component map and in raw NBT data.
 For example, `{"type":null,"duration":3}` of `minecraft:attack_animation` gives `{"duration":3}`.
 `{"value":null}` of `minecraft:enchantable` is an error. Experiment E44 confirms this rule.
 
+**STK-SHP-086** (`source_suggested_black_box_confirmed`, wire). A map of the saved form in NBT can
+have an absent field. The fixture `docs/spec/fixtures/item-component-absent-fields.json` states the
+meaning of each absent field for each release from 1.21.4 to 26.4. An absent field makes a value
+not valid only when the field is necessary. The reader gives no error for each other absent field.
+
+Each entry has the key `protocols`: the first and the last protocol of the statement. The list
+`fields` has one entry for each field of each `record`. These keys select the field:
+
+- `in` and `name` select a shape: a component type in `types`, a predicate type in `predicates`, or
+  a shared shape in `nodes`. They are the keys of the shape file (STK-SHP-065).
+- `path` goes from that shape to the field. A step is a field name, `[]` for an element of a list,
+  `{}` for a value of a map, or `inline` for the inline form of an entry. In a `choice`, a step is
+  the word of the case. With the tag `bool`, it is the index of the case.
+
+The key `absent` states the meaning:
+
+| `absent` | The reader gives |
+|----------|------------------|
+| `required` | an error, because the field is necessary |
+| `empty_bare` | an error, because the field is necessary. The exception is the map `{}`. It is the bare form with no entry |
+| `none` | a value in which the field has no value |
+| `default` | the value of the key `default`, which has the notation of STK-SHP-065. For a sound, it is a key of the registry `minecraft:sound_event` |
+| `other_form` | a value of another form of the component: another case of the `choice`, or the bare form |
+
+The list `kinds` gives the same statement for the maps that are not a `record`: `stack`, `slots`,
+`typed_nbt`, `bounds`, and `tag`, which is the tag key of a `choice`. The list `bare` states the
+maps that also have a bare form. The value of the field `bare` then stands in place of the map. With
+the key `item`, one element of that field stands in place of the map. The two forms of the
+properties of a profile are in STK-SHP-025.
+
+One absent field can have different meanings in two releases. In 26.3 and older, `{}` of
+`minecraft:consumable` has the sound `minecraft:entity.generic.eat`. In 26.4, it has no sound. A
+reader or a writer thus uses the entry of its own release.
+
+A type whose saved form is not a map has no absent field. For example, `{}` of `minecraft:rarity` is
+an error in each release. The fields of a text are in `text-component.md`. Experiment E47 confirms
+this rule.
+
 **STK-SHP-080** (`source_suggested_black_box_confirmed`, wire). An `int` shape with the key `wire`
 and the value `checked` has a check of its range on the wire. The reader of the wire form gives a
 decode error for a number out of the range. Three `int` shapes have this key:
@@ -3723,6 +3793,7 @@ to 8.12 that states the wire form of a type gives the same bytes as this table.
 | `double` | 8 bytes, IEEE 754, big-endian | none | STK-SHP-002 |
 | `string` | String (`m`) of `login.md`, section 0.2, with `m` the value of `max`, or 32767 without `max` | `max`; `chars` changes only the saved reader | STK-SHP-032 |
 | `name` | an identifier: String (32767) | none | STK-SHP-002 |
+| `tag_name` | the identifier of a tag: String (32767), without the `#` | none | STK-SHP-002, STK-SHP-065 |
 | `text` | one network NBT of the saved form | none | STK-SHP-002, STK-SHP-004 |
 | `nbt` | one network NBT of the compound | none; `saved` changes only the saved form | STK-SHP-043, STK-SHP-065 |
 | `unit` | no byte | none | this rule |
@@ -4128,8 +4199,9 @@ row is `source_suggested`.
 
 - **Rule**: STK-SAV-006 and STK-CNT-006.
 - **Reference**: a reader of a world file drops the patch entry that it cannot read and keeps the
-  stack. It gives the count 1 to a stack with a wrong count. It drops a stack with an unknown item.
-  The next save writes the file without them.
+  stack. It gives the count 1 to a stack with a wrong count. It repairs an invalid side text of a
+  sign (STK-SAV-006). It drops a stack with an unknown item. The next save writes the file without
+  the values that it dropped or repaired.
 - **mcrs**: the reader refuses the stack. An unreadable stack makes the player file unreadable
   (SAVE-PLAYER-001), and no later save writes over that file. A block entity keeps the compound of
   its stack as it is written. Reason: a load must not lose an item of a player with only a line in
@@ -5076,3 +5148,23 @@ Results:
 - `02` and `FF` give `true`. The byte `02` gives `resolved` `true`, and a filtered title.
 - The generation 3 gives a value. The generations 4 and -1 give a decode error for the range.
 - The page of 32766 `a` gives a value, and the writer of JSON writes that page.
+
+**E47.** Rules: STK-SHP-065 and STK-SHP-086.
+
+Steps:
+
+1. Run `python3 tools/vanilla-oracle/absent-fields/measure.py <directory>`. The script uses 1.21.4,
+   1.21.5, 1.21.6, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3 and 26.4.
+2. For each place that holds a map, the script writes one value with each field. It then removes one
+   field at a time. Each release reads each value as the saved form in NBT.
+3. Compare each value with an absent field to the value with the field at its default. The two
+   values, their NBT and their wire forms must be equal.
+4. Read `held.txt` of the directory. It gives the held value of each field with `none`. When its
+   text does not name the field, compare the NBT of the two values in `out-<release>.jsonl`.
+5. Give each release `{}` as the value of `minecraft:rarity`.
+
+Results:
+
+- The script writes the fixture. It stops when an absent field gives a value that no entry explains.
+- No field with `none` holds a value, in the text or in the NBT.
+- `{}` of `minecraft:rarity` is an error in each release.

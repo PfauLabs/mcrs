@@ -1,4 +1,4 @@
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
 use mcrs_minecraft_registries::{KeySet, Named};
 use mcrs_minecraft_resource::ResourceLocationBuf;

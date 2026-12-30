@@ -87,6 +87,12 @@ and the environment of each run. A rule cites an experiment by its name.
 - **Client injection, page** and **client injection, type:** a 1.21.4 client joins a 1.21.4 server
   through an injector. The injector sends one packet and one `ping` for each marker. The client
   passes a case when it answers the ping.
+- **Partial predicates:** the console puts a stone with a lock in a chest. It does this for each
+  partial predicate type and for the forms of the two versions. It reads the lock and tests an item
+  with the same value.
+  The script is `tools/vanilla-server/experiments/partial-predicates/run.py`.
+- **SNBT test:** a creative player sends a chest with a lock. The lock tests free NBT, as a String and
+  as a Compound. The script is `tools/vanilla-server/experiments/creative-invalid-nbt/run.py`.
 
 ### 0.4 ID prefixes
 
@@ -196,10 +202,11 @@ map. Kind: wire. Confidence: high.
 | each `minecraft:smithing_trim` outside a smithing recipe | `degraded` | TR769-PLAY-005 |
 | each new value of an orb after its spawn | `degraded` | TR769-PLAY-007 |
 | each added value of a source-only component type | `degraded` | TR769-ITEM-005 |
-| each hidden type with no form in 1.21.4 | `degraded` | TR769-ITEM-004 |
-| each component test of a block predicate, and each slot group of a saddle | `degraded` | TR769-ITEM-003 |
-| each entry of a debug stick state for a source-only block | `degraded` | TR769-ITEM-002 |
-| a component that the hop removes because 1.21.4 has no form for its value | `degraded` | TR769-ITEM-003 |
+| each hidden type with no form in 1.21.4 | `degraded` | TR769-ITEM-004, TR769-ITEM-008 |
+| each component test of a block predicate, and each slot group of a saddle | `degraded` | TR769-ITEM-003, TR769-ITEM-006, TR769-ITEM-008 |
+| each removed type of a source-only component type, when the item has a default of the type in 1.21.5 | `degraded` | TR769-ITEM-001, TR769-ITEM-006 |
+| each entry of a debug stick state for a source-only block | `degraded` | `translation-nbt.md`, TRN-NBT-005 |
+| a component that the hop removes because 1.21.4 has no form for its value, in the network form and in NBT, or a hover with no valid value | `degraded` | TR769-ITEM-003; `translation-nbt.md`, TRN-NBT-004 |
 | each `lock` of a block entity that the hop removes | `degraded` | TR769-NBT-001 |
 | each click event or hover event with an unknown action | `degraded` | TR769-TXT-001 |
 | each removed synchronized registry, and its tags | `pruned` | TR769-CFG-002, TR769-CFG-004 |
@@ -207,6 +214,7 @@ map. Kind: wire. Confidence: high.
 | each known pack in the answer of the client | `pruned` | TR769-SB-003 |
 | each component or text event that the up hop removes | `pruned` | TR769-SB-001, TR769-TXT-001 |
 | each String that is not a JSON text, in a creative stack | `pruned` | TR769-TXT-002 |
+| each value in NBT with no valid 1.21.5 form, in a creative stack | `pruned` | `translation-nbt.md`, TRN-NBT-004 |
 | each never-matching claim | `resynced` | TR769-SB-002 |
 
 - **Kept ids:** a spawn over the limit adds 1 to `entity_cap_reached` (TR769-ENT-001).
@@ -375,8 +383,8 @@ appears late. Kind: wire. Confidence: medium.
 - **Observer:** the 1.21.4 client.
 - **Scope:** each body of TR769-CFG-003, each NBT value of section 9, and each component in the
   saved form. These values name an entry by a String key.
-- **Full key:** a reference has its namespace. A String such as `bush` can be the name of a player,
-  so it stays.
+- **Key with no namespace:** `translation-nbt.md`, TRN-NBT-007, gives the places where such a String
+  is a reference. In each other place, it stays, because a String such as `bush` can be a text.
 - **Behavior:** a String that is a source-only key of an item, a block, an entity type or a sound
   maps to its substitute. The hop finds a reference by its value, as TR777-CFG-006 states.
 - **Sound:** a source-only sound with no substitute becomes the compound `{sound_id: <key>}`.
@@ -384,7 +392,8 @@ appears late. Kind: wire. Confidence: medium.
   one block state, by TR769-SUB-001.
 - **Up hop:** each String stays as it is, because each such key of 1.21.4 is a key of 1.21.5. The
   exception is the entity type `minecraft:potion`, which becomes `minecraft:splash_potion`.
-- **Never changed:** a value of `minecraft:custom_data`, and a String in a text.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,
+  TRN-NBT-002, never change.
 
 Provenance: `design`. Reason: the 1.21.4 client closes the session on a key that it does not have
 in a body. Kind: wire. Confidence: medium.
@@ -456,8 +465,9 @@ the substitute block has no block entity. Kind: wire. Confidence: high.
 | `minecraft:blue_egg`, `minecraft:brown_egg` | `minecraft:egg` |
 
 - **Places:** each item stack (TR769-ITEM-001), each id set of items, each slot display, the
-  property sets of `update_recipes`, and the group of `cooldown`. The group is a String. It maps
-  only when it is the key of a source-only item.
+  property sets of `update_recipes`, and each cooldown group.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Repeated id:** when two ids of one id set or one list map to the same id, the hop keeps the
   first one only.
 - **Up hop:** the up hop never makes a source-only item. The item of a creative stack stays the
@@ -629,7 +639,7 @@ Provenance: `black_box_confirmed` (base capture, packet sweeps). Kind: wire. Con
 | `block_entity_data` | TR769-SUB-002, TR769-NBT-001 |
 | `sound`, `sound_entity`, `stop_sound` | TR769-SUB-005 |
 | `level_particles`, `explode` | TR769-SUB-005, TR769-SUB-006 |
-| `cooldown` | TR769-SUB-003 |
+| `cooldown` | TR769-SUB-003; `translation-nbt.md`, TRN-NBT-006 |
 | `container_set_content`, `container_set_slot`, `set_cursor_item`, `set_player_inventory`, `merchant_offers` | section 8 |
 | `boss_event`, `command_suggestions`, `disconnect`, `disguised_chat`, `map_item_data`, `open_screen`, `player_combat_kill`, `player_info_update`, `resource_pack_push`, `server_data`, `server_links`, `set_action_bar_text`, `set_objective`, `set_score`, `set_subtitle_text`, `set_title_text`, `system_chat`, `tab_list` | TR769-TXT-001 |
 | `commands` | TR769-CMD-001 |
@@ -1013,10 +1023,17 @@ hover in a String would need one more form of an item stack. Kind: wire. Confide
 - **Behavior:** the down hop maps the item (TR769-SUB-003), then the tooltip (TR769-ITEM-004), then
   each component (TR769-ITEM-002, TR769-ITEM-003, TR769-ITEM-005). The type ids map by a join by
   key.
-- **Removal entry:** a removal entry of a type that 1.21.4 does not have goes away. It adds to no
-  counter, because the removal has no effect in 1.21.4.
+- **Removal entry:** a removal entry of a type that 1.21.4 does not have goes away. It adds 1 to
+  `degraded` when the item has a default of that type in 1.21.5 (`translation-777.md`, TR777-GEN-004,
+  item "Same meaning"). `item_defaults.json` of 1.21.5 gives the defaults.
+  - A removal entry of `break_sound` always adds 1, because each item of 1.21.5 has this default.
+  - A removal entry of `blocks_attacks` adds 1 on a shield, and nothing on a stone.
+  - A removal entry of `tooltip_display` adds nothing, because the default is empty.
 
-Provenance: `black_box_confirmed` (component sweep). Kind: wire. Confidence: high.
+Provenance: `black_box_confirmed` (component sweep, `item_defaults.json`) for the form and the
+defaults, `design` for the count. Reason: the client of 1.21.4 has the behaviour of some defaults
+built in. It plays a break sound and blocks with a shield, also when the server removed the type.
+Kind: wire. Confidence: high.
 
 ### TR769-ITEM-002: Components with the same form
 
@@ -1042,9 +1059,10 @@ Provenance: `black_box_confirmed` (component sweep). Kind: wire. Confidence: hig
 | `use_remainder`, `charged_projectiles`, `bundle_contents`, `container` | each stack, by this section |
 | `consumable`, `death_protection` | the holder of each sound, by TR769-SUB-005 |
 | `repairable`, `pot_decorations` | each item id, by TR769-SUB-003 |
-| `debug_stick_state` | as TR772-ITEM-007: the entry of a source-only block goes away, and adds 1 to `degraded`. For `minecraft:creaking_heart`, the property `creaking_heart_state` becomes `active`. |
+| `use_cooldown` | the group, by `translation-nbt.md`, TRN-NBT-006 |
+| `debug_stick_state` | by `translation-nbt.md`, TRN-NBT-005. The one rename of this hop: for `minecraft:creaking_heart`, the property `creaking_heart_state` becomes `active`. |
 | `block_state` | the entry `creaking_heart_state` becomes `active`: `awake` gives `true`, and each other value gives `false` |
-| `lock` | an item predicate in NBT. Its `items` map by TR769-CFG-005 and its `components` by TR769-ITEM-006. Its `predicates` stay. |
+| `lock` | an item predicate in NBT, by TR769-ITEM-008 |
 
 - **NBT of an entity or a block:** the components `entity_data`, `bucket_entity_data`,
   `block_entity_data`, `bees`, `container_loot` and `custom_data` stay as they are, in both
@@ -1156,8 +1174,8 @@ tool, and a player sees at once when the hop loses this. Kind: semantic. Confide
 
 - **Observer:** the 1.21.4 client and a player.
 - **Behavior:** 1.21.4 has no form for these 31 types. The down hop reads the value with the form
-  below and removes the component. An added value adds 1 to `degraded`. `tooltip_display` follows
-  TR769-ITEM-004, and adds nothing here.
+  below and removes the component. An added value adds 1 to `degraded`. A removal entry counts by
+  TR769-ITEM-001. `tooltip_display` follows TR769-ITEM-004, and adds nothing here.
 
 | Type | Network form in 1.21.5 |
 |------|------------------------|
@@ -1183,9 +1201,11 @@ Provenance: `black_box_confirmed` (component sweep, version tables) for the form
 
 - **Observer:** the 1.21.4 client and a player.
 - **Scope:** each compound `components` in NBT. It is in a hover `show_item`, in an item stack of
-  section 9 and in the item predicate `lock`. A stack in such a component also has it.
+  section 9 and in the item predicate `lock`. A stack in such a component also has it. The rules of
+  `translation-nbt.md`, section 1, apply.
 - **Entry:** a key is a component type. A key with the prefix `!` is a removal entry. A type of
-  TR769-ITEM-005 goes away. An added value adds 1 to `degraded`, and a removal entry adds nothing.
+  TR769-ITEM-005 goes away. An added value adds 1 to `degraded`. A removal entry counts by
+  TR769-ITEM-001, item "Removal entry".
 - **Forms:** these types have another saved form. `s` is the Byte field `show_in_tooltip`.
 
 | Type | 1.21.5 | 1.21.4 |
@@ -1206,19 +1226,23 @@ Provenance: `black_box_confirmed` (component sweep, version tables) for the form
   of type keys. It maps as TR769-ITEM-004 states. `hide_tooltip` and `hide_additional_tooltip` are
   each an empty compound.
 - **Predicate:** a predicate has `blocks`, `state` and `nbt` in both versions. The down hop removes
-  its `components` and `predicates`. It adds 1 to `degraded` for each entry of them.
+  its `components` and `predicates`. It adds 1 to `degraded` for each entry of them. `nbt` is free NBT
+  (TR769-ITEM-008).
 - **Trim:** a direct material gets `ingredient`, and a direct pattern gets `template_item`, by
   TR769-CFG-003.
 - **Other fields:** `tool` loses `can_destroy_blocks_in_creative`, and `equippable` loses
-  `equip_on_interact`. An `equippable` with the slot `saddle` goes away. A slot `saddle` of a
-  modifier becomes `body`. `instrument` has the same form in both versions.
+  `equip_on_interact`. An `equippable` also loses `shearing_sound`, also in the compound of `lock`.
+  The removal of `shearing_sound` adds to no counter (TR777-GEN-004, item "Same meaning", case 3).
+  An `equippable` with the slot `saddle` goes away. A slot `saddle` of a modifier becomes `body`.
+  `instrument` has the same form in both versions.
 - **Nested stack:** a stack in `container`, `bundle_contents`, `charged_projectiles` or
   `use_remainder` maps by this rule.
 - **Up hop:** the up hop applies the inverse map. Only the compound of `lock` and the hovers of the
-  texts of a creative stack need it. An absent `s` is true.
+  texts of a creative stack need it. An absent `s` is true. The up hop adds no `shearing_sound`, and
+  TR770-SB-003, item "Shearing sound", states the result.
 - **Undecodable component:** the client closes the session on a component that it cannot decode.
-  The hop removes a component whose value has not one of the 1.21.5 forms, and adds 1 to
-  `degraded`.
+  The hop removes a component whose value has not one of the 1.21.5 forms, by `translation-nbt.md`,
+  TRN-NBT-004.
 - **Experiment, value capture:** each server sends the saved forms of the table in a hover.
 
 Provenance: `black_box_confirmed` (value capture, client injection) for the forms and the close,
@@ -1245,6 +1269,98 @@ Provenance: `black_box_confirmed` (version tables) for the values, `design` for 
 an added entry stays in the stack that a creative player sends back. Kind: semantic. Confidence:
 high.
 
+### TR769-ITEM-008: Item predicate in NBT
+
+- **Observer:** the 1.21.4 client, the 1.21.5 server, and a player who opens a container with a lock.
+- **Scope:** each item predicate in NBT, at each depth. These values are item predicates:
+  1. the value of `minecraft:lock`, and the `lock` of a block entity;
+  2. each element of `contains` and each `test` of `count` in the `items` of a partial predicate
+     `minecraft:container` or `minecraft:bundle_contents`.
+- **Fields:** an item predicate has the optional fields `items`, `count`, `components` and
+  `predicates` in both versions. `items` maps by TR769-SUB-003, and `components` by TR769-ITEM-006.
+- **Types:** `predicates` is a compound. Each key is a partial predicate type of the table. Both
+  versions have the same 14 types. They reject each other key, also a key of a component type.
+- **Notation:** each field of the table is optional.
+  - **Bounds**: a number, or a compound with `min` and `max`.
+  - **Key set**: a key, a list of keys, or a String with `#` and a tag name. A list with one key has
+    the form of the key when the release writes it.
+  - **Collection of T**: a compound with `contains`, a list of T; `count`, a list of
+    `{test: T, count: bounds}`; and `size`, bounds.
+
+| Type | Value in 1.21.4 | 1.21.5 |
+|------|-----------------|--------|
+| `minecraft:damage` | `durability` and `damage`, each bounds | equal |
+| `minecraft:enchantments` | list of `{enchantments, levels}`: a key set of `minecraft:enchantment`, and bounds | equal |
+| `minecraft:stored_enchantments` | as `minecraft:enchantments` | equal |
+| `minecraft:potion_contents` | the key set of `minecraft:potion` itself, with no field name | equal |
+| `minecraft:custom_data` | free NBT | see "Free NBT" |
+| `minecraft:container` | `items`: collection of item predicates | equal, and each item predicate maps by this rule |
+| `minecraft:bundle_contents` | `items`: collection of item predicates | as `minecraft:container` |
+| `minecraft:firework_explosion` | `shape`, a String; `has_twinkle` and `has_trail`, each a Boolean | equal |
+| `minecraft:fireworks` | `explosions`: collection of values of `minecraft:firework_explosion`; `flight_duration`, bounds | equal |
+| `minecraft:writable_book_content` | `pages`: collection of Strings | equal |
+| `minecraft:written_book_content` | `pages`: collection of texts; `author` and `title`, each a String; `generation`, bounds; `resolved`, a Boolean | equal, except the two events of a text |
+| `minecraft:attribute_modifiers` | `modifiers`: collection of `{attribute, id, amount, operation, slot}`: a key set of `minecraft:attribute`, a key, bounds, a String and a String | equal, and `slot` can also be `saddle` |
+| `minecraft:trim` | `material` and `pattern`: key sets of `minecraft:trim_material` and `minecraft:trim_pattern` | equal |
+| `minecraft:jukebox_playable` | `song`: key set of `minecraft:jukebox_song` | equal |
+
+- **Page test:** a text of a page test is a text in NBT in both versions, never a JSON text. A String
+  is the words of the text, also when it has quotation marks. The two events have the names of each
+  version (TR769-TXT-001). A server ignores the names of the other version. The test then refuses the
+  page with the event and accepts the page without it.
+- **Page test, map:** the down hop maps the text by TR769-TXT-001 and keeps it as NBT. It keeps each
+  hover, and TR769-ITEM-006 maps the components of the hover. The up hop applies the inverse.
+- **Slot:** the down hop changes the `slot` with the value `saddle` to `body`, and adds 1 to
+  `degraded`. The up hop does not change a slot.
+- **Free NBT:** two values have this form in NBT: a partial predicate `minecraft:custom_data`, and the
+  `nbt` of a block predicate. Both versions read a String of SNBT and a Compound, and write a String.
+  The two grammars differ:
+  - 1.21.5 writes a line break as `\n`, a tab as `\t` and another control character as `\x` with two
+    digits. It writes a list with more than one kind of element as `[1,"b"]`. 1.21.4 rejects both.
+  - 1.21.4 writes the character itself. It writes keys such as `1a`, `-a` and `true` with no quotation
+    marks. 1.21.5 reads both.
+- **Free NBT, map:** in both directions, the hop reads the String by `snbt.md` and writes the value as
+  a Compound. A Compound does not change. The NBT form of a list with more than one kind of element
+  is that of `text-component.md`, TXT-NBT-002. This is the form that the same value has in a
+  component `minecraft:custom_data`. The hop does not change the value (`translation-nbt.md`,
+  TRN-NBT-002). A String that gives no Compound is not valid.
+- **Not valid:** in both directions, a value that is not valid goes away by `translation-nbt.md`,
+  TRN-NBT-004. For a value of `predicates`, the hop removes the key of `predicates`.
+- **Up hop:** each field gets the inverse map. A value that only 1.21.4 has does not occur in
+  `predicates`, apart from the names of the events.
+- **Lost values:** a lock can go to the client and come back in a creative stack. It then accepts the
+  same items as the lock of the server, except for these values:
+
+| Value of 1.21.5 | Value that comes back | The lock then accepts | Counter of the down hop |
+|-----------------|-----------------------|-----------------------|-------------------------|
+| an exact component of a type of TR769-ITEM-005, other than `tooltip_display` | none | more items | `degraded` |
+| an exact `equippable` with the slot `saddle` | none | more items | `degraded` |
+| `components` and `predicates` of a block predicate | none | other items | `degraded` |
+| the slot `saddle`, in an exact component and in a slot test | `body` | other items | `degraded` |
+| a type in `hidden_components` with no form in 1.21.4 | none | other items | `degraded` |
+| one or more types of set A in `hidden_components` | each type of set A | other items | none |
+| a hover of a text of an exact component | none | other items | none |
+| `can_destroy_blocks_in_creative`, `equip_on_interact` and `shearing_sound` | the default value | other items | none |
+| a key with a substitute, and a sound that gets the direct form | the substitute, or the direct form | other items | none |
+| the property `creaking_heart_state` with the value `dormant` | the value `uprooted` | other items | none |
+| an entry of a debug stick state for a source-only block | none | other items | `degraded` |
+| a `run_command` with no `/` at its start | the command with `/` | other items | none |
+
+- **Tooltip of a test:** TR769-ITEM-004 applies to an exact `tooltip_display`. A test has no item, so
+  step 4 of that rule adds no default value. A flagged type in the list with no value in the same
+  `components` has no form in 1.21.4, and it adds 1 to `degraded`.
+- **Result for a player:** a lock on the server changes only when a creative player moves the stack.
+  A container with a lock that the client gets keeps its lock on the server.
+- **Experiment, partial predicates:** each release writes the forms of this rule. A lock, an element
+  of `contains`, a `test` of `count` and a nested lock have the same forms.
+- **Experiment, SNBT test:** the 1.21.4 server closes the session on a lock with `{a:"x\ny"}` or
+  `{a:[1,"b"]}` as a String. Each server accepts the same two values as a Compound.
+
+Provenance: `black_box_confirmed` (partial predicates, SNBT test, version tables) for the types, the
+forms and the results of each server. `design` for the maps. Reason: with one form for each type, a
+lock stays equal in each place, and a Compound has no grammar that can differ. Kind: wire.
+Confidence: high.
+
 ---
 
 ## 9. NBT of blocks and entities
@@ -1264,8 +1380,8 @@ high.
   the `item` of a decorated pot and of a brushable block, and the `Items` of a campfire. The
   `display_item` in `shared_data` of a vault is one more.
 - **Components:** a compound `components` of the block entity maps by TR769-ITEM-006.
-- **Lock:** the compound `lock` maps as the component `lock` of TR769-ITEM-002. The down hop
-  removes a `lock` that has no 1.21.4 form, and adds 1 to `degraded`.
+- **Lock:** the compound `lock` maps by TR769-ITEM-008. The down hop removes a `lock` that has no
+  1.21.4 form (`translation-nbt.md`, TRN-NBT-004).
 - **Entities:** the compound `entity` of `SpawnData` of a spawner, and of `spawn_data` of a trial
   spawner, maps by TR769-NBT-002. The same applies to the `entity` of each `data` of a list of
   potential spawns.
@@ -1341,12 +1457,15 @@ Provenance: `black_box_confirmed` (base capture, version tables) for the types a
   bytes and the value. In 1.21.4, there is no length. The up hop reads each value by its form, maps
   it, and writes the length of the new value. A stack in a component has no length.
 - **Behavior:** the item and the types map by a join by key. Each component maps by the item "Up
-  hop" of TR769-ITEM-002 to TR769-ITEM-004 and TR769-ITEM-006.
+  hop" of TR769-ITEM-002 to TR769-ITEM-004, TR769-ITEM-006 and TR769-ITEM-008.
 - **Potion entity:** the up hop does not change the entity type in `entity_data`.
 - **Substitute:** the up hop keeps a substitute. The server then holds the substitute, and not the
   source-only item.
 - **Lost values:** the client never got the values that the down hop removed. The server thus loses
-  them when a creative player moves the stack.
+  them when a creative player moves the stack. The shearing sound of an `equippable` becomes
+  `minecraft:item.shears.snip`, in the network form and in NBT (TR770-SB-003).
+- **Value with no 1.21.5 form:** a value in NBT that is not valid goes away by `translation-nbt.md`,
+  TRN-NBT-004, and the session stays.
 - **Counter:** each component that the up hop removes, and that TR769-ITEM-004 does not name, adds
   1 to `pruned`.
 - **Experiment, click run:** the 1.21.5 server accepts a stack with the length. It closes the
@@ -1493,6 +1612,7 @@ Each row is a result that a 1.21.4 player sees, and the rule that states it.
 | an adventure mode tooltip shows blocks without the component tests | TR769-ITEM-003 |
 | a goat horn with no patch shows no instrument | TR769-ITEM-007 |
 | a creative player who moves a stack removes its new components on the server | TR769-SB-001 |
+| a creative player who moves an item with a lock can change the items that the lock accepts | TR769-ITEM-008 |
 | a click on a stack with a patch makes the server send the slot or the cursor again | TR769-SB-002 |
 | the client can show a correct 1.21.5 command as an error | TR769-CMD-001 |
 

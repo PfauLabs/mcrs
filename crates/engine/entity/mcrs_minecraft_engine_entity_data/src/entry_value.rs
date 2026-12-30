@@ -1,6 +1,6 @@
 use bevy_ecs::component::{Component, Immutable};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
@@ -39,7 +39,7 @@ pub enum EntryData {
 }
 
 impl EntryData {
-    pub(crate) fn on_wire<L: NameLookup>(
+    pub(crate) fn on_wire<L: NameIds + IdNames>(
         self,
         names: &L,
         scratch: &mut Vec<u8>,

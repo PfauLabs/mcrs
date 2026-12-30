@@ -1,11 +1,12 @@
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
-use mcrs_minecraft_block_behaviour::PlaceRequest;
+use mcrs_minecraft_block_behaviour::{PlaceRequest, PlacedCell, Placement, WriteRefusal};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{Axis, Direction, Rotation};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_voxel::{BlockStateId, StateTable};
+use mcrs_minecraft_volume::Unavailable;
+use mcrs_voxel::{BlockPos, BlockStateId, StateTable};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
@@ -25,6 +26,8 @@ struct StateRow {
     block: Option<Id<Block>>,
     replace: Replace,
     water_source: bool,
+    full: bool,
+    lower_door: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,7 +43,62 @@ enum Facing {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Parts {
+    Single,
+    Plant,
+    Door,
+    Bed,
+}
+
+impl Parts {
+    fn of(entry: &BlockEntry, definitions: &BlockDefinitions) -> Option<Self> {
+        if has_value(entry, "part", "head") {
+            return Some(Self::Bed);
+        }
+        let Some(lower) = entry.with_text(entry.default_state_id, "half", "lower") else {
+            return Some(Self::Single);
+        };
+        definitions.placement_filter(lower)?;
+        if has_value(entry, "hinge", "right") {
+            Some(Self::Door)
+        } else {
+            Some(Self::Plant)
+        }
+    }
+
+    fn append(
+        self,
+        entry: &BlockEntry,
+        choice: BlockStateId,
+        placed: &mut Vec<BlockStateId>,
+    ) -> Option<()> {
+        let mut pair = |state, property, first, last| {
+            placed.push(entry.with_text(state, property, first)?);
+            placed.push(entry.with_text(state, property, last)?);
+            Some(())
+        };
+        match self {
+            Self::Single => placed.push(choice),
+            Self::Bed => pair(choice, "part", "foot", "head")?,
+            Self::Plant => pair(choice, "half", "lower", "upper")?,
+            Self::Door => {
+                for hinge in ["left", "right"] {
+                    pair(
+                        entry.with_text(choice, "hinge", hinge)?,
+                        "half",
+                        "lower",
+                        "upper",
+                    )?;
+                }
+            }
+        }
+        Some(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct BlockRow {
+    parts: Parts,
     first: usize,
     facing: Facing,
     strides: Strides,
@@ -120,12 +178,22 @@ impl BlockPlacing {
             block: definitions.block_index(state),
             replace: replace_of(definitions, state),
             water_source: water_source(definitions, state),
+            full: definitions
+                .state(state)
+                .flags
+                .contains(BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK),
+            lower_door: definitions.owner(state).is_some_and(|entry| {
+                entry.properties.index_of("hinge").is_some()
+                    && entry.with_text(state, "half", "lower") == Some(state)
+            }),
         });
         let states = StateTable::from_rows(rows, |row| {
             (
                 row.block.map(Id::number),
                 row.replace as u8,
                 row.water_source,
+                row.full,
+                row.lower_door,
             )
         })
         .unwrap_or_default();
@@ -136,15 +204,16 @@ impl BlockPlacing {
             .enumerate()
             .map(|(index, entry)| {
                 let block = Id::checked(u16::try_from(index).ok()?, definitions.blocks().len())?;
-                if has_value(entry, "half", "upper") || has_value(entry, "part", "head") {
-                    return None;
-                }
+                let parts = Parts::of(entry, definitions)?;
                 let first = placed.len();
                 let factors = Factors::of(entry);
-                placed.extend(choices(entry, factors));
+                for choice in choices(entry, factors) {
+                    parts.append(entry, choice, &mut placed)?;
+                }
                 Some(BlockRow {
+                    parts,
                     first,
-                    facing: facing_of(block, entry),
+                    facing: facing_of(block, entry, parts),
                     strides: factors.strides(),
                 })
             })
@@ -170,24 +239,105 @@ impl BlockPlacing {
             .is_some_and(|row| row.block != Some(held) && replaces(row.block, row.replace, spot))
     }
 
-    pub(crate) fn placed_state(
+    pub(crate) fn placement(
         &self,
         held: Id<Block>,
         request: &PlaceRequest,
+        target: BlockPos,
         replaced: BlockStateId,
-    ) -> Option<BlockStateId> {
-        let row = (*self.blocks.get(held.index())?)?;
+        mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Result<Placement, WriteRefusal> {
+        let invalid = WriteRefusal::NotPlaceable;
+        let row = self
+            .blocks
+            .get(held.index())
+            .copied()
+            .flatten()
+            .ok_or(invalid)?;
         let half = usize::from(upper_half(request));
-        let axis = AXES.iter().position(|axis| *axis == request.face.axis())?;
+        let axis = AXES
+            .iter()
+            .position(|axis| *axis == request.face.axis())
+            .ok_or(invalid)?;
         let facing = facing(row.facing, request);
-        let facing = FACINGS.iter().position(|known| *known == facing)?;
-        let water = usize::from(self.row(replaced)?.water_source);
+        let facing = FACINGS
+            .iter()
+            .position(|known| *known == facing)
+            .ok_or(invalid)?;
+        let water = usize::from(self.row(replaced).ok_or(invalid)?.water_source);
         let strides = row.strides;
-        let choice = half * strides.half
-            + axis * strides.axis
-            + facing * strides.facing
-            + water * strides.water;
-        self.placed.get(row.first.checked_add(choice)?).copied()
+        let dry = half * strides.half + axis * strides.axis + facing * strides.facing;
+        let choice = dry + water * strides.water;
+        let at = |offset| self.placed.get(row.first + offset).copied().ok_or(invalid);
+        let (direction, width, hinge) = match row.parts {
+            Parts::Single => {
+                return Ok(Placement {
+                    target,
+                    state: at(choice)?,
+                    additional: None,
+                });
+            }
+            Parts::Bed => (horizontal_look(request), 2, 0),
+            Parts::Plant => (Direction::Up, 2, 0),
+            Parts::Door => {
+                let right = self.right_hinge(target, request, &mut read)?;
+                (Direction::Up, 4, usize::from(right) * 2)
+            }
+        };
+        let other = target + direction.normal();
+        let replaced_other = read(other)?;
+        if !self.replaceable(replaced_other, held, Spot::Adjacent) {
+            return Err(invalid);
+        }
+        let other_water = usize::from(self.row(replaced_other).ok_or(invalid)?.water_source);
+        let other_choice = dry + other_water * strides.water;
+        Ok(Placement {
+            target,
+            state: at(choice * width + hinge)?,
+            additional: Some(PlacedCell {
+                pos: other,
+                state: at(other_choice * width + hinge + 1)?,
+            }),
+        })
+    }
+
+    fn right_hinge(
+        &self,
+        target: BlockPos,
+        request: &PlaceRequest,
+        mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
+    ) -> Result<bool, WriteRefusal> {
+        let right = Rotation::Clockwise90.rotate(horizontal_look(request));
+        let mut side = |direction: Direction| -> Result<_, WriteRefusal> {
+            let at = target + direction.normal();
+            let lower = self.row(read(at)?).ok_or(WriteRefusal::NotPlaceable)?;
+            let upper = self
+                .row(read(at + Direction::Up.normal())?)
+                .ok_or(WriteRefusal::NotPlaceable)?;
+            Ok((
+                lower.lower_door,
+                u8::from(lower.full) + u8::from(upper.full),
+            ))
+        };
+        let left_side = side(right.opposite())?;
+        let right_side = side(right)?;
+        if (left_side.0 && !right_side.0) || right_side.1 > left_side.1 {
+            return Ok(true);
+        }
+        if (right_side.0 && !left_side.0) || right_side.1 < left_side.1 {
+            return Ok(false);
+        }
+        let offset = request.clicked.as_ivec3() - target.as_ivec3();
+        let [x, _, z] = request.cursor;
+        let x = x + offset.x as f32;
+        let z = z + offset.z as f32;
+        Ok(match right {
+            Direction::East => x > 0.5,
+            Direction::West => x < 0.5,
+            Direction::South => z > 0.5,
+            Direction::North => z < 0.5,
+            _ => false,
+        })
     }
 }
 
@@ -275,7 +425,7 @@ fn has_value(entry: &BlockEntry, property: &str, value: &str) -> bool {
         .is_some()
 }
 
-fn facing_of(block: Id<Block>, entry: &BlockEntry) -> Facing {
+fn facing_of(block: Id<Block>, entry: &BlockEntry, parts: Parts) -> Facing {
     let attached = ["face", "attachment", "hanging"]
         .iter()
         .any(|property| entry.properties.index_of(property).is_some());
@@ -294,7 +444,10 @@ fn facing_of(block: Id<Block>, entry: &BlockEntry) -> Facing {
         Facing::Look
     } else if anvil {
         Facing::Anvil
-    } else if stairs || entry.properties.index_of("in_wall").is_some() {
+    } else if stairs
+        || entry.properties.index_of("in_wall").is_some()
+        || matches!(parts, Parts::Bed | Parts::Door)
+    {
         Facing::Horizontal
     } else if has_value(entry, "facing", "up") {
         Facing::LookOpposite

@@ -1,100 +1,75 @@
-use alloc::string::{String, ToString};
+use alloc::string::ToString;
 
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::PROTOCOL_1_21_9;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::Schema;
-use mcrs_minecraft_protocol_translation_rules::components_down as rules_components_down;
+use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, Counting, child_mut, retain_counted,
-};
-use mcrs_minecraft_protocol_translation_rules::{
-    KeyWalk, ListSounds, SoundIdKey, SoundRule, same_key, substitute_key,
+    AtlasSubstitute, ListSounds, NbtRules, Place, Refused, SoundIdKey, SoundRule, TypedData,
+    ValueRule, child_mut,
 };
 
-use crate::data::KEY_SUBSTITUTES;
+use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
 pub(crate) static ATLASES: [AtlasSubstitute; 1] = [AtlasSubstitute {
     atlas: "minecraft:items",
     substitute: "minecraft:blocks",
 }];
 
-pub(crate) static WALK: KeyWalk<()> = KeyWalk::flat(
-    |(), key| substitute_key(&KEY_SUBSTITUTES, key),
-    SoundRule::of(
-        Schema::of(PROTOCOL_1_21_9),
-        1,
-        ListSounds::PerString,
-        SoundIdKey::Skip,
-    ),
-);
-
-const CONSUMABLE: &str = "minecraft:consumable";
 const ANIMATION: &str = "animation";
 const SPEAR_ANIMATIONS: [&str; 2] = ["trident", "spear"];
 const SPEAR: &str = "spear";
 const TRIDENT: &str = "trident";
 
-pub(crate) fn components_down(
-    layouts: Option<LayoutPair>,
-    item: &str,
-    components: &mut NbtCompound,
-) -> u64 {
-    rules_components_down(
-        layouts,
-        Counting::Defaults(item),
-        components,
-        |key, value| {
-            if same_key(CONSUMABLE, key) {
-                animation(value);
-            }
-            true
-        },
-    )
+fn animation(consumable: &mut NbtTag) {
+    rename_animation(consumable, &SPEAR_ANIMATIONS, SPEAR);
 }
 
-pub(crate) fn animation(consumable: &mut NbtTag) -> bool {
-    rename_animation(consumable, &SPEAR_ANIMATIONS, SPEAR)
+fn animation_up(consumable: &mut NbtTag) {
+    rename_animation(consumable, &[SPEAR], TRIDENT);
 }
 
-pub(crate) fn animation_up(consumable: &mut NbtTag) -> bool {
-    rename_animation(consumable, &[SPEAR], TRIDENT)
-}
-
-fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) -> bool {
+fn rename_animation(consumable: &mut NbtTag, names: &[&str], renamed: &str) {
     let NbtTag::Compound(consumable) = consumable else {
-        return false;
+        return;
     };
     let Some(NbtTag::String(name)) = child_mut(consumable, ANIMATION) else {
-        return false;
+        return;
     };
-    let changed = names.contains(&name.as_str()) && name != renamed;
-    if changed {
+    if names.contains(&name.as_str()) {
         *name = renamed.to_string();
     }
-    changed
 }
 
-pub(crate) fn predicates_down(layouts: Option<LayoutPair>, predicates: &mut NbtCompound) -> u64 {
-    let Some(pair) = layouts else {
-        return 0;
-    };
-    let (Some(older), Some(newer)) = (
-        pair.older.data_component_predicate_types,
-        pair.newer.data_component_types,
-    ) else {
-        return 0;
-    };
-    retain_counted(&mut predicates.child_tags, |(key, _)| {
-        let predicate = older.names().iter().any(|known| same_key(known, key));
-        let component = newer.names().iter().any(|known| same_key(known, key));
-        predicate || !component
-    })
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
+    layouts: LayoutPair::above(PROTOCOL_1_21_9),
+    keys: &KEY_SUBSTITUTES,
+    conversions: &CONVERSIONS,
+    atlases: &ATLASES,
+    blocks: &BLOCK_RULES,
+    sound: Some(SoundRule {
+        degraded: 1,
+        lists: ListSounds::PerString,
+        sound_id: SoundIdKey::Skip,
+    }),
+    typed: TypedData::Walked,
+    ..NbtRules::EMPTY
+};
+
+static CONVERSIONS: [ValueRule; 1] = [ValueRule {
+    place: Place::Component(DataComponentType::Consumable),
+    convert: consumable,
+}];
+
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    NBT_RULES.saved_data(Direction::Down, tag)
 }
 
-pub(crate) fn substitute_atlas(atlas: &mut String) {
-    if let Some(row) = ATLASES.iter().find(|row| same_key(row.atlas, atlas)) {
-        *atlas = row.substitute.to_string();
+fn consumable(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
+    match hop {
+        Direction::Down => animation(value),
+        Direction::Up => animation_up(value),
     }
+    Ok(0)
 }

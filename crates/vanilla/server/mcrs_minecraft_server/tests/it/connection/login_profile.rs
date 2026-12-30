@@ -36,9 +36,9 @@ use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::Peer;
 use mcrs_minecraft_network::ReceivedPacket;
+use mcrs_minecraft_network::{InboundSender, OutboundReceiver};
 use mcrs_minecraft_network_server::{BungeeCordTrust, ForwardedIdentity, ForwardingSecret};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
@@ -112,6 +112,7 @@ fn server_tick(app: &mut App) {
 struct Client {
     connection: Entity,
     outgoing: OutboundReceiver,
+    _inbound: InboundSender,
     decoder: PacketDecoder,
     compression: CompressionThreshold,
     switch_mode: SwitchMode,
@@ -165,7 +166,7 @@ fn connect_with(app: &mut App, profile: &'static EndpointProfile) -> Client {
 }
 
 fn connect_in(app: &mut App, profile: &'static EndpointProfile, state: ConnectionState) -> Client {
-    let (raw, mut outgoing, _inbound) = mock_connection::make_mock_raw_connection_full();
+    let (raw, mut outgoing, inbound) = mock_connection::make_mock_raw_connection_full();
     let mut raw = raw.with_profile(profile);
     mock_connection::bring_client_to(state, &mut raw, &mut outgoing);
     let connection = app
@@ -175,6 +176,7 @@ fn connect_in(app: &mut App, profile: &'static EndpointProfile, state: Connectio
     Client {
         connection,
         outgoing,
+        _inbound: inbound,
         decoder: PacketDecoder::new(),
         compression: CompressionThreshold::default(),
         switch_mode: profile.switch_mode(),
@@ -858,7 +860,7 @@ fn configuration_frames_sent_with_the_login_acknowledgement_count_no_decode_faul
     app.insert_resource(
         PacketDispatcher::serverbound().with_play(mcrs_minecraft_engine_edge::GAME_SERVERBOUND),
     );
-    let (raw, _outgoing, inbound) = mock_connection::make_mock_raw_connection_full();
+    let (raw, _outgoing, mut inbound) = mock_connection::make_mock_raw_connection_full();
     let connection = app
         .world_mut()
         .spawn((

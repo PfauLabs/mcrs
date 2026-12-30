@@ -205,17 +205,17 @@ pub fn column_sections(
 
 pub fn saved_block_entities(
     chunk: &mcrs_minecraft_anvil::Chunk,
-) -> Result<Vec<mcrs_minecraft_block_entity::GeneratedBlockEntity>, mcrs_minecraft_nbt::Error> {
+) -> Result<Vec<mcrs_minecraft_block_entity::TypedBlockEntity>, mcrs_minecraft_nbt::Error> {
     chunk
         .block_entities
         .iter()
         .filter(|compound| {
             compound
                 .get_string("id")
-                .and_then(mcrs_minecraft_block_entity::GeneratedBlockEntity::kind_of)
+                .and_then(mcrs_minecraft_block_entity::TypedBlockEntity::kind_of)
                 .is_some()
         })
-        .map(mcrs_minecraft_block_entity::GeneratedBlockEntity::from_compound)
+        .map(mcrs_minecraft_block_entity::TypedBlockEntity::from_compound)
         .collect()
 }
 

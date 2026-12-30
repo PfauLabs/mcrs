@@ -25,6 +25,7 @@ use mcrs_minecraft_entity_value::{CustomName, Tags};
 use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
@@ -150,7 +151,7 @@ fn summon_entity(
         }
         EntityType::Item => nbt
             .zip(items)
-            .and_then(|(nbt, table)| summoned.read_item(nbt, &table)),
+            .and_then(|(nbt, table)| summoned.read_item(nbt, &table, registries?)),
         _ if is_mob(entity_type) => {
             if nbt.is_none() {
                 let entity = summoned.entity.reborrow();
@@ -280,13 +281,22 @@ impl<'a> Summoned<'a> {
         Some(())
     }
 
-    fn read_item(&mut self, compound: NbtCompound, table: &ItemTable) -> Option<()> {
+    fn read_item(
+        &mut self,
+        compound: NbtCompound,
+        table: &ItemTable,
+        registries: &Registries,
+    ) -> Option<()> {
+        let names = RegistryNames::new(registries, table);
         let mut stack = None;
         let mut values = ItemEntity::default();
         for (key, tag) in compound {
             match (key.as_str(), tag) {
                 ("Item", NbtTag::Compound(saved)) => {
-                    stack = Some(ItemStack::normalize(read_saved(&saved, table).ok()?, table));
+                    stack = Some(ItemStack::normalize(
+                        read_saved(&saved, &names).ok()?,
+                        table,
+                    ));
                 }
                 ("Age", tag) => set_short(&mut values.age, &tag),
                 ("PickupDelay", tag) => set_short(&mut values.pickup_delay, &tag),

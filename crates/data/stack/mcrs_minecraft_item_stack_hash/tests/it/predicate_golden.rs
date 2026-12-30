@@ -1,6 +1,5 @@
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::Deserialize;
@@ -50,7 +49,7 @@ fn check_case(case: &Case, scratch: &mut HashScratch) -> Result<(), String> {
     let label = format!("{} {}", case.kind, case.input);
     let read = read_golden_input(component, &case.kind, &case.input, &case.json)?;
     let written = json_of(component, &read);
-    if !same(&tree(&written), &case.json) {
+    if !tree(&written).eq_unordered(&case.json) {
         return Err(format!("{label}: json {written}"));
     }
     let hash = hash_of(component, read.clone(), scratch);
@@ -66,7 +65,7 @@ fn check_case(case: &Case, scratch: &mut HashScratch) -> Result<(), String> {
     let decoded = wire_read(component, &bytes)
         .map_err(|error| format!("{label} from the wire: {error:?}"))?;
     let written = json_of(component, &decoded);
-    if !same(&tree(&written), &case.json) {
+    if !tree(&written).eq_unordered(&case.json) {
         return Err(format!("{label} from the wire: json {written}"));
     }
     let hash = hash_of(component, decoded.clone(), scratch);

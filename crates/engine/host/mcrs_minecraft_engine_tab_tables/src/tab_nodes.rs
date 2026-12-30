@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_tab_list::{PlaceId, TooManyColumns};
 use rustc_hash::FxHashMap;
 
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
 use crate::tab_texts::{Frame, HeldLook, TabTexts};
 
@@ -128,7 +128,7 @@ impl TabNodes {
         world: TabWorld,
         report: OutboundTabNode,
         texts: &mut TabTexts,
-        names: &impl NameLookup,
+        names: &(impl NameIds + IdNames),
     ) -> NodeChange {
         let id = world.node(report.entity);
         let was_list = self.is_list(id);

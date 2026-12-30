@@ -1,5 +1,6 @@
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, VecDeque};
+use std::iter;
 use std::mem;
 
 use bevy_ecs::entity::Entity;
@@ -27,8 +28,9 @@ use crate::edge_stats::EdgeStats;
 use crate::link_window::{LinkWindow, Sent};
 use mcrs_minecraft_engine_bridge::{ReleasedPart, SceneryPlace, SceneryRelease, SceneryReport};
 use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
-    PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition, to,
+    BlockActionAck, ColumnAudience, ColumnChange, ColumnRequest, ColumnVersion,
+    OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerView, SubscriptionId, ViewerPosition,
+    to,
 };
 
 const SCENERY_PING: i32 = 0x5CE4_0000;
@@ -66,7 +68,8 @@ pub(crate) struct UnpackedColumns {
 
 #[derive(Default)]
 pub struct ColumnViews {
-    players: FxHashMap<PlayerSession, PlayerColumns>,
+    players: FxHashMap<PlayerSession, Box<PlayerColumns>>,
+    centers: ViewCenters,
     feeds: Feeds,
     requests: FxHashMap<Entity, Vec<ColumnRequest>>,
     sessions: Vec<PlayerSession>,
@@ -76,7 +79,7 @@ pub struct ColumnViews {
     joins: BTreeMap<u32, Join>,
     releases: Vec<SceneryRelease>,
     closed: SortedVec<ViewerId, Itself>,
-    left: FxHashSet<DimColumn>,
+    left: FxHashMap<DimColumn, usize>,
     changes: Vec<DimChange>,
     acks: Vec<BlockActionAck>,
 }
@@ -279,6 +282,96 @@ impl Feeds {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct ViewCenter {
+    dim: Entity,
+    column: ColumnPos,
+    distance: u8,
+    queue: ViewQueue,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum ViewQueue {
+    Empty,
+    Filled,
+}
+
+impl ViewCenter {
+    fn reaches(&self, column: ColumnPos) -> bool {
+        let distance = u32::from(self.distance);
+        column.x.abs_diff(self.column.x) <= distance && column.z.abs_diff(self.column.z) <= distance
+    }
+}
+
+#[derive(Default)]
+struct ViewCenters {
+    viewers: BTreeMap<ViewCenter, SortedVec<ViewerId, Itself>>,
+    widest: u8,
+}
+
+impl ViewCenters {
+    fn insert(&mut self, session: PlayerSession, center: ViewCenter) {
+        self.viewers
+            .entry(center)
+            .or_default()
+            .insert(viewer(session), OnEqual::Keep);
+        self.widest = self.widest.max(center.distance);
+    }
+
+    fn remove(&mut self, session: PlayerSession, center: ViewCenter) {
+        if let Some(viewers) = self.viewers.get_mut(&center) {
+            viewers.remove(&viewer(session));
+            viewers.release_spare();
+            if viewers.is_empty() {
+                self.viewers.remove(&center);
+            }
+        }
+        if self.viewers.is_empty() {
+            self.widest = 0;
+        }
+    }
+
+    fn replace(&mut self, session: PlayerSession, old: ViewCenter, new: ViewCenter) {
+        if old != new {
+            self.remove(session, old);
+            self.insert(session, new);
+        }
+    }
+
+    fn reaching(&self, at: DimColumn) -> impl Iterator<Item = (ViewCenter, &[ViewerId])> {
+        let DimColumn { dim, column } = at;
+        let reach = i32::from(self.widest);
+        let first_z = column.z.saturating_sub(reach);
+        let last_z = column.z.saturating_add(reach);
+        let last_x = column.x.saturating_add(reach);
+        let row = move |x, z| ViewCenter {
+            dim,
+            column: ColumnPos::new(x, z),
+            distance: 0,
+            queue: ViewQueue::Empty,
+        };
+        let mut centers = self
+            .viewers
+            .range(row(column.x.saturating_sub(reach), first_z)..);
+        iter::from_fn(move || {
+            loop {
+                let (&center, viewers) = centers.next()?;
+                let ColumnPos { x, z } = center.column;
+                if center.dim != dim || x > last_x {
+                    return None;
+                }
+                if z < first_z {
+                    centers = self.viewers.range(row(x, first_z)..);
+                } else if z > last_z {
+                    centers = self.viewers.range(row(x.checked_add(1)?, first_z)..);
+                } else if center.reaches(column) {
+                    return Some((center, &**viewers));
+                }
+            }
+        })
+    }
+}
+
 struct PlayerColumns {
     dim: Entity,
     view: ChunkTrackingView,
@@ -308,6 +401,19 @@ impl PlayerColumns {
             pacing: BatchPacing::default(),
             window_wait: 0,
             answered_scenery: None,
+        }
+    }
+
+    fn view_center(&self) -> ViewCenter {
+        ViewCenter {
+            dim: self.dim,
+            column: self.view.center,
+            distance: self.view.distance,
+            queue: if self.queued.is_empty() {
+                ViewQueue::Empty
+            } else {
+                ViewQueue::Filled
+            },
         }
     }
 
@@ -518,7 +624,7 @@ impl ColumnViews {
                 .players
                 .get(&session)
                 .filter(|_| !blocked.contains(&session));
-            let has_view = player.is_some_and(PlayerColumns::is_view_sent);
+            let has_view = player.is_some_and(|player| player.is_view_sent());
             let has_room = join.held.is_empty() || self.window.room() > 0;
             let ends = has_view && has_room || now.wrapping_sub(join.since) >= MAX_WAIT_TICKS;
             if ends {
@@ -589,9 +695,12 @@ impl ColumnViews {
             return;
         };
         let dim = player.dim;
+        self.centers.remove(session, player.view_center());
         player.view.each_column(|column| {
-            if player.state(column) != Some(ColumnState::Queued) {
-                self.left.insert(DimColumn { dim, column });
+            let state = player.state(column);
+            if state != Some(ColumnState::Queued) {
+                let holders = self.left.entry(DimColumn { dim, column }).or_default();
+                *holders = holders.saturating_add(usize::from(state == Some(ColumnState::Sent)));
             }
         });
         self.closed.insert(viewer(session), OnEqual::Keep);
@@ -605,8 +714,8 @@ impl ColumnViews {
         self.window
             .forget(|session| closed.contains(&viewer(session)));
         let mut left = mem::take(&mut self.left);
-        for at in left.drain() {
-            self.change_stream(at, |stream| stream.leave_all(&closed));
+        for (at, holders) in left.drain() {
+            self.change_stream(at, |stream| stream.leave_all(&closed, holders));
         }
         self.left = left;
         let kept = kept_capacity(self.players.len(), self.players.capacity());
@@ -615,9 +724,11 @@ impl ColumnViews {
 
     pub(crate) fn close_dim(&mut self, dim: Entity) {
         let closed = &mut self.closed;
+        let centers = &mut self.centers;
         self.players.retain(|&session, player| {
             let stays = player.dim != dim;
             if !stays {
+                centers.remove(session, player.view_center());
                 closed.insert(viewer(session), OnEqual::Keep);
             }
             stays
@@ -646,10 +757,11 @@ impl ColumnViews {
         }
         let Some(player) = self.players.get_mut(&session) else {
             send_cache_view(None, view, session, out);
-            let mut player = PlayerColumns::new(dim, view);
+            let mut player = Box::new(PlayerColumns::new(dim, view));
             view.each_column(|column| {
                 player.queued.insert(column);
             });
+            self.centers.insert(session, player.view_center());
             self.players.insert(session, player);
             return;
         };
@@ -658,6 +770,7 @@ impl ColumnViews {
             return;
         }
         send_cache_view(Some(old), view, session, out);
+        let old_center = player.view_center();
         player.view = view;
         let mut left = Vec::new();
         ChunkTrackingView::diff_columns(
@@ -685,6 +798,10 @@ impl ColumnViews {
             if previous != ColumnState::Queued {
                 self.leave(session, DimColumn { dim, column });
             }
+        }
+        if let Some(player) = self.players.get(&session) {
+            let center = player.view_center();
+            self.centers.replace(session, old_center, center);
         }
     }
 
@@ -745,7 +862,9 @@ impl ColumnViews {
         if change.audience.is_logged() {
             self.change_stream(at, |stream| stream.log(&change, logged_bytes(&change)));
         }
-        self.changes.push(DimChange { at, change });
+        if !matches!(change.audience, ColumnAudience::Newcomers) {
+            self.changes.push(DimChange { at, change });
+        }
     }
 
     pub(crate) fn take_changes(&mut self, out: &mut Vec<OutboundPlayerPacket>) {
@@ -770,19 +889,36 @@ impl ColumnViews {
         change: ColumnChange,
         out: &mut Vec<OutboundPlayerPacket>,
     ) {
-        let Some(stream) = self.feeds.get(at) else {
+        let Some(stream) = self.feeds.get(at).filter(|stream| stream.holders() > 0) else {
             return;
         };
         let players = &self.players;
-        let recipients: SmallVec<[PlayerSession; 2]> = stream
-            .holders()
-            .map(|holder| PlayerSession(holder.0))
-            .filter(|&session| {
-                change.audience.reaches(session, || {
-                    players.get(&session).and_then(|player| player.position)
-                })
-            })
-            .collect();
+        let is_waited = stream.is_waited();
+        let mut recipients: SmallVec<[PlayerSession; 2]> = SmallVec::new();
+        for (center, viewers) in self.centers.reaching(at) {
+            let queues = |session: PlayerSession| {
+                center.queue == ViewQueue::Filled
+                    && players
+                        .get(&session)
+                        .is_some_and(|player| player.queued.contains(&at.column))
+            };
+            let holds = |&viewer: &ViewerId| {
+                let session = PlayerSession(viewer.0);
+                !(is_waited && stream.awaits(viewer))
+                    && !queues(session)
+                    && change.audience.reaches(session, || {
+                        players.get(&session).and_then(|player| player.position)
+                    })
+            };
+            for holders in viewers.split(|viewer| !holds(viewer)) {
+                recipients.extend(
+                    holders
+                        .iter()
+                        .map(|&ViewerId(session)| PlayerSession(session)),
+                );
+            }
+        }
+        recipients.sort_unstable_by_key(|session| session.0);
         if !recipients.is_empty() {
             out.push(OutboundPlayerPacket {
                 target: PacketTarget::PlayerSet(recipients),
@@ -890,10 +1026,13 @@ impl ColumnViews {
         nearest.extend(player.queued.iter().copied());
         keep_nearest(nearest, player.center(), player.raise_budget());
         let dim = player.dim;
+        let old_center = player.view_center();
         for column in nearest.iter().copied() {
             take_out(&mut player.queued, column);
             player.wanted.insert(column);
         }
+        self.centers
+            .replace(session, old_center, player.view_center());
         for column in nearest.drain(..) {
             let at = DimColumn { dim, column };
             self.feeds.open(at);
@@ -1106,7 +1245,6 @@ pub(crate) mod tests {
     use super::*;
     use crate::column_packing::PackJob;
     use bevy_ecs::world::World as EcsWorld;
-    use mcrs_minecraft_engine_bus::ColumnAudience;
     use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
     use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -1325,6 +1463,63 @@ pub(crate) mod tests {
             .filter(|packet| matches!(packet.data, PacketPayload::BlockUpdate(_)))
             .count();
         assert_eq!(updates, 1);
+    }
+
+    #[test]
+    fn a_change_reaches_exactly_the_holders_among_views_on_all_sides() {
+        let mut views = ColumnViews::default();
+        let dim = dim();
+        let changed = ColumnPos::new(0, 0);
+        let sides: Vec<ChunkTrackingView> = (-3..=3)
+            .flat_map(|x| (-3..=3).map(move |z| ColumnPos::new(x, z)))
+            .zip([1, 2].into_iter().cycle())
+            .map(|(center, distance)| ChunkTrackingView::new(center, distance, 1))
+            .collect();
+        let players = || (0..).map(PlayerSession).zip(&sides);
+        let reported = players().map(|(session, &view)| PlayerView {
+            session,
+            view: Some(view),
+        });
+        report(&mut views, dim, reported.collect());
+        send(&mut views);
+        publish(&mut views, dim, changed, b"column");
+        send(&mut views);
+
+        let mut holders: Vec<PlayerSession> = players()
+            .filter(|(_, view)| view.reaches(changed, 0))
+            .map(|(session, _)| session)
+            .collect();
+        let near = ChunkTrackingView::new(changed, 1, 1);
+        let far = ChunkTrackingView::new(ColumnPos::new(9, 9), 1, 1);
+        let closes = holders.remove(0);
+        let leaves = holders.remove(0);
+        let stays = holders[0];
+        let [waits, queues] = [100, 101].map(PlayerSession);
+        let see = |session, view| PlayerView { session, view };
+        report(&mut views, dim, vec![see(waits, Some(near))]);
+        views.begin_ticks(&FxHashSet::default(), 1);
+        let moves = vec![
+            see(queues, Some(near)),
+            see(closes, None),
+            see(leaves, Some(far)),
+            see(stays, Some(near)),
+        ];
+        report(&mut views, dim, moves);
+
+        views.take_change(dim, block_change(changed));
+        let mut out = Vec::new();
+        views.take_changes(&mut out);
+
+        let held = (0..=queues.0)
+            .filter(|&session| views.holds(PlayerSession(session), changed))
+            .count();
+        let stream = views.feeds.get(DimColumn {
+            dim,
+            column: changed,
+        });
+        assert_eq!(stream.map(ChunkStream::holders), Some(held));
+        let targets: Vec<&PacketTarget> = out.iter().map(|packet| &packet.target).collect();
+        assert_eq!(targets, [&PacketTarget::PlayerSet(holders.into())]);
     }
 
     #[test]

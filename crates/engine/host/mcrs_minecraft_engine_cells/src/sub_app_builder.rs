@@ -1,4 +1,5 @@
 use bevy_app::{FixedPreUpdate, FixedUpdate, Last, PluginsState, SubApp};
+use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
@@ -234,14 +235,14 @@ async fn plugins_ready(sub_app: &mut SubApp, dimension: &ResourceKeyBuf<Dimensio
 }
 
 fn register_cell_messages(sub_app: &mut SubApp) {
-    sub_app.add_message::<OutboundPlayerPacket>();
+    sub_app.init_resource::<Messages<OutboundPlayerPacket>>();
     sub_app.add_message::<JoinPrepared>();
     sub_app.add_message::<InboundPlayerSpawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerDespawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerLeft>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerReleased>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerPacket>();
-    sub_app.add_message::<mcrs_minecraft_engine_tab_list::OutboundTabPlayer>();
+    sub_app.init_resource::<Messages<mcrs_minecraft_engine_tab_list::OutboundTabPlayer>>();
     sub_app.add_message::<mcrs_minecraft_engine_player_flow::PlayerTransfer>();
     sub_app.add_message::<OrderedPlayer>();
     sub_app.add_message::<CommandHandoff>();

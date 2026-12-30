@@ -6,7 +6,7 @@ use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 pub use mcrs_minecraft_worldgen_feature::proto::EndSpike;
 use mcrs_voxel::BlockPos;
 
-use mcrs_minecraft_block_entity::{EndGatewayData, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::{EndGatewayData, TypedBlockEntity};
 use mcrs_minecraft_chunk::VoxelId;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -168,7 +168,7 @@ pub fn place_end_gateway<W: WorldGenVolume>(
                 if same_x && same_y && same_z {
                     site.set(BlockPos::new(x, y, z), config.gateway);
                     if let Some(exit) = config.exit {
-                        site.add_block_entity(GeneratedBlockEntity::EndGateway(EndGatewayData {
+                        site.add_block_entity(TypedBlockEntity::EndGateway(EndGatewayData {
                             x,
                             y,
                             z,
@@ -545,9 +545,14 @@ mod tests {
             "a corner of the cap"
         );
         assert_eq!(volume.writes.len(), 3 * 5 * 3);
+        let typed: Vec<_> = volume
+            .block_entities
+            .iter()
+            .map(|held| TypedBlockEntity::from_compound(held.saved()).unwrap())
+            .collect();
         assert_eq!(
-            volume.block_entities,
-            vec![GeneratedBlockEntity::EndGateway(EndGatewayData {
+            typed,
+            vec![TypedBlockEntity::EndGateway(EndGatewayData {
                 x: 0,
                 y: 0,
                 z: 0,

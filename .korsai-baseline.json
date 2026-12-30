@@ -313,11 +313,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_item::dialog::check_template",
-      "fingerprint": "9bc0210cc9cb72ff"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_item_shape_codec::value_reader::ValueReader::recount",
       "fingerprint": "142bb9d778f943f4"
     },
@@ -2828,11 +2823,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::click_event::ClickEvent::map",
-      "fingerprint": "8d1f3bbfe7f9ae73"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_text::color::ColorError",
       "fingerprint": "7b3a984f413dee48"
     },
@@ -2858,23 +2848,8 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::text::HoverEvent::map",
-      "fingerprint": "d4caf55b581db659"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_text::text::Style::is_empty",
       "fingerprint": "b6d8cc15e52b1cda"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::text::Style::map",
-      "fingerprint": "65dd546f330b2d82"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_text::text::TextContent::map",
-      "fingerprint": "4f718a68cae4bf49"
     },
     {
       "rule": "pub-without-workspace-user",

@@ -198,7 +198,7 @@ fn show_item(id: &str, count: &str, components: &str) -> String {
 }
 
 #[test]
-fn a_hover_loses_each_value_and_entity_uuid_with_no_1_21_8_form() {
+fn a_hover_item_loses_each_value_with_no_1_21_8_form() {
     let stone = "minecraft:stone";
     let cases = [
         (
@@ -242,42 +242,80 @@ fn a_hover_loses_each_value_and_entity_uuid_with_no_1_21_8_form() {
             1,
         ),
     ];
-    let removed = "{text:\"a\"}".to_string();
-    let uuids = [
-        ("[I;1,2,3,4]", false),
-        ("[1,2,3,4]", false),
-        ("\"0000000A-000b-00Cd-0000-0000000000eF\"", false),
-        ("[I;1,2,3]", true),
-        ("\"0000000A-000b-00Cd-0000-0000000000e\"", true),
-        ("\"0000000A000b-00Cd-0000-0000000000eFF\"", true),
-        ("[1L,2L,3L,4L]", true),
-    ];
-    let mut cases = cases
-        .map(|(name, newer, older, degraded)| (name.to_string(), newer, older, degraded))
-        .to_vec();
-    for (uuid, lost) in uuids {
-        let newer = show_entity(uuid);
-        let older = if lost { removed.clone() } else { newer.clone() };
-        cases.push((format!("entity uuid {uuid}"), newer, older, u64::from(lost)));
-    }
-    cases.push((
-        "entity with no uuid".to_string(),
-        "{text:\"a\",hover_event:{action:\"show_entity\",id:\"minecraft:pig\"}}".to_string(),
-        removed.clone(),
-        1,
-    ));
     for (name, newer, older, degraded) in cases {
-        let mut session = Session::new();
-        let got = session.down(Phase::Game, source::SYSTEM_CHAT, &chat(&newer));
-        assert_eq!(got, [(target::SYSTEM_CHAT, chat(&older))], "{name}");
-        assert_eq!(session.counters(), counted(0, degraded), "{name}");
+        assert_chat(name, &newer, &older, degraded);
     }
 }
 
-fn show_entity(uuid: &str) -> String {
-    format!(
-        "{{text:\"a\",hover_event:{{action:\"show_entity\",id:\"minecraft:pig\",uuid:{uuid}}}}}"
-    )
+#[test]
+fn a_hover_of_an_entity_is_tested_in_a_component_and_in_a_dialog() {
+    let entities = [
+        ("minecraft:pig", "[I;1,2,3,4]", false),
+        ("minecraft:pig", "[1,2,3,4]", false),
+        ("pig", "\"0000000A-000b-00Cd-0000-0000000000eF\"", false),
+        ("Not An Id", "[I;1,2,3,4]", true),
+        ("minecraft:pig", "[I;1,2,3]", true),
+        (
+            "minecraft:pig",
+            "\"0000000A-000b-00Cd-0000-0000000000e\"",
+            true,
+        ),
+        (
+            "minecraft:pig",
+            "\"0000000A000b-00Cd-0000-0000000000eFF\"",
+            true,
+        ),
+        ("minecraft:pig", "[1L,2L,3L,4L]", true),
+    ];
+    let stone = "minecraft:stone";
+    let mut cases = Vec::new();
+    let kept = "{text:\"a\"}";
+    let named = |name: &str| show_item(stone, "1", &format!("\"minecraft:custom_name\":{name}"));
+    for (id, uuid, lost) in entities {
+        let entity = show_entity(&format!("id:\"{id}\",uuid:{uuid}"));
+        let older = named(if lost { kept } else { &entity });
+        let case = format!("entity {id} {uuid} in a component");
+        cases.push((case, named(&entity), older, u64::from(lost)));
+    }
+    let no_uuid = show_entity("id:\"minecraft:pig\"");
+    cases.push((
+        "entity with no uuid in a component".to_string(),
+        named(&no_uuid),
+        named(kept),
+        1,
+    ));
+    let dialog = |title: &str| {
+        format!(
+            "{{text:\"a\",click_event:{{action:\"show_dialog\",\
+             dialog:{{type:\"minecraft:notice\",title:{title}}}}}}}"
+        )
+    };
+    cases.push((
+        "entity with no uuid in an inline dialog".to_string(),
+        dialog(&no_uuid),
+        dialog(kept),
+        1,
+    ));
+    cases.push((
+        "entity with no uuid in a chat message".to_string(),
+        no_uuid.clone(),
+        no_uuid,
+        0,
+    ));
+    for (name, newer, older, degraded) in cases {
+        assert_chat(&name, &newer, &older, degraded);
+    }
+}
+
+fn assert_chat(name: &str, newer: &str, older: &str, degraded: u64) {
+    let mut session = Session::new();
+    let got = session.down(Phase::Game, source::SYSTEM_CHAT, &chat(newer));
+    assert_eq!(got, [(target::SYSTEM_CHAT, chat(older))], "{name}");
+    assert_eq!(session.counters(), counted(0, degraded), "{name}");
+}
+
+fn show_entity(fields: &str) -> String {
+    format!("{{text:\"a\",hover_event:{{action:\"show_entity\",{fields}}}}}")
 }
 
 #[test]

@@ -209,13 +209,9 @@ impl Arrived {
 }
 
 fn landing_units(column: &StoredColumn) -> u64 {
-    [
-        column.sections.len(),
-        column.block_entities.len(),
-        column.unknown_block_entities.len(),
-    ]
-    .into_iter()
-    .fold(0, |units, items| units.saturating_add(count(items)))
+    [column.sections.len(), column.block_entities.len()]
+        .into_iter()
+        .fold(0, |units, items| units.saturating_add(count(items)))
 }
 
 fn column_bytes(column: &StoredColumn) -> usize {
@@ -229,7 +225,6 @@ fn column_bytes(column: &StoredColumn) -> usize {
     .map(|heights| size_of_val(heights.raw_longs()));
     let rows = [
         size_of_val(column.block_entities.as_slice()),
-        size_of_val(column.unknown_block_entities.as_slice()),
         size_of_val(column.ticks.block.as_slice()),
         size_of_val(column.ticks.fluid.as_slice()),
     ];

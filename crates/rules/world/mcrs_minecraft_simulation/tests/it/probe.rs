@@ -24,7 +24,7 @@ use mcrs_minecraft_volume::{
 use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut, SparseVolume};
 use mcrs_minecraft_voxel_shape::Aabb as ShapeBox;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{LazyLock, Mutex};
 
@@ -177,6 +177,7 @@ pub enum Hook {
     FluidTick,
     BlockEvent,
     Placed,
+    Removed,
     Neighbour,
 }
 
@@ -322,6 +323,7 @@ impl Rule {
 }
 
 pub struct ProbeBehaviour {
+    pub placement: Option<Placement>,
     rules: Vec<Rule>,
     fired: Mutex<Vec<bool>>,
     log: Mutex<Vec<Entry>>,
@@ -333,6 +335,7 @@ impl ProbeBehaviour {
     pub fn new(rules: Vec<Rule>) -> Self {
         let fired = Mutex::new(vec![false; rules.len()]);
         Self {
+            placement: None,
             rules,
             fired,
             log: Mutex::new(Vec::new()),
@@ -510,6 +513,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
             old,
             moved_by_piston,
         });
+        self.run(cx, Hook::Removed, at);
     }
 
     fn placed<W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>>(
@@ -557,6 +561,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         request: &PlaceRequest,
         mut read: impl FnMut(BlockPos) -> Result<BlockStateId, Unavailable>,
     ) -> Result<Placement, WriteRefusal> {
+        if let Some(placement) = self.placement {
+            return Ok(placement);
+        }
         let unloaded = |_| WriteRefusal::Unloaded;
         let target = if is_air(read(request.clicked).map_err(unloaded)?) {
             request.clicked
@@ -576,7 +583,11 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         let stays = state != NEEDS_SUPPORT
             || !is_air(read(offset(target, Direction::Down)).map_err(unloaded)?);
         if stays {
-            Ok(Placement { target, state })
+            Ok(Placement {
+                target,
+                state,
+                additional: None,
+            })
         } else {
             Err(WriteRefusal::Unsupported)
         }
@@ -623,6 +634,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
 
 #[derive(Clone)]
 pub struct Host {
+    pub write_access: VecDeque<Result<(), Denied>>,
     volume: SparseVolume,
     overrides: HashMap<SectionPos, Access>,
     properties: HashMap<SectionPos, SectionProperties>,
@@ -647,6 +659,7 @@ impl Host {
 
     fn within(bounds: BoundingBox) -> Self {
         Self {
+            write_access: VecDeque::new(),
             volume: SparseVolume::new(bounds),
             overrides: HashMap::new(),
             properties: HashMap::new(),
@@ -739,6 +752,9 @@ impl BlockVolumeMut for Host {
     type SectionMut<'a> = TickingSectionMut<'a, PalettedSectionMut<'a>>;
 
     fn section_mut(&mut self, at: SectionPos) -> Result<Self::SectionMut<'_>, Denied> {
+        if let Some(access) = self.write_access.pop_front() {
+            access?;
+        }
         self.access(at).check_write()?;
         let section = self.volume.section_mut(at)?;
         Ok(match self.ticking.get_mut(&at) {

@@ -114,16 +114,9 @@ pub(crate) fn encode_stored_column(
         .block_entities
         .iter()
         .filter_map(|entry| {
-            let state = stored
-                .block_state(column, entry.position())
-                .unwrap_or(BlockStateId::AIR);
-            match packet_entry(entry, state, blocks, names) {
-                Ok(entry) => Some(entry),
-                Err(err) => {
-                    warn!(%err, "encoding a block entity for the wire");
-                    None
-                }
-            }
+            let pos = entry.position()?;
+            let state = stored.block_state(ColumnPos::from(pos), pos)?;
+            packet_entry(entry, state, blocks, names)
         })
         .collect();
     let light_data = light.data(stored);

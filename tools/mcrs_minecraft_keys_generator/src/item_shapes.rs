@@ -28,6 +28,7 @@ const FLAGS_MODULE: &str = "data_component_type_flags";
 const COMPONENT_TYPE_MODULE: &str = "component_type";
 const NAME_TABLE_MODULE: &str = "name_table";
 const FRAME_REGISTRIES: [&str; 2] = ["item", "data_component_type"];
+const TEXT_REGISTRIES: [&str; 1] = ["dialog"];
 
 const COMPONENT_TYPE_FILE: &str = "#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
      pub struct ComponentType(pub u16);\n";
@@ -112,16 +113,37 @@ pub fn historical_protocols(root: &Path, dirs: &CrateDirs) -> Result<Vec<u32>, K
         .collect())
 }
 
+pub fn native_shapes(root: &Path, text: &str, registries: &Report) -> Result<ShapeFile, KeysError> {
+    measured_shapes(root, text, NATIVE_PROTOCOL, registries)
+}
+
+fn measured_shapes(
+    root: &Path,
+    text: &str,
+    protocol: u32,
+    registries: &Report,
+) -> Result<ShapeFile, KeysError> {
+    let mut file = shapes_file::parse(text)?;
+    file.apply_absent_fields(
+        &read_text(root, shape_file::ABSENT_FIELDS)?,
+        protocol,
+        registries,
+    )?;
+    Ok(file)
+}
+
 pub fn add_historical_file(
     files: &mut Files,
     root: &Path,
+    registries: &Report,
     native: &str,
     protocols: &[u32],
     dirs: &CrateDirs,
 ) -> Result<(), KeysError> {
     let mut tables = Vec::with_capacity(protocols.len());
     for &protocol in protocols.iter().rev() {
-        let file = crate::parse(&historical_text(root, native, protocol)?)?;
+        let text = historical_text(root, native, protocol)?;
+        let file = measured_shapes(root, &text, protocol, registries)?;
         let report = read_report(root, protocol)?;
         tables.push(shapes_file(&file, &report, Table::Historical { protocol })?);
     }
@@ -164,8 +186,12 @@ fn name_table_file(
     names: &Names,
 ) -> Result<String, KeysError> {
     let mut keys = BTreeSet::new();
-    for registry in file.registries().chain(FRAME_REGISTRIES) {
-        let key = shapes_file::table_key(registry)?;
+    for registry in file
+        .registries()
+        .chain(FRAME_REGISTRIES)
+        .chain(TEXT_REGISTRIES)
+    {
+        let key = shape_file::table_key(registry)?;
         if !registries.contains_key(&key) && !names.entries.contains_key(&key) {
             return Err(KeysError::RegistryUnlisted { registry: key });
         }
@@ -412,7 +438,10 @@ pub(crate) fn read_report(root: &Path, protocol: u32) -> Result<Report, KeysErro
     let mut lists: BTreeMap<String, Vec<String>> =
         serde_json::from_str(&read_text(root, &path)?)
             .map_err(|source| KeysError::DeltaParse { path, source })?;
-    let predicates = lists.remove(PREDICATE_TYPE).unwrap_or_default();
+    let predicates = lists
+        .remove(PREDICATE_TYPE)
+        .or_else(|| former_name(PREDICATE_TYPE).and_then(|former| lists.remove(former)))
+        .unwrap_or_default();
     Ok(lists
         .remove_entry(COMPONENT_TYPE)
         .into_iter()
@@ -584,6 +613,33 @@ const HISTORY_REGISTRIES: [&str; 18] = [
     "minecraft:enchantment_value_effect_type",
 ];
 
+const FORMER_NAMES: [(&str, &str); 1] = [(
+    "minecraft:data_component_predicate_type",
+    "minecraft:item_sub_predicate_type",
+)];
+
+fn former_name(registry: &str) -> Option<&'static str> {
+    FORMER_NAMES
+        .iter()
+        .find(|(current, _)| *current == registry)
+        .map(|(_, former)| *former)
+}
+
+const NATIVE_TABLES: [&str; 12] = [
+    "minecraft:attribute",
+    "minecraft:block_entity_type",
+    "minecraft:consume_effect_type",
+    "minecraft:data_component_predicate_type",
+    "minecraft:data_component_type",
+    "minecraft:enchantment_effect_component_type",
+    "minecraft:enchantment_entity_effect_type",
+    "minecraft:enchantment_level_based_value_type",
+    "minecraft:enchantment_location_based_effect_type",
+    "minecraft:enchantment_value_effect_type",
+    "minecraft:environment_attribute",
+    "minecraft:test_environment_definition_type",
+];
+
 pub struct ProtocolRegistries {
     pub protocol: u32,
     pub lists: BTreeMap<String, Vec<String>>,
@@ -603,7 +659,7 @@ pub fn protocol_registries(root: &Path) -> Result<Vec<ProtocolRegistries>, KeysE
         })?;
         let name = entry.file_name().to_string_lossy().into_owned();
         if let Ok(protocol) = name.parse::<u32>()
-            && protocol < NATIVE_PROTOCOL
+            && protocol <= NATIVE_PROTOCOL
         {
             protocols.insert(protocol);
         }
@@ -679,7 +735,11 @@ fn history_text(
     let stem = constant_name::identity(registry)?.to_ascii_uppercase();
     let mut out = format!("\nuse {key_order};\n");
     for ProtocolRegistries { protocol, lists } in protocols {
-        let Some(keys) = lists.get(registry) else {
+        let former = former_name(registry).and_then(|former| lists.get(former));
+        if *protocol == NATIVE_PROTOCOL && !NATIVE_TABLES.contains(&registry) {
+            continue;
+        }
+        let Some(keys) = lists.get(registry).or(former) else {
             continue;
         };
         let mut ids: Vec<Option<usize>> = vec![None; native.len()];

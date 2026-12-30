@@ -10,7 +10,7 @@ use mcrs_minecraft_entity_data_key::registry_keys::{
 };
 use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
@@ -90,7 +90,7 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for Metadata<'a> {
 }
 
 impl Metadata<'_> {
-    pub fn check<L: NameLookup>(
+    pub fn check<L: NameIds + IdNames>(
         self,
         lookup: &WireLookup<'_>,
         names: &L,

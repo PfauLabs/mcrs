@@ -16,7 +16,7 @@ use mcrs_minecraft_item_shape::shapes::{
     ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
 };
 use mcrs_minecraft_item_shape::{
-    EntryKey, EntryRef, Leaf, NameLookup, RootId, ShapeError, ValueRef, ValueView,
+    EntryKey, EntryRef, Leaf, NameIds, RootId, ShapeError, ValueRef, ValueView,
 };
 use mcrs_minecraft_item_shape_codec::{EntityComponentsFile, EntityPredicatesFile, MobEffectsFile};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
@@ -245,7 +245,7 @@ fn push(
 }
 
 impl EntityPredicate {
-    pub fn bake<L: NameLookup>(
+    pub fn bake<L: NameIds>(
         &self,
         registries: &Registries,
         definitions: &BlockDefinitions,
@@ -275,7 +275,7 @@ impl EntityPredicate {
         relatives.into_iter().flatten().chain(type_specific)
     }
 
-    fn bake_nested<L: NameLookup>(
+    fn bake_nested<L: NameIds>(
         &self,
         registries: &Registries,
         definitions: &BlockDefinitions,
@@ -400,7 +400,7 @@ fn holds_entries(bytes: Option<&[u8]>, root: RootId) -> Result<bool, PredicateIs
     }
 }
 
-fn read_effects<L: NameLookup>(
+fn read_effects<L: NameIds>(
     file: &MobEffectsFile,
     names: &L,
 ) -> Result<Box<[EffectTest]>, PredicateIssue> {

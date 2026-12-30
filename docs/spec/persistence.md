@@ -234,8 +234,8 @@ loud error. The server reports the file and the field name, and it does not load
 server keeps no raw bag of unknown fields, and it does not write an unknown field back. This is
 decision #388. Three exceptions exist: the compounds of block entities (SAVE-CHUNK-001), the entity
 save compounds in a player file (SAVE-PLAYER-001) and the part `dimensions` (below). Issue #738
-removes the first two. The known field
-set of each file is in SAVE-LEVEL-001, SAVE-DATA-001, SAVE-CHUNK-001 and SAVE-PLAYER-001.
+removes the second. The known field set of each file is in SAVE-LEVEL-001, SAVE-DATA-001,
+SAVE-CHUNK-001 and SAVE-PLAYER-001.
 
 The part `dimensions` of `world_gen_settings.dat` has another rule. It has the format of a data pack
 file, and the reader ignores an unknown field in it, as the game does. The server writes this file
@@ -1101,17 +1101,52 @@ optional list `heights` of 16 floats.
 
 Block entities: a compound in `block_entities` has the string `id`, the ints `x`, `y` and `z` (absolute
 block coordinates), the optional compound `components`, and the keys of its block entity type. The
-reader keeps the whole compound as written. The reader checks only `id`, `x`, `y` and `z`. A key
-outside the rules of the block entity type does not fail the column. When the server cannot decode
-the keys of a block entity, it logs a warning with the `id` and the position. It keeps the
-compound, and the writer writes that compound again. The block then has no block entity in the
-world. A numeric key reads by REG-FLD-012, except the keys of BES-KEY-003 (SAVE-DEV-021). This is
-the one exception to the typed layout, and it has this reason. A typed codec for each block entity
-type is a separate body of work. Issue #738 adds typed block entities. Until then the compound of a block entity stays opaque and the writer writes it as it
-read it. The keys of a column other than the contents of these compounds are all typed.
+reader keeps the whole compound as written. A numeric key reads by REG-FLD-012, except the keys of
+BES-KEY-003 (SAVE-DEV-021). This applies also to `x`, `y` and `z`, and the writer writes them as ints.
+No compound of the list fails the column or quarantines the region.
 
-Provenance: `source_suggested` for the layout, `design` for the exception of the block entities.
-Kind: file format. Confidence: high.
+An `x` or a `z` can be outside the column. The entry then belongs to the block of this column with the
+same low 4 bits of the coordinate. Example: in the column 0 0, the `x` 27 reads as 11. The server logs a
+warning with the `id` and the position, and the next save has the new position.
+
+When two entries have one position, the server uses the later entry. It logs a warning with the `id`
+and the position of the earlier entry, and that entry is lost.
+
+An entry in one of these cases is a **kept entry**. It gives no block entity in the world:
+
+1. The `id` is absent, is not a string, or names no block entity type.
+2. A coordinate is absent, is not a number, or is out of the range of an int.
+3. The `y` is outside the dimension.
+4. The block at the position has no block entity of this type.
+5. The server cannot decode a key of the type that it never sends to a client
+   (`block-entity-sync.md`, BES-KEY-001 and BES-KEY-002). An example is a chest with `LootTable` and
+   a stack. A `LootTable` with a stack in `item` is also this case (`container-loot.md`,
+   CTL-HLD-002).
+6. The server does not support the block entity type.
+
+The server keeps the compound, and the writer writes that compound again. In the cases 1 to 5, the
+server logs a warning with the `id` and the position, as far as the entry has them. A kept entry
+with a position leaves when another block replaces the block at that position, or when a block
+entity comes there. An entry of case 2 or 3 stays in the column. The server never sends a key of a
+kept entry to a client. `block-entity-sync.md`, BES-NET-003, states what the client gets for its
+block.
+
+An invalid value of a key that the server sends makes no kept entry. An example is `SpawnData` of a
+spawner or `profile` of a skull. The block entity is in the world without the parts that BES-KEY-006
+of `block-entity-sync.md` makes absent. The server logs one warning with the `id`, the position and
+the key. The writer writes the invalid value again, until the server changes the value of that key.
+A key of the table of BES-KEY-003 with a wrong type is different: the next save has its default.
+BES-KEY-005 states the save of a side text.
+
+The compounds of the block entities are the one exception to the typed layout. All other keys of a
+column are typed.
+
+Provenance: `source_suggested` for the layout. `black_box_confirmed`
+(`tools/vanilla-server/experiments/block-entity-invalid/record.jsonl`) for the number types, for an
+entry of another column and for two entries with one position. `design` for the kept entry and for
+an invalid value that stays in the save (SAVE-DEV-022). Reason: an entry that does not decode must
+not cost the other blocks of the column, and the owner of the save can repair a compound that stays
+in the file. Kind: file format. Confidence: high.
 
 ## SAVE-TICK-001: Scheduled ticks
 
@@ -2273,7 +2308,7 @@ Provenance: `source_suggested_black_box_confirmed` for `Rotation`, and for `Moti
 the arrays `load` and `player_load` of `docs/spec/fixtures/entity-rotation.json`, from experiment
 PHY-E2 of `entity-physics.md`. `source_suggested` for `Pos` and for a NaN in `Motion`. `design` for a
 player file with a NaN in `Pos`. Kind: semantic, except the first `player_position`, which is wire.
-Confidence: high for the confirmed values, medium for the others. Experiment: E8.
+Confidence: high for the confirmed values, medium for the others. Experiment: E9.
 
 ## SAVE-OWNERSHIP-001: Ownership and eviction
 
@@ -2322,7 +2357,8 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E5 | SAVE-LEVEL-002 | Make a save directory with only `level.dat_old`. Let the game open it and read the world data. | The game reads the values of `level.dat_old`. Then the directory holds `level.dat` and `session.lock`, and no `level.dat_old`. |
 | E6 | SAVE-REGION-001, SAVE-REGION-006, SAVE-REGION-008 | Start the server with `tools/vanilla-server/run.sh serve`. Read the properties file that the server writes again. Read each region file of the overworld while the server runs. Stop the server with `SIGTERM` and read the files again. | The properties file holds `sync-chunk-writes=true` and `region-file-compression=deflate`. In each file, the first record starts at sector `2`, no two slots share a sector, each compression byte is `2`, and each payload starts with `78 9C`. While the server runs, the file length is not a multiple of `4096`. After the stop, it is. |
 | E7 | SAVE-REGION-003 | Keep the world of E6. Start the server jar that `tools/vanilla-server/run.sh fetch` gets, with commands on its standard input. Force-load three columns of `r.0.0.mca`. Fill parts of two of them with other blocks. Run `save-all flush` two times, and stop the server. Compare the header of `r.0.0.mca` with the header after E6. | Each slot that the game wrote again has a new first sector. No rewritten record stays in its old sectors. The record of one slot takes sectors `2` and `3`, which the record of another slot held after E6. The file is longer than after E6. |
-| E8 | SAVE-PLAYER-002 | Write a chunk of the entity region files with three `marker` entities. Give them the `Pos` `[4e7d, 100d, 0d]`, `[0d, 3e7d, 0d]` and `[NaN, 100d, 0d]`, and give the first one the `Motion` `[NaN, 1d, 1d]`. Start the game, force-load the columns and read `Pos` and `Motion`. | The first has x 30000512 and the velocity 0 on each axis. The second has y 20000000. The third does not exist. |
+| E8 | SAVE-CHUNK-001, `container-loot.md` CTL-GEN-004 | Run `tools/vanilla-server/experiments/block-entity-invalid/run.py`. It places a template with compounds that are not valid. Then it changes the entries of `block_entities` of one column and lets the server load and save that column. Then run `jigsaw.py` in the same directory. It places a template of one jigsaw block or one structure block for each case, with a structure and with `place template`. It also starts new worlds that generate such a structure. | With `run.py`, the server starts in each case, and the template and the column load. SAVE-DEV-022 and CTL-DEV-002 state the result of each entry. With `jigsaw.py`, the output is `jigsaw.jsonl`, and CTL-GEN-004 and CTL-DEV-005 state the result of each case. |
+| E9 | SAVE-PLAYER-002 | Write a chunk of the entity region files with three `marker` entities. Give them the `Pos` `[4e7d, 100d, 0d]`, `[0d, 3e7d, 0d]` and `[NaN, 100d, 0d]`, and give the first one the `Motion` `[NaN, 1d, 1d]`. Start the game, force-load the columns and read `Pos` and `Motion`. | The first has x 30000512 and the velocity 0 on each axis. The second has y 20000000. The third does not exist. |
 
 ## Unresolved
 
@@ -2628,3 +2664,23 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
   fraction or out of range.
 - **Bug reference:** `none`.
 - **Test:** a differential test writes each such key with its own type.
+
+### SAVE-DEV-022: A block entity that does not decode stays in the save
+
+- **Rule:** SAVE-CHUNK-001, and `container-loot.md`, CTL-GEN-004.
+- **Reference:** the game reads each entry alone.
+  - The game logs an error for an entry of the cases 1, 3 and 4 of SAVE-CHUNK-001. The entry is
+    lost, and a block that has a block entity gets a new one with default values.
+  - A coordinate that is absent or is not a number reads as 0. The entry then belongs to another
+    block, or it is lost.
+  - A Long coordinate keeps its low 32 bits, and a Double coordinate rounds down.
+  - A key of the type that is not valid gets its default, and the game logs a warning. The other
+    keys load, and the next save has the default. The same is true for a compound of a template. For
+    a key that the server sends, mcrs differs only in the save: the next save has the invalid value.
+- **Reason:** a save must not lose data because one key is not valid. A default value in place of a
+  value that does not decode removes that value at the next save.
+- **Visible to the client:** yes, only for a compound that a tool, a data pack or another version
+  wrote. The client shows the block of a kept entry with default values, as in the game. A player
+  cannot use that block, because it has no block entity in the world.
+- **Bug reference:** `none`.
+- **Test:** a differential test uses only entries that the game wrote.

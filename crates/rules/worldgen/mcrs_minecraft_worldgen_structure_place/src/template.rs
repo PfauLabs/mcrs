@@ -1,5 +1,5 @@
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
@@ -156,7 +156,7 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
                     mcrs_minecraft_loot::loot_table_keys::CHESTS_UNDERWATER_RUIN_SMALL
                 };
                 let seed = site.rng.next_java_long();
-                site.add_block_entity(GeneratedBlockEntity::chest(pos, loot.to_string(), seed));
+                site.add_block_entity(TypedBlockEntity::chest(pos, loot.to_string(), seed));
             }
             "drowned" => {
                 let biome = site.biome(pos);

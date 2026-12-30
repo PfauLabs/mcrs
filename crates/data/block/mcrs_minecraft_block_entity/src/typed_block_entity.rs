@@ -1,13 +1,13 @@
-use std::io::Cursor;
-
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_data_value::data_value;
-use mcrs_minecraft_nbt::Nbt;
+use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::{nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{from_tag, nbt_flag, nbt_int_array};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
 use mcrs_voxel::BlockPos;
@@ -15,8 +15,8 @@ use mcrs_voxel::BlockPos;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BeeOccupant, ContainerData, EMPTY_LABEL, EndGatewayData, FurnaceData, HopperData, JigsawFront,
-    Joint, SavedItem, SignText, Text, VaultConfig, apply_load_defaults,
+    BeeOccupant, ContainerData, EMPTY_LABEL, EndGatewayData, FurnaceData, HopperData, Joint,
+    SavedItem, SignText, Text, VaultConfig,
 };
 
 const EMPTY_TEMPLATE_POOL: ResourceLocation<'static> = rl!("minecraft:empty");
@@ -35,7 +35,7 @@ fn air_id() -> String {
 
 #[data_value(registry = mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
-pub enum GeneratedBlockEntity {
+pub enum TypedBlockEntity {
     Beehive {
         x: i32,
         y: i32,
@@ -79,6 +79,8 @@ pub enum GeneratedBlockEntity {
             skip_serializing_if = "Option::is_none"
         )]
         custom_name: Option<Text>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lock: Option<NbtTag>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         components: Option<NbtCompound>,
     },
@@ -371,115 +373,58 @@ fn spawner_spawn_range() -> i16 {
     4
 }
 
-impl GeneratedBlockEntity {
+impl TypedBlockEntity {
     pub fn kind_of(id: &str) -> Option<BlockEntityType> {
         BlockEntityType::read(id).filter(|kind| Self::KINDS.contains(kind))
     }
 
-    pub const LOOT_SEEDED_IDS: [&'static str; 9] = [
-        BlockEntityType::Chest.as_static_str(),
-        BlockEntityType::TrappedChest.as_static_str(),
-        BlockEntityType::Barrel.as_static_str(),
-        BlockEntityType::Dispenser.as_static_str(),
-        BlockEntityType::Dropper.as_static_str(),
-        BlockEntityType::ShulkerBox.as_static_str(),
-        BlockEntityType::Crafter.as_static_str(),
-        BlockEntityType::Hopper.as_static_str(),
-        BlockEntityType::DecoratedPot.as_static_str(),
-    ];
-
     pub fn position(&self) -> BlockPos {
         match self {
-            GeneratedBlockEntity::Beehive { x, y, z, .. }
-            | GeneratedBlockEntity::BrewingStand { x, y, z, .. }
-            | GeneratedBlockEntity::Campfire { x, y, z, .. }
-            | GeneratedBlockEntity::Comparator { x, y, z, .. }
-            | GeneratedBlockEntity::Bell { x, y, z, .. }
-            | GeneratedBlockEntity::EnderChest { x, y, z, .. }
-            | GeneratedBlockEntity::CopperGolemStatue { x, y, z, .. }
-            | GeneratedBlockEntity::Lectern { x, y, z, .. }
-            | GeneratedBlockEntity::Jigsaw { x, y, z, .. }
-            | GeneratedBlockEntity::CreakingHeart { x, y, z, .. }
-            | GeneratedBlockEntity::DecoratedPot { x, y, z, .. }
-            | GeneratedBlockEntity::BrushableBlock { x, y, z, .. }
-            | GeneratedBlockEntity::Banner { x, y, z, .. }
-            | GeneratedBlockEntity::Sign { x, y, z, .. }
-            | GeneratedBlockEntity::Skull { x, y, z, .. }
-            | GeneratedBlockEntity::SculkSensor { x, y, z, .. }
-            | GeneratedBlockEntity::MobSpawner { x, y, z, .. }
-            | GeneratedBlockEntity::TrialSpawner { x, y, z, .. }
-            | GeneratedBlockEntity::Vault { x, y, z, .. } => BlockPos::new(*x, *y, *z),
-            GeneratedBlockEntity::Chest(c)
-            | GeneratedBlockEntity::TrappedChest(c)
-            | GeneratedBlockEntity::Barrel(c)
-            | GeneratedBlockEntity::Dispenser(c) => BlockPos::new(c.x, c.y, c.z),
-            GeneratedBlockEntity::Hopper(h) => {
+            TypedBlockEntity::Beehive { x, y, z, .. }
+            | TypedBlockEntity::BrewingStand { x, y, z, .. }
+            | TypedBlockEntity::Campfire { x, y, z, .. }
+            | TypedBlockEntity::Comparator { x, y, z, .. }
+            | TypedBlockEntity::Bell { x, y, z, .. }
+            | TypedBlockEntity::EnderChest { x, y, z, .. }
+            | TypedBlockEntity::CopperGolemStatue { x, y, z, .. }
+            | TypedBlockEntity::Lectern { x, y, z, .. }
+            | TypedBlockEntity::Jigsaw { x, y, z, .. }
+            | TypedBlockEntity::CreakingHeart { x, y, z, .. }
+            | TypedBlockEntity::DecoratedPot { x, y, z, .. }
+            | TypedBlockEntity::BrushableBlock { x, y, z, .. }
+            | TypedBlockEntity::Banner { x, y, z, .. }
+            | TypedBlockEntity::Sign { x, y, z, .. }
+            | TypedBlockEntity::Skull { x, y, z, .. }
+            | TypedBlockEntity::SculkSensor { x, y, z, .. }
+            | TypedBlockEntity::MobSpawner { x, y, z, .. }
+            | TypedBlockEntity::TrialSpawner { x, y, z, .. }
+            | TypedBlockEntity::Vault { x, y, z, .. } => BlockPos::new(*x, *y, *z),
+            TypedBlockEntity::Chest(c)
+            | TypedBlockEntity::TrappedChest(c)
+            | TypedBlockEntity::Barrel(c)
+            | TypedBlockEntity::Dispenser(c) => BlockPos::new(c.x, c.y, c.z),
+            TypedBlockEntity::Hopper(h) => {
                 BlockPos::new(h.container.x, h.container.y, h.container.z)
             }
-            GeneratedBlockEntity::Furnace(f)
-            | GeneratedBlockEntity::BlastFurnace(f)
-            | GeneratedBlockEntity::Smoker(f) => BlockPos::new(f.x, f.y, f.z),
-            GeneratedBlockEntity::EndGateway(gateway) => {
-                BlockPos::new(gateway.x, gateway.y, gateway.z)
-            }
+            TypedBlockEntity::Furnace(f)
+            | TypedBlockEntity::BlastFurnace(f)
+            | TypedBlockEntity::Smoker(f) => BlockPos::new(f.x, f.y, f.z),
+            TypedBlockEntity::EndGateway(gateway) => BlockPos::new(gateway.x, gateway.y, gateway.z),
         }
-    }
-
-    pub fn wants_loot_seed(nbt: &NbtCompound) -> bool {
-        nbt.get_string("id")
-            .is_some_and(|id| Self::LOOT_SEEDED_IDS.contains(&id))
     }
 
     pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        let bytes = Nbt::new(String::new(), compound.clone()).write_unnamed()?;
-        mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes))
-    }
-
-    pub fn from_template(
-        nbt: &NbtCompound,
-        pos: BlockPos,
-        loot_seed: Option<i64>,
-        front: JigsawFront,
-    ) -> Result<Option<Self>, mcrs_minecraft_nbt::Error> {
-        let Some(kind) = nbt.get_string("id").and_then(Self::kind_of) else {
-            return Ok(None);
-        };
-        let mut compound = nbt.clone();
-        let seed = loot_seed.filter(|_| nbt.get("LootTable").is_some());
-        compound.child_tags.retain(|(key, _)| {
-            !matches!(key.as_str(), "x" | "y" | "z") && (seed.is_none() || key != "LootTableSeed")
-        });
-        compound.put_int("x", pos.x);
-        compound.put_int("y", pos.y);
-        compound.put_int("z", pos.z);
-        if let Some(seed) = seed {
-            compound.put_long("LootTableSeed", seed);
-        }
-        apply_load_defaults(kind, &mut compound, front);
-        let mut entity = Self::from_compound(&compound)?;
-        if let GeneratedBlockEntity::Sign {
-            front_text,
-            back_text,
-            ..
-        } = &mut entity
-        {
-            for text in [front_text, back_text] {
-                if text.filtered_messages.as_ref() == Some(&text.messages) {
-                    text.filtered_messages = None;
-                }
-            }
-        }
-        Ok(Some(entity))
+        from_tag(NbtTag::Compound(compound.clone()))
     }
 
     pub fn chest(pos: BlockPos, loot_table: String, loot_table_seed: i64) -> Self {
-        GeneratedBlockEntity::Chest(ContainerData::looted(pos, loot_table, loot_table_seed))
+        TypedBlockEntity::Chest(ContainerData::looted(pos, loot_table, loot_table_seed))
     }
 
     pub fn mob_spawner(pos: BlockPos, entity_id: &str) -> Self {
         let mut entity = NbtCompound::new();
         entity.put_string("id", entity_id.to_owned());
-        GeneratedBlockEntity::MobSpawner {
+        TypedBlockEntity::MobSpawner {
             x: pos.x,
             y: pos.y,
             z: pos.z,
@@ -503,8 +448,8 @@ impl GeneratedBlockEntity {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BannerLayer {
-    pub pattern: String,
-    pub color: String,
+    pub pattern: Holder<BannerPattern>,
+    pub color: DyeColor,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

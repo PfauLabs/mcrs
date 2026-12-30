@@ -111,7 +111,6 @@ mod tests {
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_gui_slots::SlotIconPlugin;
     use mcrs_minecraft_inventory_file::PlayerItems;
-    use mcrs_minecraft_item_shape::{NameLookup, NameTable};
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
@@ -121,7 +120,7 @@ mod tests {
     fn stack(path: &str, count: u8) -> ItemStack {
         let name = format!("minecraft:{path}");
         let location = ResourceLocation::read(&name).unwrap();
-        let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
+        let kind = Kind(TABLE.id(location).unwrap());
         ItemStack::new(kind, Count::new(count).unwrap())
     }
 

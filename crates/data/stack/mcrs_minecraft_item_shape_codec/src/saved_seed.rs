@@ -11,11 +11,15 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::ClickEvent;
+use mcrs_minecraft_text::DialogRef;
+use mcrs_minecraft_text::HoverEvent;
+use mcrs_minecraft_text::ItemHover;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
-use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
@@ -26,13 +30,14 @@ use serde::de::MapAccess;
 use serde::de::SeqAccess;
 use serde::de::Visitor;
 
+use mcrs_minecraft_item_shape::Bare;
 use mcrs_minecraft_item_shape::CharRange;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::Held;
 use mcrs_minecraft_item_shape::InlineForm;
 use mcrs_minecraft_item_shape::IntForm;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -47,7 +52,11 @@ use mcrs_minecraft_item_shape::Single;
 use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
+use mcrs_minecraft_item_shape::shapes::ENTITY_COMPONENTS_ROOT;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
+use crate::Dialog;
+use crate::dialog::DialogPart;
 use crate::number_seed::NumberSeed;
 use crate::page_bound;
 use crate::page_bound::count_fits;
@@ -56,23 +65,22 @@ use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 use crate::stack_key::BoundKey;
 use crate::stack_key::ID;
+use crate::stack_key::MAX_COUNT;
 use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
 use crate::stack_key::TAG_MARKER;
 use crate::written::Earlier;
+use crate::written::REMOVAL;
+use crate::written::SLOT_SIZE;
+use crate::written::VALUE;
 use crate::written::Written;
-
-const MAX_COUNT: i32 = 99;
-const VALUE: u8 = 0;
-const REMOVAL: u8 = 1;
-const SLOT_SIZE: usize = 4;
 
 pub struct SavedSeed<'a, L> {
     seed: NodeSeed<'a, 'a, L>,
 }
 
-impl<'a, L: NameLookup> SavedSeed<'a, L> {
+impl<'a, L: NameIds> SavedSeed<'a, L> {
     #[must_use]
     pub fn new(
         table: ShapeTable<'a>,
@@ -111,12 +119,7 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
         node: NodeId,
         output: &'a mut Vec<u8>,
     ) -> Self {
-        let reader = SavedReader {
-            table,
-            root,
-            names,
-            entries: EntryMode::Name,
-        };
+        let reader = SavedReader::new(table, root, names);
         Self {
             seed: NodeSeed {
                 reader,
@@ -127,7 +130,7 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
     }
 }
 
-impl<L: NameLookup> SavedSeed<'_, L> {
+impl<L: NameIds> SavedSeed<'_, L> {
     pub fn write<T: Serialize + ?Sized>(mut self, value: &T) -> Result<(), ShapeError> {
         self.seed.reader.entries = EntryMode::Id;
         let mut recorded = Vec::new();
@@ -137,7 +140,7 @@ impl<L: NameLookup> SavedSeed<'_, L> {
     }
 }
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for SavedSeed<'_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for SavedSeed<'_, L> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -149,7 +152,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for SavedSeed<'_, L> {
     }
 }
 
-impl<L: NameLookup> SavedSeed<'_, L> {
+impl<L: NameIds> SavedSeed<'_, L> {
     fn read<'de, D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
         let NodeSeed { reader, node, out } = self.seed;
         let start = out.len();
@@ -160,6 +163,21 @@ impl<L: NameLookup> SavedSeed<'_, L> {
         read
     }
 }
+
+pub(crate) fn check_events<L: NameIds>(
+    table: ShapeTable<'_>,
+    root: RootId,
+    names: &L,
+    text: &Text,
+) -> Result<(), ShapeError> {
+    SavedReader::new(table, root, names).events(text)
+}
+
+pub fn check_dialog<L: NameIds>(dialog: &NbtCompound, names: &L) -> Result<(), ShapeError> {
+    SavedReader::new(SHAPES, ENTITY_COMPONENTS_ROOT, names).dialog(dialog)
+}
+
+pub const MAX_NESTED_EVENTS: u8 = 16;
 
 fn fail<E: de::Error>(error: ShapeError) -> E {
     E::custom(error)
@@ -176,6 +194,7 @@ struct SavedReader<'t, L> {
     root: RootId,
     names: &'t L,
     entries: EntryMode,
+    nested_events: u8,
 }
 
 impl<L> Clone for SavedReader<'_, L> {
@@ -225,14 +244,6 @@ struct Fields {
 }
 
 #[derive(Clone, Copy)]
-struct PatchEntry {
-    marker: u8,
-    component: ComponentType,
-    start: usize,
-    end: usize,
-}
-
-#[derive(Clone, Copy)]
 enum Cases<'t> {
     Record(&'t [Field]),
     Choice {
@@ -274,12 +285,36 @@ enum Keyed {
     PredicateOnly(u16),
 }
 
-impl<'t, L: NameLookup> SavedReader<'t, L> {
+impl<'t, L: NameIds> SavedReader<'t, L> {
+    fn new(table: ShapeTable<'t>, root: RootId, names: &'t L) -> Self {
+        Self {
+            table,
+            root,
+            names,
+            entries: EntryMode::Name,
+            nested_events: 0,
+        }
+    }
+
     fn of(self, component: ComponentType) -> Self {
         Self {
             root: RootId::Component(component),
             ..self
         }
+    }
+
+    fn nested(self) -> Result<Self, ShapeError> {
+        let nested_events = self
+            .nested_events
+            .checked_add(1)
+            .filter(|depth| *depth <= MAX_NESTED_EVENTS)
+            .ok_or(ShapeError::TooManyNestedEvents {
+                max: MAX_NESTED_EVENTS,
+            })?;
+        Ok(Self {
+            nested_events,
+            ..self
+        })
     }
 
     fn bad(self) -> ShapeError {
@@ -315,11 +350,11 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn var_int(self, value: i32, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        VarInt(value).encode(&mut *out).map_err(|_| self.bad())
+        self.written().var_int(value, out)
     }
 
     fn count(self, count: usize, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        self.var_int(i32::try_from(count).map_err(|_| self.bad())?, out)
+        self.written().count(count, out)
     }
 
     fn prefix(self, start: usize, count: usize, out: &mut Vec<u8>) -> Result<(), ShapeError> {
@@ -327,16 +362,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         self.count(count, out)?;
         let size = out.len().saturating_sub(end);
         out.get_mut(start..).ok_or(self.bad())?.rotate_right(size);
-        Ok(())
-    }
-
-    fn cut(self, range: Range<usize>, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let removed = range.len();
-        out.get_mut(range.start..)
-            .filter(|tail| tail.len() >= removed)
-            .ok_or(self.bad())?
-            .rotate_left(removed);
-        out.truncate(out.len().saturating_sub(removed));
         Ok(())
     }
 
@@ -493,8 +518,13 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         match shape {
-            Shape::Name => {
-                let name = self.location(scalar.text().ok_or_else(|| self.bad())?)?;
+            Shape::Name | Shape::TagName => {
+                let text = scalar.text().ok_or_else(|| self.bad())?;
+                let text = match shape {
+                    Shape::TagName => text.strip_prefix(TAG_MARKER).ok_or_else(|| self.bad())?,
+                    _ => text,
+                };
+                let name = self.location(text)?;
                 self.count(name.len(), out)?;
                 out.extend(name.namespace().as_bytes());
                 out.push(b':');
@@ -597,28 +627,25 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     fn bare(
         self,
         fields: &'t [Field],
-        bare: u8,
+        bare: Bare,
         out: &mut Vec<u8>,
     ) -> Result<(usize, NodeId), ShapeError> {
-        let field = fields.get(usize::from(bare)).ok_or(self.bad())?;
+        let node = self.table.bare_node(fields, bare).ok_or(self.bad())?;
         let scratch = out.len();
         out.push(0);
-        out.push(bare);
+        out.push(bare.field());
         out.extend_from_slice(&[0; ENTRY_LENGTH]);
-        Ok((scratch, self.value_node(field)))
-    }
-
-    fn bare_text(self, fields: &[Field], bare: u8) -> bool {
-        fields
-            .get(usize::from(bare))
-            .is_some_and(|field| matches!(self.peel(self.value_node(field)), Ok((_, Shape::Text))))
+        if matches!(bare, Bare::Element(_)) {
+            self.var_int(1, out)?;
+        }
+        Ok((scratch, node))
     }
 
     fn filterable_text(
         self,
         node: NodeId,
         fields: &'t [Field],
-        bare: u8,
+        bare: Bare,
         tag: &NbtTag,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
@@ -960,7 +987,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 .map(|field| field.name)
                 .ok_or_else(|| fail(self.bad()))
         };
-        let (key_name, value_name) = (field_name(key)?, field_name(*bare)?);
+        let (key_name, value_name) = (field_name(key)?, field_name(bare.field())?);
         let start = out.len();
         let mut keys: usize = 0;
         let mut count: usize = 0;
@@ -1287,15 +1314,23 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             };
             let shape = self.shape(field.shape)?;
             if let Some(range) = given {
-                if field.default == FieldDefault::Absent && matches!(shape, Shape::Optional(_)) {
+                if matches!(field.default, FieldDefault::Absent | FieldDefault::Unstated)
+                    && matches!(shape, Shape::Optional(_))
+                {
                     out.push(1);
                 }
                 out.extend_from_within(range);
                 continue;
             }
             match (field.default, shape) {
-                (FieldDefault::Absent, Shape::Optional(_)) => out.push(0),
+                (FieldDefault::Absent | FieldDefault::Unstated, Shape::Optional(_)) => out.push(0),
                 (FieldDefault::Absent, _) => return Err(self.bad()),
+                (FieldDefault::Unstated, _) => {
+                    return Err(ShapeError::NoValue {
+                        root: self.root,
+                        field: field.name,
+                    });
+                }
                 (FieldDefault::Constant(_) | FieldDefault::Field(_), _) => {
                     self.written().default(case.fields, index, record, out)?;
                 }
@@ -1314,7 +1349,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let case = self.case(cases, 0).ok_or(self.bad())?;
         let scratch = scratch..out.len();
         self.assemble(case, cases, scratch.clone(), out)?;
-        self.cut(scratch, out)
+        self.written().cut(scratch, out)
     }
 
     fn choice<'de, A: MapAccess<'de>>(
@@ -1340,7 +1375,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 self.tagged_case(cases, read.tag, scratch.clone(), out)
             }
         };
-        chosen.and_then(|()| self.cut(scratch, out)).map_err(fail)
+        chosen
+            .and_then(|()| self.written().cut(scratch, out))
+            .map_err(fail)
     }
 
     fn bool_case(
@@ -1510,9 +1547,69 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         self.entry_id(NameTable::Item, text)
     }
 
+    fn hover_stack(self, item: &ItemHover) -> Result<(), ShapeError> {
+        self.item(item.id.as_str())?;
+        if !(1..=MAX_COUNT).contains(&item.count) {
+            return Err(self.bad());
+        }
+        let mut out = Vec::new();
+        self.map_seed(MapRead::Components, &mut out)
+            .deserialize(TagDeserializer(&item.components))
+            .map_err(|_| self.bad())
+    }
+
+    fn events(self, text: &Text) -> Result<(), ShapeError> {
+        text.try_for_each_style(&mut |style| {
+            if let Some(click) = &style.click_event {
+                self.click(click)?;
+            }
+            match &style.hover_event {
+                Some(HoverEvent::ShowItem(item)) => self.nested()?.hover_stack(item),
+                Some(HoverEvent::ShowEntity { id, .. }) => {
+                    self.entry_id(NameTable::EntityType, id.as_str()).map(drop)
+                }
+                Some(HoverEvent::ShowText { .. }) | None => Ok(()),
+            }
+        })
+    }
+
+    fn click(self, click: &ClickEvent) -> Result<(), ShapeError> {
+        match click {
+            ClickEvent::ShowDialog { dialog } => self.dialog_ref(dialog),
+            _ => Ok(()),
+        }
+    }
+
+    fn dialog_ref(self, dialog: &DialogRef) -> Result<(), ShapeError> {
+        match dialog {
+            DialogRef::Reference(id) => self.entry_id(NameTable::Dialog, id.as_str()).map(drop),
+            DialogRef::Inline(inline) => self.nested()?.dialog(inline),
+        }
+    }
+
+    fn dialog(self, inline: &NbtCompound) -> Result<(), ShapeError> {
+        let mut dialog: Dialog = from_compound(inline).map_err(|_| self.bad())?;
+        dialog.try_for_each_part(&mut |part| match part {
+            DialogPart::Text(text) => self.events(text),
+            DialogPart::Item(item) => self.hover_stack(item),
+            DialogPart::Click(click) => self.click(click),
+            DialogPart::Dialog(dialog) => self.dialog_ref(dialog),
+            DialogPart::Tag(tag) => {
+                let name = self.location(tag.as_str())?;
+                self.names
+                    .tag_id(NameTable::Dialog, name)
+                    .map(drop)
+                    .ok_or_else(|| {
+                        ShapeError::unknown_tag(self.root, NameTable::Dialog).naming(name)
+                    })
+            }
+        })
+    }
+
     fn item_only(self, text: &str, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         let item = self.item(text)?;
-        self.finish_stack(Some(item), None, out.len(), out)
+        self.written()
+            .finish_stack(Some(item), None, out.len(), out)
     }
 
     fn stack<'de, A: MapAccess<'de>>(self, mut map: A, out: &mut Vec<u8>) -> Result<(), A::Error> {
@@ -1535,7 +1632,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 }
             }
         }
-        self.finish_stack(item, count, scratch, out).map_err(fail)
+        self.written()
+            .finish_stack(item, count, scratch, out)
+            .map_err(fail)
     }
 
     fn patch_key(self, name: &str) -> Result<(u8, ComponentType, NodeId), ShapeError> {
@@ -1547,29 +1646,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         Ok((marker, component, root))
     }
 
-    fn patch_entry(self, at: usize, out: &[u8]) -> Result<PatchEntry, ShapeError> {
-        let marker = *out.get(at).ok_or_else(|| self.bad())?;
-        let start = at.saturating_add(1);
-        let mut rest = out.get(start..).ok_or_else(|| self.bad())?;
-        let raw = self.splitter().var_int(&mut rest)?;
-        let component = u16::try_from(raw)
-            .map(ComponentType)
-            .map_err(|_| self.bad())?;
-        if marker == VALUE {
-            let root = self
-                .table
-                .component_root(component)
-                .ok_or_else(|| self.bad())?;
-            self.of(component).splitter().split(root, &mut rest)?;
-        }
-        Ok(PatchEntry {
-            marker,
-            component,
-            start,
-            end: out.len().saturating_sub(rest.len()),
-        })
-    }
-
     fn components<'de, A: MapAccess<'de>>(
         self,
         mut map: A,
@@ -1579,7 +1655,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         while let Some((marker, component, root)) =
             map.next_key_seed(StrSeed(|name: &str| self.patch_key(name)))?
         {
-            self.replace(start, marker, component, out).map_err(fail)?;
+            self.written()
+                .replace(start, marker, component, out)
+                .map_err(fail)?;
             out.push(marker);
             self.var_int(i32::from(component.0), out).map_err(fail)?;
             if marker == VALUE {
@@ -1589,72 +1667,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             }
         }
         Ok(())
-    }
-
-    fn replace(
-        self,
-        start: usize,
-        marker: u8,
-        component: ComponentType,
-        out: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        let mut at = start;
-        while at < out.len() {
-            let entry = self.patch_entry(at, out)?;
-            if entry.component != component {
-                at = entry.end;
-                continue;
-            }
-            if entry.marker == marker {
-                return Err(self.bad());
-            }
-            return self.cut(at..entry.end, out);
-        }
-        Ok(())
-    }
-
-    fn finish_stack(
-        self,
-        item: Option<i32>,
-        count: Option<Scalar<'static>>,
-        scratch: usize,
-        out: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        let item = item.ok_or_else(|| self.bad())?;
-        let count = match count {
-            Some(count) => count.int().ok_or_else(|| self.bad())?,
-            None => 1,
-        };
-        if !(1..=MAX_COUNT).contains(&count) {
-            return Err(self.bad());
-        }
-        let entries = scratch..out.len();
-        let mut counts = [0_usize; 2];
-        let mut at = entries.start;
-        while at < entries.end {
-            let entry = self.patch_entry(at, out)?;
-            let kind = counts
-                .get_mut(usize::from(entry.marker))
-                .ok_or_else(|| self.bad())?;
-            *kind = kind.saturating_add(1);
-            at = entry.end;
-        }
-        self.var_int(item, out)?;
-        self.var_int(count, out)?;
-        for kind in counts {
-            self.count(kind, out)?;
-        }
-        for marker in [VALUE, REMOVAL] {
-            let mut at = entries.start;
-            while at < entries.end {
-                let entry = self.patch_entry(at, out)?;
-                if entry.marker == marker {
-                    out.extend_from_within(entry.start..entry.end);
-                }
-                at = entry.end;
-            }
-        }
-        self.cut(entries, out)
     }
 
     fn slots<'de, A: SeqAccess<'de>>(
@@ -1672,61 +1684,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             count = count.saturating_add(1);
         }
         self.check_count(count, 0, max).map_err(fail)?;
-        self.finish_slots(max, scratch, out).map_err(fail)
-    }
-
-    fn slot_entry(self, at: usize, out: &[u8]) -> Result<(i32, Range<usize>), ShapeError> {
-        let start = at.saturating_add(SLOT_SIZE);
-        let slot = out.get(at..start).ok_or_else(|| self.bad())?;
-        let slot = i32::from_be_bytes(slot.try_into().map_err(|_| self.bad())?);
-        let mut rest = out.get(start..).ok_or_else(|| self.bad())?;
-        let stack = self.splitter().split_stack(&mut rest)?;
-        Ok((slot, start..start.saturating_add(stack.len())))
-    }
-
-    fn finish_slots(self, max: u32, scratch: usize, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let entries = scratch..out.len();
-        let mut kept: usize = 0;
-        let mut at = entries.start;
-        while at < entries.end {
-            let (slot, stack) = self.slot_entry(at, out)?;
-            let slot = u32::try_from(slot)
-                .ok()
-                .filter(|slot| *slot < max)
-                .and_then(|slot| usize::try_from(slot).ok())
-                .ok_or_else(|| self.bad())?;
-            kept = kept.max(slot.saturating_add(1));
-            at = stack.end;
-        }
-        self.count(kept, out)?;
-        for slot in 0..kept {
-            match self.find_slot(entries.clone(), slot, out)? {
-                Some(stack) => {
-                    out.push(1);
-                    out.extend_from_within(stack);
-                }
-                None => out.push(0),
-            }
-        }
-        self.cut(entries, out)
-    }
-
-    fn find_slot(
-        self,
-        entries: Range<usize>,
-        slot: usize,
-        out: &[u8],
-    ) -> Result<Option<Range<usize>>, ShapeError> {
-        let mut last = None;
-        let mut at = entries.start;
-        while at < entries.end {
-            let (found, stack) = self.slot_entry(at, out)?;
-            at = stack.end;
-            if usize::try_from(found).is_ok_and(|found| found == slot) {
-                last = Some(stack);
-            }
-        }
-        Ok(last)
+        self.written().finish_slots(max, scratch, out).map_err(fail)
     }
 
     fn slot<'de, A: MapAccess<'de>>(self, mut map: A, out: &mut Vec<u8>) -> Result<(), A::Error> {
@@ -1776,7 +1734,7 @@ struct NodeSeed<'t, 'o, L> {
     out: &'o mut Vec<u8>,
 }
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -1787,6 +1745,9 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 let text = <Text>::deserialize(deserializer)?;
                 if page_bound::has_pages(reader.root) && !page_bound::within_page_bound(&text) {
                     return Err(fail(reader.bad()));
+                }
+                if let EntryMode::Name = reader.entries {
+                    reader.events(&text).map_err(fail)?;
                 }
                 TextTape::record(&text, out).map_err(|_| fail(reader.bad()))
             }
@@ -1810,7 +1771,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
             Shape::Record {
                 fields,
                 bare: Some(bare),
-            } if reader.bare_text(fields, *bare) => {
+            } if reader.table.bare_is_compound(fields, *bare) => {
                 let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
                 reader
                     .filterable_text(node, fields, *bare, &tag, out)
@@ -1831,7 +1792,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
 
 struct FieldSeed<'t, 'o, L>(NodeSeed<'t, 'o, L>);
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for FieldSeed<'_, '_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for FieldSeed<'_, '_, L> {
     type Value = bool;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<bool, D::Error> {
@@ -1839,7 +1800,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for FieldSeed<'_, '_, L> {
     }
 }
 
-impl<'de, L: NameLookup> Visitor<'de> for FieldSeed<'_, '_, L> {
+impl<'de, L: NameIds> Visitor<'de> for FieldSeed<'_, '_, L> {
     type Value = bool;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -1866,7 +1827,7 @@ struct NodeVisitor<'t, 'o, L> {
     out: &'o mut Vec<u8>,
 }
 
-impl<L: NameLookup> NodeVisitor<'_, '_, L> {
+impl<L: NameIds> NodeVisitor<'_, '_, L> {
     fn scalar<E: de::Error>(self, scalar: Scalar<'_>) -> Result<(), E> {
         self.reader
             .scalar(self.node, scalar, self.out)
@@ -1874,7 +1835,7 @@ impl<L: NameLookup> NodeVisitor<'_, '_, L> {
     }
 }
 
-impl<'de, L: NameLookup> Visitor<'de> for NodeVisitor<'_, '_, L> {
+impl<'de, L: NameIds> Visitor<'de> for NodeVisitor<'_, '_, L> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1927,7 +1888,7 @@ struct MapSeed<'t, 'o, L> {
     out: &'o mut Vec<u8>,
 }
 
-impl<'de, L: NameLookup> DeserializeSeed<'de> for MapSeed<'_, '_, L> {
+impl<'de, L: NameIds> DeserializeSeed<'de> for MapSeed<'_, '_, L> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -1935,7 +1896,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for MapSeed<'_, '_, L> {
     }
 }
 
-impl<'de, L: NameLookup> Visitor<'de> for MapSeed<'_, '_, L> {
+impl<'de, L: NameIds> Visitor<'de> for MapSeed<'_, '_, L> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

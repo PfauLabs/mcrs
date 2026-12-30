@@ -6,12 +6,17 @@ use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_snbt::parse_compound;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
 
 use crate::server::click::joined;
 use crate::server::click::sent;
@@ -187,6 +192,67 @@ fn inv_cre_004_the_creative_packet_sets_a_stack_with_its_patch() {
         Some(patched_stone()),
         "the set stack holds the patch"
     );
+}
+
+#[test]
+fn inv_cre_007_a_stack_whose_name_hovers_an_unreadable_item_disconnects() {
+    let shown = |id: &str| {
+        format!(
+            r#"{{"text": "x", "hover_event": {{"action": "show_item", "id": "minecraft:{id}"}}}}"#
+        )
+    };
+    let nested = |id: &str| {
+        format!(
+            r#"{{"text": "x", "hover_event": {{"action": "show_text", "value": {}}}}}"#,
+            shown(id)
+        )
+    };
+    let cases = [
+        (GameMode::Creative, shown("no_such_item"), false),
+        (GameMode::Creative, nested("no_such_item"), false),
+        (GameMode::Survival, shown("no_such_item"), false),
+        (GameMode::Creative, shown("dirt"), true),
+        (GameMode::Creative, nested("dirt"), true),
+    ];
+    for (mode, name, taken) in cases {
+        let mut app = app();
+        let world = app.world_mut();
+        let player = joined(world);
+        world.entity_mut(player).insert(PlayerGameMode(mode));
+        let mut text = Vec::new();
+        NbtTag::Compound(parse_compound(&name).expect("a text"))
+            .encode(&mut text)
+            .expect("the text encodes");
+        let kind = DataComponentType::CustomName.id().number();
+        let mut body = 36_i16.to_be_bytes().to_vec();
+        body.push(1);
+        VarInt(i32::from(STONE.0))
+            .encode(&mut body)
+            .expect("the item");
+        body.extend([1, 0]);
+        VarInt(i32::from(kind)).encode(&mut body).expect("the type");
+        VarInt(i32::try_from(text.len()).expect("a short text"))
+            .encode(&mut body)
+            .expect("the length");
+        body.extend(text);
+        world.trigger(Received::<ServerboundSetCreativeModeSlot>::new(
+            player,
+            body.into(),
+        ));
+        world.flush();
+
+        world.run_schedule(FixedUpdate);
+
+        let set = slot_stack(world, player, 0).is_some_and(|stack| !stack.patch().is_empty());
+        assert_eq!(set, taken, "{name}");
+        let expected: &[&str] = if taken {
+            &[]
+        } else {
+            assert_eq!(stacks(world, player), [(0, STONE, 5)], "{name}");
+            &["disconnect MalformedPacket"]
+        };
+        assert_eq!(sent(world), expected, "{name}");
+    }
 }
 
 #[test]

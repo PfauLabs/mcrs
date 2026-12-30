@@ -1,11 +1,12 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_item_shape::Fate;
+use mcrs_minecraft_protocol_translation_rules::ComponentAt;
+use mcrs_minecraft_protocol_translation_rules::ComponentRule;
+use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, ShapeError, Token, WireCheck, WireSink,
-};
-use mcrs_minecraft_item_shape_codec::SavedPlace;
+use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
@@ -13,16 +14,15 @@ use mcrs_minecraft_protocol_layout::Layouts;
 use mcrs_minecraft_protocol_translation_core::Direction;
 use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{HopContext, Records, SessionState};
-use mcrs_minecraft_protocol_translation_rules::debug_stick_node;
 use mcrs_minecraft_protocol_translation_rules::same_key;
 use mcrs_minecraft_protocol_translation_rules::slot_display;
 use mcrs_minecraft_protocol_translation_rules::{
-    AdvancementPosition, Count, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
+    AdvancementPosition, MissingComponent, RecipeRules, RemovalCut, StackForm, StackRules,
     StackSplice, Stacks, TagForm, item_packet, item_route, mapped_component, no_prelude,
 };
 
+use crate::body::NBT_RULES;
 use crate::profile;
-use crate::saved::{self, HOVERS};
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 const NBT_COMPOUND: u8 = 10;
@@ -33,6 +33,7 @@ const PARTIAL: bool = false;
 const OCCUPANT_NBT_DEPTH: u32 = 2;
 
 pub(crate) static RULES: StackRules = StackRules {
+    nbt: &NBT_RULES,
     patch,
     prelude: no_prelude,
     slot_display,
@@ -44,7 +45,6 @@ pub(crate) static RULES: StackRules = StackRules {
     displayed: StackForm::Stack,
     advancement: AdvancementPosition::InDisplay,
     recipes: RecipeRules::NATIVE,
-    text: |e, field| HOVERS.text(e, field),
 };
 
 pub(crate) fn item_packets(
@@ -79,8 +79,7 @@ fn patch<'a>(
     input: &mut &'a [u8],
     level: u32,
 ) -> Result<(), ShapeError> {
-    let shapes = &core.remaps().from.stacks;
-    shapes.patch(input, level, &mut Splice { core })
+    hop_patch(core, input, level, Cases)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -120,6 +119,8 @@ fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
     i32::try_from(index).ok()
 }
 
+struct Cases;
+
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
 }
@@ -151,40 +152,6 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             Direction::Down => remaps.from,
             Direction::Up => remaps.to,
         }
-    }
-
-    fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let remaps = self.core.remaps();
-        if debug_stick_node(remaps.from, node) {
-            let mut tag = self.core.saved_tag(nbt)?;
-            let walked = saved::debug_stick(self.hop(), &mut tag);
-            return self.walked_saved(nbt, &tag, &walked);
-        }
-        let Some((place, root)) = SavedPlace::of(remaps.from.stacks, remaps.to.stacks, node) else {
-            return Ok(());
-        };
-        let mut tag = self.core.saved_tag(nbt)?;
-        match (
-            saved::walk(&HOVERS, self.hop(), remaps.to, root, &mut tag),
-            place,
-        ) {
-            (Ok(walked), _) => self.walked_saved(nbt, &tag, &walked),
-            (Err(_), SavedPlace::Lock) => self.core.remove_later(nbt.at),
-            (Err(error), SavedPlace::Predicate) => Err(self.core.fail(TranslateError::from(error))),
-        }
-    }
-
-    fn walked_saved(
-        &mut self,
-        nbt: Token<'a>,
-        tag: &NbtTag,
-        walked: &saved::Walked,
-    ) -> Result<(), ShapeError> {
-        self.core.count(walked.lost);
-        if walked.changed {
-            self.core.replace(nbt.at, nbt.rest, tag)?;
-        }
-        Ok(())
     }
 
     fn typed_down(
@@ -258,6 +225,7 @@ impl<'a> Splice<'_, '_, 'a, '_> {
                 continue;
             };
             compound.child_tags.retain(|(name, _)| name != ID);
+            let compound = older_forms(compound, &mut pruned);
             occupants.push((VarInt(id), compound, ticks_in_hive, min_ticks_in_hive));
         }
         self.core.count(pruned);
@@ -269,19 +237,22 @@ impl<'a> Splice<'_, '_, 'a, '_> {
         keys: &[&str],
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let at = *input;
         let span = split_wire_below(input, level.saturating_sub(1))
             .map_err(|_| self.core.fail(malformed()))?;
         let typed =
             compound(span).and_then(|compound| type_id(&compound, keys).map(|id| (id, compound)));
         let Some((id, mut compound)) = typed else {
-            return self.core.remove_later(at);
+            return Ok(Fate::Removed);
         };
         compound.child_tags.retain(|(name, _)| name != ID);
+        let mut lost = 0;
+        let compound = older_forms(compound, &mut lost);
+        self.core.count(lost);
         self.core
             .replace(at, input, &(VarInt(id), &compound))
-            .map(drop)
+            .map(|_| Fate::Kept)
     }
 
     fn profile_id(&mut self) -> Result<u16, ShapeError> {
@@ -344,81 +315,65 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     }
 }
 
-impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count<'a>;
+fn older_forms(compound: NbtCompound, lost: &mut u64) -> NbtCompound {
+    let mut tag = NbtTag::Compound(compound);
+    *lost = lost.saturating_add(NBT_RULES.tree(Direction::Up, &mut tag));
+    match tag {
+        NbtTag::Compound(compound) => compound,
+        _ => NbtCompound::new(),
+    }
+}
 
-    fn entry(
+impl<'a> ComponentRule<'a> for Cases {
+    fn component(
         &mut self,
-        table: NameTable,
-        id: i32,
-        form: IdForm,
-        token: Token<'a>,
-    ) -> Result<i32, ShapeError> {
-        self.core.entry(table, id, form, token)
-    }
-
-    fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
-        self.core.retarget_component(raw, token)
-    }
-
-    fn takes(&self, component: ComponentType) -> bool {
-        special(self.core, component).is_some()
-    }
-
-    fn value(
-        &mut self,
-        walk: WireCheck<'_>,
-        component: ComponentType,
-        root: NodeId,
-        input: &mut &'a [u8],
-        level: u32,
-    ) -> Result<(), ShapeError> {
-        match (special(self.core, component), self.hop()) {
+        core: &mut StackSplice<'_, 'a, '_>,
+        at: ComponentAt<'_, '_, 'a>,
+    ) -> Result<Option<Fate>, ShapeError> {
+        let ComponentAt {
+            component,
+            input,
+            level,
+            ..
+        } = at;
+        let mut splice = Splice { core };
+        let fate = match (special(splice.core, component), splice.hop()) {
             (Some(Special::EntityData), Direction::Down) => {
-                let keys = self.entity_names()?;
-                self.typed_down(keys, input, level)
+                let keys = splice.entity_names()?;
+                splice.typed_down(keys, input, level)?;
+                Fate::Kept
             }
             (Some(Special::EntityData), Direction::Up) => {
-                let keys = self.entity_names()?;
-                self.typed_up(keys, input, level)
+                let keys = splice.entity_names()?;
+                splice.typed_up(keys, input, level)?
             }
             (Some(Special::BlockEntityData), Direction::Down) => {
-                let keys = self.block_entity_names()?;
-                self.typed_down(keys, input, level)
+                let keys = splice.block_entity_names()?;
+                splice.typed_down(keys, input, level)?;
+                Fate::Kept
             }
             (Some(Special::BlockEntityData), Direction::Up) => {
-                let keys = self.block_entity_names()?;
-                self.typed_up(keys, input, level)
+                let keys = splice.block_entity_names()?;
+                splice.typed_up(keys, input, level)?
             }
-            (Some(Special::Bees), Direction::Down) => self.bees_down(input, level),
-            (Some(Special::Bees), Direction::Up) => self.bees_up(input, level),
-            (Some(Special::Profile), Direction::Down) => self.profile_down(input, level),
-            (Some(Special::Profile), Direction::Up) => self.profile_up(input, level),
-            (None, _) => walk.value(root, input, level, self),
-        }
-    }
-
-    fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        self.core.walked(entry)
-    }
-
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        self.saved_walk(node, nbt)
-    }
-
-    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
-        self.core.hold(count)
-    }
-
-    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
-        self.core.recount(count, kept)
-    }
-
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        self.core.cut(from, to, kind)
-    }
-
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        self.core.text(token)
+            (Some(Special::Bees), Direction::Down) => {
+                splice.bees_down(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Bees), Direction::Up) => {
+                splice.bees_up(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Profile), Direction::Down) => {
+                splice.profile_down(input, level)?;
+                Fate::Kept
+            }
+            (Some(Special::Profile), Direction::Up) => {
+                splice.profile_up(input, level)?;
+                Fate::Kept
+            }
+            (None, _) => return Ok(None),
+        };
+        Ok(Some(fate))
     }
 }

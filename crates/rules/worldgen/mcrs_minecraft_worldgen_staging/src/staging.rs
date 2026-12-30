@@ -1,6 +1,6 @@
 use crate::ColumnBlocks;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_chunk::{
     ColumnHeights, PalettedContainer, VoxelId,
     voxel_palette::{BiomePalette, BlockPalette},
@@ -135,7 +135,7 @@ pub enum RungMerge {
 pub struct ColumnDelta {
     pub source_rank: u8,
     pub writes: Vec<(u32, VoxelId)>,
-    pub block_entities: Vec<GeneratedBlockEntity>,
+    pub block_entities: Vec<SavedBlockEntity>,
     pub entities: Vec<GeneratedEntity>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
 }
@@ -147,7 +147,7 @@ pub struct FilledSnapshot {
     pub sections: Vec<Option<SectionData>>,
     pub terrain: TerrainHeightmaps,
     pub maps: ColumnHeightmapSet,
-    pub block_entities: Vec<GeneratedBlockEntity>,
+    pub block_entities: Vec<SavedBlockEntity>,
     pub entities: Vec<GeneratedEntity>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
 }
@@ -340,7 +340,7 @@ impl StagingStore {
         self.set_stage(col, Stage::Merged(rung as u8));
     }
 
-    pub fn deliver(&mut self, col: ColumnPos) -> Vec<GeneratedBlockEntity> {
+    pub fn deliver(&mut self, col: ColumnPos) -> Vec<SavedBlockEntity> {
         self.set_stage(col, Stage::Delivered);
         self.take_entities(col);
         self.block_entities(col)
@@ -372,7 +372,7 @@ impl StagingStore {
     }
 
     #[must_use]
-    pub(crate) fn block_entities(&self, col: ColumnPos) -> Vec<GeneratedBlockEntity> {
+    pub(crate) fn block_entities(&self, col: ColumnPos) -> Vec<SavedBlockEntity> {
         self.columns
             .get(&col)
             .and_then(ColumnEntry::top)
@@ -531,11 +531,11 @@ pub fn merge_column(
 }
 
 fn settle_block_entities<'a>(
-    entities: impl Iterator<Item = &'a GeneratedBlockEntity>,
+    entities: impl Iterator<Item = &'a SavedBlockEntity>,
     merged: &FilledSnapshot,
     has_block_entity: &StateMask,
-) -> Vec<GeneratedBlockEntity> {
-    let mut settled: Vec<GeneratedBlockEntity> = Vec::new();
+) -> Vec<SavedBlockEntity> {
+    let mut settled: Vec<SavedBlockEntity> = Vec::new();
     for entity in entities {
         match settled
             .iter_mut()
@@ -546,7 +546,9 @@ fn settle_block_entities<'a>(
         }
     }
     settled.retain(|entity| {
-        let at = entity.position();
+        let Some(at) = entity.position() else {
+            return false;
+        };
         let local = LocalPos::from(at);
         merged
             .slot(at.y)
@@ -561,6 +563,11 @@ fn settle_block_entities<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
+
+    fn saved(typed: TypedBlockEntity) -> SavedBlockEntity {
+        SavedBlockEntity::from_typed(typed).unwrap()
+    }
 
     #[test]
     fn negative_columns_colour_like_positive_ones() {
@@ -760,12 +767,12 @@ mod tests {
         let col = ColumnPos::new(3, -4);
         let mut store = StagingStore::default();
         let mut merged = bare(col);
-        merged.block_entities = vec![GeneratedBlockEntity::Beehive {
+        merged.block_entities = vec![saved(TypedBlockEntity::Beehive {
             x: 50,
             y: 70,
             z: -60,
             bees: Vec::new(),
-        }];
+        })];
         store.insert_staged(col, 0, Arc::new(merged));
 
         let first = store.block_entities(col);
@@ -782,12 +789,12 @@ mod tests {
         let mut store = StagingStore::default();
         let col = ColumnPos::new(100, 0);
         let mut merged = bare(col);
-        merged.block_entities = vec![GeneratedBlockEntity::Beehive {
+        merged.block_entities = vec![saved(TypedBlockEntity::Beehive {
             x: 1600,
             y: 70,
             z: 4,
             bees: Vec::new(),
-        }];
+        })];
         store.insert_staged(col, 0, Arc::new(merged));
         store.set_stage(col, Stage::Merged(0));
 

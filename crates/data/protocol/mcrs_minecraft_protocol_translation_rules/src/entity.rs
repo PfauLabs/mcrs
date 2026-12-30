@@ -14,8 +14,9 @@ use mcrs_minecraft_protocol_translation_core::{
     TranslateError,
 };
 
+use crate::stack::StackRules;
 use crate::stack::{StackWalk, Stacks};
-use crate::text::Hovers;
+use crate::text::NbtRules;
 use crate::{Ctx, Handled};
 
 pub struct AddedEntity {
@@ -263,7 +264,7 @@ pub fn filter_entity_data(
 
 #[derive(Clone, Copy)]
 pub struct Walks {
-    pub stack: StackWalk,
+    pub rules: &'static StackRules,
     pub particle: StackWalk,
 }
 
@@ -271,7 +272,6 @@ pub fn map_entity_value(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
     serializer: i32,
-    hovers: &Hovers,
     walks: Walks,
 ) -> Result<u64, TranslateError> {
     let down = stacks.remaps();
@@ -279,9 +279,9 @@ pub fn map_entity_value(
         e,
         &down.from.entity_data,
         serializer,
-        hovers,
+        walks.rules.nbt,
         |e, value| match value {
-            IdValue::Stack => (walks.stack)(stacks, e),
+            IdValue::Stack => walks.rules.down(stacks, e),
             IdValue::Profile => {
                 let mut rest = e.rest();
                 let profile = down.from.profile().ok_or(MALFORMED)?;
@@ -309,7 +309,7 @@ fn entity_value<'a>(
     e: &mut Editor<'a, '_>,
     table: &EntityDataTable,
     serializer: i32,
-    hovers: &Hovers,
+    nbt_rules: &NbtRules,
     mut ids: impl FnMut(&mut Editor<'a, '_>, IdValue) -> Result<(), TranslateError>,
 ) -> Result<u64, TranslateError> {
     match table.value(serializer).ok_or(MALFORMED)? {
@@ -329,17 +329,17 @@ fn entity_value<'a>(
         EntityDataValue::String => e.read::<&[u8]>().map(drop),
         EntityDataValue::Text => {
             let text = e.read::<WireNbt>()?;
-            return hovers.text(e, &text);
+            return nbt_rules.text(e, &text);
         }
-        EntityDataValue::OptionalText => return hovers.optional_text(e),
+        EntityDataValue::OptionalText => return nbt_rules.optional_text(e),
         EntityDataValue::Compound => e.read::<WireNbt>().map(drop),
         EntityDataValue::InlinePaintingVariant => {
             if e.read::<VarInt>()?.value().0 == 0 {
                 e.read::<VarInt>()?;
                 e.read::<VarInt>()?;
                 e.read::<&[u8]>()?;
-                let title = hovers.optional_text(e)?;
-                return Ok(title.saturating_add(hovers.optional_text(e)?));
+                let title = nbt_rules.optional_text(e)?;
+                return Ok(title.saturating_add(nbt_rules.optional_text(e)?));
             }
             Ok(())
         }

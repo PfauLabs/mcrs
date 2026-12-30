@@ -5,7 +5,7 @@ use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::{EntityWorldMut, World};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_packet_events::Malformed;
-use mcrs_minecraft_item_shape::{NameLookup, NoNames};
+use mcrs_minecraft_item_shape::{IdNames, NameIds, NoNames};
 use mcrs_minecraft_item_shape_codec::write_text;
 use mcrs_minecraft_network::{EndReason, FrameBuffers, Peer, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -40,7 +40,7 @@ impl ServerSideConnection {
         self.raw.peer()
     }
 
-    pub fn kick<L: NameLookup>(
+    pub fn kick<L: NameIds + IdNames>(
         &mut self,
         connection: EntityCommands,
         cause: DisconnectCause,

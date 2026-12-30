@@ -7,7 +7,10 @@ use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
-use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::{
+    BeeOccupant, EndGatewayData, JigsawFront, SavedBlockEntity, TypedBlockEntity,
+};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
@@ -31,8 +34,8 @@ fn section_pos() -> SectionPos {
     SectionPos::new(2, 4, -1)
 }
 
-fn generated_nest() -> GeneratedBlockEntity {
-    GeneratedBlockEntity::Beehive {
+fn generated_nest() -> TypedBlockEntity {
+    TypedBlockEntity::Beehive {
         x: 35,
         y: 71,
         z: -14,
@@ -40,11 +43,11 @@ fn generated_nest() -> GeneratedBlockEntity {
     }
 }
 
-fn every_kind() -> Vec<(GeneratedBlockEntity, u16)> {
+fn every_kind() -> Vec<(TypedBlockEntity, u16)> {
     vec![
         (generated_nest(), 33),
         (
-            GeneratedBlockEntity::chest(
+            TypedBlockEntity::chest(
                 mcrs_voxel::BlockPos::new(33, 64, -3),
                 "minecraft:chests/simple_dungeon".to_owned(),
                 -8_123_456_789,
@@ -52,14 +55,14 @@ fn every_kind() -> Vec<(GeneratedBlockEntity, u16)> {
             1,
         ),
         (
-            GeneratedBlockEntity::mob_spawner(
+            TypedBlockEntity::mob_spawner(
                 mcrs_voxel::BlockPos::new(46, 79, -16),
                 "minecraft:skeleton",
             ),
             9,
         ),
         (
-            GeneratedBlockEntity::EndGateway(EndGatewayData {
+            TypedBlockEntity::EndGateway(EndGatewayData {
                 x: 40,
                 y: 70,
                 z: -9,
@@ -80,9 +83,7 @@ impl<V> PaletteLookup<V> for NoPalette {
     }
 }
 
-fn try_saved_column(
-    block_entities: Vec<NbtCompound>,
-) -> Result<mcrs_minecraft_anvil::Chunk, mcrs_minecraft_anvil::ChunkError> {
+fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", VERSION.world_version);
     root.put_int("xPos", 2);
@@ -97,11 +98,7 @@ fn try_saved_column(
             .collect::<Vec<_>>(),
     );
     let bytes = Nbt::new(String::new(), root).write().unwrap();
-    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true)
-}
-
-fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
-    try_saved_column(block_entities).expect("the saved column parses")
+    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true).expect("the saved column parses")
 }
 
 fn positioned(id: &str) -> NbtCompound {
@@ -113,7 +110,7 @@ fn positioned(id: &str) -> NbtCompound {
     compound
 }
 
-fn read_back_through_anvil(entries: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
+fn read_back_through_anvil(entries: &[TypedBlockEntity]) -> Vec<TypedBlockEntity> {
     let compounds = entries
         .iter()
         .map(|entry| {
@@ -136,19 +133,29 @@ fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
 
     let mut no_coordinates = NbtCompound::new();
     no_coordinates.put_string("id", "minecraft:beehive".to_string());
-    assert!(try_saved_column(vec![no_coordinates]).is_err());
+    assert_eq!(
+        saved_column(vec![no_coordinates.clone()]).block_entities,
+        [no_coordinates]
+    );
 
     for entry in every_kind().iter().map(|(entry, _)| entry) {
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
         let id = compound.get_string("id").expect("tagged by its id");
         assert!(
-            GeneratedBlockEntity::kind_of(id).is_some(),
+            TypedBlockEntity::kind_of(id).is_some(),
             "{id} is not a generated kind"
         );
     }
 }
 
-fn wire_form(world: &World, entity: Entity) -> GeneratedBlockEntity {
+fn records(entries: Vec<TypedBlockEntity>) -> Vec<SavedBlockEntity> {
+    entries
+        .into_iter()
+        .map(|entry| SavedBlockEntity::from_typed(entry).expect("serialises"))
+        .collect()
+}
+
+fn wire_form(world: &World, entity: Entity) -> SavedBlockEntity {
     world.get::<BlockEntity>(entity).expect("a kind").0.clone()
 }
 
@@ -181,8 +188,7 @@ fn app_with_section(section_pos: SectionPos) -> (App, Entity, Entity) {
 #[test]
 fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
     let kinds = every_kind();
-    let generated: Vec<GeneratedBlockEntity> =
-        kinds.iter().map(|(entry, _)| entry.clone()).collect();
+    let generated: Vec<TypedBlockEntity> = kinds.iter().map(|(entry, _)| entry.clone()).collect();
 
     let loaded = read_back_through_anvil(&generated);
     assert_eq!(
@@ -192,7 +198,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 
     let (mut app, _, section) = app_with_section(section_pos());
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), section, loaded);
+    spawn_block_entities(commands.reborrow(), section, records(loaded));
     app.world_mut().flush();
 
     let held = app
@@ -259,7 +265,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         }
         assert_eq!(
             data.get("Delay").is_some(),
-            matches!(expected, GeneratedBlockEntity::MobSpawner { .. }),
+            matches!(expected, TypedBlockEntity::MobSpawner { .. }),
             "a spawner sends its timers and nothing else sends them"
         );
         assert_eq!(
@@ -274,13 +280,42 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 }
 
 #[test]
+fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
+    let mut chest = positioned("minecraft:chest");
+    chest.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+    let mut stack = NbtCompound::new();
+    stack.put_string("id", "minecraft:bread".to_owned());
+    chest.put_list("Items", vec![NbtTag::Compound(stack)]);
+    let entry = SavedBlockEntity::read(chest, |_| JigsawFront::default()).entity;
+    assert!(entry.is_opaque());
+
+    let without_data = ChunkDataBlockEntity {
+        packed_xz: 0x32,
+        y: 71,
+        kind: BlockEntityType::Chest,
+        data: Cow::Owned(NbtCompound::new()),
+    };
+    for (block, expected) in [
+        ("minecraft:chest", Some(without_data)),
+        ("minecraft:stone", None),
+    ] {
+        let sent = packet_entry(
+            &entry,
+            mcrs_minecraft_registry_fixtures::block_state(block, &[]),
+            &crate::support::standalone_corpus().0,
+            None::<&RegistryNames<'static>>,
+        );
+        assert_eq!(sent, expected, "{block}");
+    }
+}
+
+#[test]
 fn despawning_a_section_leaves_no_orphan_block_entity() {
     let (mut app, dim, section) = app_with_section(section_pos());
-    let entries: Vec<GeneratedBlockEntity> =
-        every_kind().into_iter().map(|(entry, _)| entry).collect();
+    let entries: Vec<TypedBlockEntity> = every_kind().into_iter().map(|(entry, _)| entry).collect();
     let count = entries.len();
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), section, entries);
+    spawn_block_entities(commands.reborrow(), section, records(entries));
     app.world_mut().flush();
 
     let held = app

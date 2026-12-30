@@ -206,6 +206,53 @@ fn at_the_top(config: &DimensionTypeConfig) -> BlockPos {
 }
 
 #[test]
+fn plc_prt_001_a_door_across_sections_uses_one_item_only_when_both_parts_fit() {
+    use super::block_break::part_state;
+    use super::block_support::block_at;
+    for blocked in [true, false] {
+        let (mut server, placer, ground) = placer_in(placing_app_with(test_item_table()), |_| {
+            BlockPos::new(10, 62, 8)
+        });
+        let lower = ground + IVec3::Y;
+        let upper = lower + IVec3::Y;
+        let dimension = server.world().get::<InDimension>(placer.player).unwrap().0;
+        add_section(&mut server, dimension, upper);
+        let stone = stone(&mut server);
+        if blocked {
+            write_block(server.world(), upper, stone, BlockUpdateFlags::ALL);
+            ticks(&mut server, 2);
+        }
+        server.set_game_mode(placer.player, GameMode::Survival);
+        let world = server.world();
+        let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
+        world
+            .entity_mut(stack)
+            .insert((Kind(Item::OakDoor.id().number()), Count::new(2).unwrap()));
+        send(&mut server, &placer, &use_on(ground, Direction::Up, 1));
+        let door = |server: &mut PlayServer, half| {
+            part_state(
+                server,
+                "minecraft:oak_door",
+                &[("half", half), ("facing", "south")],
+            )
+        };
+        let expected = if blocked {
+            [BlockStateId::AIR, stone]
+        } else {
+            [door(&mut server, "lower"), door(&mut server, "upper")]
+        };
+        assert_eq!(
+            [lower, upper].map(|pos| block_at(&mut server, dimension, pos)),
+            expected
+        );
+        assert_eq!(
+            server.world().get::<Count>(stack).copied(),
+            Count::new(if blocked { 2 } else { 1 })
+        );
+    }
+}
+
+#[test]
 fn a_write_reaches_the_holders_only_when_its_flags_name_the_clients() {
     let cases = [
         (BlockUpdateFlags::CLIENTS, ColumnAudience::Everyone),

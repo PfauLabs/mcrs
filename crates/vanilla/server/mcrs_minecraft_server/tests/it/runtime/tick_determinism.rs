@@ -153,7 +153,7 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
     let mut block_entities: Vec<_> = world.query::<&BlockEntity>().iter(world).collect();
     block_entities.sort_by_key(|block_entity| {
         let pos = block_entity.0.position();
-        (pos.x, pos.y, pos.z)
+        pos.map(|pos| (pos.x, pos.y, pos.z))
     });
     for block_entity in block_entities {
         hash_debug(&mut hasher, block_entity);

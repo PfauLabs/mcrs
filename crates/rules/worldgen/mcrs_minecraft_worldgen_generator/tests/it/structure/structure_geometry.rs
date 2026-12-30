@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use bytes::Buf;
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_fixtures::fixture;
@@ -425,8 +425,8 @@ fn palette_name(index: u32) -> &'static str {
         .map_or("an unknown state", String::as_str)
 }
 
-fn by_position(entities: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
-    let mut settled: Vec<GeneratedBlockEntity> = Vec::new();
+fn by_position(entities: &[TypedBlockEntity]) -> Vec<TypedBlockEntity> {
+    let mut settled: Vec<TypedBlockEntity> = Vec::new();
     for entity in entities {
         match settled
             .iter_mut()
@@ -477,7 +477,7 @@ fn block_entity_fault(
     label: &str,
     expected: &DumpChunk,
     written: &[(BlockPos, VoxelId)],
-    block_entities: &[GeneratedBlockEntity],
+    block_entities: &[TypedBlockEntity],
 ) -> Option<String> {
     let wanted: Vec<_> = expected
         .block_entities
@@ -574,7 +574,7 @@ fn compare_chunk(
     label: &str,
     expected: &DumpChunk,
     writes: &[(BlockPos, VoxelId)],
-    block_entities: &[GeneratedBlockEntity],
+    block_entities: &[TypedBlockEntity],
     spawns: &[GeneratedEntity],
     rng: [i64; 2],
 ) -> Checked<Vec<String>> {
@@ -709,7 +709,10 @@ mod exhaustive {
                     liquid,
                 )?;
                 let spawns = run.spawns;
-                let block_entities = std::mem::take(&mut region.block_entities);
+                let block_entities = std::mem::take(&mut region.block_entities)
+                    .iter()
+                    .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
+                    .collect::<Vec<_>>();
                 faults.extend(compare_chunk(
                     &format!("{label} chunk {:?}", chunk.chunk),
                     chunk,

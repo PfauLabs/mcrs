@@ -4,7 +4,6 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
-use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::Deserialize;
@@ -311,7 +310,7 @@ fn check(row: &Recorded, scratch: &mut HashScratch) -> Result<(), String> {
         )
     };
     let nbt = saved(&value);
-    ensure(same(&nbt, &recorded), || {
+    ensure(nbt.eq_unordered(&recorded), || {
         format!("{case}: nbt {nbt:?} is not {recorded:?}")
     })?;
     let from_nbt = read_saved_value(component, TagDeserializer(&recorded))

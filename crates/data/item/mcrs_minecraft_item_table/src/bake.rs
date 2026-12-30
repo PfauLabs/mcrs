@@ -2,7 +2,7 @@ use alloc::borrow::ToOwned;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
@@ -29,7 +29,7 @@ pub struct BakedItems {
     pub table: ItemTable,
 }
 
-pub fn bake<'file, L: NameLookup>(
+pub fn bake<'file, L: NameIds>(
     files: impl IntoIterator<Item = DefinitionFile<'file>>,
     registries: &L,
 ) -> Result<BakedItems, BakeError> {
@@ -116,7 +116,7 @@ struct BakeLookup<'bake, L> {
     registries: &'bake L,
 }
 
-impl<L: NameLookup> NameLookup for BakeLookup<'_, L> {
+impl<L: NameIds> NameIds for BakeLookup<'_, L> {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         match table {
             NameTable::Item => self.items.id(name),
@@ -124,18 +124,7 @@ impl<L: NameLookup> NameLookup for BakeLookup<'_, L> {
         }
     }
 
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        match table {
-            NameTable::Item => self.items.name(id),
-            _ => self.registries.name(table, id),
-        }
-    }
-
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.registries.tag_id(table, name)
-    }
-
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.registries.tag_name(table, id)
     }
 }

@@ -8,8 +8,8 @@ use crate::keep_alive::{AnswerCheck, Beat, Heartbeat, heartbeat};
 #[cfg(not(target_family = "wasm"))]
 use crate::outbound::OutboundReceiver;
 use crate::outbound::{
-    AppendError, FrameBuffers, FrameWriter, FramedBatch, Framing, FramingJob, OutboundBatch,
-    PhaseIds, StartFraming, Stop, TransformLoan, WirePhase, WriterQueue,
+    AppendError, FrameBuffers, FrameWriter, FramedBatch, Framing, FramingJob, Handed,
+    OutboundBatch, PhaseIds, StartFraming, Stop, TransformLoan, WirePhase, WriterQueue,
 };
 use crate::packet_io_error::PacketIoError;
 use crate::session_end::{ConnectionPackets, EndReason, KeepAliveSource, SendError};
@@ -17,7 +17,7 @@ use crate::shared_frames::{
     FormState, FrameTarget, FrameUse, MadeForm, NoFrame, Recipients, SharedAppend, SharedBlocks,
     SharedFrames, SharedShape,
 };
-use crate::traffic::{LinkState, count};
+use crate::traffic::{EndReport, Ends, LinkSide, LinkState, count};
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket, TrafficMeter};
@@ -41,7 +41,6 @@ use mcrs_minecraft_protocol::{
     PacketDecoder, PacketEncoder, PacketError, PacketSide, PacketUnpacker, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
-use std::collections::VecDeque;
 use std::future::poll_fn;
 use std::io;
 use std::io::ErrorKind;
@@ -53,7 +52,6 @@ use std::sync::Arc;
 use std::task::{Poll, ready};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
-use tokio::sync::oneshot::error::TryRecvError;
 use tokio::sync::{Notify, oneshot, watch};
 use tracing::warn;
 
@@ -370,15 +368,12 @@ impl<S> PacketIo<S> {
         let link_state = link.subscribe();
         let (incoming_sender, incoming_receiver) =
             inbound::channel(inbound.capacity(), inbound.payload_budget(), link.clone());
-        let (outgoing_sender, outgoing_receiver) =
-            flume::bounded::<OutboundBatch>(OUTBOUND_CHANNEL_CAPACITY);
-        let (rest_sender, rest) = oneshot::channel();
+        let (outgoing_sender, outgoing_receiver) = flume::unbounded();
         let signal = Arc::new(Notify::new());
         let from_client = inbound == Inbound::FromClient;
 
         let queue = WriterQueue::new(self.outbound, transform.clone());
-        let (writer_end_sender, writer_end) = oneshot::channel();
-        let (end_sender, reader_end) = oneshot::channel();
+        let writer_end = EndReport::new(link.clone(), LinkSide::Writer);
         let (release, released) = oneshot::channel();
         let (inbound_switch, switches) = flume::unbounded();
         let beats = own
@@ -401,12 +396,6 @@ impl<S> PacketIo<S> {
             .with_frame_hook(framing.hook)
             .with_disconnect(own.map(|own| own.disconnect), profile);
 
-        let batches = Box::new(Batches {
-            queued: outgoing_receiver,
-            rest,
-            left: None,
-        });
-
         let frames = FrameReader {
             raw: self.dec.into_unread(),
             state: InboundState::new(
@@ -426,19 +415,18 @@ impl<S> PacketIo<S> {
         let reading = Reading {
             frames,
             sender: incoming_sender,
-            end: end_sender,
         };
         spawn_writer(
             writer,
             Box::new(frame_writer),
-            batches,
-            writer_end_sender,
+            outgoing_receiver,
+            writer_end,
             released,
         );
 
         let connection = RawConnection {
             outgoing: outgoing_sender,
-            rest: Some(rest_sender),
+            outgoing_capacity: OUTBOUND_CHANNEL_CAPACITY,
             release: Some(release),
             recv: incoming_receiver,
             peer,
@@ -446,9 +434,7 @@ impl<S> PacketIo<S> {
             announced_compression: None,
             client_phase: WirePhase::Login,
             signal,
-            writer_end,
-            reader_end,
-            read_end: None,
+            ends: Ends::default(),
             end: None,
             closes: from_client,
             inbound_switch: Some(inbound_switch),
@@ -523,7 +509,6 @@ impl<T: FrameTransform> Default for Decoding<T> {
 pub struct Reading<T: FrameTransform> {
     frames: FrameReader<T>,
     sender: InboundSender,
-    end: oneshot::Sender<EndReason>,
 }
 
 impl<T: FrameTransform> Reading<T> {
@@ -541,7 +526,7 @@ impl<T: FrameTransform> Reading<T> {
     }
 
     pub fn end(self, reason: EndReason) {
-        report_end(self.end, reason);
+        report_end(&self.sender, reason);
     }
 }
 
@@ -553,18 +538,17 @@ where
     let Reading {
         mut frames,
         mut sender,
-        end,
     } = reading;
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(async move {
-        read_until_closed(&mut reader, &mut frames, &mut sender, end).await;
+        read_until_closed(&mut reader, &mut frames, &mut sender).await;
         drop(frames);
         drop(sender);
         drain(&mut reader).await;
     });
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
-        reader_loop(&mut reader, &mut frames, &mut sender, end).await;
+        reader_loop(&mut reader, &mut frames, &mut sender).await;
     });
 }
 
@@ -573,7 +557,6 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
     reader: &mut R,
     frames: &mut FrameReader<T>,
     incoming_sender: &mut InboundSender,
-    end: oneshot::Sender<EndReason>,
 ) {
     let receiver = incoming_sender.take_receiver();
     let receiver_dropped = async {
@@ -582,7 +565,7 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
         }
     };
     tokio::select! {
-        () = reader_loop(reader, frames, incoming_sender, end) => {}
+        () = reader_loop(reader, frames, incoming_sender) => {}
         () = receiver_dropped => {}
     }
 }
@@ -604,17 +587,16 @@ async fn reader_loop<R: AsyncRead + Unpin, T: FrameTransform>(
     reader: &mut R,
     frames: &mut FrameReader<T>,
     incoming_sender: &mut InboundSender,
-    end: oneshot::Sender<EndReason>,
 ) {
     let reason = read_frames(reader, frames, incoming_sender).await;
-    report_end(end, reason);
+    report_end(incoming_sender, reason);
 }
 
-fn report_end(end: oneshot::Sender<EndReason>, reason: EndReason) {
+fn report_end(sender: &InboundSender, reason: EndReason) {
     if !matches!(reason, EndReason::PeerClosed) {
         warn!("the reader ends the session: {reason}");
     }
-    let _ = end.send(reason);
+    sender.end(reason);
 }
 
 async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
@@ -946,42 +928,14 @@ impl InboundState {
     }
 }
 
-struct Batches {
-    queued: flume::Receiver<OutboundBatch>,
-    rest: oneshot::Receiver<VecDeque<OutboundBatch>>,
-    left: Option<VecDeque<OutboundBatch>>,
-}
-
-impl Batches {
-    fn next(&mut self) -> Result<OutboundBatch, flume::TryRecvError> {
-        if let Ok(left) = self.rest.try_recv() {
-            self.left = Some(left);
-        }
-        self.queued.try_recv().or_else(|_| match &mut self.left {
-            Some(left) => left.pop_front().ok_or(flume::TryRecvError::Disconnected),
-            None => Err(flume::TryRecvError::Empty),
-        })
-    }
-}
-
 type Released<T> = oneshot::Receiver<Box<RawConnection<T>>>;
 
-struct EndReport(Option<oneshot::Sender<EndReason>>);
-
-impl EndReport {
-    fn send(&mut self, reason: EndReason) {
-        if let Some(end) = self.0.take() {
-            let _ = end.send(reason);
-        }
-    }
-
-    fn send_stop(&mut self, stop: Option<Stop>) -> Result<(), EndReason> {
-        let Some(Stop::Ended(reason)) = stop else {
-            return Ok(());
-        };
-        self.send(reason);
-        Err(reason)
-    }
+fn report_stop(end: &EndReport, stop: Option<Stop>) -> Result<(), EndReason> {
+    let Some(Stop::Ended(reason)) = stop else {
+        return Ok(());
+    };
+    end.send(reason);
+    Err(reason)
 }
 
 struct WriterTask<W, T: FrameTransform> {
@@ -994,8 +948,8 @@ struct WriterTask<W, T: FrameTransform> {
 fn spawn_writer<W, T>(
     mut task: WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
-    batches: Box<Batches>,
-    end: oneshot::Sender<EndReason>,
+    batches: flume::Receiver<Handed>,
+    end: EndReport,
     released: Released<T>,
 ) where
     W: AsyncWrite + Unpin + MaybeSend + 'static,
@@ -1004,8 +958,7 @@ fn spawn_writer<W, T>(
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(async move {
         let mut released = released;
-        let mut end = EndReport(Some(end));
-        write_until_closed(&mut task, frames, batches, &mut end, &mut released).await;
+        write_until_closed(&mut task, frames, batches, &end, &mut released).await;
         drop(task);
         drop(end);
         if !released.is_terminated()
@@ -1018,7 +971,7 @@ fn spawn_writer<W, T>(
     drop(released);
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
-        writer_loop(&mut task, frames, batches, &mut EndReport(Some(end))).await;
+        writer_loop(&mut task, frames, batches, &end).await;
     });
 }
 
@@ -1026,8 +979,8 @@ fn spawn_writer<W, T>(
 async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
-    batches: Box<Batches>,
-    end: &mut EndReport,
+    batches: flume::Receiver<Handed>,
+    end: &EndReport,
     released: &mut Released<T>,
 ) {
     let mut writing = pin!(writer_loop(task, frames, batches, end));
@@ -1046,8 +999,8 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
 async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
-    batches: Box<Batches>,
-    end: &mut EndReport,
+    batches: flume::Receiver<Handed>,
+    end: &EndReport,
 ) {
     let written = write_batches(task, frames, batches, end).await;
     task.heartbeat = None;
@@ -1067,8 +1020,8 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
 async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     mut frames: Box<FrameWriter<T>>,
-    mut batches: Box<Batches>,
-    end: &mut EndReport,
+    batches: flume::Receiver<Handed>,
+    end: &EndReport,
 ) -> Result<(), EndReason> {
     let WriterTask {
         writer,
@@ -1091,17 +1044,17 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
             } else {
                 Some(frames.time_out())
             };
-            writer.write(&mut frames, end.send_stop(stop)).await?;
+            writer.write(&mut frames, report_stop(end, stop)).await?;
             writer.flush().await?;
         }
-        let next = batches.next();
+        let next = batches.try_recv();
         idle = matches!(next, Err(flume::TryRecvError::Empty));
         match next {
-            Ok(batch) => {
+            Ok(Handed::Batch(batch)) => {
                 let framed = writer.frame(*start, frames, batch).await?;
                 frames = framed.writer;
                 let stop = framed.stop;
-                writer.write(&mut frames, end.send_stop(stop)).await?;
+                writer.write(&mut frames, report_stop(end, stop)).await?;
                 if stop.is_some() {
                     return Ok(());
                 }
@@ -1110,7 +1063,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 frames.release_idle_buffers();
                 writer.flush().await?;
             }
-            Err(flume::TryRecvError::Disconnected) => return Ok(()),
+            Ok(Handed::Closed) | Err(flume::TryRecvError::Disconnected) => return Ok(()),
         }
     }
 }
@@ -1251,8 +1204,8 @@ impl Peer {
 }
 
 pub struct RawConnection<T: FrameTransform = Identity> {
-    outgoing: flume::Sender<OutboundBatch>,
-    rest: Option<oneshot::Sender<VecDeque<OutboundBatch>>>,
+    outgoing: flume::Sender<Handed>,
+    outgoing_capacity: usize,
     release: Option<oneshot::Sender<Box<Self>>>,
     recv: InboundReceiver,
     peer: Peer,
@@ -1261,9 +1214,7 @@ pub struct RawConnection<T: FrameTransform = Identity> {
     client_phase: WirePhase,
     queue: WriterQueue<T>,
     signal: Arc<Notify>,
-    writer_end: oneshot::Receiver<EndReason>,
-    reader_end: oneshot::Receiver<EndReason>,
-    read_end: Option<EndReason>,
+    ends: Ends,
     end: Option<EndReason>,
     closes: bool,
     inbound_switch: Option<flume::Sender<InboundSwitch<T::InboundFact>>>,
@@ -1318,14 +1269,14 @@ impl<T: FrameTransform> RawConnection<T> {
     fn hand_over(&mut self) -> HandOver {
         let mut sent = false;
         while let Some(batch) = self.queue.pop() {
-            match self.outgoing.try_send(batch) {
-                Ok(()) => sent = true,
-                Err(flume::TrySendError::Full(batch)) => {
-                    self.queue.push_front(batch);
-                    return HandOver { sent, room: false };
-                }
-                Err(flume::TrySendError::Disconnected(_)) => return HandOver { sent, room: false },
+            if self.outgoing.len() >= self.outgoing_capacity {
+                self.queue.push_front(batch);
+                return HandOver { sent, room: false };
             }
+            if self.outgoing.try_send(Handed::Batch(batch)).is_err() {
+                return HandOver { sent, room: false };
+            }
+            sent = true;
         }
         HandOver { sent, room: true }
     }
@@ -1334,47 +1285,44 @@ impl<T: FrameTransform> RawConnection<T> {
 impl<T: FrameTransform> Drop for RawConnection<T> {
     fn drop(&mut self) {
         self.queue.close();
-        self.hand_over();
-        if let Some(rest) = self.rest.take() {
-            let _ = rest.send(self.queue.take_rest());
+        while let Some(batch) = self.queue.pop() {
+            let _ = self.outgoing.try_send(Handed::Batch(batch));
         }
+        let _ = self.outgoing.try_send(Handed::Closed);
         self.signal.notify_one();
     }
 }
 
 impl<T: FrameTransform + Default> RawConnection<T> {
     #[cfg(not(target_family = "wasm"))]
-    pub fn new_for_test_full(
-        outgoing_capacity: usize,
-    ) -> (Self, OutboundReceiver, flume::Sender<ReceivedPacket>) {
-        let (outgoing_tx, outgoing_rx) = flume::bounded::<OutboundBatch>(outgoing_capacity);
-        let (inbound_tx, inbound_rx) = flume::bounded::<ReceivedPacket>(128);
+    pub fn new_for_test_full(outgoing_capacity: usize) -> (Self, OutboundReceiver, InboundSender) {
+        let (outgoing_tx, outgoing_rx) = flume::unbounded();
         let addr = SocketAddr::from(([127, 0, 0, 1], 0));
-        let (writer_end_sender, writer_end) = oneshot::channel();
+        let link = watch::Sender::<LinkState>::default();
+        let budget = Inbound::FromClient.payload_budget();
+        let (inbound, recv) = inbound::channel(128, budget, link.clone());
         let raw = RawConnection::<T> {
             outgoing: outgoing_tx,
-            rest: None,
+            outgoing_capacity,
             release: None,
-            recv: InboundReceiver::from_packets(inbound_rx),
+            recv,
             peer: Peer::Known(addr),
             profile: EndpointProfile::NATIVE,
             announced_compression: None,
             client_phase: WirePhase::Login,
             signal: Arc::new(Notify::new()),
-            writer_end,
-            reader_end: oneshot::channel().1,
-            read_end: None,
+            ends: Ends::default(),
             end: None,
             closes: false,
             inbound_switch: Some(flume::unbounded().0),
             play_switch: None,
             queue: WriterQueue::default(),
-            link: watch::Sender::default().subscribe(),
+            link: link.subscribe(),
         };
         (
             raw,
-            OutboundReceiver::new(outgoing_rx, writer_end_sender),
-            inbound_tx,
+            OutboundReceiver::new(outgoing_rx, EndReport::new(link, LinkSide::Writer)),
+            inbound,
         )
     }
 
@@ -1540,27 +1488,23 @@ impl<T: FrameTransform> RawConnection<T> {
         if self.end.is_some() {
             return;
         }
-        self.end = match self.writer_end.try_recv() {
-            Ok(reason) => Some(reason),
-            Err(TryRecvError::Closed) => Some(EndReason::Internal),
-            Err(TryRecvError::Empty) => None,
-        };
+        self.end = self.ends().writer();
+    }
+
+    fn ends(&mut self) -> &Ends {
+        if self.ends.is_open() && !matches!(self.link.has_changed(), Ok(false)) {
+            self.ends = self.link.borrow_and_update().ends.clone();
+        }
+        &self.ends
     }
 
     #[must_use]
     pub fn peer_left(&mut self) -> bool {
-        self.end_of_reading().is_some_and(EndReason::socket_lost)
-    }
-
-    fn end_of_reading(&mut self) -> Option<EndReason> {
-        if self.read_end.is_none() {
-            self.read_end = self.reader_end.try_recv().ok();
-        }
-        self.read_end
+        self.ends().reader().is_some_and(EndReason::socket_lost)
     }
 
     fn observe_reader(&mut self) {
-        let Some(reason) = self.end_of_reading() else {
+        let Some(reason) = self.ends().reader() else {
             return;
         };
         if self.end.is_some() {
@@ -1895,7 +1839,8 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 
     pub fn reader_end(&mut self) -> Option<EndReason> {
-        self.recv.is_closed().then(|| self.end_of_reader())
+        self.ends().reader()?;
+        Some(self.end_of_reader())
     }
 
     fn end_of_reader(&mut self) -> EndReason {
@@ -2184,12 +2129,7 @@ mod tests {
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(threshold, switches);
-        let mut reading = Box::pin(reader_loop(
-            &mut source,
-            &mut frames,
-            &mut sender,
-            oneshot::channel().0,
-        ));
+        let mut reading = Box::pin(reader_loop(&mut source, &mut frames, &mut sender));
         let mut context = Context::from_waker(Waker::noop());
 
         for expected in 1..=3 {
@@ -2267,12 +2207,7 @@ mod tests {
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);
-        let mut reading = Box::pin(reader_loop(
-            &mut source,
-            &mut frames,
-            &mut sender,
-            oneshot::channel().0,
-        ));
+        let mut reading = Box::pin(reader_loop(&mut source, &mut frames, &mut sender));
         let mut context = Context::from_waker(Waker::noop());
 
         assert_eq!(reading.as_mut().poll(&mut context), Poll::Ready(()));
@@ -2299,12 +2234,7 @@ mod tests {
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);
-        let mut reading = Box::pin(reader_loop(
-            &mut source,
-            &mut frames,
-            &mut sender,
-            oneshot::channel().0,
-        ));
+        let mut reading = Box::pin(reader_loop(&mut source, &mut frames, &mut sender));
         let mut context = Context::from_waker(Waker::noop());
 
         assert_eq!(reading.as_mut().poll(&mut context), Poll::Pending);
@@ -2888,8 +2818,10 @@ mod tests {
                 let _ = connection.append_records(record_of(1024), &mut FrameBuffers::default());
                 let _ = connection.flush();
             }
-            if case == TestPeer::Left && !connection.writer_end.is_terminated() {
-                let _ = runtime.block_on(&mut connection.writer_end);
+            if case == TestPeer::Left {
+                let mut link = connection.link.clone();
+                let ended = link.wait_for(|link| link.ends.writer().is_some());
+                assert!(runtime.block_on(ended).is_ok());
             }
 
             connection.release();
@@ -2913,6 +2845,7 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(1)).await;
 
             assert!(connection.peer_left());
+            assert_eq!(connection.reader_end(), Some(EndReason::PeerClosed));
             assert_eq!(next_received(&mut connection).await.id, 1);
             assert_eq!(connection.try_recv().unwrap_err(), EndReason::PeerClosed);
         });

@@ -28,12 +28,11 @@ use crate::item_packets::{
 };
 use crate::particles::{map_sound, sound_key_field, sound_source_field};
 use crate::stack::{StackRules, Stacks};
-use crate::text::{Hovers, KeySubstitute};
+use crate::text::KeySubstitute;
 use crate::walk::walk;
 
 const STOPS_SOURCE: u8 = 1;
 const STOPS_SOUND: u8 = 2;
-const ITEM: &str = "minecraft:item";
 
 pub struct Ctx<'c, S> {
     pub hop: &'c HopContext,
@@ -320,30 +319,11 @@ pub fn stop_sound<S>(
         .map(Handled::edited)
 }
 
-pub fn item_cooldown<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    table: &[KeySubstitute],
-) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let mut input = frame.body;
-    let group = <&str>::decode(&mut input).map_err(|_| MALFORMED)?;
-    let Some(row) = KeySubstitute::of(table, group, ITEM) else {
-        return Ok(Handled::Pass);
-    };
-    c.out.edit(target, frame.body, |e| {
-        let field = e.read::<&str>()?;
-        e.replace(&field, &row.substitute)?;
-        e.read::<VarInt>().map(drop)
-    })?;
-    Ok(Handled::Done)
-}
-
 pub fn block_entity_data(
     hop: &HopContext,
     session: &mut SessionState,
     target: i32,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
@@ -359,7 +339,7 @@ pub fn block_entity_data(
     out.edit_changed(target, body, |e| {
         e.bytes(POSITION_BYTES)?;
         e.map_var_int(&types)?;
-        *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
+        *degraded = degraded.saturating_add(block_entity_nbt(e, saved)?);
         Ok(())
     })
     .map(Handled::edited)
@@ -368,7 +348,7 @@ pub fn block_entity_data(
 pub fn block_entity_data_counted<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let session = &mut *c.session;
@@ -377,7 +357,7 @@ pub fn block_entity_data_counted<S>(
         .edit_changed(target, frame.body, |e| {
             e.bytes(POSITION_BYTES)?;
             e.read::<VarInt>()?;
-            block_entity_counted(e, degraded, keys)
+            block_entity_counted(e, degraded, saved)
         })
         .map(Handled::edited)
 }
@@ -412,7 +392,6 @@ pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
     pub entities: &'static [i32],
-    pub hovers: &'static Hovers,
     pub stacks: &'static StackRules,
     pub chunk: ChunkRules,
     pub quarts: Option<QuartWalk<S>>,
@@ -656,7 +635,6 @@ fn items<S>(
 pub fn walk_after_leading_var_int<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    hovers: &Hovers,
     rules: &StackRules,
 ) -> Result<Handled, TranslateError> {
     let layouts = c.hop.down.from;
@@ -673,7 +651,7 @@ pub fn walk_after_leading_var_int<S>(
     out.edit(target, frame.body, |e| {
         let leading = e.read::<VarInt>()?;
         e.remove(&leading)?;
-        degraded = walk(layouts, &tail, hovers, rules, stacks, e)?;
+        degraded = walk(layouts, &tail, rules, stacks, e)?;
         Ok(())
     })?;
     c.session.count_degraded(degraded);
@@ -709,7 +687,7 @@ fn leaves<S>(
     let DownWalk { stacks, out, .. } = ctx.down_walk();
     let mut degraded = 0;
     let changed = out.edit_changed(target, frame.body, |e| {
-        degraded = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
+        degraded = walk(layouts, &packet.layout, hop.stacks, stacks, e)?;
         Ok(())
     })?;
     if changed {
