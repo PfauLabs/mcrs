@@ -421,8 +421,10 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
             &mut outcome,
         );
     }
-    if category == Category::Item {
+    if matches!(category, Category::Item | Category::PrimedTnt) {
         enter_fluids(view, row, row.dimensions, moving.lava_current, body);
+    }
+    if category == Category::Item {
         outcome.needs_sync = body.fluid.in_water() || body.fluid.in_lava();
     }
     outcome
