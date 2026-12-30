@@ -377,7 +377,6 @@ impl<S> PacketIo<S> {
 
         let queue = WriterQueue::new(self.outbound, transform.clone());
         let writer_end = EndReport::new(link.clone(), LinkSide::Writer);
-        let reader_end = EndReport::new(link.clone(), LinkSide::Reader);
         let (release, released) = oneshot::channel();
         let (inbound_switch, switches) = flume::unbounded();
         let beats = own
@@ -425,7 +424,6 @@ impl<S> PacketIo<S> {
         let reading = Reading {
             frames,
             sender: incoming_sender,
-            end: reader_end,
         };
         spawn_writer(
             writer,
@@ -520,7 +518,6 @@ impl<T: FrameTransform> Default for Decoding<T> {
 pub struct Reading<T: FrameTransform> {
     frames: FrameReader<T>,
     sender: InboundSender,
-    end: EndReport,
 }
 
 impl<T: FrameTransform> Reading<T> {
@@ -538,7 +535,7 @@ impl<T: FrameTransform> Reading<T> {
     }
 
     pub fn end(self, reason: EndReason) {
-        report_end(&self.end, reason);
+        report_end(&self.sender, reason);
     }
 }
 
@@ -550,18 +547,17 @@ where
     let Reading {
         mut frames,
         mut sender,
-        end,
     } = reading;
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(async move {
-        read_until_closed(&mut reader, &mut frames, &mut sender, end).await;
+        read_until_closed(&mut reader, &mut frames, &mut sender).await;
         drop(frames);
         drop(sender);
         drain(&mut reader).await;
     });
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
-        reader_loop(&mut reader, &mut frames, &mut sender, end).await;
+        reader_loop(&mut reader, &mut frames, &mut sender).await;
     });
 }
 
@@ -570,7 +566,6 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
     reader: &mut R,
     frames: &mut FrameReader<T>,
     incoming_sender: &mut InboundSender,
-    end: EndReport,
 ) {
     let receiver = incoming_sender.take_receiver();
     let receiver_dropped = async {
@@ -579,7 +574,7 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
         }
     };
     tokio::select! {
-        () = reader_loop(reader, frames, incoming_sender, end) => {}
+        () = reader_loop(reader, frames, incoming_sender) => {}
         () = receiver_dropped => {}
     }
 }
@@ -601,17 +596,16 @@ async fn reader_loop<R: AsyncRead + Unpin, T: FrameTransform>(
     reader: &mut R,
     frames: &mut FrameReader<T>,
     incoming_sender: &mut InboundSender,
-    end: EndReport,
 ) {
     let reason = read_frames(reader, frames, incoming_sender).await;
-    report_end(&end, reason);
+    report_end(incoming_sender, reason);
 }
 
-fn report_end(end: &EndReport, reason: EndReason) {
+fn report_end(sender: &InboundSender, reason: EndReason) {
     if !matches!(reason, EndReason::PeerClosed) {
         warn!("the reader ends the session: {reason}");
     }
-    end.send(reason);
+    sender.end(reason);
 }
 
 async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
@@ -1328,18 +1322,17 @@ impl<T: FrameTransform> Drop for RawConnection<T> {
 
 impl<T: FrameTransform + Default> RawConnection<T> {
     #[cfg(not(target_family = "wasm"))]
-    pub fn new_for_test_full(
-        outgoing_capacity: usize,
-    ) -> (Self, OutboundReceiver, flume::Sender<ReceivedPacket>) {
+    pub fn new_for_test_full(outgoing_capacity: usize) -> (Self, OutboundReceiver, InboundSender) {
         let (outgoing_tx, outgoing_rx) = flume::bounded::<OutboundBatch>(outgoing_capacity);
-        let (inbound_tx, inbound_rx) = flume::bounded::<ReceivedPacket>(128);
         let addr = SocketAddr::from(([127, 0, 0, 1], 0));
         let link = watch::Sender::<LinkState>::default();
+        let budget = Inbound::FromClient.payload_budget();
+        let (inbound, recv) = inbound::channel(128, budget, link.clone());
         let raw = RawConnection::<T> {
             outgoing: outgoing_tx,
             rest: None,
             release: None,
-            recv: InboundReceiver::from_packets(inbound_rx),
+            recv,
             peer: Peer::Known(addr),
             profile: EndpointProfile::NATIVE,
             announced_compression: None,
@@ -1356,7 +1349,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
         (
             raw,
             OutboundReceiver::new(outgoing_rx, EndReport::new(link, LinkSide::Writer)),
-            inbound_tx,
+            inbound,
         )
     }
 
@@ -1873,7 +1866,8 @@ impl<T: FrameTransform> RawConnection<T> {
     }
 
     pub fn reader_end(&mut self) -> Option<EndReason> {
-        self.recv.is_closed().then(|| self.end_of_reader())
+        self.ends().reader()?;
+        Some(self.end_of_reader())
     }
 
     fn end_of_reader(&mut self) -> EndReason {
@@ -2162,12 +2156,7 @@ mod tests {
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(threshold, switches);
-        let mut reading = Box::pin(reader_loop(
-            &mut source,
-            &mut frames,
-            &mut sender,
-            EndReport::new(watch::Sender::default(), LinkSide::Reader),
-        ));
+        let mut reading = Box::pin(reader_loop(&mut source, &mut frames, &mut sender));
         let mut context = Context::from_waker(Waker::noop());
 
         for expected in 1..=3 {
@@ -2245,12 +2234,7 @@ mod tests {
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);
-        let mut reading = Box::pin(reader_loop(
-            &mut source,
-            &mut frames,
-            &mut sender,
-            EndReport::new(watch::Sender::default(), LinkSide::Reader),
-        ));
+        let mut reading = Box::pin(reader_loop(&mut source, &mut frames, &mut sender));
         let mut context = Context::from_waker(Waker::noop());
 
         assert_eq!(reading.as_mut().poll(&mut context), Poll::Ready(()));
@@ -2277,12 +2261,7 @@ mod tests {
         );
         let mut source = &wire[..];
         let mut frames = plain_reader(CompressionThreshold(-1), switches);
-        let mut reading = Box::pin(reader_loop(
-            &mut source,
-            &mut frames,
-            &mut sender,
-            EndReport::new(watch::Sender::default(), LinkSide::Reader),
-        ));
+        let mut reading = Box::pin(reader_loop(&mut source, &mut frames, &mut sender));
         let mut context = Context::from_waker(Waker::noop());
 
         assert_eq!(reading.as_mut().poll(&mut context), Poll::Pending);
@@ -2893,6 +2872,7 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(1)).await;
 
             assert!(connection.peer_left());
+            assert_eq!(connection.reader_end(), Some(EndReason::PeerClosed));
             assert_eq!(next_received(&mut connection).await.id, 1);
             assert_eq!(connection.try_recv().unwrap_err(), EndReason::PeerClosed);
         });
