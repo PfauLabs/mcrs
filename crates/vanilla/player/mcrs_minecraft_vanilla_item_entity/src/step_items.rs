@@ -81,7 +81,7 @@ pub(crate) fn age_items(
 ) {
     for (stack, mut item) in &mut items {
         if item.grow() == Lifetime::Ends {
-            commands.entity(stack).despawn();
+            commands.entity(stack).try_despawn();
         }
     }
 }

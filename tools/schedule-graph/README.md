@@ -10,7 +10,7 @@ cargo run -p mcrs_minecraft_schedule_graph -- [--schedule FixedUpdate] [--phase 
 | Option | Effect |
 | --- | --- |
 | `--schedule` | Writes one schedule. Without it, the tool writes each schedule of the dimension. |
-| `--phase` | Writes one column of the overview, by its name: a `TickSet` variant such as `Simulate`, or a place such as `"between ClientInput and Simulate"`. |
+| `--phase` | Writes one column of the overview, by its name: a `TickSet` variant such as `Simulate`, or a place such as `"between Simulate and WorldWrite"`. |
 | `--crate` | Shows only the systems of the crates that contain the text. |
 | `--out` | The output directory. The default is `target/schedule-graph/`. |
 
@@ -26,7 +26,7 @@ The `overview` has one column for each phase. A numbered row holds the systems a
 Systems in one row have no order between them inside the phase.
 
 A system in no `TickSet` gets its column from the order edges.
-The column `between ClientInput and Simulate` holds the systems that run after all of `ClientInput` and before all of `Simulate`.
+The column `between Simulate and WorldWrite` holds the systems that run after all of `Simulate` and before all of `WorldWrite`.
 A system that runs between two systems of one phase is in the column of that phase.
 A system that has an order on one side only is in a column `before` or `after` a phase.
 The column `NoPhase` holds the systems without an order to a whole phase.

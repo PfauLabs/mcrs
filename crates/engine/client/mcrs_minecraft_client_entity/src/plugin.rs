@@ -4,7 +4,9 @@ use bevy_ecs::query::With;
 use mcrs_minecraft_client_column_cache::{ClientSectionsPlugin, ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_client_player::LocalPlayerTick;
-use mcrs_minecraft_client_session::{EntityDataPlugin, SessionSet, session_boundary};
+use mcrs_minecraft_client_session::{
+    EntityDataPlugin, JoinedGamePlugin, SessionSet, session_boundary,
+};
 use mcrs_minecraft_client_world_time::WorldTimePlugin;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity::Transform;
@@ -37,6 +39,9 @@ impl Plugin for ClientEntityPlugin {
         app.add_plugins(ViewerMotionPlugin::<ViewerBlocks<'static>>::default());
         if !app.is_plugin_added::<ClientSectionsPlugin>() {
             app.add_plugins(ClientSectionsPlugin);
+        }
+        if !app.is_plugin_added::<JoinedGamePlugin>() {
+            app.add_plugins(JoinedGamePlugin);
         }
         if !app.is_plugin_added::<EntityDataPlugin>() {
             app.add_plugins(EntityDataPlugin);

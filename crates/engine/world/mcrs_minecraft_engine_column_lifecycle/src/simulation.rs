@@ -270,8 +270,8 @@ impl Plugin for PlayerSimulationPlugin {
             track_simulation_tickets
                 .run_if(simulation_tickets_stale)
                 .in_set(ChunkSpawnSet)
-                .before(track_held_simulation_areas)
-                .before(SectionEntitySet),
+                .before_ignore_deferred(track_held_simulation_areas)
+                .before_ignore_deferred(SectionEntitySet),
         );
     }
 }

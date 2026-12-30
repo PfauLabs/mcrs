@@ -58,6 +58,7 @@ pub(crate) fn app_after<M>(executor: Executor, first: impl bevy_app::Plugins<M>)
         (
             TickSet::DomainInput,
             TickSet::ClientInput,
+            TickSet::Decide,
             TickSet::Simulate,
             TickSet::WorldWrite,
             TickSet::Project,

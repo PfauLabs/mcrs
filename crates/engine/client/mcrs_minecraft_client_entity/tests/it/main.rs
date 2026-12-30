@@ -1,5 +1,6 @@
 #![cfg(test)]
 mod attributes;
+mod dimension_change;
 mod moving_entities;
 mod packets;
 mod passengers;

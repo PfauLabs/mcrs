@@ -254,7 +254,7 @@ const LEAVE_ROWS: &[LeaveRow] = &[
     LeaveRow {
         leave: Leave::Respawn,
         open_after: None,
-        sent: &[],
+        sent: &[OPEN_ID],
     },
     LeaveRow {
         leave: Leave::StartConfiguration,

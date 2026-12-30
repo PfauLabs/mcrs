@@ -10,6 +10,7 @@ pub(crate) fn app() -> App {
         FixedUpdate,
         (
             TickSet::ClientInput,
+            TickSet::Decide,
             TickSet::Simulate,
             TickSet::WorldWrite,
             TickSet::Project,

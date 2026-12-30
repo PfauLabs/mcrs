@@ -8,7 +8,6 @@ use bevy_ecs::system::ParamSet;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Transform;
@@ -37,7 +36,6 @@ pub(crate) struct Merged(FxHashSet<Entity>);
 pub(crate) struct MergePairs(Vec<Pair>);
 
 pub(crate) fn merge_items(
-    mut commands: Commands,
     stepped: Res<Stepped>,
     search: SectionSearch,
     items: Query<(&EntityUuid, &Transform), (With<ItemEntity>, With<MotionId>)>,
@@ -85,13 +83,10 @@ pub(crate) fn merge_items(
             });
         }
     }
-    if !pairs.0.is_empty() {
-        commands.queue(|world: &mut World| {
-            if let Err(error) = world.run_system_cached(merge_pairs) {
-                tracing::error!(%error, "the merge of item entities did not run");
-            }
-        });
-    }
+}
+
+pub(crate) fn any_pairs(pairs: Res<MergePairs>) -> bool {
+    !pairs.0.is_empty()
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -100,7 +95,7 @@ struct Pair {
     second: Entity,
 }
 
-fn merge_pairs(
+pub(crate) fn merge_pairs(
     mut pairs: ResMut<MergePairs>,
     mut commands: Commands,
     mut items: Query<(&mut ItemEntity, Option<&Owner>), With<Dropped>>,
@@ -149,6 +144,6 @@ fn merge_pairs(
             item.absorb(absorbed);
         }
         merged.0.extend([target, source]);
-        commands.entity(source).despawn();
+        commands.entity(source).try_despawn();
     }
 }

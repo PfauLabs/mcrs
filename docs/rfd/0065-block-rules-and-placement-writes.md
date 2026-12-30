@@ -92,8 +92,8 @@ stack that no slot and no place in the world took. A mob death uses the same com
 with `MobDeathDrops`, and so does a falling block with `FallingBlockDrops`. Only the command makes a
 `DropStacks`, so an observer cannot replace a list and lose its record.
 
-The plugin reads the message before the item motion of `TickSet::Simulate`. A block that a turn breaks
-before that set drops in the same tick. The items of a block that loses its support in such a break come
+The plugin reads the message in `TickSet::Decide`, before the item motion of `TickSet::Simulate`. A
+block that a turn breaks before that phase drops in the same tick. The items of a block that loses its support in such a break come
 before the items of the broken block (BRK-LOOT-003). A block that the simulation destroys in
 `BlockSimulationSet` gets its item entity in the next tick.
 

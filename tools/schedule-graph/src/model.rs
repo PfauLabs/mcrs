@@ -11,15 +11,17 @@ use crate::capture::CapturedSchedule;
 pub(crate) enum Phase {
     DomainInput,
     ClientInput,
+    Decide,
     Simulate,
     WorldWrite,
     Project,
     Output,
 }
 
-const PHASES: [Phase; 6] = [
+const PHASES: [Phase; 7] = [
     Phase::DomainInput,
     Phase::ClientInput,
+    Phase::Decide,
     Phase::Simulate,
     Phase::WorldWrite,
     Phase::Project,
@@ -106,10 +108,11 @@ impl PhaseOrder {
     }
 }
 
-pub(crate) fn phase_sets() -> [InternedSystemSet; 6] {
+pub(crate) fn phase_sets() -> [InternedSystemSet; 7] {
     [
         TickSet::DomainInput.intern(),
         TickSet::ClientInput.intern(),
+        TickSet::Decide.intern(),
         TickSet::Simulate.intern(),
         TickSet::WorldWrite.intern(),
         TickSet::Project.intern(),

@@ -8,5 +8,4 @@ pub enum SettleSet {
     Hits,
     Report,
     Player,
-    Effects,
 }

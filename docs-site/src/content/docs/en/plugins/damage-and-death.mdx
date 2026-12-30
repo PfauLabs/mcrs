@@ -44,6 +44,9 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/request_respawns.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/close_menu_at_death.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_held_stacks.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_inventory.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_loot/src/drop_mob_loot.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_loot/src/mob_death_drops.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_loot/src/death_loot_table.rs
@@ -97,7 +100,7 @@ To deal damage, call `PendingHits::push(target, writer, hit, crowd)` in the targ
 
 | Requests ready at this point | DamageSet variants in order | When and in what order hits apply |
 |---|---|---|
-| Client packet attacks and other hits queued before the packet phase | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | after `TickSet::ClientInput`, before `TickSet::Simulate`, in queue order; packet attacks preserve arrival order |
+| Client packet attacks and other hits queued before the packet phase | `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport` | in `TickSet::ClientInput`, after the packet handlers, in queue order; packet attacks preserve arrival order |
 | Hits queued after the early batch, including motion hits | `Collect`, `Filter`, `Apply`, `Report` | in `TickSet::WorldWrite`, after `MotionPass`, sorted by target `EntityUuid`, `WriterKey`, sequence and original queue index |
 | The hits of a player's own tick, such as the drowning hit | `PlayerCollect`, `PlayerFilter`, `PlayerApply` | in `TickSet::WorldWrite`, inside `HealthSet::PlayerTick`, after `Apply` and before `Report`; `Report` shows the hits of both runs |
 
@@ -109,7 +112,7 @@ The vanilla `/damage` and `/kill` effects push their hits for players and mobs t
 
 To cancel packet attacks and other hits queued before simulation, put your system in `DamageSet::PacketFilter`. To cancel a command hit, add a system to `DamageSet::PacketFilter` of the `CommandSettle` schedule that edits `CommandHits`. `DamageSet::Filter` handles the later, post-motion batch and does not intercept those packet attacks. The hits of a player's own tick, such as the drowning hit, pass only `DamageSet::PlayerFilter`, so a system that must see every hit joins all three filter sets.[^pr1394] Each hook reads the requests with `requests()` and removes them with `retain()`.
 
-Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Damaged`, and a death also produces `Died`; both players and mobs use the same damage kernel.
+Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Damaged`, and a death also produces `Died`; both players and mobs use the same damage kernel. In `DamageSet::Report`, a dead entity already has `Dying`. In `DamageSet::PlayerCollect` and `DamageSet::PlayerFilter` it can still be missing after a death in `DamageSet::Apply`, so test `Health::has_health` there.
 
 ## Read health and defence
 
@@ -149,6 +152,8 @@ The engine restores a dead player only after a `RespawnRequest`:
 <Example file="crates/engine/entity/mcrs_minecraft_engine_health/src/respawn_request.rs" from="pub struct RespawnRequest {" title="Choose the player, target dimension and transform" />
 
 `dimension` is the host's entity id for the target dimension. `VanillaRespawnPlugin` turns the client's respawn command into this request at the adjusted world spawn. Disable that plugin and write requests in the player's world to choose another policy. The engine restores vitals and food, sends the respawn and position packets, and shows the player to viewers again. A request for another dimension starts a dimension change.
+
+You can write the request in `DamageSet::Report`, in the same tick as the death. The old inventory drops first, in `PlayerDropSet`. Then `PlayerDeathSet::Respawn` applies the request. It triggers `LifeReset`, where the engine resets the values of the old life, and then `Revived` on the player. The client gets the kill packet before the respawn packet, so the death screen does not stay open. Give a kit, set spectator mode or queue an `EffectEdit` with `commands.queue` in an observer of `Revived`. What you write there stays: health, air, effects, and a hit in the same dimension. The position is the exception: the player appears at the `transform` of the `RespawnRequest`, so set the place there. To change or cancel an effect edit, observe `EffectEditReview` and set its `action` or `cancelled`. An effect that you add before the respawn belongs to the old life and is removed, and a spectator mode that you set in `DamageSet::Report` keeps the inventory from dropping. The stacks on the cursor and in the crafting grid are not part of the inventory: they drop in every game mode, also with `keep_inventory`.
 
 The vanilla policy currently treats bed and anchor spawn points as missing. Its surface search ignores the world border and caps the radius at 15. Respawn does not yet reset every effect, pose, motion, item cooldown or attribute modifier, or resend all inventory and experience state. Hunger simulation remains separate work.[^pr1082] Drowning has its own hit source: `DrowningPlugin` of `mcrs_minecraft_vanilla_environment_damage` counts the air supply of a player and pushes the `drown` hit. Fall damage has no hit source yet.[^pr1394] Baseline melee attacks run, and an attacked player receives its own knockback velocity, with sweep and critical hits and exhaustion. Attack sounds remain unfinished.[^pr1106]
 
