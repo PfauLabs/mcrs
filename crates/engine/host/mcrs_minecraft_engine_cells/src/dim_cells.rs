@@ -37,14 +37,15 @@ use crate::dimension_stats::{DimensionStats, Measure};
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
-use mcrs_minecraft_engine_channel::{OnlinePlayers, RosterRow, RoutedInput};
+use mcrs_minecraft_engine_channel::{ChooseSpawn, OnlinePlayers, RosterRow, RoutedInput};
 use mcrs_minecraft_engine_columns::{
-    ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome, SaveRequest, WantKind,
+    ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
+    SaveRequest, WantKind,
 };
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimensions::DimensionAnswer;
-use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
+use mcrs_minecraft_engine_shared::{OpList, SavedSpawn, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_minecraft_volume::ColumnLayout;
@@ -146,6 +147,8 @@ pub(crate) struct Dim {
     store_answers: Vec<ColumnStoreOutput>,
     generated: Vec<GenerationAnswer>,
     dimension_answers: Vec<DimensionAnswer>,
+    choose_spawn: Option<ChooseSpawn>,
+    held_columns: Option<Vec<ColumnStoreInput>>,
     store: SharedStore<RegionDisk>,
 }
 
@@ -184,7 +187,24 @@ impl Dim {
             store_answers: Vec::new(),
             generated: Vec::new(),
             dimension_answers: Vec::new(),
+            choose_spawn: None,
+            held_columns: None,
             store,
+        }
+    }
+
+    pub(crate) fn hold_columns(&mut self) {
+        self.held_columns.get_or_insert_default();
+    }
+
+    pub(crate) fn choose_spawn(&mut self, ask: ChooseSpawn) {
+        self.choose_spawn = Some(ask);
+    }
+
+    fn put(&mut self, column: ColumnStoreInput) {
+        match &mut self.held_columns {
+            Some(held) => held.push(column),
+            None => self.store.send(column),
         }
     }
 
@@ -515,13 +535,21 @@ impl DimCells {
             && let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label)
             && let GenerationOutcome::Generated(stored) = dim.admit(column, outcome)
         {
-            dim.store.send(StoreInput::Put {
+            dim.put(StoreInput::Put {
                 key: column,
                 chunk: VersionedChunk {
                     version: ChunkVersion::default(),
                     chunk: *stored,
                 },
             });
+        }
+    }
+
+    pub(crate) fn release_columns(&mut self) {
+        for dim in self.dims.values_mut() {
+            for column in dim.held_columns.take().into_iter().flatten() {
+                dim.store.send(column);
+            }
         }
     }
 
@@ -636,6 +664,7 @@ impl DimCells {
             input.store_answers = mem::take(&mut dim.store_answers);
             input.generated_answers = mem::take(&mut dim.generated);
             input.dimension_answers = mem::take(&mut dim.dimension_answers);
+            input.choose_spawn = dim.choose_spawn.take();
             input
         }));
         self.tick = next_tick;
@@ -712,7 +741,7 @@ impl DimCells {
                 .store_inputs
                 .extract_if(.., |input| matches!(input, StoreInput::Put { .. }));
             for input in puts {
-                dim.store.send(input);
+                dim.put(input);
             }
         }
         for ticked in &mut self.outputs {
@@ -784,6 +813,7 @@ struct SharedChanges {
     game_rules: Option<Tick>,
     tick_state: Option<Tick>,
     dimensions: Option<Tick>,
+    saved_spawn: Option<Tick>,
     services_keys: Option<Tick>,
 }
 
@@ -798,6 +828,7 @@ impl SharedChanges {
         note_change::<GameRules>(&mut self.game_rules, host, tick);
         note_change::<TickState>(&mut self.tick_state, host, tick);
         note_change::<RunningDimensions>(&mut self.dimensions, host, tick);
+        note_change::<SavedSpawn>(&mut self.saved_spawn, host, tick);
         note_change::<ServicesKeys>(&mut self.services_keys, host, tick);
     }
 }
@@ -887,6 +918,7 @@ impl<'h> Globals<'h> {
             tick_state: self.unsent(changes.tick_state, unsent_from),
             tick_timing,
             dimensions: self.unsent(changes.dimensions, unsent_from),
+            saved_spawn: self.unsent(changes.saved_spawn, unsent_from),
             services_keys: self.unsent(changes.services_keys, unsent_from),
             players,
             control,
@@ -895,6 +927,7 @@ impl<'h> Globals<'h> {
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
             dimension_answers: Vec::new(),
+            choose_spawn: None,
             evict_to,
             measure: self.measure,
         }

@@ -1,3 +1,5 @@
+use core::task::Poll;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Query, Res, SystemParam};
@@ -189,6 +191,10 @@ impl SpawnSite<'_, '_> {
                     .get(&column)
                     .is_some_and(|slot| self.columns.contains(slot.entity))
         })
+    }
+
+    pub(crate) fn first_spawn_in(&self, _: ColumnPos, _: i32) -> Poll<Option<BlockPos>> {
+        Poll::Ready(None)
     }
 
     fn respawn_dimension(&self) -> Option<&RunningDimension> {

@@ -15,16 +15,17 @@ use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_world_preset::DimensionRecipe;
+use mcrs_minecraft_world_preset::GeneratorSpawn;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator::world_tables::{
     DimensionInputs, StructureSource, WorldStructures, WorldTables,
 };
-use mcrs_minecraft_worldgen_seed_map::SeedMap;
+use mcrs_minecraft_worldgen_seed_map::{SeedMap, climate_position};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_terrain::{MissingTerrainTable, TerrainInputs, TerrainTables};
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{ColumnPos, SectionPos};
 use tracing::{error, warn};
 
 use crate::read_templates::read_templates;
@@ -140,6 +141,16 @@ pub(crate) fn plan(
         report_as: name.to_string(),
     });
     Ok(())
+}
+
+pub(crate) fn spawn(_: &DimensionRecipe, dimension: &World) -> GeneratorSpawn {
+    dimension
+        .get_resource::<NoisePlan>()
+        .map(|plan| &plan.worldgen.terrain.terrain.router)
+        .filter(|router| router.has_spawn_target)
+        .map_or_else(GeneratorSpawn::default, |router| {
+            GeneratorSpawn::around(ColumnPos::from(climate_position(router)))
+        })
 }
 
 fn log_missing_terrain(missing: &MissingTerrainTable) {

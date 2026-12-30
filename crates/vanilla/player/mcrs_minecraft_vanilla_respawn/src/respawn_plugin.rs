@@ -2,7 +2,7 @@ use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_block::{BlockSimulationSet, FallStartSet};
-use mcrs_minecraft_engine_channel::PrepareJoin;
+use mcrs_minecraft_engine_channel::{ChooseSpawn, PrepareJoin};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTicketSet;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::GameRules;
@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_player_state::EnterLevel;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerDespawn};
 use mcrs_minecraft_engine_tick::TickSet;
 
+use crate::first_spawn::{FirstSpawnSearch, begin_first_spawn_search, search_first_spawn};
 use crate::pending_spawn_search::{
     PendingSpawnSearch, SearchedSpawn, cancel_spawn_search, finish_spawn_searches,
     hold_searched_spawn, search_for_arrivals,
@@ -45,6 +46,7 @@ impl Plugin for RespawnPlugin {
         }
         app.insert_resource(JoinDistance(self.join_distance.min(MAX_JOIN_DISTANCE)))
             .add_message::<PrepareJoin>()
+            .add_message::<ChooseSpawn>()
             .add_message::<RespawnCommand>()
             .add_message::<RespawnRequest>()
             .add_observer(on_client_command)
@@ -57,6 +59,14 @@ impl Plugin for RespawnPlugin {
                     .in_set(DimInboxDrain::After)
                     .after(InboundPlayerSpawnSet)
                     .before(EnterLevelSet),
+            )
+            .add_systems(
+                Update,
+                (
+                    begin_first_spawn_search.run_if(on_message::<ChooseSpawn>),
+                    search_first_spawn.run_if(any_with_component::<FirstSpawnSearch>),
+                )
+                    .chain(),
             )
             .add_systems(
                 Update,

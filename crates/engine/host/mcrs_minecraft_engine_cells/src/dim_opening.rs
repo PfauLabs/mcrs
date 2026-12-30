@@ -14,7 +14,7 @@ use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
 use mcrs_engine_cell::Tick;
 use mcrs_engine_store::{Backing, SharedStore};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_channel::DimOpened;
+use mcrs_minecraft_engine_channel::{ChooseSpawn, DimOpened};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
     DimensionLabel, DimensionTypeId, RunningDimension, RunningDimensions, WorldSave,
@@ -28,6 +28,9 @@ use mcrs_minecraft_region_disk::RegionDisk;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::SaveError;
+use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::GeneratorSpawn;
+use mcrs_voxel::{BlockPos, ColumnPos};
 use tracing::error;
 
 use crate::dim::DimSubAppHandle;
@@ -135,7 +138,7 @@ impl Opening {
                     Self::receive(host, landing, written, acted)
                 }
             },
-            Self::Built(landing, sub_app) if !host.contains_resource::<FirstStart>() => {
+            Self::Built(landing, sub_app) if !first_start_opens(host) => {
                 *acted = true;
                 OpeningProgress::Ended(Ok(landing.land(host, SyncCell::to_inner(*sub_app))))
             }
@@ -235,6 +238,25 @@ pub(crate) fn write_first_files(host: &World, files: WorldFiles) -> Result<(), S
     Ok(())
 }
 
+fn first_start_opens(host: &World) -> bool {
+    matches!(
+        host.get_resource::<FirstStart>(),
+        Some(FirstStart::Opening(_))
+    )
+}
+
+pub(crate) fn choose_first_spawn(host: &mut World, pos: BlockPos) {
+    if let Some(mut first_start) = host.get_resource_mut::<FirstStart>()
+        && let FirstStart::Choosing { spawn, .. } = &mut *first_start
+    {
+        *spawn = Some(pos);
+    }
+}
+
+fn fallback_position(_: ColumnPos, _: i32, _: ColumnLayout) -> BlockPos {
+    BlockPos::new(0, 0, 0)
+}
+
 pub(crate) fn wait_for<T>(work: impl Future<Output = T>) -> T {
     let mut work = pin!(work);
     loop {
@@ -264,6 +286,9 @@ impl Landing {
             ))
             .id();
         sub_app.insert_resource(DimensionLabel(label));
+        let first_start = host.contains_resource::<FirstStart>();
+        let spawn = (first_start && listed_world_spawn(host) == Some(&facts.dimension))
+            .then(|| (facts.generator.spawn)(&facts.recipe, sub_app.world()));
         (facts.generator.attach)(host, label, sub_app.world_mut());
         publish_dimension(host, &facts, label);
         copy_landing_state(host, &mut sub_app);
@@ -272,15 +297,33 @@ impl Landing {
         {
             store.generate_through_world();
         }
+        let ask = match spawn {
+            Some(GeneratorSpawn::Around { column, height }) => Some(ChooseSpawn {
+                column,
+                height,
+                fallback: fallback_position(column, height, facts.layout),
+            }),
+            Some(GeneratorSpawn::At(pos)) => {
+                choose_first_spawn(host, pos);
+                None
+            }
+            None => None,
+        };
         host.init_resource::<DimCells>();
         host.resource_scope(|host, mut cells: Mut<DimCells>| {
             let hosts = StageHosts::of(host);
-            let dim = Dim::new(
+            let mut dim = Dim::new(
                 facts.dimension,
                 SharedStore::new(disk, hosts.stores),
                 unsent_from,
                 facts.layout,
             );
+            if first_start {
+                dim.hold_columns();
+            }
+            if let Some(ask) = ask {
+                dim.choose_spawn(ask);
+            }
             cells.add(label, sub_app, hosts.cells, dim);
         });
         label

@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod first_spawn;
 mod pending_spawn_search;
 mod prepare_joins;
 mod request_respawns;

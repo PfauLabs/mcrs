@@ -5,6 +5,7 @@ use mcrs_minecraft_engine_tick::{
 };
 
 use mcrs_minecraft_engine_cells::{PlayerRoster, advance_autosave_cadence};
+use mcrs_minecraft_engine_dimensions::FirstStart;
 
 pub struct GamePauseHostPlugin;
 
@@ -12,7 +13,12 @@ impl Plugin for GamePauseHostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PauseRequest>();
         app.init_resource::<GamePause>();
-        app.configure_sets(FixedUpdate, GameTickSystems.run_if(game_tick_runs));
+        app.configure_sets(
+            FixedUpdate,
+            GameTickSystems
+                .run_if(game_tick_runs)
+                .run_if(not(resource_exists::<FirstStart>)),
+        );
         app.add_systems(
             FixedFirst,
             follow_pause_request

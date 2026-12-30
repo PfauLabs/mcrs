@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_block::{BlockRequestPlugin, DimensionBlockRules};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{
-    CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, ShutdownRequest,
+    CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, ShutdownRequest, SpawnChosen,
 };
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, ColumnTraceSender};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
@@ -307,6 +307,7 @@ async fn plugins_ready(sub_app: &mut SubApp, dimension: &ResourceKeyBuf<Dimensio
 fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.init_resource::<Messages<OutboundPlayerPacket>>();
     sub_app.add_message::<JoinPrepared>();
+    sub_app.add_message::<SpawnChosen>();
     sub_app.add_message::<InboundPlayerSpawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerDespawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerLeft>();
