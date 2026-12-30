@@ -85,7 +85,7 @@ Provenance: the column Label. Kind: semantic. Confidence: high.
 ### STP-RND-002: The draws of the table are repeatable
 
 - **Observer:** a player and an operator. A chunk that the server generates again has the same roof
-  of the cellar, the same variant of the cat and the same number of allays.
+  of the cellar, the same sound variant of the cat and the same number of allays.
 - **Behavior:** the result of each draw of the table of STP-RND-001 depends only on the world seed,
   the data packs and the position of the chunk. The same world seed and the same chunk give the same
   result. The order in which the server generates the chunks does not change it.
@@ -156,10 +156,11 @@ three pyramids, each in two chunks). Kind: semantic. Confidence: high.
   it.
 - **Reason**: no later draw of world generation depends on these values. A separate generator lets a
   piece take its draws without a state that all structures of the chunk share.
-- **Visible to the client**: yes. With the same world seed, the roof of a cellar, the variant of a
-  cat, the equipment of a drowned and the number of allays can be different from the game. The
+- **Visible to the client**: yes. With the same world seed, the roof of a cellar, the sound variant
+  of a cat, the equipment of a drowned and the number of allays can be different from the game. The
   distributions are the same.
 - **Bug reference**: none.
-- **Test**: a differential test compares the placement stream after each structure in a chunk. It
-  does not compare the values of the draws of the table. A second test generates one chunk two times
-  and compares the results.
+- **Test**: a differential test compares the placement stream after each structure in a chunk. For the
+  setup of the mobs and the number of the allays, it gives mcrs the level generator of the geometry
+  fixture and compares the values. In the roof and the stair wall of a cellar, it accepts
+  `minecraft:sand` and `minecraft:sandstone` at each position that has a draw.
