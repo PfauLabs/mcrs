@@ -9,7 +9,8 @@ use crate::client_form::{
     Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA, location,
 };
 use crate::sign_text::number;
-use crate::typed_block_entity::CAMPFIRE_SLOTS;
+
+pub(crate) const CAMPFIRE_SLOTS: usize = 4;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Fill {

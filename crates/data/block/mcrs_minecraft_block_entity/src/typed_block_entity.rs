@@ -14,6 +14,7 @@ use mcrs_voxel::BlockPos;
 
 use serde::{Deserialize, Serialize};
 
+use crate::client_data::CAMPFIRE_SLOTS;
 use crate::{
     BeeOccupant, ContainerData, EMPTY_LABEL, EndGatewayData, FurnaceData, HopperData, Joint,
     SavedItem, SignText, Text, VaultConfig,
@@ -32,8 +33,6 @@ fn empty_pool() -> String {
 fn air_id() -> String {
     Block::Air.as_static_str().to_owned()
 }
-
-pub(crate) const CAMPFIRE_SLOTS: usize = 4;
 
 #[data_value(registry = mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
