@@ -24,8 +24,7 @@ pub fn teleport_of(teleport: &mcrs_minecraft_client_ticks::Teleport) -> Result<T
     Ok(Teleport {
         position: teleport.position.into(),
         velocity: teleport.velocity.into(),
-        yaw: teleport.rotation.yaw,
-        pitch: teleport.rotation.pitch,
+        look: teleport.rotation,
         relative: RelativeFlags::from_bits_truncate(relative),
     })
 }

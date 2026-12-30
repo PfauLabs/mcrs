@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_voxel::BlockPos;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
@@ -19,6 +19,8 @@ pub struct ContainerData {
     #[serde(rename = "CustomName", default)]
     pub custom_name: Option<Text>,
     #[serde(default)]
+    pub lock: Option<NbtTag>,
+    #[serde(default)]
     pub components: Option<NbtCompound>,
 }
 
@@ -32,6 +34,7 @@ impl ContainerData {
             loot_table_seed,
             items: Vec::new(),
             custom_name: None,
+            lock: None,
             components: None,
         }
     }
@@ -53,6 +56,9 @@ impl ContainerData {
         if let Some(custom_name) = &self.custom_name {
             out.serialize_field("CustomName", custom_name)?;
         }
+        if let Some(lock) = &self.lock {
+            out.serialize_field("lock", lock)?;
+        }
         if let Some(components) = &self.components {
             out.serialize_field("components", components)?;
         }
@@ -62,7 +68,7 @@ impl ContainerData {
 
 impl Serialize for ContainerData {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut out = serializer.serialize_struct("ContainerData", 8)?;
+        let mut out = serializer.serialize_struct("ContainerData", 9)?;
         self.serialize_fields(&mut out)?;
         out.end()
     }

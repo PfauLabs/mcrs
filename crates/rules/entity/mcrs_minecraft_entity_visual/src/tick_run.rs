@@ -8,10 +8,10 @@ pub enum TickRun {
 
 impl TickRun {
     #[must_use]
-    pub fn partial_tick(self, residual: f32) -> f32 {
+    pub fn partial_tick<T: From<f32>>(self, residual: T) -> T {
         match self {
             Self::Ticks => residual,
-            Self::Stopped => 1.0,
+            Self::Stopped => T::from(1.0),
         }
     }
 }

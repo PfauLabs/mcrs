@@ -7,15 +7,9 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
-use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_entity};
-use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_replication::SpawnLook;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 
@@ -50,8 +44,7 @@ fn begin(
     pending: Query<&PendingFall>,
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
-    births: EntityBirths,
-    mut sequences: Local<BirthSequences>,
+    mut births: EntityBirths,
 ) {
     let Ok(&PendingFall { start, expected }) = pending.get(entity) else {
         return;
@@ -63,23 +56,24 @@ fn begin(
         commands.entity(entity).despawn();
         return;
     }
+    if !start.position.is_finite() {
+        tracing::warn!(
+            ?pos,
+            "the start position is not finite; the block does not fall"
+        );
+        commands.entity(entity).despawn();
+        return;
+    }
     commands.apply_blocks(BlockTurn::set(pos, start.leftover));
-    let source = BirthSource::Block(pos);
-    let key = births.born(&source, sequences.next(births.tick(), &source));
-    let body = BodyState {
-        position: start.position,
-        ..BodyState::default()
-    };
-    let mut fall = commands.entity(entity);
-    fall.remove::<PendingFall>().insert((
-        Age::new(0),
-        Falling(falling_block),
-        Appearance {
-            look: SpawnLook::FallingBlock {
-                state: falling_block.carried,
-                start: pos,
-            },
+    commands.entity(entity).remove::<PendingFall>().insert((
+        births.born(&BirthSource::Block(pos)),
+        Transform {
+            translation: start.position,
+            ..Transform::IDENTITY
+        },
+        Falling {
+            fall: falling_block,
+            start_age: 0,
         },
     ));
-    spawn_server_entity(fall, key, EntityType::FallingBlock, BodyStart::new(body));
 }

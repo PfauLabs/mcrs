@@ -15,7 +15,6 @@ fn report_message(report: SprintReport, pace: TickState) -> Text {
     )
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn sprint_reported(pace: Option<Res<TickPace>>) -> bool {
     pace.is_some_and(|pace| pace.has_report())
 }

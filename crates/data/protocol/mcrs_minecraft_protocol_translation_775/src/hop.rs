@@ -15,7 +15,6 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body;
-use crate::body::HOVERS;
 use crate::{
     block_entity, chunk, clientbound, configuration, entity, login, particle, serverbound, stack,
 };
@@ -30,7 +29,7 @@ const CHUNK: ChunkRules = ChunkRules {
         key: block_entity::BED,
         block: block_entity::is_bed,
     }),
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -38,7 +37,6 @@ pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_26_1,
     session: &[],
     entities: &[source::SET_ENTITY_DATA, source::ENTITY_EVENT],
-    hovers: &HOVERS,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,
@@ -87,7 +85,7 @@ const DOWN: &[HookRow<()>] = &[
             c.hop,
             c.session,
             target::BLOCK_ENTITY_DATA,
-            body::keys,
+            body::saved,
             f.body,
             &mut c.out,
         )

@@ -2,7 +2,6 @@ use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -15,6 +14,7 @@ use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
+use mcrs_minecraft_motion_state::Transform;
 
 const FOLLOW_OWNER: GoalKey = GoalKey::new("test:follow_owner");
 

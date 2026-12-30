@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use crate::support::test_item_table;
 use bevy_app::{FixedUpdate, Update};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -13,8 +14,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_bridge::Departing;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_columns::SaveRequest;
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimDespawnRequest, WorldSave};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
+use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_inventory_menu::{HolderMenus, MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -31,6 +31,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -41,7 +42,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::{PlayerDat, player_dat_path, read_player_dat};
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
@@ -561,14 +561,7 @@ fn inv_cls_003_a_dimension_change_throws_the_cursor_that_finds_no_room() {
     let world = server.world();
     assert_eq!(cursor(world, player), [at(0, Item::Dirt, 64)]);
     let transform = *world.get::<Transform>(player).unwrap();
-    world
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: THE_END.0.parse().unwrap(),
-            transform,
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(world, player, THE_END.0, transform);
     server.ticks_all(3);
 
     let arrived = server
@@ -640,14 +633,7 @@ fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
             AtClose::Inside => server.dim,
             AtClose::Arriving => {
                 let transform = *world.get::<Transform>(player).unwrap();
-                world
-                    .resource_mut::<Messages<ChangeDimensionRequest>>()
-                    .write(ChangeDimensionRequest {
-                        player,
-                        to: THE_END.0.parse().unwrap(),
-                        transform,
-                        cause: DimensionChangeCause::Travel,
-                    });
+                host_app::travel(world, player, THE_END.0, transform);
                 label_of(&server.app, THE_END.0)
             }
         };
@@ -656,12 +642,7 @@ fn inv_cls_003_a_dimension_that_closes_saves_the_cursor_of_its_players() {
         server
             .world_in(closing)
             .insert_resource(WorldSave(save_dir.clone()));
-        server
-            .app
-            .world_mut()
-            .resource_mut::<DimDespawnQueue>()
-            .0
-            .push(DimDespawnRequest::Label(closing));
+        server.app.world_mut().despawn(closing);
 
         server.ticks_all(1);
         let mut departing = server.app.world_mut().query::<&Departing>();

@@ -8,7 +8,7 @@ use bevy::ecs::prelude::{IntoScheduleConfigs, ResMut};
 use bevy::ecs::schedule::SystemSet;
 use mcrs_minecraft_client_column::UnlitColumnLight;
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded, DeferredRows};
-use mcrs_minecraft_client_session::{SessionSet, session_boundary};
+use mcrs_minecraft_client_session::{PlayerViewPlugin, SessionSet, session_boundary};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 
 #[derive(Default)]
@@ -28,6 +28,9 @@ impl Plugin for ColumnCachePlugin {
         if !app.is_plugin_added::<ClientSectionsPlugin>() {
             app.add_plugins(ClientSectionsPlugin);
         }
+        if !app.is_plugin_added::<PlayerViewPlugin>() {
+            app.add_plugins(PlayerViewPlugin);
+        }
         app.add_observer(arrivals::on_enter_dimension);
         app.add_observer(arrivals::on_level_chunk);
         app.add_observer(arrivals::on_chunks_biomes);
@@ -37,6 +40,7 @@ impl Plugin for ColumnCachePlugin {
         app.add_observer(arrivals::on_section_blocks_update);
         app.add_observer(arrivals::on_block_changed_ack);
         app.add_observer(arrivals::on_forget);
+        app.add_observer(arrivals::on_view_change);
         app.add_observer(arrivals::on_batch_start);
         app.add_observer(arrivals::on_batch_finished);
         app.world_mut()

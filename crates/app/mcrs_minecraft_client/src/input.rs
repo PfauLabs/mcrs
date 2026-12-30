@@ -2,10 +2,10 @@ use bevy::ecs::system::SystemParam;
 use bevy::input::mouse::MouseWheel;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowEvent};
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
 use mcrs_minecraft_client_camera::CursorFocus;
 use mcrs_minecraft_client_options::ClientOptions;

@@ -17,10 +17,11 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/entity_data_app_ext.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/entry_value.rs
-  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/teleport.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/teleport.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/publish_entity_data.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/entity_data_plugin.rs
   - crates/data/entity/mcrs_minecraft_entity_kind/src/kind.rs
+  - crates/data/entity/mcrs_minecraft_entity_value/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/tests/it/still.rs
   - issue:1416
   - issue:1427
@@ -68,11 +69,11 @@ Insert the component again with the new value. The viewers get the new entry in 
 
 `InterpolationStart` is the exception: each insert of it starts a transition of a display, also with an equal value. The example uses it to make a block display grow and shrink.
 
-To move an entity, queue the command `EntityTeleportRequest` of `mcrs_minecraft_engine_entity_motion`; [Teleport an entity](/docs/en/plugins/mobs/#teleport-an-entity) describes it. The motion pass does not step a still entity, so it stays where you put it.
+To move an entity, queue the command `EntityTeleportRequest` of `mcrs_minecraft_engine_player_state`; [Teleport an entity](/docs/en/plugins/mobs/#teleport-an-entity) describes it. The motion pass does not step a still entity, so it stays where you put it.
 
 ## Send an entry that has no component
 
-The library has a component for the entries of the kinds above and for three shared ones: the flags, the custom name and its visibility. A mob publishes the shared entries too, so `Invisible`, `Glowing`, `CustomName` and `NameVisible` also work on a mob. For another entry, write a component of your own and bind it to the index of the entry. The component must be immutable and implement `Default` and `EntryValue`:
+The library has a component for the entries of the kinds above and for three shared ones: the flags, the custom name and its visibility. A mob publishes the shared entries too, so `Invisible`, `Glowing`, `CustomName` and `NameVisible` also work on a mob. `Glowing` is in `mcrs_minecraft_engine_entity_data`; the other three are in `mcrs_minecraft_entity_value`, with its `bevy` feature on. For another entry, write a component of your own and bind it to the index of the entry. The component must be immutable and implement `Default` and `EntryValue`:
 
 <Example file="examples/hologram/src/hologram_plugin.rs" from="impl EntryValue for FrozenTicks" title="The wire value of the component" />
 

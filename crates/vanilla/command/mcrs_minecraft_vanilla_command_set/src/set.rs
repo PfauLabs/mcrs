@@ -13,19 +13,20 @@ use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
-use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
-use mcrs_minecraft_engine_entity::{BodyRotation, Transform};
-use mcrs_minecraft_engine_entity_data::CustomName;
+use mcrs_minecraft_engine_entity::EntityIndex;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion::{Contacts, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_mob::{EntityIndex, Mob};
+use mcrs_minecraft_engine_health::{Dying, Health};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, Tags};
 use mcrs_minecraft_loot_table::BakedLoot;
+use mcrs_minecraft_motion_state::{BodyRotation, Transform};
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -94,7 +95,7 @@ type SnapshotItem = (
     (&'static EntityUuid, &'static Transform, Has<BodyRotation>),
     Option<&'static Health>,
     Has<Dying>,
-    (Option<&'static CustomName>, Option<&'static Mob>),
+    (Option<&'static CustomName>, Option<&'static Tags>, Has<Mob>),
     (&'static EntityType, Option<&'static Attributes>, Has<Still>),
 );
 
@@ -112,7 +113,7 @@ fn entity_snapshot<'a>(
         (key, transform, turns),
         health,
         dying,
-        (custom_name, mob),
+        (custom_name, tags, mob),
         (&entity_type, attributes, still),
     ): (
         Entity,
@@ -120,7 +121,7 @@ fn entity_snapshot<'a>(
         (&'a EntityUuid, &'a Transform, bool),
         Option<&'a Health>,
         bool,
-        (Option<&'a CustomName>, Option<&'a Mob>),
+        (Option<&'a CustomName>, Option<&'a Tags>, bool),
         (&'a EntityType, Option<&'a Attributes>, bool),
     ),
 ) -> EntitySnapshot<'a> {
@@ -137,6 +138,7 @@ fn entity_snapshot<'a>(
         still,
         custom_name,
         mob,
+        tags,
     }
 }
 

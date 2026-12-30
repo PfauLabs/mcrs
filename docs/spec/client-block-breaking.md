@@ -76,6 +76,7 @@ label `design`.
 | `CBK-SRV` | survival mode |
 | `CBK-DST` | the crack stages of other players |
 | `CBK-LGT` | the light in the client world |
+| `CBK-DEV` | the intentional deviations |
 
 ### 0.4 Packets
 
@@ -158,8 +159,29 @@ before the outline shape, the face comes from the second shape. The block positi
 point do not change.
 
 **CBK-TGT-009** (`source_suggested`, semantic). The client also tests the entities along the ray.
-An entity hit that is nearer to the eye position than the block hit gives an entity target. This
-document does not state the entity test.
+An entity hit that is nearer to the eye position than the block hit gives an entity target. The
+entity test has these rules:
+
+1. The candidates are the **aimable entities** (`spectator-camera.md`, section 0.1) of the client
+   world, except the camera entity. An invisible entity is a candidate. A dying entity is a
+   candidate until the client removes it.
+2. The property belongs to the entity type and, for a player and an armor stand, to its state. No
+   file of the data pack and no report gives it, except the tag
+   `#minecraft:redirectable_projectile`. The list of that section is thus the data.
+3. The box is the entity box at the position of the last tick, also when the client tests in a frame
+   (`client-entities.md`, CENTS-RIDE-012). The client makes it larger by the pick radius of
+   `reach.md`, RCH-TGT-002.
+4. The entity hit is the nearest point where the ray enters such a box. When the eye position is
+   in the box of an entity, that entity is the hit, with the distance 0. A `sulfur_cube` with an
+   item in its body slot is an exception: an eye in its box does not hit it.
+5. An entity with the same root vehicle as the camera entity gives no hit, unless the eye position
+   is in its box. Thus a rider does not target its own horse or another rider of it.
+
+When the eye position is in the box of one entity and the ray also enters the box of another one, the
+vanilla client can select either of them. This choice has the kind unspecified.
+
+This rule applies when the active item has no component `minecraft:attack_range`. In the other case,
+`reach.md`, RCH-RNG-002 to RCH-RNG-004 and RCH-CMP-002, states the test.
 
 **CBK-TGT-010** (`source_suggested`, semantic). The target is a miss in each of these cases:
 
@@ -799,8 +821,6 @@ client changes no light, and the meshes of the world become complete.
   and the vanilla server closes the connection. A player cannot reach this value in normal use.
 - **CU2**: a record that outlives its chunk (CBK-PRD-011). The old server state can overwrite a
   newer chunk. This can be a defect of the reference. No experiment shows it yet.
-- **CU3**: the entity test of the ray, and the effect of the component `minecraft:attack_range` on
-  the target. CBK-TGT-009 states only the order of a block hit and an entity hit.
 - **CU6**: a survival hold on a block that comes back after a finish. The server can refuse the
   finish and send the old block again. The vanilla client then adds progress to the old break, and
   later sends the action 3 with no action 0 before it. This can be a defect of the reference.
@@ -842,3 +862,43 @@ and the server. The proxy logs each packet with the time, and it can hold or cha
 | X18 | Let the proxy send 50 `light_update` packets in one burst. Count the frames until the last one shows. | CBK-LGT-007 |
 | X19 | Record the screen at a high frame rate while you break a block next to a torch, with each value of `options.prioritizeChunkUpdates`. Compare the frame of the block with the frame of the light. | CBK-LGT-011, CBK-LGT-012 |
 | X20 | In spectator mode, press the attack input on stone, on the sky and on a pig with the entity id 1. Hold each press for 3 ticks. The input is `tools/vanilla-server/experiments/client-block-breaking/spectator-input.txt`. Each press sends one `spectator_action`. Its value is 0 on stone, 0 on the sky and 2 on the pig. The client sends no `player_action` and no `punch`. | CBK-INP-008 |
+
+## 13. Intentional deviations
+
+### CBK-DEV-001: Block-attached entities are not targets
+
+- **Rule**: CBK-TGT-009, item 1.
+- **Reference**: an item frame, a glow item frame, a painting and a leash knot are entity targets.
+- **This client**: these four types are not candidates.
+- **Reason**: the client does not hold the facing of these entities. The box of an item frame needs
+  the facing (`still-entity-data.md`, SED-FRM-003), and a wrong box gives a wrong target. The types
+  become candidates together with their facing.
+- **Visible to the client**: yes. The ray goes through such an entity to the block or the entity
+  behind it. A player cannot hit it, turn its item or put an item in it.
+- **Bug reference**: none.
+- **Test**: a differential test puts no such entity on the ray.
+
+### CBK-DEV-002: No parts of the ender dragon
+
+- **Rule**: CBK-TGT-009, item 1.
+- **Reference**: the ender dragon itself is not a candidate. Each of its eight parts is a candidate,
+  with its own box and its own network id.
+- **This client**: the ender dragon has no parts, so nothing of it is a candidate.
+- **Reason**: no rule states the boxes of the parts and their network ids (U5 of
+  `entity-tracking.md`).
+- **Visible to the client**: yes. A player cannot hit an ender dragon with a melee attack.
+- **Bug reference**: none.
+- **Test**: a differential test puts no ender dragon on the ray.
+
+### CBK-DEV-003: A spectator can be a target
+
+- **Rule**: CBK-TGT-009, item 1.
+- **Reference**: a player in spectator mode is not a candidate.
+- **This client**: each other player is a candidate, in each game mode.
+- **Reason**: the target test does not read the game mode of another player.
+- **Visible to the client**: yes, only for a viewer in spectator mode, because the server shows a
+  spectator only to such a viewer. The spectator hides the block or the entity behind it from the
+  ray. A press sends `spectator_action` with its network id, and the server refuses it (SPC-ACT-005
+  of `spectator-camera.md`).
+- **Bug reference**: none.
+- **Test**: a differential test puts no spectator on the ray of another spectator.

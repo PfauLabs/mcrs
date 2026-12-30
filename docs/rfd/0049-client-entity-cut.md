@@ -57,7 +57,7 @@ The author read the facts at commit `9c2614f7f`. Each `cargo tree` command ran w
 | `motion_tick` | 16 | `MotionTick` and the system that advances it |
 | `simulated_motion` | 35 | the start state of a simulated entity |
 | `simulated_step` | 86 | the step of the simulated entities |
-| `project_simulated_positions` | 16 | the copy of the simulated position into `Motion` |
+| `project_simulated_positions` | 16 | the copy of the simulated position into `Motion` (superseded, see "The public names") |
 | `remove_spent_entities` | 63 | the removal of a spent item, falling block, TNT or orb |
 | `client_tables` | 27 | a second copy of the collision tables |
 | `entity_light` | 90 | the light sample at the eye of an entity |
@@ -239,12 +239,17 @@ This is a change of design, not a move of files.
 
 | Name | Crate, file | Change |
 |---|---|---|
-| `ClientEntityMotion` | `client_entity`, `plugin.rs` | New. A `SystemSet` and a schedule label, not a name space. In `FixedUpdate` it holds `tick_velocities` and the two runs of `project_simulated_positions`. In `PostUpdate` it holds the run of `project_simulated_positions`. |
+| `ClientEntityMotion` | `client_entity`, `plugin.rs` | New. A `SystemSet` and a schedule label, not a name space. In `FixedUpdate` it holds `tick_velocities` and the two runs of `project_simulated_positions`. In `PostUpdate` it holds the run of `project_simulated_positions`. Superseded in part: see the text below this table. |
 | `ticked` | `engine_entity_visual`, `tick.rs` | New public function. It leaves `client_entity`. |
 | `motion_path`, `sync_path` | `client_entity`, `receive_movement.rs` | The module `delta` ends. The two functions become private. They have no user outside the crate. |
 | `EntityDamaged` | `client_entity`, `receive.rs` | It moves by open question 1 and keeps its path at the crate root. |
 | `AddEntityData` | `client_entity` | No change. Open question 2. |
 | the systems of `entity_light.rs` and `sleeping_beds.rs` | `client_entity_view` | `pub(crate)`. `ClientEntityRenderPlugin` adds them. |
+
+Superseded: the text of this RFD about `project_simulated_positions`. The system and its module no
+longer exist. The `Transform` of a client entity holds its current position and its current rotation,
+and each reader takes them from there. `Motion` holds the previous values and the state of the
+interpolation. `ClientEntityMotion` holds only `tick_velocities`, in `FixedUpdate`.
 
 No item becomes public only for a test. No step leaves a re-export of a moved item.
 
@@ -267,8 +272,8 @@ Open question 1 is accepted. Thus the crate ends at 14 entries, with a margin of
 
 The 14 entries of `client_entity` after step 2: `lib`, `plugin`, `receive`, `receive_movement`,
 `network_entities`, `add_entity_data`, `item_entity_stack`, `fuse`, `tracked_velocity`,
-`orb_interpolation`, `motion_tick`, `simulated_step`, `project_simulated_positions`,
-`remove_spent_entities`.
+`orb_interpolation`, `motion_tick`, `simulated_step`, `project_simulated_positions` (superseded, see
+"The public names"), `remove_spent_entities`.
 
 The new description of `client_entity`: "The client entities that the server adds: the packets
 that add, move and change an entity, the network id of each entity, and the local steps of the

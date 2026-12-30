@@ -4,13 +4,14 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{Frame, HolderId, TranslateError};
+use mcrs_minecraft_protocol_translation_rules::Position;
 use mcrs_minecraft_protocol_translation_rules::{
     AddedTag, Ctx, Handled, RegistryEntry, child_mut, registry_data,
 };
 use mcrs_minecraft_resource::rl;
 
+use crate::body;
 use crate::component_form::{INGREDIENT, TEMPLATE_ITEM, ingredient, template};
-use crate::saved;
 use crate::state::State;
 
 pub(crate) const INSTRUMENT: &str = "minecraft:instrument";
@@ -77,7 +78,8 @@ fn entry(c: &mut Ctx<'_, State>, entry: RegistryEntry<'_>) -> Result<(), Transla
         }
         _ => {}
     }
-    c.session.count_degraded(saved::compound(body));
+    c.session
+        .count_degraded(body::compound(body, Position::FullKeys));
     Ok(())
 }
 

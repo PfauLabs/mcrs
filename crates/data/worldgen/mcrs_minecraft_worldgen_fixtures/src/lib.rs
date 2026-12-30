@@ -20,9 +20,9 @@ mod registry;
 mod templates;
 
 pub use air::AIR;
-pub use corpus_path::{assets_dir, packs, vanilla_dir, worldgen_dir};
+pub use corpus_path::{assets_dir, packs, vanilla_file, vanilla_files};
 pub use dump_placements::{dump_placements, dump_string};
-pub use files_with_extension::{json_files, nbt_files};
+pub use files_with_extension::json_files;
 pub use reencode::{reencode, same_json};
 pub use registry::{read, registry, round_trips};
 pub use templates::{is_built_template, template, templates};

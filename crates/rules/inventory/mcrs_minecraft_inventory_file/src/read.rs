@@ -1,5 +1,5 @@
 use mcrs_minecraft_inventory_player::{HOTBAR, MAIN};
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
 use mcrs_minecraft_item_stack_saved::{read_saved, read_saved_with_slot};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -9,7 +9,7 @@ use crate::player_file::{
 };
 use crate::{FileError, PlayerInventoryFile, PlayerItems};
 
-pub fn read<L: NameLookup + Prototypes>(
+pub fn read<L: NameIds + Prototypes>(
     player: &NbtCompound,
     names: &L,
 ) -> Result<PlayerInventoryFile, FileError> {

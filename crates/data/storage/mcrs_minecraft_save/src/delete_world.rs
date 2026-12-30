@@ -53,7 +53,7 @@ fn remove_contents(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn remove_entry(path: &Path) -> io::Result<()> {
+pub(crate) fn remove_entry(path: &Path) -> io::Result<()> {
     let file_type = fs::symlink_metadata(path)?.file_type();
     if file_type.is_dir() {
         fs::remove_dir_all(path)

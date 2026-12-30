@@ -1,15 +1,13 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
+use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
-use bevy_ecs::system::{Commands, Query};
-use bevy_ecs::world::World;
+use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTicket, HotTicket};
-use mcrs_minecraft_engine_player_flow::TeleportOrdered;
-use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest};
-use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_engine_player_state::{
+    Arrival, ArrivalSpot, DepartureRequests, EnterLevel, EntityTeleported, PlayerRequest,
+};
 
 use crate::prepare_joins::hold_spawn;
 use crate::spawn_site::{ArrivedSpawn, SpawnSite};
@@ -21,31 +19,18 @@ pub(crate) struct PendingSpawnSearch;
 #[derive(Component, Debug)]
 pub(crate) struct SearchedSpawn;
 
-pub(crate) const PENDING_SPAWN_SEARCH_KEYS: &[&str] = &["mcrs:pending_spawn_search"];
-
-pub(crate) fn capture_pending_spawn_search(
-    world: &World,
-    player: Entity,
-    _: CaptureCause,
-) -> Result<Option<NbtTag>, PersistedError> {
-    Ok(world
-        .get::<PendingSpawnSearch>(player)
-        .map(|_| NbtTag::Byte(1)))
-}
-
-pub(crate) fn apply_pending_spawn_search(
-    world: &mut World,
-    player: Entity,
-    _: &NbtTag,
-) -> Result<(), PersistedError> {
-    if let Ok(mut player) = world.get_entity_mut(player) {
-        player.insert(PendingSpawnSearch);
+pub(crate) fn search_for_arrivals(mut entries: MessageReader<EnterLevel>, mut commands: Commands) {
+    for entry in entries.read() {
+        if entry.arrival.spot() == ArrivalSpot::WorldSpawn {
+            commands.entity(entry.player).try_insert(PendingSpawnSearch);
+        }
     }
-    Ok(())
 }
 
-pub(crate) fn cancel_spawn_search(ordered: On<TeleportOrdered>, mut commands: Commands) {
-    if let Ok(mut player) = commands.get_entity(ordered.player) {
+pub(crate) fn cancel_spawn_search(teleported: On<EntityTeleported>, mut commands: Commands) {
+    if teleported.spot == ArrivalSpot::Exact
+        && let Ok(mut player) = commands.get_entity(teleported.entity)
+    {
         player.try_remove::<PendingSpawnSearch>();
     }
 }
@@ -64,6 +49,7 @@ pub(crate) fn hold_searched_spawn(
 pub(crate) fn finish_spawn_searches(
     players: Query<Entity, With<PendingSpawnSearch>>,
     site: SpawnSite,
+    departures: Option<Res<DepartureRequests>>,
     mut placements: MessageWriter<PlayerRequest>,
     mut commands: Commands,
 ) {
@@ -71,10 +57,15 @@ pub(crate) fn finish_spawn_searches(
     if let ArrivedSpawn::Waiting = arrived {
         return;
     }
-    for player in &players {
+    let departs = |player| {
+        departures
+            .as_ref()
+            .is_some_and(|departures| departures.destination(player).is_some())
+    };
+    for player in players.iter().filter(|&player| !departs(player)) {
         if let ArrivedSpawn::At(spawn) = arrived {
             placements.write(PlayerRequest::place(player, Arrival::absolute(spawn)));
         }
-        commands.entity(player).remove::<PendingSpawnSearch>();
+        commands.entity(player).try_remove::<PendingSpawnSearch>();
     }
 }

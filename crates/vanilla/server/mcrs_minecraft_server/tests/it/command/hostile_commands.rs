@@ -65,7 +65,7 @@ fn hostile_lines_fail_with_an_answer(server: &mut PlayServer, operator: Entity) 
         ),
         (summon, "commands.summon.failed.uuid"),
         (
-            "summon minecraft:pig 4 64 4 {Motion:[0d,0d,0d]}",
+            "summon minecraft:pig 4 64 4 {Glowing:1b}",
             "commands.summon.failed",
         ),
         (damage.as_str(), "commands.damage.invulnerable"),

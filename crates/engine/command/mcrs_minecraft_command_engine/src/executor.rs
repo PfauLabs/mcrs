@@ -12,8 +12,8 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_engine_bus::system_message;
 use mcrs_minecraft_engine_channel::{PlayerRun, SourceState};
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_text::Text;

@@ -62,6 +62,7 @@ Search these crates before you write a helper.
 - Random sources: `mcrs_minecraft_random`; `Random`.
 - Atomic file write: `mcrs_atomic_file`; `write_atomic`.
 - Format codes after a section sign: `mcrs_minecraft_text`; `FormatCode::from_char`.
+- Yaw and pitch: `Look` of `mcrs_minecraft_core` for raw angles, `Rotation` of `mcrs_minecraft_motion_state` for a limited rotation. Do not add a third type.
 
 A table of the wire level (format codes, colour names, key names) has one parser in its
 canonical home. A crate that reads the same characters matches on that type and never lists

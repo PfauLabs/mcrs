@@ -2,6 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 
+use crate::dim_outputs::forget_departures;
 use crate::muxer_link::MuxerLink;
 use crate::tab_list_plugin;
 use mcrs_minecraft_engine_bridge::{DimInputs, run_pending_flush};
@@ -30,6 +31,7 @@ pub fn receive_dim_lifecycle(world: &mut World) {
             muxer.close_dim(dim);
         }
         tab_list_plugin::close_dimension(world, dim);
+        forget_departures(world, |departing| departing.dim == dim);
     }
 }
 

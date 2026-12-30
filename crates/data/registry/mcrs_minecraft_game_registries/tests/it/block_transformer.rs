@@ -1,16 +1,16 @@
 use mcrs_minecraft_game_registries::block_transformer::BlockTransformer;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_worldgen_fixtures::{json_files, reencode, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::{reencode, vanilla_file, vanilla_files};
 
 #[test]
 fn corpus_round_trips() {
-    let files = json_files(&vanilla_dir().join("block_transformer"));
+    let files = vanilla_files("block_transformer", ".json");
     for path in &files {
-        let bytes = std::fs::read(path).unwrap();
+        let bytes = vanilla_file(path);
         let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         let parsed: BlockTransformer<Named> =
-            serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        assert_eq!(reencode(&parsed), raw, "{}", path.display());
+            serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert_eq!(reencode(&parsed), raw, "{path}");
     }
     assert_eq!(files.len(), 4);
 }

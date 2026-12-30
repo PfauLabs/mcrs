@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_replication::PlayerData;
 
 use crate::player_signal::publish_player_signals;
-use crate::publish_player_tiles::publish_player_tiles;
+use crate::publish_player_tiles::PublishPlayerTiles;
 use crate::replicated::Replicated;
 
 #[derive(Debug, Default)]
@@ -31,7 +31,7 @@ impl Plugin for PlayerSwingBroadcastDimensionPlugin {
             FixedPostUpdate,
             publish_player_swings
                 .run_if(has_pending_player_swings)
-                .after(publish_player_tiles)
+                .after(PublishPlayerTiles)
                 .before(publish_player_signals),
         );
     }

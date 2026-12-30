@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use glam::IVec3;
 use mcrs_minecraft_biome::DecorationStep;
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

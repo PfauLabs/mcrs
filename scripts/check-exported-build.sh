@@ -19,7 +19,7 @@ if [ -e "$tmp/.git" ]; then
 fi
 
 log=$tmp/test.log
-(cd "$tmp" && CARGO_TARGET_DIR="$root/target/exported" CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= \
+(cd "$tmp" && CARGO_TARGET_DIR="$root/target/exported" \
     cargo test -p mcrs_minecraft_network --locked --lib the_client_sends_brand_then_mod_list_then_client_information) 2>&1 | tee "$log"
 
 if ! grep -Eq '^test result: ok\. [1-9][0-9]* passed' "$log"; then

@@ -103,6 +103,21 @@ impl Hash for NbtTag {
 }
 
 impl NbtTag {
+    #[must_use]
+    pub fn eq_unordered(&self, other: &NbtTag) -> bool {
+        match (self, other) {
+            (Self::Compound(left), Self::Compound(right)) => left.eq_unordered(right),
+            (Self::List(left), Self::List(right)) => {
+                left.len() == right.len()
+                    && left
+                        .iter()
+                        .zip(right)
+                        .all(|(left, right)| left.eq_unordered(right))
+            }
+            _ => self == other,
+        }
+    }
+
     fn heap_bytes(&self) -> usize {
         match self {
             Self::ByteArray(bytes) => bytes.len(),
@@ -847,6 +862,15 @@ impl NbtCompound {
         NbtCompound {
             child_tags: Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub fn eq_unordered(&self, other: &NbtCompound) -> bool {
+        self.child_tags.len() == other.child_tags.len()
+            && self
+                .child_tags
+                .iter()
+                .all(|(key, value)| other.get(key).is_some_and(|held| value.eq_unordered(held)))
     }
 
     #[must_use]

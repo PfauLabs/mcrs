@@ -71,13 +71,6 @@ pub fn spans_dimension(layout: ColumnLayout, min_y: i32, height: i32) -> bool {
     layout.min_section_y() <= bottom && layout.max_section_y() + 1 >= top
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one surface pass"
-    )
-)]
 #[expect(
     clippy::too_many_lines,
     reason = "rewrites every strip of the column from the top down in one pass"
@@ -497,13 +490,6 @@ pub(crate) fn set_block(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one eroded-badlands pillar"
-    )
-)]
 fn eroded_badlands(
     column: &mut ColumnBlocks,
     tops: &mut [i32; 256],
@@ -547,13 +533,6 @@ fn eroded_badlands(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one frozen-ocean iceberg"
-    )
-)]
 fn frozen_ocean(
     column: &mut ColumnBlocks,
     tops: &mut [i32; 256],

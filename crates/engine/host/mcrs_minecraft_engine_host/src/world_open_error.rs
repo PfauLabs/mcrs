@@ -4,7 +4,11 @@ use bevy_ecs::system::{Commands, Res};
 use std::path::PathBuf;
 use tracing::error;
 
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_cells::StartError;
 use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
+use mcrs_minecraft_engine_dimensions::DimensionError;
+use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{SaveError, SaveLock};
 
 #[derive(Resource, Debug)]
@@ -44,6 +48,12 @@ pub enum WorldOpenError {
     Save(#[from] SaveError),
     #[error("{0}")]
     Dimensions(String),
+    #[error("the dimension {dimension} does not open: {error}")]
+    Dimension {
+        dimension: ResourceKeyBuf<Dimension>,
+        #[source]
+        error: DimensionError,
+    },
     #[error("{dir}: the host state has a save directory but no level.dat that the world open read")]
     LevelNotOpened { dir: PathBuf },
     #[error(
@@ -54,4 +64,13 @@ pub enum WorldOpenError {
         "{dir}: the host holds a shared lock, a world that the server writes needs an exclusive lock"
     )]
     SharedLock { dir: PathBuf },
+}
+
+impl From<StartError> for WorldOpenError {
+    fn from(error: StartError) -> Self {
+        match error {
+            StartError::Dimension { dimension, error } => Self::Dimension { dimension, error },
+            StartError::Save(error) => Self::Save(error),
+        }
+    }
 }

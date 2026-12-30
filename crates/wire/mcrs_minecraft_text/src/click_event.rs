@@ -281,7 +281,7 @@ where
         named.map(&Resolving(ctx))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<ClickEvent<I::Named>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<ClickEvent<I::Named>, ResolveError> {
         self.map(&Naming(names))
     }
 }

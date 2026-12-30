@@ -1,10 +1,10 @@
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_motion_row::MotionRow;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::LavaCurrent;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;

@@ -84,7 +84,7 @@ Start from an open issue with a settled Decision and specification. Ask to take 
 | Scope | One problem in one crate group, including the code, tests and docs it needs. Unrelated renames, cleanup and refactors go in separate PRs. |
 | Size | At most 1000 added lines, excluding generated data. Agree on a split into stacked PRs in the issue before starting a larger change. |
 | Design | A new crate, dependency or subsystem needs a published RFD. |
-| Project configuration | Changes to `.github/`, `xtask/`, `.config/`, `clippy.toml` or `AGENTS.md` need an issue that asks for them. |
+| Project configuration | Changes to `.github/`, `.config/`, `clippy.toml` or `AGENTS.md` need an issue that asks for them. |
 
 Show the commands you ran and their actual output. Client, renderer and GUI changes need screenshots before and after. In a "Models" section of the PR body, list every model used and what it did, including code, tests, specs, review or the PR text; write "none" if no model was used. The person opening the PR answers for every line and replies to review questions in their own words.
 
@@ -96,11 +96,11 @@ A rule violation gets a comment naming the rule and a 72-hour window to fix it b
 2. Write the specification, or implement an existing one. Implementation starts only when the specification is ready, which means that its section "Unresolved" is empty and no rule has the label `source_suggested`. A test names the rule ID it checks.
 3. Run the tests with the commands below.
 4. Open a PR. The [pull request template](https://github.com/PfauLabs/mcrs/blob/main/.github/pull_request_template.md) asks what you changed and why, what a player, a test or a number shows now, how you checked it, and whether the docs are updated.
-5. Wait for CI. Rust jobs run when the change needs them. [Build and test](/docs/en/contributing/build-and-test/) explains each of them.
+5. Wait for CI. [Build and test](/docs/en/contributing/build-and-test/) explains each job.
 
 ```bash
 cargo nextest run -p <crate>        # one crate
-cargo run -p xtask -- test          # changed crates and their dependents, before a push
+cargo clippy -p <crate> --all-targets -- -D warnings
 cargo nextest run --profile full    # plus the exhaustive sweeps
 ```
 
@@ -124,8 +124,8 @@ The instructions for coding agents live in the repository. [AGENTS.md](https://g
 | [.agents/rules](https://github.com/PfauLabs/mcrs/tree/main/.agents/rules) | One rule file per domain: `codec`, `memory`, `rendering`, `simulation` and `translation`. The header of a rule lists the crate paths it covers. `.claude/rules/` links to them. |
 | [.claude/agents](https://github.com/PfauLabs/mcrs/tree/main/.claude/agents) | The roles `implementer`, `spec-author` and `reviewer`, and two read-only helpers: `Explore` finds code, and `log-reader` reports the failures in a test or CI log. Each file sets the model of its role. |
 | [.claude/hooks/agent-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/agent-guard.sh) | A Claude Code hook that starts the `Explore` and `log-reader` helpers on the `haiku` model. |
-| [.claude/hooks/bash-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/bash-guard.sh) | A Claude Code hook that rejects `cargo test`, a wait with `sleep` or a polling loop, the debt-growth exception and a shell write to a lint baseline. [Build and test](/docs/en/contributing/build-and-test/) says why `cargo test` is not used. |
-| [.claude/hooks/edit-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/edit-guard.sh) | A Claude Code hook that rejects an edit of a lint baseline, and an edit that adds `#[allow(..)]` or `korsai-ignore` to a Rust file. |
+| [.claude/hooks/bash-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/bash-guard.sh) | A Claude Code hook that rejects `cargo test`, a wait with `sleep` or a polling loop, the `debt-growth` label, a shell write to the korsai baseline and a `cargo check` or `cargo clippy` over the whole workspace. The prefix `MCRS_WORKSPACE_CHECK=1` permits one such command. [Build and test](/docs/en/contributing/build-and-test/) says why `cargo test` is not used. |
+| [.claude/hooks/edit-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/edit-guard.sh) | A Claude Code hook that rejects an edit of the korsai baseline, and an edit that adds `#[allow(..)]` or `korsai-ignore` to a Rust file. |
 
 Claude Code loads the skills, the rules and the roles by itself. With another tool you do the same by hand. Where `AGENTS.md` names a skill, read `.agents/skills/<name>/SKILL.md`. Before you edit a crate, read the rule of its domain. To give an agent a role, copy the text of that role from `.claude/agents/` into the brief of the agent.
 
@@ -135,7 +135,7 @@ The agent roles keep the two clean-room roles apart. The `spec-author` writes be
 
 ## Docs go in the same PR
 
-If your change alters behavior that a page of this site describes, update the page in the same PR. A warning on the PR lists the pages whose `sources` files you touched, and it does not block the merge. [Write these docs](/docs/en/contributing/docs/) explains how to write a page.
+If your change alters behavior that a page of this site describes, update the page in the same PR. `npm run check-sources` in `docs-site/` lists the pages whose `sources` files you touched. [Write these docs](/docs/en/contributing/docs/) explains how to write a page.
 
 ## Tasks for a first PR
 

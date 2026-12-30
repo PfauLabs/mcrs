@@ -2,6 +2,7 @@
 /target-*/
 /screenshots
 .DS_Store
+__pycache__/
 .idea/
 
 # Ephemeral memory profiling outputs
@@ -12,5 +13,3 @@ target/memory-profile/
 .claude/settings.local.json
 .claude/worktrees/
 /ops.json
-lints/target/
-lints/fixture/target/

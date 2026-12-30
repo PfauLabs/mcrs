@@ -2,9 +2,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
 

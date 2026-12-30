@@ -125,7 +125,7 @@ impl Resolve for Enchant {
         })
     }
 
-    fn name<C: Namer>(&self, _: &C) -> Result<NamedEnchant, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, _: &C) -> Result<NamedEnchant, ResolveError> {
         Err(ResolveError::new("a test enchantment is never written"))
     }
 }

@@ -10,26 +10,25 @@ use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
-use mcrs_minecraft_engine_damage::{Dying, PendingHits, damage_type_id};
+use mcrs_minecraft_engine_damage::{PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{GameRules, InDimension};
-use mcrs_minecraft_engine_entity::{FallDistance, Transform};
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_player_state::{
-    ClientLevel, LastMove, PlayerShape, PlayerSprinting, UnloadedClient,
-};
+use mcrs_minecraft_engine_player_state::{ClientLevel, LastMove, PlayerShape, UnloadedClient};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_data_key::damage_type_keys::PLAYER_ATTACK;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_motion_state::{FluidContact, OnGround};
+use mcrs_minecraft_motion_state::{FallDistance, FluidContact, OnGround, Transform};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAttack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
@@ -251,7 +250,7 @@ pub(crate) fn on_attack(
     };
     let kind = attack_kind(
         strength > FULL_STRENGTH,
-        sprinting.is_sprinting(),
+        sprinting.0,
         &motion,
         attributes,
         || target.living && motion.allows_critical(&surroundings, at),

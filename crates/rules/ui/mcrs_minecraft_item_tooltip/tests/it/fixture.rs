@@ -1,8 +1,6 @@
 use std::fs;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -23,10 +21,7 @@ pub(crate) struct Corpus {
 impl Corpus {
     pub(crate) fn stack(&self, item: &str) -> ItemStack {
         let name = ResourceLocation::read(item).expect("an item name is an identifier");
-        let id = self
-            .items
-            .id(NameTable::Item, name)
-            .expect("the item is defined");
+        let id = self.items.id(name).expect("the item is defined");
         ItemStack::new(Kind(id), Count::new(1).expect("a count above 0"))
     }
 }

@@ -16,12 +16,13 @@ mod validate;
 pub use at_most::at_most;
 pub use bounded::{
     Bounded, Int, NonNegativeFloat, NonNegativeInt, OutOfRange, PositiveFloat, PositiveInt,
+    cut_bounded,
 };
 pub use bounded_string::{BoundedString, OwnedStringTooLong, StringTooLong};
 pub use color::{ArgbInt, HexRgb, RgbInt};
 pub use compact_list::CompactList;
 pub use default_value::{default_true, is_default, is_one, is_true, one};
-pub use either::Either;
+pub use either::{Either, Holder};
 pub use int_array::{CutIntArray, IntArray};
 pub use int_value::{color_value, cut_int_value, int_value};
 pub use non_empty::NonEmpty;

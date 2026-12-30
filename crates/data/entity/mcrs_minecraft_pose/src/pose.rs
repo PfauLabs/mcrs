@@ -3,6 +3,7 @@ use crate::Scaling;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[cfg_attr(feature = "bevy", component(immutable))]
 pub enum Pose {
     #[default]
     Standing,

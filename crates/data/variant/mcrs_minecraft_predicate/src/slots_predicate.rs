@@ -2,7 +2,7 @@ use core::str::FromStr;
 
 use mcrs_minecraft_codec::unique_entries;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape_codec::ItemPredicateFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::Registries;
@@ -55,7 +55,7 @@ impl Serialize for SlotsPredicate {
 }
 
 impl SlotsPredicate {
-    pub(crate) fn bake<L: NameLookup>(
+    pub(crate) fn bake<L: NameIds>(
         &self,
         registries: &Registries,
         names: &L,

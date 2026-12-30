@@ -467,13 +467,6 @@ pub fn place_start<W: WorldGenVolume>(
     Ok(())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one jigsaw element's placement"
-    )
-)]
 pub fn place_element<W: WorldGenVolume>(
     program: &FeatureProgram,
     run: &mut Run,

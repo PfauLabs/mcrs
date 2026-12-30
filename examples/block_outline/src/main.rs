@@ -10,7 +10,7 @@ use mcrs_minecraft_client::config::{Knobs, TerrainLimits};
 use mcrs_minecraft_client::{ClientPlugins, ClientTerrainPlugin, CullKeys, vanilla};
 use mcrs_minecraft_client_connection::JoinRequest;
 use mcrs_minecraft_client_headless::ClientCorePlugins;
-use mcrs_minecraft_client_jar::{ClientJar, Progress, vanilla_data};
+use mcrs_minecraft_client_jar::{ClientJar, Progress, vanilla_pack};
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, asset_source};
 use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
 use mcrs_minecraft_datapack::DirectoryPacks;
@@ -30,12 +30,8 @@ fn main() -> AppExit {
         eprintln!("usage: mcrs_minecraft_block_outline_demo [host:port]");
         return AppExit::error();
     };
-    let data_pack = match vanilla_data(
-        &ClientJar::InstalledOrDownloaded,
-        None,
-        &Progress::default(),
-    ) {
-        Ok(directory) => directory,
+    let data_pack = match vanilla_pack(&ClientJar::InstalledOrDownloaded, &Progress::default()) {
+        Ok(pack) => pack,
         Err(error) => {
             eprintln!("the vanilla data pack: {error}");
             return AppExit::error();

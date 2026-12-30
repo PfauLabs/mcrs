@@ -132,8 +132,7 @@ mod tests {
     use mcrs_minecraft_engine_item::StackCommandsExt;
     use mcrs_minecraft_item_component_key::component_type::ComponentType;
     use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-    use mcrs_minecraft_item_shape::NameLookup;
-    use mcrs_minecraft_item_shape::NameTable;
+
     use mcrs_minecraft_item_stack::Count;
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::Kind;
@@ -155,7 +154,7 @@ mod tests {
     fn stack(path: &str, count: u8) -> ItemStack {
         let name = format!("minecraft:{path}");
         let location = ResourceLocation::read(&name).unwrap();
-        let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
+        let kind = Kind(TABLE.id(location).unwrap());
         ItemStack::new(kind, Count::new(count).unwrap())
     }
 

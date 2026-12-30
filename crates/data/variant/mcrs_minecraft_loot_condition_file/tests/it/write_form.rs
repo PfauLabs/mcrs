@@ -1,6 +1,6 @@
+use mcrs_minecraft_client_jar::{vanilla_file, vanilla_files};
 use mcrs_minecraft_data_value::{DataValue, DataValueRef};
 use mcrs_minecraft_registry_fixtures::sorted_json;
-use std::fs;
 
 use mcrs_minecraft_loot_condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
@@ -340,22 +340,19 @@ fn requirements<'a>(view: DataValueRef<'a>, out: &mut Vec<DataValueRef<'a>>) {
 
 #[test]
 fn each_vanilla_requirement_reads_back_from_nbt() {
-    let directory = mcrs_minecraft_client_jar::vanilla_dir()
-        .expect("the vanilla data pack is installed")
-        .join("enchantment");
+    let files = vanilla_files("enchantment", ".json").expect("the pack has enchantments");
     let mut checked = 0;
-    for entry in fs::read_dir(directory).expect("the pack has enchantments") {
-        let path = entry.expect("the directory lists its entries").path();
-        let text = fs::read_to_string(&path).expect("the file is readable");
-        let enchantment: DataValue = serde_json::from_str(&text).expect("the file is JSON");
+    for path in files {
+        let bytes = vanilla_file(&path).expect("the file is readable");
+        let enchantment: DataValue = serde_json::from_slice(&bytes).expect("the file is JSON");
         let mut found = Vec::new();
         requirements(enchantment.as_ref(), &mut found);
         for requirement in found {
             let file = ConditionFile::deserialize(requirement.into_deserializer())
-                .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+                .unwrap_or_else(|error| panic!("{path}: {error}"));
             let tag = to_nbt_tag(&file).expect("the condition writes as NBT");
             let back: ConditionFile = from_tag(tag).expect("the written condition reads");
-            assert_eq!(back, file, "{}", path.display());
+            assert_eq!(back, file, "{path}");
             checked += 1;
         }
     }

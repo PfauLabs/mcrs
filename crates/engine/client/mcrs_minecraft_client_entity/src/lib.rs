@@ -1,5 +1,6 @@
 mod add_entity_data;
 mod fuse;
+mod in_water;
 mod item_entity_stack;
 mod lava_current;
 mod network_entities;
@@ -15,6 +16,7 @@ mod velocity_approach;
 
 pub use add_entity_data::*;
 pub use fuse::Fuse;
+pub use in_water::InWaterPlugin;
 pub use item_entity_stack::ItemEntityStack;
 pub use network_entities::*;
 pub use plugin::*;

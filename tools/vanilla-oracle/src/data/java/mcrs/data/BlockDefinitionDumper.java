@@ -61,6 +61,7 @@ import net.minecraft.world.level.block.DropExperienceEntityBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -553,12 +554,27 @@ public final class BlockDefinitionDumper {
     private static JsonObject blockEntity(BlockState state) {
         JsonObject blockEntity = new JsonObject();
         BlockEntity entity = state.getBlock() instanceof EntityBlock owner ? owner.newBlockEntity(PROBE_POS, state) : null;
+        blockEntity.addProperty("type", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntityType(state, entity)).toString());
         if (entity instanceof Container container) {
             JsonObject inventory = new JsonObject();
             inventory.addProperty("slot_count", container.getContainerSize());
             blockEntity.add("container", inventory);
         }
         return blockEntity;
+    }
+
+    private static BlockEntityType<?> blockEntityType(BlockState state, BlockEntity entity) {
+        if (entity != null) {
+            return entity.getType();
+        }
+        List<BlockEntityType<?>> claiming = BuiltInRegistries.BLOCK_ENTITY_TYPE.stream()
+            .filter(type -> type.isValid(state))
+            .<BlockEntityType<?>>map(type -> type)
+            .toList();
+        if (claiming.size() != 1) {
+            throw new IllegalStateException(state + " has a block entity and " + claiming.size() + " block entity types claim it");
+        }
+        return claiming.get(0);
     }
 
     private static void assertDerivable(BlockState state, BlockGetter level, BlockPos pos) {
@@ -687,7 +703,7 @@ public final class BlockDefinitionDumper {
             | `minecraft:instrument_sound` | the instrument of a note block next to the state, under `up` when the instrument sounds from a note block above it and `down` otherwise |
             | `minecraft:replaceable` | present when placing a block can replace the state |
             | `minecraft:flammable` | `catch_chance_modifier` the ignite odds and `destroy_chance_modifier` the burn odds of the state, both always written; `lava_flammable` when lava can set the state on fire; absent when both odds are 0 and lava cannot set the state on fire |
-            | `minecraft:block_entity` | present when the state has a block entity, with `container.slot_count` when the block entity is a container |
+            | `minecraft:block_entity` | present when the state has a block entity, with `type` its block entity type and `container.slot_count` when the block entity is a container |
             | `minecraft:loot` | the loot table of the block, absent when the block has none |
             | `minecraft:placement_filter` | where the neighbours must be for the block to stay, see below |
             | `minecraft:support` | the support shape, when it is not the collision shape, see below |

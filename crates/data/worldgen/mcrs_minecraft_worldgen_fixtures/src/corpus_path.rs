@@ -1,8 +1,18 @@
+use mcrs_minecraft_client_jar as client_jar;
 use mcrs_minecraft_fixtures::workspace_root;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-pub fn vanilla_dir() -> &'static Path {
-    mcrs_minecraft_client_jar::vanilla_dir().unwrap_or_else(|error| panic!("{error}"))
+pub fn vanilla_file(path: &str) -> Vec<u8> {
+    client_jar::vanilla_file(path).unwrap_or_else(|error| panic!("{error}"))
+}
+
+pub fn vanilla_files(directory: &str, extension: &str) -> Vec<String> {
+    client_jar::vanilla_files(directory, extension).unwrap_or_else(|error| panic!("{error}"))
+}
+
+pub(crate) fn holds_vanilla(directory: &str) -> bool {
+    let pack = client_jar::installed_vanilla().unwrap_or_else(|error| panic!("{error}"));
+    pack.list(directory).is_ok()
 }
 
 pub fn assets_dir() -> PathBuf {
@@ -11,15 +21,11 @@ pub fn assets_dir() -> PathBuf {
         .join("assets")
 }
 
-pub(crate) fn corpus_path(relative: &str) -> PathBuf {
-    match Path::new(relative).strip_prefix("minecraft").ok() {
-        Some(below) => vanilla_dir().join(below),
-        None => assets_dir().join(relative),
+pub(crate) fn corpus_file(relative: &str) -> Option<Vec<u8>> {
+    match relative.strip_prefix("minecraft/") {
+        Some(below) => client_jar::vanilla_file(below).ok(),
+        None => std::fs::read(assets_dir().join(relative)).ok(),
     }
-}
-
-pub fn worldgen_dir() -> PathBuf {
-    vanilla_dir().join("worldgen")
 }
 
 pub fn packs() -> Vec<PathBuf> {

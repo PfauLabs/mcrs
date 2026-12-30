@@ -1244,13 +1244,6 @@ impl Descent<'_> {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one surface descent"
-        )
-    )]
     fn find(
         &self,
         program: &Program,

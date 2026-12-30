@@ -1,8 +1,9 @@
 use glam::IVec3;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume, WorldStates};
@@ -10,7 +11,7 @@ use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
 use mcrs_minecraft_worldgen_structure::piece::DesertPyramidPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
-use mcrs_minecraft_worldgen_template_place::{cat, state, witch};
+use mcrs_minecraft_worldgen_template_place::{cat, own_random, state, witch};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::canvas::{AirPolicy, ChestStates, PieceCanvas, replaceable_by_structures};
@@ -53,7 +54,7 @@ impl DesertPyramidBlocks {
                 return;
             }
             site.set(pos, self.suspicious_sand);
-            site.add_block_entity(GeneratedBlockEntity::BrushableBlock {
+            site.add_block_entity(TypedBlockEntity::BrushableBlock {
                 x: pos.x,
                 y: pos.y,
                 z: pos.z,
@@ -128,9 +129,9 @@ impl DesertPyramidBlocks {
     clippy::too_many_lines,
     reason = "one run of canvas calls in the reference's order"
 )]
-pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
+pub fn paint_desert_pyramid<W: WorldGenVolume>(
     b: &DesertPyramidBlocks,
-    c: &mut PieceCanvas<'_, W, R>,
+    c: &mut PieceCanvas<'_, W>,
 ) {
     const W: i32 = DesertPyramidPiece::WIDTH;
     const D: i32 = DesertPyramidPiece::DEPTH;
@@ -498,19 +499,23 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         );
     }
 
-    add_cellar_stairs(b, c);
-    add_cellar_room(b, c);
+    let IVec3 { x, y, z } = CELLAR_CENTRE;
+    let centre = *c.world_pos(x, y, z);
+    let mut own = WorldgenRandom::over(own_random(c.site.rng, "desert_pyramid", centre));
+    add_cellar_stairs(b, c, &mut own);
+    add_cellar_room(b, c, &mut own);
 }
 
-fn add_cellar_stairs<W: WorldGenVolume, R: Random>(
+fn add_cellar_stairs<W: WorldGenVolume>(
     b: &DesertPyramidBlocks,
-    c: &mut PieceCanvas<'_, W, R>,
+    c: &mut PieceCanvas<'_, W>,
+    own: &mut WorldgenRandom,
 ) {
     let IVec3 { x, y, z } = CELLAR_CENTRE;
     c.place(&b.stairs_west, 13, -1, 17);
     c.place(&b.stairs_west, 14, -2, 17);
     c.place(&b.stairs_west, 15, -3, 17);
-    let variant = c.site.rng.next_bool();
+    let variant = own.next_bool();
     c.place(&b.sand, x - 4, y + 4, z + 4);
     c.place(&b.sand, x - 3, y + 4, z + 4);
     c.place(&b.sand, x - 2, y + 4, z + 4);
@@ -534,9 +539,10 @@ fn add_cellar_stairs<W: WorldGenVolume, R: Random>(
     c.place(&b.sand, x, y + 1, z + 4);
 }
 
-fn add_cellar_room<W: WorldGenVolume, R: Random>(
+fn add_cellar_room<W: WorldGenVolume>(
     b: &DesertPyramidBlocks,
-    c: &mut PieceCanvas<'_, W, R>,
+    c: &mut PieceCanvas<'_, W>,
+    own: &mut WorldgenRandom,
 ) {
     let IVec3 { x, y, z } = CELLAR_CENTRE;
     let cut = &b.cut_sandstone;
@@ -553,7 +559,7 @@ fn add_cellar_room<W: WorldGenVolume, R: Random>(
     }
     for roof_x in x - 2..=x + 2 {
         for roof_z in z - 2..=z + 2 {
-            let state = if c.site.rng.next_f32() < 0.33 {
+            let state = if own.next_f32() < 0.33 {
                 &b.sandstone
             } else {
                 &b.sand
@@ -745,11 +751,12 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
     if !c.clip.is_inside(at) {
         return;
     }
-    c.spawns.push(witch(at, c.site.rng));
+    let mut own = WorldgenRandom::over(own_random(c.site.rng, "swamp_hut", *at));
+    c.spawns.push(witch(at, &mut own));
     let ctx = SpawnContext {
         structure: Some(structure),
         biome: c.site.biome(at),
         moon_brightness: 1.0,
     };
-    c.spawns.push(cat(at, &ctx, variants, c.site.rng));
+    c.spawns.push(cat(at, &ctx, variants, &mut own));
 }

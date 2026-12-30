@@ -1,6 +1,7 @@
 mod apply_landings;
 mod begin_falls;
 mod begin_ticks;
+mod complete_falling_block;
 mod decide_falls;
 mod drop_item;
 mod fall_request;

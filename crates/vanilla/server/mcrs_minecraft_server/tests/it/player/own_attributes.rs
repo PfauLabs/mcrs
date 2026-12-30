@@ -3,22 +3,21 @@ use std::time::{Duration, Instant};
 
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::WorldSave;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
-use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot,
 };
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
+use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -366,15 +365,12 @@ fn a_modifier_of_a_player_holds_after_a_change_of_dimension() {
         InstanceEdit::Put(boost()),
     ));
     server.ticks(anchor, 1);
-    server
-        .world_in(overworld)
-        .resource_mut::<Messages<ChangeDimensionRequest>>()
-        .write(ChangeDimensionRequest {
-            player,
-            to: "minecraft:the_end".parse().unwrap(),
-            transform: Transform::from_translation(DVec3::new(100.5, 49.0, 0.5)),
-            cause: DimensionChangeCause::Travel,
-        });
+    host_app::travel(
+        server.world_in(overworld),
+        player,
+        "minecraft:the_end",
+        Transform::from_translation(DVec3::new(100.5, 49.0, 0.5)),
+    );
     let packets = server.ticks(anchor, 3);
 
     let arrived = server.player_in(end, anchor).expect("the player arrived");

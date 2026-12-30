@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::ops::RangeInclusive;
@@ -6,24 +7,29 @@ use std::sync::LazyLock;
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameLookup, NameTable, NodeId, Patch, RootId, Shape, ShapeError, Token, WireCheck,
-    WireSink,
+    Cut, Fate, IdForm, IdNames, NameIds, NameTable, NodeId, Patch, RootId, Shape, ShapeError,
+    ShapeTable, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_shape_codec::{
-    Rejected, Saved, SavedPlace, SavedSeed, SavedSink, read_wire, walk_saved, walk_stack,
+    Saved, SavedSeed, SavedSink, TextPlace, read_wire, saved_root, walk_saved, walk_stack,
     write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_protocol::bytes::BytesMut;
-use mcrs_minecraft_protocol::frame::{FrameTransform, Subjects, TransformFault, Translated};
+use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
+use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, Entry};
+use mcrs_minecraft_protocol::frame::{
+    FrameTransform, PacketFrame, Subjects, TransformFault, TransformSelector, Translated,
+};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, PacketSide, VarInt};
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::configuration_clientbound;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_layout::{Layouts, Walker, layouts};
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform, TranslationBuffers};
@@ -31,28 +37,31 @@ use mcrs_minecraft_protocol_translation_core::{Counters, Schema};
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
+use serde_json::value::RawValue;
 
 use crate::allocation::{level_configuration, mixed_biome_chunk_with};
-use crate::capture::{records_of, split};
+use crate::capture::{CAPTURE, records_of, split};
+use crate::copies::LOGIN;
 use crate::pipeline::{Pipeline, var_int};
 use crate::prepared::older_profiles;
 use crate::shared_form::joined;
 use crate::wire_names;
 
-const NATIVE: i32 = 778;
+pub(crate) const NATIVE: i32 = 778;
 const VALUE_LEVEL: u32 = 3;
 const DATA_NAMES: usize = 1024;
-const STICK: &str = "minecraft:stick";
+pub(crate) const STICK: &str = "minecraft:stick";
 const CUSTOM_DATA: &str = "minecraft:custom_data";
-const LOCK: &str = "minecraft:lock";
+pub(crate) const LOCK: &str = "minecraft:lock";
 const ITEM_MODEL: &str = "minecraft:item_model";
 const CUSTOM_NAME: &str = "minecraft:custom_name";
-const CONTAINER: &str = "minecraft:container";
+pub(crate) const CONTAINER: &str = "minecraft:container";
 const PREDICATE_TYPES: &str = "minecraft:data_component_predicate_type";
+const COMPONENT_TYPES: &str = "minecraft:data_component_type";
 const SUB_PREDICATE_TYPES: &str = "minecraft:item_sub_predicate_type";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Carrier {
+pub(crate) enum Carrier {
     Wire,
     Container,
     Lock,
@@ -61,7 +70,7 @@ enum Carrier {
     BlockEntity,
 }
 
-const CARRIERS: [Carrier; 6] = [
+pub(crate) const CARRIERS: [Carrier; 6] = [
     Carrier::Wire,
     Carrier::Container,
     Carrier::Lock,
@@ -71,7 +80,7 @@ const CARRIERS: [Carrier; 6] = [
 ];
 
 impl Carrier {
-    fn first_client(self) -> i32 {
+    pub(crate) fn first_client(self) -> i32 {
         match self {
             Carrier::Dialog => 771,
             _ => 769,
@@ -80,21 +89,21 @@ impl Carrier {
 }
 
 #[derive(Deserialize)]
-struct Fixture {
-    samples: BTreeMap<String, Vec<Sample>>,
-    predicates: BTreeMap<String, Vec<PredicateSample>>,
+pub(crate) struct Fixture {
+    pub(crate) samples: BTreeMap<String, Vec<Sample>>,
+    pub(crate) predicates: BTreeMap<String, Vec<PredicateSample>>,
 }
 
 #[derive(Deserialize)]
-struct Sample {
-    nbt: Option<String>,
+pub(crate) struct Sample {
+    pub(crate) nbt: Option<String>,
 }
 
 #[derive(Deserialize)]
-struct PredicateSample {
+pub(crate) struct PredicateSample {
     #[serde(rename = "type")]
-    kind: String,
-    nbt: Option<String>,
+    pub(crate) kind: String,
+    pub(crate) nbt: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -110,17 +119,44 @@ struct Position {
     at: At,
 }
 
-fn nbt_of(hex: &str) -> NbtTag {
+pub(crate) fn nbt_of(hex: &str) -> NbtTag {
     let bytes = unhex(hex);
     without_nbt_budget(|| NbtTag::decode(&mut &bytes[..])).expect("a sample is network NBT")
 }
 
-struct Entries {
-    seen: Vec<NameTable>,
+pub(crate) struct Entries {
+    pub(crate) seen: Vec<NameTable>,
+    pub(crate) names: Vec<(NameTable, String)>,
+    pub(crate) components: Vec<ComponentType>,
     replace: Option<(usize, String)>,
 }
 
 impl SavedSink for Entries {
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, kind: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        self.components.push(kind);
+        Ok(())
+    }
+
+    fn text(&mut self, _: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         if let Some((at, replacement)) = &self.replace
             && *at == self.seen.len()
@@ -128,11 +164,14 @@ impl SavedSink for Entries {
             *name = NbtTag::String(replacement.clone());
         }
         self.seen.push(table);
+        if let NbtTag::String(name) = name {
+            self.names.push((table, name.clone()));
+        }
         Ok(())
     }
 }
 
-fn component_type(name: &str) -> ComponentType {
+pub(crate) fn component_type(name: &str) -> ComponentType {
     let at = registry(NATIVE, "minecraft:data_component_type")
         .iter()
         .position(|key| key == name)
@@ -140,7 +179,26 @@ fn component_type(name: &str) -> ComponentType {
     ComponentType(u16::try_from(at).unwrap())
 }
 
-fn entries(
+pub(crate) struct Named {
+    pub(crate) names: Vec<(NameTable, String)>,
+    pub(crate) components: Vec<ComponentType>,
+}
+
+pub(crate) fn named(root: NodeId, value: &mut NbtTag) -> Option<Named> {
+    let mut sink = Entries {
+        seen: Vec::new(),
+        names: Vec::new(),
+        components: Vec::new(),
+        replace: None,
+    };
+    walk_saved(SHAPES, root, value, report_names().unwrap(), &mut sink).ok()?;
+    Some(Named {
+        names: sink.names,
+        components: sink.components,
+    })
+}
+
+pub(crate) fn entries(
     component: &str,
     value: &mut NbtTag,
     replace: Option<(usize, String)>,
@@ -150,6 +208,8 @@ fn entries(
         .expect("a component has a root");
     let mut sink = Entries {
         seen: Vec::new(),
+        names: Vec::new(),
+        components: Vec::new(),
         replace,
     };
     walk_saved(SHAPES, root, value, report_names().unwrap(), &mut sink)
@@ -165,7 +225,7 @@ fn typed_root(component: &str) -> Option<NameTable> {
     }
 }
 
-static FIXTURE: LazyLock<Fixture> = LazyLock::new(|| {
+pub(crate) static FIXTURE: LazyLock<Fixture> = LazyLock::new(|| {
     let text = std::fs::read("../../../../docs/spec/fixtures/item-component-samples.json").unwrap();
     serde_json::from_slice(&text).unwrap()
 });
@@ -207,7 +267,7 @@ static POSITIONS: LazyLock<Vec<Position>> = LazyLock::new(|| {
     positions
 });
 
-static SAMPLES: LazyLock<BTreeMap<String, NbtTag>> = LazyLock::new(|| {
+pub(crate) static SAMPLES: LazyLock<BTreeMap<String, NbtTag>> = LazyLock::new(|| {
     FIXTURE
         .samples
         .iter()
@@ -218,17 +278,17 @@ static SAMPLES: LazyLock<BTreeMap<String, NbtTag>> = LazyLock::new(|| {
         .collect()
 });
 
-static STICK_DEFAULTS: LazyLock<BTreeMap<String, IgnoredAny>> = LazyLock::new(|| {
+static STICK_DEFAULTS: LazyLock<BTreeMap<String, Box<RawValue>>> = LazyLock::new(|| {
     let path = "../../../../assets/mcrs/protocol_translation/778/item_defaults.json";
     let text = std::fs::read(path).unwrap();
-    let mut items: BTreeMap<String, BTreeMap<String, IgnoredAny>> =
+    let mut items: BTreeMap<String, BTreeMap<String, Box<RawValue>>> =
         serde_json::from_slice(&text).unwrap();
     items.remove(STICK).unwrap()
 });
 
 type Registries = BTreeMap<String, Vec<String>>;
 
-static REGISTRIES: LazyLock<BTreeMap<i32, Registries>> = LazyLock::new(|| {
+pub(crate) static REGISTRIES: LazyLock<BTreeMap<i32, Registries>> = LazyLock::new(|| {
     (769..=NATIVE)
         .map(|protocol| {
             let names = wire_names::of(Schema::of(protocol).unwrap(), "registries.json");
@@ -237,7 +297,7 @@ static REGISTRIES: LazyLock<BTreeMap<i32, Registries>> = LazyLock::new(|| {
         .collect()
 });
 
-fn registry(protocol: i32, name: &str) -> &'static [String] {
+pub(crate) fn registry(protocol: i32, name: &str) -> &'static [String] {
     let registries = &REGISTRIES[&protocol];
     let renamed = || {
         registries
@@ -279,7 +339,7 @@ static DATA: LazyLock<Vec<String>> = LazyLock::new(|| {
         .collect()
 });
 
-struct ClientNames(i32);
+pub(crate) struct ClientNames(i32);
 
 impl ClientNames {
     fn list(&self, table: NameTable) -> &'static [String] {
@@ -292,7 +352,7 @@ impl ClientNames {
     }
 }
 
-impl NameLookup for ClientNames {
+impl NameIds for ClientNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         let name = name.to_string();
         let at = self.list(table).iter().position(|key| *key == name);
@@ -302,13 +362,15 @@ impl NameLookup for ClientNames {
         }
     }
 
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        report_names().unwrap().tag_id(table, name)
+    }
+}
+
+impl IdNames for ClientNames {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         let key = self.list(table).get(usize::from(id))?;
         ResourceLocation::read(key).ok()
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        report_names().unwrap().tag_id(table, name)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
@@ -316,7 +378,7 @@ impl NameLookup for ClientNames {
     }
 }
 
-fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
+pub(crate) fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
     let mut compound = NbtCompound::new();
     for (name, value) in entries {
         compound.put(name, value);
@@ -324,19 +386,19 @@ fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
     NbtTag::Compound(compound)
 }
 
-fn string(value: &str) -> NbtTag {
+pub(crate) fn string(value: &str) -> NbtTag {
     NbtTag::String(value.to_owned())
 }
 
 #[derive(Clone)]
-struct Stack {
-    id: String,
-    components: Vec<(String, NbtTag)>,
-    removed: Vec<String>,
+pub(crate) struct Stack {
+    pub(crate) id: String,
+    pub(crate) components: Vec<(String, NbtTag)>,
+    pub(crate) removed: Vec<String>,
 }
 
 impl Stack {
-    fn of(component: &str, value: NbtTag) -> Self {
+    pub(crate) fn of(component: &str, value: NbtTag) -> Self {
         Self {
             id: STICK.to_owned(),
             components: vec![(component.to_owned(), value)],
@@ -344,7 +406,7 @@ impl Stack {
         }
     }
 
-    fn bare(id: &str) -> Self {
+    pub(crate) fn bare(id: &str) -> Self {
         Self {
             id: id.to_owned(),
             components: Vec::new(),
@@ -352,7 +414,7 @@ impl Stack {
         }
     }
 
-    fn patch(&self) -> Option<NbtTag> {
+    pub(crate) fn patch(&self) -> Option<NbtTag> {
         if self.components.is_empty() && self.removed.is_empty() {
             return None;
         }
@@ -366,7 +428,7 @@ impl Stack {
         Some(NbtTag::Compound(patch))
     }
 
-    fn nbt(&self, slot: Option<i8>) -> NbtTag {
+    pub(crate) fn nbt(&self, slot: Option<i8>) -> NbtTag {
         let mut entries = Vec::new();
         if let Some(slot) = slot {
             entries.push(("Slot", NbtTag::Byte(slot)));
@@ -378,7 +440,7 @@ impl Stack {
         compound(entries)
     }
 
-    fn wire(&self) -> Option<Vec<u8>> {
+    pub(crate) fn wire(&self) -> Option<Vec<u8>> {
         let mut out = Vec::new();
         VarInt(1).encode(&mut out).unwrap();
         VarInt(native_id("minecraft:item", &self.id)?)
@@ -424,13 +486,13 @@ fn native_id(name: &str, key: &str) -> Option<i32> {
     i32::try_from(at).ok()
 }
 
-struct Case {
-    component: String,
-    name: String,
-    table: NameTable,
-    path: String,
-    stack: Stack,
-    predicates: Option<NbtTag>,
+pub(crate) struct Case {
+    pub(crate) component: String,
+    pub(crate) name: String,
+    pub(crate) table: NameTable,
+    pub(crate) path: String,
+    pub(crate) stack: Stack,
+    pub(crate) predicates: Option<NbtTag>,
 }
 
 fn path_to(tag: &NbtTag, name: &str, path: &mut String) -> bool {
@@ -459,7 +521,7 @@ fn path_to(tag: &NbtTag, name: &str, path: &mut String) -> bool {
     }
 }
 
-fn predicates_of(value: &NbtTag) -> Option<NbtTag> {
+pub(crate) fn predicates_of(value: &NbtTag) -> Option<NbtTag> {
     match value {
         NbtTag::Compound(map) => map.get("predicates").cloned(),
         NbtTag::List(list) => list.iter().find_map(predicates_of),
@@ -538,7 +600,7 @@ fn keyed(pick: impl Fn(NameTable) -> Vec<&'static str>) -> Vec<Case> {
     cases
 }
 
-fn lock_of(case: &Case) -> NbtTag {
+pub(crate) fn lock_of(case: &Case) -> NbtTag {
     let mut lock = NbtCompound::new();
     if case.stack.id != STICK {
         lock.put("items", NbtTag::List(vec![string(&case.stack.id)]));
@@ -551,7 +613,7 @@ fn lock_of(case: &Case) -> NbtTag {
     NbtTag::Compound(lock)
 }
 
-fn hover_text(stack: &Stack) -> NbtTag {
+pub(crate) fn hover_text(stack: &Stack) -> NbtTag {
     let mut hover = stack.nbt(None);
     if let NbtTag::Compound(entries) = &mut hover {
         entries.put("action", string("show_item"));
@@ -559,12 +621,12 @@ fn hover_text(stack: &Stack) -> NbtTag {
     compound(vec![("text", string("x")), ("hover_event", hover)])
 }
 
-struct Sent {
-    packet: &'static str,
-    body: Vec<u8>,
+pub(crate) struct Sent {
+    pub(crate) packet: &'static str,
+    pub(crate) body: Vec<u8>,
 }
 
-fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
+pub(crate) fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
     let mut body = Vec::new();
     let (packet, id) = match carrier {
         Carrier::Wire | Carrier::Container | Carrier::Lock => {
@@ -620,7 +682,7 @@ fn sent(carrier: Carrier, case: &Case) -> Option<Sent> {
     })
 }
 
-struct Client {
+pub(crate) struct Client {
     protocol: i32,
     layouts: &'static Layouts,
     transform: Transform,
@@ -628,7 +690,7 @@ struct Client {
 }
 
 impl Client {
-    fn new(protocol: i32) -> Self {
+    pub(crate) fn new(protocol: i32) -> Self {
         let profile = older_profiles()
             .find(|profile| profile.protocol() == protocol)
             .unwrap();
@@ -640,7 +702,7 @@ impl Client {
         }
     }
 
-    fn translate(&mut self, packet: &[u8]) -> Result<Vec<Vec<u8>>, TransformFault> {
+    pub(crate) fn translate(&mut self, packet: &[u8]) -> Result<Vec<Vec<u8>>, TransformFault> {
         let mut records = BytesMut::new();
         let translated =
             self.transform
@@ -674,7 +736,33 @@ impl Client {
         Ok(sent)
     }
 
-    fn lost_since(&self, before: &Counters) -> bool {
+    pub(crate) fn receive(
+        &mut self,
+        id: i32,
+        body: Vec<u8>,
+    ) -> Result<Vec<(i32, Vec<u8>)>, TransformFault> {
+        let frame = PacketFrame {
+            id,
+            body: Bytes::from(body),
+        };
+        let mut out = Vec::new();
+        let translated = self
+            .transform
+            .inbound(&frame, &mut out, &mut self.buffers)?;
+        Ok(match translated {
+            Translated::Unchanged => vec![(id, frame.body.to_vec())],
+            Translated::Written => out
+                .into_iter()
+                .map(|frame| (frame.id, frame.body.to_vec()))
+                .collect(),
+        })
+    }
+
+    pub(crate) fn counters(&self) -> Counters {
+        self.transform.counters().unwrap_or_default()
+    }
+
+    pub(crate) fn lost_since(&self, before: &Counters) -> bool {
         let after = self.transform.counters().unwrap_or_default();
         let loss = after.since(before);
         loss != Counters {
@@ -846,6 +934,18 @@ impl<'c> Output<'c> {
         }
         let whole = wire;
         let persistent = DataComponentType::read(key).is_some_and(DataComponentType::is_persistent);
+        if key == LOCK {
+            match without_nbt_budget(|| NbtTag::decode(&mut &*whole)) {
+                Ok(tag) => {
+                    let root = table.root_node(ITEM_PREDICATE_ROOT).unwrap();
+                    self.saved_value(table, root, key, tag, seen.counted);
+                }
+                Err(error) => {
+                    self.unreadable(format!("sends a {key} that does not read: {error:?}"));
+                }
+            }
+            return;
+        }
         if let Err(error) = read_wire(&table, kind, &mut wire, VALUE_LEVEL, &lookup, &mut value) {
             let nbt = whole.first() == Some(&10);
             let unsupported = matches!(error, ShapeError::BadShape(_)) && (seen.items || nbt);
@@ -858,16 +958,28 @@ impl<'c> Output<'c> {
             return;
         }
         let saved = Saved::at_root(table, RootId::Component(kind), &value, &lookup);
-        let Some(Ok(mut tag)) = saved.filter(|_| persistent).map(|saved| to_nbt_tag(&saved)) else {
+        let Some(Ok(tag)) = saved.filter(|_| persistent).map(|saved| to_nbt_tag(&saved)) else {
             if persistent {
                 self.unreadable(format!("sends a {key} that has no saved form"));
             }
             return;
         };
+        let root = table.component_root(kind).unwrap();
+        self.saved_value(table, root, key, tag, seen.counted);
+    }
+
+    fn saved_value(
+        &mut self,
+        table: ShapeTable,
+        root: NodeId,
+        key: &str,
+        mut tag: NbtTag,
+        counted: bool,
+    ) {
+        let lookup = ClientNames(self.protocol);
         let before = self.values;
         self.nbt(&tag);
-        let values = if seen.counted { before } else { self.values };
-        let root = table.component_root(kind).unwrap();
+        let values = if counted { before } else { self.values };
         if let Err(error) = walk_saved(table, root, &mut tag, &lookup, &mut Sink(self)) {
             self.unreadable(format!("sends a {key} that does not walk: {error:?}"));
         }
@@ -962,12 +1074,12 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
-    ) -> Result<(), ShapeError> {
+    ) -> Result<Fate, ShapeError> {
         let start = *input;
         let patched = self.0.patched;
         let values = self.0.values;
         let items = self.0.items;
-        walk.value(root, input, level, self)?;
+        let fate = walk.value(root, input, level, self)?;
         let seen = Walked {
             patched: self.0.patched != patched,
             counted: self.0.values != values,
@@ -975,7 +1087,7 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         };
         let wire = &start[..start.len() - input.len()];
         self.0.component(component, wire, seen);
-        Ok(())
+        Ok(fate)
     }
 
     fn hold(&mut self, _count: Token<'a>) -> Result<(), ShapeError> {
@@ -996,22 +1108,15 @@ impl<'a> WireSink<'a> for Ids<'_, '_> {
         Ok(())
     }
 
-    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
+    fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<Fate, ShapeError> {
         let mut tag = token_tag(nbt)?;
         self.0.nbt(&tag);
         let table = self.0.layouts.stacks;
-        if let Some((_, root)) = SavedPlace::of(table, table, node) {
-            if let NbtTag::Compound(map) = &mut tag
-                && !REGISTRIES[&self.0.protocol].contains_key(PREDICATE_TYPES)
-            {
-                map.child_tags.retain(|(key, child)| {
-                    key != "predicates" || !matches!(child, NbtTag::Compound(_))
-                });
-            }
+        if let Some(root) = saved_root(table, table, node) {
             let names = ClientNames(self.0.protocol);
             walk_saved(table, root, &mut tag, &names, &mut Sink(self.0))?;
         }
-        Ok(())
+        Ok(Fate::Kept)
     }
 }
 
@@ -1023,6 +1128,26 @@ fn token_tag(token: Token<'_>) -> Result<NbtTag, ShapeError> {
 struct Sink<'o, 'c>(&'o mut Output<'c>);
 
 impl SavedSink for Sink<'_, '_> {
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
         self.0.value_of(table);
         if let NbtTag::String(name) = name {
@@ -1031,16 +1156,14 @@ impl SavedSink for Sink<'_, '_> {
         Ok(())
     }
 
-    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         self.0.hovers(text);
         Ok(())
     }
 
-    fn rejected(&mut self, key: Rejected, _error: ShapeError) -> Result<(), ShapeError> {
-        self.0.unreadable(format!(
-            "sends a component map entry that does not read: {key:?}"
-        ));
-        Ok(())
+    fn set_losses(&mut self, _: u64) {
+        self.0
+            .unreadable("sends a component map entry that does not read".to_string());
     }
 }
 
@@ -1053,7 +1176,10 @@ fn values_of(packet: &str, input: &[u8], case: &Case) -> usize {
 
 fn keeps_meaning(protocol: i32, case: &Case) -> bool {
     match case.path.as_str() {
-        "components.!" => !STICK_DEFAULTS.contains_key(&case.name),
+        "components.!" => STICK_DEFAULTS.get(&case.name).is_none_or(|value| {
+            serde_json::from_str::<BTreeMap<String, IgnoredAny>>(value.get())
+                .is_ok_and(|entries| entries.is_empty())
+        }),
         "minecraft:equippable.shearing_sound" => protocol < 771,
         path => path.starts_with("minecraft:tooltip_display.hidden_components"),
     }
@@ -1243,20 +1369,6 @@ const B: Carrier = Carrier::BlockEntity;
 const GAPS: &[Row] = &[
     (
         Kind::Leak,
-        "attribute",
-        "attribute_modifiers[].type",
-        &[L],
-        770..=775,
-    ),
-    (
-        Kind::Leak,
-        "block",
-        "debug_stick_state.N",
-        &[W, CO, H, D, B],
-        769..=777,
-    ),
-    (
-        Kind::Leak,
         "block_entity_type",
         "block_entity_data.id",
         &[W, CO, H, D, B],
@@ -1267,165 +1379,22 @@ const GAPS: &[Row] = &[
         "block_entity_type",
         "block_entity_data.id",
         &[L],
-        769..=775,
-    ),
-    (
-        Kind::Leak,
-        "data_component_type",
-        "tooltip_display.hidden_components[]",
-        &[L, H, D, B],
-        770..=777,
+        769..=772,
     ),
     (
         Kind::Leak,
         "entity_type",
         "entity_data.id",
-        &[W, CO, H, D],
+        &[W, CO, H, D, B],
         769..=772,
     ),
-    (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=777),
-    (Kind::Leak, "entity_type", "entity_data.id", &[B], 769..=770),
-    (
-        Kind::Leak,
-        "item",
-        "can_break.predicates.container.items.contains[].items",
-        &[L],
-        769..=769,
-    ),
-    (
-        Kind::Leak,
-        "item",
-        "can_break.predicates.container.items.count[].test.items",
-        &[L],
-        769..=769,
-    ),
-    (Kind::Leak, "item", "id", &[H, D], 769..=772),
-    (
-        Kind::Leak,
-        "map_decoration_type",
-        "map_decorations.*.type",
-        &[H, D, B],
-        769..=776,
-    ),
-    (
-        Kind::Leak,
-        "mob_effect",
-        "can_break.predicates.potion_contents.effects.contains[].N",
-        &[H, D, B],
-        777..=777,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
-        "consumable.on_consume_effects[].sound",
-        &[H, D, B],
-        770..=771,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
-        "equippable.shearing_sound",
-        &[H, D, B],
-        769..=771,
-    ),
-    (
-        Kind::Leak,
-        "sound_event",
-        "instrument.sound_event",
-        &[H, D, B],
-        769..=771,
-    ),
-    (
-        Kind::Uncounted,
-        "data_component_type",
-        "components.!",
-        &[W, CO],
-        769..=769,
-    ),
+    (Kind::Leak, "entity_type", "entity_data.id", &[L], 769..=772),
     (
         Kind::Uncounted,
         "entity_type",
         "equippable.allowed_entities[]",
         &[W, CO],
-        769..=770,
-    ),
-    (
-        Kind::Unreadable,
-        "attribute",
-        "attribute_modifiers[].type",
-        &[L],
         769..=769,
-    ),
-    (
-        Kind::Unreadable,
-        "block",
-        "can_break.blocks",
-        &[L],
-        769..=769,
-    ),
-    (
-        Kind::Unreadable,
-        "block",
-        "can_place_on.blocks",
-        &[L],
-        769..=769,
-    ),
-    (
-        Kind::Unreadable,
-        "data_component_type",
-        "components",
-        &[H, D],
-        773..=773,
-    ),
-    (
-        Kind::Unreadable,
-        "data_component_type",
-        "components",
-        &[B],
-        770..=773,
-    ),
-    (
-        Kind::Unreadable,
-        "data_component_type",
-        "components.!",
-        &[H, D],
-        773..=773,
-    ),
-    (
-        Kind::Unreadable,
-        "data_component_type",
-        "components.!",
-        &[B],
-        770..=773,
-    ),
-    (
-        Kind::Unreadable,
-        "entity_type",
-        "equippable.allowed_entities[]",
-        &[L],
-        769..=773,
-    ),
-    (Kind::Unreadable, "item", "lock.items[]", &[H, B], 769..=769),
-    (
-        Kind::Unreadable,
-        "mob_effect",
-        "consumable.on_consume_effects[].effects[].id",
-        &[H, D],
-        773..=777,
-    ),
-    (
-        Kind::Unreadable,
-        "mob_effect",
-        "consumable.on_consume_effects[].effects[].id",
-        &[B],
-        770..=777,
-    ),
-    (
-        Kind::Unreadable,
-        "sound_event",
-        "equippable.shearing_sound",
-        &[L],
-        769..=773,
     ),
 ];
 
@@ -1477,6 +1446,101 @@ fn run_older(pick: impl Fn(i32, NameTable) -> Vec<&'static str> + Sync) -> Repor
 fn no_name_that_an_older_client_lacks_leaves_the_translator() {
     let report = run_older(|client, table| boundary_name(client, table).into_iter().collect());
     report.check(false);
+}
+
+const TAKES_COMPONENT_TESTS: i32 = 774;
+
+fn configured(protocol: i32, entries: &[(&str, NbtTag)]) -> Vec<(String, NbtTag)> {
+    let profile = older_profiles()
+        .find(|profile| profile.protocol() == protocol)
+        .unwrap();
+    let mut client = Client::new(protocol);
+    client.transform = Selector::default().select(profile).unwrap();
+    for record in CAPTURE.iter() {
+        if record.clientbound && record.state == LOGIN {
+            client.translate(&record.packet).unwrap();
+        }
+    }
+    let mut packet = Vec::new();
+    VarInt(configuration_clientbound::REGISTRY_DATA)
+        .encode(&mut packet)
+        .unwrap();
+    let data = ClientboundRegistryData {
+        registry: ResourceLocation::parse("minecraft:enchantment").unwrap(),
+        entries: entries
+            .iter()
+            .map(|(id, data)| Entry {
+                id: ResourceLocation::parse(id).unwrap(),
+                data: Some(Cow::Borrowed(data)),
+            })
+            .collect(),
+    };
+    data.encode(&mut packet).unwrap();
+    let mut records = client.translate(&packet).unwrap();
+    let mut finish = Vec::new();
+    VarInt(configuration_clientbound::FINISH_CONFIGURATION)
+        .encode(&mut finish)
+        .unwrap();
+    records.extend(client.translate(&finish).unwrap());
+    let schema = Schema::of(protocol).unwrap();
+    let names = &wire_names::of(schema, "packets.json")["configuration/clientbound"];
+    let body = records
+        .iter()
+        .map(|record| split(record))
+        .find(|(id, _)| names[usize::try_from(*id).unwrap()] == "minecraft:registry_data")
+        .unwrap()
+        .1;
+    without_nbt_budget(|| ClientboundRegistryData::decode(&mut &body[..]))
+        .unwrap()
+        .entries
+        .into_iter()
+        .map(|entry| (entry.id.to_string(), entry.data.unwrap().into_owned()))
+        .collect()
+}
+
+fn lacked_tests(client: i32) -> Vec<&'static str> {
+    let older: BTreeSet<&str> = registry(client, PREDICATE_TYPES)
+        .iter()
+        .chain(
+            (client >= TAKES_COMPONENT_TESTS)
+                .then(|| registry(client, COMPONENT_TYPES))
+                .into_iter()
+                .flatten(),
+        )
+        .map(String::as_str)
+        .collect();
+    let native: BTreeSet<&str> = registry(NATIVE, PREDICATE_TYPES)
+        .iter()
+        .chain(registry(NATIVE, COMPONENT_TYPES))
+        .map(String::as_str)
+        .filter(|name| !older.contains(name))
+        .collect();
+    native.into_iter().collect()
+}
+
+#[test]
+fn a_registry_body_loses_each_test_that_an_older_client_cannot_name() {
+    let damage = || {
+        let range = compound(vec![("durability", NbtTag::Int(3))]);
+        ("minecraft:damage", range)
+    };
+    for protocol in 769..NATIVE {
+        let lacked = lacked_tests(protocol);
+        let entries: Vec<(&str, NbtTag)> = lacked
+            .iter()
+            .map(|name| {
+                let tests = compound(vec![(*name, compound(Vec::new())), damage()]);
+                (*name, compound(vec![("predicates", tests)]))
+            })
+            .collect();
+        let got = configured(protocol, &entries);
+        let kept = compound(vec![("predicates", compound(vec![damage()]))]);
+        let expected: Vec<(String, NbtTag)> = lacked
+            .iter()
+            .map(|name| ((*name).to_owned(), kept.clone()))
+            .collect();
+        assert_eq!(got, expected, "client {protocol}");
+    }
 }
 
 mod exhaustive {
@@ -1607,7 +1671,7 @@ fn predicated(kind: &str, value: NbtTag) -> [Stack; 3] {
     [can_break, container, Stack::of(LOCK, holder)]
 }
 
-fn cursor_item(stack: &Stack) -> Vec<u8> {
+pub(crate) fn cursor_item(stack: &Stack) -> Vec<u8> {
     let mut packet = Vec::new();
     VarInt(play_clientbound::SET_CURSOR_ITEM)
         .encode(&mut packet)

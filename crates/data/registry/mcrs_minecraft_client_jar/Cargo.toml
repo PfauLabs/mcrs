@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_client_jar"
-description = "Locates, downloads and unpacks the vanilla client jar"
+description = "Locates, downloads and opens the vanilla client jar, and reads its data pack in place"
 version.workspace = true
 edition.workspace = true
 
@@ -13,7 +13,7 @@ workspace = true
 [dependencies]
 mcrs_minecraft_lang.workspace = true
 sha1 = "0.11"
-flate2.workspace = true
+mcrs_zip.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -29,6 +29,7 @@ serde_json.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 mcrs_atomic_file.workspace = true
+mcrs_minecraft_datapack.workspace = true
 ureq = "3.4"
 
 [target.'cfg(target_family = "wasm")'.dependencies]

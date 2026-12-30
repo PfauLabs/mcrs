@@ -1,27 +1,22 @@
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
-use bevy_ecs::prelude::{Commands, DetectChanges, Entity, Populated, Query, Ref, ResMut, With};
-use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
+use bevy_ecs::prelude::{DetectChanges, Populated, Query, Ref, ResMut, With};
+use bevy_ecs::schedule::SystemSet;
+use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::Dying;
+use mcrs_minecraft_engine_shared::{HiddenBy, TileEvents};
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
-use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_replication::{AttributeState, MobSignal, PlayerData, PlayerSpawn, Pose};
+use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_replication::{MobSignal, PlayerData, Pose};
 
-use crate::player_listing::{sight, spawn_profile};
-use crate::publish_player_entries::EntrySources;
 use crate::replicated::{Replicated, Visibility};
-use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_shared::{GameProfile, HiddenBy, TileEvents};
 
-#[must_use]
-pub fn player_entity_id(session: PlayerSession) -> EntityId {
-    EntityId(player_network_id(session).cast_unsigned())
-}
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct PublishPlayerTiles;
 
-fn pose(transform: &Transform) -> Pose {
+pub(crate) fn pose(transform: &Transform) -> Pose {
     Pose {
         position: transform.translation,
         look: transform.rotation.into(),
@@ -32,83 +27,27 @@ fn pose(transform: &Transform) -> Pose {
     feature = "telemetry-tracy",
     tracing::instrument(name = "aoi::publish_player_tiles", skip_all)
 )]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when a player first enters replication: a copy of the attributes and, for an unlisted player, of the profile for the spawn data"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
-pub fn publish_player_tiles(
+pub(crate) fn publish_player_tiles(
     mut events: ResMut<TileEvents>,
     dimensions: Query<(), With<DimensionTypeConfig>>,
     mut players: Populated<
         (
-            Entity,
-            &Owner,
             Ref<Transform>,
             &InDimension,
-            Option<&mut Replicated>,
-            Option<&GameProfile>,
-            Option<&Attributes>,
-            EntrySources,
+            &mut Replicated,
+            Option<&Dying>,
             Option<&HiddenBy>,
         ),
         With<Player>,
     >,
-    mut commands: Commands,
 ) {
-    for (
-        player,
-        &Owner(session),
-        transform,
-        dimension,
-        replicated,
-        profile,
-        attributes,
-        entry_sources,
-        hidden_by,
-    ) in &mut players
-    {
-        if !dimensions.contains(dimension.0) {
+    for (transform, dimension, mut replicated, dying, hidden_by) in &mut players {
+        if replicated.is_added() || !dimensions.contains(dimension.0) {
             continue;
         }
         let tile = TileKey::at(transform.translation);
-        let corpse_removed = entry_sources
-            .dying
-            .is_some_and(|dying| dying.state().corpse_removed());
-        let hidden = hidden_by.is_some_and(HiddenBy::hides_entity);
-        let visibility = visibility(hidden || corpse_removed);
-        let sight = sight(hidden_by);
-        let Some(mut replicated) = replicated else {
-            let id = player_entity_id(session);
-            events.push(
-                tile,
-                id,
-                EntityEvent::Spawn(
-                    PlayerData::Spawn(PlayerSpawn {
-                        viewer: ViewerId(session.0),
-                        uuid: profile.map_or(Uuid::nil(), |profile| profile.id),
-                        pose: pose(&transform),
-                        spawn_profile: spawn_profile(sight.listing(), profile),
-                        attributes: attributes.map(stored_attributes).unwrap_or_default(),
-                        entries: entry_sources.entries(),
-                    })
-                    .into(),
-                ),
-            );
-            if visibility == Visibility::Hidden {
-                publish_visibility(&mut events, tile, id, visibility);
-            }
-            commands.entity(player).insert(Replicated {
-                id,
-                tile,
-                visibility,
-                sight,
-            });
-            continue;
-        };
+        let corpse_removed = corpse_removed(dying);
+        let visibility = visibility(hidden_by, dying);
         let id = replicated.id;
         if transform.is_changed() {
             let from = replicated.tile;
@@ -137,15 +76,19 @@ pub fn publish_player_tiles(
     }
 }
 
-fn visibility(hidden: bool) -> Visibility {
-    if hidden {
+fn corpse_removed(dying: Option<&Dying>) -> bool {
+    dying.is_some_and(|dying| dying.state().corpse_removed())
+}
+
+pub(crate) fn visibility(hidden_by: Option<&HiddenBy>, dying: Option<&Dying>) -> Visibility {
+    if hidden_by.is_some_and(HiddenBy::hides_entity) || corpse_removed(dying) {
         Visibility::Hidden
     } else {
         Visibility::Shown
     }
 }
 
-fn publish_visibility(
+pub(crate) fn publish_visibility(
     events: &mut TileEvents,
     tile: TileKey,
     id: EntityId,
@@ -156,19 +99,6 @@ fn publish_visibility(
         Visibility::Hidden => EntityEvent::Hide,
     };
     events.push(tile, id, event);
-}
-
-fn stored_attributes(attributes: &Attributes) -> Vec<AttributeState> {
-    attributes
-        .instances()
-        .set()
-        .instances()
-        .filter(|instance| instance.attribute().definition().syncable)
-        .map(|instance| AttributeState {
-            attribute: instance.attribute(),
-            instance: Some(instance.clone()),
-        })
-        .collect()
 }
 
 pub fn publish_player_despawn(

@@ -261,7 +261,6 @@ impl ColumnTraceBook {
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub fn column_traces_received(receiver: Option<Res<ColumnTraceReceiver>>) -> bool {
     receiver.is_some_and(|receiver| !receiver.0.is_empty())
 }

@@ -161,14 +161,6 @@ pub fn can_stream(
     store.is_some() && blocks.is_some() && cameras.single().is_ok()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the queue buckets are allocated once, and the eviction heap is rebuilt only when the camera enters another section"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn follow_camera(
     mut loader: ResMut<Loader>,
     mut focus: ResMut<StreamFocus>,
@@ -186,14 +178,6 @@ pub(crate) fn refocus(loader: &mut Loader, mut focus: StreamFocus, eye: Vec3) ->
     focus
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only on a frame with column changes, and the early return skips the other frames"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn adopt_columns(
     mut changes: MessageReader<ColumnChange>,
     mut loader: ResMut<Loader>,
@@ -226,14 +210,6 @@ fn frame_start(time: &Time<Real>) -> Instant {
     time.last_update().unwrap_or(time.startup())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the tints are derived only after the registries change"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 fn derive_biome_tints(
     registries: Res<CurrentRegistries>,
     pack: Res<ActiveResourceSet>,
@@ -262,14 +238,6 @@ fn clear_biome_tints(mut commands: Commands) {
     commands.remove_resource::<BiomeTints>();
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when meshes land or sections go stale, and the geometry moves into the upload queue"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(6))]
 fn place_meshes(
     mut loader: ResMut<Loader>,
     mut drawn: ResMut<Messages<SectionDrawn>>,
@@ -299,14 +267,6 @@ fn project_camera_section_ready(
     ));
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only when the geometry is dirty, and the runs move into the upload queue of the render world"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
 pub fn flush_streams(mut loader: ResMut<Loader>, focus: Res<StreamFocus>, uploads: Res<Uploads>) {
     let _flushing = info_span!("stream flush").entered();
     loader.flush_to(&uploads, &focus);
@@ -353,14 +313,6 @@ fn reload_chunks(mut requests: MessageReader<ReloadChunks>, mut loader: ResMut<L
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only while sections wait to mesh, within the per-frame mesh budget"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
 fn admit_meshing(
     mut loader: ResMut<Loader>,
     catalog: Res<BlockCatalog>,

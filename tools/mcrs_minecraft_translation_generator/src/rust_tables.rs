@@ -654,10 +654,9 @@ fn default_tables(
     let mut tables = String::new();
     if rules_path.exists() {
         let rules: DefaultRules = read_json(&rules_path)?;
-        if !rules.default_tables {
-            return Ok(tables);
+        if rules.default_tables {
+            tables = default_patches(translation, native, &rules, older, newer)?;
         }
-        tables = default_patches(translation, native, &rules, older, newer)?;
     }
     tables.push_str(&hover_defaults(translation, native, older, newer)?);
     Ok(tables)

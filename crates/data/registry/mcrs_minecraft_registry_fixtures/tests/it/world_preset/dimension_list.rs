@@ -4,11 +4,11 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, Dimensions, StructureGeneration, bake, bake_list,
+    DimensionEntries, DimensionEntry, StructureGeneration, bake, bake_list,
 };
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-fn normal() -> Dimensions {
+fn normal() -> DimensionEntries {
     let presets = test_registries()
         .registry::<WorldPreset>()
         .expect("the presets are loaded");
@@ -32,7 +32,10 @@ fn debug_dimension(set: &Registries, dimension_type: &str) -> DimensionEntry {
     }
 }
 
-fn baked(base: &Dimensions, set: &Registries) -> Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)> {
+fn baked(
+    base: &DimensionEntries,
+    set: &Registries,
+) -> Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)> {
     bake(base, set).expect("a list with an overworld bakes")
 }
 
@@ -42,7 +45,7 @@ fn names(list: &[(ResourceKeyBuf<Dimension>, DimensionEntry)]) -> Vec<&str> {
 
 #[test]
 fn an_empty_dimension_list_from_the_plugin_is_refused() {
-    let text = bake_list(&Dimensions::new(), test_registries())
+    let text = bake_list(&DimensionEntries::new(), test_registries())
         .unwrap_err()
         .to_string();
     assert!(text.contains("minecraft:dimension"), "{text}");
@@ -54,7 +57,7 @@ fn a_dimension_list_without_the_overworld_is_refused() {
     without_overworld.remove(&"minecraft:overworld".parse().unwrap());
     for (case, base) in [
         ("without the overworld", without_overworld),
-        ("empty", Dimensions::new()),
+        ("empty", DimensionEntries::new()),
     ] {
         let text = bake(&base, test_registries()).unwrap_err().to_string();
         assert!(text.contains("minecraft:dimension"), "{case}: {text}");

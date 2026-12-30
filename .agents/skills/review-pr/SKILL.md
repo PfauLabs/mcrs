@@ -55,6 +55,5 @@ result before you read the diff.
 - Apply each valid finding. Fold the fix into the commit it belongs to
   (`git commit --fixup=<commit>`, then `git rebase --autosquash <base>`).
 - Give each rejected finding one line with the reason, in your report.
-- Run the scoped tests of the crates the fixes touch.
-- Run `cargo run -p xtask -- lint` after the fixes when they change crates,
-  modules or public items.
+- Run clippy and the tests of the crates the fixes touch (skill `orchestrate`,
+  "Check budget").

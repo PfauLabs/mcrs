@@ -14,12 +14,9 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
-use mcrs_minecraft_engine_entity::Rotation;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity::Velocity;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::NoGravity;
-use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
+use mcrs_minecraft_engine_entity_motion::remove_transform_and_motion;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -28,6 +25,7 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
+use mcrs_minecraft_engine_physics_fixtures::spawn_server_entity;
 use mcrs_minecraft_engine_physics_fixtures::{moving_state, rest_of, spawn_moving};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -37,8 +35,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::{Age, BodyState, Rotation, Transform, Velocity};
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
@@ -57,6 +54,7 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         (
             TickSet::DomainInput,
             TickSet::ClientInput,
+            TickSet::Decide,
             TickSet::Simulate,
             TickSet::WorldWrite,
             TickSet::Project,
@@ -279,22 +277,51 @@ fn a_step_that_bounces_is_always_a_mover() {
 #[test]
 fn an_entity_without_an_appearance_waits_unseen_and_spawns_with_it() {
     let mut app = app(|blocks| blocks.stone);
-    let block = spawn(
+    let block = spawn_moving(
         app.world_mut(),
         EntityType::FallingBlock,
         DVec3::new(0.5, 3.0, 0.5),
     );
-    let appearance = app
-        .world_mut()
-        .entity_mut(block)
-        .take::<Appearance>()
-        .expect("an appearance");
 
     assert!(tick(&mut app).is_empty(), "no event without an appearance");
     assert!(app.world().get::<MotionId>(block).is_none(), "no id");
 
-    app.world_mut().entity_mut(block).insert(appearance);
+    app.world_mut().entity_mut(block).insert(Appearance {
+        look: SpawnLook::Mob(MobLooks::default()),
+    });
     assert_eq!(tick(&mut app), ["spawn", "move"]);
+}
+
+#[test]
+fn an_entity_with_an_appearance_spawns_each_time_that_it_gets_its_motion() {
+    let mut app = app(|blocks| blocks.stone);
+    let block = app
+        .world_mut()
+        .spawn(Appearance {
+            look: SpawnLook::Mob(MobLooks::default()),
+        })
+        .id();
+    assert!(tick(&mut app).is_empty(), "no event without motion");
+    assert!(app.world().get::<MotionId>(block).is_none(), "no id");
+
+    let mut ids = Vec::new();
+    for expected in [&["spawn", "move"][..], &["despawn", "spawn", "move"]] {
+        let world = app.world_mut();
+        remove_transform_and_motion(world.commands().entity(block));
+        spawn_server_entity(
+            world.commands().entity(block),
+            EntityUuid::from_u128(7),
+            EntityType::FallingBlock,
+            BodyStart::new(BodyState {
+                position: DVec3::new(0.5, 3.0, 0.5),
+                ..BodyState::default()
+            }),
+        );
+        world.flush();
+        assert_eq!(tick(&mut app), expected);
+        ids.push(*app.world().get::<MotionId>(block).unwrap());
+    }
+    assert_ne!(ids[0], ids[1], "a new motion takes a new id");
 }
 
 #[test]

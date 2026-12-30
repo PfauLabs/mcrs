@@ -175,7 +175,6 @@ pub fn place_window(
     );
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn traces_pending(loader: Res<Loader>) -> bool {
     loader.has_traces()
 }

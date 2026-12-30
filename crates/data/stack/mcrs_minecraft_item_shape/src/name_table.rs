@@ -21,6 +21,7 @@ pub enum NameTable {
     DataComponentPredicateType,
     DataComponentType,
     DecoratedPotPattern,
+    Dialog,
     Enchantment,
     EntityType,
     FrogVariant,
@@ -43,7 +44,7 @@ pub enum NameTable {
 }
 
 impl NameTable {
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 36] = [
         Self::Attribute,
         Self::BannerPattern,
         Self::Block,
@@ -60,6 +61,7 @@ impl NameTable {
         Self::DataComponentPredicateType,
         Self::DataComponentType,
         Self::DecoratedPotPattern,
+        Self::Dialog,
         Self::Enchantment,
         Self::EntityType,
         Self::FrogVariant,
@@ -100,6 +102,7 @@ impl NameTable {
             Self::DataComponentPredicateType => rl!("minecraft:data_component_predicate_type"),
             Self::DataComponentType => rl!("minecraft:data_component_type"),
             Self::DecoratedPotPattern => rl!("minecraft:decorated_pot_pattern"),
+            Self::Dialog => rl!("minecraft:dialog"),
             Self::Enchantment => rl!("minecraft:enchantment"),
             Self::EntityType => rl!("minecraft:entity_type"),
             Self::FrogVariant => rl!("minecraft:frog_variant"),

@@ -304,13 +304,6 @@ impl<'a> FluidField<'a> {
         Some(fluid_state)
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one pressure computation"
-        )
-    )]
     fn pressure(
         &self,
         x: i32,

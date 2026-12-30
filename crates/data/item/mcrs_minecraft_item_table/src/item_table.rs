@@ -1,8 +1,6 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
@@ -50,27 +48,21 @@ impl ItemTable {
     pub fn prototypes(&self) -> &'static [Prototype] {
         self.prototypes
     }
+
+    #[must_use]
+    pub fn id(&self, name: ResourceLocation<'_>) -> Option<u16> {
+        self.names.id(name)
+    }
+
+    #[must_use]
+    pub fn name(&self, id: u16) -> Option<ResourceLocation<'static>> {
+        self.names.name(id)
+    }
 }
 
 impl Prototypes for ItemTable {
     fn prototype(&self, kind: Kind) -> Option<&Prototype> {
         self.prototypes.prototype(kind)
-    }
-}
-
-impl NameLookup for ItemTable {
-    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        match table {
-            NameTable::Item => self.names.id(name),
-            _ => None,
-        }
-    }
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        match table {
-            NameTable::Item => self.names.name(id),
-            _ => None,
-        }
     }
 }
 

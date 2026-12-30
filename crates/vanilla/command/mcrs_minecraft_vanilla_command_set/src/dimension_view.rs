@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_command_context::CommandFailure;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
@@ -97,7 +97,7 @@ impl DimensionView<'_, '_> {
         section_index.block_state(BlockPos::new(x, y, z))
     }
 
-    pub fn block_entity(&self, pos: [i32; 3]) -> Option<&GeneratedBlockEntity> {
+    pub fn block_entity(&self, pos: [i32; 3]) -> Option<&SavedBlockEntity> {
         let section = self.section(pos)?;
         let [x, y, z] = pos;
         let (_, block_entity) = self.block_entities.at(section, BlockPos::new(x, y, z))?;

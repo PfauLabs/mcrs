@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use crate::support::write_block;
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
@@ -9,14 +10,13 @@ use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{BlockBreak, BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::player_network_id;
@@ -27,13 +27,12 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
-use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
@@ -894,7 +893,10 @@ fn block_entity_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) ->
         .unwrap();
     world
         .spawn((
-            BlockEntity(GeneratedBlockEntity::chest(pos, "loot".to_owned(), 0)),
+            BlockEntity(
+                SavedBlockEntity::from_typed(TypedBlockEntity::chest(pos, "loot".to_owned(), 0))
+                    .unwrap(),
+            ),
             BlockEntityInSection(section),
         ))
         .id()
@@ -1511,6 +1513,41 @@ fn loot_src_006_a_peony_broken_at_either_part_drops_one_peony() {
     }
 }
 
+fn loot_src_006_breaking_either_part_of_a_door_or_bed_drops_one_item() {
+    for (name, item, property, first, second, offset) in [
+        (
+            "minecraft:oak_door",
+            Item::OakDoor,
+            "half",
+            "lower",
+            "upper",
+            IVec3::Y,
+        ),
+        (
+            "minecraft:red_bed",
+            Item::RedBed,
+            "part",
+            "foot",
+            "head",
+            IVec3::Z,
+        ),
+    ] {
+        for hit in [NEAR, NEAR + offset] {
+            let mut server = looting_server();
+            let part = |server: &mut PlayServer, value| {
+                part_state(server, name, &[(property, value), ("facing", "south")])
+            };
+            let main = part(&mut server, first);
+            let other = part(&mut server, second);
+            let breaker = digger_at(&mut server, main, NEAR);
+            place(&mut server, &breaker, NEAR + offset, other);
+            dig_to(&mut server, &breaker, hit, 90);
+            send(&mut server, &breaker, &finish_action(hit));
+            assert_eq!(item_entities(&mut server), one(item), "{name} {hit:?}");
+        }
+    }
+}
+
 fn brk_prt_003_a_creative_break_of_the_upper_part_of_a_peony_drops_nothing() {
     let mut server = looting_server();
     let lower = part_state(&mut server, "minecraft:peony", &[("half", "lower")]);
@@ -1923,6 +1960,10 @@ fn break_drops() {
     run_case(
         &mut failed,
         loot_src_006_a_peony_broken_at_either_part_drops_one_peony,
+    );
+    run_case(
+        &mut failed,
+        loot_src_006_breaking_either_part_of_a_door_or_bed_drops_one_item,
     );
     run_case(
         &mut failed,

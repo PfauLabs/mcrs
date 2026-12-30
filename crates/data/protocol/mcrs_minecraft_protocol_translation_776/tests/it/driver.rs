@@ -106,6 +106,10 @@ impl Driver {
         driver
     }
 
+    pub fn degraded(&self) -> u64 {
+        self.queue.shared.counters.degraded + self.writer.shared.counters.degraded
+    }
+
     pub fn pruned(&self) -> u64 {
         self.queue.shared.counters.pruned + self.writer.shared.counters.pruned
     }

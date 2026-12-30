@@ -1,8 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::shapes::{
-    BOOK_TITLE_ROOT, WRITABLE_BOOK_PAGE_ROOT, WRITTEN_BOOK_PAGE_ROOT,
-};
+use mcrs_minecraft_item_shape::shapes::{BOOK_TITLE_ROOT, WRITABLE_BOOK_PAGE_ROOT};
 use mcrs_minecraft_item_shape::{NoNames, RootId};
 use mcrs_minecraft_item_shape_codec::read_shaped;
 use serde::{Deserialize, Deserializer};
@@ -12,9 +10,6 @@ pub struct BookTitleFile(pub Vec<u8>);
 
 #[derive(Debug, Clone)]
 pub struct WritablePageFile(pub Vec<u8>);
-
-#[derive(Debug, Clone)]
-pub struct WrittenPageFile(pub Vec<u8>);
 
 #[derive(Debug, Clone)]
 pub struct ExplosionFile(pub Vec<u8>);
@@ -31,12 +26,6 @@ impl<'de> Deserialize<'de> for BookTitleFile {
 impl<'de> Deserialize<'de> for WritablePageFile {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         shaped(WRITABLE_BOOK_PAGE_ROOT, deserializer).map(Self)
-    }
-}
-
-impl<'de> Deserialize<'de> for WrittenPageFile {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        shaped(WRITTEN_BOOK_PAGE_ROOT, deserializer).map(Self)
     }
 }
 

@@ -5,7 +5,7 @@ use bevy_ecs::query::Has;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
-use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};

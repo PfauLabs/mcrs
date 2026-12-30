@@ -1,19 +1,26 @@
 use bevy_app::App;
 use bevy_app::Plugin;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_bus::disconnect;
+use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_server::ApplyInventoryInput;
 use mcrs_minecraft_inventory_server::ClaimedSlot;
 use mcrs_minecraft_inventory_server::InventoryInput;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_player_holders::HandAction;
@@ -119,6 +126,8 @@ fn set_creative_mode_slot(
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
     health: Query<&Health>,
+    owners: Query<&Owner>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
     if health
@@ -127,25 +136,31 @@ fn set_creative_mode_slot(
     {
         return;
     }
+    let Some(packet) = received.packet() else {
+        return;
+    };
     let unlimited = NbtBudget {
         bytes: u64::MAX,
         tags: u64::MAX,
     };
     let read = mcrs_minecraft_nbt::with_nbt_budget(unlimited, || {
-        let packet = received.packet()?;
         let names = RegistryNames::new(&registries, &table);
-        let stack = packet.item.read(&names).ok()?;
-        Some((
-            packet.slot,
-            stack.map(|stack| ItemStack::normalize(stack, &names)),
-        ))
+        let stack = packet.item.read(&names)?;
+        Ok::<_, WireError>(stack.map(|stack| ItemStack::normalize(stack, &names)))
     });
-    let Ok(Some((slot, stack))) = read else {
+    let Ok(Ok(stack)) = read else {
+        if let Ok(&Owner(session)) = owners.get(received.entity) {
+            packets.write(disconnect(
+                session,
+                DisconnectCause::MalformedPacket,
+                Malformed::undecodable::<ServerboundSetCreativeModeSlot>().reason(),
+            ));
+        }
         return;
     };
     commands.queue(ApplyInventoryInput(InventoryInput::CreativeSet {
         player: received.entity,
-        slot,
+        slot: packet.slot,
         stack,
     }));
 }

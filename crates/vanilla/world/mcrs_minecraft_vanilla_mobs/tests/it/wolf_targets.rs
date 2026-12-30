@@ -9,9 +9,8 @@ use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::spawn_health;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_health::InitialHealth;
+use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::AttackTargetChange;
 use mcrs_minecraft_engine_mob::AttackTargetRequest;
@@ -33,6 +32,7 @@ use mcrs_minecraft_mob_effect::Effect;
 use mcrs_minecraft_mob_effect::EffectDuration;
 use mcrs_minecraft_mob_effect::EffectFlags;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_vanilla_mob_goals::ANGRY_PLAYER_TARGET;
 use mcrs_minecraft_vanilla_mob_goals::HURT_BY_TARGET;
@@ -140,7 +140,7 @@ impl Scene {
             .app
             .world()
             .get::<AttackTarget>(mob)
-            .and_then(|target| target.get())
+            .map(|target| target.get())
     }
 
     fn targets(&self) -> Vec<Option<EntityUuid>> {
@@ -180,9 +180,7 @@ impl Scene {
 }
 
 fn spawn_mob(scene: &mut TestScene, key: u128, kind: EntityType, at: DVec3) -> Entity {
-    scene
-        .request_mob(key, kind, at)
-        .expect("the server spawns a mob of this type")
+    scene.spawn_mob(key, kind, at)
 }
 
 #[test]

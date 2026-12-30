@@ -3,11 +3,10 @@ use crate::generator::{BetaPopulate, CompiledFossil, CompiledTemplateFeature, Ge
 use crate::resolver::{
     Compiled, Resolver, horizontal_facings, missing, multiface_states, set, union_masks, with_bits,
 };
-use crate::structures::check_block_entity_ids;
 use crate::trees::{compile_decorator, compile_provider, compile_tree};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -22,7 +21,6 @@ use mcrs_minecraft_worldgen_feature::proto::{
     StructureProcessor, WeightedPlacedFeature, processor_list,
 };
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
-use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 use mcrs_minecraft_worldgen_feature_place::blob::{
     CompiledBlockBlob, CompiledDelta, CompiledReplaceBlobs,
 };
@@ -991,9 +989,8 @@ fn freeze_feature_template(
         .get(id)
         .ok_or_else(|| FeatureCompileError::UnknownTemplate(id.clone()))?;
     let (frozen, _) = template
-        .freeze(id, &|state| resolve_palette_state(resolver.blocks(), state))
+        .freeze(id, resolver.blocks())
         .map_err(FeatureCompileError::Template)?;
-    check_block_entity_ids(id, &frozen).map_err(FeatureCompileError::Template)?;
     Ok(frozen)
 }
 

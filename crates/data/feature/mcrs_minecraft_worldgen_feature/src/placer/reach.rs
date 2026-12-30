@@ -8,7 +8,7 @@ pub enum Reach {
 }
 
 impl Reach {
-    pub fn of(bounds: BoundingBox, at: BlockPos) -> Reach {
+    pub(crate) fn of(bounds: BoundingBox, at: BlockPos) -> Reach {
         let (min, max) = (bounds.min, bounds.max);
         if at.x < min.x || at.x > max.x || at.z < min.z || at.z > max.z {
             Reach::OutsideArea

@@ -4,6 +4,7 @@ use bevy_ecs::schedule::SystemSet;
 pub enum TickSet {
     DomainInput,
     ClientInput,
+    Decide,
     Simulate,
     WorldWrite,
     Project,

@@ -282,7 +282,7 @@ steps. Each step is one pull request and ends with the old path deleted.
      hashed stack and the bridges that remain.
    - **3f.** In one `fix(item)` pull request, change the consumers that now reject a count larger
      than 99 (STK-CNT-009).
-   - **3g.** Remove the component type table from `NameLookup`.
+   - **3g.** Remove the component type table from the name traits.
 4. Move `mcrs_minecraft_block_entity`, `mcrs_minecraft_vanilla_inventory` and the loot tables off
    `ItemStackValue`, `ItemStackWithSlot` and `ComponentPatch`.
 5. Done. Delete the component types, the patch and the stack of `mcrs_minecraft_item`.
@@ -307,8 +307,8 @@ model, and the frame is its stage on the Java wire. `mcrs_minecraft_item_stack_w
 The one conversion between `ItemStack` and the frame is this pair:
 
 ```rust
-WireStack::write(stack: Option<&ItemStack>, names: &impl NameLookup) -> Result<WireStack, WireError>
-WireStack::read(&self, names: &impl NameLookup) -> Result<Option<ItemStack>, WireError>
+WireStack::write(stack: Option<&ItemStack>, names: &(impl NameIds + IdNames)) -> Result<WireStack, WireError>
+WireStack::read(&self, names: &(impl NameIds + IdNames)) -> Result<Option<ItemStack>, WireError>
 ```
 
 The bounds of a wire stack need only the wire shape of each component type id (STK-NET-002). The

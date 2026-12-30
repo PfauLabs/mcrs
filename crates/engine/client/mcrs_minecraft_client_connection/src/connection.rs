@@ -104,14 +104,6 @@ impl WritePacket for PlayWriter<'_> {
 
 const MAX_BUNDLE_PACKETS: usize = 4096;
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the allocations happen only on a bundle start, on a malformed packet or when the connection ends"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
 pub(crate) fn receive_packets(
     mut connections: Populated<(Entity, &mut ClientConnection, &ConnectionState)>,
     mut commands: Commands,
@@ -216,14 +208,6 @@ fn raise_bundle(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the reason string exists only when the connection to the server fails"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 pub(crate) fn flush(
     mut connections: Populated<(Entity, &mut ClientConnection)>,
     mut commands: Commands,

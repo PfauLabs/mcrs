@@ -415,7 +415,21 @@ final class ItemGoldens {
         JsonArray out = new JsonArray();
         JsonArray rows = in.getAsJsonArray(section);
         for (int index = 0; index < rows.size(); index++) {
-            out.add(attempt(session, section + " row " + index, rows.get(index).getAsJsonObject(), row));
+            JsonObject source = rows.get(index).getAsJsonObject();
+            try {
+                out.add(attempt(session, section + " row " + index, source, row));
+            } catch (Throwable failure) {
+                if (!GoldenTable.KEEPS_FAILED_ROWS) {
+                    throw failure;
+                }
+                JsonObject failed = source.deepCopy();
+                Throwable root = failure;
+                while (root.getCause() != null) {
+                    root = root.getCause();
+                }
+                failed.addProperty("failure", String.valueOf(root.getMessage()));
+                out.add(failed);
+            }
         }
         return out;
     }

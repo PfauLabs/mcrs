@@ -5,8 +5,7 @@ use mcrs_minecraft_anvil::{
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_block_entity::{GeneratedBlockEntity, JigsawFront, apply_load_defaults};
-use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_entity::{ColumnLoaded, JigsawFront, Loaded, SavedBlockEntity};
 use mcrs_minecraft_chunk::{
     BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
 };
@@ -21,6 +20,8 @@ use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+
+use std::collections::BTreeMap;
 
 use crate::RegionDiskError;
 use crate::column_damage::ColumnDamage;
@@ -164,34 +165,7 @@ pub(crate) fn stored(
     column.inhabited_time = chunk.inhabited_time;
     column.last_update = chunk.last_update;
     column.sections = dense_sections(sections, layout, absent_biome)?;
-    for mut compound in chunk.block_entities {
-        let Some(kind) = compound.get_string("id").and_then(BlockEntityType::read) else {
-            column.unknown_block_entities.push(compound);
-            continue;
-        };
-        let front = jigsaw_front(&column, chunk.pos, blocks, &compound);
-        if GeneratedBlockEntity::kind_of(kind.as_static_str()).is_none() {
-            apply_load_defaults(kind, &mut compound, front);
-            column.unknown_block_entities.push(compound);
-            continue;
-        }
-        let mut loaded = compound.clone();
-        apply_load_defaults(kind, &mut loaded, front);
-        match GeneratedBlockEntity::from_compound(&loaded) {
-            Ok(entity) => column.block_entities.push(entity),
-            Err(error) => {
-                tracing::warn!(
-                    id = kind.as_static_str(),
-                    x = compound.get_int("x"),
-                    y = compound.get_int("y"),
-                    z = compound.get_int("z"),
-                    %error,
-                    "a block entity did not decode and is kept as it was saved"
-                );
-                column.unknown_block_entities.push(compound);
-            }
-        }
-    }
+    load_block_entities(&mut column, chunk.pos, chunk.block_entities, blocks);
     column.retrogen = chunk.retrogen;
     column.ticks = ticks;
     column.structures = chunk.structures;
@@ -201,22 +175,68 @@ pub(crate) fn stored(
     Ok(column)
 }
 
-fn jigsaw_front(
-    column: &StoredColumn,
+fn load_block_entities(
+    column: &mut StoredColumn,
     pos: ColumnPos,
+    compounds: Vec<NbtCompound>,
     blocks: &Blocks,
-    compound: &NbtCompound,
-) -> JigsawFront {
-    let (Some(x), Some(y), Some(z)) = (
-        compound.get_int("x"),
-        compound.get_int("y"),
-        compound.get_int("z"),
-    ) else {
-        return JigsawFront::default();
-    };
-    let Some(state) = column.block_state(pos, BlockPos::new(x, y, z)) else {
-        return JigsawFront::default();
-    };
+) {
+    let mut valid = BTreeMap::new();
+    for compound in compounds {
+        let mut outside = false;
+        let ColumnLoaded {
+            loaded: Loaded { entity, fault },
+            moved_from,
+        } = SavedBlockEntity::read_in_column(compound, pos, |at| {
+            let Some(state) = column.block_state(pos, at) else {
+                outside = true;
+                return None;
+            };
+            let kind = blocks.state(state).block_entity?;
+            Some((kind, jigsaw_front(blocks, state)))
+        });
+        let reason = if outside {
+            Some("it is outside its dimension".to_owned())
+        } else if let Some(error) = fault {
+            Some(error.to_string())
+        } else {
+            entity
+                .modelled()
+                .filter(|entry| entry.has_unread_block_state(blocks))
+                .map(|_| "`blockState` has a value that does not read".to_owned())
+        };
+        if reason.is_some() || moved_from.is_some() {
+            let outcome = match reason {
+                Some(_) => entity.fault_outcome(),
+                None => "it moved into its column",
+            };
+            tracing::warn!(
+                id = entity.saved().get_string("id"),
+                position = ?entity.position(),
+                ?moved_from,
+                reason,
+                "a block entity did not load as it was saved: {outcome}"
+            );
+        }
+        if let Some(at) = entity.position().filter(|_| !entity.is_opaque()) {
+            let index = *valid
+                .entry((at.x, at.y, at.z))
+                .or_insert(column.block_entities.len());
+            if let Some(held) = column.block_entities.get_mut(index) {
+                let earlier = std::mem::replace(held, entity);
+                tracing::warn!(
+                    id = earlier.saved().get_string("id"),
+                    position = ?at,
+                    "two block entities have one position and the earlier one is lost"
+                );
+                continue;
+            }
+        }
+        column.block_entities.push(entity);
+    }
+}
+
+fn jigsaw_front(blocks: &Blocks, state: BlockStateId) -> JigsawFront {
     match blocks
         .owner(state)
         .and_then(|block| block.value_of(state, "orientation"))

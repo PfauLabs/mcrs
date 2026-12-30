@@ -25,8 +25,8 @@ use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_mob_ai::MobGoalAppExt;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
-use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::Errands;
+use mcrs_minecraft_engine_physics_fixtures::mob_start;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::EntityId;
@@ -552,7 +552,7 @@ fn plg_009_a_goal_of_a_plugin_holds_the_target_that_it_wants() {
         errands.scene.app.world_mut().entity_mut(pig).insert(Hunt);
         let target = |errands: &Errands| {
             let mob = errands.scene.app.world().entity(pig);
-            mob.get::<AttackTarget>().and_then(|target| target.get())
+            mob.get::<AttackTarget>().map(|target| target.get())
         };
         let goals = |errands: &mut Errands, edit: fn(&mut MobGoals, EntityUuid), of| {
             let world = errands.scene.app.world_mut();

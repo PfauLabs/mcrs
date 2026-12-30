@@ -7,8 +7,6 @@ use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -268,7 +266,7 @@ type IconStacks = [Option<ItemStack>; ICONS.len()];
 
 fn icon_stacks(table: &ItemTable) -> IconStacks {
     ICON_ITEMS.map(|item| {
-        let id = table.id(NameTable::Item, item.location())?;
+        let id = table.id(item.location())?;
         Some(ItemStack::new(Kind(id), Count::new(1)?))
     })
 }
@@ -469,7 +467,7 @@ mod tests {
 
         fn expected_icon(name: &str) -> SceneIcon {
             let location = ResourceLocation::read(name).unwrap();
-            let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
+            let kind = Kind(TABLE.id(location).unwrap());
             let stack = ItemStack::new(kind, Count::new(1).unwrap());
             let view = StackWithTable::new(&stack, &*TABLE);
             let sources = IconSources {

@@ -14,14 +14,14 @@ use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_channel::OnlinePlayers;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_player_flow::{PlayerTeleportChange, TeleportOrdered};
 use mcrs_minecraft_engine_player_state::Arrival;
+use mcrs_minecraft_engine_player_state::{EntityTeleportChange, EntityTeleported};
 use mcrs_minecraft_engine_session::{PlayerSession, SessionAnchors};
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::frame::PacketLife;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
@@ -38,7 +38,8 @@ use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNodesExt};
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use crate::support::test_item_table;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_environment::AdvanceTime;
@@ -49,7 +50,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundGameEvent, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
@@ -902,7 +902,7 @@ fn predicates_see_the_rain(server: &mut PlayServer, op: Entity) {
 fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
     place_block_entity(
         server.world(),
-        GeneratedBlockEntity::chest(
+        TypedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),
             5,
@@ -910,7 +910,7 @@ fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
     );
     place_block_entity(
         server.world(),
-        GeneratedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
+        TypedBlockEntity::Chest(mcrs_minecraft_block_entity::ContainerData {
             x: 9,
             y: 63,
             z: 8,
@@ -918,6 +918,7 @@ fn block_entity_data_is_tested(server: &mut PlayServer, op: Entity) {
             loot_table_seed: 0,
             items: Vec::new(),
             custom_name: None,
+            lock: None,
             components: None,
         }),
     );
@@ -1808,21 +1809,21 @@ fn the_effects_of_one_run_apply_in_the_order_of_writing_across_effect_types() {
 }
 
 #[derive(Resource, Default)]
-struct Ordered(u32);
+struct Teleports(u32);
 
 #[test]
 fn an_observer_cancels_or_redirects_the_teleport_of_a_player() {
     use mcrs_minecraft_core::RelativeFlags;
 
     const REDIRECT: DVec3 = DVec3::new(3.5, 70.0, 3.5);
-    fn cancel(mut change: On<PlayerTeleportChange>) {
+    fn cancel(mut change: On<EntityTeleportChange>) {
         change.cancelled = true;
     }
-    fn redirect(mut change: On<PlayerTeleportChange>) {
-        change.to.translation = REDIRECT;
+    fn redirect(mut change: On<EntityTeleportChange>) {
+        change.to.transform.translation = REDIRECT;
     }
-    fn close(mut change: On<PlayerTeleportChange>) {
-        change.dimension = "minecraft:nowhere".parse().unwrap();
+    fn close(mut change: On<EntityTeleportChange>) {
+        change.to.dimension = "minecraft:nowhere".parse().unwrap();
     }
     type Observe = fn(&mut World);
     let cases: [(Observe, Option<DVec3>); 3] = [
@@ -1853,8 +1854,10 @@ fn an_observer_cancels_or_redirects_the_teleport_of_a_player() {
         let before = transform_in(&mut server, dim, op).translation;
         let world = server.world_in(dim);
         observe(world);
-        world.init_resource::<Ordered>();
-        world.add_observer(|_: On<TeleportOrdered>, mut ordered: ResMut<Ordered>| ordered.0 += 1);
+        world.init_resource::<Teleports>();
+        world.add_observer(
+            |_: On<EntityTeleported>, mut teleports: ResMut<Teleports>| teleports.0 += 1,
+        );
 
         let packets = command(&mut server, op, "tp @s ~1 ~10 ~");
 
@@ -1864,7 +1867,7 @@ fn an_observer_cancels_or_redirects_the_teleport_of_a_player() {
             redirected.unwrap_or(before)
         );
         assert_eq!(
-            server.world_in(dim).resource::<Ordered>().0,
+            server.world_in(dim).resource::<Teleports>().0,
             u32::from(redirected.is_some())
         );
         let sent: Vec<(DVec3, RelativeFlags)> = packets
@@ -1976,7 +1979,7 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
     load_stone_column(&mut server);
     place_block_entity(
         server.world(),
-        GeneratedBlockEntity::chest(
+        TypedBlockEntity::chest(
             mcrs_voxel::BlockPos::new(8, 63, 8),
             "minecraft:chests/simple_dungeon".to_owned(),
             5,

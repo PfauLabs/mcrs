@@ -8,10 +8,10 @@ use mcrs_minecraft_resource::ResourceLocation;
 use crate::HashError;
 use crate::node_hash::MapEntry;
 use crate::node_serializer::hash_of;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_item_stack_wire::HashedStack;
@@ -22,7 +22,7 @@ pub struct HashScratch {
     entries: Vec<MapEntry>,
 }
 
-pub fn hash_stack<L: NameLookup>(
+pub fn hash_stack<L: NameIds + IdNames>(
     stack: Option<&ItemTemplate>,
     names: &L,
     scratch: &mut HashScratch,
@@ -45,7 +45,7 @@ pub fn hash_stack<L: NameLookup>(
     Ok(Some(hashed))
 }
 
-pub fn matches_hashed<L: NameLookup>(
+pub fn matches_hashed<L: NameIds + IdNames>(
     hashed: Option<&HashedStack>,
     stack: Option<&ItemTemplate>,
     names: &L,
@@ -96,7 +96,7 @@ pub fn matches_hashed<L: NameLookup>(
     }
 }
 
-fn is_empty<L: NameLookup>(hashed: &HashedStack, names: &L) -> bool {
+fn is_empty<L: IdNames>(hashed: &HashedStack, names: &L) -> bool {
     hashed.count == 0
         && hashed.values.is_empty()
         && hashed.removals.is_empty()
@@ -110,7 +110,7 @@ enum HashedEntry {
     Removal(ComponentType),
 }
 
-fn hashed_entry<L: NameLookup>(
+fn hashed_entry<L: NameIds + IdNames>(
     entry: &PatchEntry,
     names: &L,
     scratch: &mut HashScratch,
@@ -134,10 +134,7 @@ fn hashed_entry<L: NameLookup>(
     }
 }
 
-fn type_of<L: NameLookup>(
-    name: ResourceLocation<'_>,
-    names: &L,
-) -> Result<ComponentType, HashError> {
+fn type_of<L: NameIds>(name: ResourceLocation<'_>, names: &L) -> Result<ComponentType, HashError> {
     names
         .id(NameTable::DataComponentType, name)
         .map(ComponentType)

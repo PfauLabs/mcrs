@@ -1,4 +1,4 @@
-use mcrs_minecraft_chat_client::{ChatLines, ChatLog, Overlay, Tag, fade};
+use mcrs_minecraft_chat_client::{ChatLines, ChatLog, Tag, fade};
 
 fn one_line(message: &u32, _: Option<Tag>, rows: &mut Vec<u32>) {
     rows.push(*message);
@@ -32,7 +32,10 @@ fn new_lines_keep_a_scrolled_open_chat_in_place() {
     log.push(40, 0, None);
     lines.sync(&log, Some(20), one_line);
     assert_eq!(lines.scroll(), 20);
-    assert!(lines.new_since_scroll());
+    assert!(
+        lines.new_since_scroll(),
+        "a message that arrives in a scrolled chat sets the mark"
+    );
     for message in 41..200 {
         log.push(message, 0, None);
     }
@@ -47,17 +50,27 @@ fn new_lines_keep_a_scrolled_open_chat_in_place() {
 }
 
 #[test]
+fn a_rebuild_of_a_scrolled_chat_drops_the_mark_of_new_lines() {
+    let mut log = ChatLog::<u32>::default();
+    let mut lines = ChatLines::<u32>::default();
+    for message in 0..40 {
+        log.push(message, 0, None);
+    }
+    lines.sync(&log, Some(20), one_line);
+    lines.scroll_by(5, 20);
+    log.push(40, 0, None);
+    lines.sync(&log, Some(20), one_line);
+    assert!(
+        lines.new_since_scroll(),
+        "a message that arrives in a scrolled chat sets the mark"
+    );
+    lines.rebuild(&log, one_line);
+    assert_eq!((lines.scroll(), lines.new_since_scroll()), (0, false));
+}
+
+#[test]
 fn a_line_holds_for_nine_seconds_and_fades_over_the_tenth() {
     for (age, alpha) in [(0, 1.0), (180, 1.0), (190, 0.25), (200, 0.0), (400, 0.0)] {
         assert!((fade(age) - alpha).abs() < 1e-6, "{age}: {}", fade(age));
     }
-}
-
-#[test]
-fn the_overlay_shows_for_three_seconds_and_fades_in_the_last() {
-    let mut overlay = Overlay::default();
-    overlay.set("a", 5);
-    assert_eq!(overlay.shown(45, 0.0), Some((&"a", 255)));
-    assert_eq!(overlay.shown(55, 0.0), Some((&"a", 127)));
-    assert_eq!(overlay.shown(65, 0.0), None);
 }

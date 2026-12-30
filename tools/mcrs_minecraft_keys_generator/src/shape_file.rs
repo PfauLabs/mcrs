@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use mcrs_minecraft_reports::registries::{Report, ordered};
+use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::de::value::{
     MapAccessDeserializer, SeqDeserializer, StringDeserializer, UsizeDeserializer,
@@ -13,6 +15,7 @@ use serde::de::{
 use crate::error::KeysError;
 
 pub const SHAPES: &str = "docs/spec/fixtures/item-component-shapes.json";
+pub(crate) const ABSENT_FIELDS: &str = "docs/spec/fixtures/item-component-absent-fields.json";
 pub(crate) const COMPONENT_TYPE: &str = "minecraft:data_component_type";
 pub(crate) const PREDICATE_TYPE: &str = "minecraft:data_component_predicate_type";
 
@@ -102,6 +105,157 @@ impl ShapeFile {
         self.named.iter().map(|(name, node)| (name.as_str(), *node))
     }
 
+    pub(crate) fn apply_absent_fields(
+        &mut self,
+        text: &str,
+        protocol: u32,
+        registries: &Report,
+    ) -> Result<(), KeysError> {
+        let absent: AbsentFile =
+            serde_json::from_str(text).map_err(|source| KeysError::AbsentParse { source })?;
+        for row in &absent.fields {
+            if row.place.holds(protocol) && self.has_root(&row.place) {
+                self.apply_absent_field(row, registries)
+                    .map_err(|source| row.place.error(source))?;
+            }
+        }
+        for row in &absent.bare {
+            if row.place.holds(protocol) && self.has_root(&row.place) {
+                self.apply_bare_form(row, registries)
+                    .map_err(|source| row.place.error(source))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn has_root(&self, place: &RowPlace) -> bool {
+        match place.section {
+            RowSection::Types => self.types.contains_key(&place.name),
+            RowSection::Predicates => self.predicates.contains_key(&place.name),
+            RowSection::Nodes => true,
+        }
+    }
+
+    fn apply_absent_field(&mut self, row: &AbsentRow, report: &Report) -> Result<(), KeysError> {
+        let (last, path) = row.place.path.split_last().ok_or(KeysError::AbsentPath)?;
+        let record = self.place(&row.place, path, report)?;
+        let field = self.field_of(record, last)?;
+        let (shape, stated) = (field.shape, field.default.is_some());
+        let optional = stated || matches!(self.resolve(shape)?, Node::Optional(_));
+        let unstated = match (row.absent, optional) {
+            (Meaning::Required | Meaning::EmptyBare, false)
+            | (Meaning::None | Meaning::Default, true) => false,
+            (Meaning::Default, false) => {
+                let constant = match &row.default {
+                    Some(StatedDefault::Object) => false,
+                    Some(StatedDefault::Text) => !matches!(
+                        self.resolve(shape)?,
+                        Node::Entry(_) | Node::EntryOrInline(_)
+                    ),
+                    _ => true,
+                };
+                if constant {
+                    return Err(KeysError::AbsentConstant);
+                }
+                true
+            }
+            (Meaning::OtherForm, _) => false,
+            (Meaning::Required | Meaning::EmptyBare, true) | (Meaning::None, false) => {
+                return Err(KeysError::AbsentDisagrees);
+            }
+        };
+        if unstated {
+            self.field_of(record, last)?.default = Some(FieldDefault::Unstated);
+        }
+        Ok(())
+    }
+
+    fn apply_bare_form(&mut self, row: &BareRow, report: &Report) -> Result<(), KeysError> {
+        let record = self.place(&row.place, &row.place.path, report)?;
+        match self.nodes.get_mut(record.0) {
+            Some(Node::Record { bare, .. }) => {
+                *bare = Some(BareForm {
+                    field: row.bare.clone(),
+                    holds: if row.item {
+                        BareHolds::Element
+                    } else {
+                        BareHolds::Value
+                    },
+                });
+                Ok(())
+            }
+            _ => Err(KeysError::AbsentPath),
+        }
+    }
+
+    fn field_of(&mut self, record: NodeId, name: &str) -> Result<&mut Field, KeysError> {
+        match self.nodes.get_mut(record.0) {
+            Some(Node::Record { fields, .. }) => fields
+                .iter_mut()
+                .find(|field| field.name == name)
+                .ok_or(KeysError::AbsentPath),
+            _ => Err(KeysError::AbsentPath),
+        }
+    }
+
+    fn place(
+        &self,
+        place: &RowPlace,
+        path: &[String],
+        report: &Report,
+    ) -> Result<NodeId, KeysError> {
+        let mut node = match place.section {
+            RowSection::Types => self.component(&place.name)?.node,
+            RowSection::Predicates => self.predicate(&place.name)?,
+            RowSection::Nodes => self.named(&place.name)?,
+        };
+        for step in path {
+            node = self.step(self.unwrapped(node)?, step, report)?;
+        }
+        self.unwrapped(node)
+    }
+
+    fn unwrapped(&self, mut node: NodeId) -> Result<NodeId, KeysError> {
+        for _ in 0..=self.nodes.len() {
+            node = match self.node(node)? {
+                Node::Use(name) => self.named(name)?,
+                Node::Optional(item) | Node::SavedNbt(item) => *item,
+                _ => return Ok(node),
+            };
+        }
+        Err(KeysError::UseReachesItself)
+    }
+
+    fn step(&self, node: NodeId, step: &str, report: &Report) -> Result<NodeId, KeysError> {
+        let next = match (self.node(node)?, step) {
+            (Node::Record { fields, .. }, _) => fields
+                .iter()
+                .find(|field| field.name == step)
+                .map(|field| field.shape),
+            (Node::List(list), "[]") => Some(list.item),
+            (Node::Set(item), "[]") => Some(*item),
+            (Node::Repeat(repeat), "[]") => Some(repeat.item),
+            (Node::Multimap(multimap), "[]") => Some(multimap.item),
+            (Node::Map { value, .. }, "{}") => Some(*value),
+            (Node::EntryOrInline(entry), "inline") => entry.inline,
+            (Node::Choice(choice), _) => {
+                let index = match &choice.tag {
+                    Tag::Bool(_) => step.parse().ok(),
+                    Tag::Word(word) => word.word.iter().position(|word| word == step),
+                    Tag::Entry(tag) => {
+                        let registry = table_key(&tag.entry)?;
+                        ordered(report, &registry)?
+                            .into_iter()
+                            .position(|name| name == step)
+                    }
+                };
+                index.and_then(|index| choice.cases.get(index).copied())
+            }
+            _ => None,
+        };
+        next.ok_or(KeysError::AbsentPath)
+    }
+
     pub(crate) fn check_levels(&self) -> Result<(), KeysError> {
         for (name, id) in &self.named {
             self.check_level(*id, &mut vec![name.as_str()])?;
@@ -129,6 +283,125 @@ impl ShapeFile {
         }
         Ok(())
     }
+}
+
+#[derive(Deserialize)]
+struct AbsentFile {
+    fields: Vec<AbsentRow>,
+    bare: Vec<BareRow>,
+}
+
+#[derive(Deserialize)]
+enum RowSection {
+    #[serde(rename = "types")]
+    Types,
+    #[serde(rename = "predicates")]
+    Predicates,
+    #[serde(rename = "nodes")]
+    Nodes,
+}
+
+#[derive(Deserialize)]
+struct RowPlace {
+    #[serde(rename = "in")]
+    section: RowSection,
+    name: String,
+    path: Vec<String>,
+    protocols: [u32; 2],
+}
+
+impl RowPlace {
+    fn holds(&self, protocol: u32) -> bool {
+        let [first, last] = self.protocols;
+        (first..=last).contains(&protocol)
+    }
+
+    fn error(&self, source: KeysError) -> KeysError {
+        KeysError::AbsentRow {
+            name: self.name.clone(),
+            path: self.path.join("."),
+            source: Box::new(source),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Meaning {
+    Required,
+    EmptyBare,
+    None,
+    Default,
+    OtherForm,
+}
+
+enum StatedDefault {
+    Object,
+    Text,
+    Other,
+}
+
+impl<'de> Deserialize<'de> for StatedDefault {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(StatedDefaultVisitor)
+    }
+}
+
+struct StatedDefaultVisitor;
+
+impl<'de> Visitor<'de> for StatedDefaultVisitor {
+    type Value = StatedDefault;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a default value")
+    }
+
+    fn visit_bool<E: de::Error>(self, _: bool) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_i64<E: de::Error>(self, _: i64) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_u64<E: de::Error>(self, _: u64) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_f64<E: de::Error>(self, _: f64) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_str<E: de::Error>(self, _: &str) -> Result<StatedDefault, E> {
+        Ok(StatedDefault::Text)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<StatedDefault, A::Error> {
+        while seq.next_element::<IgnoredAny>()?.is_some() {}
+        Ok(StatedDefault::Other)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<StatedDefault, A::Error> {
+        while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+        Ok(StatedDefault::Object)
+    }
+}
+
+#[derive(Deserialize)]
+struct AbsentRow {
+    #[serde(flatten)]
+    place: RowPlace,
+    absent: Meaning,
+    default: Option<StatedDefault>,
+}
+
+#[derive(Deserialize)]
+struct BareRow {
+    #[serde(flatten)]
+    place: RowPlace,
+    bare: String,
+    #[serde(default)]
+    item: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -162,6 +435,17 @@ pub(crate) enum SwapAnimation {
     Ignore,
 }
 
+pub(crate) struct BareForm {
+    pub field: String,
+    pub holds: BareHolds,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum BareHolds {
+    Value,
+    Element,
+}
+
 pub(crate) enum Node {
     Unit,
     Bool,
@@ -173,6 +457,7 @@ pub(crate) enum Node {
     Double,
     String(StringShape),
     Name,
+    TagName,
     Entry(String),
     Word(Vec<Word>),
     Text,
@@ -184,7 +469,7 @@ pub(crate) enum Node {
     Repeat(RepeatShape),
     Record {
         fields: Vec<Field>,
-        bare: Option<String>,
+        bare: Option<BareForm>,
     },
     Set(NodeId),
     Map {
@@ -255,6 +540,7 @@ impl Node {
             | Self::Double
             | Self::String(_)
             | Self::Name
+            | Self::TagName
             | Self::Entry(_)
             | Self::Word(_)
             | Self::Text
@@ -431,6 +717,7 @@ pub(crate) struct Field {
 
 pub(crate) enum FieldDefault {
     Unread,
+    Unstated,
     Constant(Vec<u8>),
     Field(String),
 }
@@ -609,6 +896,7 @@ fn leaf<E: de::Error>(kind: &str) -> Result<Node, E> {
         "long" => Node::Long,
         "double" => Node::Double,
         "name" => Node::Name,
+        "tag_name" => Node::TagName,
         "text" => Node::Text,
         "nbt" => Node::Nbt(NbtForm::Network),
         "position" => Node::Position,
@@ -760,7 +1048,12 @@ impl<'de, R: ReadConstant> Visitor<'de> for ShapeSeed<'_, R> {
         }
         let mut node = node.ok_or_else(|| de::Error::custom("a shape without a kind"))?;
         match (&mut node, bare) {
-            (Node::Record { bare: field, .. }, bare) => *field = bare,
+            (Node::Record { bare: form, .. }, bare) => {
+                *form = bare.map(|field| BareForm {
+                    field,
+                    holds: BareHolds::Value,
+                });
+            }
             (_, Some(_)) => return Err(de::Error::custom("bare is an attribute of a record")),
             (_, None) => {}
         }
@@ -1322,4 +1615,13 @@ pub(crate) fn read<R: ReadConstant>(text: &str, reader: R) -> Result<ShapeFile, 
         .end()
         .map_err(|source| KeysError::ShapeParse { source })?;
     Ok(file)
+}
+
+pub(crate) fn table_key(registry: &str) -> Result<String, KeysError> {
+    ResourceLocation::read(registry)
+        .map(|location| location.to_string())
+        .map_err(|source| KeysError::BadRegistryName {
+            registry: registry.to_owned(),
+            source,
+        })
 }

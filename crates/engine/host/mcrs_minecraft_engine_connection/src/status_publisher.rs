@@ -35,19 +35,10 @@ pub(crate) fn insert_status(app: &mut App, frames: StatusFrames) {
     });
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn status_due(publisher: Res<StatusPublisher>, clock: Res<StatusClock>) -> bool {
     publisher.is_changed() || clock.built_at.elapsed() >= STATUS_PERIOD
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        mcrs::missed_set_if_neq,
-        reason = "the status period counts wall-clock time for the server list, and each refresh stores a new instant"
-    )
-)]
 pub(crate) fn refresh_status(publisher: Res<StatusPublisher>, mut clock: ResMut<StatusClock>) {
     clock.built_at = Instant::now();
     if let Err(error) = publisher.frames.publish(&publisher.players) {

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_protocol_translation_rules"
-description = "The shared translation rules of Minecraft: Java Edition hops: award stats, block entities, block state rules, command trees, container click claims, entity data, hashed component claims, key substitutes, object text content, particles, saved entries, chunk sections, sound holders, tag joins and the item stack walks"
+description = "The shared translation rules of Minecraft: Java Edition hops: award stats, block entities, block state rules, command trees, container click claims, entity data, hashed component claims, key substitutes, the NBT rule table with its walks over texts and saved values, particles, chunk sections, sound holders, tag joins and the item stack walks"
 version.workspace = true
 edition.workspace = true
 

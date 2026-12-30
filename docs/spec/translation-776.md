@@ -459,8 +459,7 @@ Provenance: `black_box_confirmed` (body decode). Kind: client agreement. Confide
      `{modifier: "append", argument: X}`. 26.2 does not have this modifier. The down hop writes X
      as the value of the attribute. Each other modifier has the same form in both versions.
   10. **Potion predicate:** each `minecraft:potion_contents` predicate in a condition of an
-     enchantment changes by TR776-SUB-009, item 8. It adds to no counter in a body, because only the
-     server tests the conditions.
+     enchantment changes by TR776-SUB-009, item 8, and it has the count of that item.
 - **Behavior:** each other body stays the same. A colour attribute of an environment has the same
   text form in both versions.
 - **Experiment:** in the body decode, the 26.2 decode fails on 20 enchantments, on 11 trim
@@ -544,9 +543,10 @@ sends `use_item_on` and `use_item`, and no `swing`.
 
 - **Observer:** the 26.2 client.
 - **Scope:** each body of TR776-CFG-004, each NBT value of TR776-CHK-002 and each NBT compound of
-  TR776-SUB-012. These values name an entry by a String key, not by a numeric id. The down hop finds a reference by its value, as
-  TR777-CFG-006 states.
-- **Values that never change:** the values of `translation-nbt.md`, TRN-NBT-002, never change.
+  TR776-SUB-012. These values name an entry by a String key, not by a numeric id. The down hop
+  finds a reference by its value, as TR777-CFG-006 states.
+- **Shapes first:** as TR777-CFG-006, item "Shapes first". The values of `translation-nbt.md`,
+  TRN-NBT-002, never change.
 - **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
   `minecraft:entity_type`, `minecraft:sound_event`, `minecraft:particle_type` and
   `minecraft:map_decoration_type`.
@@ -578,7 +578,7 @@ sends `use_item_on` and `use_item`, and no `swing`.
   prefix `!` that is a component type of TR776-SUB-009, item 1, is removed with its value. The key
   `minecraft:attack_animation` becomes `minecraft:swing_animation`, as TR776-SUB-009, item 2,
   states. The other items of TR776-SUB-009 apply to the NBT form of each value, with the counts of
-  TR776-SUB-009.
+  TR776-SUB-009 (`translation-nbt.md`, TRN-NBT-001).
 - **Count of a compound key:** each removed key adds 1 to `degraded`, with the condition of
   `translation-777.md`, TR777-GEN-004, item "Same meaning". The item of the stack gives the
   defaults.
@@ -615,7 +615,7 @@ sends `use_item_on` and `use_item`, and no `swing`.
   fields. The 26.3 server writes `id` and `properties` with each property for the stair, and the
   String `"minecraft:sand"` for sand. The 26.3 server rejects a summon with the 26.2 form.
 - **Postcondition:** no reference by key to a key of the mapped set reaches the 26.2 client. The
-  value of `sound_id` in a direct form is not a reference by key, and it can keep a 26.3 key.
+  exceptions are those of TR777-CFG-006, item "Postcondition".
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registries.json`,
 `assets/mcrs/protocol_translation/777/registries.json`) for the keys and the conflicts,
@@ -731,6 +731,8 @@ preferences of TR776-SUB-001 that a 26.2 block allows. Kind: semantic. Confidenc
   `minecraft:warm_ocean_ruins_map`. The patch of the stack keeps the map id and the decorations.
 - **Components:** the client takes the default components from the substitute item. The patch of
   the stack maps by TR776-SUB-009, and TR776-SUB-011 adds values to it.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registries.json`,
 `assets/mcrs/protocol_translation/777/registries.json`) for the keys, `design` for the substitutes. Reason: the
@@ -909,7 +911,8 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
      `minecraft:predicates` or `predicates`. It holds item predicates in `minecraft:equipment` and
      `minecraft:slots`.
 - **Carriers of places 2 to 5:** the item of a hover in each text, the item of a dialog, a stack in
-  the NBT of a block entity, a stack in the NBT of an entity, and a stack in another component.
+  the NBT of a block entity, a stack in the NBT of an entity, and a stack in another component
+  (`translation-nbt.md`, TRN-NBT-001).
 - **Holder of a removed potion predicate:** the item predicate or the block predicate stays with its
   other entries. An item predicate with no entry stays, and it is true for each stack. The lock and
   the hover stay.
@@ -918,7 +921,8 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
   `potions`.
 - **26.2 client:** a potion predicate in the 26.3 form does not decode. In a stack in the network
   form, in a hover and in a dialog, the client then closes the session. In block entity data, it
-  writes an error to its log and loses the lock or the component.
+  writes an error to its log and loses the lock or the component (`translation-nbt.md`,
+  TRN-CLS-001).
 - **Behavior:** the ids of the components map by a join by key.
 - **Count:** these changes add 1 to `degraded` (`translation-777.md`, TR777-GEN-004), at each
   depth. The same counts apply to the NBT form of a value (TR776-CFG-006).
@@ -931,8 +935,9 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
     26.3 default (TR776-SB-005).
   - Item 8: each `minecraft:potion_contents` predicate that loses its `effects` predicate, and each
     such predicate that the down hop removes. A removed predicate adds 1 also when it is empty,
-    because it is an entry of a test. A predicate of an enchantment body adds nothing
-    (TR776-CFG-004, item 10).
+    because it is an entry of a test. A predicate with `potions` and with no `effects` only changes
+    its form, and it adds nothing. The count is the same in each place of a potion predicate, also in
+    an enchantment body.
 
   Items 2, 4, 7 and 9 add to no loss counter.
 - **Behavior:** the other components have the same network form in both versions. This applies
@@ -949,7 +954,8 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
   - a direct trim material has `palette_id` in 26.3, and `asset_name` with a map of overrides in
     26.2;
   - a potion predicate is an NBT compound in 26.3, and an NBT String or list in 26.2. Each
-    version rejects the form of the other version;
+    version rejects the form of the other version. The key decode of `translation-nbt.md`,
+    TRN-EXP-001, gives the same result in a lock, in a hover and in a lock of a hover;
   - the 26.2 sample of `minecraft:swing_animation` and the 26.3 sample of
     `minecraft:attack_animation` give the same bytes.
 - **Experiment, trim forms:** the direct material of `minecraft:provides_trim_material` is the
@@ -967,11 +973,14 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/item_defaults.json`,
 `assets/mcrs/protocol_translation/777/item_defaults.json`, and the two `registries.json`) for the types and the
-defaults, `black_box_confirmed` (component encode, trim forms) for the forms,
-`source_suggested` for the lost value in block entity data and for places 4 and 7 of a potion
-predicate, `design` for the changes. Reason for item 8: no block of 26.2 or 26.3 has potion contents, so the predicate does not change what the
+defaults, `black_box_confirmed` (component encode, trim forms, key decode of TRN-EXP-001) for the
+forms, `source_suggested` for the lost value in block entity data and for places 4 and 7 of a potion
+predicate, `design` for the changes. Reason
+for item 8: no block of 26.2 or 26.3 has potion contents, so the predicate does not change what the
 client predicts. The server tests each lock with its own stack. A lost entry costs less than a
-closed session. Kind: wire. Confidence: high.
+closed session. Reason for the one count of item 8: the client tests a potion predicate in no place,
+so no place has a smaller loss. Each other removal in a body also counts (`translation-nbt.md`,
+TRN-NBT-003 and TRN-NBT-004). Kind: wire. Confidence: high.
 
 ### TR776-SUB-010: Slot displays
 
@@ -1087,8 +1096,9 @@ holder. Kind: semantic. Confidence: high.
 
 - **Observer:** the 26.2 client, and a 26.2 game that later reads a stack that the client keeps,
   for example in a creative hotbar.
-- **Components:** the rule applies to `minecraft:entity_data` and `minecraft:bucket_entity_data`
-  in the patch of each item stack.
+- **Components:** the rule applies to `minecraft:entity_data` in the patch of each item stack, and
+  to the entity data of each occupant of `minecraft:bees`. `minecraft:bucket_entity_data` stays
+  (TRN-HOP-001).
 - **Network form:** `minecraft:entity_data` is the numeric id of an entity type, and then an NBT
   compound with no `id`. `minecraft:bucket_entity_data` is an NBT compound. Each form is the same
   in both versions.
@@ -1107,9 +1117,8 @@ holder. Kind: semantic. Confidence: high.
     example is the equipment of an armor stand.
 - **Other fields:** the down hop changes no other field. A field that only 26.3 writes stays. A
   variant key stays, because each entry of a synchronized registry stays (TR776-CFG-002).
-- **Bucket:** the same map of TR776-CFG-006 applies to `minecraft:bucket_entity_data`. The fields
-  `Age`, `Health` and `NoAI` hold no block state and no key, so the down hop keeps them. Each
-  version reads these three fields from a bucket.
+- **Bucket:** the down hop does not change `minecraft:bucket_entity_data`. Each version reads the
+  fields `Age`, `Health` and `NoAI` from a bucket.
 - **Up hop:** TR776-SB-005 gives back the 26.3 form of each block state field. A substitute entity
   type or key stays the 26.2 key. Thus a creative player who moves a stack with the entity data of
   a cushion gives the server `minecraft:interaction`.
@@ -1144,13 +1153,15 @@ type id, semantic for the NBT. Confidence: medium.
   value.
   1. `id` of `show_item` maps by TR776-SUB-003. The key `minecraft:shelf_mushroom` is an item
      there, so it maps to `minecraft:cocoa_beans`.
-  2. `components` of `show_item` maps as the compound `components` of an item stack in NBT
-     (TR776-CFG-006). Thus a key of a component type of TR776-SUB-009, item 1, is removed with
-     its value.
+  2. `components` of `show_item` maps by `translation-nbt.md`, TRN-NBT-001, with the changes of
+     TR776-SUB-009. Thus a key of a component type of TR776-SUB-009, item 1, is removed with its
+     value. A potion predicate changes by item 8, in each place of its item "Places of a
+     potion predicate".
   3. `id` of `show_entity` maps by TR776-SUB-004. The key `minecraft:cushion` is an entity type
      there, so it maps to `minecraft:interaction`.
 - **No substitute:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
-  substitute (TR776-SUB-003, TR776-SUB-004). Thus the down hop never removes a hover.
+  substitute (TR776-SUB-003, TR776-SUB-004). Thus a source-only key never removes a hover. A
+  component or a hover with no valid value goes away by `translation-nbt.md`, TRN-NBT-004.
 - **Count:** each key that the down hop removes from `components` of `show_item` adds 1 to
   `degraded`, with the condition of `translation-777.md`, TR777-GEN-004, item "Same meaning". The
   defaults are those of `assets/mcrs/protocol_translation/777/item_defaults.json`. Examples:
@@ -1163,7 +1174,8 @@ type id, semantic for the NBT. Confidence: medium.
 - **Text in a stack:** the rule and its count apply also to each text in a component of an item
   stack in the network form, at each depth (TR775-SUB-016, table "Components").
 - **Other fields, depth, styles, chat and place:** as TR775-SUB-015. The places are those of
-  `translation-775.md`, TR775-SUB-016. A text in an NBT value of TR776-CFG-006 maps by that rule.
+  `translation-775.md`, TR775-SUB-016. A text in an NBT value of TR776-CFG-006 maps by this rule
+  also.
 - **Sign texts:** the texts of `minecraft:sign_text_front` and `minecraft:sign_text_back` do not
   reach the 26.2 client. TR776-SUB-009 removes these components.
 - **No default values:** a hover item is an item stack in NBT, so TR776-SUB-011 does not apply.
@@ -1240,9 +1252,10 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/blocks.
 - **Places:** the rule applies to the block entities of a chunk, to the `block_entity_data`
   packet, and to the component `minecraft:block_entity_data` of an item stack.
 - **Signs:** the data of a sign has the same form in both versions.
-- **Other keys:** the NBT of each block entity maps by TR776-CFG-006. Examples: the items of a
-  shelf or a campfire, the entity type and the items of the spawn data of a spawner, and the block
-  state of a falling block in that spawn data.
+- **Other keys:** the NBT of each block entity maps by TR776-CFG-006. Its item stacks and its texts
+  map by `translation-nbt.md`, TRN-NBT-001. Examples: the items of a shelf or a campfire, the entity
+  type and the items of the spawn data of a spawner, and the block state of a falling block in that
+  spawn data.
 - **Client data:** the down hop does not remove a field that is not client data, as TR777-CHK-003
   states. The server must send only client data (`block-entity-sync.md`, BES-NET-003).
 - **Experiment:** in the server capture, a decorated pot has an angler sherd at the back and an
@@ -2087,15 +2100,15 @@ Provenance: `black_box_confirmed` (player actions, client capture). Kind: wire. 
   - in each place of TR776-SUB-009, item "Places of a potion predicate", the value of a
     `minecraft:potion_contents` predicate becomes a compound with this value as `potions`. The map
     applies at each depth: in the network list, in each lock, in each hover of a text of the stack,
-    and in each stack or lock in the NBT of `minecraft:block_entity_data`, `minecraft:entity_data`,
-    `minecraft:bucket_entity_data` and `minecraft:bees`. A body of an enchantment never comes from
-    the client.
+    and in each stack or lock in the NBT of `minecraft:block_entity_data`, `minecraft:entity_data`
+    and `minecraft:bees`. A body of an enchantment never comes from the client.
 - **Block entity data:** the `sherds` of a decorated pot change in the same way. Each side is
   the NBT compound of TR776-CHK-002, with the key `id` only.
 - **Block state fields:** in the NBT of `minecraft:block_entity_data`, `minecraft:entity_data`
-  and `minecraft:bucket_entity_data`, each block state field of TR776-CFG-006 gets the 26.3 form.
+  and `minecraft:bees`, each block state field of TR776-CFG-006 gets the 26.3 form.
   `Name` gives `id`, and `Properties` gives `properties`. The 26.3 server does not read a block
   state in the 26.2 form (TR776-SUB-012, item entity data).
+- **Bucket:** `minecraft:bucket_entity_data` stays (`translation-nbt.md`, TRN-HOP-001).
 - **Substitutes:** a substitute stays the 26.2 item. A substitute entity type or key in NBT stays
   the 26.2 key.
 - **Error:** a stack that does not decode closes the session as a protocol close (`nbt-quota.md`,
@@ -2115,21 +2128,32 @@ player sees. Kind: wire. Confidence: high.
 - **Behavior:** the up hop changes each claim as `translation-claims.md`, TRC-CLM-002 to
   TRC-CLM-004, states. It maps the item id and the component type ids of a claim by a join by key.
   It keeps each hash and the count.
-- **Never-matching claim:** the up hop sends a never-matching claim when the claim names one of
-  these types (TRC-HOP-001):
-  - `minecraft:map_color`, added or removed. 26.3 has no such type;
-  - `minecraft:trim`, `minecraft:provides_trim_material` or `minecraft:instrument`, added. The
-    down hop changes a direct value (TR776-SUB-009);
-  - `minecraft:block_entity_data`, `minecraft:entity_data` or `minecraft:bucket_entity_data`,
-    added. Both versions accept each NBT compound with the same hash, and the down hop changes
-    some compounds (TR776-CHK-002, TR776-SUB-012).
+- **Type with no upper form:** `minecraft:map_color`, added or removed, gives a never-matching
+  claim. 26.3 has no such type.
+- **Unsafe values:** the values of these types can hold a block state field or the `sherds` of a
+  decorated pot in NBT. Both versions accept each NBT compound with the same hash. The down hop
+  changes the form of these fields (TR776-CFG-006, TR776-CHK-002, TR776-SUB-012). 26.2 does not
+  read a block state in the 26.3 form.
+  - `minecraft:entity_data`;
+  - `minecraft:block_entity_data`;
+  - `minecraft:bees`, in the entity data of an occupant.
+- **Unsafe value inside another value:** `translation-claims.md`, TRC-CLM-009, adds the types that
+  can hold such a value. `minecraft:pot_decorations` is safe. It is a list in 26.2 and an object
+  in 26.3, so a 26.2 hash never has the form of a 26.3 value.
 - **Renamed type:** `minecraft:swing_animation`, added or removed, becomes
   `minecraft:attack_animation` with the same hash.
-- **Safe types:** `minecraft:pot_decorations` is a list in 26.2 and an object in 26.3, so a 26.2
-  hash never has the form of a 26.3 value. `minecraft:consumable` and
-  `minecraft:death_protection` lose only a Boolean of a teleport in the down hop.
-  `minecraft:can_break` and `minecraft:can_place_on` change only a potion predicate. These types
-  keep the hash. A hash that differs follows TRC-CLM-005.
+- **Safe types with a changed value:** these types keep the hash. A hash that differs follows
+  TRC-CLM-005.
+  - `minecraft:trim` and `minecraft:provides_trim_material` with a direct material: each 26.3
+    value has the field `palette_id`. Each 26.2 value has the field `asset_name` and no
+    `palette_id`. Thus no form is in both versions.
+  - `minecraft:instrument` with a direct value: a `durability_damage` of 0 has no field in the
+    persistent form, and it has the 26.2 meaning. Each other `durability_damage` has a field that
+    26.2 never writes. 26.2 also never writes a use duration of 0.
+  - `minecraft:consumable` and `minecraft:death_protection`: the down hop removes only the Boolean
+    "directional particles" of a teleport. The value `true` has no field and has the 26.2 meaning.
+    26.2 never writes the value `false`.
+  - The partial predicate `minecraft:potion_contents`: no form is in both versions (TR776-SUB-009).
 - **Other types:** each other type of both versions keeps the hash.
 - **Experiment:** in the component encode, each sample of a type of both versions gives the same
   hash in both versions, with these exceptions. A direct instrument with a `durability_damage`
@@ -2144,9 +2168,12 @@ player sees. Kind: wire. Confidence: high.
   also to a substitute in a nested stack, with its values of TR776-SUB-011. The item id of the
   nested stack already differs, so the patch adds no new false match.
 
-Provenance: `black_box_confirmed` (component encode) for the hashes, `design` for the claims.
-Reason: a never-matching claim costs one extra slot packet, and a false match leaves the slot of
-the client wrong. Kind: semantic. Confidence: high.
+Provenance: `black_box_confirmed` (component encode; trim forms; body decode of TR776-CFG-004;
+TR775-SUB-009 for the instrument of 26.2; `docs/spec/fixtures/item-component-absent-fields.json`)
+for the hashes and the forms, `source_suggested_black_box_confirmed` (NBT forms, item entity data)
+for the block state fields, `design` for the claims. Reason: a never-matching claim costs one
+extra slot packet, and a false match leaves the slot of the client wrong. Kind: semantic.
+Confidence: high.
 
 ### TR776-SB-007: Packets with the same body
 
@@ -2214,7 +2241,7 @@ Each row is a result that a 26.2 player sees, and the rule that states it.
 | teleport trails and dig progress of other players are absent | TR776-PLAY-008 |
 | a potion that breaks with no sound plays a sound | TR776-PLAY-008 |
 | a block that lands shows no transient state, and post effects are absent | TR776-PLAY-009 |
-| some clicks in a container cause one extra slot update, for example a click on a stack with a component of 26.3 only or on a fish bucket | TR776-SB-006 |
+| some clicks in a container cause one extra slot update, for example a click on a stack with a component of 26.3 only, on a hive with bees or on a bundle that holds stacks | TR776-SB-006 |
 
 ---
 

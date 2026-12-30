@@ -10,13 +10,19 @@ pub enum Text {
 
 impl<'de> Deserialize<'de> for Text {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Ok(match <NbtTag as Deserialize>::deserialize(deserializer)? {
+        <NbtTag as Deserialize>::deserialize(deserializer).map(Text::from)
+    }
+}
+
+impl From<NbtTag> for Text {
+    fn from(tag: NbtTag) -> Self {
+        match tag {
             NbtTag::String(text) => Text::Plain(text),
             NbtTag::Compound(compound) => match compound.child_tags.as_slice() {
                 [(key, NbtTag::String(text))] if key == "text" => Text::Plain(text.clone()),
                 _ => Text::Rich(NbtTag::Compound(compound)),
             },
             tag => Text::Rich(tag),
-        })
+        }
     }
 }

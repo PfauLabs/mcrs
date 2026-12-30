@@ -31,7 +31,7 @@ pub(crate) fn release_motion(
     remove_transform_and_motion(commands.entity(replaced.entity));
     commands
         .entity(replaced.entity)
-        .try_remove::<(EntityUuid, Appearance)>();
+        .try_remove::<(EntityUuid, Appearance, MotionId)>();
 }
 
 pub(crate) fn forget_item_values(removed: On<Remove<Dropped>>, mut commands: Commands) {

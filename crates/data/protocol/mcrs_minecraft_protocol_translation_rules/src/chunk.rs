@@ -16,11 +16,10 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, MALFORMED, Records, Remap, Schema, SessionState, TranslateError,
 };
-use mcrs_minecraft_text::field_name::COMPONENTS;
 use mcrs_voxel::{LocalPos, SectionPos, SectionUpdate};
 
 const PROPERTIES: &str = "Properties";
-const NAME: &str = "Name";
+pub(crate) const NAME: &str = "Name";
 
 pub struct FixedProperty {
     pub property: &'static str,
@@ -54,41 +53,31 @@ pub fn child_mut<'a>(compound: &'a mut NbtCompound, name: &str) -> Option<&'a mu
         .map(|(_, tag)| tag)
 }
 
-pub fn item_components(
-    item: &mut NbtCompound,
-    down: impl FnOnce(&str, &mut NbtCompound) -> u64,
-) -> u64 {
-    let Some(NbtTag::Compound(components)) = child_mut(item, COMPONENTS) else {
-        return 0;
-    };
-    let mut components = core::mem::replace(components, NbtCompound::new());
-    let degraded = down(
-        item.get_string(ITEM_ID).unwrap_or_default(),
-        &mut components,
-    );
-    if let Some(slot) = child_mut(item, COMPONENTS) {
-        *slot = NbtTag::Compound(components);
-    }
-    degraded
-}
-
 pub fn retain_counted<T>(items: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> u64 {
     let listed = items.len();
     items.retain_mut(keep);
     u64::try_from(listed.saturating_sub(items.len())).unwrap_or(u64::MAX)
 }
 
-pub fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
+pub(crate) fn bare_key(key: &[u8]) -> &[u8] {
+    match (key.strip_prefix(b"minecraft:"), key) {
+        (Some(bare), _) | (None, [b':', bare @ ..]) => bare,
+        (None, bare) => bare,
+    }
+}
+
+pub(crate) fn apply_block_rules(compound: &mut NbtCompound, rules: &[BlockRule]) {
     let Some(NbtTag::String(name)) = compound.get(NAME) else {
         return;
     };
-    let rule = rules
-        .binary_search_by_key(&name.as_str(), |rule| rule.block)
-        .ok()
-        .and_then(|at| rules.get(at));
-    if let Some(rule) = rule {
+    if let Some(rule) = block_rule(rules, bare_key(name.as_bytes())) {
         apply_rule(compound, rule);
     }
+}
+
+pub(crate) fn block_rule<'a>(rules: &'a [BlockRule], bare: &[u8]) -> Option<&'a BlockRule> {
+    let at = rules.binary_search_by_key(&bare, |rule| bare_key(rule.block.as_bytes()));
+    at.ok().and_then(|at| rules.get(at))
 }
 
 fn apply_rule(compound: &mut NbtCompound, rule: &BlockRule) {
@@ -564,8 +553,6 @@ pub(crate) fn map_section_updates(
     Ok(())
 }
 
-const ITEM_ID: &str = "id";
-
 pub(crate) fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateError> {
     hop.down.block_entity_type.ok_or(TranslateError::Internal)
 }
@@ -573,15 +560,15 @@ pub(crate) fn block_entity_types(hop: &HopContext) -> Result<Remap, TranslateErr
 pub(crate) fn block_entity_counted(
     e: &mut Editor<'_, '_>,
     degraded: &mut u64,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
 ) -> Result<(), TranslateError> {
-    *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
+    *degraded = degraded.saturating_add(block_entity_nbt(e, saved)?);
     Ok(())
 }
 
 pub(crate) fn block_entity_nbt(
     e: &mut Editor<'_, '_>,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
 ) -> Result<u64, TranslateError> {
     let mut rest = e.rest();
     if rest.first() == Some(&END_ID) {
@@ -591,7 +578,7 @@ pub(crate) fn block_entity_nbt(
         without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
     let mut tag = NbtTag::Compound(core::mem::replace(&mut compound, NbtCompound::new()));
-    let dropped = keys(&mut tag);
+    let dropped = saved(&mut tag);
     if let NbtTag::Compound(mapped) = tag {
         compound = mapped;
     }

@@ -1068,7 +1068,7 @@ fn the_entity_data_of_a_stack_gets_the_block_state_form_and_the_substitute_entit
 }
 
 #[test]
-fn a_bucket_entity_keeps_its_fields_going_down_and_gets_the_block_state_form_going_up() {
+fn a_bucket_entity_stays_in_both_directions() {
     let bucket = |fields| nbt_bytes(&nbt_of(fields));
     let age = || ("Age", NbtTag::Int(5));
     let apple = |protocol| item(protocol, "minecraft:apple");
@@ -1091,8 +1091,8 @@ fn a_bucket_entity_keeps_its_fields_going_down_and_gets_the_block_state_form_goi
         };
         stack_of(apple(protocol), &[(kind, value.clone())], &[])
     };
-    assert_eq!(down(&of(777, &new_form)), of(776, &old_form));
-    assert_eq!(up(&of(776, &old_form)), of(777, &new_form));
+    assert_eq!(down(&of(777, &new_form)), of(776, &new_form));
+    assert_eq!(up(&of(776, &old_form)), of(777, &old_form));
     let plain = bucket(vec![age(), ("Health", NbtTag::Float(3.0))]);
     assert_eq!(down(&of(777, &plain)), of(776, &plain));
 }
@@ -1387,4 +1387,70 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
         newer_session.stacks.len(),
         newer_session.templates.len()
     );
+}
+
+#[test]
+fn a_map_color_in_nbt_is_removed_going_up_and_each_one_is_counted() {
+    let compound = |fields: Vec<(&str, NbtTag)>| NbtTag::Compound(nbt_of(fields));
+    let components = |colored: bool, removed: bool| {
+        let mut fields = vec![("minecraft:max_stack_size", NbtTag::Int(16))];
+        if colored {
+            fields.push(("minecraft:map_color", NbtTag::Int(1)));
+        }
+        if removed {
+            fields.push(("!minecraft:map_color", compound(vec![])));
+        }
+        compound(fields)
+    };
+    let contains = |colored| {
+        compound(vec![(
+            "items",
+            compound(vec![(
+                "contains",
+                NbtTag::List(vec![compound(vec![(
+                    "components",
+                    components(colored, false),
+                )])]),
+            )]),
+        )])
+    };
+    let exact = |colored| compound(vec![("components", components(colored, colored))]);
+    let partial = |colored| {
+        compound(vec![(
+            "predicates",
+            compound(vec![("minecraft:container", contains(colored))]),
+        )])
+    };
+    let hover = |colored| {
+        compound(vec![
+            ("text", string("x")),
+            (
+                "hover_event",
+                compound(vec![
+                    ("action", string("show_item")),
+                    ("id", string("minecraft:apple")),
+                    ("components", components(colored, colored)),
+                ]),
+            ),
+        ])
+    };
+    let apple = |protocol| item(protocol, "minecraft:apple");
+    let table = [
+        (DataComponentType::Lock, exact(true), exact(false), 2),
+        (DataComponentType::Lock, partial(true), partial(false), 1),
+        (DataComponentType::CustomName, hover(true), hover(false), 2),
+    ];
+    for (kind, source, target, counted) in table {
+        let of = |protocol, kind, value: NbtTag| {
+            let NbtTag::Compound(value) = value else {
+                panic!("a compound");
+            };
+            stack_of(apple(protocol), &[(kind, nbt_bytes(&value))], &[])
+        };
+        assert_eq!(
+            walked(&hop(), &CREATIVE_SLOT, &of(776, older_id(kind), source)),
+            Ok((of(777, newer_id(kind), target), counted)),
+            "{kind:?}"
+        );
+    }
 }

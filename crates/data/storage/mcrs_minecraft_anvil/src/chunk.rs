@@ -254,9 +254,6 @@ fn parse_column(
     let Some(status) = raw.status else {
         return Ok(None);
     };
-    for entry in &raw.block_entities {
-        check_block_entity(entry)?;
-    }
     let keeps_noise_biomes = status != ChunkStatus::Full;
     let pos = ColumnPos::new(raw.x_pos, raw.z_pos);
     let fluid_ticks = raw.fluid_ticks.within(pos);
@@ -284,18 +281,6 @@ fn parse_column(
             .map(|section| parse_section(section, keeps_noise_biomes, blocks, biomes))
             .collect::<Result<_, _>>()?,
     }))
-}
-
-fn check_block_entity(entry: &NbtCompound) -> Result<(), ChunkError> {
-    if entry.get_string("id").is_none() {
-        return Err(ChunkError::BlockEntityKey { key: "id" });
-    }
-    for key in ["x", "y", "z"] {
-        if entry.get_int(key).is_none() {
-            return Err(ChunkError::BlockEntityKey { key });
-        }
-    }
-    Ok(())
 }
 
 fn parse_section(

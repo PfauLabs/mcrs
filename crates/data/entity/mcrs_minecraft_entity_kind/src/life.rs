@@ -1,5 +1,7 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
+pub const CORPSE_REMOVAL_TICKS: u8 = 20;
+
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LivingKind;

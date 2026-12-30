@@ -24,12 +24,18 @@ them.
   the brief does not ask for.
 - Do not inventory files the brief already names with lines.
 - No workspace-wide test run and no benchmark unless the brief asks for it.
-- Run the check of the brief once, at the end. After a failure, fix it and rerun only the
-  failed tests.
-- Run `cargo run -p xtask -- commit` once, before the commit.
-- Run a long command with `run_in_background: true` and wait for its notification, or use
-  `Monitor`. Do not poll with `sleep`.
-- Never edit `.lint-expectations` or `.korsai-baseline.json`, and never add `#[allow(..)]`
+- At the end, run the check of the brief once: by default `cargo clippy -p <crate> --all-targets
+  -- -D warnings` and `cargo nextest run -p <crate>`. After a failure, fix it and rerun only
+  what failed. CI does the rest, except the tests of the crates that depend on wgpu: test the
+  ones that you touched, and the direct consumers that `AGENTS.md`, "Testing", lists.
+- Run `cargo fmt --all` before the commit.
+- Always give `-p <crate>` to `cargo check` and `cargo clippy`, also after `cd` into the
+  directory of a crate. Once, at the end of a change that touches many crates, you can prefix
+  the command with `MCRS_WORKSPACE_CHECK=1`.
+- Run each heavy command (`cargo check`, `clippy`, `build`, `nextest`) with
+  `run_in_background: true` and wait for its notification, or use `Monitor`. Do not poll with
+  `sleep`.
+- Never edit `.korsai-baseline.json`, and never add `#[allow(..)]`
   or `korsai-ignore`. A finding that you cannot fix in the design goes in the report.
 - Commit once at the end, files added by name, message in Conventional Commits form. Do not
   push unless the brief says so.
