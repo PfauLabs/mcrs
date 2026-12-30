@@ -18,6 +18,8 @@ use mcrs_minecraft_client_player::LocalPlayerAvatar;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_entity_visual::{ClientEntity, Living, TickRun};
 use mcrs_minecraft_entity_visual_frame::FrameValues;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_server_ticking::ServerTicking;
 
 use crate::{Client, add_entity};
@@ -326,6 +328,9 @@ fn a_warden_reads_its_pose_its_events_and_its_swing() {
 fn a_damage_and_a_hurt_with_the_own_id_reach_the_local_player_and_its_avatar() {
     const OWN_PLAYER: i32 = 7;
     let mut client = Client::new();
+    client
+        .app
+        .insert_resource(CurrentRegistries::new(test_registries().clone()));
     let player = client.app.world_mut().spawn(LocalPlayer).id();
     let avatar = client
         .app

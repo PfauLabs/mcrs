@@ -4,7 +4,7 @@ use bevy_ecs::query::QueryData;
 use bevy_ecs::query::Without;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::ColumnStore;
-use mcrs_minecraft_client_player::{LocalMotion, teleport_local_player};
+use mcrs_minecraft_client_player::teleport_local_player;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity_motion::{Contacts, OrbTarget};
@@ -185,7 +185,7 @@ fn on_teleport_entity(
     event: On<Received<ClientboundTeleportEntity>>,
     entities: Res<NetworkEntities>,
     remembered: Res<RememberedVehicle>,
-    mut local_player: Query<(&mut Transform, &mut Velocity, &mut LocalMotion), With<LocalPlayer>>,
+    mut local_player: Query<(&mut Transform, &mut Velocity), With<LocalPlayer>>,
     mut query: Query<MovedEntity, Without<LocalPlayer>>,
 ) {
     let Some(packet) = event.packet() else {
@@ -193,9 +193,9 @@ fn on_teleport_entity(
     };
     let Some(entity) = entities.get(packet.entity_id.0) else {
         if remembered.is(packet.entity_id.0)
-            && let Ok((transform, velocity, motion)) = local_player.single_mut()
+            && let Ok((transform, velocity)) = local_player.single_mut()
         {
-            teleport_local_player(&teleport_of(&packet), motion, transform, velocity);
+            teleport_local_player(&teleport_of(&packet), transform, velocity);
         }
         return;
     };

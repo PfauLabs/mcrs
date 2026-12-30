@@ -5,6 +5,7 @@ use mcrs_minecraft_save::{
     LevelDat, SaveError, WorldGenSettings, restore_level_dat_backup, write_level_dat,
     write_world_gen_settings,
 };
+use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug, Default)]
 pub struct WorldFiles {
@@ -29,5 +30,17 @@ impl WorldFiles {
     }
 }
 
-#[derive(Resource, Debug, Default)]
-pub struct FirstStart(pub WorldFiles);
+#[derive(Resource, Debug)]
+pub enum FirstStart {
+    Opening(WorldFiles),
+    Choosing {
+        level: Option<LevelDat>,
+        spawn: Option<BlockPos>,
+    },
+}
+
+impl Default for FirstStart {
+    fn default() -> Self {
+        Self::Opening(WorldFiles::default())
+    }
+}

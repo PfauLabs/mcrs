@@ -1,6 +1,7 @@
 mod base_height;
 mod biome_window;
 mod climate_box;
+mod climate_position;
 mod column_biomes;
 mod end_biomes;
 mod height_probe;
@@ -15,6 +16,7 @@ pub use base_height::{
 };
 pub use biome_window::BiomeWindow;
 pub use climate_box::{BiomeBuffers, ClimateBox, ClimateSampleError};
+pub use climate_position::climate_position;
 pub use column_biomes::{
     BetaBiomes, BiomeGrid, ColumnBiomes, beta_biome_grid, column_biome_palettes, end_biome_grid,
     multi_noise_grid, multi_noise_palettes, upscale_biomes,

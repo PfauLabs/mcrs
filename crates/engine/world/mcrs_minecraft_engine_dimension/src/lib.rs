@@ -10,11 +10,11 @@ mod sub_app;
 mod world_save;
 
 pub use dimension::Dimension;
-pub use dimension::DimensionTypeConfig;
 pub use dimension::DimensionTypeId;
 pub use dimension::HasSkyLight;
 pub use dimension::HasWeather;
 pub use dimension::InDimension;
+pub use dimension::{DimensionTypeConfig, SearchTop};
 pub use entity_births::EntityBirths;
 pub use entity_ids::EntityIdCounter;
 pub use game_rules::GameRules;

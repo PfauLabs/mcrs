@@ -1,10 +1,11 @@
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_nbt::Error as ReadError;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
-use mcrs_minecraft_world_preset::FlatSettings;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::chunk_generator::{
     ChunkGenerator, FlatChunkGenerator, GeneratorSettings,
 };
+use mcrs_minecraft_world_preset::{FlatSettings, GeneratorSpawn};
 use mcrs_minecraft_worldgen_column::{
     ColumnDraft, ColumnGenerator, PlanInputs, ReadyColumn, ReadyColumnError,
 };
@@ -65,6 +66,16 @@ impl ColumnGenerator for FlatGenerator {
                 draft.set_section(section_y, blocks, biomes.clone());
             }
         })
+    }
+
+    fn spawn(&self, _: &ReadyColumn, layout: ColumnLayout) -> GeneratorSpawn {
+        let layers = self.settings.layers.as_slice().iter();
+        let filled: i32 = layers.map(|layer| layer.height.0).sum();
+        let limit = i32::try_from(layout.height().get()).unwrap_or(i32::MAX);
+        GeneratorSpawn {
+            column: ColumnPos::new(0, 0),
+            height: layout.min_y().saturating_add(filled.min(limit)),
+        }
     }
 
     fn column(plan: &ReadyColumn, _: ColumnPos, out: &mut ColumnDraft) {

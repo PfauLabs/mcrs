@@ -139,7 +139,7 @@ pub(crate) fn pose_inventory_figure(
         view.set_if_neq(FigureView(None));
         return;
     };
-    let pose = motion.map_or(Pose::Standing, |motion| motion.0.pose);
+    let pose = motion.map_or(Pose::Standing, |motion| motion.pose);
     let points = figure_projection::figure_points(placement, pose.player_dimensions());
     let angles = figure_projection::figure_angles(points.eye, pointer.point().ivec2().as_vec2());
     let frame = FigureFrame {

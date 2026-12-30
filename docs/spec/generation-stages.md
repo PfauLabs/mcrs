@@ -236,8 +236,10 @@ reads the current content of the full column. Kind: semantic. Confidence: medium
 - **Read:** a phase of a column `C` reads a block at the position `p` as follows:
   1. When the same phase of `C` wrote `p` before, the read gives the last such write.
   2. Otherwise, the read gives the block of the base content of the column that holds `p`.
-- **Heightmaps:** the heightmaps of `C` follow the writes of the phase of `C`. The heightmaps of
-  another column are those of its base content.
+- **Heightmaps:** a phase of `C` reads the heightmaps of `C` and of each column within 1 of `C`.
+  They agree with the block reads of the phase. Thus they start from the base content of their
+  column, and each write of the phase of `C` changes them, also in another column. The writes of
+  the same phase of another column do not change them.
 - **Rank:** the rank of the column `(x, z)` is `(x mod 3) · 3 + (z mod 3)`. Both remainders are
   Euclidean, from 0 to 2.
 - **Merge:** the merge of a phase for a column `N` starts from the base content of `N`. Then it
@@ -250,9 +252,13 @@ Results:
 
 - Two runs generate the same area in two orders, for example along two paths of a player. No
   column is made again. Each full column has the same content in both runs.
+- A tree of `C` puts a log and leaves above the grass of a neighbour column. Then the decorator
+  `minecraft:place_on_ground` of the tree reads the height of that block column. The height is that
+  of the leaves, and the decorator places no `minecraft:leaf_litter` on the grass.
 
-Provenance: `design`. Kind: semantic. Confidence: medium. GEN-DEV-004 records the difference from
-the game.
+Provenance: `design`. `source_suggested` for the effect of a write of `C` on the heightmap of a
+neighbour, consistent with GEN-E8 (section "Experiments"). Kind: semantic. Confidence: medium, and
+high for that effect. GEN-DEV-004 records the difference from the game.
 
 ### GEN-STG-011: A world without structures
 
@@ -411,13 +417,13 @@ semantic. Confidence: medium.
 
 ## Experiments
 
-Each experiment starts the server jar that `tools/vanilla-server/run.sh fetch` gets, with
-commands on its standard input. The world has the seed `42`, and no player joins. Each run stops
-the server with `save-all flush` and then `stop`. A script outside the repository reads the region
-files. In GEN-E2 and GEN-E3, it also edits them. The column `(496, 496)` is far from the spawn
-of the world. GEN-E2, GEN-E3 and GEN-E4 each start from a new copy of the world of GEN-E1. The
-forced column of GEN-E1 stays forced in that copy. Thus the game loads the full columns of GEN-E1
-at each start.
+Each experiment starts the server jar that `tools/vanilla-server/run.sh fetch` gets, with commands
+on its standard input. The world has the seed `42`, except in GEN-E8. No player joins. Each run
+stops the server with `save-all flush` and then `stop`. A script outside the repository reads the
+region files. In GEN-E2, GEN-E3 and GEN-E8, it also edits them. The column `(496, 496)` is far from
+the spawn of the world. GEN-E2, GEN-E3 and GEN-E4 each start from a new copy of the world of
+GEN-E1. The forced column of GEN-E1 stays forced in that copy. Thus the game loads the full columns
+of GEN-E1 at each start.
 
 | Experiment | Rules | Steps | Result |
 |------------|-------|-------|--------|
@@ -428,6 +434,7 @@ at each start.
 | GEN-E5 | GEN-STG-002 | Start with no world, and set `generate-structures` to `false`. Repeat the steps of GEN-E1. Compare the blocks of each record at `minecraft:terrain` with GEN-E1. | The records form the same ring as in GEN-E1. The starts of `minecraft:village_plains` and `minecraft:trial_chambers` of GEN-E1 are in the column `(496, 490)`. Each record at `minecraft:terrain` at a distance of 2 from that column holds other blocks in GEN-E1. The record `(494, 492)` holds dirt in GEN-E1 and water in GEN-E5, at the heights 49 to 63. These changes are in each of its 16 rows of blocks along z, up to 15 blocks from the nearest column that completed `minecraft:features`. |
 | GEN-E6 | GEN-STG-011 | Start two new worlds, one with `generate-structures` set to `true` and one with `false`. Use the pack `valid/` of `flat-generator.md`. In the overworld, force-load the columns `(496, 496)` and `(107, 48)`. Force-load the column `(9, 11)` of the flat dimension `fgen:allstruct`. Force-load 256 columns from `(0, 0)` in the Nether, and 1024 columns from `(0, 0)` in the noise dimension `fgen:noisedesert`. Wait until these columns are full, and stop the servers. Compare the records of the two worlds. | With `true`, `(107, 48)` holds a start of `minecraft:stronghold`. The Nether holds starts of `minecraft:fortress`, and `fgen:allstruct` holds starts of `minecraft:village_plains`. With `false`, no record of a dimension holds a start or a reference, and no block of these structures is there. In `fgen:noisedesert`, the bone blocks of the fossils are at the same positions in the two worlds, except one block of about 900. Diamond ore differs only within 1 of a column that references a structure in the world with `true`. |
 | GEN-E7 | GEN-STG-011, GEN-STG-012 | Start a new world with `generate-structures` set to `true`. Force-load the column `(494, 488)`, wait 40 seconds, and stop the server. The column `(496, 490)` with the two starts of GEN-E5 is then full. Set `generate_structures` to 0 in `world_gen_settings.dat`, and keep the server property at `true`. Start the server, force-load the column `(497, 497)`, wait 40 seconds, and stop the server. Compare the new columns with the two worlds of GEN-E6. | The value in the save stays 0, and no new column holds a start. The new columns near `(496, 490)` hold references to its starts. The columns `(494, 493)` to `(498, 493)` at `minecraft:terrain` have the ground of the world with `true` at each position at the heights 32 to 95 where one of the two worlds has a fluid or air and the other has ground. No new column holds a block of the two structures. In the world with `true`, nine of these columns hold blocks of the trial chambers, and `(496, 493)` holds blocks of the village. |
+| GEN-E8 | GEN-STG-009, `worldgen-feature.md` FEA-TRE-004 | Let `C` be the column `(7, -2)` of the seed `12345`. Get the records of the columns within 1 of `C` at `minecraft:terrain`. Get full columns with no feature around them from a pack whose biomes have an empty list `features`. Write these records into a new world without the pack. In the records of the eight neighbours of `C`, change the status to `minecraft:features`. Start the server, and force-load `C`. Stop the server, and read the columns within 1 of `C`. | Only `C` places features. A dark oak of `C` has its lowest logs at y 140. One of them is at `(117, 140, -32)`. The tree puts a log and leaves above `(117, 139, -33)`, and leaves above `(116, 139, -33)`. These two grass blocks are in the column `(7, -3)`. No `minecraft:leaf_litter` is on them. |
 
 ## Unresolved
 
@@ -487,15 +494,24 @@ None.
 - **Rule:** GEN-STG-009.
 - **Reference:** a step that reads a neighbour at the status `S` reads the latest content of that
   neighbour. That content can hold results of later steps of the neighbour and of other columns.
-  Thus the order of the steps of two columns can change the result where their writes meet.
+  Thus the order of the steps of two columns can change the result of a read.
+- The placements of one placed feature in one column take their random numbers from one sequence. A
+  read with another result can change how many numbers a tree takes. Then each later tree of that
+  placed feature can have another position, type or shape. Thus the difference is not only at the
+  border of the column.
+- The order of the columns is not a function of the seed in the game. Two starts of the game with
+  one seed can give different trees (`persistence.md`, E15).
 - **Reason:** the content of a column must depend only on the seed, the data pack and the
   position. `persistence.md`, SAVE-COLUMN-005, and GEN-STG-010 depend on this for a column
   with no full column within 1.
-- **Visible to the client:** yes, at column borders. Where two features meet, the result can
-  differ from the result of the game. The game itself has no fixed result there.
+- **Visible to the client:** yes. Trees, litter and other vegetation of a column can differ from
+  those of the game. The game itself has no fixed result there. A height that such a block decides
+  can also differ, for example the y of the first spawn (`persistence.md`, SAVE-NEW-004).
 - **Bug reference:** `none`.
 - **Test:** a differential test does not compare blocks that the step `minecraft:features` of two
-  or more columns wrote.
+  or more columns wrote. It also does not compare the vegetation of a column whose neighbours
+  completed `minecraft:features`. To compare the placement of features, the test uses a column
+  whose neighbours placed no feature, as in GEN-E8. A difference there is a defect.
 
 ### GEN-DEV-005: No write into a full column yet
 

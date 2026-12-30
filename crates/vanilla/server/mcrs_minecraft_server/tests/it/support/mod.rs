@@ -19,7 +19,7 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::{InDimension, RunningDimensions};
-use mcrs_minecraft_engine_dimensions::{DimensionTemplate, StartList};
+use mcrs_minecraft_engine_dimensions::{DimensionTemplate, FirstStart, StartList};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player_state::{
     ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, PlayerAppearance,
@@ -84,6 +84,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::{self, PlayServer};
+use crate::world::world_server::tick_host_until;
 
 pub fn standalone_corpus() -> &'static (Blocks, Items) {
     &CORPUS.definitions
@@ -192,8 +193,15 @@ pub fn open_start_list(app: &mut App) {
     between_ticks(app);
 }
 
+pub fn finish_first_start(app: &mut App) {
+    tick_host_until(app, "the end of the first start", |app| {
+        !app.world().contains_resource::<FirstStart>()
+    });
+}
+
 pub fn update_until_open(app: &mut App) {
     open_start_list(app);
+    finish_first_start(app);
     app.update();
 }
 

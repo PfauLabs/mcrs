@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_world::{DimensionBuild, StageHosts};
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_world_preset::DimensionRecipe;
+use mcrs_minecraft_world_preset::GeneratorSpawn;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_column::{ColumnGenerator, PlanInputs};
 use mcrs_minecraft_worldgen_key::biome_keys::THE_VOID;
@@ -33,6 +34,7 @@ impl GeneratorAppExt for App {
             id: G::TYPE,
             read: read::<G>,
             plan: plan::<G>,
+            spawn: spawn::<G>,
             attach: attach::<G>,
         });
         self.add_systems(
@@ -117,6 +119,15 @@ fn plan<G: ColumnGenerator>(
     };
     dimension.insert_resource(BuiltPlan::<G> { plan, tables });
     Ok(())
+}
+
+fn spawn<G: ColumnGenerator>(recipe: &DimensionRecipe, dimension: &World) -> GeneratorSpawn {
+    settings::<G>(&recipe.generator)
+        .ok()
+        .zip(dimension.get_resource::<BuiltPlan<G>>())
+        .map_or_else(GeneratorSpawn::default, |(settings, built)| {
+            settings.spawn(&built.plan, built.tables.layout)
+        })
 }
 
 fn attach<G: ColumnGenerator>(host: &mut World, label: Entity, dimension: &mut World) {

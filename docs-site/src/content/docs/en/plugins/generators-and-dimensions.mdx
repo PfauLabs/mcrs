@@ -14,6 +14,7 @@ sources:
   - examples/dimensions/README.md
   - crates/rules/worldgen/mcrs_minecraft_worldgen_column/src/column_generator.rs
   - crates/data/world/mcrs_minecraft_world_preset/src/chunk_generator.rs
+  - crates/data/world/mcrs_minecraft_world_preset/src/generator_spawn.rs
   - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimensions.rs
   - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimension_template.rs
   - crates/engine/core/mcrs_minecraft_engine_dimensions/src/dimension_answer.rs
@@ -45,6 +46,8 @@ A generator is a type that holds its settings. A world preset, a data pack and a
 
 `plan` runs once each time a dimension opens. It gets the seed, the height of the dimension, the blocks and the registries, turns names into ids and returns your own error type. `column` then runs on the task pool for each column and writes blocks into the `ColumnDraft` that the engine lends. A write outside the column makes that column fail, and the log names the position.
 
+`spawn` is optional. It gives a start column and a height. At the first start of a world, the server looks for the world spawn from that column. In a dimension with a ceiling, the server also places players below that height at each join and respawn. Without it, the search starts at the column `0 0`, and a world with no ground gets the spawn `8 64 8`. [Worlds and saves](/docs/en/server/worlds/#where-a-player-joins) describes the search.
+
 The engine generates the columns of a dimension in the order of the requests, with at most two tasks for each thread of the task pool. A column does not go first because a player is near it.
 
 The island of the example is a half ball of one block:
@@ -55,7 +58,7 @@ The shortest generator makes an empty world. The engine gives each column as air
 
 <Example file="examples/dimensions/src/void_world.rs" title="examples/dimensions/src/void_world.rs" />
 
-`column` sees only its own column. A generator that needs the columns around it, or a scheduler of its own, uses the lower door `add_generator_type`, which takes a `GeneratorType` row of three functions. The vanilla noise generator uses it.
+`column` sees only its own column. A generator that needs the columns around it, or a scheduler of its own, uses the lower door `add_generator_type`, which takes a `GeneratorType` row of four functions. The vanilla noise generator uses it.
 
 ## Register the type
 
@@ -86,7 +89,7 @@ The engine reads the settings of a flat generator when the preset or the save lo
 
 Choose the preset with the field `preset` of `DimensionWorldsPlugin`. The server writes the generator into a new world, so the next start reads the same settings. The vanilla game cannot open a save that names the type of a plugin.
 
-If the server stops during the first start of a world, before all its dimensions are built, the folder holds only `session.lock`. The next start creates the world.
+If the server stops during the first start of a world, before all its dimensions are built, the folder holds only `session.lock`. The next start creates the world. A stop during the search for the world spawn also leaves the world generation settings, so the next start finds the same spawn.
 
 If you remove the plugin later, its dimension stays closed, its files stay as they are, and the log says why. The server does not start when that dimension holds the world spawn, or when the world is at its first start.
 

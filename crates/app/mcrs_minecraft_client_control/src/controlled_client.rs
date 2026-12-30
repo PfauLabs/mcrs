@@ -28,12 +28,13 @@ use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_section::SectionSearch;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, entity_box};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
-use mcrs_minecraft_motion_state::{Rotation, Transform};
+use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::ColumnPos;
@@ -56,6 +57,7 @@ pub(crate) struct OwnPlayer {
     entity: Entity,
     transform: &'static mut Transform,
     motion: Option<&'static LocalMotion>,
+    on_ground: Option<&'static OnGround>,
     attributes: Option<&'static Attributes>,
     health: Option<&'static Health>,
     food: Option<&'static FoodLevel>,
@@ -69,6 +71,7 @@ pub(crate) struct ControlledClient<'w, 's> {
     joined: Query<'w, 's, (), With<JoinedGame>>,
     player: Query<'w, 's, OwnPlayer, With<LocalPlayer>>,
     targets: AimTargets<'w, 's>,
+    search: SectionSearch<'w, 's>,
     columns: Option<Res<'w, ColumnStore>>,
     blocks: Option<Res<'w, Blocks>>,
     meshed: Option<Res<'w, Meshed>>,
@@ -164,14 +167,12 @@ impl ControlledClient<'_, '_> {
             health: player.health.map(|health| health.state().health),
             food: player.food.map(|food| food.food),
             game_mode: player.mode.map(|mode| mode.0.name().to_owned()),
-            on_ground: player
-                .motion
-                .is_some_and(|motion| motion.0.body.flags.on_ground),
+            on_ground: player.on_ground.is_some_and(|on_ground| on_ground.0),
             slot: player.slot.map(|slot| slot.0),
         })
     }
 
-    pub(crate) fn target(&self) -> Result<reply::Target, Missing> {
+    pub(crate) fn target(&mut self) -> Result<reply::Target, Missing> {
         let player = self.player.single().map_err(|_| Missing::Player)?;
         let position = player.transform.translation;
         let pick = match (
@@ -186,6 +187,7 @@ impl ControlledClient<'_, '_> {
                 player.entity,
                 player.transform,
                 player.motion,
+                player.attributes,
                 reach,
                 blocks,
                 columns,
@@ -216,15 +218,17 @@ impl ControlledClient<'_, '_> {
             .map_err(|_| Missing::Player)?
             .transform
             .translation;
-        let mut entities: Vec<reply::EntityState> = self
-            .targets
-            .entities
-            .iter()
-            .map(|(_, client, transform, _, _, &kind)| {
-                entity_state(client, kind, transform, position)
-            })
-            .filter(|entity| entity.distance <= radius)
-            .collect();
+        let mut entities = Vec::new();
+        let reach = DVec3::splat(radius);
+        self.search
+            .entities_of_sections_in(position - reach, position + reach, |entity| {
+                if let Ok((_, client, transform, _, _, &kind)) = self.targets.entities.get(entity) {
+                    let state = entity_state(client, kind, transform, position);
+                    if state.distance <= radius {
+                        entities.push(state);
+                    }
+                }
+            });
         entities.sort_by(|a, b| a.distance.total_cmp(&b.distance));
         entities.truncate(MAX_ENTITIES);
         Ok(entities)
@@ -259,7 +263,8 @@ impl ControlledClient<'_, '_> {
 
     pub(crate) fn look_at(&mut self, point: DVec3) -> Result<(), Missing> {
         let player = self.player.single().map_err(|_| Missing::Player)?;
-        let eye = local_dimensions(player.motion).eye(player.transform.translation);
+        let eye =
+            local_dimensions(player.motion, player.attributes).eye(player.transform.translation);
         let to = point - eye;
         let yaw = (-to.x).atan2(to.z).to_degrees() as f32;
         let pitch = (-to.y).atan2(to.x.hypot(to.z)).to_degrees() as f32;

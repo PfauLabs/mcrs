@@ -272,7 +272,7 @@ mod tests {
             .spawn((
                 LocalPlayer,
                 health_packets::HealthPackets::default(),
-                LocalMotion::spawned(GameMode::Survival, DVec3::ZERO),
+                LocalMotion::spawned(GameMode::Survival),
                 Pose::default(),
             ))
             .id();
