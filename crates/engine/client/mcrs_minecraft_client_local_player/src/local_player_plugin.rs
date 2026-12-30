@@ -7,8 +7,8 @@ use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, AttributeEditPlugin, A
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
-use mcrs_minecraft_entity_visual::ClientEntityTick;
-use mcrs_minecraft_motion_state::{Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion};
+use mcrs_minecraft_motion_state::{OnGround, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
@@ -25,9 +25,8 @@ use crate::walk::walk;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{
     LastSentInput, LastSentMovement, LocalMotion, LocalPlayerTick, LookOverride, MovePacket,
-    MovementInput, PlayerLoad, PositionOverride, PreviousPosition, Sprint,
-    capture_previous_position, local_player_death_ended, teleport_local_player,
-    write_motion_inputs,
+    MovementInput, PlayerLoad, PositionOverride, Sprint, capture_previous_position,
+    local_player_death_ended, teleport_local_player,
 };
 use mcrs_minecraft_client_session::{ClientPhysicsTables, LocalPlayer, PlayerViewPlugin};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
@@ -61,7 +60,6 @@ impl Plugin for LocalPlayerPlugin {
                     (
                         capture_previous_position,
                         (
-                            write_motion_inputs,
                             walk.run_if(resource_exists::<ColumnStore>)
                                 .run_if(resource_exists::<ClientPhysicsTables>),
                             give_sprint_modifier,
@@ -93,8 +91,7 @@ fn on_player_position(
             &mut PhysicsTransform,
             &mut Velocity,
             &mut LastSentMovement,
-            &mut LocalMotion,
-            &mut PreviousPosition,
+            &mut Motion,
             Has<Riding>,
         ),
         With<LocalPlayer>,
@@ -107,18 +104,11 @@ fn on_player_position(
     let Some(packet) = event.packet() else {
         return;
     };
-    let (mut transform, velocity, mut last_sent, mut motion, mut previous, rides) =
-        player.into_inner();
+    let (mut transform, velocity, mut last_sent, motion, rides) = player.into_inner();
     if !rides {
-        teleport_local_player(
-            &teleport_of(&packet),
-            motion.reborrow(),
-            transform.reborrow(),
-            velocity,
-        );
+        teleport_local_player(&teleport_of(&packet), transform.reborrow(), velocity);
         if packet.flags.is_empty() {
             if let Some(position) = position {
-                motion.0.body.position = position.0;
                 transform.translation = position.0;
                 commands.remove_resource::<PositionOverride>();
             }
@@ -126,7 +116,9 @@ fn on_player_position(
                 transform.rotation = look.0;
             }
         }
-        previous.set_if_neq(PreviousPosition::new(transform.translation));
+        motion
+            .map_unchanged(|motion| &mut motion.previous)
+            .set_if_neq(*transform);
     }
     if let Some(mut connection) = connections
         .get_mut(event.entity)
@@ -158,6 +150,7 @@ fn send_movement(
         (
             &PhysicsTransform,
             &LocalMotion,
+            &OnGround,
             &mut LastSentMovement,
             &mut LastSentInput,
             &PlayerLoad,
@@ -170,17 +163,16 @@ fn send_movement(
         return;
     };
 
-    let (transform, motion, mut last_sent, mut last_input, load) = player.into_inner();
+    let (transform, motion, on_ground, mut last_sent, mut last_input, load) = player.into_inner();
     let input = input.or(scripted.movement);
     if *load == PlayerLoad::Loaded && last_input.set_if_neq(LastSentInput::sent(input)) {
         connection.write_packet(&ServerboundPlayerInput {
             input: input_flags(input),
         });
     }
-    let body_flags = motion.0.body.flags;
     let flags = MoveFlags::new()
-        .with_on_ground(body_flags.on_ground)
-        .with_horizontal_collision(body_flags.horizontal_collision);
+        .with_on_ground(on_ground.0)
+        .with_horizontal_collision(motion.horizontal_collision);
     if let Some(packet) = last_sent.tick(transform.translation, transform.rotation) {
         let position = transform.translation.into();
         let look = transform.rotation.into();
@@ -227,17 +219,17 @@ fn give_sprint_modifier(
     mut commands: Commands,
 ) {
     for (player, sprint) in &players {
-        let edit = if sprint.active {
-            InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
-        } else {
-            InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
-        };
-        commands.trigger(AttributeEdit::instance(
-            player,
-            Attribute::MovementSpeed,
-            edit,
-        ));
+        commands.trigger(sprint_modifier(player, *sprint));
     }
+}
+
+pub(crate) fn sprint_modifier(player: Entity, sprint: Sprint) -> AttributeEdit {
+    let edit = if sprint.active {
+        InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
+    } else {
+        InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
+    };
+    AttributeEdit::instance(player, Attribute::MovementSpeed, edit)
 }
 
 #[cfg(test)]

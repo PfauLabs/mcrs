@@ -175,7 +175,7 @@ fn login_and_mode_changes_set_abilities_and_flight_state() {
             "step {index}"
         );
         assert_eq!(
-            session.component::<LocalMotion>().unwrap().0.flight0,
+            session.component::<LocalMotion>().unwrap().flight0,
             row.flight0,
             "step {index}"
         );

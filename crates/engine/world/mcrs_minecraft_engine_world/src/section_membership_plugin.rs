@@ -172,7 +172,8 @@ impl Sizes<'_, '_> {
         };
         let size = EntitySize::of(kind);
         let scale = attribute_value(attributes, Attribute::Scale) as f32;
-        self.largest.grow(size.width * scale, size.height * scale);
+        self.largest
+            .grow(size.width * scale, size.height * scale, 0.0);
     }
 }
 
@@ -233,6 +234,7 @@ mod tests {
             LargestEntity {
                 width: size.width,
                 height: size.height,
+                depth: 0.0,
             }
         };
         let cases = [

@@ -5166,6 +5166,7 @@ dependencies = [
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_engine_health",
  "mcrs_minecraft_engine_mob_attributes",
+ "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
@@ -5257,6 +5258,7 @@ dependencies = [
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
@@ -5906,6 +5908,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_boss_bar",
  "mcrs_minecraft_chat_message",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
  "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_fixtures",
@@ -5920,6 +5923,7 @@ dependencies = [
  "mcrs_minecraft_engine_health",
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_packet_events",
+ "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
@@ -6811,6 +6815,7 @@ dependencies = [
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_replication",
+ "mcrs_voxel",
 ]
 
 [[package]]
@@ -7034,6 +7039,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_save",
  "mcrs_minecraft_world_preset",
+ "mcrs_voxel",
  "thiserror 2.0.18",
 ]
 
@@ -7462,6 +7468,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_math",
  "bevy_state",
+ "bevy_tasks",
  "bytes",
  "flume",
  "mcrs_engine_link",
@@ -12765,6 +12772,7 @@ dependencies = [
  "mcrs_minecraft_wire",
  "mcrs_minecraft_world_preset",
  "mcrs_minecraft_worldgen_builtin",
+ "mcrs_minecraft_worldgen_column",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_flat",
@@ -13933,6 +13941,8 @@ dependencies = [
  "mcrs_minecraft_volume_paletted",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
+ "serde",
+ "serde_json",
  "tracing",
 ]
 
@@ -14209,6 +14219,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_worldgen_key",
+ "mcrs_voxel",
  "serde",
  "tracing",
 ]
@@ -14732,6 +14743,7 @@ dependencies = [
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_numeric",
@@ -14748,10 +14760,13 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "rayon",
+ "serde",
+ "serde_json",
  "thiserror 2.0.18",
 ]
 

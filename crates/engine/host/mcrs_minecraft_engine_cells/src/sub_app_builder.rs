@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_block::{BlockRequestPlugin, DimensionBlockRules};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{
-    CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, ShutdownRequest,
+    CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, ShutdownRequest, SpawnChosen,
 };
 use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, ColumnTraceSender};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
@@ -34,7 +34,7 @@ use mcrs_minecraft_engine_columns::{
 };
 use mcrs_minecraft_engine_dimension::{
     DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter, HasSkyLight,
-    HasWeather, LevelEntropy, WorldSave, WorldSource,
+    HasWeather, LevelEntropy, SearchTop, WorldSave, WorldSource,
 };
 use mcrs_minecraft_engine_dimensions::{
     DimensionError, DimensionOrders, DimensionStorage, GeneratorType, GeneratorTypes,
@@ -79,6 +79,7 @@ pub(crate) struct DimensionFacts {
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
+    pub(crate) has_ceiling: bool,
     pub(crate) generator: GeneratorType,
 }
 
@@ -108,6 +109,7 @@ impl DimensionFacts {
                 &environment,
             )
             .can_have_weather,
+            has_ceiling: dimension_type.has_ceiling,
             generator: generator_row(host, &request.recipe.generator)?,
         })
     }
@@ -246,7 +248,12 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
         .map_err(not_built)?;
     (facts.generator.plan)(&facts.recipe, &facts.build(), sub_app.world_mut())?;
     plugins.build(&facts.dimension, &mut sub_app);
-    spawn_dimension_entity(&mut sub_app, &facts);
+    let top = if facts.has_ceiling {
+        SearchTop::Height((facts.generator.spawn)(&facts.recipe, sub_app.world()).height)
+    } else {
+        SearchTop::Heightmap
+    };
+    spawn_dimension_entity(&mut sub_app, &facts, top);
     plugins_ready(&mut sub_app, &facts.dimension).await;
     sub_app.finish();
     sub_app.cleanup();
@@ -276,10 +283,11 @@ fn add_engine_parts(sub_app: &mut SubApp, rules: Option<DimensionBlockRules>) {
     sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
 }
 
-fn spawn_dimension_entity(sub_app: &mut SubApp, facts: &DimensionFacts) {
+fn spawn_dimension_entity(sub_app: &mut SubApp, facts: &DimensionFacts, top: SearchTop) {
     let mut dimension = sub_app.world_mut().spawn((
         DimensionBundle::new(facts.dimension.clone(), facts.type_config),
         DimensionTypeId(facts.recipe.dimension_type),
+        top,
     ));
     if facts.has_sky {
         dimension.insert(HasSkyLight);
@@ -307,6 +315,7 @@ async fn plugins_ready(sub_app: &mut SubApp, dimension: &ResourceKeyBuf<Dimensio
 fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.init_resource::<Messages<OutboundPlayerPacket>>();
     sub_app.add_message::<JoinPrepared>();
+    sub_app.add_message::<SpawnChosen>();
     sub_app.add_message::<InboundPlayerSpawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerDespawn>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerLeft>();

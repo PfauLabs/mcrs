@@ -1,5 +1,6 @@
 use bevy_app::{App, FixedFirst, Plugin};
-use bevy_ecs::prelude::{Res, ResMut, Resource};
+use bevy_ecs::prelude::{IntoScheduleConfigs, Res, ResMut, Resource, not, resource_exists};
+use mcrs_minecraft_engine_dimensions::FirstStart;
 use mcrs_minecraft_engine_tick::GamePause;
 
 pub const AUTOSAVE_INTERVAL: u32 = 6000;
@@ -46,7 +47,10 @@ pub struct AutosavePlugin;
 impl Plugin for AutosavePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<AutosaveCadence>();
-        app.add_systems(FixedFirst, advance_autosave_cadence);
+        app.add_systems(
+            FixedFirst,
+            advance_autosave_cadence.run_if(not(resource_exists::<FirstStart>)),
+        );
     }
 }
 

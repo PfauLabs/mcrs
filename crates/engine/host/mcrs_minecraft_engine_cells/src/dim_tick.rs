@@ -28,8 +28,8 @@ use crate::own_players::{OwnPlayers, OwnRow};
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
-    ClientOutput, CommandHandoff, CommandWaits, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin,
-    RosterRow, ShutdownRequest, ToDim,
+    ChooseSpawn, ClientOutput, CommandHandoff, CommandWaits, DimMail, ForeignPlayers, JoinPrepared,
+    PrepareJoin, RosterRow, ShutdownRequest, SpawnChosen, ToDim,
 };
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
@@ -45,7 +45,7 @@ use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_player_state::{Arrival, DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_shared::{
     EditOps, InboundPackets, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
-    OutboundPlayerLeft, OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
+    OutboundPlayerLeft, OutboundPlayerReleased, SavedSpawn, ServerEdit, TileEvents, Weather,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickState, TickTiming};
 
@@ -77,6 +77,7 @@ pub struct DimInput {
     pub(crate) tick_state: Option<TickState>,
     pub(crate) tick_timing: Option<TickTiming>,
     pub(crate) dimensions: Option<RunningDimensions>,
+    pub(crate) saved_spawn: Option<SavedSpawn>,
     pub(crate) services_keys: Option<ServicesKeys>,
     pub(crate) players: Option<Vec<RosterRow>>,
     pub(crate) control: Vec<ToDim>,
@@ -85,6 +86,7 @@ pub struct DimInput {
     pub(crate) store_answers: Vec<ColumnStoreOutput>,
     pub(crate) generated_answers: Vec<GenerationAnswer>,
     pub(crate) dimension_answers: Vec<DimensionAnswer>,
+    pub(crate) choose_spawn: Option<ChooseSpawn>,
     pub(crate) evict_to: Option<WorldSpawn>,
     pub(crate) measure: Measure,
 }
@@ -96,6 +98,7 @@ pub struct DimOutput {
     pub(crate) traces: Vec<TraceEvent>,
     pub(crate) departures: Vec<Departure>,
     pub(crate) prepared: Vec<JoinPrepared>,
+    pub(crate) spawn_chosen: Vec<SpawnChosen>,
     pub(crate) wants_players: bool,
     pub(crate) roster: Vec<OwnRow>,
     pub(crate) clock_edits: Vec<EditClock>,
@@ -121,6 +124,7 @@ impl DimOutput {
         self.client.append(other.client);
         self.departures.extend(other.departures);
         self.prepared.extend(other.prepared);
+        self.spawn_chosen.extend(other.spawn_chosen);
         self.clock_edits.extend(other.clock_edits);
         self.whitelist_edits.extend(other.whitelist_edits);
         self.ban_edits.extend(other.ban_edits);
@@ -171,6 +175,9 @@ fn is_idle(world: &mut World) -> bool {
     world
         .get_resource::<DimInbox>()
         .is_none_or(DimInbox::is_empty)
+        && world
+            .get_resource::<Messages<ChooseSpawn>>()
+            .is_none_or(Messages::is_empty)
         && world
             .get_resource::<ColumnRequests>()
             .is_none_or(|requests| requests.0.is_empty())
@@ -260,6 +267,9 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(dimensions) = input.dimensions {
         world.insert_resource(dimensions);
     }
+    if let Some(saved_spawn) = input.saved_spawn {
+        world.insert_resource(saved_spawn);
+    }
     if let Some(services_keys) = input.services_keys {
         world.insert_resource(services_keys);
     }
@@ -290,6 +300,9 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     for answer in input.dimension_answers {
         answer.deliver(world);
     }
+    if let Some(ask) = input.choose_spawn {
+        ask_first_spawn(world, ask);
+    }
     if let Some(spawn) = input.evict_to {
         world.insert_resource(spawn);
     }
@@ -311,6 +324,16 @@ pub(crate) fn evict_players(
     }
 }
 
+fn ask_first_spawn(world: &mut World, ask: ChooseSpawn) {
+    if let Some(mut asks) = world.get_resource_mut::<Messages<ChooseSpawn>>() {
+        asks.write(ask);
+        return;
+    }
+    let [x, y, z] = ask.fallback.to_array();
+    tracing::warn!("no plugin searches for the world spawn, so it is {x} {y} {z}");
+    world.write_message(SpawnChosen { pos: ask.fallback });
+}
+
 fn queue<T>(held: &mut Vec<T>, arrived: Vec<T>) {
     if held.is_empty() {
         *held = arrived;
@@ -328,6 +351,7 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     world.remove_resource::<WorldSpawn>();
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
     drain_into(world, &mut output.prepared);
+    drain_into(world, &mut output.spawn_chosen);
     drain_into(world, &mut output.client.packets);
     if let Some(mut left) = world.get_resource_mut::<Messages<OutboundPlayerLeft>>() {
         output
@@ -512,6 +536,7 @@ pub(crate) mod tests {
             tick_state: None,
             tick_timing: None,
             dimensions: None,
+            saved_spawn: None,
             services_keys: None,
             players: None,
             control: Vec::new(),
@@ -520,6 +545,7 @@ pub(crate) mod tests {
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
             dimension_answers: Vec::new(),
+            choose_spawn: None,
             evict_to: None,
             measure: Measure::Nothing,
         }

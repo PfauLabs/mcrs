@@ -16,14 +16,17 @@ use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_section::LargestEntity;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{EntityScale, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, OrbTurn, PlayerPoseTicks, is_simulated,
+    ClientEntity, EntityFormQuery, Equipment, KindData, KindTicks, Living, Motion, OrbTurn,
+    PlayerPoseTicks, entity_box, is_simulated,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -37,6 +40,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::{Hand, SwingAnimationKind, entity_data_index};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::add_entity_data::AddEntityData;
 use crate::fuse::{FUSE_INDEX, Fuse};
@@ -54,12 +58,29 @@ pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct EntityDamaged {
     pub entity: Entity,
-    pub damage_type: u32,
+    pub damage_type: Id<DamageType>,
     pub cause: Cause,
     pub source_position: Option<DVec3>,
 }
 
+fn grow_to_form(
+    insert: On<Insert<(KindData, EntityScale)>>,
+    entities: Query<(&EntityType, EntityFormQuery)>,
+    mut largest: ResMut<LargestEntity>,
+) {
+    if let Ok((&kind, form)) = entities.get(insert.entity) {
+        let bounds = entity_box(kind, form.into(), &KindTicks::LARGEST, DVec3::ZERO);
+        let reach = (-bounds.min).max(bounds.max);
+        largest.grow(
+            2.0 * reach.x.max(reach.z) as f32,
+            bounds.max.y as f32,
+            -bounds.min.y as f32,
+        );
+    }
+}
+
 pub(crate) fn add_observers(app: &mut bevy_app::App) {
+    app.add_observer(grow_to_form);
     app.add_observer(on_add_entity)
         .add_observer(on_remove_entities)
         .add_observer(on_rotate_head)
@@ -349,6 +370,7 @@ fn on_damage_event(
     own_player: Query<Entity, With<LocalPlayer>>,
     avatar: Query<Entity, With<LocalPlayerAvatar>>,
     clients: Query<&ClientEntity>,
+    registries: Option<Res<CurrentRegistries>>,
     mut living: Query<&mut Living>,
     mut damaged: MessageWriter<EntityDamaged>,
 ) {
@@ -371,7 +393,16 @@ fn on_damage_event(
         living.hurt();
         living.walk.hurt();
     }
-    let (Some(entity), Ok(damage_type)) = (entity, u32::try_from(packet.damage_type.0)) else {
+    let (Some(entity), Some(types), Ok(wire)) = (
+        entity,
+        registries
+            .as_ref()
+            .and_then(|registries| registries.entries::<DamageType>()),
+        u16::try_from(packet.damage_type.0),
+    ) else {
+        return;
+    };
+    let Some(damage_type) = Id::checked(wire, types.len()) else {
         return;
     };
     let uuid_of = |shifted_id: i32| {
