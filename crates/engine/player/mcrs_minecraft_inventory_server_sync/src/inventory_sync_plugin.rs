@@ -46,14 +46,13 @@ impl Plugin for InventorySyncPlugin {
                 FixedUpdate,
                 InventoryServerSet::Sync
                     .after(TickSet::Project)
+                    .after_ignore_deferred(InventorySet::Drops)
                     .before(TickSet::Output),
             )
             .add_systems(
                 FixedUpdate,
                 (
-                    note_client_selection
-                        .run_if(on_message::<InventoryInput>)
-                        .after_ignore_deferred(InventorySet::Drops),
+                    note_client_selection.run_if(on_message::<InventoryInput>),
                     send_full_state.run_if(any_full_send),
                     resend_held_slot.run_if(on_message::<HeldSlotResend>),
                     sync_held_slot.run_if(any_with_component::<SentSelected>),
