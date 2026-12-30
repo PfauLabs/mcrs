@@ -1,15 +1,19 @@
 use core::num::NonZeroI64;
 
 use bevy_ecs::prelude::*;
+use bevy_math::IVec3;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable, EntityIndex, Mob};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::{BodyRotation, Transform};
+use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
+use mcrs_minecraft_motion_state::{Age, BodyRotation, Transform};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MobLooks};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_vanilla_falling_block::Falling;
 use serde_json::{Map, Value, json};
 
 use crate::host_app::PlayServer;
@@ -18,6 +22,8 @@ use crate::mob::mob_loot::{Observing, start};
 use crate::support::dropped;
 
 const KEYS_WITHOUT_STATE: [&str; 4] = ["Age:", "InLove:", "EggLayTime:", "equipment:"];
+
+const TICKS_OF_A_COMMAND: u32 = 2;
 
 fn fixture() -> Value {
     let path = std::fs::canonicalize("../../../..")
@@ -198,10 +204,82 @@ fn a_death_drops_what_the_loot_keys_select(server: &mut PlayServer, operator: En
     }
 }
 
+fn each_key_of_a_falling_block_sets_its_value_or_the_default(
+    server: &mut PlayServer,
+    operator: Entity,
+) {
+    let blocks = server.world().resource::<Blocks>();
+    let sand = blocks.default_state("minecraft:sand").expect("sand");
+    let anvil = blocks.block("minecraft:anvil").expect("anvil");
+    let anvil_east = anvil
+        .with_text(anvil.default_state_id, "facing", "east")
+        .expect("the anvil turns");
+    let default = Fall {
+        carried: sand,
+        item_drop: ItemDrop::Allowed,
+        at_landing: AtLanding::Settle,
+        start: IVec3::ZERO,
+    };
+    let carries = |carried| Fall { carried, ..default };
+    let drops_nothing = Fall {
+        item_drop: ItemDrop::Cancelled,
+        ..default
+    };
+    let breaks = Fall {
+        at_landing: AtLanding::Break,
+        ..default
+    };
+    let rows = [
+        ("", default, 0),
+        (
+            r#"BlockState:{Name:"minecraft:anvil"}"#,
+            carries(anvil.default_state_id),
+            0,
+        ),
+        (
+            r#"BlockState:{Name:"minecraft:anvil",Properties:{facing:"east"}}"#,
+            carries(anvil_east),
+            0,
+        ),
+        (r#"BlockState:"minecraft:anvil""#, default, 0),
+        (r#"BlockState:{Name:"minecraft:no_such_block"}"#, default, 0),
+        ("Time:7", default, 7),
+        ("Time:7.9d", default, 7),
+        (r#"Time:"7""#, default, 0),
+        ("DropItem:0b", drops_nothing, 0),
+        ("DropItem:1b", default, 0),
+        ("DropItem:[]", default, 0),
+        ("CancelDrop:1b", breaks, 0),
+        ("CancelDrop:256", default, 0),
+    ];
+    for ((keys, fall, age), uuid) in rows.into_iter().zip(1000..) {
+        let line = format!("summon falling_block 8 100 8 {{UUID:[I;0,0,0,{uuid}],{keys}}}");
+        assert_eq!(
+            run(server, operator, &line),
+            "commands.summon.success",
+            "{keys}"
+        );
+        let world = server.world_in(server.dim);
+        let entity = (world.resource::<EntityIndex>())
+            .get(EntityUuid::from_u128(uuid))
+            .unwrap_or_else(|| panic!("no falling block for {keys}"));
+        let (falling, found) = world
+            .entity(entity)
+            .get_components::<(&Falling, &Age)>()
+            .expect("the components of a falling block");
+        assert_eq!(
+            (falling.0, found.get()),
+            (fall, age + TICKS_OF_A_COMMAND),
+            "{keys}"
+        );
+    }
+}
+
 #[test]
 fn trk_sum_005_each_key_sets_its_value_or_the_default() {
     let (mut server, operator) = start(Observing::Nothing);
     a_death_drops_what_the_loot_keys_select(&mut server, operator);
+    each_key_of_a_falling_block_sets_its_value_or_the_default(&mut server, operator);
 
     for ((command, expected), uuid) in value_rows().into_iter().chain(rotation_rows()).zip(2..) {
         let line = command.replacen('{', &format!("{{UUID:[I;0,0,0,{uuid}],"), 1);
@@ -236,6 +314,9 @@ fn trk_sum_005_each_key_sets_its_value_or_the_default() {
         r#"summon sheep 8 -60 8 {sound_variant:"big"}"#,
         "summon zombified_piglin 8 -60 8 {AgeLocked:1b}",
         "summon pig 8 -60 8 {Glowing:1b}",
+        "summon falling_block 8 100 8 {Glowing:1b}",
+        "summon falling_block 8 100 8 {Rotation:[90f,0f]}",
+        "summon falling_block 8 100 8 {Motion:[0d,1d,0d]}",
     ] {
         assert_eq!(
             run(&mut server, operator, line),

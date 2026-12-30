@@ -31,7 +31,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
-    VanillaItemEntityPlugin, VanillaMobLootPlugin,
+    VanillaFallingBlockPlugin, VanillaItemEntityPlugin, VanillaMobLootPlugin,
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
@@ -234,6 +234,7 @@ pub(crate) fn start(observing: Observing) -> (PlayServer, Entity) {
         VanillaEntityPhysicsPlugin,
         VanillaEntityAttributesPlugin,
         VanillaItemEntityPlugin,
+        VanillaFallingBlockPlugin,
         VanillaMobLootPlugin,
     ));
     app.add_dimension_plugin(observing);

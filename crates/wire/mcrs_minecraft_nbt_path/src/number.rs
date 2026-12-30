@@ -44,7 +44,8 @@ impl Number {
         }
     }
 
-    pub(crate) fn to_i32(self) -> i32 {
+    #[must_use]
+    pub fn to_i32(self) -> i32 {
         match self {
             Number::Whole(value) => value as i32,
             Number::Fraction(value) => value.floor() as i32,

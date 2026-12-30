@@ -57,6 +57,7 @@ mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_kind.workspace = true
+mcrs_minecraft_falling_block.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["std"] }
@@ -64,6 +65,7 @@ mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_command_set.workspace = true
+mcrs_minecraft_vanilla_falling_block.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true

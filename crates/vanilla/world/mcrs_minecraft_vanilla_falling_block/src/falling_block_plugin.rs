@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_mob::MobPlugin;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_falling_block::PackConcretePairs;
@@ -26,6 +27,7 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::Falling;
+use crate::FallingBlockSpawnRequest;
 use crate::Landed;
 use crate::PendingFall;
 use crate::apply_landings::apply_landings;
@@ -36,6 +38,7 @@ use crate::fall_request::propose_falls;
 use crate::falling_block_rules::FallingBlockBakeError;
 use crate::falling_block_rules::FallingBlockRules;
 use crate::falling_block_rules::bake_rules;
+use crate::spawn_requested::spawn_requested;
 
 #[derive(Clone, Copy)]
 pub(crate) struct FallingBlockDimensionPlugin;
@@ -94,9 +97,13 @@ impl FallingBlockPlugin {
 
 impl Plugin for FallingBlockDimensionPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MobPlugin>() {
+            app.add_plugins(MobPlugin);
+        }
         app.init_resource::<GameRules>();
         app.add_message::<FallRequest>()
             .add_message::<ColumnChange>()
+            .add_message::<FallingBlockSpawnRequest>()
             .configure_sets(
                 FixedUpdate,
                 (
@@ -118,10 +125,20 @@ impl Plugin for FallingBlockDimensionPlugin {
                         .in_set(FallStartSet)
                         .after(FallingBlockSet::StartReview)
                         .run_if(any_with_component::<PendingFall>),
+                    spawn_requested
+                        .in_set(FallStartSet)
+                        .run_if(on_message::<FallingBlockSpawnRequest>),
                 )
                     .chain()
                     .in_set(TickSet::WorldWrite)
                     .after_ignore_deferred(BlockSimulationSet)
+                    .run_if(resource_exists::<Baked<FallingBlockRules>>),
+            )
+            .add_systems(
+                FixedUpdate,
+                spawn_requested
+                    .in_set(TickSet::Decide)
+                    .run_if(on_message::<FallingBlockSpawnRequest>)
                     .run_if(resource_exists::<Baked<FallingBlockRules>>),
             )
             .add_systems(

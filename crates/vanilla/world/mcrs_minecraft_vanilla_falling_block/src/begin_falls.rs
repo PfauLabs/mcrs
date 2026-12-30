@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::In;
@@ -7,19 +8,13 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
-use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_entity};
-use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 
-use crate::Falling;
+use crate::FallingBlockSpawnRequest;
 use crate::PendingFall;
 
 #[derive(Clone, Copy, Debug)]
@@ -52,6 +47,7 @@ fn begin(
     world: WorldView,
     births: EntityBirths,
     mut sequences: Local<BirthSequences>,
+    mut spawns: MessageWriter<FallingBlockSpawnRequest>,
 ) {
     let Ok(&PendingFall { start, expected }) = pending.get(entity) else {
         return;
@@ -66,20 +62,11 @@ fn begin(
     commands.apply_blocks(BlockTurn::set(pos, start.leftover));
     let source = BirthSource::Block(pos);
     let key = births.born(&source, sequences.next(births.tick(), &source));
-    let body = BodyState {
+    commands.entity(entity).despawn();
+    spawns.write(FallingBlockSpawnRequest {
+        falling_block,
         position: start.position,
-        ..BodyState::default()
-    };
-    let mut fall = commands.entity(entity);
-    fall.remove::<PendingFall>().insert((
-        Age::new(0),
-        Falling(falling_block),
-        Appearance {
-            look: SpawnLook::FallingBlock {
-                state: falling_block.carried,
-                start: pos,
-            },
-        },
-    ));
-    spawn_server_entity(fall, key, EntityType::FallingBlock, BodyStart::new(body));
+        age: 0,
+        key,
+    });
 }
