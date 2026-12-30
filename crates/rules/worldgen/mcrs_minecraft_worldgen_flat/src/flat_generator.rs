@@ -72,7 +72,7 @@ impl ColumnGenerator for FlatGenerator {
         let layers = self.settings.layers.as_slice().iter();
         let filled: i32 = layers.map(|layer| layer.height.0).sum();
         let limit = i32::try_from(layout.height().get()).unwrap_or(i32::MAX);
-        GeneratorSpawn::Around {
+        GeneratorSpawn {
             column: ColumnPos::new(0, 0),
             height: layout.min_y().saturating_add(filled.min(limit)),
         }

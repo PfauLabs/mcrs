@@ -1,15 +1,15 @@
-use mcrs_voxel::{BlockPos, ColumnPos};
+use mcrs_voxel::ColumnPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GeneratorSpawn {
-    Around { column: ColumnPos, height: i32 },
-    At(BlockPos),
+pub struct GeneratorSpawn {
+    pub column: ColumnPos,
+    pub height: i32,
 }
 
 impl GeneratorSpawn {
     #[must_use]
     pub const fn around(column: ColumnPos) -> Self {
-        Self::Around { column, height: 64 }
+        Self { column, height: 64 }
     }
 }
 

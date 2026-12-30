@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use bevy_app::{App, AppExit};
-use bevy_math::IVec3;
+use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_datapack::VANILLA_PACK;
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
 use mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD as OVERWORLD_TYPE;
@@ -10,10 +10,13 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimensions::{DimensionTemplate, FirstStart};
 use mcrs_minecraft_engine_generation::GeneratorAppExt;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder};
-use mcrs_minecraft_engine_shared::SavedSpawn;
+use mcrs_minecraft_engine_shared::{GameProfile, SavedSpawn};
 use mcrs_minecraft_engine_tick::GamePause;
 use mcrs_minecraft_fixtures::workspace_root;
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
+use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_profile::ProfileProperties;
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::test_registries_with;
 use mcrs_minecraft_registry_load::{RegistryAdditions, insert_entry};
@@ -37,7 +40,7 @@ use crate::dimension::dimension_list::{booted_with, scratch_world};
 use crate::host_app;
 use crate::support::{dimension_type, preset, test_registries, update_until_open};
 use crate::world::persistence::save;
-use crate::world::read_only::folder;
+use crate::world::read_only::{self, folder};
 use crate::world::world_server::tick_host_until;
 
 #[derive(Serialize, Deserialize)]
@@ -182,14 +185,44 @@ fn a_first_start_searches_the_columns_of_the_square_in_their_order() {
     let chosen = std::thread::scope(|scope| {
         cases
             .map(|(name, entry, seed, _)| {
-                scope.spawn(move || (name, first_start(entry, seed, test_registries())))
+                scope.spawn(move || {
+                    let chosen = first_start(entry, seed, test_registries(), saved_spawn);
+                    (name, chosen)
+                })
             })
             .map(|case| case.join().unwrap())
     });
     assert_eq!(chosen, expected);
 }
 
-fn first_start(entry: DimensionEntry, seed: i64, registries: &Registries) -> RespawnData {
+#[test]
+fn a_join_in_a_world_with_a_ceiling_lands_below_the_roof() {
+    let nether = of_preset("minecraft:normal", THE_NETHER);
+    let joined = first_start(nether, 1, test_registries(), |app| {
+        let label = host_app::label_of(app, "minecraft:overworld");
+        let profile = GameProfile {
+            id: Uuid::new_v4(),
+            username: "Roofer".into(),
+            properties: ProfileProperties::default(),
+        };
+        let joined = read_only::join(app, label, &profile);
+        let player = read_only::player(app, label, joined.session).unwrap();
+        let world = host_app::world(app, label);
+        world.get::<Transform>(player).unwrap().translation
+    });
+    assert_eq!(joined, DVec3::new(23.5, 38.0, 0.5));
+}
+
+fn saved_spawn(app: &mut App) -> RespawnData {
+    app.world().resource::<SavedSpawn>().0.clone()
+}
+
+fn first_start<T>(
+    entry: DimensionEntry,
+    seed: i64,
+    registries: &Registries,
+    read: impl FnOnce(&mut App) -> T,
+) -> T {
     let world = scratch_world("first-spawn-case");
     let settings = WorldGenSettings {
         seed,
@@ -204,7 +237,7 @@ fn first_start(entry: DimensionEntry, seed: i64, registries: &Registries) -> Res
         ..Default::default()
     });
     update_until_open(&mut app);
-    let chosen = app.world().resource::<SavedSpawn>().0.clone();
+    let chosen = read(&mut app);
     save(&mut app, AppExit::Success);
     drop(app);
     std::fs::remove_dir_all(world).unwrap();
@@ -275,7 +308,7 @@ fn searched(index: usize, case: &NoiseWorld) -> NoiseWorld {
         noise.settings =
             Resolver::id(registries, &target_name(index).as_str().parse().unwrap()).unwrap();
     }
-    let mut spawn = first_start(entry, case.seed, registries).pos;
+    let mut spawn = first_start(entry, case.seed, registries, saved_spawn).pos;
     if let Some(named) = &case.compare {
         for (axis, name) in ["x", "y", "z"].into_iter().enumerate() {
             if !named.iter().any(|compared| compared == name) {

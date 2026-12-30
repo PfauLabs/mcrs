@@ -59,13 +59,13 @@ pub(crate) fn folder(root: &Path) -> Folder {
     entries
 }
 
-struct Joined {
+pub(crate) struct Joined {
     connection: Entity,
-    session: PlayerSession,
+    pub(crate) session: PlayerSession,
     _outgoing: OutboundReceiver,
 }
 
-fn player(app: &mut App, label: Entity, session: PlayerSession) -> Option<Entity> {
+pub(crate) fn player(app: &mut App, label: Entity, session: PlayerSession) -> Option<Entity> {
     let world = dimension_world(app, label);
     world
         .query_filtered::<(Entity, &Owner), With<Player>>()
@@ -74,7 +74,7 @@ fn player(app: &mut App, label: Entity, session: PlayerSession) -> Option<Entity
         .map(|(player, _)| player)
 }
 
-fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joined {
+pub(crate) fn join(app: &mut App, label: Entity, profile: &GameProfile) -> Joined {
     let host = app.world_mut();
     let session = host.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = host

@@ -28,7 +28,7 @@ enum SearchStep {
 impl FirstSpawnSearch {
     fn advance(&mut self, site: &SpawnSite) -> SearchStep {
         for column in tested_columns(self.ask.column).skip(self.tested) {
-            match site.first_spawn_in(column, self.ask.top) {
+            match site.first_spawn_in(column) {
                 Poll::Ready(Some(pos)) => return SearchStep::Chosen(pos),
                 Poll::Ready(None) => self.tested += 1,
                 Poll::Pending => return SearchStep::Waits(column),

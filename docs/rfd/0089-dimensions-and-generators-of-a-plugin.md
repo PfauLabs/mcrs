@@ -348,9 +348,10 @@ app.add_generator::<PlotGrid>();
 - `plan` runs once for each open, on the compute pool. It receives the seed, the height of the dimension,
   the blocks, the heightmap predicates and the registries. It turns names into ids and returns a typed
   error.
-- `spawn` runs on the main thread after the plan, only for the dimension of the world spawn at a first
-  start. It returns `GeneratorSpawn`: a fixed position, or the start column of the search and the spawn
-  height. The default body returns the column `0 0` and the height 64.
+- `spawn` runs after the plan. It returns `GeneratorSpawn`: the start column of the search and the spawn
+  height. The default body returns the column `0 0` and the height 64. The engine calls it on the main
+  thread for the dimension of the world spawn at a first start, for the column and the height. It also
+  calls it in the build of each dimension whose type has a ceiling, for the height.
 - `column` runs on the pool for each column. The engine lends the `ColumnDraft` and uses it again. A
   write outside the column makes the column fail, and the log names its position. A generator whose
   columns are all equal makes one column in `plan` and copies it. A column that has a copy and a write

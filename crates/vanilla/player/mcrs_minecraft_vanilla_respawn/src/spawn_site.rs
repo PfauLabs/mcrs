@@ -7,11 +7,11 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_channel::SearchTop;
 use mcrs_minecraft_engine_column_lifecycle::HotTicket;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
     Dimension, DimensionLabel, DimensionTypeConfig, GameRules, RunningDimension, RunningDimensions,
+    SearchTop,
 };
 use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSlot, DimensionView, WorldView};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn};
@@ -69,7 +69,12 @@ pub(crate) struct SpawnSite<'w, 's> {
     dimension: Query<
         'w,
         's,
-        (Entity, &'static DimensionTypeConfig, &'static ColumnIndex),
+        (
+            Entity,
+            &'static DimensionTypeConfig,
+            &'static SearchTop,
+            &'static ColumnIndex,
+        ),
         With<Dimension>,
     >,
     world: WorldView<'w, 's>,
@@ -179,7 +184,7 @@ impl SpawnSite<'_, '_> {
     }
 
     fn is_loaded(&self) -> bool {
-        let Ok((_, _, index)) = self.dimension.single() else {
+        let Ok((_, _, _, index)) = self.dimension.single() else {
             return false;
         };
         self.join_columns().columns().all(|column| {
@@ -194,12 +199,8 @@ impl SpawnSite<'_, '_> {
         })
     }
 
-    pub(crate) fn first_spawn_in(
-        &self,
-        column: ColumnPos,
-        top: SearchTop,
-    ) -> Poll<Option<BlockPos>> {
-        let Ok((dimension, config, index)) = self.dimension.single() else {
+    pub(crate) fn first_spawn_in(&self, column: ColumnPos) -> Poll<Option<BlockPos>> {
+        let Ok((dimension, config, &top, index)) = self.dimension.single() else {
             return Poll::Ready(None);
         };
         let can_land = |store: &ColumnStoreLink| store.can_land(column);
@@ -218,14 +219,8 @@ impl SpawnSite<'_, '_> {
             let corner = column.min_block(0);
             let mut block_columns =
                 (0..16).flat_map(|x| (0..16).map(move |z| (corner.x + x, corner.z + z)));
-            block_columns.find_map(|(x, z)| {
-                let heights = self.heights(index, x, z)?;
-                let motion = match top {
-                    SearchTop::Heightmap => heights.motion,
-                    SearchTop::Height(height) => height,
-                };
-                blocks.above_full_top(x, z, SpawnColumnHeights { motion, ..heights })
-            })
+            block_columns
+                .find_map(|(x, z)| blocks.above_full_top(x, z, self.heights(index, top, x, z)?))
         }))
     }
 
@@ -258,7 +253,7 @@ impl SpawnSite<'_, '_> {
 
     fn adjusted(&self, spawn: BlockPos) -> DVec3 {
         let centre = lower_face_centre(spawn);
-        let Ok((dimension, config, index)) = self.dimension.single() else {
+        let Ok((dimension, config, &top, index)) = self.dimension.single() else {
             return centre;
         };
         let view = self.world.get(dimension);
@@ -277,7 +272,7 @@ impl SpawnSite<'_, '_> {
             .find_map(|(dx, dz)| {
                 let x = spawn.x.checked_add(dx)?;
                 let z = spawn.z.checked_add(dz)?;
-                blocks.column(x, z, self.heights(index, x, z)?)
+                blocks.column(x, z, self.heights(index, top, x, z)?)
             })
             .or_else(height_fix)
             .unwrap_or(centre)
@@ -288,14 +283,23 @@ impl SpawnSite<'_, '_> {
         u32::try_from(radius).unwrap_or(0).min(MAX_SEARCH_RADIUS)
     }
 
-    fn heights(&self, index: &ColumnIndex, x: i32, z: i32) -> Option<SpawnColumnHeights> {
+    fn heights(
+        &self,
+        index: &ColumnIndex,
+        top: SearchTop,
+        x: i32,
+        z: i32,
+    ) -> Option<SpawnColumnHeights> {
         let column = index.get(&ColumnPos::from(BlockPos::new(x, 0, z)))?;
         let (motion, surface, floor) = self.columns.get(column.entity).ok()?;
         let local_x = usize::try_from(x & 15).ok()?;
         let local_z = usize::try_from(z & 15).ok()?;
         let highest_block = |first_free: i32| first_free.saturating_sub(1);
         Some(SpawnColumnHeights {
-            motion: highest_block(motion.0.get(local_x, local_z)),
+            motion: match top {
+                SearchTop::Heightmap => highest_block(motion.0.get(local_x, local_z)),
+                SearchTop::Height(height) => height,
+            },
             surface: highest_block(surface.0.get(local_x, local_z)),
             ocean_floor: highest_block(floor.0.get(local_x, local_z)),
         })

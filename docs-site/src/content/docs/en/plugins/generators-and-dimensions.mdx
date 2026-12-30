@@ -46,7 +46,7 @@ A generator is a type that holds its settings. A world preset, a data pack and a
 
 `plan` runs once each time a dimension opens. It gets the seed, the height of the dimension, the blocks and the registries, turns names into ids and returns your own error type. `column` then runs on the task pool for each column and writes blocks into the `ColumnDraft` that the engine lends. A write outside the column makes that column fail, and the log names the position.
 
-`spawn` is optional. At the first start of a world, it tells the server where to look for the world spawn: a fixed position, or a start column and a height. Without it, the search starts at the column `0 0`, and a world with no ground gets the spawn `8 64 8`. [Worlds and saves](/docs/en/server/worlds/#where-a-player-joins) describes the search.
+`spawn` is optional. It gives a start column and a height. At the first start of a world, the server looks for the world spawn from that column. In a dimension with a ceiling, the server also places players below that height at each join and respawn. Without it, the search starts at the column `0 0`, and a world with no ground gets the spawn `8 64 8`. [Worlds and saves](/docs/en/server/worlds/#where-a-player-joins) describes the search.
 
 The engine generates the columns of a dimension in the order of the requests, with at most two tasks for each thread of the task pool. A column does not go first because a player is near it.
 

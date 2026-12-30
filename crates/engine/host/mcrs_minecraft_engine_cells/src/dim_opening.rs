@@ -14,7 +14,7 @@ use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
 use mcrs_engine_cell::Tick;
 use mcrs_engine_store::{Backing, SharedStore};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_channel::{ChooseSpawn, DimOpened, SearchTop};
+use mcrs_minecraft_engine_channel::{ChooseSpawn, DimOpened};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
     DimensionLabel, DimensionTypeId, RunningDimension, RunningDimensions, WorldSave,
@@ -297,22 +297,10 @@ impl Landing {
         {
             store.generate_through_world();
         }
-        let ask = match spawn {
-            Some(GeneratorSpawn::Around { column, height }) => Some(ChooseSpawn {
-                column,
-                top: if facts.has_ceiling {
-                    SearchTop::Height(height)
-                } else {
-                    SearchTop::Heightmap
-                },
-                fallback: fallback_position(column, height, facts.layout),
-            }),
-            Some(GeneratorSpawn::At(pos)) => {
-                choose_first_spawn(host, pos);
-                None
-            }
-            None => None,
-        };
+        let ask = spawn.map(|GeneratorSpawn { column, height }| ChooseSpawn {
+            column,
+            fallback: fallback_position(column, height, facts.layout),
+        });
         host.init_resource::<DimCells>();
         host.resource_scope(|host, mut cells: Mut<DimCells>| {
             let hosts = StageHosts::of(host);
