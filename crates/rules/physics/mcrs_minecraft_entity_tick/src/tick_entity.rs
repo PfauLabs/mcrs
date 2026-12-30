@@ -331,8 +331,13 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
 ) -> TickOutcome {
     let row = moving.kind;
     if side.has_authority() && open_air::in_open_air(view, moving, &mut scratch.entities) {
+        let velocity_before_move = moving.body.velocity;
         open_air::air_step(moving);
-        return TickOutcome::default();
+        return TickOutcome {
+            needs_sync: row.category == Category::Item
+                && item_needs_sync(velocity_before_move, moving.body),
+            ..TickOutcome::default()
+        };
     }
     let gravity = if moving.no_gravity { 0.0 } else { row.gravity };
     let mut mover = Mover {
@@ -416,12 +421,15 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         enter_fluids(view, row, row.dimensions, moving.lava_current, body);
     }
     if category == Category::Item {
-        outcome.needs_sync = (body.velocity - velocity_before_move).length_squared()
-            > ITEM_SYNC_CHANGE
-            || body.fluid.in_water()
-            || body.fluid.in_lava();
+        outcome.needs_sync = item_needs_sync(velocity_before_move, body);
     }
     outcome
+}
+
+fn item_needs_sync(velocity_before_move: DVec3, body: &BodyState) -> bool {
+    (body.velocity - velocity_before_move).length_squared() > ITEM_SYNC_CHANGE
+        || body.fluid.in_water()
+        || body.fluid.in_lava()
 }
 
 fn accelerate<W: CollisionWorld, B: EntityColliders>(
