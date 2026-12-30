@@ -1411,14 +1411,17 @@ mod tests {
                 bevy_tasks::futures_lite::future::yield_now().await;
             }
             finished.store(true, Ordering::SeqCst);
-            Vec::new()
+            vec![SavedPlayer {
+                release: None,
+                saved: false,
+            }]
         });
         world.insert_resource(PlayerSaveQueue {
             writers: FxHashMap::from_iter([(
                 test_profile().id,
                 PlayerWriter {
                     writer: BackgroundWriter::running(task),
-                    numbers: VecDeque::new(),
+                    numbers: VecDeque::from([3]),
                 },
             )]),
             ..Default::default()
@@ -1471,7 +1474,12 @@ mod tests {
         for departure in departures {
             world.write_message(crate::PlayerTransfer::Arrive(departure));
         }
+        world.insert_resource(PlayerSaveQueue {
+            next: 5,
+            ..Default::default()
+        });
         crate::player_dimension_change::receive_transfers(world);
+        assert_eq!(world.resource::<PlayerSaveQueue>().oldest(), Some(5));
         let arrived = world
             .query_filtered::<Entity, With<Player>>()
             .single(world)
@@ -1497,6 +1505,7 @@ mod tests {
             queue.is_idle()
         }));
         assert!(write.is_done());
+        assert_eq!(world.resource_mut::<PlayerSaveQueue>().take_failed(), [5]);
         assert!(read_player_dat(&dir, test_profile().id).unwrap().is_some());
         let _ = std::fs::remove_dir_all(dir);
     }
