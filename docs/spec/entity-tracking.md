@@ -537,8 +537,8 @@ the loot of the death of a mob. The keys do not depend on each other.
   and a tag that is not a string, are wrong values of `DeathLootTable`.
 - An identifier that names no loot table is not a wrong value. The command succeeds, and the mob drops
   nothing from a loot table.
-- The seed is the floor of a fraction, not the part before the point. `7.9d` gives 7, `-7.9d` gives −8
-  and `-0.5d` gives −1. `0.5d` gives 0, thus no seed. `1e300d` gives the largest i64.
+- The seed is the floor of a fraction, not the part before the point. `7.9d` gives 7, `-7.9d` gives
+  −8 and `-0.5d` gives −1. `0.5d` gives 0, thus no seed. `1e300d` gives the largest i64.
 - A tag that is not a number is a wrong value of `DeathLootTableSeed`. The seed is then 0.
 - A wrong value never makes the command fail.
 
@@ -559,7 +559,7 @@ of the key `PersistenceRequired:1b` on a farm animal:
   AI work in each tick does not change.
 
 For a mob that is not an animal, for example a zombified piglin, the skipped removal steps are a
-visible effect. A warden with the key also never digs into the ground to leave. The two last effects
+visible effect. A warden with the key also does not dig into the ground to leave. These two effects
 have the provenance `source_suggested` and the confidence medium.
 
 Thus a pig with `PersistenceRequired:1b` stops its strolls after AI step 99 when no non-spectator
