@@ -294,11 +294,12 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let delta = Arc::new(ColumnDelta {
         source_rank: rank(col),
         writes: Vec::new(),
-        block_entities: vec![saved(TypedBlockEntity::chest(
-            BlockPos::new(21, 8, -11),
-            "minecraft:chests/simple_dungeon".to_owned(),
-            0,
-        ))?],
+        block_entities: vec![saved(TypedBlockEntity::Beehive {
+            x: 21,
+            y: 8,
+            z: -11,
+            bees: Vec::new(),
+        })?],
         entities: Vec::new(),
         ticks: Vec::new(),
     });
