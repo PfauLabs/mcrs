@@ -987,7 +987,10 @@ mod tests {
         let mut stack = NbtCompound::new();
         stack.put_string("id", "minecraft:bread".to_owned());
         chest.put_list("Items", vec![NbtTag::Compound(stack)]);
-        let entries = [kept(raw), kept(chest)];
+        let mut nameless = NbtCompound::new();
+        nameless.put_int("id", 7);
+        nameless.put_string("x", "east".to_owned());
+        let entries = [kept(raw), kept(chest), kept(nameless)];
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
         chunk.block_entities.extend(entries.clone());
 

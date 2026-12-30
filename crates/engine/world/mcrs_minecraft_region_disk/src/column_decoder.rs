@@ -175,6 +175,15 @@ pub(crate) fn stored(
                 "a block entity did not decode fully: {}",
                 entity.fault_outcome()
             );
+        } else if entity.kind().is_none() {
+            tracing::warn!(
+                id = entity.saved().get_string("id"),
+                x = entity.saved().get_int("x"),
+                y = entity.saved().get_int("y"),
+                z = entity.saved().get_int("z"),
+                "a block entity names no type: {}",
+                entity.fault_outcome()
+            );
         }
         column.block_entities.push(entity);
     }
