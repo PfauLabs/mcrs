@@ -4,7 +4,7 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::{Difficulty, WorldDifficulty};
 use mcrs_minecraft_engine_dimensions::{FirstStart, StartList};
-use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError};
+use mcrs_minecraft_engine_host::{FailedStart, WorldLock, WorldOpenError, WorldStateWriter};
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder, runner,
 };
@@ -54,7 +54,9 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
         app.update();
         runner::between_ticks(&mut app);
         let plays = *app.world().resource::<State<AppState>>().get() == AppState::Playing;
-        if app.should_exit().is_some() || plays && !app.world().contains_resource::<FirstStart>() {
+        let written = !app.world().contains_resource::<FirstStart>()
+            && app.world().resource::<WorldStateWriter>().is_idle();
+        if app.should_exit().is_some() || plays && written {
             return app;
         }
         assert!(Instant::now() < deadline, "the start did not end");
