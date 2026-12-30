@@ -163,6 +163,8 @@ time. When two calls ask for one folder, the call that started first gets it. A 
 its own key has not started, so it does not hold a folder back from a later call. When a dimension on
 the folder still closes, the opening waits for the end of its flush. The other calls continue.
 
+When the server stops, a call whose opening is cancelled gets an error answer and releases its folder.
+
 `evict` closes the door first: a player who travels or joins to the dimension goes to the world spawn. Then
 the dimension moves its own players with `ChangeDimensionRequest`. The door stays closed until the
 dimension closes. `open` and `open_or_create` answer the error `Evicted` until then. Thus no player can
