@@ -9,6 +9,7 @@ use crate::{GaussianBank, Random};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldgenRandom {
     source: XoroshiroRandom,
+    origin: XoroshiroRandom,
     banked_gaussian: GaussianBank,
 }
 
@@ -19,6 +20,7 @@ impl WorldgenRandom {
 
     pub fn over(source: XoroshiroRandom) -> Self {
         Self {
+            origin: source.clone(),
             source,
             banked_gaussian: GaussianBank::default(),
         }
@@ -26,6 +28,10 @@ impl WorldgenRandom {
 
     pub fn source(&self) -> &XoroshiroRandom {
         &self.source
+    }
+
+    pub fn side_stream(&self, pos: impl Into<IVec3>) -> Self {
+        Self::over(self.origin.clone().fork_at(pos))
     }
 }
 

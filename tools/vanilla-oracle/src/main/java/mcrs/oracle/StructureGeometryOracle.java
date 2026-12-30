@@ -319,7 +319,7 @@ public final class StructureGeometryOracle {
                 .setDecorationSeed(WORLD_SEED, chunk.getMinBlockX(), chunk.getMinBlockZ());
             long streamSeed = decorationSeed + c.index() + 10000L * step;
             RandomSource random = new WorldgenRandom(new XoroshiroRandomSource(streamSeed));
-            level.random(random);
+            level.random(new XoroshiroRandomSource(WORLD_SEED, ChunkPos.pack(chunk.x(), chunk.z())));
             int writeMark = level.writes().size();
             int blockEntityMark = level.blockEntities().size();
             int entityMark = level.entities().size();
@@ -331,7 +331,11 @@ public final class StructureGeometryOracle {
             Bin.i32(out, chunk.x());
             Bin.i32(out, chunk.z());
             Bin.i64(out, streamSeed);
-            writes += this.writeWrites(out, level.writes().subList(writeMark, level.writes().size()));
+            writes += this.writeWrites(
+                out,
+                level.writes().subList(writeMark, level.writes().size()),
+                PlacementOracle.id(c.structure()).equals("minecraft:desert_pyramid")
+            );
             this.writeBlockEntities(out, level.blockEntities(), blockEntityMark);
             List<StubLevel.RecordedEntity> spawned = level.entities().subList(entityMark, level.entities().size());
             entities += spawned.size();
@@ -376,12 +380,13 @@ public final class StructureGeometryOracle {
         };
     }
 
-    private int writeWrites(final OutputStream out, final List<StubLevel.Write> log) throws IOException {
+    private int writeWrites(final OutputStream out, final List<StubLevel.Write> log, final boolean always)
+        throws IOException {
         Map<BlockPos, BlockState> written = new LinkedHashMap<>();
         for (StubLevel.Write write : log) {
             written.put(write.pos(), write.state());
         }
-        boolean full = this.runningPlacement % FULL_EVERY == 0;
+        boolean full = always || this.runningPlacement % FULL_EVERY == 0;
         this.runningPlacement++;
         Bin.i32(out, written.size());
         long hash = FNV_OFFSET;

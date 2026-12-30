@@ -166,7 +166,8 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
                     moon_brightness: 1.0,
                 };
                 let frequent = config.frequent_drowned.contains(usize::from(biome));
-                spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, site.rng));
+                let mut own = site.rng.side_stream(*pos);
+                spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, &mut own));
                 let world = site.states;
                 let fill = if pos.y > site.volume.extent().sea_level {
                     world.air

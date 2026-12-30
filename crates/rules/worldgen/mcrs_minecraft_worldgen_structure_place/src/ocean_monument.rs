@@ -169,7 +169,8 @@ impl<W: WorldGenVolume> Room<'_, '_, W> {
     fn spawn_elder(&mut self, x: i32, y: i32, z: i32) {
         let pos = self.c.world_pos(x, y, z);
         if self.c.clip.is_inside(pos) {
-            self.c.spawns.push(elder_guardian(pos, self.c.site.rng));
+            let mut own = self.c.site.rng.side_stream(*pos);
+            self.c.spawns.push(elder_guardian(pos, &mut own));
         }
     }
 }

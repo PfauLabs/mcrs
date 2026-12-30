@@ -133,10 +133,11 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
             ));
             continue;
         }
+        let mut own = site.rng.side_stream(*pos);
         let mobs = match marker {
-            "Mage" => vec![evoker(pos, site.rng)],
-            "Warrior" => vec![vindicator(pos, site.rng)],
-            "Group of Allays" => allays(pos, site.rng),
+            "Mage" => vec![evoker(pos, &mut own)],
+            "Warrior" => vec![vindicator(pos, &mut own)],
+            "Group of Allays" => allays(pos, &mut own),
             _ => continue,
         };
         for mob in mobs {

@@ -592,9 +592,12 @@ spawner, columns nearer than it draw the reference's `nextInt(3)` per
 section and place nothing, and columns farther draw nothing, as the
 reference's chunks do once the flag is set. A reloaded piece carries no
 host, since the reference's tag has no slot for one (the save). The reference's
-unseeded draws — a pyramid's cellar, a
-mansion's allay count — draw from the
-placement stream instead, the same substitution St1 makes for spawning.
+unseeded draws — a mansion's allay count, the setup of a mob that a piece
+spawns — come from a generator of their own. It is a function of the placement
+stream's seed and the position, and it does not advance that stream
+(`docs/spec/container-loot.md`, CTL-GEN-005). The cellar of a desert pyramid
+takes the variant of its stair wall and the blocks of its roof from the same
+kind of generator, at the centre of the cellar.
 
 **M5. The step slot, and the stream inside it.** In step `s` a column first
 places the starts of every structure whose `step` is `s`, in the registry
@@ -631,7 +634,8 @@ entities, one typed entry per kind (witch, cat, elder guardian, drowned with
 its chicken and nautilus mounts, shulker, item frame with elytra, evoker,
 vindicator, allay, the igloo's villager and zombie villager, chest minecart),
 each with the position, rotation, UUID and equipment its spawn setup draws
-in reference order from the placement stream (St1). Delivery spawns them as
+in reference order from the generator of M4 (St1). A chest minecart is the one
+exception: its loot seed is a draw of the placement stream. Delivery spawns them as
 mobs linked to their section, a tracker pairs them to players in range and
 removes them when the section unloads; nothing ticks them and nothing saves
 them. The entities of a jigsaw template (172 templates carry some) are
