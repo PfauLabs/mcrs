@@ -13891,7 +13891,6 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_heightmap",
- "mcrs_minecraft_nbt",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_registry_fixtures",

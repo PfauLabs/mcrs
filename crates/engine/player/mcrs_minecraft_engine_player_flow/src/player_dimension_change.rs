@@ -46,7 +46,7 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
                 DimensionChangeCause::Travel => Arrival::absolute(request.transform),
                 DimensionChangeCause::Respawn => Arrival {
                     kept: KeptPlayerData::new(),
-                    ..Arrival::absolute(request.transform)
+                    ..Arrival::at_world_spawn(request.transform)
                 },
                 DimensionChangeCause::Eviction => Arrival::at_world_spawn(request.transform),
             };
