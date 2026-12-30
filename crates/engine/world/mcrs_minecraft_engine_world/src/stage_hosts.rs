@@ -13,8 +13,9 @@ const CPUS_PER_STORE_THREAD: usize = 4;
 #[derive(Resource, Clone)]
 pub(crate) struct StagePools {
     cells: StagePool,
-    lights: StagePool,
+    lights: Option<StagePool>,
     stores: StagePool,
+    stage_threads: NonZeroUsize,
 }
 
 impl StagePools {
@@ -26,10 +27,12 @@ impl StagePools {
         let stores =
             (cpus.get() / CPUS_PER_STORE_THREAD).clamp(MIN_STORE_THREADS, MAX_STORE_THREADS);
         let stores = NonZeroUsize::new(stores).unwrap_or(NonZeroUsize::MIN);
+        let stage_threads = stage_threads.unwrap_or(cpus);
         Self {
-            cells: StagePool::new("cells", stage_threads.unwrap_or(cpus)),
-            lights: StagePool::new("lights", stage_threads.unwrap_or(cpus)),
+            cells: StagePool::new("cells", stage_threads),
+            lights: None,
             stores: StagePool::new("stores", store_threads.unwrap_or(stores)),
+            stage_threads,
         }
     }
 }
@@ -42,12 +45,21 @@ pub struct StageHosts<'a> {
 }
 
 impl<'a> StageHosts<'a> {
+    pub fn open_lights(host: &mut World) {
+        if let Some(mut pools) = host.get_resource_mut::<StagePools>()
+            && pools.lights.is_none()
+        {
+            pools.lights = Some(StagePool::new("lights", pools.stage_threads));
+        }
+    }
+
     #[must_use]
     pub fn of(host: &'a World) -> Self {
+        let thread = StageHost::Placed(Placement::Thread);
         if let Some(pools) = host.get_resource::<StagePools>() {
             return Self {
                 cells: StageHost::Pool(&pools.cells),
-                lights: StageHost::Pool(&pools.lights),
+                lights: pools.lights.as_ref().map_or(thread, StageHost::Pool),
                 stores: StageHost::Pool(&pools.stores),
             };
         }
@@ -57,8 +69,8 @@ impl<'a> StageHosts<'a> {
         };
         Self {
             cells: StageHost::Placed(cells),
-            lights: StageHost::Placed(Placement::Thread),
-            stores: StageHost::Placed(Placement::Thread),
+            lights: thread,
+            stores: thread,
         }
     }
 }
