@@ -219,7 +219,8 @@ impl KinematicsMutItem<'_, '_> {
             body: next_body,
         } = orientation_components(next);
         let look = self.transform.rotation;
-        if [look.yaw(), look.pitch()].map(f32::to_bits) != [next.yaw, next.pitch].map(f32::to_bits)
+        if [look.yaw(), look.pitch()].map(f32::to_bits)
+            != [rotation.yaw(), rotation.pitch()].map(f32::to_bits)
         {
             self.transform.rotation = rotation;
         }

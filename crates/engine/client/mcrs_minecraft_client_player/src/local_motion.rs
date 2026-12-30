@@ -8,11 +8,9 @@ use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::{
-    MotionAttributes, OrientationState, Rotation, Transform as PhysicsTransform, Velocity,
-};
+use mcrs_minecraft_motion_state::{MotionAttributes, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_player_motion_state::{
-    PlayerState, SneakingSpeed, SprintSpeed, Teleport, WalkingSpeed, apply_teleport,
+    PlayerState, SneakingSpeed, SprintSpeed, Teleport, WalkingSpeed, teleported,
 };
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
@@ -41,12 +39,17 @@ pub fn teleport_local_player(
     mut velocity: Mut<Velocity>,
 ) {
     let mut state = motion.0;
-    let mut rotation =
-        OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch());
-    apply_teleport(&mut state.body, &mut rotation, teleport);
+    let landed = teleported(
+        state.body.position,
+        state.body.velocity,
+        transform.rotation.into(),
+        teleport,
+    );
+    state.body.position = landed.position;
+    state.body.velocity = landed.velocity;
     transform.set_if_neq(PhysicsTransform {
         translation: state.body.position,
-        rotation: Rotation::new(rotation.yaw, rotation.pitch),
+        rotation: landed.rotation,
     });
     if velocity.0 != state.body.velocity {
         velocity.0 = state.body.velocity;

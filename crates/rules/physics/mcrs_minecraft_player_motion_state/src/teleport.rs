@@ -38,10 +38,10 @@ pub struct Teleported {
 #[must_use]
 pub fn teleported(position: DVec3, velocity: DVec3, look: Look, packet: &Teleport) -> Teleported {
     let relative = packet.relative;
-    let turned = relative.resolve_look(look, packet.look);
+    let rotation = Rotation::from_look(relative.resolve_look(look, packet.look).finite_or(look));
     let mut kept = velocity;
     if relative.contains(RelativeFlags::ROTATE_VELOCITY) {
-        let about_x = radians(look.pitch - turned.pitch);
+        let about_x = radians(look.pitch - rotation.pitch());
         let (cos, sin) = (
             f64::from(Sine::Nearest.cos(about_x)),
             f64::from(Sine::Nearest.sin(about_x)),
@@ -51,7 +51,7 @@ pub fn teleported(position: DVec3, velocity: DVec3, look: Look, packet: &Telepor
             kept.y * cos + kept.z * sin,
             kept.z * cos - kept.y * sin,
         );
-        let about_y = radians(look.yaw - turned.yaw);
+        let about_y = radians(look.yaw - rotation.yaw());
         let (cos, sin) = (
             f64::from(Sine::Nearest.cos(about_y)),
             f64::from(Sine::Nearest.sin(about_y)),
@@ -65,7 +65,7 @@ pub fn teleported(position: DVec3, velocity: DVec3, look: Look, packet: &Telepor
     Teleported {
         position: relative.resolve_position(position, packet.position),
         velocity: relative.resolve_velocity(kept, packet.velocity),
-        rotation: Rotation::from_look(turned),
+        rotation,
     }
 }
 
@@ -130,6 +130,29 @@ mod tests {
         for (flag, expected) in cases {
             let (.., velocity) = landing(&teleport(&[flag], look, change));
             assert_eq!(velocity, expected, "{flag:?}");
+        }
+    }
+
+    #[test]
+    fn a_teleport_adds_to_the_held_pitch_then_clamps_and_keeps_an_angle_that_is_not_finite() {
+        let relative = RelativeFlags::ROTATION;
+        let absolute = RelativeFlags::empty();
+        for (held, relative, pitch, expected) in [
+            (80.0, relative, -40.0, 40.0),
+            (90.0, relative, -40.0, 50.0),
+            (120.0, relative, -40.0, 80.0),
+            (0.0, absolute, 400.0, 90.0),
+            (10.0, absolute, f32::INFINITY, 10.0),
+            (10.0, relative, f32::NAN, 10.0),
+        ] {
+            let look = |pitch| Look { yaw: 0.0, pitch };
+            let packet = teleport(&[relative], look(pitch), DVec3::ZERO);
+            let landed = teleported(DVec3::ZERO, DVec3::ZERO, look(held), &packet);
+            assert_eq!(
+                Look::from(landed.rotation),
+                look(expected),
+                "PHY-ROT-004, CENTS-ROT-002: {held} {relative:?} {pitch}"
+            );
         }
     }
 

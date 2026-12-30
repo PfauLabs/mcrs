@@ -21,6 +21,10 @@ glam = { workspace = true, features = ["nostd-libm"] }
 mcrs_voxel.workspace = true
 serde = { workspace = true, optional = true }
 
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
 [features]
 bevy = ["dep:bevy_ecs"]
 serde = ["dep:serde"]
