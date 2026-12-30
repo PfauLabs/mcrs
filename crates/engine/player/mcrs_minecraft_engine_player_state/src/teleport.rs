@@ -47,6 +47,7 @@ pub struct Place {
 pub struct EntityTeleported {
     pub entity: Entity,
     pub from: Place,
+    pub spot: ArrivalSpot,
 }
 
 pub(crate) fn place_player(
@@ -123,6 +124,7 @@ impl Arrival {
     #[must_use]
     pub fn sent_to_world_spawn(self, transform: Transform) -> Self {
         Self {
+            from: self.from,
             level_load: self.level_load,
             kept: self.kept,
             ..Self::at_world_spawn(transform)

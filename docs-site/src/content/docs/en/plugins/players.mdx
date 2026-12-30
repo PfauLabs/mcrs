@@ -185,7 +185,7 @@ A cancelled player stays where it was, and `/teleport` does not count it. A redi
 
 If several teleports of one player run in a tick, the last one wins. It also replaces a placement that still waits for a player who joins or respawns. The player then appears once, at the place of the teleport, and `EntityTeleported` comes at that moment.
 
-After a completed teleport the server triggers `EntityTeleported` with the place that the player left. When the player changes dimension, the event comes in the world of the new dimension, after the player arrives there.
+After a completed teleport the server triggers `EntityTeleported` with the place that the player left. When the player changes dimension, the event comes in the world of the new dimension, after the player arrives there. `spot` is `ArrivalSpot::WorldSpawn` when the arrival is the world spawn. The server can then still move the player to the ground there, without a second event.
 
 ## Change an attribute
 

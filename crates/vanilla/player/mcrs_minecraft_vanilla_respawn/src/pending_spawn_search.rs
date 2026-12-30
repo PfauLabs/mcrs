@@ -28,7 +28,9 @@ pub(crate) fn search_for_arrivals(mut entries: MessageReader<EnterLevel>, mut co
 }
 
 pub(crate) fn cancel_spawn_search(teleported: On<EntityTeleported>, mut commands: Commands) {
-    if let Ok(mut player) = commands.get_entity(teleported.entity) {
+    if teleported.spot == ArrivalSpot::Exact
+        && let Ok(mut player) = commands.get_entity(teleported.entity)
+    {
         player.try_remove::<PendingSpawnSearch>();
     }
 }

@@ -24,8 +24,8 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::level_info::{LevelState, level_info_packets};
 use crate::teleport::{
-    Arrival, DepartureRequest, DepartureRequests, EntityTeleported, LevelLoad, Place, TeleportSync,
-    place_player, within_world_bounds,
+    Arrival, ArrivalSpot, DepartureRequest, DepartureRequests, EntityTeleported, LevelLoad, Place,
+    TeleportSync, place_player, within_world_bounds,
 };
 
 #[derive(EntityEvent, Clone, Debug, PartialEq)]
@@ -162,9 +162,12 @@ impl Command for EntityTeleportRequest {
             transform: left,
         };
         let stays = destination.dimension == from.dimension;
-        match mover {
+        let spot = match mover {
             Mover::Mob if !stays => return Err(TeleportRefusal::OtherDimension),
-            Mover::Mob => place_mob(world, entity, destination.transform, velocity, body_yaw),
+            Mover::Mob => {
+                place_mob(world, entity, destination.transform, velocity, body_yaw);
+                ArrivalSpot::Exact
+            }
             Mover::Player(session) => {
                 let arrival = if destination.dimension != asked.dimension {
                     arrival.redirected(destination.transform, DimensionChange::Changes)
@@ -174,12 +177,14 @@ impl Command for EntityTeleportRequest {
                     arrival
                 }
                 .leaving(from.clone());
+                let spot = arrival.spot();
                 if move_player(world, entity, session, &destination, arrival)? == Placement::Waits {
                     return Ok(destination);
                 }
+                spot
             }
-        }
-        world.trigger(EntityTeleported { entity, from });
+        };
+        world.trigger(EntityTeleported { entity, from, spot });
         Ok(destination)
     }
 }
@@ -434,6 +439,7 @@ pub(crate) fn apply_player_requests(
                 commands.trigger(EntityTeleported {
                     entity: target,
                     from,
+                    spot: arrival.spot(),
                 });
             }
         }

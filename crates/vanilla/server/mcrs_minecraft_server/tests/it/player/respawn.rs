@@ -7,13 +7,14 @@ use bevy_ecs::message::{MessageReader, MessageWriter, Messages};
 use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::{Commands, Query, Res, ResMut, SystemParam};
+use bevy_ecs::system::{Command, Commands, Query, Res, ResMut, SystemParam};
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, Direction, Look};
 use mcrs_minecraft_damage::{Air, DamageSource, HealthState, Hit, HurtBy};
+use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END};
 use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_cells::DimCells;
+use mcrs_minecraft_engine_cells::{ClosedDoor, DimCells};
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
 use mcrs_minecraft_engine_damage::{DamageSet, HitTarget, PendingHits, damage_type_id};
@@ -25,7 +26,8 @@ use mcrs_minecraft_engine_mob_effect::{
     EffectAction, EffectEdit, EffectEditReview, MobEffectPlugin,
 };
 use mcrs_minecraft_engine_player_state::{
-    FireTicks, PlayerFileState, PlayerFood, PortalCooldown, UnloadedClient, player_network_id,
+    Arrival as PlayerArrival, EntityTeleportRequest, EntityTeleported, FireTicks, Place,
+    PlayerFileState, PlayerFood, PortalCooldown, UnloadedClient, player_network_id,
 };
 use mcrs_minecraft_engine_shared::{
     PersistedRegistry, PersistedSnapshot, PlayerFlying, SavedSpawn,
@@ -295,6 +297,58 @@ fn perform_respawn_in_another_dimension_places_the_player_on_the_ground_of_the_w
         (spawn, Some(spawn), told.map(|(id, _)| (id, spawn))),
         "PLD-RSP-004 puts the player on the stone of the target dimension, tells the client and waits for its accept"
     );
+}
+
+#[derive(Resource, Default)]
+struct LeftPlaces(Vec<Place>);
+
+#[test]
+fn a_teleport_that_leads_to_the_world_spawn_ends_on_its_ground_and_is_told_once() {
+    let rows = [
+        (THE_END, OVERWORLD, "a teleport to the world spawn"),
+        (OVERWORLD, THE_END, "a teleport to a dimension that closes"),
+    ];
+    for (leaves, asks, case) in rows {
+        let mut server = overworld_and_end();
+        load_stone_column(&mut server);
+        let world = server.world();
+        world.init_resource::<LeftPlaces>();
+        world.add_observer(
+            |teleported: On<EntityTeleported>, mut left: ResMut<LeftPlaces>| {
+                left.0.push(teleported.from.clone());
+            },
+        );
+        let home = host_app::label_of(&server.app, &leaves.to_string());
+        let (anchor, _) = server.join_in(home, PLAYER, "player");
+        if asks == THE_END {
+            let asked = host_app::label_of(&server.app, &asks.to_string());
+            let host = server.app.world_mut();
+            host.entity_mut(asked).insert(ClosedDoor::Evicted);
+        }
+        let player = server.player_in(home, anchor).unwrap();
+        let world = server.world_in(home);
+        let from = Place {
+            dimension: leaves.to_buf(),
+            transform: *world.get::<Transform>(player).unwrap(),
+        };
+        let inside_stone = Transform::from_translation(DVec3::new(0.5, 10.0, 0.5));
+        EntityTeleportRequest {
+            dimension: Some(asks.to_buf()),
+            arrival: PlayerArrival::at_world_spawn(inside_stone),
+            ..EntityTeleportRequest::to(player, inside_stone)
+        }
+        .apply(world)
+        .unwrap();
+
+        server.ticks_all(6);
+
+        let overworld = server.dim;
+        let player = server.player_in(overworld, anchor).expect(case);
+        let world = server.world();
+        let at = world.get::<Transform>(player).unwrap().translation;
+        assert_eq!(at, DVec3::new(0.5, 64.0, 0.5), "{case}");
+        assert_eq!(world.resource::<LeftPlaces>().0, [from], "{case}");
+    }
 }
 
 #[test]

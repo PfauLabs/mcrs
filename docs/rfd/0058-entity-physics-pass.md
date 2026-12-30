@@ -156,7 +156,8 @@ request that refused a player.
   its own event. The place in the event of the first request is then the place of the second
   teleport, not the place before the request.
 - Each completed move triggers `EntityTeleported` one time. It carries the place that the entity
-  left. A move that is refused, cancelled or lost has no such event.
+  left, and the `spot` of the arrival. With `ArrivalSpot::WorldSpawn` the place is not final: the
+  search for the ground of the world spawn can follow. A move that is refused, cancelled or lost has no such event.
 - For a mob and for a player that stays, `EntityTeleported` occurs inside the request. The
   components have their new values, and the position packet is in the queue. When a level entry or a
   level load waits for the player, the event occurs at the placement that completes it.
