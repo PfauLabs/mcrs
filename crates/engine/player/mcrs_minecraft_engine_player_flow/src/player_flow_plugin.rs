@@ -1,3 +1,4 @@
+use crate::ChangeDimensionRequest;
 use crate::client_view_distance::{ViewDistanceInputChanged, derive_view_distances};
 use crate::consume_inbound_player_spawn::{InboundPlayerSpawnSet, consume_inbound_player_spawn};
 use crate::departure::PlayerTransfer;
@@ -16,7 +17,6 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     AnnounceOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn, OpList,

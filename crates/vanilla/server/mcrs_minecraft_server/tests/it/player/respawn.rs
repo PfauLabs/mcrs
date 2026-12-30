@@ -16,13 +16,13 @@ use mcrs_minecraft_engine_bus::{BlockActionAck, OutboundPlayerPacket, PacketPayl
 use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared};
 use mcrs_minecraft_engine_damage::{DamageSet, HitTarget, PendingHits, damage_type_id};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_health::{
     Died, HealthRequest, HealthSnapshot, HealthWriter, RespawnRequest, Revived,
 };
 use mcrs_minecraft_engine_mob_effect::{
     EffectAction, EffectEdit, EffectEditReview, MobEffectPlugin,
 };
+use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_player_state::{
     FireTicks, PlayerFileState, PlayerFood, PortalCooldown, UnloadedClient, player_network_id,
 };

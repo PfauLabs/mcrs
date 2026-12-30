@@ -7019,10 +7019,7 @@ name = "mcrs_minecraft_engine_entity"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
- "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_entity_kind",
- "mcrs_minecraft_motion_state",
- "mcrs_minecraft_resource",
 ]
 
 [[package]]

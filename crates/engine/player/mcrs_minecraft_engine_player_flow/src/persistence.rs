@@ -1372,7 +1372,7 @@ mod tests {
 
     #[test]
     fn a_departing_player_hands_the_running_write_of_its_file_to_the_destination() {
-        use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
+        use crate::{ChangeDimensionRequest, DimensionChangeCause};
 
         let dir = temp_world_dir().unwrap();
         let mut app = persistence_test_app(&dir);

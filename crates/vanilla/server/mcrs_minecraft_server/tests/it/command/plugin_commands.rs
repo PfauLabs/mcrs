@@ -22,7 +22,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_command_tree::{CommandNodeKind, SuggestionType};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
+use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_shared::WallClockStart;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_motion_state::{OnGround, Transform};

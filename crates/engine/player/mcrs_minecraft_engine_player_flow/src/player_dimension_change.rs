@@ -1,10 +1,9 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
+use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::{EntityRef, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
@@ -22,6 +21,21 @@ use mcrs_minecraft_engine_player_state::{Arrival, TeleportSync};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
+
+#[derive(Message, Clone, Debug)]
+pub struct ChangeDimensionRequest {
+    pub player: Entity,
+    pub to: ResourceKeyBuf<DimensionKey>,
+    pub transform: Transform,
+    pub cause: DimensionChangeCause,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DimensionChangeCause {
+    #[default]
+    Travel,
+    Respawn,
+}
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
     let ordered = world

@@ -10,8 +10,8 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::WorldSave;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
+use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot,

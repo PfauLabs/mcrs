@@ -3,10 +3,11 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Player};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::{Dying, Health, LifeReset, RespawnRequest, Revived};
 use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
+use mcrs_minecraft_engine_player_flow::{ChangeDimensionRequest, DimensionChangeCause};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 

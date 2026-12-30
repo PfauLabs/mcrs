@@ -20,7 +20,9 @@ pub use persistence::{
     Leaver, PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,
     apply_join_snapshot, despawn_leavers, load_player, save_player, write_player,
 };
-pub use player_dimension_change::{check_departure, depart_players};
+pub use player_dimension_change::{
+    ChangeDimensionRequest, DimensionChangeCause, check_departure, depart_players,
+};
 pub use player_flow_plugin::{InboundPlayerDespawnSet, PlayerFlowPlugin};
 pub use player_order::{
     DepartureRequests, OrderedPlayer, PlayerOrder, PlayerTeleportChange, SwingOrder, TeleportOrder,

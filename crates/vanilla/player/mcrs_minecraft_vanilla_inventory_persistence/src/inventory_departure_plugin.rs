@@ -1,7 +1,7 @@
 use bevy_app::{App, Last, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
-use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
+use mcrs_minecraft_engine_player_flow::ChangeDimensionRequest;
 use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 
