@@ -1,9 +1,9 @@
+use std::collections::BTreeMap;
+
 use bevy_app::App;
+use mcrs_minecraft_dimension_key::dimension_type_keys;
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntries, DimensionEntry, StructureGeneration,
-};
 use mcrs_schedule_fixtures::ambiguous_schedules;
 
 #[test]
@@ -18,13 +18,9 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
             .to_string(),
     );
     plugins.network.announce_on_lan = false;
-    plugins.worlds.dimensions = Some(DimensionEntries::from([(
+    plugins.worlds.dimensions = Some(BTreeMap::from([(
         "mcrs:ambiguity".parse().expect("a valid identifier"),
-        DimensionEntry {
-            dimension_type: crate::support::dimension_type("minecraft:overworld"),
-            generator: crate::support::flat_without_layers(),
-            structures: StructureGeneration::On,
-        },
+        crate::support::flat_template(dimension_type_keys::OVERWORLD),
     )]));
     app.add_plugins(plugins);
     app.finish();

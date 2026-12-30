@@ -2,17 +2,23 @@ use crate::support::test_registries;
 use bevy_app::App;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
+use mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD as OVERWORLD_TYPE;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimensions::{DimensionStorage, DimensionTemplate};
+use mcrs_minecraft_engine_host::FailedStart;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_light_engine::block_light::BlockLightRegistry;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registries::{CurrentRegistries, Resolver};
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
+use mcrs_minecraft_worldgen_flat::FlatGenerator;
 
 use crate::support::{flat_without_layers, preset};
 
@@ -68,6 +74,53 @@ fn save_supplies_dimension_list_and_startup_builds_tables() {
             "test:extra"
         ]
     );
+    std::fs::remove_dir_all(world).unwrap();
+}
+
+#[test]
+fn a_server_list_opens_an_empty_overworld_and_refuses_another_storage() {
+    let world = scratch_world("server-list");
+    let started = |storage| {
+        let empty = DimensionTemplate {
+            storage,
+            ..DimensionTemplate::new(FlatGenerator::default())
+        };
+        booted(DimensionWorldsPlugin {
+            world: Some(WorldFolder::Save(world.clone())),
+            dimensions: Some([(OVERWORLD.into(), empty)].into()),
+            ..Default::default()
+        })
+    };
+
+    let mut refused = started(DimensionStorage::Memory);
+    refused.update();
+    assert_eq!(
+        refused.world().resource::<FailedStart>().0.to_string(),
+        "the dimension minecraft:overworld does not open: the storage of the dimension is the \
+         save of the world, and the template asks for the memory"
+    );
+    assert!(!world.join("level.dat").exists());
+    drop(refused);
+
+    let mut app = started(DimensionStorage::World);
+    crate::support::update_until_open(&mut app);
+    let recipes: Vec<_> = app
+        .world_mut()
+        .query::<&DimensionRecipe>()
+        .iter(app.world())
+        .cloned()
+        .collect();
+    let registries = app.world().resource::<CurrentRegistries>();
+    assert_eq!(
+        recipes,
+        [DimensionRecipe {
+            dimension_type: Resolver::id(&**registries, &OVERWORLD_TYPE.into()).unwrap(),
+            generator: flat_without_layers(),
+            seed: 0,
+            structures: StructureGeneration::On,
+        }]
+    );
+    drop(app);
     std::fs::remove_dir_all(world).unwrap();
 }
 
