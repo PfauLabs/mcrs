@@ -136,9 +136,8 @@ def main():
             x, y, z = state_place(index)
             server.ask(f"setblock {x} {y} {z} moving_piston", "Changed the block")
         for index, (block, _) in enumerate(PAIRS.values()):
-            if block != "stone":
-                x, y, z = pair_place(index)
-                server.ask(f"setblock {x} {y} {z} {block}", "Changed the block")
+            x, y, z = pair_place(index)
+            server.ask(f"setblock {x} {y} {z} {block}", "Changed the block")
         server.ask("forceload remove 0 0", "Unmarked|force loaded")
         server.stop()
         out.append({"step": "tags of a saved chest", "types": types(work)})
