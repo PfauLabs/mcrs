@@ -997,12 +997,15 @@ Provenance: `source_suggested`. Confidence: high.
   `multiplayer.disconnect.slow_login`. Then it closes the connection.
 - **Behavior:** the count includes the time of the session server check and of the
   wait for a duplicate player.
+- **Behavior:** the timeout does not end the wait for the player file of a departed player. While
+  a write of this file does not end, each login with the same profile id waits and times out.
 - **Behavior:** independent of this count, each side closes the connection when it
   reads no byte for 30 seconds. It sends no packet in that case. The reason is
   `disconnect.timeout`.
 - **Note:** 600 ticks is 30 seconds when the server is not overloaded.
 
-Provenance: `source_suggested`. Confidence: high.
+Provenance: `source_suggested`, `design` for the wait after a timeout. Reason for the design: an
+old write that ends after a newer one loses the state of the player. Confidence: high.
 
 ### LOGIN-OTH-005: Close texts
 

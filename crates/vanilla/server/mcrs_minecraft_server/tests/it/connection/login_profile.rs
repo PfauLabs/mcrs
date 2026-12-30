@@ -615,7 +615,7 @@ fn shutdown_after_login_finished_disconnects_in_switched_protocol() {
 }
 
 #[test]
-fn a_login_held_for_a_save_that_never_comes_ends_after_six_hundred_ticks() {
+fn a_login_that_times_out_leaves_the_next_one_waiting_for_the_same_save() {
     let mut app = server(None);
     let dim = dimension(&mut app);
 
@@ -648,9 +648,14 @@ fn a_login_held_for_a_save_that_never_comes_ends_after_six_hundred_ticks() {
 
     let mut third = connect(&mut app);
     send_hello(&mut app, &third, "Steve", Uuid::new_v4());
+    app.update();
+    assert_eq!(ids(&third.received(&mut app)), [LoginCompression::ID]);
+
+    forget_departures(app.world_mut(), |departing| departing.dim == dim);
+    app.update();
     assert_eq!(
         ids(&third.received(&mut app)),
-        [LoginCompression::ID, ClientboundLoginFinished::ID]
+        [ClientboundLoginFinished::ID]
     );
     assert_eq!(sessions_under(&mut app, STEVE), [anchor(&app, &third)]);
 }
