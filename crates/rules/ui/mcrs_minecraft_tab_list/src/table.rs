@@ -58,6 +58,11 @@ impl TabRows {
             }));
         self.measured.sort_unstable();
     }
+
+    fn release_spare(&mut self) {
+        self.entries.shrink_to_fit();
+        self.measured.shrink_to_fit();
+    }
 }
 
 #[derive(Debug, Default)]
@@ -107,6 +112,16 @@ impl TabTable {
     pub fn commit(&mut self) {
         self.held.entries.clone_from(&self.wanted.entries);
         self.held.measured.clone_from(&self.wanted.measured);
+    }
+
+    pub fn release_spare(&mut self) {
+        self.slots.shrink_to_fit();
+        self.rows.shrink_to_fit();
+        self.common.shrink_to_fit();
+        self.hidden.shrink_to_fit();
+        self.own.shrink_to_fit();
+        self.held.release_spare();
+        self.wanted.release_spare();
     }
 
     pub fn compute(&mut self, content: &TabContent, scratch: &mut TabScratch) {

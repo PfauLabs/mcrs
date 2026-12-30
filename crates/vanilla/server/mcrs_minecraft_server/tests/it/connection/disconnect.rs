@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection};
 use mcrs_minecraft_engine_edge::{disconnect_players, receive_dim_outputs};
+use mcrs_minecraft_engine_packet_events::PacketIds;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_profile::ProfileProperties;
@@ -75,6 +76,7 @@ fn deliver(app: &mut App, dim: Entity, client: ClientOutput) {
             dim,
             client,
             departures: Vec::new(),
+            unobserved: PacketIds::default(),
         });
     receive_dim_outputs(app.world_mut());
 }

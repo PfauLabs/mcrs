@@ -469,33 +469,18 @@ artefact have no sign entries). Kind: semantic. Confidence: high. Experiment: no
 ### BEM-SHAPE-011: The other half of a double chest
 
 - **Inputs:** a block state of a block of BEM-SHAPE-001 with `type` `left` or `right`, at the
-  block position `p`; the block state at the neighbour position of item 2.
+  block position `p`; the block state at the partner position of `p`.
 - **Behavior:**
-  1. The table gives the direction to the other half for each `type` and each `facing`. For
-     `left`, it is the clockwise direction of `facing`. For `right`, it is the opposite of that
-     direction.
-  2. The neighbour position is `p` plus the step of that direction.
-  3. The block at the neighbour position is the other half when all these conditions are true:
-     - Its block is the same block as the block at `p`.
-     - Its `type` is the other value of `left` and `right`.
-     - Its `facing` is the same as the `facing` at `p`.
-  4. Else the chest has no other half. A rule that reads the other half then uses the chest as a
-     single chest.
+  1. `chest-pairs.md`, CHP-PAIR-001, gives the partner position. CHP-PAIR-002 of the same document
+     gives the conditions for the other half.
+  2. When the conditions are false, the chest has no other half. A rule that reads the other half
+     then uses the chest as a single chest.
+  3. The shape of the chest comes only from its own `type` (BEM-SHAPE-001). A half with no other half
+     keeps the shape of a half.
+- **Postconditions:** two halves that face `north` are a pair: the half `left` is west of the half
+  `right`.
 
-| `facing` | Direction to the other half, `type` `left` | Direction to the other half, `type` `right` |
-|----------|--------------------------------------------|---------------------------------------------|
-| `north` | `east` | `west` |
-| `south` | `west` | `east` |
-| `west` | `north` | `south` |
-| `east` | `south` | `north` |
-
-- **Postconditions:**
-  - Two halves that face `north` are a pair: the half `left` is west of the half `right`.
-  - A chest with `type` `single` has no other half.
-  - A `copper_chest` with `type` `left` next to an `exposed_copper_chest` with `type` `right` has
-    no other half, because the blocks are not the same block.
-
-Provenance: `source_suggested`. Kind: semantic. Confidence: high.
+Provenance: `chest-pairs.md`. Kind: semantic. Confidence: high.
 
 ---
 

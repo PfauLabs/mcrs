@@ -1,4 +1,4 @@
-use bevy_app::{App, Update};
+use bevy_app::{App, FixedPreUpdate, Update};
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use bytes::Bytes;
@@ -10,7 +10,9 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::{InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot};
+use mcrs_minecraft_engine_shared::{
+    DimInboxDrain, InboundPackets, InboundPlayerPacket, InboundPlayerSpawn, PersistedSnapshot,
+};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_protocol::{ConnectionState, Packet};
@@ -54,13 +56,8 @@ fn record_host_outbound(
     }
 }
 
-fn record_sub_inbound(
-    mut msgs: ResMut<Messages<InboundPlayerPacket>>,
-    mut log: ResMut<InboundLog>,
-) {
-    for msg in msgs.drain() {
-        log.0.push(msg.id);
-    }
+fn record_sub_inbound(packets: Res<InboundPackets>, mut log: ResMut<InboundLog>) {
+    log.0.extend(packets.0.iter().map(|packet| packet.id));
 }
 
 fn outbound_latency_is_one_host_tick() {
@@ -111,7 +108,10 @@ fn messages_sent_before_a_dimension_boots_arrive_in_order_on_its_first_tick() {
     {
         let sub = host_app::sub_app(&mut app, label_entity);
         sub.world_mut().init_resource::<InboundLog>();
-        sub.add_systems(Update, record_sub_inbound);
+        sub.add_systems(
+            FixedPreUpdate,
+            record_sub_inbound.in_set(DimInboxDrain::After),
+        );
     }
 
     let session = PlayerSession(1);

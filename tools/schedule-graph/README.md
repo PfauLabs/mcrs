@@ -17,7 +17,7 @@ cargo run -p mcrs_minecraft_schedule_graph -- [--schedule FixedUpdate] [--phase 
 The tool writes DOT and SVG files and one `index.html`. It prints the path of the page.
 SVG files and the page need Graphviz `dot` on `PATH`. Without it, the tool writes only the DOT files.
 
-The app is `MinecraftServerPlugins::embedded()` with the `minecraft:debug_all_block_states` world preset. The pictures show the overworld dimension.
+The app is `MinecraftServerPlugins::embedded()` with the `minecraft:flat` world preset. The pictures show the overworld dimension.
 A plugin that another application adds does not show.
 
 ## How to read the page

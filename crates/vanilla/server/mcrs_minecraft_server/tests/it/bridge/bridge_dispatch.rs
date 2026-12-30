@@ -938,6 +938,7 @@ fn an_idle_connection_is_visited_once_a_second_and_ended_when_its_peer_closes() 
 
     let mut world = build_bridge_world();
     world.init_resource::<DimInputs>();
+    world.init_resource::<mcrs_minecraft_engine_packet_events::UnobservedPackets>();
     world.insert_resource(PacketDispatcher::serverbound());
     let mut spawn_in_play = || {
         let (raw, outgoing, inbound) = mock_connection::make_mock_raw_connection_full();

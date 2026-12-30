@@ -306,7 +306,8 @@ all of these conditions are true:
 In other cases, the break removes only the head. See experiment E64.
 
 **BRK-PRT-006** (`black_box_confirmed`, semantic). A break of one half of a double chest changes the
-other half to a single chest. Both changes reach the breaker in one block update of the section.
+other half to a single chest (`chest-pairs.md`, CHP-UPD-002). Both changes reach the breaker in one
+block update of the section.
 
 ## 5. Drops
 
