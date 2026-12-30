@@ -61,7 +61,7 @@ impl Plugin for ServerCorePlugin {
         mcrs_minecraft_assets::packs::register_pack_sources(
             app,
             &roots,
-            PackLayering {
+            &PackLayering {
                 local_packs: self.local_packs.clone(),
                 builtin: self.builtin_assets,
             },

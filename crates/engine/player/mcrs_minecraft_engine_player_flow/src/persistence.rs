@@ -30,6 +30,9 @@ use mcrs_minecraft_save::{
 };
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+use std::collections::hash_map::Entry;
+use std::ops::Range;
 use std::path::PathBuf;
 use tracing::error;
 
@@ -470,19 +473,27 @@ fn capture_dimension(
 
 #[derive(Resource, Default)]
 pub struct PlayerSaveQueue {
-    writers: FxHashMap<Uuid, BackgroundWriter<PlayerBatch>>,
+    writers: FxHashMap<Uuid, PlayerWriter>,
     released: Vec<PlayerSession>,
-    failed: bool,
+    failed: Vec<u64>,
+    next: u64,
+    requested: Range<u64>,
+}
+
+#[derive(Default)]
+struct PlayerWriter {
+    writer: BackgroundWriter<PlayerBatch>,
+    numbers: VecDeque<u64>,
 }
 
 pub(crate) struct HandedPlayerWrite {
     uuid: Uuid,
-    writer: Option<BackgroundWriter<PlayerBatch>>,
+    writer: Option<PlayerWriter>,
 }
 
 impl Drop for HandedPlayerWrite {
     fn drop(&mut self) {
-        if let Some(writer) = self.writer.take() {
+        if let Some(PlayerWriter { writer, .. }) = self.writer.take() {
             writer.detach();
         }
     }
@@ -498,7 +509,7 @@ impl std::fmt::Debug for HandedPlayerWrite {
 }
 
 struct PendingPlayerSave {
-    file: PlayerFile,
+    file: Option<PlayerFile>,
     release: Option<PlayerSession>,
 }
 
@@ -521,13 +532,11 @@ impl WriteJob for PlayerBatch {
         self.0
             .into_iter()
             .map(|PendingPlayerSave { file, release }| {
-                let saved = match write_player_dat(&file.dir, file.uuid, &file.dat) {
-                    Ok(()) => true,
-                    Err(err) => {
-                        error!(uuid = %file.uuid, "player data not saved: {err}");
-                        false
-                    }
-                };
+                let saved = file.is_none_or(|PlayerFile { dir, uuid, dat }| {
+                    write_player_dat(&dir, uuid, &dat)
+                        .inspect_err(|err| error!(%uuid, "player data not saved: {err}"))
+                        .is_ok()
+                });
                 SavedPlayer { release, saved }
             })
             .collect()
@@ -535,15 +544,24 @@ impl WriteJob for PlayerBatch {
 }
 
 impl PlayerSaveQueue {
-    fn queue(&mut self, file: PlayerFile, release: Option<PlayerSession>) {
+    fn queue(&mut self, uuid: Uuid, file: Option<PlayerFile>, release: Option<PlayerSession>) {
         let Self {
             writers,
             released,
             failed,
+            next,
+            ..
         } = self;
-        writers.entry(file.uuid).or_default().submit(
+        if file.is_none() && !writers.contains_key(&uuid) {
+            released.extend(release);
+            return;
+        }
+        let PlayerWriter { writer, numbers } = writers.entry(uuid).or_default();
+        numbers.push_back(*next);
+        *next += 1;
+        writer.submit(
             PlayerBatch(vec![PendingPlayerSave { file, release }]),
-            |done| Self::finish(released, failed, done),
+            |done| Self::finish(numbers, released, failed, done),
         );
     }
 
@@ -552,9 +570,10 @@ impl PlayerSaveQueue {
             writers,
             released,
             failed,
+            ..
         } = self;
-        writers.retain(|_, writer| {
-            writer.reap(|done| Self::finish(released, failed, done));
+        writers.retain(|_, PlayerWriter { writer, numbers }| {
+            writer.reap(|done| Self::finish(numbers, released, failed, done));
             !writer.is_idle()
         });
     }
@@ -564,17 +583,26 @@ impl PlayerSaveQueue {
             writers,
             released,
             failed,
+            ..
         } = self;
-        for writer in writers.values_mut() {
-            writer.flush(|done| Self::finish(released, failed, done));
+        for PlayerWriter { writer, numbers } in writers.values_mut() {
+            writer.flush(|done| Self::finish(numbers, released, failed, done));
         }
         writers.clear();
     }
 
-    fn finish(released: &mut Vec<PlayerSession>, failed: &mut bool, done: Vec<SavedPlayer>) {
+    fn finish(
+        numbers: &mut VecDeque<u64>,
+        released: &mut Vec<PlayerSession>,
+        failed: &mut Vec<u64>,
+        done: Vec<SavedPlayer>,
+    ) {
         for player in done {
-            *failed |= !player.saved;
+            let number = numbers.pop_front();
             released.extend(player.release);
+            if !player.saved {
+                failed.extend(number);
+            }
         }
     }
 
@@ -586,9 +614,13 @@ impl PlayerSaveQueue {
     }
 
     pub(crate) fn take_over(&mut self, mut handed: HandedPlayerWrite) {
-        if let std::collections::hash_map::Entry::Vacant(entry) = self.writers.entry(handed.uuid)
-            && let Some(writer) = handed.writer.take()
+        if let Entry::Vacant(entry) = self.writers.entry(handed.uuid)
+            && let Some(mut writer) = handed.writer.take()
         {
+            for number in &mut writer.numbers {
+                *number = self.next;
+                self.next += 1;
+            }
             entry.insert(writer);
         }
     }
@@ -597,7 +629,16 @@ impl PlayerSaveQueue {
         self.writers.is_empty() && self.released.is_empty()
     }
 
-    pub fn take_failed(&mut self) -> bool {
+    pub fn requested(&self) -> Range<u64> {
+        self.requested.clone()
+    }
+
+    pub fn oldest(&self) -> Option<u64> {
+        let oldest = |writer: &PlayerWriter| writer.numbers.front().copied();
+        self.writers.values().filter_map(oldest).min()
+    }
+
+    pub fn take_failed(&mut self) -> Vec<u64> {
         std::mem::take(&mut self.failed)
     }
 }
@@ -820,15 +861,18 @@ fn file_target(world: &World, player: Entity) -> Option<(PathBuf, Uuid)> {
     Some((save, uuid))
 }
 
-fn queue_player_file(world: &mut World, file: Option<PlayerFile>, release: Option<PlayerSession>) {
-    let Some(file) = file else {
-        if let Some(session) = release {
-            world.write_message(OutboundPlayerReleased { session });
-        }
-        return;
-    };
+fn queue_player_file(
+    world: &mut World,
+    player: Entity,
+    file: Option<PlayerFile>,
+    release: Option<PlayerSession>,
+) {
+    let uuid = world.get::<GameProfile>(player).map(|profile| profile.id);
     let mut queue = world.get_resource_or_init::<PlayerSaveQueue>();
-    queue.queue(file, release);
+    match uuid {
+        Some(uuid) => queue.queue(uuid, file, release),
+        None => queue.released.extend(release),
+    }
     report_released(world);
 }
 
@@ -845,10 +889,15 @@ pub fn despawn_leavers(world: &mut World, leavers: &[Leaver]) {
             world.write_message(OutboundPlayerReleased { session });
             continue;
         };
-        let file = file.filter(|_| world.get_entity(player).is_ok());
-        queue_player_file(world, file, Some(session));
+        queue_player_file(world, player, file, Some(session));
         world.despawn(player);
         world.write_message(OutboundPlayerLeft { session });
+    }
+    if world
+        .get_resource::<SaveRequest>()
+        .is_some_and(|request| request.writes_all())
+    {
+        flush_player_saves(world);
     }
 }
 
@@ -879,7 +928,7 @@ fn report_released(world: &mut World) {
 
 pub fn write_player(world: &mut World, player: Entity, cause: CaptureCause) {
     let file = player_file(world, player, cause);
-    queue_player_file(world, file, None);
+    queue_player_file(world, player, file, None);
     flush_player_saves(world);
 }
 
@@ -888,13 +937,16 @@ pub fn autosave_players(world: &mut World) {
         .query_filtered::<Entity, With<Player>>()
         .iter(world)
         .collect();
+    let first = world.get_resource_or_init::<PlayerSaveQueue>().next;
     for player in players {
         if let Some(file) = player_file(world, player, CaptureCause::Autosave) {
             world
                 .get_resource_or_init::<PlayerSaveQueue>()
-                .queue(file, None);
+                .queue(file.uuid, Some(file), None);
         }
     }
+    let mut queue = world.get_resource_or_init::<PlayerSaveQueue>();
+    queue.requested = first..queue.next;
 }
 
 pub(crate) fn player_saves_pending(queue: Res<PlayerSaveQueue>) -> bool {
@@ -1251,7 +1303,13 @@ mod tests {
         let mut app = App::new();
         app.add_message::<OutboundPlayerReleased>();
         app.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
+            writers: FxHashMap::from_iter([(
+                test_profile().id,
+                PlayerWriter {
+                    writer: BackgroundWriter::running(task),
+                    numbers: VecDeque::from([0, 1]),
+                },
+            )]),
             ..Default::default()
         });
         app.add_systems(
@@ -1261,10 +1319,9 @@ mod tests {
         app
     }
 
-    fn released(app: &mut App) -> Vec<u32> {
-        let mut messages = app
-            .world_mut()
-            .resource_mut::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();
+    fn released(world: &mut World) -> Vec<u32> {
+        let mut messages =
+            world.resource_mut::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();
         messages
             .drain()
             .map(|released| released.session.0)
@@ -1277,7 +1334,10 @@ mod tests {
         let mut app = app_with_running_writes(gate);
 
         app.update();
-        assert!(released(&mut app).is_empty(), "the write has not finished");
+        assert!(
+            released(app.world_mut()).is_empty(),
+            "the write has not finished"
+        );
         assert!(!app.world().resource::<PlayerSaveQueue>().is_idle());
 
         open.send(()).unwrap();
@@ -1290,10 +1350,10 @@ mod tests {
         }
         let mut queue = app.world_mut().resource_mut::<PlayerSaveQueue>();
         assert!(queue.is_idle());
-        assert!(queue.take_failed(), "a failed write is reported once");
-        assert!(!queue.take_failed());
+        assert_eq!(queue.take_failed(), [1], "a failed write is reported once");
+        assert!(queue.take_failed().is_empty());
         assert_eq!(
-            released(&mut app),
+            released(app.world_mut()),
             [7, 8],
             "a failed write still releases the player"
         );
@@ -1308,7 +1368,7 @@ mod tests {
 
         app.update();
         assert!(app.world().resource::<PlayerSaveQueue>().is_idle());
-        assert_eq!(released(&mut app), [7, 8]);
+        assert_eq!(released(app.world_mut()), [7, 8]);
     }
 
     fn spawn_carriable_player(world: &mut World) -> Entity {
@@ -1351,10 +1411,19 @@ mod tests {
                 bevy_tasks::futures_lite::future::yield_now().await;
             }
             finished.store(true, Ordering::SeqCst);
-            Vec::new()
+            vec![SavedPlayer {
+                release: None,
+                saved: false,
+            }]
         });
         world.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
+            writers: FxHashMap::from_iter([(
+                test_profile().id,
+                PlayerWriter {
+                    writer: BackgroundWriter::running(task),
+                    numbers: VecDeque::from([3]),
+                },
+            )]),
             ..Default::default()
         });
         RunningWrite { open, done }
@@ -1405,14 +1474,19 @@ mod tests {
         for departure in departures {
             world.write_message(crate::PlayerTransfer::Arrive(departure));
         }
+        world.insert_resource(PlayerSaveQueue {
+            next: 5,
+            ..Default::default()
+        });
         crate::player_dimension_change::receive_transfers(world);
+        assert_eq!(world.resource::<PlayerSaveQueue>().oldest(), Some(5));
         let arrived = world
             .query_filtered::<Entity, With<Player>>()
             .single(world)
             .unwrap();
 
         let file = player_file(world, arrived, CaptureCause::Autosave);
-        queue_player_file(world, file, None);
+        queue_player_file(world, arrived, file, None);
         let mut queue = world.resource_mut::<PlayerSaveQueue>();
         queue.reap();
         assert!(
@@ -1420,7 +1494,7 @@ mod tests {
                 && queue
                     .writers
                     .get(&test_profile().id)
-                    .is_some_and(BackgroundWriter::has_pending),
+                    .is_some_and(|player| player.writer.has_pending()),
             "the new write waits for the running one"
         );
 
@@ -1431,8 +1505,32 @@ mod tests {
             queue.is_idle()
         }));
         assert!(write.is_done());
+        assert_eq!(world.resource_mut::<PlayerSaveQueue>().take_failed(), [5]);
         assert!(read_player_dat(&dir, test_profile().id).unwrap().is_some());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_player_without_a_file_is_released_behind_the_running_write_of_its_file() {
+        let mut world = World::new();
+        world.init_resource::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();
+        world.init_resource::<bevy_ecs::message::Messages<OutboundPlayerLeft>>();
+        let player = spawn_carriable_player(&mut world);
+        let write = hold_a_running_write(&mut world);
+        let leaver = Leaver {
+            session: PlayerSession(1),
+            player: Some(player),
+        };
+
+        despawn_leavers(&mut world, &[leaver]);
+        assert!(
+            released(&mut world).is_empty(),
+            "the earlier write still runs"
+        );
+
+        write.open.send(()).unwrap();
+        flush_player_saves(&mut world);
+        assert_eq!(released(&mut world), [1]);
     }
 
     #[test]

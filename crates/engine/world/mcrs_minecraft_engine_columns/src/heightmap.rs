@@ -1,4 +1,4 @@
-use bevy_app::{App, Last, Plugin, PreUpdate};
+use bevy_app::{App, Last, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -20,28 +20,22 @@ pub struct BlockHeightmapPredicates(pub HeightmapPredicates);
 pub struct HeightmapPredicatesPlugin;
 
 impl Plugin for HeightmapPredicatesPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_systems(
-            PreUpdate,
-            rebuild_heightmap_predicates.run_if(resource_exists_and_changed::<CurrentRegistries>),
-        );
-    }
-}
+    fn build(&self, _app: &mut App) {}
 
-fn rebuild_heightmap_predicates(
-    mut commands: Commands,
-    blocks: Res<Blocks>,
-    registries: Res<CurrentRegistries>,
-) {
-    let Some(tags) = registries.tags::<Block>() else {
-        tracing::error!(
-            "the registries declare no block registry with its tags; the heightmap predicates stay as they were"
-        );
-        return;
-    };
-    commands.insert_resource(BlockHeightmapPredicates(heightmap_predicates(
-        &blocks, &tags,
-    )));
+    fn finish(&self, app: &mut App) {
+        let world = app.world();
+        let tags = world
+            .get_resource::<CurrentRegistries>()
+            .and_then(|registries| registries.tags::<Block>());
+        let (Some(blocks), Some(tags)) = (world.get_resource::<Blocks>(), tags) else {
+            tracing::error!(
+                "the registries declare no block registry with its tags; there are no heightmap predicates"
+            );
+            return;
+        };
+        let predicates = BlockHeightmapPredicates(heightmap_predicates(blocks, &tags));
+        app.insert_resource(predicates);
+    }
 }
 
 #[derive(Resource, Default, Debug)]

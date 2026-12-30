@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::empty_noise::empty_noise;
 use bevy_app::{App, AppExit};
 use mcrs_minecraft_engine_host::WorldOpenError;
 use mcrs_minecraft_engine_server::{
@@ -10,6 +11,7 @@ use mcrs_minecraft_engine_server::{
 use mcrs_minecraft_engine_shared::Weather;
 fn server_app(world: PathBuf) -> Result<App, &'static str> {
     let mut app = App::new();
+    app.insert_resource(empty_noise());
     app.add_plugins((
         ServerCorePlugin {
             owns_task_pools: false,
@@ -90,7 +92,7 @@ fn a_server_thread_saves_and_finishes_on_request() {
         let mut thread = ServerThread::start(move || build(folder)).unwrap();
         let deadline = Instant::now() + Duration::from_secs(60);
         let finished = loop {
-            if thread.address().is_some() {
+            if thread.address().is_some() && world.join("level.dat").exists() {
                 thread.request_shutdown();
             }
             if let Some(finished) = thread.try_finish() {

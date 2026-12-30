@@ -8,7 +8,6 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
 use mcrs_minecraft_worldgen_feature::pool::PoolElement;
-use mcrs_minecraft_worldgen_generator::structures::placed_structures;
 use mcrs_minecraft_worldgen_generator::world_tables::{DimensionInputs, WorldTables};
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::{
     corpus_features, possible_biome_mask,
@@ -20,6 +19,28 @@ use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, Frozen
 use mcrs_minecraft_worldgen_structure::{PoolAlias, Structure};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
+
+fn placed_in(
+    corpus: &Corpus,
+    dimensions: &[FixedBitSet],
+) -> Checked<BTreeSet<ResourceLocationBuf>> {
+    let every = frozen();
+    let mut placed = BTreeSet::new();
+    for entry in corpus.sets.values().flat_map(|set| &set.structures) {
+        let id = every
+            .structure_ids
+            .get(&entry.structure)
+            .or_fault(&entry.structure)?;
+        let biomes = &every.structure(*id).or_fault(&entry.structure)?.biomes;
+        if dimensions
+            .iter()
+            .any(|dimension| !biomes.is_disjoint(dimension))
+        {
+            placed.insert(entry.structure.clone());
+        }
+    }
+    Ok(placed)
+}
 
 #[derive(Debug, Default, PartialEq)]
 struct Tables {
@@ -39,30 +60,14 @@ impl Tables {
         let every = frozen();
         let mut tables = Self::default();
         let mut pending = Vec::new();
-        for set in corpus.sets.values() {
-            for entry in &set.structures {
-                let id = every
-                    .structure_ids
-                    .get(&entry.structure)
-                    .or_fault(&entry.structure)?;
-                let biomes = &every.structure(*id).or_fault(&entry.structure)?.biomes;
-                if dimensions
-                    .iter()
-                    .all(|dimension| biomes.is_disjoint(dimension))
-                {
-                    continue;
-                }
-                let structure = corpus
-                    .structures
-                    .get(&entry.structure)
-                    .or_fault(&entry.structure)?;
-                tables
-                    .templates
-                    .extend(structure.templates().iter().map(|name| name.to_buf()));
-                if let Structure::Jigsaw { jigsaw, .. } = structure {
-                    pending.push(jigsaw.start_pool.clone());
-                    alias_targets(&jigsaw.pool_aliases, &mut pending);
-                }
+        for id in placed_in(corpus, dimensions)? {
+            let structure = corpus.structures.get(&id).or_fault(&id)?;
+            tables
+                .templates
+                .extend(structure.templates().iter().map(|name| name.to_buf()));
+            if let Structure::Jigsaw { jigsaw, .. } = structure {
+                pending.push(jigsaw.start_pool.clone());
+                alias_targets(&jigsaw.pool_aliases, &mut pending);
             }
         }
         while let Some(id) = pending.pop() {
@@ -127,12 +132,7 @@ fn a_dimension_freezes_the_pools_and_the_templates_its_structures_can_name() -> 
     let nether = possible_biome_mask(&preset("minecraft:nether"));
     let end = possible_biome_mask(&BiomeSource::TheEnd);
     let tables = |dimensions: &[FixedBitSet]| -> Checked<Tables> {
-        let placed = placed_structures(
-            test_registries(),
-            &corpus.sets,
-            &corpus.structures,
-            dimensions,
-        )?;
+        let placed = placed_in(&corpus, dimensions)?;
         let asked = RefCell::new(Vec::new());
         let frozen = Tables::of(&freeze_placed(&corpus, &placed, &|names| {
             asked.borrow_mut().extend(names.iter().cloned());

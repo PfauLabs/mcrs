@@ -1,6 +1,5 @@
 use std::collections::hash_map::Entry;
 use std::mem;
-use std::vec::Drain;
 
 use bevy_ecs::component::Component;
 use mcrs_minecraft_engine_bus::PlayerView;
@@ -13,7 +12,7 @@ use rustc_hash::FxHashMap;
 #[derive(Component, Debug, Default)]
 pub struct ColumnRequests {
     asked: FxHashMap<ColumnPos, GenerationPin>,
-    wanted: Vec<GenerationWant>,
+    wanted: Vec<(GenerationWant, Ask)>,
     views: ForeignViews,
     views_changed: bool,
     centres: Vec<ColumnPos>,
@@ -21,9 +20,22 @@ pub struct ColumnRequests {
     coverage: Vec<ColumnCoverage>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ask {
+    First,
+    Raised,
+}
+
 impl ColumnRequests {
-    pub fn take_wanted(&mut self) -> Drain<'_, GenerationWant> {
-        self.wanted.drain(..)
+    pub fn take_wanted(&mut self) -> impl Iterator<Item = GenerationWant> + '_ {
+        self.wanted.drain(..).map(|(want, _)| want)
+    }
+
+    pub(crate) fn take_new_columns(&mut self) -> impl Iterator<Item = ColumnPos> + '_ {
+        self.wanted
+            .drain(..)
+            .filter(|(_, ask)| *ask == Ask::First)
+            .map(|(want, _)| want.column)
     }
 
     pub fn take_changed_interest(&mut self) -> Option<Vec<ColumnCoverage>> {
@@ -40,16 +52,18 @@ impl ColumnRequests {
     }
 
     pub(crate) fn ask(&mut self, column: ColumnPos, pin: GenerationPin, kind: WantKind) {
-        match self.asked.entry(column) {
+        let ask = match self.asked.entry(column) {
             Entry::Occupied(mut asked) if pin > *asked.get() => {
                 asked.insert(pin);
+                Ask::Raised
             }
             Entry::Vacant(vacant) if kind == WantKind::IfMissing => {
                 vacant.insert(pin);
+                Ask::First
             }
             _ => return,
-        }
-        self.wanted.push(GenerationWant { column, pin });
+        };
+        self.wanted.push((GenerationWant { column, pin }, ask));
     }
 
     pub(crate) fn apply_view(&mut self, view: PlayerView) {

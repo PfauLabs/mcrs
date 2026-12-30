@@ -41,10 +41,14 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
                 tracing::error!(to = %request.to, "a dimension change names its own dimension");
                 return None;
             }
-            let mut arrival = Arrival::absolute(request.transform);
-            if request.cause == DimensionChangeCause::Respawn {
-                arrival.kept = KeptPlayerData::new();
-            }
+            let arrival = match request.cause {
+                DimensionChangeCause::Travel => Arrival::absolute(request.transform),
+                DimensionChangeCause::Respawn => Arrival {
+                    kept: KeptPlayerData::new(),
+                    ..Arrival::at_world_spawn(request.transform)
+                },
+                DimensionChangeCause::Eviction => Arrival::at_world_spawn(request.transform),
+            };
             Some(DepartureRequest {
                 player: request.player,
                 to: request.to,

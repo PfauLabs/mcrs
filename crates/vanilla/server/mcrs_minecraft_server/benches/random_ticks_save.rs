@@ -20,6 +20,7 @@ use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, FactFlags, StateFacts, StepBlocks, StepSchedule, StepUpdates,
     StepWrites,
 };
+use mcrs_minecraft_chunk::section_states;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_core::Baked;
@@ -29,7 +30,6 @@ use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::{
     RandomListing, RandomTickIndex, SectionBundle, SectionIndex, Ticking, WorldViewMut,
-    section_states,
 };
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{

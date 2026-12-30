@@ -65,7 +65,7 @@ fn flattened_type(field: &mut Field) -> Result<Option<Type>> {
 pub(crate) fn held_copy(
     input: &DeriveInput,
     dropped: &[&str],
-    read_as_text: Option<&Ident>,
+    read_elsewhere: Option<&Ident>,
 ) -> Result<HeldCopy> {
     let mut copy = input.clone();
     let name = held_name(&input.ident);
@@ -77,7 +77,7 @@ pub(crate) fn held_copy(
     replace(&mut copy.attrs, dropped, [parse_quote!(remote = #remote)])?;
     if let Data::Enum(data) = &mut copy.data {
         for variant in &mut data.variants {
-            if read_as_text == Some(&variant.ident) {
+            if read_elsewhere == Some(&variant.ident) {
                 let skip: Meta = parse_quote!(skip_deserializing);
                 replace(&mut variant.attrs, &["untagged"], [skip])?;
             } else {

@@ -19,7 +19,7 @@ use mcrs_minecraft_save::{
     read_weather, read_world_clocks, read_world_gen_settings, write_birth_clock, write_game_rules,
     write_level_dat, write_weather, write_world_clocks, write_world_gen_settings,
 };
-use mcrs_minecraft_world_preset::dimension::{Dimensions, StructureGeneration};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, StructureGeneration};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -619,7 +619,7 @@ fn registries() -> &'static Registries {
     test_registries()
 }
 
-fn normal_dimensions() -> Dimensions {
+fn normal_dimensions() -> DimensionEntries {
     let presets = registries()
         .registry::<WorldPreset>()
         .expect("the presets are loaded");

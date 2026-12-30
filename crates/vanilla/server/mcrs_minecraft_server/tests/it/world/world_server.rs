@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
-use mcrs_minecraft_engine_server::{WorldFolder, runner};
+use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -87,8 +87,7 @@ impl WorldServer {
         (self.extend)(&mut app);
         app.finish();
         app.cleanup();
-        crate::support::update_until_playing(&mut app);
-        runner::between_ticks(&mut app);
+        crate::support::open_start_list(&mut app);
         app
     }
 }

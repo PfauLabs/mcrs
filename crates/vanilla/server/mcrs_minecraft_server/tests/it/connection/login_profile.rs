@@ -15,12 +15,13 @@ use mcrs_minecraft_engine_bridge::{
     PendingConnections, run_pending_flush,
 };
 use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, PacketTarget};
-use mcrs_minecraft_engine_channel::{JoinPose, JoinPrepared, ShutdownRequest, ToDim};
+use mcrs_minecraft_engine_channel::{DimClosed, JoinPose, JoinPrepared, ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::LoginMode;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Login, LoginRefusal};
 use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection};
-use mcrs_minecraft_engine_edge::forget_departures;
+use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_edge::{forget_departures, receive_dim_lifecycle};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
@@ -75,7 +76,7 @@ use std::slice;
 
 use crate::host_app::session_of;
 use crate::mock_connection;
-use crate::support::{self, chats, dimension_list_with_extra};
+use crate::support::{self, chats};
 
 const OPERATOR: Uuid = Uuid::from_u128(0x0bad_cafe_0000_4000_8000_0000_0000_0001);
 
@@ -93,6 +94,7 @@ fn server(host: Option<WorldHost>) -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.add_message::<OutboundPlayerPacket>();
     app.init_resource::<DimInputs>();
+    app.init_resource::<RunningDimensions>();
     app.init_resource::<BridgeFrames>();
     app.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
     app.init_resource::<PendingConnections>();
@@ -529,7 +531,6 @@ fn hide_guest_leave(mut leave: On<LeaveAnnouncement>) {
 fn an_observer_changes_or_removes_the_join_and_leave_messages() {
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     app.add_plugins((JoinAnnouncerPlugin, LeaveAnnouncerPlugin));
     app.add_observer(greet_steve_and_hide_guest);
     app.add_observer(hide_guest_leave);
@@ -614,7 +615,7 @@ fn shutdown_after_login_finished_disconnects_in_switched_protocol() {
 }
 
 #[test]
-fn a_login_held_for_a_save_that_never_comes_ends_after_six_hundred_ticks() {
+fn a_login_that_times_out_leaves_the_next_one_waiting_for_the_same_save() {
     let mut app = server(None);
     let dim = dimension(&mut app);
 
@@ -647,9 +648,16 @@ fn a_login_held_for_a_save_that_never_comes_ends_after_six_hundred_ticks() {
 
     let mut third = connect(&mut app);
     send_hello(&mut app, &third, "Steve", Uuid::new_v4());
+    app.update();
+    assert_eq!(ids(&third.received(&mut app)), [LoginCompression::ID]);
+
+    app.add_message::<DimClosed>();
+    app.world_mut().write_message(DimClosed { dim });
+    receive_dim_lifecycle(app.world_mut());
+    app.update();
     assert_eq!(
         ids(&third.received(&mut app)),
-        [LoginCompression::ID, ClientboundLoginFinished::ID]
+        [ClientboundLoginFinished::ID]
     );
     assert_eq!(sessions_under(&mut app, STEVE), [anchor(&app, &third)]);
 }
@@ -739,7 +747,6 @@ fn finish_configuration(app: &mut App, dim: Entity, username: &str, id: Uuid) ->
 fn a_session_finishing_configuration_while_another_under_its_id_plays_is_refused() {
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     let dim = dimension(&mut app);
     let mut clients = [
         finish_configuration(&mut app, dim, "Steve", STEVE),
@@ -785,7 +792,6 @@ fn a_refusal_at_the_entry_reaches_a_client_without_the_tag_as_the_members() {
     let (tagged, members) = support::sand_as_tag_and_as_members();
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     app.insert_resource(SetForm::Members);
     app.insert_resource(CurrentRegistries::new(test_registries().clone()));
     app.insert_resource(test_item_table());
@@ -817,7 +823,6 @@ struct Logins(Vec<Entity>);
 fn a_configuration_acknowledgement_without_a_request_ends_the_session() {
     let mut app = server(None);
     app.add_plugins((ConfigurationStatePlugin, PlayerPersistencePlugin));
-    app.insert_resource(dimension_list_with_extra());
     app.init_resource::<Logins>();
     app.add_observer(|login: On<Login>, mut logins: ResMut<Logins>| logins.0.push(login.entity));
     let dim = dimension(&mut app);

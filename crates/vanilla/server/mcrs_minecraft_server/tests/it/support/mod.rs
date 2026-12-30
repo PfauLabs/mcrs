@@ -14,18 +14,23 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_dimension::{DimensionList, InDimension};
+use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
+use mcrs_minecraft_engine_dimension::{InDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimensions::{DimensionTemplate, StartList};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player_state::{
     ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, PlayerAppearance,
 };
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
 use mcrs_minecraft_engine_section::{
-    RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking, air_section,
+    RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking,
 };
+use mcrs_minecraft_engine_server::runner::between_ticks;
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
+use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
@@ -36,9 +41,9 @@ use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::{TestCorpus, TestLoaded, tag_members};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_world_preset::dimension::{
-    DimensionEntry, Dimensions, StructureGeneration, bake,
-};
+use mcrs_minecraft_world_preset::FlatSettings;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
+use mcrs_minecraft_world_preset::dimension::{DimensionEntries, DimensionEntry, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use bevy_math::DVec3;
@@ -50,6 +55,7 @@ use mcrs_minecraft_engine_block::{BlockCommandsExt, BlockTurn};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnAudience, ColumnChange, OutboundPlayerPacket,
 };
+use mcrs_minecraft_engine_section::SectionStates;
 use mcrs_minecraft_engine_session::{PlayerSession, Session};
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
@@ -85,6 +91,13 @@ pub fn standalone_corpus() -> &'static (Blocks, Items) {
 
 static LOADED: LazyLock<TestLoaded> = LazyLock::new(|| TestLoaded::with(add_loot_tables));
 
+static HEIGHTMAP_PREDICATES: LazyLock<HeightmapPredicates> = LazyLock::new(|| {
+    let tags = test_registries()
+        .tags::<Block>()
+        .expect("the block tags are loaded");
+    heightmap_predicates(&standalone_corpus().0, &tags)
+});
+
 static CORPUS: LazyLock<TestCorpus> = LazyLock::new(|| TestCorpus::over(&LOADED.registries));
 
 pub fn test_registries() -> &'static Registries {
@@ -112,6 +125,27 @@ pub fn insert_registries(app: &mut App) {
     )
     .unwrap();
     app.insert_resource(test_item_table());
+    app.insert_resource(BlockHeightmapPredicates(HEIGHTMAP_PREDICATES.clone()));
+}
+
+pub fn flat_template(dimension_type: impl std::fmt::Display) -> DimensionTemplate {
+    DimensionTemplate {
+        dimension_type: dimension_type
+            .to_string()
+            .parse()
+            .expect("a dimension type is a valid identifier"),
+        ..DimensionTemplate::from_generator(flat_without_layers())
+    }
+}
+
+pub fn air_section() -> ChunkBlocks {
+    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR))
+}
+
+pub fn flat_without_layers() -> ChunkGenerator {
+    ChunkGenerator::Flat(FlatChunkGenerator {
+        settings: FlatSettings::default(),
+    })
 }
 
 pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
@@ -119,7 +153,7 @@ pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
         .unwrap_or_else(|error| panic!("the dimension type {name} is loaded: {error}"))
 }
 
-pub fn preset(name: impl std::fmt::Display) -> Dimensions {
+pub fn preset(name: impl std::fmt::Display) -> DimensionEntries {
     let presets = test_registries()
         .registry::<WorldPreset>()
         .expect("the presets are loaded");
@@ -132,31 +166,10 @@ pub fn preset(name: impl std::fmt::Display) -> Dimensions {
 }
 
 pub fn baked(
-    dimensions: &Dimensions,
+    dimensions: &DimensionEntries,
     registries: &Registries,
 ) -> Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)> {
     bake(dimensions, registries).expect("a list with an overworld bakes")
-}
-
-pub fn dimension_list_with_extra() -> DimensionList {
-    use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-
-    let mut dimensions = preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
-    dimensions.insert(
-        "test:extra".parse().unwrap(),
-        DimensionEntry {
-            dimension_type: dimension_type(
-                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
-            ),
-            generator: ChunkGenerator::Debug,
-            structures: StructureGeneration::On,
-        },
-    );
-    DimensionList::new(
-        baked(&dimensions, test_registries())
-            .into_iter()
-            .map(|(key, entry)| (key, entry.dimension_type)),
-    )
 }
 
 pub fn update_until_playing(app: &mut App) {
@@ -165,6 +178,23 @@ pub fn update_until_playing(app: &mut App) {
         assert!(Instant::now() < deadline, "never reached Playing");
         app.update();
     }
+}
+
+pub fn start_list_is_open(app: &App) -> bool {
+    let running = app.world().resource::<RunningDimensions>();
+    let mut listed = app.world().resource::<StartList>().iter();
+    listed.all(|row| running.find(&row.key).is_some())
+}
+
+pub fn open_start_list(app: &mut App) {
+    update_until_playing(app);
+    host_app::carry_out_orders_until(app, |app| start_list_is_open(app));
+    between_ticks(app);
+}
+
+pub fn update_until_open(app: &mut App) {
+    open_start_list(app);
+    app.update();
 }
 
 pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {

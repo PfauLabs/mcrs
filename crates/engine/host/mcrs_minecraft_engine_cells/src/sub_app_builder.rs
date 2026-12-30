@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use bevy_app::{FixedPreUpdate, FixedUpdate, Last, PluginsState, SubApp};
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
@@ -8,12 +10,15 @@ use mcrs_engine_store::Backing;
 use tracing::warn;
 
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
+use crate::folder_claims::FolderAccess;
 use crate::own_players::{OwnPlayers, report_own_players};
+use crate::resolve_dimension::NewDimensionFile;
+use crate::start_list::StartListUpdate;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
-use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_block::{BlockRequestPlugin, DimensionBlockRules};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
@@ -26,8 +31,11 @@ use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_dimension::{
-    DimSpawnRequest, DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter,
-    HasSkyLight, HasWeather, LevelEntropy, WorldSave, WorldSource,
+    DimensionPlugins, DimensionTypeConfig, DimensionTypeId, EntityIdCounter, HasSkyLight,
+    HasWeather, LevelEntropy, WorldSave, WorldSource,
+};
+use mcrs_minecraft_engine_dimensions::{
+    DimensionError, DimensionOrders, DimensionStorage, GeneratorType, GeneratorTypes,
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
@@ -36,44 +44,61 @@ use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::{
-    DimensionBuild, DimensionBuilders, DimensionBundle, DimensionPlugin, DimensionSeed, NotInSeed,
+    DimensionBuild, DimensionBuilders, DimensionBundle, DimensionPlugin, DimensionSeed,
     WorldPlacement, run_schedules_on_one_thread,
 };
+use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::RandomTickTable;
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_save::{Autosave, SaveError};
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::DimensionRecipe;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+
+#[derive(Debug, Clone)]
+pub(crate) struct DimSpawnRequest {
+    pub(crate) dimension: ResourceKeyBuf<Dimension>,
+    pub(crate) recipe: DimensionRecipe,
+    pub(crate) storage: DimensionStorage,
+    pub(crate) autosave: Autosave,
+}
 
 #[derive(Clone)]
 pub(crate) struct DimensionFacts {
     pub(crate) dimension: ResourceKeyBuf<Dimension>,
-    pub(crate) dimension_type: Id<DimensionType>,
+    pub(crate) recipe: DimensionRecipe,
+    pub(crate) autosave: Autosave,
+    pub(crate) storage: DimensionStorage,
     pub(crate) type_config: DimensionTypeConfig,
     pub(crate) layout: ColumnLayout,
     pub(crate) has_sky: bool,
     pub(crate) has_weather: bool,
+    pub(crate) generator: GeneratorType,
 }
 
 impl DimensionFacts {
-    fn read(host: &World, request: &DimSpawnRequest) -> Result<Self, DimSpawnError> {
+    fn read(host: &World, request: &DimSpawnRequest) -> Result<Self, DimensionError> {
+        let dimension_type = request.recipe.dimension_type;
         let file = host
             .get_resource::<CurrentRegistries>()
             .and_then(|registries| registries.registry::<DimensionTypeFile>())
-            .and_then(|types| types.get(Id::checked(request.dimension_type.number(), types.len())?))
-            .ok_or_else(|| UnknownDimensionType {
-                dimension: request.dimension.as_str().to_owned(),
-                dimension_type: request.dimension_type.number(),
-            })?;
+            .and_then(|types| types.get(Id::checked(dimension_type.number(), types.len())?))
+            .ok_or_else(|| unknown_dimension_type(request))?;
         let (dimension_type, environment) = file.split();
         let type_config = DimensionTypeConfig::of(file);
         Ok(Self {
             dimension: request.dimension.clone(),
-            dimension_type: request.dimension_type,
+            recipe: request.recipe.clone(),
+            autosave: request.autosave,
+            storage: request.storage.clone(),
             type_config,
-            layout: type_config.layout().ok_or(DimSpawnError::NoColumnExtent)?,
+            layout: type_config
+                .layout()
+                .ok_or_else(|| not_built("the dimension type gives no column extent"))?,
             has_sky: dimension_type.has_skylight,
             has_weather: DimensionEnvironment::of(
                 &request.dimension,
@@ -81,6 +106,7 @@ impl DimensionFacts {
                 &environment,
             )
             .can_have_weather,
+            generator: generator_row(host, &request.recipe.generator)?,
         })
     }
 
@@ -91,6 +117,15 @@ impl DimensionFacts {
             has_sky_light: self.has_sky,
         }
     }
+}
+
+fn generator_row(
+    host: &World,
+    generator: &ChunkGenerator,
+) -> Result<GeneratorType, DimensionError> {
+    host.get_resource::<GeneratorTypes>()
+        .and_then(|types| types.get(generator.location()))
+        .ok_or_else(|| DimensionError::NoGeneratorType(generator.clone()))
 }
 
 pub(crate) struct CollectedDimension {
@@ -109,16 +144,41 @@ pub(crate) struct DimensionParts {
     executor: DimensionExecutor,
 }
 
+#[derive(Default)]
+pub(crate) struct FirstWrites {
+    pub(crate) dimension: Option<NewDimensionFile>,
+    pub(crate) start_list: Option<StartListUpdate>,
+}
+
+impl FirstWrites {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.dimension.is_none() && self.start_list.is_none()
+    }
+
+    pub(crate) async fn write(self) -> Result<(), SaveError> {
+        if let Some(dimension) = self.dimension {
+            dimension.write().await?;
+        }
+        if let Some(start_list) = self.start_list {
+            start_list.write().await?;
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn collect_dimension(
     host: &mut World,
     request: &DimSpawnRequest,
-) -> Result<CollectedDimension, DimSpawnError> {
+) -> Result<CollectedDimension, DimensionError> {
     let facts = DimensionFacts::read(host, request)?;
     let rules = host.get_resource::<DimensionBlockRules>().copied();
     if rules.is_some() && !host.contains_resource::<Baked<RandomTickTable>>() {
-        return Err(DimSpawnError::NoBlockRules);
+        return Err(not_built(
+            "the block tables are not baked; finish and clean up the app before a dimension opens",
+        ));
     }
-    let disk = column_disk(host, request, facts.layout)?;
+    let columns = column_dir(host, request)?;
+    let disk = column_disk(host, request, facts.layout, columns)?;
     let sub_app = start_sub_app(host, &facts);
     let builders = host
         .get_resource::<DimensionBuilders>()
@@ -161,13 +221,14 @@ fn start_sub_app(host: &mut World, facts: &DimensionFacts) -> SubApp {
         sub_app.init_resource::<ColumnTraceLog>();
     }
     copy_host_resources(host, &mut sub_app);
+    sub_app.insert_resource(WorldSeed(facts.recipe.seed.cast_unsigned()));
     if let Some(entropy) = host.get_resource::<LevelEntropy>() {
         sub_app.insert_resource(entropy.level_random(facts.dimension.as_str()));
     }
     sub_app
 }
 
-pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, DimSpawnError> {
+pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, DimensionError> {
     let DimensionParts {
         facts,
         mut sub_app,
@@ -178,7 +239,10 @@ pub(crate) async fn build_dimension(parts: DimensionParts) -> Result<SubApp, Dim
         executor,
     } = parts;
     add_engine_parts(&mut sub_app, rules);
-    builders.build(&seed, &facts.build(), &mut sub_app)?;
+    builders
+        .build(&seed, &facts.build(), &mut sub_app)
+        .map_err(not_built)?;
+    (facts.generator.plan)(&facts.recipe, &facts.build(), sub_app.world_mut())?;
     plugins.build(&facts.dimension, &mut sub_app);
     spawn_dimension_entity(&mut sub_app, &facts);
     plugins_ready(&mut sub_app, &facts.dimension).await;
@@ -209,7 +273,7 @@ fn add_engine_parts(sub_app: &mut SubApp, rules: Option<DimensionBlockRules>) {
 fn spawn_dimension_entity(sub_app: &mut SubApp, facts: &DimensionFacts) {
     let mut dimension = sub_app.world_mut().spawn((
         DimensionBundle::new(facts.dimension.clone(), facts.type_config),
-        DimensionTypeId(facts.dimension_type),
+        DimensionTypeId(facts.recipe.dimension_type),
     ));
     if facts.has_sky {
         dimension.insert(HasSkyLight);
@@ -249,6 +313,7 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<CommandHandoff>();
     sub_app.add_message::<ShutdownRequest>();
     sub_app.init_resource::<DimMail>();
+    sub_app.init_resource::<DimensionOrders>();
     sub_app.init_resource::<DepartureRequests>();
     sub_app.init_resource::<ForeignPlayers>();
     sub_app.init_resource::<OwnPlayers>();
@@ -288,32 +353,16 @@ fn heightmaps_pending(
     !pending.0.is_empty()
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error(
-    "dimension {dimension} names dimension type {dimension_type}, which the loaded registry does not hold"
-)]
-pub struct UnknownDimensionType {
-    pub dimension: String,
-    pub dimension_type: u16,
+fn not_built(reason: impl ToString) -> DimensionError {
+    DimensionError::NotBuilt(reason.to_string())
 }
 
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum DimSpawnError {
-    #[error(transparent)]
-    UnknownDimensionType(#[from] UnknownDimensionType),
-    #[error("the world has a save but no block table for its region files")]
-    NoBlocks,
-    #[error("the block tables are not baked; finish and clean up the app before a dimension opens")]
-    NoBlockRules,
-    #[error("the dimension type gives no column extent")]
-    NoColumnExtent,
-    #[error("the dimension key leaves the world save")]
-    DimensionOutsideSave,
-    #[error("the world is read from one folder and written to another")]
-    TwoFolders,
-    #[error(transparent)]
-    NotInSeed(#[from] NotInSeed),
+fn unknown_dimension_type(request: &DimSpawnRequest) -> DimensionError {
+    not_built(format_args!(
+        "dimension {} names dimension type {}, which the loaded registry does not hold",
+        request.dimension.as_str(),
+        request.recipe.dimension_type.number()
+    ))
 }
 
 fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
@@ -386,9 +435,6 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
     if let Some(pace) = host.get_resource::<mcrs_minecraft_engine_tick::TickPace>() {
         sub_app.insert_resource(pace.state());
     }
-    if let Some(seed) = host.get_resource::<mcrs_minecraft_random::WorldSeed>() {
-        sub_app.insert_resource(*seed);
-    }
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -404,26 +450,43 @@ pub enum DimensionExecutor {
     Multi,
 }
 
+fn column_dir(world: &World, request: &DimSpawnRequest) -> Result<Option<PathBuf>, DimensionError> {
+    let dir = match &request.storage {
+        DimensionStorage::Memory => return Ok(None),
+        DimensionStorage::Folder(folder) | DimensionStorage::ReadOnly(folder) => {
+            folder.join("region")
+        }
+        DimensionStorage::World => {
+            let Some(source) = world.get_resource::<WorldSource>() else {
+                return Ok(None);
+            };
+            let save = world.get_resource::<WorldSave>();
+            if save.is_some_and(|save| save.0 != source.0) {
+                return Err(not_built(
+                    "the world is read from one folder and written to another",
+                ));
+            }
+            region_dir(&source.0, &request.dimension).ok_or(DimensionError::OutsideSave)?
+        }
+    };
+    Ok(Some(dir))
+}
+
 fn column_disk(
     world: &World,
     request: &DimSpawnRequest,
     layout: ColumnLayout,
-) -> Result<Backing<RegionDisk>, DimSpawnError> {
-    let Some(source) = world.get_resource::<WorldSource>() else {
+    dir: Option<PathBuf>,
+) -> Result<Backing<RegionDisk>, DimensionError> {
+    let Some(dir) = dir else {
         return Ok(Backing::None);
     };
     let blocks = world
         .get_resource::<Blocks>()
-        .ok_or(DimSpawnError::NoBlocks)?;
-    let registries =
-        world
-            .get_resource::<CurrentRegistries>()
-            .ok_or_else(|| UnknownDimensionType {
-                dimension: request.dimension.as_str().to_owned(),
-                dimension_type: request.dimension_type.number(),
-            })?;
-    let dir =
-        region_dir(&source.0, &request.dimension).ok_or(DimSpawnError::DimensionOutsideSave)?;
+        .ok_or_else(|| not_built("the world has a save but no block table for its region files"))?;
+    let registries = world
+        .get_resource::<CurrentRegistries>()
+        .ok_or_else(|| unknown_dimension_type(request))?;
     let sync = world
         .get_resource::<SynchronousChunkWrites>()
         .copied()
@@ -435,13 +498,13 @@ fn column_disk(
     let mut disk = RegionDisk::new(dir, layout, blocks.clone(), (**registries).clone())
         .with_synchronous_writes(sync.0)
         .with_record_compression(compression.0);
-    let Some(save) = world.get_resource::<WorldSave>() else {
+    if !FolderAccess::of(world.get_resource::<WorldSave>()).writes(&request.storage) {
         return Ok(Backing::ReadOnly(disk));
-    };
-    if save.0 != source.0 {
-        return Err(DimSpawnError::TwoFolders);
     }
-    if let Some(quarantine) = quarantine_dir(&save.0, &request.dimension) {
+    let quarantine = world
+        .get_resource::<WorldSave>()
+        .and_then(|save| quarantine_dir(&save.0, &request.dimension));
+    if let Some(quarantine) = quarantine {
         disk = disk.with_quarantine(quarantine);
     }
     Ok(Backing::ReadWrite(disk))
