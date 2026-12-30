@@ -37,7 +37,6 @@ use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRe
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
 #[cfg(feature = "worldgen")]
 use mcrs_minecraft_vanilla_worldgen::{StructuresPlugin, WorldGenPlugin, WorldgenRegistriesPlugin};
-#[cfg(feature = "worldgen")]
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 #[cfg(feature = "worldgen")]
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
@@ -139,11 +138,11 @@ impl PluginGroup for MinecraftServerPlugins {
         #[cfg(feature = "gameplay")]
         let group = group.add(VanillaPlayerAttackPlugin);
         #[cfg(feature = "worldgen")]
-        let group = group
-            .add(self.world_gen)
-            .add(StructuresPlugin)
-            .add(FlatWorldgenPlugin);
-        group.add(self.lighting).add(self.network)
+        let group = group.add(self.world_gen).add(StructuresPlugin);
+        group
+            .add(FlatWorldgenPlugin)
+            .add(self.lighting)
+            .add(self.network)
     }
 }
 

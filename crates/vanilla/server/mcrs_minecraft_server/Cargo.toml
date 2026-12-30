@@ -89,7 +89,7 @@ mcrs_minecraft_vanilla_environment_damage = { workspace = true, optional = true 
 mcrs_minecraft_vanilla_respawn.workspace = true
 mcrs_minecraft_vanilla_swing.workspace = true
 mcrs_minecraft_vanilla_worldgen = { workspace = true, optional = true }
-mcrs_minecraft_vanilla_worldgen_flat = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_worldgen_flat.workspace = true
 mcrs_minecraft_vanilla_worldgen_noise = { workspace = true, optional = true }
 mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
 bevy_app.workspace = true
@@ -156,6 +156,7 @@ mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_worldgen_flat.workspace = true
 mcrs_minecraft_worldgen_staging.workspace = true
 mcrs_minecraft_chunk_key.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
@@ -292,7 +293,6 @@ gameplay = [
 worldgen = [
     "commands",
     "dep:mcrs_minecraft_vanilla_worldgen",
-    "dep:mcrs_minecraft_vanilla_worldgen_flat",
     "dep:mcrs_minecraft_vanilla_worldgen_noise",
     "dep:mcrs_minecraft_worldgen_builtin",
 ]
