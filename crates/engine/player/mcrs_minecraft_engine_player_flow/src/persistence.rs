@@ -470,19 +470,19 @@ fn capture_dimension(
 
 #[derive(Resource, Default)]
 pub struct PlayerSaveQueue {
-    writers: FxHashMap<Uuid, BackgroundWriter<PlayerBatch>>,
+    writers: FxHashMap<Uuid, Vec<BackgroundWriter<PlayerBatch>>>,
     released: Vec<PlayerSession>,
     failed: bool,
 }
 
 pub(crate) struct HandedPlayerWrite {
     uuid: Uuid,
-    writer: Option<BackgroundWriter<PlayerBatch>>,
+    writers: Vec<BackgroundWriter<PlayerBatch>>,
 }
 
 impl Drop for HandedPlayerWrite {
     fn drop(&mut self) {
-        if let Some(writer) = self.writer.take() {
+        for writer in self.writers.drain(..) {
             writer.detach();
         }
     }
@@ -492,7 +492,7 @@ impl std::fmt::Debug for HandedPlayerWrite {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("HandedPlayerWrite")
             .field("uuid", &self.uuid)
-            .field("running", &self.writer.is_some())
+            .field("running", &!self.writers.is_empty())
             .finish()
     }
 }
@@ -541,10 +541,13 @@ impl PlayerSaveQueue {
             released,
             failed,
         } = self;
-        writers.entry(file.uuid).or_default().submit(
+        let line = writers.entry(file.uuid).or_default();
+        let mut newest = line.pop().unwrap_or_default();
+        newest.submit(
             PlayerBatch(vec![PendingPlayerSave { file, release }]),
             |done| Self::finish(released, failed, done),
         );
+        line.push(newest);
     }
 
     fn reap(&mut self) {
@@ -553,9 +556,13 @@ impl PlayerSaveQueue {
             released,
             failed,
         } = self;
-        writers.retain(|_, writer| {
-            writer.reap(|done| Self::finish(released, failed, done));
-            !writer.is_idle()
+        writers.retain(|_, line| {
+            let _all_idle = line.iter_mut().all(|writer| {
+                writer.reap(|done| Self::finish(released, failed, done));
+                writer.is_idle()
+            });
+            line.retain(|writer| !writer.is_idle());
+            !line.is_empty()
         });
     }
 
@@ -565,7 +572,7 @@ impl PlayerSaveQueue {
             released,
             failed,
         } = self;
-        for writer in writers.values_mut() {
+        for writer in writers.values_mut().flatten() {
             writer.flush(|done| Self::finish(released, failed, done));
         }
         writers.clear();
@@ -581,15 +588,16 @@ impl PlayerSaveQueue {
     pub(crate) fn hand_over(&mut self, uuid: Uuid) -> HandedPlayerWrite {
         HandedPlayerWrite {
             uuid,
-            writer: self.writers.remove(&uuid),
+            writers: self.writers.remove(&uuid).unwrap_or_default(),
         }
     }
 
     pub(crate) fn take_over(&mut self, mut handed: HandedPlayerWrite) {
-        if let std::collections::hash_map::Entry::Vacant(entry) = self.writers.entry(handed.uuid)
-            && let Some(writer) = handed.writer.take()
-        {
-            entry.insert(writer);
+        if !handed.writers.is_empty() {
+            self.writers
+                .entry(handed.uuid)
+                .or_default()
+                .append(&mut handed.writers);
         }
     }
 
@@ -1251,7 +1259,10 @@ mod tests {
         let mut app = App::new();
         app.add_message::<OutboundPlayerReleased>();
         app.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
+            writers: FxHashMap::from_iter([(
+                test_profile().id,
+                vec![BackgroundWriter::running(task)],
+            )]),
             ..Default::default()
         });
         app.add_systems(
@@ -1354,7 +1365,10 @@ mod tests {
             Vec::new()
         });
         world.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
+            writers: FxHashMap::from_iter([(
+                test_profile().id,
+                vec![BackgroundWriter::running(task)],
+            )]),
             ..Default::default()
         });
         RunningWrite { open, done }
@@ -1420,6 +1434,7 @@ mod tests {
                 && queue
                     .writers
                     .get(&test_profile().id)
+                    .and_then(|line| line.last())
                     .is_some_and(BackgroundWriter::has_pending),
             "the new write waits for the running one"
         );
@@ -1433,6 +1448,30 @@ mod tests {
         assert!(write.is_done());
         assert!(read_player_dat(&dir, test_profile().id).unwrap().is_some());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn queue_with_a_write(release: u32, ok: bool) -> PlayerSaveQueue {
+        let pool = bevy_tasks::IoTaskPool::get_or_init(bevy_tasks::TaskPool::new);
+        let task = pool.spawn(async move { vec![saved(Some(release), ok)] });
+        PlayerSaveQueue {
+            writers: FxHashMap::from_iter([(
+                test_profile().id,
+                vec![BackgroundWriter::running(task)],
+            )]),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_handed_write_is_reported_when_the_destination_still_writes_the_same_file() {
+        let mut source = queue_with_a_write(9, false);
+        let mut destination = queue_with_a_write(7, true);
+
+        destination.take_over(source.hand_over(test_profile().id));
+        destination.flush();
+
+        assert!(destination.take_failed());
+        assert_eq!(destination.released, [PlayerSession(7), PlayerSession(9)]);
     }
 
     #[test]
