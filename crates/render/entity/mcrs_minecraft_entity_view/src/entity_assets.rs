@@ -11,7 +11,7 @@ use mcrs_minecraft_entity_animation::{
 };
 use mcrs_minecraft_entity_kind::{EntitySize, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::VariantId;
+use mcrs_minecraft_entity_value::VariantId;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_minecraft_resource::ResourceLocation;

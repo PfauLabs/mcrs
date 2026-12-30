@@ -6,7 +6,7 @@ use mcrs_minecraft_client_connection::{
     ClientConnection, ClientNetworkPlugin, JoinRequest, finish_configuration,
 };
 use mcrs_minecraft_client_fixtures::Server;
-use mcrs_minecraft_client_session::JoinedGame;
+use mcrs_minecraft_client_session::{GAME_CLIENTBOUND, JoinedGame};
 use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;
@@ -23,7 +23,7 @@ pub fn joined(mut app: App) -> anyhow::Result<Joined> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     app.add_plugins(ClientNetworkPlugin {
         holds_vanilla_pack: false,
-        play: None,
+        play: Some(GAME_CLIENTBOUND),
         account: None,
     });
     app.world_mut().write_message(JoinRequest {

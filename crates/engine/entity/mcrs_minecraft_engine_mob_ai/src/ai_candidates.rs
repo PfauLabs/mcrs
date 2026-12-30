@@ -1,16 +1,14 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::Has;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_query::NearbyEntities;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob::AttackTarget;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -41,8 +39,7 @@ pub(crate) struct AiCandidates<'w, 's> {
             &'static Transform,
             Option<&'static Attributes>,
             Option<&'static AttackTarget>,
-            Has<Health>,
-            Has<Dying>,
+            Option<&'static Health>,
             Option<&'static Pose>,
             Option<&'static ActiveEffects>,
             Option<&'static Slots>,
@@ -71,7 +68,7 @@ impl AiCandidates<'_, '_> {
         entity: Entity,
         wanted: impl FnOnce(EntityType, Aabb) -> bool,
     ) -> Option<Candidate> {
-        let (&key, &kind, transform, attributes, target, living, dying, pose, effects, slots) =
+        let (&key, &kind, transform, attributes, target, health, pose, effects, slots) =
             self.entities.get(entity).ok()?;
         let size = entity_dimensions(kind, attributes)?;
         let position = transform.translation;
@@ -83,7 +80,7 @@ impl AiCandidates<'_, '_> {
             kind,
             position,
             eye_height: size.eye_height,
-            state: candidate_state(None, living && !dying),
+            state: candidate_state(None, health.is_some_and(Health::has_health)),
             visibility: visibility(pose == Some(&Pose::Crouching), effects, slots),
             attack_target: target.and_then(|target| target.get()),
         })

@@ -1,3 +1,4 @@
+use std::collections::hash_map::Entry;
 use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
@@ -128,14 +129,19 @@ enum SkyColumnSection<'a> {
     Blocks(&'a SectionBlocks),
 }
 
+#[derive(Default)]
+struct LightColumn {
+    sections: u32,
+    sky_floor: Option<Arc<SkyFloor>>,
+    surface: Option<Arc<ColumnHeights>>,
+}
+
 pub struct LightWorld {
     registry: Arc<LightRegistry>,
     bounds: LightBounds,
     sky: bool,
     sections: FxHashMap<SectionPos, Section>,
-    loaded_per_column: FxHashMap<ColumnPos, u32>,
-    sky_floors: FxHashMap<ColumnPos, Arc<SkyFloor>>,
-    surfaces: FxHashMap<ColumnPos, Arc<ColumnHeights>>,
+    columns: FxHashMap<ColumnPos, LightColumn>,
 }
 
 impl LightWorld {
@@ -145,9 +151,7 @@ impl LightWorld {
             bounds,
             sky: true,
             sections: FxHashMap::default(),
-            loaded_per_column: FxHashMap::default(),
-            sky_floors: FxHashMap::default(),
-            surfaces: FxHashMap::default(),
+            columns: FxHashMap::default(),
         }
     }
 
@@ -177,39 +181,40 @@ impl LightWorld {
     }
 
     pub(crate) fn insert_section(&mut self, pos: SectionPos, section: Section) -> bool {
-        self.forget_column_surface(ColumnPos::from(pos));
         let replaced = self.sections.insert(pos, section).is_some();
+        let column = self.columns.entry(ColumnPos::from(pos)).or_default();
+        column.surface = None;
         if !replaced {
-            *self
-                .loaded_per_column
-                .entry(ColumnPos::from(pos))
-                .or_default() += 1;
+            column.sections += 1;
         }
         replaced
     }
 
     pub(crate) fn remove_section(&mut self, pos: SectionPos) -> Option<Section> {
         let section = self.sections.remove(&pos)?;
-        let column = ColumnPos::from(pos);
-        if let Some(count) = self.loaded_per_column.get_mut(&column) {
-            *count -= 1;
-            if *count == 0 {
-                self.loaded_per_column.remove(&column);
+        if let Entry::Occupied(mut column) = self.columns.entry(ColumnPos::from(pos)) {
+            column.get_mut().sections -= 1;
+            if column.get().sections == 0 {
+                column.remove();
             }
         }
         Some(section)
     }
 
     pub(crate) fn set_column_surface(&mut self, column: ColumnPos, surface: Arc<ColumnHeights>) {
-        self.surfaces.insert(column, surface);
+        if let Some(column) = self.columns.get_mut(&column) {
+            column.surface = Some(surface);
+        }
     }
 
     pub(crate) fn forget_column_surface(&mut self, column: ColumnPos) {
-        self.surfaces.remove(&column);
+        if let Some(column) = self.columns.get_mut(&column) {
+            column.surface = None;
+        }
     }
 
     fn column_surface(&self, column: ColumnPos) -> Option<&ColumnHeights> {
-        self.surfaces.get(&column).map(Arc::as_ref)
+        self.columns.get(&column)?.surface.as_deref()
     }
 
     pub fn block_at(&self, pos: BlockPos) -> VoxelId {
@@ -227,14 +232,14 @@ impl LightWorld {
     }
 
     pub fn sky_floor(&self, column: BlockColumn) -> i32 {
-        match self.sky_floors.get(&column.section_column()) {
-            Some(floor) => floor.get(column),
-            None => SkyFloor::NO_SOURCES,
-        }
+        self.columns
+            .get(&column.section_column())
+            .and_then(|held| held.sky_floor.as_ref())
+            .map_or(SkyFloor::NO_SOURCES, |floor| floor.get(column))
     }
 
     pub(crate) fn sky_floors_of(&self, section_column: ColumnPos) -> Option<Arc<SkyFloor>> {
-        self.sky_floors.get(&section_column).cloned()
+        self.columns.get(&section_column)?.sky_floor.clone()
     }
 
     pub(crate) fn rescan_sky_floor(&mut self, column: BlockColumn) -> (i32, i32) {
@@ -251,12 +256,13 @@ impl LightWorld {
             self.column_surface(section_column),
         );
         let bottom = self.bounds.min_light_y();
-        Arc::make_mut(
-            self.sky_floors
-                .entry(section_column)
-                .or_insert_with(|| Arc::new(SkyFloor::new(bottom))),
-        )
-        .set(column, floor);
+        if let Some(held) = self.columns.get_mut(&section_column) {
+            Arc::make_mut(
+                held.sky_floor
+                    .get_or_insert_with(|| Arc::new(SkyFloor::new(bottom))),
+            )
+            .set(column, floor);
+        }
         (previous, floor)
     }
 
@@ -264,10 +270,11 @@ impl LightWorld {
         if !self.sky {
             return None;
         }
+        let held = self.columns.get(&section_column)?;
         let stack: Vec<_> = self.sky_column_top_down(section_column).collect();
         let (below_uniform, entering) = self.skip_uniform_sky(&stack);
-        let surfaces = self.column_surface(section_column);
-        let published = self.sky_floors.get(&section_column);
+        let surface = held.surface.as_deref();
+        let published = held.sky_floor.as_deref();
         let mut floors = SkyFloor::new(self.bounds.min_light_y());
         let mut moved: Option<(i32, i32)> = None;
         let mut lowered_only = true;
@@ -278,7 +285,7 @@ impl LightWorld {
                 below_uniform.iter().copied(),
                 local_x,
                 local_z,
-                surfaces,
+                surface,
             );
             floors.set(column, floor);
             let previous = published.map_or(SkyFloor::NO_SOURCES, |f| f.get(column));
@@ -290,7 +297,7 @@ impl LightWorld {
                 });
             }
         }
-        self.sky_floors.insert(section_column, Arc::new(floors));
+        self.columns.get_mut(&section_column)?.sky_floor = Some(Arc::new(floors));
         moved.map(|(low, high)| {
             let (x, z) = (
                 section_column.x * SECTION_WIDTH,
@@ -397,14 +404,6 @@ impl LightWorld {
             stack = below;
         }
         (stack, above)
-    }
-
-    pub(crate) fn forget_sky_floors(&mut self, section_column: ColumnPos) {
-        self.sky_floors.remove(&section_column);
-    }
-
-    pub(crate) fn column_is_loaded(&self, section_column: ColumnPos) -> bool {
-        self.loaded_per_column.contains_key(&section_column)
     }
 
     pub(crate) fn block_columns_of(section_column: ColumnPos) -> impl Iterator<Item = BlockColumn> {

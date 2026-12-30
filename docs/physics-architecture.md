@@ -208,7 +208,8 @@ start-of-tick state.
 |-------|------------------------|------------------------|
 | `DomainInput` | commands (write-through); the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
 | `ClientInput` | client-controlled vehicles | — |
-| `Simulate` | collider groups, the motion pass (the navigation of the mobs writes `Steering` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
+| `Decide` | the death counters of the mobs, then the navigation of the mobs (`Steering`) | — |
+| `Simulate` | collider groups, the motion pass, explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
 | `WorldWrite` | first the block domain (PHY-BLK-001) in block order (`BlockSimulationSet`); then the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; proposal grants at the merge point (AIT-CPL-002); claim grants | the apply step; claim grants |
 | `Project` | none: the publisher derives the tile crossing from the position (`Assigned`, `PublishedTile`, `Departures`) | `RiderPlaced` |
 
@@ -398,7 +399,7 @@ Entity rows are deleted (planned: #1067). The code still has mob rows until the 
 | per-thread queues (planned) | per thread: crowd candidates, impulses, damage, claims, expiry | the motion pass and the groups; one serial system applies them (§3.7) |
 
 `predict` takes `ResMut<PlayerRows>` and `Res<BodyGrid>`; `entity_tick` takes the rest.
-Bevy runs them in parallel.
+Bevy can run them at the same time.
 
 ### 6.3 Entities and the life cycle
 
@@ -535,15 +536,15 @@ depend on the replication crate, on `mcrs_minecraft_engine_physics` or on
 `mcrs_minecraft_engine_world`. A host adds `ServerMotionPlugin` or `ViewerMotionPlugin` with its
 `BlockSource` and places `MotionPass` in its tick. The pass is a private system of the plugin in
 `MotionSteps`, the part of `MotionPass` after `MotionRelease`. The block source lends the collision
-world and the kernel tables to the pass. After `MotionSteps`, the plugin replaces the list of `Movers`. Before the pass, the host gives the tiles of the changed blocks to
-`StirredTiles::replace`. On a server,
+world and the kernel tables to the pass. After `MotionSteps`, the plugin replaces the list of `Movers`. For each message that changes blocks, the host adds
+`wake_near_changed_blocks`, which wakes the resting entities in the near sections. On a server,
 `EntityMotionPlugin` of `mcrs_minecraft_engine_physics` does these steps over `BlockWorld`.
 A plugin adds a kind in these steps:
 
 1. Spawn the entity with an entity type for which `motion_row` gives a `MotionRow`. On a server,
    spawn it with `spawn_server_entity`, which also inserts the `EntityUuid` and the `EntityType`. On a
-   client, give it motion with `insert_motion` and the type; the pass of the client reads the type from
-   `ClientEntity`. Give a `BodyStart`. The row of the type decides the components: only a type that
+   client, give it motion with `insert_motion` and the type; the pass reads the `EntityType` of the
+   entity. Give a `BodyStart`. The row of the type decides the components: only a type that
    `moves_as_living` gets `Gait` and `BodyRotation`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. In `MotionRelease`, before the motion steps, the
@@ -599,7 +600,7 @@ Open points:
 | L0 | network threads, per connection, after the frame decode | MVC-CHK-023; a NaN or infinite value disconnects (engine fix E4) |
 | L1 | network threads, per connection, in stream order (MVC-LAY-003) | `MoveGuard`; the probes of a lag-compensated check (§8.5) |
 | L1 → L2 | `DimInputs` | one `ClientTick` per client tick |
-| L2 | the world, `Simulate`, parallel over players | in parallel with `entity_tick` |
+| L2 | the world, `Simulate`, parallel over players | can run at the same time as `entity_tick` |
 
 L0 and L1 leave the serial `bridge_inbound` loop (~5 ms at 50k packets per tick today).
 

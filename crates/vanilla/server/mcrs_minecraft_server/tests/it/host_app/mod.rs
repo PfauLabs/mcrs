@@ -39,12 +39,12 @@ use mcrs_minecraft_engine_bridge::{
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
-use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
     DimDespawnQueue, DimSpawnMode, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
 };
 use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
 use mcrs_minecraft_engine_entity::{Player, Rotation};
+use mcrs_minecraft_engine_health::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
 use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
@@ -83,9 +83,9 @@ pub fn add_assets(app: &mut App) {
             .join("assets")
             .display()
             .to_string(),
-        vanilla: mcrs_minecraft_client_jar::vanilla_dir()
+        vanilla: mcrs_minecraft_client_jar::installed_vanilla()
             .expect("the vanilla data pack is installed")
-            .to_owned(),
+            .clone(),
     };
     mcrs_minecraft_assets::packs::register_pack_sources(
         app,

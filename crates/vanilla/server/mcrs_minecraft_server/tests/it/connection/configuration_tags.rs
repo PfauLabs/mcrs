@@ -69,10 +69,9 @@ fn shipped_tags(registry: &str) -> BTreeMap<String, ShippedTag> {
     let mut tags = BTreeMap::<String, ShippedTag>::new();
     for pack in shipped_packs() {
         for (namespace, root) in &pack.namespaces {
-            let root = root.join(&directory);
-            for file in json_files(&root) {
-                let text = std::fs::read_to_string(root.join(&file)).unwrap();
-                let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+            for file in json_files(root, &directory) {
+                let bytes = root.read(&format!("{directory}/{file}")).unwrap();
+                let json: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
                 let name = format!("{namespace}:{}", file.strip_suffix(".json").unwrap());
                 let tag = tags.entry(name).or_insert(ShippedTag {
                     files: 0,

@@ -251,7 +251,7 @@ mod tests {
     use mcrs_minecraft_protocol::{Packet, VarInt, record_packets};
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDebugEntityValue;
     use mcrs_minecraft_replication::{
-        DebugReceiver, MobReport, MobState, OperatorStatus, PlayerData, PlayerEntries, PlayerSpawn,
+        DebugReceiver, EntryBytes, MobReport, MobState, OperatorStatus, PlayerData, PlayerSpawn,
         Pose, ReplicationData, wire_id,
     };
     use mcrs_minecraft_wire::Decode;
@@ -351,8 +351,7 @@ mod tests {
                             look: Look::default(),
                         },
                         spawn_profile: None,
-                        attributes: Vec::new(),
-                        entries: PlayerEntries::default(),
+                        held: EntryBytes::default(),
                     })
                     .into(),
                 ),

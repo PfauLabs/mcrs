@@ -6,7 +6,7 @@ use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_minecraft_engine_block_update::ItemDropped;
+use mcrs_minecraft_engine_block_update::BlockDropsRolled;
 use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_mob::MobPlugin;
@@ -18,14 +18,15 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_minecraft_vanilla_item_launch::LaunchSequence;
 
-use crate::ItemCollector;
 use crate::PickedUp;
-use crate::block_drops::launch_block_drops;
+use crate::block_drops::release_block_drops;
 use crate::collect_items::Claimed;
 use crate::collect_items::collect_items;
 use crate::merge_items::MergePairs;
 use crate::merge_items::Merged;
+use crate::merge_items::any_pairs;
 use crate::merge_items::merge_items;
+use crate::merge_items::merge_pairs;
 use crate::publish_items::Released;
 use crate::publish_items::Takes;
 use crate::publish_items::correct_spawn_counts;
@@ -74,23 +75,26 @@ impl Plugin for ItemEntityPlugin {
                 (
                     step_items.run_if(any_with_component::<ItemEntity>.or_else(any_stepped)),
                     merge_items.run_if(any_stepped),
+                    merge_pairs.run_if(any_pairs),
                     age_items,
-                    collect_items.run_if(any_with_component::<ItemCollector>.and_then(any_stepped)),
+                    collect_items.run_if(any_stepped),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(ItemEntitySet),
             )
-            .add_message::<ItemDropped>()
+            .add_message::<BlockDropsRolled>()
             .add_systems(
                 FixedUpdate,
                 (
-                    launch_block_drops.run_if(on_message::<ItemDropped>),
+                    release_block_drops.run_if(on_message::<BlockDropsRolled>),
                     spawn_requested.run_if(on_message::<ItemSpawnRequest>),
-                    spawn_motions,
                 )
-                    .chain()
-                    .in_set(TickSet::Simulate)
-                    .before(MotionPass),
+                    .chain_ignore_deferred()
+                    .in_set(TickSet::Decide),
+            )
+            .add_systems(
+                FixedUpdate,
+                spawn_motions.in_set(TickSet::Simulate).before(MotionPass),
             )
             .add_systems(
                 FixedUpdate,

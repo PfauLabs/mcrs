@@ -19,7 +19,7 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
@@ -30,6 +30,7 @@ mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment_attribute.workspace = true
 mcrs_minecraft_environment_key.workspace = true

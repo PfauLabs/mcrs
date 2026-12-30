@@ -7,7 +7,9 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::{Difficulty, MaxViewDistance};
-use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
+use mcrs_minecraft_engine_cells::{
+    ChunkRecordCompression, DimensionExecutor, SynchronousChunkWrites,
+};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSender;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_dimension::{
@@ -47,6 +49,7 @@ pub struct DimensionWorldsPlugin {
     pub synchronous_writes: SynchronousWrites,
     pub record_compression: RecordCompression,
     pub max_view_distance: MaxViewDistance,
+    pub dimension_executor: DimensionExecutor,
 }
 
 impl Default for DimensionWorldsPlugin {
@@ -68,6 +71,7 @@ impl Default for DimensionWorldsPlugin {
             synchronous_writes: SynchronousWrites::On,
             record_compression: RecordCompression::Lz4,
             max_view_distance: MaxViewDistance::DEFAULT,
+            dimension_executor: DimensionExecutor::default(),
         }
     }
 }
@@ -84,6 +88,7 @@ impl Plugin for DimensionWorldsPlugin {
         ));
         app.insert_resource(SynchronousChunkWrites(self.synchronous_writes));
         app.insert_resource(ChunkRecordCompression(self.record_compression));
+        app.insert_resource(self.dimension_executor);
         app.insert_resource(WorldPresetName(self.preset.clone()));
         app.insert_resource(PluginStructures(self.structures));
         if let Some(folder) = &self.world {

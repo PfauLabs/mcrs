@@ -1,3 +1,4 @@
+use crate::support::test_registries;
 use bevy_app::App;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
@@ -9,7 +10,6 @@ use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_light_engine::block_light::BlockLightRegistry;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;

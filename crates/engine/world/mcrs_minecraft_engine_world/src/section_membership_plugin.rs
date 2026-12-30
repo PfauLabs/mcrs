@@ -21,7 +21,7 @@ use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-pub(crate) struct SectionMembershipPlugin;
+pub struct SectionMembershipPlugin;
 
 impl Plugin for SectionMembershipPlugin {
     fn build(&self, app: &mut App) {
@@ -31,12 +31,10 @@ impl Plugin for SectionMembershipPlugin {
         app.configure_sets(
             FixedUpdate,
             (
-                SectionMembershipSet::AfterClientInput
-                    .after(TickSet::ClientInput)
-                    .before(TickSet::Simulate),
+                SectionMembershipSet::AfterPlayerMoves.in_set(TickSet::ClientInput),
                 SectionMembershipSet::AfterPass
                     .in_set(TickSet::Simulate)
-                    .after(MotionPass),
+                    .after_ignore_deferred(MotionPass),
             ),
         );
         app.add_observer(follow_insert);
@@ -48,12 +46,13 @@ impl Plugin for SectionMembershipPlugin {
             (
                 follow_transforms
                     .run_if(any_with_component::<Transform>)
-                    .in_set(SectionMembershipSet::AfterClientInput),
+                    .in_set(SectionMembershipSet::AfterPlayerMoves),
                 follow_transforms
                     .run_if(any_with_component::<Transform>)
                     .in_set(SectionMembershipSet::AfterPass),
                 follow_sections
                     .run_if(on_message::<SectionStageChanged>)
+                    .in_set(SectionMembershipSet::AfterStages)
                     .in_set(TickSet::Project)
                     .after(ColumnLifecycleSet)
                     .before(ChunkSpawnSet),

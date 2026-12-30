@@ -25,13 +25,6 @@ pub enum SplitSeeding {
     FromParent,
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "the position, the angles and the step change as the walk recurses into branches, and each branch passes its own values"
-    )
-)]
 pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
     target: &mut T,
     mut live: T::Live,

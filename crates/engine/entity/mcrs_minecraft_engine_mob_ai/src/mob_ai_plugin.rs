@@ -19,10 +19,10 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
 use mcrs_minecraft_engine_mob_navigation::MobSet;
@@ -194,7 +194,7 @@ where
                         alert_mobs.run_if(on_message::<TargetAlert>),
                         spread_universal_anger.run_if(on_message::<UniversalAngerSpread>),
                     )
-                        .chain()
+                        .chain_ignore_deferred()
                         .in_set(MobSet::Alert),
                     (
                         update_anger.run_if(
@@ -202,10 +202,10 @@ where
                         ),
                         drop_lost_targets,
                     )
-                        .chain()
+                        .chain_ignore_deferred()
                         .after(MotionPass)
-                        .after(DamageSet::Requests)
-                        .after(PlayerMotionSet::Requests)
+                        .after_ignore_deferred(HealthSet::Requests)
+                        .after_ignore_deferred(PlayerMotionSet::Requests)
                         .in_set(TickSet::WorldWrite),
                 ),
             );
@@ -215,7 +215,7 @@ where
                 FixedUpdate,
                 set_panic_causes::<A>(panic_causes)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
-                    .after(TickSet::ClientInput)
+                    .in_set(TickSet::Decide)
                     .before(MobSet::Think),
             );
         }

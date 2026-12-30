@@ -1054,3 +1054,7 @@ generator and the batched light epochs are not built. Section "Result" gives the
 immutable value with shared ownership, and connections and dimension worlds hold it.
 
 2026-12-27: adds the section "The compression on the pool".
+
+2026-12-29: `ZipPack` of `mcrs_minecraft_datapack` uses determination 2. It holds an open archive
+and its index, and the tasks of the asset server read it. The archive closes when the last pack
+that holds it goes.

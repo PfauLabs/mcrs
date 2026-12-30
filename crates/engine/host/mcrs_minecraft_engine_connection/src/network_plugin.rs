@@ -192,13 +192,6 @@ fn connections_pending(new: Res<NewConnections>) -> bool {
     !new.0.is_empty()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "spawns the accepted connections at once, so the systems later in `PreGamePass` see them in the same pass"
-    )
-)]
 fn spawn_new_raw_connections(world: &mut World) {
     world.try_resource_scope(|world, mut new: Mut<NewConnections>| {
         for _ in 0..new.0.len() {

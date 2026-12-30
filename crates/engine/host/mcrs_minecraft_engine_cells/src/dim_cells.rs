@@ -47,6 +47,7 @@ use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 use mcrs_minecraft_profile_key::ServicesKeys;
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub struct DimCellsPlugin;
 
@@ -146,6 +147,7 @@ enum RetireStage {
 
 struct Dim {
     unsent_from: Tick,
+    layout: ColumnLayout,
     store_answers: Vec<ColumnStoreOutput>,
     generated: Vec<GenerationAnswer>,
     store: SharedStore<RegionDisk>,
@@ -177,14 +179,34 @@ impl Default for DimCells {
 }
 
 impl Dim {
-    fn new(store: StageHost<'_>, unsent_from: Tick) -> Self {
+    fn new(store: StageHost<'_>, unsent_from: Tick, layout: ColumnLayout) -> Self {
         Self {
             unsent_from,
+            layout,
             store_answers: Vec::new(),
             generated: Vec::new(),
             store: SharedStore::new(Backing::None, store),
             pending: None,
         }
+    }
+
+    fn admit(&self, column: ColumnPos, outcome: GenerationOutcome) -> GenerationOutcome {
+        let GenerationOutcome::Generated(stored) = &outcome else {
+            return outcome;
+        };
+        let first = self.layout.index_of(stored.min_section_y);
+        let rows = self.layout.section_ys().len();
+        if first.is_some_and(|first| stored.sections.len() <= rows - first) {
+            return outcome;
+        }
+        tracing::error!(
+            ?column,
+            min_section_y = stored.min_section_y,
+            sections = stored.sections.len(),
+            layout = ?self.layout,
+            "a generated column has sections outside its dimension"
+        );
+        GenerationOutcome::Failed
     }
 
     fn send(&mut self, input: ColumnStoreInput) {
@@ -219,6 +241,7 @@ impl DimCells {
         label: Entity,
         sub_app: SubApp,
         unsent_from: Tick,
+        layout: ColumnLayout,
         world: impl Into<StageHost<'a>>,
         store: impl Into<StageHost<'a>>,
     ) {
@@ -232,7 +255,8 @@ impl DimCells {
             return;
         }
         self.awake.insert(label);
-        self.dims.insert(label, Dim::new(store.into(), unsent_from));
+        self.dims
+            .insert(label, Dim::new(store.into(), unsent_from, layout));
     }
 
     pub(crate) fn next_tick(&self) -> Tick {
@@ -465,19 +489,22 @@ impl DimCells {
     }
 
     pub fn deliver_generated(&mut self, label: Entity, answer: GenerationAnswer) {
+        let GenerationAnswer { column, outcome } = answer;
         if let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label) {
-            dim.generated.push(answer);
+            let outcome = dim.admit(column, outcome);
+            dim.generated.push(GenerationAnswer { column, outcome });
             self.awake.insert(label);
         }
     }
 
     pub fn put_generated(&mut self, label: Entity, answer: GenerationAnswer) {
+        let GenerationAnswer { column, outcome } = answer;
         if self.save != SavePhase::Closed
-            && let GenerationOutcome::Generated(stored) = answer.outcome
             && let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label)
+            && let GenerationOutcome::Generated(stored) = dim.admit(column, outcome)
         {
             dim.send(StoreInput::Put {
-                key: answer.column,
+                key: column,
                 chunk: VersionedChunk {
                     version: ChunkVersion::default(),
                     chunk: *stored,
@@ -848,35 +875,6 @@ impl<'h> Globals<'h> {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "drives the dimension sub-apps, which need the whole host world"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        reason = "ticks each dimension cell that is awake once per host tick"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the cells tick in parallel on the task pool, and the host tick ends only after every awake cell has ticked"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the routed input of the tick moves into the input of the cell of its dimension"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 pub fn tick_dimensions(world: &mut World) {
     let routed: Vec<RoutedInput> = world
         .get_resource_mut::<Messages<RoutedInput>>()
@@ -947,6 +945,23 @@ mod tests {
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_voxel::BlockStateId;
 
+    fn one_section() -> ColumnLayout {
+        ColumnLayout::new(0, 1).expect("a column extent")
+    }
+
+    fn air_sections(count: u32) -> Vec<StoredSection> {
+        (0..count)
+            .map(|_| {
+                StoredSection::new(
+                    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                    VoxelPalette::default(),
+                    None,
+                    None,
+                )
+            })
+            .collect()
+    }
+
     #[test]
     fn an_idle_dimension_gets_no_input_until_a_routed_input_wakes_it() {
         let mut host = World::new();
@@ -956,6 +971,7 @@ mod tests {
             label,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Inline,
         );
@@ -991,6 +1007,7 @@ mod tests {
             closed,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Thread,
         );
@@ -998,6 +1015,7 @@ mod tests {
             opened,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Thread,
         );
@@ -1021,6 +1039,7 @@ mod tests {
             opened,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Thread,
         );
@@ -1056,6 +1075,7 @@ mod tests {
             closed,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Thread,
         );
@@ -1097,7 +1117,7 @@ mod tests {
     #[test]
     fn the_last_save_of_a_dimension_writes_the_generated_columns_that_wait_for_landing() {
         const COLUMNS: i32 = 4;
-        const SECTIONS_OVER_HALF_A_LANDING: usize = 1_000;
+        const SECTIONS_OVER_HALF_A_LANDING: u32 = 1_000;
         for close in [true, false] {
             let host = World::new();
             let label = Entity::PLACEHOLDER;
@@ -1107,6 +1127,7 @@ mod tests {
                 label,
                 sub_app,
                 Tick(0),
+                ColumnLayout::new(0, SECTIONS_OVER_HALF_A_LANDING).expect("a column extent"),
                 Placement::Inline,
                 Placement::Thread,
             );
@@ -1127,15 +1148,7 @@ mod tests {
             let columns: Vec<ColumnPos> = (0..COLUMNS).map(|x| ColumnPos::new(x, 0)).collect();
             for &key in &columns {
                 let mut generated = column(7);
-                generated.sections = vec![
-                    StoredSection::new(
-                        ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
-                        VoxelPalette::default(),
-                        None,
-                        None,
-                    );
-                    SECTIONS_OVER_HALF_A_LANDING
-                ];
+                generated.sections = air_sections(SECTIONS_OVER_HALF_A_LANDING);
                 let answer = GenerationAnswer {
                     column: key,
                     outcome: GenerationOutcome::Generated(Box::new(generated)),
@@ -1178,6 +1191,7 @@ mod tests {
             closed,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Thread,
         );
@@ -1224,6 +1238,7 @@ mod tests {
             opened,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Thread,
         );
@@ -1296,6 +1311,7 @@ mod tests {
                 label,
                 SubApp::new(),
                 Tick(0),
+                one_section(),
                 Placement::Inline,
                 Placement::Thread,
             );
@@ -1332,14 +1348,63 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_generated_column_with_sections_outside_the_dimension_fails_and_is_not_written() {
+        for (min_section_y, sections, fits) in [
+            (0, 2, true),
+            (1, 1, true),
+            (0, 3, false),
+            (1, 2, false),
+            (-1, 2, false),
+        ] {
+            let label = Entity::PLACEHOLDER;
+            let mut cells = DimCells::default();
+            cells.add(
+                label,
+                SubApp::new(),
+                Tick(0),
+                ColumnLayout::new(0, 2).expect("a column extent"),
+                Placement::Inline,
+                Placement::Inline,
+            );
+            let key = ColumnPos::new(0, 0);
+            let generated = || {
+                let mut generated = column(7);
+                generated.min_section_y = min_section_y;
+                generated.sections = air_sections(sections);
+                GenerationAnswer {
+                    column: key,
+                    outcome: GenerationOutcome::Generated(Box::new(generated)),
+                }
+            };
+            cells.deliver_generated(label, generated());
+            cells.put_generated(label, generated());
+
+            let dim = cells.dims.get_mut(&label).expect("the dimension");
+            let [answer] = dim.generated.as_slice() else {
+                panic!("one answer for {sections} sections from {min_section_y}");
+            };
+            assert!(
+                matches!(
+                    (fits, &answer.outcome),
+                    (true, GenerationOutcome::Generated(_)) | (false, GenerationOutcome::Failed)
+                ),
+                "{sections} sections from {min_section_y}: {:?}",
+                answer.outcome
+            );
+            dim.store.send(StoreInput::Get { key });
+            block_on(dim.store.answered());
+            let written = dim
+                .store
+                .answers()
+                .any(|answer| matches!(answer, StoreOutput::Found { .. }));
+            assert_eq!(written, fits, "{sections} sections from {min_section_y}");
+        }
+    }
+
     fn column(inhabited_time: i64) -> StoredColumn {
-        let mut column = StoredColumn::new(
-            ChunkStatus::Full,
-            0,
-            ColumnHeightmapSet::new(
-                mcrs_minecraft_volume::ColumnLayout::new(0, 1).expect("a column extent"),
-            ),
-        );
+        let mut column =
+            StoredColumn::new(ChunkStatus::Full, 0, ColumnHeightmapSet::new(one_section()));
         column.inhabited_time = inhabited_time;
         column
     }
@@ -1352,6 +1417,7 @@ mod tests {
             label,
             SubApp::new(),
             Tick(0),
+            one_section(),
             Placement::Inline,
             Placement::Thread,
         );

@@ -114,7 +114,11 @@ impl Arena {
     }
 
     fn set_air(&mut self, ticks: i16) {
-        *self.server.world().get_mut::<Air>(self.player).unwrap() = Air::new(ticks);
+        let player = self.player;
+        self.server
+            .world()
+            .entity_mut(player)
+            .insert(Air::new(ticks));
     }
 }
 

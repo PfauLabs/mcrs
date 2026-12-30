@@ -6,7 +6,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::RegisteredSystemError;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_inventory_click::MenuClick;
 use mcrs_minecraft_engine_inventory_click::MenuClickError;
 use mcrs_minecraft_engine_inventory_click::MenuClicker;

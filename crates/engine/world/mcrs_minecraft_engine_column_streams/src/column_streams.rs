@@ -17,7 +17,9 @@ use mcrs_minecraft_engine_column_lifecycle::{
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_section::{ChunkSpawnSet, ColumnIndex, SectionStageChanged};
+use mcrs_minecraft_engine_section::{
+    ChunkSpawnSet, ColumnIndex, ColumnSections, SectionStageChanged,
+};
 use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
@@ -60,7 +62,9 @@ impl Plugin for ColumnStreamPlugin {
                 (
                     take_column_requests.run_if(column_requests_pending),
                     report_player_views.before(ColumnProductionSet),
-                    land_viewed_columns.after(ColumnProductionSet),
+                    land_viewed_columns
+                        .run_if(columns_viewed)
+                        .after(ColumnProductionSet),
                     take_unproduced_columns.run_if(on_message::<ColumnUnproduced>),
                     requeue_covered_columns.run_if(on_message::<ColumnCoverage>),
                     raise_wanted_columns.run_if(columns_queued),
@@ -87,6 +91,7 @@ impl Plugin for ColumnStreamPlugin {
                 .in_set(ColumnStreamSet),
         );
         app.register_required_components::<ColumnLoading, ColumnStreams>();
+        app.register_required_components::<ColumnSections, RelitSections>();
         app.add_message::<ColumnTicket>();
         app.add_message::<ColumnCoverage>();
         app.add_message::<ColumnUnproduced>();
@@ -120,7 +125,6 @@ pub struct ColumnStreams {
     subscribed: FxHashMap<ColumnPos, SubscriptionId>,
     pending: FxHashMap<ColumnPos, Pending>,
     held: FxHashMap<ColumnPos, HeldLight>,
-    relit: FxHashMap<ColumnPos, RelitSections>,
     awaited: Vec<ColumnPos>,
     queued: Vec<ColumnPos>,
     ready: Vec<ColumnPos>,
@@ -180,7 +184,6 @@ impl ColumnStreams {
         self.subscribed.remove(&column);
         self.pending.remove(&column);
         self.held.remove(&column);
-        self.relit.remove(&column);
     }
 
     fn send(
@@ -192,7 +195,6 @@ impl ColumnStreams {
     ) -> Option<ReadyColumn> {
         let subscription = self.subscribed.get(&column).copied()?;
         self.pending.remove(&column);
-        self.relit.remove(&column);
         if light.unlit == UnlitColumn::Dark {
             let next = HeldLight::of(&stored);
             let holders_miss_light = self.held.get(&column).is_some_and(|held| *held != next);
@@ -348,14 +350,10 @@ fn light_change(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready or relit in this tick: the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(13))]
+fn columns_viewed(store: Res<ColumnStoreLink>) -> bool {
+    store.has_viewed()
+}
+
 pub(crate) fn land_viewed_columns(
     mut store: ResMut<ColumnStoreLink>,
     dims: Single<(&mut ColumnStreams, &ColumnLoading, Has<HasSkyLight>)>,
@@ -472,26 +470,21 @@ fn raise_wanted_columns(
             if loading.lights(column) {
                 streams.set(column, Pending::Awaiting);
                 streams.awaited.push(column);
-            } else {
+            } else if production.want(column, &store) {
                 streams.set(column, Pending::Fetching);
-                production.want(column, &store);
+            } else {
+                streams.set(column, Pending::Queued);
             }
         }
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "reads the wall clock through column_trace::mark; see issue #1180"
-    )
-)]
 fn project_ready_columns(
     dims: Option<Single<(&ColumnIndex, &mut ColumnStreams)>>,
     mut changes: MessageReader<SectionStageChanged>,
     mut relit: MessageReader<SectionRelit>,
     positions: Query<&SectionPos>,
+    mut relit_sections: Query<&mut RelitSections>,
     landed: LandedColumns,
     light_gated: Option<Res<LightGated>>,
     mut awaiting_light: MessageWriter<ColumnAwaitsLight>,
@@ -508,11 +501,16 @@ fn project_ready_columns(
             continue;
         };
         let column = ColumnPos::from(*pos);
-        if streams.holds(column) {
-            streams.relit.entry(column).or_default().note(change);
-            relit_held.push(column);
-        } else {
+        if !streams.holds(column) {
             candidates.push(column);
+            continue;
+        }
+        let Some(slot) = column_index.get(&column) else {
+            continue;
+        };
+        if let Ok(mut sections) = relit_sections.get_mut(slot.entity) {
+            sections.note(change);
+            relit_held.push(column);
         }
     }
     relit_held.sort_unstable();
@@ -555,13 +553,6 @@ fn project_ready_columns(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "reads the wall clock through column_trace::mark; see issue #1180"
-    )
-)]
 fn take_lit_columns(
     mut settled: MessageReader<ColumnLightSettled>,
     dims: Option<
@@ -572,6 +563,7 @@ fn take_lit_columns(
             &mut ColumnStreams,
         )>,
     >,
+    mut relit_sections: Query<&mut RelitSections>,
     light: Query<(&SectionPos, &BlockLight, &SkyLight)>,
     mut changes: MessageWriter<ColumnChange>,
     traces: Option<Res<ColumnTraceLog>>,
@@ -587,13 +579,18 @@ fn take_lit_columns(
             streams.set(column, Pending::Ready);
             continue;
         }
-        let Some(relit) = streams.relit.remove(&column) else {
+        let Some(slot) = column_index.get(&column) else {
             continue;
         };
-        if !column_index.0.contains_key(&column) || !streams.holds(column) {
+        let Ok(mut relit) = relit_sections.get_mut(slot.entity) else {
+            continue;
+        };
+        if !streams.holds(column) {
+            relit.clear();
             continue;
         }
         let mut unheld = relit.take_unheld(streams.held.get_mut(&column), &light);
+        relit.clear();
         if unheld.is_empty() {
             continue;
         }
@@ -657,21 +654,6 @@ fn encode_ready(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "reads the wall clock through column_trace::mark; see issue #1180"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates only for a column that is ready in this tick: the column snapshot, the light update box, the section data buffer of a pool chunk, the block entity data, the heightmap, light and held light vectors and the packet of the column, and the box and the packet move into the outbound column messages"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(16))]
 fn publish_ready_columns(
     mut dims: Query<(&ColumnIndex, &mut ColumnStreams, Has<HasSkyLight>)>,
     snapshots: ColumnSnapshots,
@@ -739,7 +721,7 @@ mod tests {
         PendingColumnHeightmaps, WantKind,
     };
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot, SectionIndex, SectionStates};
+    use mcrs_minecraft_engine_section::{ColumnSlot, SectionIndex, SectionStates};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::BlockStateId;
@@ -821,8 +803,11 @@ mod tests {
                 ))
                 .id();
             app.world_mut()
+                .spawn(SentChunkView(Some(ChunkTrackingView::new(ticket, 40, 16))));
+            run_tick(&mut app);
+            app.world_mut()
                 .resource_scope(|world, mut production: Mut<ColumnProduction>| {
-                    production.want(case.column, world.resource::<ColumnStoreLink>());
+                    assert!(production.want(case.column, world.resource::<ColumnStoreLink>()));
                 });
             run_tick(&mut app);
             app.world_mut()
@@ -1014,9 +999,7 @@ mod tests {
         stored
     }
 
-    #[test]
-    fn a_holder_gets_the_light_that_changed_before_the_version_of_a_later_viewer() {
-        let column = ColumnPos::new(40, 0);
+    fn lit_stream_app() -> App {
         let mut app = store_app();
         app.add_plugins((TicketPlugin, ColumnStreamPlugin));
         app.world_mut()
@@ -1035,47 +1018,57 @@ mod tests {
             DimensionTypeConfig::new(0, 16),
             ColumnLoading::bounded(0..=0),
         ));
-        app.world_mut()
-            .spawn(SentChunkView(Some(ChunkTrackingView::new(
-                ColumnPos::new(40, 0),
-                2,
-                16,
-            ))));
+        app
+    }
 
+    fn want_column(app: &mut App, column: ColumnPos) {
+        app.world_mut()
+            .resource_mut::<ColumnRequests>()
+            .0
+            .push(ColumnRequest::Want {
+                column,
+                subscription: SubscriptionId::default(),
+            });
+    }
+
+    fn versions_sent(app: &mut App, column: ColumnPos, version: u64, level: u8) -> usize {
         let mut sent = Vec::new();
+        for _ in 0..4 {
+            run_tick(app);
+            let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
+            store.take_sent(&mut sent);
+            let answers = sent
+                .drain(..)
+                .filter_map(|input| match input {
+                    StoreInput::Get { key } if key == column => Some(StoreOutput::Found {
+                        key,
+                        chunk: VersionedChunk {
+                            version: ChunkVersion(version),
+                            chunk: lit_column(level),
+                        },
+                    }),
+                    _ => None,
+                })
+                .collect();
+            store.receive(answers);
+        }
+        app.world_mut()
+            .resource_mut::<Messages<ColumnVersion>>()
+            .drain()
+            .count()
+    }
+
+    #[test]
+    fn a_holder_gets_the_light_that_changed_before_the_version_of_a_later_viewer() {
+        let column = ColumnPos::new(40, 0);
+        let mut app = lit_stream_app();
+        app.world_mut()
+            .spawn(SentChunkView(Some(ChunkTrackingView::new(column, 2, 16))));
+
         let mut updates = Vec::new();
         for (version, level) in [(1, 3), (2, 9)] {
-            app.world_mut()
-                .resource_mut::<ColumnRequests>()
-                .0
-                .push(ColumnRequest::Want {
-                    column,
-                    subscription: SubscriptionId::default(),
-                });
-            for _ in 0..4 {
-                run_tick(&mut app);
-                let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
-                store.take_sent(&mut sent);
-                let answers = sent
-                    .drain(..)
-                    .filter_map(|input| match input {
-                        StoreInput::Get { key } if key == column => Some(StoreOutput::Found {
-                            key,
-                            chunk: VersionedChunk {
-                                version: ChunkVersion(version),
-                                chunk: lit_column(level),
-                            },
-                        }),
-                        _ => None,
-                    })
-                    .collect();
-                store.receive(answers);
-            }
-            let versions = app
-                .world_mut()
-                .resource_mut::<Messages<ColumnVersion>>()
-                .drain()
-                .count();
+            want_column(&mut app, column);
+            let versions = versions_sent(&mut app, column, version, level);
             assert_eq!(versions, 1, "viewer {version} gets the column");
             updates.push(
                 app.world_mut()
@@ -1086,6 +1079,33 @@ mod tests {
             );
         }
         assert_eq!(updates, [0, 1]);
+    }
+
+    #[test]
+    fn a_column_asked_for_before_a_view_reaches_it_is_produced_when_a_view_does() {
+        let column = ColumnPos::new(40, 0);
+        let mut app = lit_stream_app();
+        let viewer = app
+            .world_mut()
+            .spawn(SentChunkView(Some(ChunkTrackingView::new(
+                ColumnPos::new(0, 0),
+                2,
+                16,
+            ))))
+            .id();
+        run_tick(&mut app);
+
+        want_column(&mut app, column);
+        assert_eq!(versions_sent(&mut app, column, 1, 3), 0);
+        assert!(
+            app.world().resource::<ColumnProduction>().is_idle(),
+            "a column that no view reaches is no work for production"
+        );
+
+        app.world_mut()
+            .entity_mut(viewer)
+            .insert(SentChunkView(Some(ChunkTrackingView::new(column, 2, 16))));
+        assert_eq!(versions_sent(&mut app, column, 1, 3), 1);
     }
 
     #[test]

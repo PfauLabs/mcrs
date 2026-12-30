@@ -1,7 +1,12 @@
+#[cfg(feature = "bevy")]
+use bevy_ecs::query::{Changed, Or};
 use glam::DVec3;
-use mcrs_minecraft_entity_kind::FireImmune;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+#[cfg(feature = "bevy")]
+use mcrs_minecraft_entity_value::{Baby, EntityScale};
+use mcrs_minecraft_entity_value::{ShownHealth, VariantId};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
+    EntityForm, EntityFormQuery, EntityFormRow, Equipment, Living, Motion, PlayerPoseTicks,
     walk::WalkFrame,
 };
 use mcrs_minecraft_motion_state::{Age, OnGround};
@@ -10,6 +15,9 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
 
 use crate::arm_swing::ArmSwing;
+#[cfg(feature = "bevy")]
+use crate::render_flags::RenderFlagsChanged;
+use crate::render_flags::{RenderFlags, RenderFlagsQuery, RenderFlagsRow, draws_fire};
 use crate::sleeping_bed::{SleepingBed, bed_y_rotation};
 use crate::tick_velocity::TickVelocity;
 use crate::warden_events::WardenEvents;
@@ -18,12 +26,15 @@ pub const TICKS_PER_SECOND: f32 = 20.0;
 pub const MOVING_DISTANCE: f64 = 1e-5;
 
 pub type RenderInputsQuery = (
-    &'static ClientEntity,
+    &'static EntityType,
     &'static Motion,
     &'static OnGround,
     &'static Age,
     Option<&'static Living>,
-    &'static SyncedData,
+    Option<&'static ShownHealth>,
+    EntityFormQuery,
+    Option<&'static VariantId>,
+    RenderFlagsQuery,
     Option<&'static Equipment>,
     Option<&'static PlayerPoseTicks>,
     Option<&'static TickVelocity>,
@@ -32,14 +43,27 @@ pub type RenderInputsQuery = (
     Option<&'static WardenEvents>,
 );
 
+#[cfg(feature = "bevy")]
+pub type RenderStateChanged = Or<(
+    RenderFlagsChanged,
+    Changed<Pose>,
+    Changed<Baby>,
+    Changed<EntityScale>,
+    Changed<VariantId>,
+    Changed<ShownHealth>,
+)>;
+
 #[derive(Clone, Copy, Debug)]
 pub struct RenderInputs<'a> {
-    pub entity: &'a ClientEntity,
+    pub kind: &'a EntityType,
     pub motion: &'a Motion,
     pub on_ground: &'a OnGround,
     pub age: &'a Age,
     pub living: Option<&'a Living>,
-    pub data: &'a SyncedData,
+    pub health: ShownHealth,
+    pub form: EntityForm,
+    pub variant: Option<VariantId>,
+    pub flags: RenderFlags,
     pub equipment: Option<&'a Equipment>,
     pub pose_ticks: Option<&'a PlayerPoseTicks>,
     pub velocity: Option<&'a TickVelocity>,
@@ -50,12 +74,15 @@ pub struct RenderInputs<'a> {
 
 impl<'a>
     From<(
-        &'a ClientEntity,
+        &'a EntityType,
         &'a Motion,
         &'a OnGround,
         &'a Age,
         Option<&'a Living>,
-        &'a SyncedData,
+        Option<&'a ShownHealth>,
+        EntityFormRow<'a>,
+        Option<&'a VariantId>,
+        RenderFlagsRow<'a>,
         Option<&'a Equipment>,
         Option<&'a PlayerPoseTicks>,
         Option<&'a TickVelocity>,
@@ -66,12 +93,15 @@ impl<'a>
 {
     fn from(
         (
-            entity,
+            kind,
             motion,
             on_ground,
             age,
             living,
-            data,
+            health,
+            form,
+            variant,
+            flags,
             equipment,
             pose_ticks,
             velocity,
@@ -79,12 +109,15 @@ impl<'a>
             swing,
             warden,
         ): (
-            &'a ClientEntity,
+            &'a EntityType,
             &'a Motion,
             &'a OnGround,
             &'a Age,
             Option<&'a Living>,
-            &'a SyncedData,
+            Option<&'a ShownHealth>,
+            EntityFormRow<'a>,
+            Option<&'a VariantId>,
+            RenderFlagsRow<'a>,
             Option<&'a Equipment>,
             Option<&'a PlayerPoseTicks>,
             Option<&'a TickVelocity>,
@@ -94,12 +127,15 @@ impl<'a>
         ),
     ) -> Self {
         Self {
-            entity,
+            kind,
             motion,
             on_ground,
             age,
             living,
-            data,
+            health: health.copied().unwrap_or_default(),
+            form: form.into(),
+            variant: variant.copied(),
+            flags: flags.into(),
             equipment,
             pose_ticks,
             velocity,
@@ -198,16 +234,8 @@ impl RenderInputs<'_> {
             };
         };
         LivingFrame {
-            body_yaw: trig::wrap_degrees(trig::alerp(
-                partial_tick,
-                living.previous_body_yaw,
-                living.body_yaw,
-            )),
-            head_yaw: trig::wrap_degrees(trig::alerp(
-                partial_tick,
-                living.previous_head_yaw,
-                living.head_yaw,
-            )),
+            body_yaw: living.body_yaw_at(partial_tick),
+            head_yaw: living.head_yaw_at(partial_tick),
             walk: if alive {
                 living.walk.frame(partial_tick)
             } else {
@@ -225,9 +253,9 @@ impl RenderInputs<'_> {
     #[must_use]
     pub fn frame(&self, partial_tick: f32) -> FrameValues {
         let motion = self.motion;
-        let data = self.data;
+        let form = self.form;
         let position = motion.frame_position(partial_tick);
-        let alive = !data.is_dying();
+        let alive = !self.health.is_dying();
         let pitch = numeric::lerp(partial_tick, motion.previous.pitch, motion.current.pitch);
         let LivingFrame {
             body_yaw,
@@ -236,13 +264,13 @@ impl RenderInputs<'_> {
             death_ticks,
             hurt_time,
         } = self.living_frame(partial_tick, alive);
-        let eye_height = self.entity.eye_height(data);
+        let eye_height = form.eye_height(*self.kind);
         let movement = motion.movement();
-        let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };
+        let upside_down_sign = if self.flags.upside_down { -1.0 } else { 1.0 };
         let bed = self
             .bed
             .and_then(|bed| bed.0)
-            .filter(|_| data.pose == Pose::Sleeping);
+            .filter(|_| form.pose == Pose::Sleeping);
         FrameValues {
             partial_tick,
             position,
@@ -261,22 +289,22 @@ impl RenderInputs<'_> {
             moving: movement.abs().max_element() > MOVING_DISTANCE,
             on_ground: self.on_ground.0,
             in_water: motion.in_water,
-            upside_down: data.upside_down,
+            upside_down: self.flags.upside_down,
             riding: false,
             has_rider: false,
             alive,
-            baby: data.baby,
-            model_scale: data.scale,
-            saddled: !data.baby && self.equipment.is_some_and(Equipment::is_saddled),
-            pose: data.pose,
-            on_fire: data.is_on_fire(FireImmune::of(self.entity.kind)),
-            sneaking: data.is_sneaking(),
-            sprinting: data.is_sprinting(),
-            swimming: data.is_swimming(),
-            invisible: data.is_invisible(),
-            fall_flying: data.is_fall_flying(),
-            spin_attacking: data.is_spin_attacking(),
-            using_item: data.is_using_item(),
+            baby: form.baby.0,
+            model_scale: form.scale.0,
+            saddled: !form.baby.0 && self.equipment.is_some_and(Equipment::is_saddled),
+            pose: form.pose,
+            on_fire: draws_fire(*self.kind, self.flags.on_fire),
+            sneaking: self.flags.sneaking,
+            sprinting: self.flags.sprinting,
+            swimming: self.flags.swimming,
+            invisible: self.flags.invisible,
+            fall_flying: self.flags.fall_flying,
+            spin_attacking: self.flags.spin_attacking,
+            using_item: self.flags.using_item,
             swim_amount: self
                 .pose_ticks
                 .map_or(0.0, |ticks| ticks.frame_swim_amount(partial_tick)),
@@ -289,13 +317,13 @@ impl RenderInputs<'_> {
                 .map_or(0.0, |velocity| velocity.current.length_squared()),
             bed_y_rotation: bed.and_then(bed_y_rotation).unwrap_or(body_yaw),
             has_bed: bed.is_some(),
-            sleep_rotation: if data.pose == Pose::Sleeping {
+            sleep_rotation: if form.pose == Pose::Sleeping {
                 bed.and_then(bed_y_rotation)
                     .unwrap_or_else(|| self.living.map_or(motion.current.yaw, |held| held.body_yaw))
             } else {
                 0.0
             },
-            variant: data.variant,
+            variant: self.variant,
             attack_time: self
                 .swing
                 .map_or(0.0, |swing| swing.frame_progress(*self.age, partial_tick)),

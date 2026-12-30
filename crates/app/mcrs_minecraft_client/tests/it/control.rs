@@ -20,7 +20,8 @@ use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_local_server::test_support;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
+use mcrs_minecraft_entity_value::ShownHealth;
+use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -71,10 +72,10 @@ impl Controller {
 
 fn pig(world: &mut World) -> Option<(Entity, i32)> {
     world
-        .query::<(Entity, &ClientEntity)>()
+        .query::<(Entity, &ClientEntity, &EntityType)>()
         .iter(world)
-        .find(|(_, client)| client.kind == EntityType::Pig)
-        .map(|(entity, client)| (entity, client.network_id))
+        .find(|(_, _, kind)| **kind == EntityType::Pig)
+        .map(|(entity, client, _)| (entity, client.network_id))
 }
 
 #[derive(Resource, Default)]
@@ -100,8 +101,8 @@ fn land(control: &mut Controller, app: &mut App) {
 
 fn health(app: &App, entity: Entity) -> Option<f32> {
     app.world()
-        .get::<SyncedData>(entity)
-        .map(|data| data.health)
+        .get::<ShownHealth>(entity)
+        .map(|health| health.0)
 }
 
 fn wait_for_hit(app: &mut App, pig: Entity) {

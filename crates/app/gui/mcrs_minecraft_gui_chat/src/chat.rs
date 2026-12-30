@@ -10,7 +10,7 @@ use crate::chat_suggestions;
 use crate::chat_view::{
     BOTTOM, CHAT_WIDTH, ChatFocus, GRAY, LINE, RED, input_bounds, per_page, text_origin, text_under,
 };
-use mcrs_minecraft_client_chat::{Chat, ChatOptions};
+use mcrs_minecraft_client_chat::{ChatOptions, Overlay};
 use mcrs_minecraft_client_options::TextBackground;
 use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
 use mcrs_minecraft_client_world::GuiTick;
@@ -275,9 +275,12 @@ fn input_box(
     );
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(27))]
 pub(crate) fn draw(
-    (chat, lines): (Res<Chat>, Res<crate::chat_input::ChatLines>),
+    (options, overlay, lines): (
+        Res<ChatOptions>,
+        Res<Overlay>,
+        Res<crate::chat_input::ChatLines>,
+    ),
     tick: Res<GuiTick>,
     input: Option<Single<&ChatScreen>>,
     hides_hud: Query<(), With<HidesHud>>,
@@ -321,7 +324,7 @@ pub(crate) fn draw(
         size,
         LineFade {
             now: *tick,
-            background_opacity: chat.options.text_background_opacity,
+            background_opacity: options.text_background_opacity,
         },
         &lines.lines,
         &lines.events,
@@ -329,13 +332,13 @@ pub(crate) fn draw(
         &mut out,
         font,
     );
-    if let Some((text, alpha)) = chat.overlay.shown(tick.0, 0.0).filter(|_| !hud_hidden) {
+    if let Some((text, alpha)) = overlay.shown(tick.0).filter(|_| !hud_hidden) {
         let spans = text_spans(text, &language, u32::from(alpha) << 24 | 0x00FF_FFFF);
         let (center, top) = (size.width / 2, size.height - 72);
-        if chat.options.text_background == TextBackground::Everywhere {
+        if options.text_background == TextBackground::Everywhere {
             let width = font.width(&spans);
             let left = center - width / 2;
-            let alpha = chat.options.text_background_opacity * f32::from(alpha);
+            let alpha = options.text_background_opacity * f32::from(alpha);
             out.push(GuiQuad::Fill {
                 rect: IRect::new(left - 2, top - 2, left + width + 2, top + 11),
                 color: (alpha as u32) << 24,
@@ -351,7 +354,7 @@ pub(crate) fn draw(
     let blink = screen.next_blink_ms(now_ms);
     out.push(GuiQuad::Fill {
         rect: IRect::new(2, size.height - 14, size.width - 2, size.height - 2),
-        color: input_fill(&chat.options),
+        color: input_fill(&options),
     });
     input_box(size, &atlas, font, screen, now_ms, &mut runs, &mut out);
     if let Some(rows) = chat_suggestions::list_rows(size, font, screen) {
@@ -385,10 +388,9 @@ pub(crate) fn draw(
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn chat_fading(
     tick: Res<GuiTick>,
-    chat: Res<Chat>,
+    overlay: Res<Overlay>,
     lines: Res<crate::chat_input::ChatLines>,
     mut drawn: Local<u64>,
 ) -> bool {
@@ -401,7 +403,7 @@ fn chat_fading(
             earlier.saturating_sub(line.tick),
             tick.0.saturating_sub(line.tick),
         )
-    }) || chat.overlay.fades_between(earlier, tick.0)
+    }) || overlay.fades_between(earlier, tick.0)
 }
 
 #[derive(Component, Default)]
@@ -421,7 +423,8 @@ impl Plugin for ChatDrawPlugin {
             draw.in_set(GuiPhase::Draw).run_if(
                 layer_stale::<ChatLayer>()
                     .or_else(redraws_on::<(HidesHud, ChatScreen)>)
-                    .or_else(resource_changed::<Chat>)
+                    .or_else(resource_changed::<ChatOptions>)
+                    .or_else(resource_changed::<Overlay>)
                     .or_else(resource_changed::<crate::chat_input::ChatLines>)
                     .or_else(resource_changed::<GuiPointer>)
                     .or_else(resource_changed::<GuiConfig>)
@@ -436,16 +439,17 @@ impl Plugin for ChatDrawPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_chat_client::ChatLog;
     use mcrs_minecraft_font::{GlyphStyle, row_texts};
     use mcrs_minecraft_gui_fixtures::gui_test_app::layer_quads;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_fixtures::gui_test_assets::corpus_language;
+    use mcrs_minecraft_item::Text;
+    use mcrs_minecraft_registries::Named;
 
     #[test]
     fn a_closed_chat_redraws_only_on_the_ticks_where_a_line_fades() {
         use bevy::ecs::system::RunSystemOnce;
-        use mcrs_minecraft_chat_client::ChatLog;
-
         let mut log = ChatLog::<u8>::default();
         log.push(0, 0, None);
         let mut lines = crate::chat_input::ChatLines::default();
@@ -453,7 +457,7 @@ mod tests {
             .lines
             .sync(&log, None, |_, _, rows| rows.push(Vec::new()));
         let mut world = World::new();
-        world.insert_resource(Chat::default());
+        world.insert_resource(Overlay::default());
         world.insert_resource(lines);
         let mut fading = |age: u64| {
             world.insert_resource(GuiTick(age));
@@ -465,8 +469,6 @@ mod tests {
 
     #[test]
     fn a_line_that_expires_during_a_tick_jump_still_redraws_once() {
-        use mcrs_minecraft_chat_client::ChatLog;
-
         let mut log = ChatLog::<u8>::default();
         log.push(0, 0, None);
         let mut lines = crate::chat_input::ChatLines::default();
@@ -474,7 +476,7 @@ mod tests {
             .lines
             .sync(&log, None, |_, _, rows| rows.push(Vec::new()));
         let mut world = World::new();
-        world.insert_resource(Chat::default());
+        world.insert_resource(Overlay::default());
         world.insert_resource(lines);
         let condition = world.register_system(chat_fading);
         let mut fading = |tick: u64| {
@@ -522,21 +524,21 @@ mod tests {
                 ]
             );
         }
-        use mcrs_minecraft_item::Text;
 
         #[test]
         fn the_closed_chat_hides_under_a_screen_that_hides_the_hud_chb_hud_003() {
             use mcrs_minecraft_gui_fixtures::gui_test_assets::{self, ATLAS};
 
-            let mut chat = Chat::default();
-            chat.log.push(Text::text("hi"), 0, None);
+            let mut log = ChatLog::default();
+            log.push(Text::<Named>::text("hi"), 0, None);
             let mut lines = crate::chat_input::ChatLines::default();
-            lines.lines.sync(&chat.log, None, |text, _, rows| {
+            lines.lines.sync(&log, None, |text, _, rows| {
                 rows.push(text_spans(text, corpus_language(), 0xFFFF_FFFF));
             });
             let mut app = App::new();
             app.add_plugins(ChatDrawPlugin)
-                .insert_resource(chat)
+                .init_resource::<ChatOptions>()
+                .init_resource::<Overlay>()
                 .insert_resource(lines)
                 .insert_resource(GuiTick(20))
                 .insert_resource(corpus_language().clone())
@@ -572,7 +574,9 @@ mod tests {
                 "a frame without a change does not redraw the chat"
             );
             assert!(
-                frame(&mut app, |world| world.resource_mut::<Chat>().set_changed()),
+                frame(&mut app, |world| world
+                    .resource_mut::<ChatOptions>()
+                    .set_changed()),
                 "a change of the chat draws it"
             );
             open(app.world_mut());
@@ -592,11 +596,12 @@ mod tests {
             use mcrs_minecraft_gui_fixtures::gui_test_assets::ATLAS;
             use mcrs_minecraft_gui_hud::HudVisibilityPlugin;
 
-            let mut chat = Chat::default();
-            chat.log.push(Text::text("hi"), 0, None);
-            chat.overlay.set(Text::text("bar"), 0);
+            let mut log = ChatLog::default();
+            log.push(Text::<Named>::text("hi"), 0, None);
+            let mut overlay = Overlay::default();
+            overlay.set(Text::<Named>::text("bar"), 0);
             let mut lines = crate::chat_input::ChatLines::default();
-            lines.lines.sync(&chat.log, None, |text, _, rows| {
+            lines.lines.sync(&log, None, |text, _, rows| {
                 rows.push(text_spans(text, corpus_language(), WHITE));
             });
             let mut app = App::new();
@@ -614,7 +619,8 @@ mod tests {
             })
             .insert_resource(GuiSize::of(UVec2::new(400, 240), 1))
             .insert_resource(GuiTick(1))
-            .insert_resource(chat)
+            .init_resource::<ChatOptions>()
+            .insert_resource(overlay)
             .insert_resource(lines);
             app.insert_resource(ATLAS.layout.clone())
                 .insert_resource(corpus_font().clone());
@@ -643,11 +649,12 @@ mod tests {
 
         #[test]
         fn the_newest_line_sits_forty_units_above_the_bottom_and_is_gone_after_ten_seconds() {
-            let mut chat = Chat::default();
+            let mut log = ChatLog::default();
+            let options = ChatOptions::default();
             let font = corpus_font();
             let mut lines = mcrs_minecraft_chat_client::ChatLines::default();
-            chat.log.push(Text::text("hi"), 0, None);
-            lines.sync(&chat.log, None, |text, _, rows| {
+            log.push(Text::<Named>::text("hi"), 0, None);
+            lines.sync(&log, None, |text, _, rows| {
                 rows.push(text_spans(text, corpus_language(), 0xFFFF_FFFF));
             });
             let size = GuiSize {
@@ -661,7 +668,7 @@ mod tests {
                 size,
                 LineFade {
                     now: GuiTick(20),
-                    background_opacity: chat.options.text_background_opacity,
+                    background_opacity: options.text_background_opacity,
                 },
                 &lines,
                 &SpanEvents::default(),
@@ -693,7 +700,7 @@ mod tests {
                 size,
                 LineFade {
                     now: GuiTick(200),
-                    background_opacity: chat.options.text_background_opacity,
+                    background_opacity: options.text_background_opacity,
                 },
                 &lines,
                 &SpanEvents::default(),

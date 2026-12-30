@@ -1,11 +1,12 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
-use mcrs_minecraft_engine_block::BlockSimulationSet;
+use mcrs_minecraft_engine_block::{BlockSimulationSet, FallStartSet};
 use mcrs_minecraft_engine_channel::PrepareJoin;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTicketSet;
-use mcrs_minecraft_engine_damage::{DamageSet, RespawnRequest};
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_health::RespawnRequest;
 use mcrs_minecraft_engine_player_flow::InboundPlayerSpawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -75,10 +76,11 @@ impl Plugin for RespawnPlugin {
                     finish_spawn_searches.run_if(any_with_component::<PendingSpawnSearch>),
                     request_respawns.run_if(on_message::<RespawnCommand>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(TickSet::WorldWrite)
-                    .after(BlockSimulationSet)
-                    .before(DamageSet::Collect),
+                    .after_ignore_deferred(BlockSimulationSet)
+                    .before_ignore_deferred(FallStartSet)
+                    .before_ignore_deferred(DamageSet::Collect),
             );
     }
 }

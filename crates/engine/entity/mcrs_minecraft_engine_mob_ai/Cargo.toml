@@ -20,6 +20,7 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 glam = { workspace = true, features = ["std"] }
@@ -29,7 +30,7 @@ mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_entity_query.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true

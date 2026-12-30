@@ -26,21 +26,6 @@ pub fn due(census: Res<Census>, time: Res<Time>) -> bool {
     time.elapsed() >= census.next
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the log line is built once per census interval, and only when the census knob is set"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::missed_set_if_neq,
-        reason = "the next deadline is always later than the current one, so the write is a real change"
-    )
-)]
 pub fn census(
     mut census: ResMut<Census>,
     time: Res<Time>,

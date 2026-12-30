@@ -1,5 +1,6 @@
 use core::num::NonZeroU8;
 
+use crate::support::test_item_table;
 use bevy_app::{App, Plugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -12,9 +13,9 @@ use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::Died;
 use mcrs_minecraft_engine_host::GamePauseHostPlugin;
 use mcrs_minecraft_engine_item::{HolderCommandsExt, ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_mob::{DeathLootTable, DeathTable, Mob};
@@ -27,7 +28,6 @@ use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
 use mcrs_minecraft_item_stack_fixtures::enchanted;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
@@ -201,7 +201,7 @@ impl Plugin for Observing {
 }
 
 fn cancel(mut drops: On<MobDeathDrops>) {
-    drops.stacks.clear();
+    drops.stacks.retain(|_| false);
 }
 
 fn add_stone(mut drops: On<MobDeathDrops>, mut commands: Commands) {
@@ -211,7 +211,7 @@ fn add_stone(mut drops: On<MobDeathDrops>, mut commands: Commands) {
 
 fn replace(mut drops: On<MobDeathDrops>, mut commands: Commands) {
     let stone = commands.spawn_item(Kind(Item::Stone.id().number())).id();
-    drops.stacks.clear();
+    drops.stacks.retain(|_| false);
     drops.stacks.push(stone);
 }
 

@@ -2,6 +2,7 @@ use bevy_ecs::batching::BatchingStrategy;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::entity::EntityHashMap;
 use bevy_ecs::prelude::With;
+use bevy_ecs::query::QueryData;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -21,6 +22,9 @@ use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_mob::AttackTarget;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
@@ -43,10 +47,16 @@ use crate::search_queue::SearchQueue;
 use crate::search_traces::SearchTraces;
 use crate::steer::control_input;
 use crate::steer::steer;
-use crate::walker::SensesItem;
 use crate::walker::Walker;
 use crate::walker::WalkerFacts;
 use crate::walker::WalkerItem;
+
+#[derive(QueryData)]
+pub(crate) struct Fighter {
+    health: Option<&'static Health>,
+    attack_target: Option<&'static AttackTarget>,
+    attributes: Option<&'static Attributes>,
+}
 
 #[derive(Default)]
 pub(crate) struct SearchBuffers {
@@ -77,7 +87,7 @@ pub(crate) fn search_paths(
     tables: Res<Baked<Tables>>,
     budget: Res<PathBudget>,
     mut queue: ResMut<SearchQueue>,
-    mut walkers: Query<Walker>,
+    mut walkers: Query<(Walker, Fighter)>,
     mut turns: Local<EntityHashMap<Option<QueuedSearch>>>,
     mut buffers: Local<Parallel<SearchBuffers>>,
     difficulty: Res<WorldDifficulty>,
@@ -115,8 +125,8 @@ pub(crate) fn search_paths(
         .for_each_init(
             || buffers.borrow_local_mut(),
             |buffers, walker| {
-                if let Ok(walker) = walker {
-                    pass.seek(walker, turns, buffers);
+                if let Ok((walker, fighter)) = walker {
+                    pass.seek(walker, &fighter, turns, buffers);
                 }
             },
         );
@@ -131,6 +141,7 @@ impl SearchPass<'_> {
     fn seek(
         &self,
         walker: WalkerItem<'_, '_>,
+        fighter: &FighterItem<'_, '_>,
         turns: &EntityHashMap<Option<QueuedSearch>>,
         buffers: &mut SearchBuffers,
     ) {
@@ -147,8 +158,7 @@ impl SearchPass<'_> {
         let navigation = walker.navigation.into_inner();
         let walk = walk.into_inner();
         if let Some(Some(search)) = turns.get(&walker.mob) {
-            let fighter = fighter_health(&walker.senses);
-            let found = self.find(&blocks, &facts, fighter, search, buffers);
+            let found = self.find(&blocks, &facts, fighter.health(), search, buffers);
             walk.accept(
                 navigation,
                 found.then_some(&mut buffers.path),
@@ -230,10 +240,12 @@ impl SearchPass<'_> {
     }
 }
 
-pub(crate) fn fighter_health(senses: &SensesItem<'_, '_>) -> Option<FighterHealth> {
-    senses.attack_target?.get()?;
-    Some(FighterHealth {
-        health: senses.health?.state().health,
-        max_health: attribute_value(senses.attributes, Attribute::MaxHealth),
-    })
+impl FighterItem<'_, '_> {
+    pub(crate) fn health(&self) -> Option<FighterHealth> {
+        self.attack_target?.get()?;
+        Some(FighterHealth {
+            health: self.health?.state().health,
+            max_health: attribute_value(self.attributes, Attribute::MaxHealth),
+        })
+    }
 }

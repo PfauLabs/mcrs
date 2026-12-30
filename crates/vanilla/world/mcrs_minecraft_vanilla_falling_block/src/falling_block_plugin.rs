@@ -12,6 +12,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block::DimensionBlockRules;
+use mcrs_minecraft_engine_block::FallStartSet;
 use mcrs_minecraft_engine_block_update::FallRequest;
 use mcrs_minecraft_engine_bus::ColumnChange;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -101,7 +102,7 @@ impl Plugin for FallingBlockDimensionPlugin {
                 (
                     FallingBlockSet::StartReview
                         .in_set(TickSet::WorldWrite)
-                        .after(BlockSimulationSet),
+                        .after_ignore_deferred(BlockSimulationSet),
                     FallingBlockSet::LandingReview
                         .in_set(TickSet::Simulate)
                         .after(MotionPass),
@@ -114,12 +115,13 @@ impl Plugin for FallingBlockDimensionPlugin {
                         .before(FallingBlockSet::StartReview)
                         .run_if(on_message::<FallRequest>),
                     begin_falls
+                        .in_set(FallStartSet)
                         .after(FallingBlockSet::StartReview)
                         .run_if(any_with_component::<PendingFall>),
                 )
                     .chain()
                     .in_set(TickSet::WorldWrite)
-                    .after(BlockSimulationSet)
+                    .after_ignore_deferred(BlockSimulationSet)
                     .run_if(resource_exists::<Baked<FallingBlockRules>>),
             )
             .add_systems(

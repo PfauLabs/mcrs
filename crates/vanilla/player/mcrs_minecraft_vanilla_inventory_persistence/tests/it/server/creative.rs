@@ -1,8 +1,8 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_health::InitialHealth;
+use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};

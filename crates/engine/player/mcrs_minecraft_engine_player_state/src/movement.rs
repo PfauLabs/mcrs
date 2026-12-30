@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_bus::{
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_health::{HealthSet, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerFlying};
 use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
@@ -80,6 +81,7 @@ impl Plugin for MovementPlugin {
         app.add_observer(handle_move_vehicle);
         app.add_observer(handle_client_tick_end);
         app.add_observer(handle_accept_teleportation);
+        app.add_observer(end_revived_fall);
         app.add_message::<PlayerRequest>();
         app.add_message::<LevelLoadStarts>();
         if let Err(error) = app.try_register_required_components::<Player, OnGround>() {
@@ -93,12 +95,12 @@ impl Plugin for MovementPlugin {
             FixedUpdate,
             (
                 PlayerMotionSet::PacketRequests
-                    .after(DamageSet::PacketReport)
-                    .before(DamageSet::Count)
-                    .before(SectionMembershipSet::AfterClientInput),
+                    .in_set(TickSet::ClientInput)
+                    .after_ignore_deferred(DamageSet::PacketReport)
+                    .before_ignore_deferred(SectionMembershipSet::AfterPlayerMoves),
                 PlayerMotionSet::Requests
                     .in_set(TickSet::WorldWrite)
-                    .after(DamageSet::Requests),
+                    .after_ignore_deferred(HealthSet::Requests),
             ),
         );
         app.add_systems(
@@ -107,7 +109,7 @@ impl Plugin for MovementPlugin {
                 apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                 send_level_packets.run_if(on_message::<LevelLoadStarts>),
             )
-                .chain()
+                .chain_ignore_deferred()
                 .in_set(PlayerMotionSet::OrderRequests),
         );
         app.add_systems(
@@ -117,13 +119,13 @@ impl Plugin for MovementPlugin {
                     apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                     send_level_packets.run_if(on_message::<LevelLoadStarts>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(PlayerMotionSet::PacketRequests),
                 (
                     apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                     send_level_packets.run_if(on_message::<LevelLoadStarts>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(PlayerMotionSet::Requests),
             ),
         );
@@ -216,6 +218,12 @@ fn handle_client_tick_end(
             LastMove::default()
         };
         last_move.set_if_neq(next);
+    }
+}
+
+fn end_revived_fall(reset: On<LifeReset>, mut players: Query<&mut FallDistance>) {
+    if let Ok(mut fall_distance) = players.get_mut(reset.player) {
+        fall_distance.set_if_neq(FallDistance::default());
     }
 }
 

@@ -8,12 +8,14 @@ use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{PlayerModel, PlayerSkin};
-use mcrs_minecraft_entity_visual::{ClientEntity, NameText};
+use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_gui_figure::InventoryFigure;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_profile::PlayerModelType;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_skin_textures::SkinTextures;
 
 #[cfg(not(target_family = "wasm"))]
@@ -44,13 +46,13 @@ impl Plugin for PlayerSkinsPlugin {
 #[derive(Resource, Default)]
 pub struct ProfileSkins {
     by_player: HashMap<u128, SkinTextures>,
-    names: HashMap<u128, NameText>,
+    names: HashMap<u128, Text<Named>>,
     updated: Vec<u128>,
 }
 
 impl ProfileSkins {
     #[must_use]
-    pub fn name(&self, uuid: u128) -> Option<&NameText> {
+    pub fn name(&self, uuid: u128) -> Option<&Text<Named>> {
         self.names.get(&uuid)
     }
 }
@@ -75,7 +77,7 @@ fn on_player_info_update(
         let uuid = entry.player_uuid.as_u128();
         skins
             .names
-            .insert(uuid, NameText::text(entry.username.to_owned()));
+            .insert(uuid, Text::text(entry.username.to_owned()));
         match SkinTextures::of(&entry.properties) {
             Some(textures) => skins.by_player.insert(uuid, textures),
             None => skins.by_player.remove(&uuid),
@@ -102,7 +104,6 @@ type Dressed = Or<(
     With<LocalPlayerAvatar>,
 )>;
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn dress_due(skins: Res<ProfileSkins>, added: Query<(), (Added<ClientEntity>, Dressed)>) -> bool {
     !skins.updated.is_empty() || !added.is_empty()
 }
@@ -110,21 +111,21 @@ fn dress_due(skins: Res<ProfileSkins>, added: Query<(), (Added<ClientEntity>, Dr
 fn dress_players(
     mut commands: Commands,
     mut skins: ResMut<ProfileSkins>,
-    added: Query<(Entity, &ClientEntity), (Added<ClientEntity>, Dressed)>,
-    all: Query<(Entity, &ClientEntity), Dressed>,
+    added: Query<(Entity, &ClientEntity, &EntityType), (Added<ClientEntity>, Dressed)>,
+    all: Query<(Entity, &ClientEntity, &EntityType), Dressed>,
     mut models: Query<&mut PlayerModel>,
 ) {
     let updated = std::mem::take(&mut skins.updated);
     let again = (!updated.is_empty())
         .then(|| {
-            all.iter().filter(|(entity, client)| {
+            all.iter().filter(|(entity, client, _)| {
                 !added.contains(*entity) && updated.contains(&client.uuid.as_u128())
             })
         })
         .into_iter()
         .flatten();
-    for (entity, client) in added.iter().chain(again) {
-        if client.kind != EntityType::Player {
+    for (entity, client, &kind) in added.iter().chain(again) {
+        if kind != EntityType::Player {
             continue;
         }
         let textures = skins.by_player.get(&client.uuid.as_u128());

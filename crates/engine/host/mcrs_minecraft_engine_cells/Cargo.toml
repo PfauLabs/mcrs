@@ -24,7 +24,7 @@ mcrs_engine_store.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random_tick.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_access.workspace = true
@@ -61,6 +61,9 @@ thiserror.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
 mcrs_minecraft_anvil.workspace = true

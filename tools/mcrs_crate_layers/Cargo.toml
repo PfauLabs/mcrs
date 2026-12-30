@@ -1,0 +1,13 @@
+[package]
+name = "mcrs_crate_layers"
+description = "The test that each crate under crates/ depends only on its own layer and the layers below it"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true

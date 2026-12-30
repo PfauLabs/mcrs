@@ -15,13 +15,13 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
-mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
@@ -33,6 +33,8 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["serde", "wire"] }
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
@@ -42,6 +44,7 @@ mcrs_minecraft_replication.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_effect_key.workspace = true
 bevy_time.workspace = true

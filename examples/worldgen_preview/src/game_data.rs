@@ -9,6 +9,7 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{self, Blocks, CORPUS_DIRECTORY};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::BlockSupport;
+use mcrs_minecraft_client_jar::{ClientJar, Progress, vanilla_pack};
 use mcrs_minecraft_datapack::{
     DirectoryPacks, Level, PackContent, PackFiles, PackSource, PackStack, RootPacks,
 };
@@ -48,7 +49,8 @@ pub struct GameData {
 
 impl GameData {
     pub fn load(arguments: &Arguments) -> anyhow::Result<Self> {
-        let mut packs = DirectoryPacks::new(arguments.assets.clone(), arguments.vanilla.clone());
+        let vanilla = vanilla_pack(&ClientJar::InstalledOrDownloaded, &Progress::default())?;
+        let mut packs = DirectoryPacks::new(arguments.assets.clone(), vanilla);
         for pack in &arguments.packs {
             packs = packs.with_pack(pack)?;
         }

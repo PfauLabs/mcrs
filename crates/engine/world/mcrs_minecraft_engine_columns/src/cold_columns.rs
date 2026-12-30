@@ -156,14 +156,6 @@ fn restamp(mut stored: StoredColumn, handed: HandedTicks, now: GameTick) -> Stor
     stored
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only on a save request, and each snapshot moves into the column store"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
 pub(crate) fn save_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<&ColumnSections>,

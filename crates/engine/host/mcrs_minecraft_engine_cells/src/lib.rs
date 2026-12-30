@@ -19,4 +19,4 @@ pub use dim_opening::{GenerationClaim, drain_dim_spawn_queue};
 pub use dim_tick::{DimOutput, TickDimensions, TickDimensionsSet};
 pub use dimension_stats::{DimensionLoad, DimensionStat, DimensionStats};
 pub use roster::PlayerRoster;
-pub use sub_app_builder::{ChunkRecordCompression, SynchronousChunkWrites};
+pub use sub_app_builder::{ChunkRecordCompression, DimensionExecutor, SynchronousChunkWrites};

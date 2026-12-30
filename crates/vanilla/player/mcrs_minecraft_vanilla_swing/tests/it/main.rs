@@ -8,7 +8,7 @@ use bevy_ecs::world::World;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use bytes::Bytes;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_damage::{InitialHealth, spawn_health};
+use mcrs_minecraft_engine_health::{InitialHealth, spawn_health};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::PlayerFileState;

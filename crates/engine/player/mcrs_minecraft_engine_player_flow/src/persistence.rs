@@ -7,17 +7,18 @@ use bevy_tasks::{ComputeTaskPool, ParallelSlice};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::{MaxViewDistance, VERSION};
 use mcrs_minecraft_damage::Air;
-use mcrs_minecraft_engine_damage::{
-    Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
-};
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::FallDistance;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_health::{
+    Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
+};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeEdit, Attributes, CarriedPlayerAttributes, SavedPlayerAttributes,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
 use mcrs_minecraft_motion_state::OnGround;
@@ -36,8 +37,9 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    CarriedFileState, ClientInfo, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
-    SavedTransform, SentAbilities, ShiftKey, TeleportSync, state_keys,
+    CarriedFileState, ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, FireTicks,
+    Ints, ListedGameMode, PlayerAppearance, PlayerFood, PortalCooldown, SavedTransform,
+    SentAbilities, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
@@ -52,13 +54,20 @@ const ABILITIES_KEYS: &[&str] = &[ABILITIES_KEY];
 const DIMENSION_KEYS: &[&str] = &["Dimension"];
 const LISTED_GAME_MODE_KEYS: &[&str] = &["mcrs:listed_game_mode"];
 const ANNOUNCED_OP_LEVEL_KEYS: &[&str] = &["mcrs:announced_op_level"];
-const CLIENT_INFO_KEYS: &[&str] = &["mcrs:client_info"];
+const VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:view_distance"];
+const APPEARANCE_KEYS: &[&str] = &["mcrs:appearance"];
+const CHAT_MODE_KEYS: &[&str] = &["mcrs:chat_mode"];
+const LOCALE_KEYS: &[&str] = &["mcrs:locale"];
 const MAX_VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:max_view_distance"];
 const TELEPORT_KEYS: &[&str] = &["mcrs:teleport"];
 const SAVED_ATTRIBUTES_KEYS: &[&str] = &["attributes"];
 const CARRIED_ATTRIBUTES_KEYS: &[&str] = &["mcrs:attributes"];
 const SPRINTING_KEYS: &[&str] = &["mcrs:sprinting"];
 const SHIFT_KEY_KEYS: &[&str] = &["mcrs:shift_key"];
+const FIRE_KEYS: &[&str] = &["Fire"];
+const FROZEN_KEY: &str = "TicksFrozen";
+const FROZEN_KEYS: &[&str] = &[FROZEN_KEY];
+const PORTAL_COOLDOWN_KEYS: &[&str] = &["PortalCooldown"];
 const UUID_KEYS: &[&str] = &["UUID"];
 const ON_GROUND_KEYS: &[&str] = &["OnGround"];
 const FALL_DISTANCE_KEYS: &[&str] = &["fall_distance"];
@@ -84,10 +93,18 @@ impl Plugin for PlayerPersistencePlugin {
                 capture_uuid,
                 apply_uuid,
             ),
-            app.register_persisted::<PlayerFileState>(
-                state_keys::<PlayerFileState>(),
+            app.register_persisted::<PlayerFood>(
+                state_keys::<PlayerFood>(),
                 PersistScope::Persisted,
             ),
+            app.register_persisted::<FireTicks>(FIRE_KEYS, PersistScope::Persisted),
+            app.register_persisted_codec(
+                FROZEN_KEYS,
+                PersistScope::Persisted,
+                capture_frozen,
+                apply_frozen,
+            ),
+            app.register_persisted::<PortalCooldown>(PORTAL_COOLDOWN_KEYS, PersistScope::Persisted),
             app.register_persisted_codec(
                 state_keys::<CarriedFileState>(),
                 PersistScope::Persisted,
@@ -120,7 +137,13 @@ impl Plugin for PlayerPersistencePlugin {
                 ANNOUNCED_OP_LEVEL_KEYS,
                 PersistScope::TravelOnly,
             ),
-            app.register_persisted::<ClientInfo>(CLIENT_INFO_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientViewDistance>(
+                VIEW_DISTANCE_KEYS,
+                PersistScope::TravelOnly,
+            ),
+            app.register_persisted::<PlayerAppearance>(APPEARANCE_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientChatMode>(CHAT_MODE_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientLocale>(LOCALE_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<MaxViewDistance>(
                 MAX_VIEW_DISTANCE_KEYS,
                 PersistScope::TravelOnly,
@@ -189,12 +212,33 @@ fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), Per
     Ok(())
 }
 
+fn capture_frozen(
+    world: &World,
+    player: Entity,
+    _: CaptureCause,
+) -> Result<Option<NbtTag>, PersistedError> {
+    world
+        .get::<FrozenTicks>(player)
+        .filter(|frozen| **frozen != FrozenTicks::default())
+        .map(|frozen| encode_persisted(FROZEN_KEY, frozen))
+        .transpose()
+}
+
+fn apply_frozen(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
+    let frozen: FrozenTicks = decode_persisted(FROZEN_KEY, tag.clone())?;
+    world
+        .get_entity_mut(player)
+        .map_err(|_| PersistedError::NoEntity(player))?
+        .insert(frozen);
+    Ok(())
+}
+
 fn capture_carried_state(
     world: &World,
     player: Entity,
     _: CaptureCause,
 ) -> Result<Option<NbtTag>, PersistedError> {
-    if world.get::<PlayerFileState>(player).is_none() {
+    if world.get::<PlayerFood>(player).is_none() {
         return Ok(None);
     }
     let absent = CarriedFileState::default();
@@ -595,7 +639,10 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn insert_client_info(&mut self, info: &ClientInfo) {
-        put_logged(self, CLIENT_INFO_KEYS, info);
+        put_logged(self, VIEW_DISTANCE_KEYS, &info.view_distance);
+        put_logged(self, APPEARANCE_KEYS, &info.appearance);
+        put_logged(self, CHAT_MODE_KEYS, &info.chat_mode);
+        put_logged(self, LOCALE_KEYS, &info.locale);
     }
 
     fn insert_transform(&mut self, transform: Transform) {
@@ -614,7 +661,12 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn client_info(&self) -> Option<ClientInfo> {
-        get_logged(self, CLIENT_INFO_KEYS)
+        Some(ClientInfo {
+            view_distance: get_logged(self, VIEW_DISTANCE_KEYS)?,
+            appearance: get_logged(self, APPEARANCE_KEYS)?,
+            chat_mode: get_logged(self, CHAT_MODE_KEYS)?,
+            locale: get_logged(self, LOCALE_KEYS)?,
+        })
     }
 
     fn transform(&self) -> Option<Transform> {
@@ -831,21 +883,6 @@ pub fn write_player(world: &mut World, player: Entity, cause: CaptureCause) {
     flush_player_saves(world);
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "captures every persisted component of each player through the persisted registry, which needs the whole world"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only on a save request: the list of player entities, the captured player file with its NBT root and the pending save batch, and each player file moves into the save queue"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub fn autosave_players(world: &mut World) {
     let players: Vec<Entity> = world
         .query_filtered::<Entity, With<Player>>()
@@ -864,13 +901,6 @@ pub(crate) fn player_saves_pending(queue: Res<PlayerSaveQueue>) -> bool {
     !queue.is_idle()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "waits for the player files only on a save-all request, which must finish every write before the server stops"
-    )
-)]
 pub fn finish_player_saves(
     mut queue: ResMut<PlayerSaveQueue>,
     request: Option<Res<SaveRequest>>,
@@ -900,6 +930,7 @@ mod tests {
     use mcrs_minecraft_core::MainArm;
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_engine_player_state::PlayerFileState;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -918,13 +949,15 @@ mod tests {
         app
     }
 
-    fn client_info(locale: &str) -> ClientInfo {
+    fn client_info(view_distance: u8) -> ClientInfo {
         ClientInfo {
-            locale: locale.to_owned(),
-            view_distance: 8,
-            chat_mode: ChatMode::Enabled,
-            displayed_skin_parts: DisplayedSkinParts::new().with_hat(true),
-            main_arm: MainArm::Left,
+            view_distance: ClientViewDistance(view_distance),
+            appearance: PlayerAppearance {
+                skin_parts: DisplayedSkinParts::new().with_hat(true),
+                main_arm: MainArm::Left,
+            },
+            chat_mode: ClientChatMode(ChatMode::Enabled),
+            locale: ClientLocale("en_us".into()),
         }
     }
 
@@ -972,7 +1005,7 @@ mod tests {
                 PlayerGameMode(GameMode::Adventure),
                 PlayerFlying(false),
                 PlayerOpLevel(2),
-                client_info("en_us"),
+                client_info(8),
                 MaxViewDistance::default(),
                 TeleportSync::default(),
             ))
@@ -1093,7 +1126,7 @@ mod tests {
         let mut saving = persistence_test_app(&dir);
         let player = saving
             .world_mut()
-            .spawn((test_profile(), Transform::default(), client_info("de_de")))
+            .spawn((test_profile(), Transform::default(), client_info(8)))
             .id();
         write_player(saving.world_mut(), player, CaptureCause::Autosave);
 
@@ -1102,12 +1135,15 @@ mod tests {
         let login_id = live.sent(Transform::default(), GameTime(5));
         let player = loading
             .world_mut()
-            .spawn((test_profile(), client_info("fr_fr"), live))
+            .spawn((test_profile(), client_info(9), live))
             .id();
         load_player(loading.world_mut(), player);
 
         let world = loading.world();
-        assert_eq!(world.get::<ClientInfo>(player), Some(&client_info("fr_fr")));
+        assert_eq!(
+            world.get::<ClientViewDistance>(player),
+            Some(&ClientViewDistance(9))
+        );
         assert_eq!(
             world
                 .get::<TeleportSync>(player)
@@ -1178,8 +1214,8 @@ mod tests {
         assert!(world.get::<UnreadablePlayerDat>(player).is_none());
         assert_eq!(world.get::<Transform>(player), Some(&arrival));
         assert_eq!(
-            world.get::<PlayerFileState>(player),
-            Some(&PlayerFileState::default())
+            world.get::<PlayerFood>(player),
+            Some(&PlayerFood::default())
         );
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1431,7 +1467,7 @@ mod tests {
     fn a_dimension_change_keeps_a_health_above_the_base_maximum_from_a_transient_modifier() {
         use mcrs_minecraft_attribute_key::ModifierOperation;
         use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-        use mcrs_minecraft_engine_damage::spawn_health;
+        use mcrs_minecraft_engine_health::spawn_health;
         use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
         use mcrs_minecraft_resource::ResourceLocationBuf;
 

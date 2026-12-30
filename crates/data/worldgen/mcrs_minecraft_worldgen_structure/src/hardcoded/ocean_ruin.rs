@@ -139,13 +139,6 @@ enum Size {
     Large,
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one placement"
-    )
-)]
 fn add_piece(
     config: &OceanRuinConfig,
     ctx: &mut Context<'_, impl SiteWorld>,

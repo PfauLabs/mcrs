@@ -744,3 +744,6 @@ uses it. A row of the profile "Proxy" checks that its tree holds no Bevy, no `to
 2026-12-23: a note for section "The checks". The `portability` trigger of `xtask`, its profile
 check and the file `crates/profiles.json` are removed. The notes above that name a profile row
 record the state of their date.
+
+2026-12-29: `xtask` is removed. **Superseded**: each sentence above that names a check of `xtask`.
+CI runs korsai with its baseline, and the test of `tools/mcrs_crate_layers` checks the layers.

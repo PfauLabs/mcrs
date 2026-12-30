@@ -13,5 +13,5 @@ run or a browser run. A test names the rule ID it checks. -->
 
 ## Checklist
 
-- [ ] Docs updated or not needed (`docs-site/`). A page whose `sources` you touched gets a warning in this PR.
+- [ ] Docs updated or not needed (`docs-site/`). `npm run check-sources` in `docs-site/` lists the pages whose `sources` you touched.
 - [ ] Clean-room: no names from the game's code in code, comments, tests or this PR (`docs/clean-room.md`).

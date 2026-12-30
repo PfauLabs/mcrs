@@ -17,6 +17,7 @@ mcrs_minecraft_item.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_key.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
@@ -50,6 +51,8 @@ mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_engine_health.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_engine_bus.workspace = true

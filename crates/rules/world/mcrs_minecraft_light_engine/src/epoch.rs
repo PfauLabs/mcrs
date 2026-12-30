@@ -748,12 +748,8 @@ impl LightWorld {
         }
 
         for column in columns_to_rescan {
-            if self.column_is_loaded(column) {
-                if let Some(influence) = self.rescan_column(column) {
-                    work.push((column, influence));
-                }
-            } else {
-                self.forget_sky_floors(column);
+            if let Some(influence) = self.rescan_column(column) {
+                work.push((column, influence));
             }
         }
 

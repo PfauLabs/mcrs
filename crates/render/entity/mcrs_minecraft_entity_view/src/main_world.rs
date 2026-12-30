@@ -1,17 +1,19 @@
+use std::collections::HashSet;
+
 use bevy::ecs::query::QueryItem;
 use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::{
     EntityAnimation, EntityProperties, Pose, QuerySource, ScopeRate,
 };
-use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, OnFire, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks,
-    SyncedData, TickRun,
+    ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, PlayerPoseTicks, TickRun,
+    walk::WalkFrame,
 };
 use mcrs_minecraft_entity_visual_frame::{
-    ArmSwing, EntityLight, FrameValues, RenderInputs, RenderInputsQuery, SleepingBed, TickVelocity,
-    WardenEvents,
+    ArmSwing, EntityLight, FrameValues, RenderInputs, RenderInputsQuery, RenderStateChanged,
+    SleepingBed, TickVelocity, WardenEvents, draws_fire, is_upside_down,
 };
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::Equippable;
@@ -91,14 +93,21 @@ pub(crate) fn assign_slots(
     mut commands: Commands,
     assets: Res<EntityAssets>,
     mut arena: ResMut<SlotArena>,
-    entities: Query<(Entity, &ClientEntity), Without<EntitySlot>>,
+    entities: Query<(Entity, &EntityType), (With<ClientEntity>, Without<EntitySlot>)>,
+    mut undrawn: Local<HashSet<EntityType>>,
 ) {
     let input_values = assets.library.input_values();
     if arena.input_values() != input_values {
         arena.set_input_values(input_values);
     }
-    for (entity, client) in &entities {
-        let Some(&definition) = assets.kinds.get(&client.kind) else {
+    for (entity, kind) in &entities {
+        let Some(&definition) = assets.kinds.get(kind) else {
+            if undrawn.insert(*kind) {
+                warn!(
+                    "{} has no entity definition: its entities are not drawn",
+                    kind.as_static_str()
+                );
+            }
             continue;
         };
         let slot = arena.allocate();
@@ -154,19 +163,31 @@ struct Facing {
 }
 
 impl Facing {
-    fn of(motion: &Motion, living: Option<&Living>, dying: bool) -> Self {
+    fn of(motion: &Motion, living: Option<&Living>, dying: bool, frame: Option<f32>) -> Self {
         match living {
-            Some(living) if !dying => Self {
-                body_yaw: living.body_yaw,
-                head_yaw: living.head_yaw,
-                walk_position: living.walk.position * living.walk.scale,
-                walk_speed: living.walk.speed.current,
-            },
-            Some(living) => Self {
-                body_yaw: living.body_yaw,
-                head_yaw: living.head_yaw,
-                ..Self::default()
-            },
+            Some(living) => {
+                let (body_yaw, head_yaw) =
+                    frame.map_or((living.body_yaw, living.head_yaw), |partial_tick| {
+                        (
+                            living.body_yaw_at(partial_tick),
+                            living.head_yaw_at(partial_tick),
+                        )
+                    });
+                let walk = match frame {
+                    _ if dying => WalkFrame::default(),
+                    Some(partial_tick) => living.walk.frame(partial_tick),
+                    None => WalkFrame {
+                        position: living.walk.position * living.walk.scale,
+                        speed: living.walk.speed.current,
+                    },
+                };
+                Self {
+                    body_yaw,
+                    head_yaw,
+                    walk_position: walk.position,
+                    walk_speed: walk.speed,
+                }
+            }
             None => Self {
                 body_yaw: motion.current.yaw,
                 head_yaw: motion.current.yaw,
@@ -178,11 +199,12 @@ impl Facing {
 
 type TickInputs = (
     Ref<'static, EntitySlot>,
-    &'static ClientEntity,
+    &'static EntityType,
     &'static Motion,
     &'static Age,
     Option<&'static Living>,
-    &'static SyncedData,
+    (Option<&'static ShownHealth>, Option<&'static DataPose>),
+    (Option<&'static OnFire>, Option<&'static CustomName>),
     Option<&'static EntityLight>,
     Option<&'static EntityViews>,
     Has<FramePosed>,
@@ -194,7 +216,7 @@ type TickChanged = Or<(
     Changed<Motion>,
     Changed<Living>,
     Changed<Age>,
-    Changed<SyncedData>,
+    RenderStateChanged,
     Changed<EntityLight>,
     Changed<EntityViews>,
     Added<EntitySlot>,
@@ -213,13 +235,14 @@ fn write_entity_tick(
     clock: EntityClock,
     assets: &EntityAssets,
     arena: &mut SlotArena,
-    (slot, client, motion, age, living, data, light, views, posed, run): (
+    (slot, &kind, motion, age, living, (health, pose), (on_fire, name), light, views, posed, run): (
         Ref<EntitySlot>,
-        &ClientEntity,
+        &EntityType,
         &Motion,
         &Age,
         Option<&Living>,
-        &SyncedData,
+        (Option<&ShownHealth>, Option<&DataPose>),
+        (Option<&OnFire>, Option<&CustomName>),
         Option<&EntityLight>,
         Option<&EntityViews>,
         bool,
@@ -231,8 +254,9 @@ fn write_entity_tick(
     let fraction = ((position - block) * 65536.0)
         .as_uvec3()
         .min(glam::UVec3::splat(65535));
-    let dying = data.is_dying();
-    let facing = Facing::of(motion, living, dying);
+    let dying = health.copied().unwrap_or_default().is_dying();
+    let frame = posed.then(|| run.partial_tick(clock.partial_tick));
+    let facing = Facing::of(motion, living, dying, frame);
     let pitch = (motion.current.pitch / 180.0 * 32767.0)
         .round()
         .clamp(-32767.0, 32767.0) as i16;
@@ -246,17 +270,14 @@ fn write_entity_tick(
         walk_position: facing.walk_position.to_bits(),
         walk_speed: facing.walk_speed.to_bits(),
     };
-    let fresh = slot.is_added();
-    arena.write_tick(
-        slot.slot,
-        age.get(),
-        record,
-        if fresh || posed {
-            Freshness::Fresh
-        } else {
-            Freshness::Carried
-        },
-    );
+    let freshness = if slot.is_added() {
+        Freshness::Fresh
+    } else if posed {
+        Freshness::Posed
+    } else {
+        Freshness::Carried
+    };
+    arena.write_tick(slot.slot, age.get(), record, freshness);
 
     let Some(mut state) = arena.state(slot.slot).copied() else {
         return;
@@ -266,7 +287,10 @@ fn write_entity_tick(
         .get(usize::from(slot.definition))
         .copied()
         .unwrap_or(1.0)
-        .max(extra_culling_radius(client.kind, data.pose))
+        .max(extra_culling_radius(
+            kind,
+            pose.copied().unwrap_or_default(),
+        ))
         * state.drawn_scale()
         + MOVEMENT_MARGIN;
     let death_time = living.map_or(0, |living| living.death_time);
@@ -277,7 +301,7 @@ fn write_entity_tick(
             radius: f16_up(radius),
             flags: CULL_VALID
                 | views.copied().unwrap_or(EntityViews::WORLD).cull_flags()
-                | if death_time > 0 || data.upside_down {
+                | if death_time > 0 || is_upside_down(name) {
                     CULL_FULL_RIG_ONLY
                 } else {
                     0
@@ -286,17 +310,21 @@ fn write_entity_tick(
     );
 
     let age_now = age.get() as i32;
-    state.clock_offset = clock.tick as i32 - age_now;
     state.hurt_start = match living {
         Some(living) if living.hurt_time > 0 => {
             (age_now - (HURT_TICKS as i32 - living.hurt_time as i32)) as f32
         }
-        _ if fresh => NEVER_HURT,
-        _ => state.hurt_start,
+        _ => NEVER_HURT,
     };
     match run {
-        TickRun::Ticks => state.flags &= !STATE_STOPPED,
-        TickRun::Stopped => state.flags |= STATE_STOPPED,
+        TickRun::Ticks => {
+            state.flags &= !STATE_STOPPED;
+            state.clock_offset = clock.tick as i32 - age_now;
+        }
+        TickRun::Stopped => {
+            state.flags |= STATE_STOPPED;
+            state.clock_offset = -age_now;
+        }
     }
     if death_time > 0 {
         state.flags |= STATE_DYING;
@@ -306,7 +334,7 @@ fn write_entity_tick(
     }
     let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
     state.sky_light = light.sky.min(15);
-    state.block_light = if data.is_on_fire(FireImmune::of(client.kind)) {
+    state.block_light = if draws_fire(kind, on_fire.is_some_and(|on_fire| on_fire.0)) {
         15
     } else {
         light.block.min(15)
@@ -318,7 +346,7 @@ pub(crate) fn write_ticks(
     clock: Res<EntityClock>,
     assets: Res<EntityAssets>,
     mut arena: ResMut<SlotArena>,
-    entities: Query<TickInputs, TickChanged>,
+    entities: Query<TickInputs, Or<(TickChanged, With<FramePosed>)>>,
 ) {
     for entity in &entities {
         write_entity_tick(*clock, &assets, &mut arena, entity);
@@ -402,15 +430,14 @@ fn write_entity_layers(
 ) {
     let assets = writers.assets;
     let inputs = RenderInputs::from(inputs);
-    let data = inputs.data;
     let (Some(entity), Some(tables)) = (
         assets.pack.entities.get(usize::from(slot.definition)),
         assets.library.definitions.get(usize::from(slot.definition)),
     ) else {
         return;
     };
-    let variant = assets.variant(inputs.entity.kind, data.variant);
-    let look = GameLook::of(inputs.entity.kind, variant, model.copied(), skin.copied());
+    let variant = assets.variant(*inputs.kind, inputs.variant);
+    let look = GameLook::of(*inputs.kind, variant, model.copied(), skin.copied());
     let frame = inputs.frame(1.0);
     let properties = TickProperties {
         held: properties,
@@ -467,9 +494,10 @@ fn write_entity_layers(
         }
         state.layer_mask |= 1 << layer;
     }
-    state.flags = (state.flags & !STATE_BABY) | if data.baby { STATE_BABY } else { 0 };
-    let base_scale = if data.baby { tables.baby_scale } else { 1.0 };
-    state.scale = f16_up((data.scale as f32 * base_scale * script_scale).max(0.0));
+    let baby = inputs.form.baby.0;
+    state.flags = (state.flags & !STATE_BABY) | if baby { STATE_BABY } else { 0 };
+    let base_scale = if baby { tables.baby_scale } else { 1.0 };
+    state.scale = f16_up((inputs.form.scale.0 as f32 * base_scale * script_scale).max(0.0));
     state.input = u32::MAX;
     if tables
         .program
@@ -490,14 +518,6 @@ fn write_entity_layers(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the controllers allocate only for an entity whose data, equipment, model, skin or read properties changed, or after an asset reload"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub(crate) fn write_layers(
     assets: Res<EntityAssets>,
     items: Option<Res<ItemTable>>,
@@ -509,7 +529,7 @@ pub(crate) fn write_layers(
     changed: Query<
         LayerInputs,
         Or<(
-            Changed<SyncedData>,
+            RenderStateChanged,
             Changed<Equipment>,
             Added<EntitySlot>,
             Changed<PlayerModel>,
@@ -611,9 +631,8 @@ type InputRows = (
 type InputChanged = Or<(
     Added<EntitySlot>,
     Changed<TickRun>,
-    Or<(Changed<Motion>, Changed<OnGround>)>,
+    Or<(Changed<Motion>, Changed<OnGround>, RenderStateChanged)>,
     Changed<Age>,
-    Changed<SyncedData>,
     Changed<Living>,
     Changed<Equipment>,
     Changed<RecordedClips>,
@@ -645,7 +664,7 @@ fn update_animation(
     };
     let inputs = RenderInputs::from(inputs);
     let frame = inputs.frame(run.partial_tick(writers.clock.partial_tick));
-    let variant = assets.variant(inputs.entity.kind, inputs.data.variant);
+    let variant = assets.variant(*inputs.kind, inputs.variant);
     let properties = TickProperties {
         held: properties,
         age: tick_age(run, inputs.age),
@@ -763,11 +782,17 @@ mod tests {
     use mcrs_molang::Literal;
 
     use super::*;
-    use crate::slot_upload::SCATTER_FRESH;
+    use crate::slot_upload::{SCATTER_FRESH, SlotUpload};
     use crate::test_entity::living_entity;
     use crate::{EntityPasses, EntityViewPlugin};
-    use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
+    use mcrs_minecraft_entity_library::{CULL_VIEWS_SHIFT, StateRecord};
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
+    use mcrs_minecraft_entity_value::{
+        Baby, EntityScale, FallFlying, Invisible, PlayerSprinting, ShiftKey, SpinAttacking,
+        Swimming, UsingItem,
+    };
+    use mcrs_minecraft_entity_visual::Placement;
+    use mcrs_minecraft_item::Text;
     use mcrs_minecraft_pose::Pose;
 
     #[test]
@@ -813,6 +838,26 @@ mod tests {
             Some(true),
             "a frame-posed tick record is fresh"
         );
+        app.update();
+        let upload = app.world_mut().resource_mut::<SlotArena>().take_upload();
+        assert!(
+            upload.ticks.is_empty(),
+            "an equal record is not written again"
+        );
+    }
+
+    #[test]
+    fn the_hurt_start_ends_with_the_hurt_time() {
+        let mut app = test_app(EntityPack::corpus().unwrap().clone());
+        let pig = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
+        app.world_mut().entity_mut(pig).insert(Age::new(40));
+        for (hurt_time, expected) in [(HURT_TICKS, 40.0), (4, 34.0), (0, NEVER_HURT)] {
+            app.world_mut().get_mut::<Living>(pig).unwrap().hurt_time = hurt_time;
+            app.update();
+            let slot = app.world().get::<EntitySlot>(pig).unwrap().slot;
+            let state = app.world().resource::<SlotArena>().state(slot).unwrap();
+            assert_eq!(state.hurt_start, expected, "hurt time {hurt_time}");
+        }
     }
 
     fn white_texture() -> TextureImage {
@@ -935,10 +980,7 @@ mod tests {
             let entity = app
                 .world_mut()
                 .spawn((living_entity(EntityType::Frog), TickRun::Ticks))
-                .insert(SyncedData {
-                    pose,
-                    ..SyncedData::default()
-                })
+                .insert(pose)
                 .id();
             app.update();
             app.update();
@@ -1064,6 +1106,159 @@ mod tests {
         ];
         for (name, change, expected) in cases {
             assert_eq!(writes_layers(change), expected, "{name}");
+        }
+    }
+
+    fn value_packs(expression: &str) -> [EntityPack; 2] {
+        let scripts = format!(r#""scripts": {{"scale": "{expression}"}},"#);
+        [
+            pig_pack(
+                &scripts,
+                "Texture.default",
+                &[],
+                &PropertyDeclarations::default(),
+            ),
+            spinner_pack(expression),
+        ]
+    }
+
+    #[test]
+    fn a_frame_posed_entity_turns_and_walks_by_the_partial_tick_of_its_run() {
+        let mut living = Living {
+            previous_body_yaw: 10.0,
+            body_yaw: 50.0,
+            previous_head_yaw: 20.0,
+            head_yaw: 100.0,
+            ..Living::default()
+        };
+        living.walk.advance(1.0, 1.0);
+        living.walk.advance(1.0, 1.0);
+        let walk = living.walk;
+        for run in [TickRun::Ticks, TickRun::Stopped] {
+            let mut app = test_app(EntityPack::corpus().unwrap().clone());
+            app.world_mut()
+                .spawn((living_entity(EntityType::Pig), run, FramePosed))
+                .insert(living.clone());
+            let mut drawn = None;
+            for _ in 0..4 {
+                app.update();
+                let world = app.world_mut();
+                let partial_tick = run.partial_tick(world.resource::<EntityClock>().partial_tick);
+                let frame = walk.frame(partial_tick);
+                let upload = world.resource_mut::<SlotArena>().take_upload();
+                drawn = upload
+                    .ticks
+                    .last()
+                    .map(|entry| {
+                        (
+                            entry.record.body_yaw,
+                            entry.record.head_yaw,
+                            entry.record.walk_position,
+                            entry.record.walk_speed,
+                        )
+                    })
+                    .or(drawn);
+                assert_eq!(
+                    drawn,
+                    Some((
+                        TickRecord::turn_from_degrees(10.0 + 40.0 * partial_tick),
+                        TickRecord::turn_from_degrees(20.0 + 80.0 * partial_tick),
+                        frame.position.to_bits(),
+                        frame.speed.to_bits(),
+                    )),
+                    "{run:?} {partial_tick}"
+                );
+            }
+        }
+    }
+
+    fn records(app: &App, entity: Entity) -> (CullRecord, StateRecord) {
+        let slot = app.world().get::<EntitySlot>(entity).unwrap().slot;
+        let arena = app.world().resource::<SlotArena>();
+        (*arena.cull(slot).unwrap(), *arena.state(slot).unwrap())
+    }
+
+    fn settled_upload(app: &mut App) -> SlotUpload {
+        for _ in 0..2 {
+            app.update();
+        }
+        app.world_mut().resource_mut::<SlotArena>().take_upload()
+    }
+
+    fn write_everything(app: &mut App, entity: Entity) {
+        app.world_mut().resource_mut::<EntityAssets>().generation += 1;
+        let mut run = app.world_mut().get_mut::<TickRun>(entity).unwrap();
+        run.set_changed();
+    }
+
+    #[test]
+    fn a_value_that_changes_alone_leaves_the_records_of_a_full_rewrite() {
+        let upside_down = CustomName(Some(Text::text("Grumm")));
+        let look_down = Placement::new(glam::DVec3::ZERO, 0.0, 30.0);
+        let mut walking = Living::default();
+        walking.walk.speed.current = 0.4;
+        let cases: [(&str, &str, &dyn Fn(&mut EntityWorldMut)); 13] = [
+            ("fire", "1 + q.is_on_fire", &|entity| {
+                entity.insert(OnFire(true));
+            }),
+            ("sneaking", "1 + q.is_sneaking", &|entity| {
+                entity.insert(ShiftKey(true));
+            }),
+            ("sprinting", "1 + q.is_sprinting", &|entity| {
+                entity.insert(PlayerSprinting(true));
+            }),
+            ("swimming", "1 + q.is_swimming", &|entity| {
+                entity.insert(Swimming(true));
+            }),
+            ("invisible", "1 + q.is_invisible", &|entity| {
+                entity.insert(Invisible(true));
+            }),
+            ("fall flying", "1 + q.is_fall_flying", &|entity| {
+                entity.insert(FallFlying(true));
+            }),
+            ("using item", "1 + q.is_using_item", &|entity| {
+                entity.insert(UsingItem(true));
+            }),
+            ("spin attacking", "1 + q.is_spin_attacking", &|entity| {
+                entity.insert(SpinAttacking(true));
+            }),
+            ("upside down", "1 + q.target_x_rotation", &|entity| {
+                entity.insert(upside_down.clone());
+            }),
+            ("pose", "1 + q.is_sleeping", &|entity| {
+                entity.insert(Pose::Sleeping);
+            }),
+            ("health", "1 + q.is_alive", &|entity| {
+                entity.insert(ShownHealth(0.0));
+            }),
+            ("baby", "1 + q.is_baby", &|entity| {
+                entity.insert(Baby(true));
+            }),
+            ("scale", "1 + q.model_scale", &|entity| {
+                entity.insert(EntityScale(2.0));
+            }),
+        ];
+        for (name, expression, change) in cases {
+            for pack in value_packs(expression) {
+                let mut app = test_app(pack);
+                app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
+                let entity = app
+                    .world_mut()
+                    .spawn((living_entity(EntityType::Pig), TickRun::Stopped))
+                    .insert((Motion::new(look_down, look_down.position), walking.clone()))
+                    .id();
+                settled_upload(&mut app);
+
+                change(&mut app.world_mut().entity_mut(entity));
+                let changed = settled_upload(&mut app);
+                assert_ne!(changed.bytes(), 0, "{name} changes no record");
+                let held = records(&app, entity);
+
+                write_everything(&mut app, entity);
+                let rewritten = settled_upload(&mut app);
+                assert_eq!(records(&app, entity), held, "{name}");
+                assert_eq!(rewritten.bytes(), 0, "{name}: {rewritten:?}");
+            }
         }
     }
 

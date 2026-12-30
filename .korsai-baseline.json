@@ -1293,11 +1293,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_engine_entity_motion::stirred_tiles::StirredTiles::wakes",
-      "fingerprint": "4aed96e6e4faa1e2"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_engine_generation::column_answers::ColumnAnswers::is_empty",
       "fingerprint": "09401bfc5c28ffdd"
     },
@@ -5880,11 +5875,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_save::player::PlayerDat::rotation",
       "fingerprint": "21078bb323818107"
-    },
-    {
-      "rule": "unwired-code",
-      "key": "mcrs_minecraft_server::minecraft_server_plugins::MinecraftServerPlugins::embedded",
-      "fingerprint": "dd4725b42472c9e4"
     },
     {
       "rule": "unwired-code",

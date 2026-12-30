@@ -38,6 +38,7 @@ use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaNodesExt};
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
+use crate::support::test_item_table;
 use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
@@ -49,7 +50,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundGameEvent, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};

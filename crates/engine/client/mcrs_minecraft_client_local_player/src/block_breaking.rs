@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_player_motion_state::PlayerState;
@@ -284,14 +284,14 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                 sequence: VarInt(0),
             }),
             Outgoing::Attack(entity) => {
-                let Ok((_, target, ..)) = self.targets.get(entity) else {
+                let Ok((_, target, .., &kind)) = self.targets.get(entity) else {
                     return;
                 };
                 self.connection.write_packet(&ServerboundAttack {
                     entity_id: VarInt(target.network_id),
                 });
                 self.reset_counter();
-                if target.kind == EntityType::Player
+                if kind == EntityType::Player
                     && let Some(attacker) = self.attacker.as_mut()
                 {
                     knock_back_attacker(&mut attacker.0, self.attack_knockback);
@@ -339,7 +339,7 @@ fn attack(
             Option<&mut AttackCounter>,
             Option<&Slots>,
             Option<&Selected>,
-            Option<&SyncedData>,
+            Option<&UsingItem>,
         ),
         With<LocalPlayer>,
     >,
@@ -352,7 +352,7 @@ fn attack(
     targets: Query<Targets, Pickable>,
 ) {
     let input = input.take().with(scripted.attack);
-    let (transform, motion, attributes, mode, permission, counter, slots, selected, synced) =
+    let (transform, motion, attributes, mode, permission, counter, slots, selected, using_item) =
         player.into_inner();
     let (Some(reach), Some(connection), Some(mode), Some(blocks), Some(store), Some(predictions)) = (
         attributes
@@ -396,7 +396,7 @@ fn attack(
                 let piercing: Option<PiercingWeapon> = view.get();
                 piercing.is_some()
             }),
-        using_item: synced.is_some_and(SyncedData::is_using_item),
+        using_item: using_item.is_some_and(|using| using.0),
     };
     attack.tick(input, target, mode.0, &mut world);
 }

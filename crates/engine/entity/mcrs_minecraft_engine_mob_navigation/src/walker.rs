@@ -7,14 +7,12 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::entity_in_water;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_damage::Dying;
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::BodyRotation;
 use mcrs_minecraft_engine_entity_data::NoAi;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
-use mcrs_minecraft_engine_mob::AttackTarget;
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::attribute_value;
 use mcrs_minecraft_engine_section::DimensionView;
@@ -47,14 +45,12 @@ pub(crate) struct Walker {
 
 #[derive(QueryData)]
 pub(crate) struct Senses {
-    pub(crate) health: Option<&'static Health>,
-    pub(crate) attack_target: Option<&'static AttackTarget>,
     kind: Option<&'static EntityType>,
     key: Option<&'static EntityUuid>,
     kinematics: Option<Kinematics>,
     no_ai: Option<&'static NoAi>,
     head_limits: Option<&'static HeadLimits>,
-    pub(crate) attributes: Option<&'static Attributes>,
+    attributes: Option<&'static Attributes>,
     malus: Option<&'static MalusTable>,
     path_flags: Option<&'static PathFlags>,
     dying: Has<Dying>,

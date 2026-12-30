@@ -1,0 +1,35 @@
+use std::io::Write;
+
+use mcrs_minecraft_protocol::{ConnectionState, Encode, Packet, PacketSide, Result, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
+use mcrs_minecraft_protocol_field::entity::METADATA_END;
+
+use crate::entry_bytes::EntryBytes;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EntityDataRecord<'a> {
+    entity_id: VarInt,
+    entries: &'a EntryBytes,
+}
+
+impl<'a> EntityDataRecord<'a> {
+    #[must_use]
+    pub fn of(entity_id: VarInt, entries: &'a EntryBytes) -> Option<Self> {
+        (!entries.as_bytes().is_empty()).then_some(Self { entity_id, entries })
+    }
+}
+
+impl Packet for EntityDataRecord<'_> {
+    const ID: i32 = ClientboundSetEntityData::ID;
+    const NAME: &'static str = ClientboundSetEntityData::NAME;
+    const SIDE: PacketSide = ClientboundSetEntityData::SIDE;
+    const STATE: ConnectionState = ClientboundSetEntityData::STATE;
+}
+
+impl Encode for EntityDataRecord<'_> {
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        self.entity_id.encode(&mut w)?;
+        w.write_all(self.entries.as_bytes())?;
+        METADATA_END.encode(w)
+    }
+}

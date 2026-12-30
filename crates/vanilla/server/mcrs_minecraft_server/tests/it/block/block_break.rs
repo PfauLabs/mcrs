@@ -1,8 +1,11 @@
+use crate::support::test_item_table;
 use crate::support::write_block;
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{Commands, ResMut};
 use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -10,13 +13,12 @@ use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{BlockBreak, BlockCommandsExt, BlockTurn};
-use mcrs_minecraft_engine_block_update::BlockBroken;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::{BlockEntity, BlockEntityInSection, SectionIndex};
@@ -25,18 +27,18 @@ use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKi
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
+use mcrs_minecraft_vanilla_item_entity::BlockDestroyDrops;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
@@ -1547,16 +1549,130 @@ fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
     assert_eq!(item_entities(&mut server), []);
 }
 
-fn an_observer_that_clears_the_drops_of_a_break_leaves_no_item() {
+#[derive(Resource, Default)]
+struct Destroyed(Vec<(BlockPos, BlockStateId, Option<Entity>)>);
+
+fn clear_stacks(mut drops: On<BlockDestroyDrops>) {
+    drops.stacks.retain(|_| false);
+}
+
+fn add_a_feather(mut drops: On<BlockDestroyDrops>, mut commands: Commands) {
+    let feather = ItemStack::new(Kind(Item::Feather.id().number()), Count::ONE);
+    drops.stacks.push(commands.spawn_stack(feather).id());
+}
+
+fn add_a_feather_then_clear(mut drops: On<BlockDestroyDrops>, mut commands: Commands) {
+    let feather = ItemStack::new(Kind(Item::Feather.id().number()), Count::ONE);
+    drops.stacks.push(commands.spawn_stack(feather).id());
+    drops.stacks.retain(|_| false);
+}
+
+fn double_the_count(drops: On<BlockDestroyDrops>, mut commands: Commands) {
+    for &stack in &drops.stacks {
+        commands.entity(stack).insert(Count::new(2).unwrap());
+    }
+}
+
+fn an_observer_edits_the_stacks_of_a_broken_block() {
+    type Watch = fn(&mut bevy_ecs::world::World);
+    let dandelion_and = |count| (Kind(Item::Dandelion.id().number()), count);
+    let feather = (Kind(Item::Feather.id().number()), 1);
+    let cases: [(&str, &str, Watch, Vec<(Kind, u8)>); 5] = [
+        (
+            "add to a block that rolls nothing",
+            "minecraft:glass",
+            |world| {
+                world.add_observer(add_a_feather);
+            },
+            vec![feather],
+        ),
+        (
+            "clear",
+            "minecraft:dandelion",
+            |world| {
+                world.add_observer(clear_stacks);
+            },
+            vec![],
+        ),
+        (
+            "add",
+            "minecraft:dandelion",
+            |world| {
+                world.add_observer(add_a_feather);
+            },
+            vec![dandelion_and(1), feather],
+        ),
+        (
+            "change",
+            "minecraft:dandelion",
+            |world| {
+                world.add_observer(double_the_count);
+            },
+            vec![dandelion_and(2)],
+        ),
+        (
+            "add then clear",
+            "minecraft:dandelion",
+            |world| {
+                world.add_observer(add_a_feather_then_clear);
+            },
+            vec![],
+        ),
+    ];
+    for (name, block, watch, mut expected) in cases {
+        let mut server = looting_server();
+        watch(server.world());
+        let block = default_state(&mut server, block);
+
+        breaker_at(&mut server, GameMode::Survival, block, NEAR);
+        server
+            .world()
+            .commands()
+            .apply_blocks(BlockTurn::Break(BlockBreak {
+                pos: NEAR,
+                breaker: None,
+                drops: true,
+                expected: None,
+            }));
+        server.world().flush();
+        ticks(&mut server, 1);
+
+        let mut items = item_entities(&mut server);
+        items.sort_by_key(|(kind, _)| kind.0);
+        expected.sort_by_key(|(kind, _)| kind.0);
+        assert_eq!(items, expected, "{name}");
+        let world = server.world();
+        let stacks = world.query::<&Kind>().iter(world).count();
+        assert_eq!(stacks, expected.len(), "{name}");
+    }
+}
+
+fn a_block_destroyed_by_a_neighbour_update_sends_the_drops_event() {
     let mut server = looting_server();
+    let dirt = default_state(&mut server, "minecraft:dirt");
+    let dandelion = default_state(&mut server, "minecraft:dandelion");
+    let below = NEAR - IVec3::Y;
+    let breaker = breaker_at(&mut server, GameMode::Survival, dirt, below);
+    place(&mut server, &breaker, NEAR, dandelion);
+    server.world().init_resource::<Destroyed>();
+    server.world().add_observer(
+        |drops: On<BlockDestroyDrops>, mut destroyed: ResMut<Destroyed>| {
+            destroyed.0.push((drops.at, drops.state, drops.breaker));
+        },
+    );
+
     server
         .world()
-        .add_observer(|mut broken: On<BlockBroken>| broken.drops.clear());
-    let dandelion = default_state(&mut server, "minecraft:dandelion");
+        .commands()
+        .apply_blocks(BlockTurn::set(below, BlockStateId::AIR));
+    server.world().flush();
+    ticks(&mut server, 1);
 
-    break_at(&mut server, GameMode::Survival, dandelion, NEAR);
-
-    assert_eq!(item_entities(&mut server), []);
+    assert_eq!(
+        server.world().resource::<Destroyed>().0,
+        [(NEAR, dandelion, None)]
+    );
+    assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 
 fn a_break_with_no_breaker_drops_its_loot_and_each_near_player_gets_the_effect() {
@@ -1820,9 +1936,10 @@ fn break_drops() {
         &mut failed,
         loot_out_003_no_item_entity_appears_while_block_drops_is_off,
     );
+    run_case(&mut failed, an_observer_edits_the_stacks_of_a_broken_block);
     run_case(
         &mut failed,
-        an_observer_that_clears_the_drops_of_a_break_leaves_no_item,
+        a_block_destroyed_by_a_neighbour_update_sends_the_drops_event,
     );
     run_case(
         &mut failed,

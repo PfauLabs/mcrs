@@ -13,7 +13,9 @@ use mcrs_minecraft_engine_connection::server_side_connection_event::{Join, Login
 use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_player_state::ClientInfo;
+use mcrs_minecraft_engine_player_state::{
+    ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, PlayerAppearance,
+};
 use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerSpawn, PersistedError, PersistedRegistry, PersistedSnapshot,
@@ -221,7 +223,12 @@ pub(crate) fn enter_world(
             &HostAnchorRef,
             &mut ConnectionState,
             &mut ServerSideConnection,
-            Option<&ClientInfo>,
+            Option<(
+                &ClientViewDistance,
+                &PlayerAppearance,
+                &ClientChatMode,
+                &ClientLocale,
+            )>,
         ),
         With<ConfigurationStep>,
     >,
@@ -251,8 +258,13 @@ pub(crate) fn enter_world(
         Ok(prepared) => {
             let mut entry = EntrySnapshot(sources.read(profile).snapshot);
             entry.write_pose(prepared);
-            if let Some(info) = info {
-                entry.0.insert_client_info(info);
+            if let Some((&view_distance, &appearance, &chat_mode, locale)) = info {
+                entry.0.insert_client_info(&ClientInfo {
+                    view_distance,
+                    appearance,
+                    chat_mode,
+                    locale: locale.clone(),
+                });
             }
             commands.entity(anchor).try_insert(entry);
             state.set_if_neq(ConnectionState::Game);

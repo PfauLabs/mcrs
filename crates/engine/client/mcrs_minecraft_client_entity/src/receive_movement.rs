@@ -11,9 +11,10 @@ use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::{Contacts, OrbTarget};
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
-    SyncedData,
+    KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
+    interpolation_length,
 };
 use mcrs_minecraft_motion_state::OnGround;
 use mcrs_minecraft_player_motion_state::teleported;
@@ -161,7 +162,9 @@ fn on_position_sync(
         pitch: packet.look.pitch,
     };
     let current = moved.current().position;
-    if !in_ticking_area(columns.as_deref(), current) || snaps(current, end) {
+    let ticks_here =
+        *moved.kind == EntityType::Player || in_ticking_area(columns.as_deref(), current);
+    if !ticks_here || snaps(current, end) {
         moved.snap(Placement::new(end, rotation.yaw, rotation.pitch), end);
     } else {
         moved.update(Some(path), Some(rotation));
@@ -300,10 +303,10 @@ pub(crate) struct SimulatedEntity {
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct MovedEntity {
-    pub(crate) client: &'static ClientEntity,
+    pub(crate) kind: &'static EntityType,
     pub(crate) motion: &'static mut Motion,
     on_ground: &'static mut OnGround,
-    data: &'static SyncedData,
+    kind_data: Option<&'static KindData>,
     simulated: Option<SimulatedEntity>,
     orb: Option<(&'static mut OrbTarget, &'static mut OrbTurn)>,
     velocity: &'static mut Velocity,
@@ -373,8 +376,8 @@ impl MovedEntityItem<'_, '_> {
     }
 
     fn start_motion(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>) {
-        let length = self.client.interpolation_length(self.data);
-        if let KindData::TeleportDuration(_) = self.data.kind_data {
+        let length = interpolation_length(*self.kind, self.kind_data);
+        if let Some(KindData::TeleportDuration(_)) = self.kind_data {
             self.motion.replace_target(path, rotation, length);
         } else {
             self.motion.start(path, rotation, length);

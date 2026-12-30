@@ -29,7 +29,7 @@ meaning of an entity query is stated with the state that the Java client keeps f
 - **Tick**: one step of the client simulation. There are 20 ticks in a second.
 - **Frame**: one image that the client renders.
 - **Partial tick** `pt`: the part of the current tick that has gone at the time of the frame,
-  in the range `[0, 1)`.
+  in the range `[0, 1)`. For a stopped entity, it is 1 (`client-entities.md`, CENTS-TIME-001).
 - **Age**: the number of ticks that the client entity ran since the add packet. It is `0` in the
   tick of the add packet (`client-entities.md`, CENTS-TIME-002).
 - **Entity clock** `C`: `age + pt`, in ticks (`client-entities.md`, section 0.1).

@@ -79,6 +79,7 @@ mod tests {
     use bevy_state::app::{AppExtStates, StatesPlugin};
     use mcrs_minecraft_assets::packs::{PackLayering, layered_reader};
     use mcrs_minecraft_biome::source::BiomeSource;
+    use mcrs_minecraft_client_jar::installed_vanilla;
     use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
     use mcrs_minecraft_registries::{Registries, Resolver};
     use mcrs_minecraft_registry_fixtures::{blocks, load_registries};
@@ -87,7 +88,7 @@ mod tests {
     use mcrs_minecraft_world_preset::chunk_generator::NoiseChunkGenerator;
     use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration};
     use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
-    use mcrs_minecraft_worldgen_fixtures::{template, vanilla_dir};
+    use mcrs_minecraft_worldgen_fixtures::template;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
@@ -195,7 +196,7 @@ mod tests {
             root.insert_asset(Path::new(path), bytes.clone());
         }
         let source = WithExtraPack {
-            base: DirectoryPacks::new(assets(), vanilla_dir().to_owned()),
+            base: DirectoryPacks::new(assets(), installed_vanilla().unwrap().clone()),
             files,
         };
         let mut additions = RegistryAdditions::default();

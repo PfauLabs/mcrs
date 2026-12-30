@@ -8,12 +8,15 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{ParamBuilder, QueryParamBuilder, SystemParamBuilder};
-use mcrs_minecraft_engine_damage::{DamageSet, Damaged};
+use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
-use mcrs_minecraft_engine_entity_data::{EntityDataPlugin, entries_changed};
+use mcrs_minecraft_engine_entity_data::{
+    EntityDataPlugin, EntryChanges, entries_changed, read_entry_components,
+};
 use mcrs_minecraft_engine_entity_motion::{Contacts, MotionPassPlugin, Still};
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
+use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::MobSwung;
@@ -36,7 +39,7 @@ use crate::network_ids::NetworkIds;
 use crate::network_ids::forget_network_id;
 use crate::network_ids::remember_network_id;
 use crate::publish_entity_data::{
-    ids_assigned, mobs_spawned, publish_entity_data, read_entry_components, read_spawn_entries,
+    ids_assigned, mobs_spawned, publish_entity_data, read_spawn_entries,
 };
 use crate::publish_mob_attributes::publish_mob_attributes;
 use crate::publish_motion::has_motion_work;
@@ -63,6 +66,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.init_resource::<Assigned>();
         app.init_resource::<BirthClock>();
         app.init_resource::<Departures>();
+        app.init_resource::<EntryChanges>();
         app.init_resource::<MobNews>();
         app.init_resource::<NetworkIds>();
         app.add_message::<MobSpawned>();
@@ -79,7 +83,7 @@ impl Plugin for EntityMotionReplicationPlugin {
             MotionPublish.in_set(TickSet::Project).after(MobPublish),
         );
         app.configure_sets(FixedUpdate, OwnAttributesSet.before(MobPublish));
-        app.configure_sets(FixedUpdate, MobPublish.after(DamageSet::Clamp));
+        app.configure_sets(FixedUpdate, MobPublish.after(HealthSet::Clamp));
         app.add_systems(
             FixedUpdate,
             (

@@ -4,6 +4,7 @@ use mcrs_minecraft_worldgen_fixtures::registry;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
@@ -12,7 +13,7 @@ use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 
-use mcrs_minecraft_worldgen_fixtures::{json_files, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
 
 use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
 
@@ -61,14 +62,15 @@ fn variant_selectors(
         #[serde(default)]
         spawn_conditions: Vec<SpawnSelector<mcrs_minecraft_registries::Named>>,
     }
-    let base = vanilla_dir().join(registry);
-    json_files(&base)
+    vanilla_files(registry, ".json")
         .into_iter()
         .map(|path| {
-            let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            let variant: Variant = (serde_json::from_slice(&bytes))
-                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            let name = path.file_stem().expect("a file").to_string_lossy();
+            let variant: Variant = serde_json::from_slice(&vanilla_file(&path))
+                .unwrap_or_else(|e| panic!("{path}: {e}"));
+            let name = Path::new(&path)
+                .file_stem()
+                .expect("a file")
+                .to_string_lossy();
             (
                 ResourceLocationBuf::minecraft(&name).unwrap(),
                 variant.spawn_conditions,

@@ -4,7 +4,7 @@ use bevy_app::{App, AppExit};
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_datapack::{VANILLA_PACK, VANILLA_ROOT};
+use mcrs_minecraft_datapack::{PackStorage, VANILLA_PACK, VANILLA_ROOT};
 use mcrs_minecraft_engine_connection::{PreGamePass, ServerSideConnection};
 use mcrs_minecraft_engine_login::configuration::{
     ConfigurationStatePlugin, KnownPackOffer, known_pack_offer, negotiated, offered_pack,
@@ -164,7 +164,7 @@ fn a_pack_replacing_a_shipped_damage_type_is_what_the_server_uses_and_sends() {
 
 pub(crate) struct ShippedPack {
     pub(crate) id: String,
-    pub(crate) namespaces: Vec<(String, PathBuf)>,
+    pub(crate) namespaces: Vec<(String, PackStorage)>,
 }
 
 pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
@@ -173,9 +173,9 @@ pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
         id: VANILLA_PACK.to_owned(),
         namespaces: vec![(
             VANILLA_ROOT.to_owned(),
-            mcrs_minecraft_client_jar::vanilla_dir()
+            mcrs_minecraft_client_jar::installed_vanilla()
                 .expect("the vanilla data pack is installed")
-                .to_owned(),
+                .clone(),
         )],
     }];
     let mut local: Vec<_> = std::fs::read_dir(assets.join("mcrs/datapacks"))
@@ -189,9 +189,12 @@ pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.is_dir())
-            .map(|path| (path.file_name().unwrap().to_str().unwrap().to_owned(), path))
+            .map(|path| {
+                let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+                (name, PackStorage::Directory(path))
+            })
             .collect();
-        namespaces.sort();
+        namespaces.sort_by(|(a, _), (b, _)| a.cmp(b));
         packs.push(ShippedPack {
             id: format!("file/{}", root.file_name().unwrap().to_str().unwrap()),
             namespaces,
@@ -200,23 +203,19 @@ pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
     packs
 }
 
-pub(crate) fn json_files(directory: &Path) -> Vec<String> {
+pub(crate) fn json_files(root: &PackStorage, directory: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let mut pending = vec![directory.to_path_buf()];
+    let mut pending = vec![directory.to_owned()];
     while let Some(next) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(&next) else {
+        let Ok(entries) = root.list(&next) else {
             continue;
         };
         for entry in entries {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
+            let path = format!("{next}/{}", entry.name);
+            if entry.directory {
                 pending.push(path);
-            } else if path
-                .extension()
-                .is_some_and(|extension| extension == "json")
-            {
-                let relative = path.strip_prefix(directory).unwrap();
-                found.push(relative.to_str().unwrap().replace('\\', "/"));
+            } else if path.ends_with(".json") {
+                found.push(path[directory.len() + 1..].to_owned());
             }
         }
     }
@@ -237,7 +236,7 @@ fn shipped_entries(registry: &str) -> Vec<(String, String)> {
     }
     for pack in shipped_packs() {
         for (namespace, root) in &pack.namespaces {
-            for file in json_files(&root.join(directory)) {
+            for file in json_files(root, directory) {
                 entries.insert((file, namespace.clone()), pack.id.clone());
             }
         }

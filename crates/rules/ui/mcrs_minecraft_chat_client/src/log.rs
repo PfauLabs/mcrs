@@ -54,6 +54,7 @@ pub struct Line<L> {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct ChatLog<M> {
     messages: VecDeque<Logged<M>>,
     pushed: u64,
@@ -192,7 +193,7 @@ impl<L> ChatLines<L> {
         mut wrap: impl FnMut(&M, Option<Tag>, &mut Vec<L>),
     ) {
         self.lines.clear();
-        self.scroll = 0;
+        self.reset_scroll();
         self.seen = log.pushed;
         self.cleared = log.cleared;
         for logged in log.messages.iter().rev() {

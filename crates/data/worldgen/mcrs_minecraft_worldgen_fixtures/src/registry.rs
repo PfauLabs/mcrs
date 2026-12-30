@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::built_json::built_json;
-use crate::corpus_path::{corpus_path, packs, worldgen_dir};
+use crate::corpus_path::{corpus_file, holds_vanilla, packs, vanilla_file, vanilla_files};
 use crate::files_with_extension::json_files;
 use crate::reencode::reencode;
 
@@ -18,42 +18,39 @@ fn id_of(base: &Path, path: &Path) -> ResourceLocationBuf {
     ResourceLocationBuf::read(&format!("minecraft:{name}")).expect("a corpus path is a valid id")
 }
 
-fn worldgen_roots() -> impl Iterator<Item = PathBuf> {
-    std::iter::once(worldgen_dir()).chain(
-        packs()
-            .into_iter()
-            .map(|pack| pack.join("minecraft/worldgen")),
-    )
-}
-
 fn entries(folder: &str) -> BTreeMap<ResourceLocationBuf, Vec<u8>> {
     let mut entries = BTreeMap::new();
     let mut shipped: BTreeMap<ResourceLocationBuf, PathBuf> = BTreeMap::new();
-    let mut from_packs = Vec::new();
-    for (at, root) in worldgen_roots().enumerate() {
-        let base = root.join(folder);
+    let mut ship = |id: &ResourceLocationBuf, path: &Path| {
+        if let Some(first) = shipped.insert(id.clone(), path.to_owned()) {
+            panic!(
+                "{id} is shipped by both {} and {}",
+                first.display(),
+                path.display()
+            );
+        }
+    };
+    let base = format!("worldgen/{folder}");
+    if holds_vanilla(&base) {
+        for path in vanilla_files(&base, ".json") {
+            let id = id_of(Path::new(&base), Path::new(&path));
+            ship(&id, Path::new(&path));
+            entries.insert(id, vanilla_file(&path));
+        }
+    }
+    entries.extend(built_json(folder));
+    for pack in packs() {
+        let base = pack.join("minecraft/worldgen").join(folder);
         if !base.is_dir() {
             continue;
         }
         for path in json_files(&base) {
             let id = id_of(&base, &path);
-            if let Some(first) = shipped.insert(id.clone(), path.clone()) {
-                panic!(
-                    "{id} is shipped by both {} and {}",
-                    first.display(),
-                    path.display()
-                );
-            }
+            ship(&id, &path);
             let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            if at == 0 {
-                entries.insert(id, bytes);
-            } else {
-                from_packs.push((id, bytes));
-            }
+            entries.insert(id, bytes);
         }
     }
-    entries.extend(built_json(folder));
-    entries.extend(from_packs);
     entries
 }
 
@@ -75,7 +72,7 @@ pub fn read<T: DeserializeOwned>(folder: &str, id: &ResourceLocationBuf) -> T {
         .find_map(|root| std::fs::read(root.join(&path)).ok())
         .or_else(|| builtin::asset(&path))
         .or_else(|| built_json(folder).remove(id))
-        .or_else(|| std::fs::read(corpus_path(&path)).ok())
+        .or_else(|| corpus_file(&path))
         .unwrap_or_else(|| panic!("{path} is neither shipped nor built in"));
     serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{path}: {e}"))
 }

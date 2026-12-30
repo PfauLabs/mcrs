@@ -90,7 +90,6 @@ fn wanted_stack(player: &Query<Holder, With<LocalPlayer>>) -> Option<Entity> {
     slots?.selected(*selected?)
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn held_rules_stale(
     player: Query<Holder, With<LocalPlayer>>,
     held: Query<(Ref<Kind>, Ref<Patch>)>,

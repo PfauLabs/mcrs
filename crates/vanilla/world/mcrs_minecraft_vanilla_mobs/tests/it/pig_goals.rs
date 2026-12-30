@@ -157,14 +157,17 @@ fn look_point(view: &MobView, players: &[PlayerRow], ground: &FlatGround) -> Opt
 }
 
 #[test]
-fn a_pig_looks_at_a_player_within_six_blocks_and_never_at_one_farther() {
+fn a_pig_looks_at_a_player_within_the_reach_of_its_visibility_and_never_at_one_farther() {
     let ground = FlatGround {
         side: 128,
         pond: None,
     };
     let centre = DVec3::new(64.0, 0.0, 64.0);
-    let players = [player(1, centre)];
-    for (distance, sees) in [(5.9, true), (6.1, false)] {
+    for (distance, visibility, sees) in [(5.9, 1.0, true), (6.1, 1.0, false), (10.0, 2.0, true)] {
+        let players = [PlayerRow {
+            visibility,
+            ..player(1, centre)
+        }];
         for key in 0..24u128 {
             let angle = key as f64 * 0.7;
             let position = centre + DVec3::new(angle.cos(), 0.0, angle.sin()) * distance;

@@ -201,29 +201,38 @@ app.entity_data(&DISPLAYS)
 app.entity_data(&[EntityType::TextDisplay])
     .entry::<DisplayText>(23)
     .entry::<LineWidth>(24)
-    .bits::<(TextShadow, SeeThrough, DefaultBackground, TextAlignment)>(27);
+    .bit::<TextShadow>(27)
+    .bit::<SeeThrough>(27)
+    .bit::<DefaultBackground>(27)
+    .bit::<TextAlignment>(27);
 ```
 
 - `entry` binds one component to one index. The component converts itself to the wire value.
-- `bits` binds several components to one byte. Each one gives its own bits.
+- `bit` binds one component to its bits of a byte. Several components, also of different crates,
+  can bind to one index. The table merges their bits, and a change of one of them sends the merged
+  byte.
+- `over` binds a component that hides the value of the `entry` row while it has a value. The dead
+  pose of a player lies over its selected pose in this way.
 - `restart` is an `entry` that goes out on each insert, also with an equal value. Entry 8 of a
   display needs this, because each arrival starts a transition (SED-NET-002).
 
-The system reads entities with `Still` and mobs. An item and a falling block keep their present
-path, and the table does not change what they send. A mob keeps the path of its health and pose.
-Its tracker holds the entries of the table next to them, and a new viewer gets such an entry only
-when its value differs from the default. The custom name moves from `Mob` to the new component, so
+The table serves entities with `Still`, mobs and players. An item and a falling block keep their
+present path, and the table does not change what they send. A new viewer gets an entry only when
+its value differs from the default. The custom name moves from `Mob` to the new component, so
 that the selectors of commands find a named entity of each kind. The component holds a
 styled text, and the selectors compare its plain text.
 
 A component of this table is immutable in the sense of Bevy: a system replaces it with `insert` and
 cannot borrow it mutably. An observer then sees each change. It puts the entity and the component
-in a queue. One system in `MotionPublish`, before the spawns, reads the queue, looks the pair of
-kind and component up, and pushes one `MobReport::Entries` for each entity. The system runs only
-when the queue holds something. It comes before the spawns, so that a new entity does not report
-the values of its spawn bundle a second time. No system scans the population, and no component
-holds a copy of the entries.
+in a queue: `PlayerEntryChanges` for a player, `EntryChanges` for each other entity. The plugin
+that reads a queue creates it, so a queue without a reader does not exist. One system in
+`MotionPublish`, before the spawns, reads `EntryChanges`, looks the pair of kind and component up,
+and pushes one `MobReport::Entries` for each entity. The system runs only when the queue holds
+something. It comes before the spawns, so that a new entity does not report the values of its spawn
+bundle a second time. No system scans the population, and no component holds a copy of the entries.
 
+- **Each plugin that reads a queue adds the rows.** It adds `EntityDataPlugin` when the app does not
+  have it. The flags and the name of a player thus work on a server without the motion plugin.
 - **The spawn reads the current components.** The system drops a change of an entity that has no
   published tile yet, or that is gone.
 - **Absent means default.** The spawn bundle holds only the values that the entity has and that
@@ -235,18 +244,39 @@ holds a copy of the entries.
 - **One component serves several kinds.** The item of an item display and of an item frame is one
   component with two indices.
 - **A plugin can add an `entry` row** for a component of its own, or for an entry that has none
-  yet. `bits`, `restart` and `spawn_data_from` stay private to the crate of the table until a
-  plugin needs one of them. A second row for the same kind and index replaces the first one and
-  logs a warning. A plugin adds its rows when it is built, before the first tick.
+  yet. It can also add a `bit` or an `over` row. `restart` and `spawn_data_from` stay private to
+  the crate of the table until a plugin needs one of them. A second `entry` row for the same kind
+  and index replaces the first one and logs a warning. A plugin adds its rows when it is built, before the first tick.
+
+**Players.** `publish_player_data` in the set `PublishPlayerEntries` reads the queue of the
+players. It runs only when the queue holds something or when a player enters a world.
+
+- Each player with a change makes one `PlayerData::Reported` for the viewers and one packet for its
+  own client. Both hold only the changed entries, in the order of the index.
+- The report also holds the entries that a new viewer needs. The codec keeps these bytes and puts
+  them into the spawn bundle. It keeps no other copy of the entries.
+- A player that enters a world gets all entries of the components that it has, defaults included.
+- The own client never gets the pose (CK-SET-003). It selects the pose itself.
+- An absent component makes no entry. A server without health sends no health.
+- `EntryBytes` holds the encoded entries. Up to 22 bytes need no allocation. The entries of a
+  player without extra rows fit while its air is zero or more. Below zero, the air takes 5 bytes
+  instead of at most 2, and the held entries can take 25 bytes. The report of a player that drowns
+  can thus allocate. Space for 25 bytes adds 8 bytes to the state that a codec keeps
+  for each player.
+- The codec does not compare the entries of a player. A value that changes and returns in one tick
+  can thus send one redundant entry.
+
+The crate that owns a component binds its row. The health crate binds the health, the air and the
+dead pose. The player state crate binds the two bits of the flags, the main arm and the skin parts.
 
 This pull request adds the rows of the displays, the interaction entity, the item frames and the
 armor stand, and three shared entries: the flags (0), the custom name (2) and its visibility (3).
 The looks of mobs, such as the variant of a pig, stay in `MobLooks`. They move to components with
 the work of each mob.
 
-The codec keeps its comparison with the last sent entries, so an `insert` of an equal value sends
-nothing. `MobReport::Entries` and `MobSpawn` mark each `restart` entry, because the codec does not
-see the table. The codec changes in three points:
+For a mob, the codec keeps its comparison with the last sent entries, so an `insert` of an equal
+value sends nothing. `MobReport::Entries` and `MobSpawn` mark each `restart` entry, because the
+codec does not see the table. The codec changes in three points:
 
 - The tracker keeps a `restart` entry until its next update. The entry makes the update due. A
   failed encode keeps it.

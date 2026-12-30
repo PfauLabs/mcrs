@@ -227,7 +227,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
             packet_entry(
                 &wire_form(app.world(), *entity),
                 BlockStateId::AIR,
-                mcrs_minecraft_registry_fixtures::blocks(),
+                &crate::support::standalone_corpus().0,
                 None::<&RegistryNames<'static>>,
             )
             .expect("the wire entry encodes"),

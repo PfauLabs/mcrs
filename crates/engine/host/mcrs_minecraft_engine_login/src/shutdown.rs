@@ -88,14 +88,6 @@ fn shutdown_requested(requests: MessageReader<ShutdownRequest>, mut seen: Local<
     *seen
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "builds the disconnect text and the host state snapshot only while the server shuts down"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
 fn shutdown_system(
     requests: MessageReader<ShutdownRequest>,
     mut phase: Local<ShutdownPhase>,

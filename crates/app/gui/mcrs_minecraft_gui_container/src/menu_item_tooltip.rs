@@ -108,7 +108,6 @@ impl TooltipSources<'_> {
     }
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub fn tooltip_sources_changed(sources: TooltipSources) -> bool {
     sources.changed()
 }
@@ -295,7 +294,6 @@ fn hovered_entry<'a>(
     })
 }
 
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
 pub(crate) fn request_menu_item_tooltip(
     player: Query<(&PlayerHolders, &Menus, Option<&Attributes>)>,
     menus: Query<(&MenuLayout, &MenuParts)>,

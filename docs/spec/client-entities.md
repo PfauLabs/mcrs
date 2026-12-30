@@ -21,7 +21,8 @@ in each frame.
   tick rate of the server is 20.
 - **Frame**: one image that the client draws. Zero, one or more ticks occur between two frames.
 - **Partial tick** (`pt`): the part of the current tick interval that has passed when the client
-  draws a frame. `pt` is in the range `[0, 1)`.
+  draws a frame. `pt` is in the range `[0, 1)`. The `pt` of a stopped entity is 1 (CENTS-TIME-001,
+  item 4).
 - **Client entity**: the state that the client keeps for one entity id that the server added.
 - **Living entity**: a client entity of a type that has health. Each mob is a living entity.
 - **Mob**: a living entity with an AI on the server. The pig, the cow, the sheep, the chicken, the
@@ -47,8 +48,11 @@ in each frame.
   for an entity type. The value of each type is in
   `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`. It is 3 for the pig and
   the frog, and 2 for a player.
-- **Entity clock** (`C`): `C = age + pt`, in ticks, with the age of CENTS-TIME-002. The age counts
-  only the ticks that the entity ran, so `C` stops when the entity does not tick.
+- **Entity clock** (`C`): `C = age + pt`, in ticks, with the age of CENTS-TIME-002 and the `pt` of
+  the entity. The age counts only the ticks that the entity ran. Thus `C` keeps the value `age + 1`
+  while the entity is stopped.
+- **Stopped entity**: a client entity that did not tick in the latest client tick (CENTS-TIME-004).
+  An entity that the client added after the latest client tick is not a stopped entity.
 - **Entity box**: the box of an entity with the width `w · g · s` on X and Z and the height
   `h · g · s`. The box is centred on X and Z at the position, and its bottom is at the position.
   `w` and `h` are the width and the height of the entity type (`entity_types.json`). `g` is the
@@ -61,10 +65,9 @@ in each frame.
 - **Simulation distance**: the value `simulation_distance` of the login packet, in chunks.
 - **Loaded chunk**: a chunk column for which the client received the chunk data, and which the
   client did not unload after that.
-- **Ticking area**: the set of loaded chunks. A client entity is in the ticking area when the
-  chunk that contains its position is in the set and the entity is not a passenger. A client
-  entity ticks when it is in the ticking area and the tick rate of the server does not freeze
-  it. A frozen entity stays in the ticking area.
+- **Ticking area**: a player is in the ticking area at each position. Each other client entity is
+  in the ticking area when the chunk that contains its position is a loaded chunk. A frozen entity
+  stays in the ticking area. CENTS-TIME-004 states which entities tick.
 - **Vehicle** and **passenger**: when a client entity rides another client entity, the other
   entity is its vehicle, and the client entity is a passenger of that vehicle. A client entity has
   zero or one vehicle.
@@ -156,18 +159,31 @@ has only the keys `age`, `position`, `previous_position`, `pitch`, `on_ground`,
 - **Behavior:**
   1. The client applies all packets that arrived before a tick, in arrival order, before that
      tick.
-  2. The client then ticks each client entity one time (CENTS-TICK-001).
+  2. The client then ticks each client entity that ticks (CENTS-TIME-004) one time
+     (CENTS-TICK-001).
   3. When the client draws a frame, `pt` is the part of the current tick interval that has
      passed.
-  4. When the world does not run normally (CENTS-TIME-003), the frame uses `pt` = 1 for each
-     entity that does not tick (CENTS-TIME-003, item 3). Thus the frame shows the current values
-     of that entity. During a step, the world runs normally, and this item does not apply.
-- **Postconditions:** each value that a frame reads is a function of the previous value, the
-  current value and `pt` (CENTS-FRAME-001).
+  4. For a stopped entity, the frame uses `pt` = 1 in each value that it reads from the entity: the
+     position, the angles, the walk values, the death time and the entity clock. The cause of the
+     stop does not matter: a frozen world, a chunk that is not loaded, or a vehicle that does not
+     tick.
+  5. The camera uses the `pt` of the camera entity (`client-camera.md`, section 0.1) for each value
+     that it reads from that entity.
+  6. A pause of the local world does not stop an entity. `client-menu.md`, MENU-PAUSE-012, item 4,
+     states the `pt` of a pause.
+- **Postconditions:**
+  - Each value that a frame reads is a function of the previous value, the current value and `pt`
+    (CENTS-FRAME-001).
+  - The image of a stopped entity stands still at its current values. Its age-driven animations
+    stand still also.
+  - No value jumps when an entity stops or ticks again. The frames before the stop approach the
+    current values. The first tick after the stop starts from these values, and `C` continues from
+    `age + 1`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: spawn a pig with
-the tag `NoAI`. Teleport it 1 block east with `/tp`. Record frames at 240 Hz. The pig moves
-over 3 ticks, and its frame position changes in each frame.
+Provenance: `source_suggested`. Kind: semantic; deviation for item 4 when the world runs normally
+(CENTS-DEV-004). Confidence: medium. Experiment: CENTS-E15 for items 4 and 5. For the other items,
+spawn a pig with the tag `NoAI`. Teleport it 1 block east with `/tp`. Record frames at 240 Hz. The
+pig moves over 3 ticks, and its frame position changes in each frame.
 
 ### CENTS-TIME-002: Age
 
@@ -190,8 +206,9 @@ The wing animation of a new bat starts from the same phase each time.
   2. `minecraft:ticking_step` is a `VarInt` count of steps.
   3. The world runs normally in a client tick when it is not frozen, or when a step remains
      (`client-weather-time.md`, CWT-TIM-004). In a tick in which the world does not run
-     normally, an entity ticks only when it is a player, or when a player rides it directly or
-     through other passengers. The same decision gates the level time and the clocks.
+     normally, only these entities tick (`command-tick.md`, CMD-TICK-012): a player, an entity
+     that a player rides directly or through other passengers, and each passenger of such an
+     entity. The same decision gates the level time and the clocks.
   4. A count of steps lets the client run that number of ticks for all entities while the world
      is frozen. A new count replaces the count that remains. Singleplayer pause does not use a
      step.
@@ -204,6 +221,57 @@ Provenance: `source_suggested_black_box_confirmed`, artefacts `pig_walk.packets.
 `pig_walk.entity_ticks.json` (section 0.2). `source_suggested` for the player and passenger
 exception of item 3 and for the pause in item 4. Kind: wire for items 1 and 2, semantic for the
 rest. Confidence: high.
+
+### CENTS-TIME-004: Entities that tick
+
+- **Inputs:** a client tick; each client entity, the local player included; the ticking area
+  (section 0.1).
+- **Behavior:**
+  1. An entity that is not a passenger ticks when it is in the ticking area and CENTS-TIME-003,
+     item 3, lets it tick.
+  2. A passenger ticks only in the tick of its vehicle (CENTS-RIDE-007). When the vehicle does not
+     tick, the passenger does not tick. This applies to each passenger, also to a player.
+  3. Thus a player that is not a passenger ticks in each client tick. This includes a chunk that is
+     not loaded and a frozen world. CENTS-TIME-005 states the exceptions for the local player.
+  4. An entity that does not tick keeps its state: the position, the angles, the path, the velocity,
+     the age, the walk accumulator, the hurt time and the death time. The client still applies each
+     packet for the entity.
+- **Postconditions:** the red overlay of a stopped entity shows until the entity ticks again and its
+  hurt time reaches 0. An entity that stopped because of its chunk ticks again in the first client
+  tick after the chunk arrives.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E15 (section
+21).
+
+### CENTS-TIME-005: Tick of the local player
+
+- **Observer:** a player: the hurt tilt and the death roll of the image (`client-camera.md`,
+  CCAM-LATER-003), and the model of the local player in third person.
+- **Inputs:** a client tick; the local player.
+- **Behavior:**
+  1. The local player has its own age, walk accumulator, body yaw, hurt time and death time. In each
+     tick of the local player, they change as sections 1 and 7 to 10 state.
+  2. While the local player stands in a chunk that is not loaded, it ticks (CENTS-TIME-004, item 3).
+     Its hurt time, its death time and its walk accumulator change as in a loaded chunk. Only its
+     movement is different (`entity-physics.md`, PHY-GRV-020).
+  3. When the local player dies in a chunk that is not loaded, the image rolls and the model falls as
+     in a loaded chunk. The test of the simulation distance in CENTS-DEATH-002 always passes for the
+     local player.
+  4. While the local player rides a vehicle that ticks, it ticks also when its own chunk is not
+     loaded (CENTS-RIDE-007, item 6).
+  5. While the local player rides a vehicle that does not tick, it is a stopped entity. The camera
+     position, the hurt tilt and the death roll then stand still. The look input still turns the
+     camera (`client-camera.md`, CCAM-POSE-002).
+  6. The local player does not tick during a load (`movement-checks.md`, MVC-PKT-012). An
+     implementation can increase its age during a load.
+  7. In the tick in which its death time reaches 20, the client removes the local player from the
+     world. The next frame does not show its model. The local player does not tick again, and the
+     camera keeps its place and its roll until the packet `minecraft:respawn`.
+- **Postconditions:** after `minecraft:respawn`, the hurt time and the death time are 0. The image has
+  no roll.
+
+Provenance: `source_suggested`. Kind: semantic; unspecified for the age in item 6. Confidence: medium.
+Experiment: CENTS-E15 (section 21).
 
 ---
 
@@ -542,7 +610,7 @@ that looks at you. Walk around the pig. Record the head yaw. Each change takes 3
 
 ### CENTS-TICK-001: Order of operations in one tick
 
-- **Inputs:** a living entity that ticks (section 0.1, "Ticking area").
+- **Inputs:** a living entity that ticks (CENTS-TIME-004).
 - **Behavior:** in each tick, the client does these steps in this order:
   1. The previous position, yaw and pitch become the current values.
   2. The client does one step of the interpolation (CENTS-INTERP-002). The step occurs in each
@@ -728,7 +796,8 @@ Record the tilt of the body in each frame. The tilt follows CEREN-PLACE-003 from
   2. The entity event `60` makes 20 poof particles at the entity. The particles are out of
      scope.
   3. The remove packet removes the entity (CENTS-LIFE-002).
-- **Postconditions:** the client does not remove a dying entity without the remove packet.
+- **Postconditions:** the client does not remove a non-local dying entity without the remove packet.
+  CENTS-TIME-005, item 7, states the end of the death of the local player.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: kill a pig with
 the server at tick rate 20. The pig disappears 20 ticks after its health becomes 0.
@@ -1136,7 +1205,7 @@ the predicted position after each tick.
 
 ### CENTS-SIM-001: Tick of a simulated entity
 
-- **Inputs:** a simulated entity that ticks (section 0.1, "Ticking area").
+- **Inputs:** a simulated entity that ticks (CENTS-TIME-004).
 - **Behavior:** in each tick, the client does these steps in this order:
   1. The previous position, yaw and pitch become the current values.
   2. For an orb only, the client does one step of the orb interpolation (CENTS-SIM-004).
@@ -1263,7 +1332,7 @@ high.
 - **Inputs:** a simulated entity; the loaded chunks of the client.
 - **Behavior:**
   1. When the chunk that contains the position of the entity is not loaded, the entity does not
-     tick (section 0.1). Its position, velocity and age do not change. The packets of sections 3
+     tick (CENTS-TIME-004). Its position, velocity and age do not change. The packets of sections 3
      and 15 still apply. A position sync snaps (CENTS-MOVE-003, item 3).
   2. When the entity ticks, the step reads each block of a chunk that is not loaded as `air`:
      no collision shape, no fluid, and the friction `0.6`.
@@ -1407,7 +1476,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
      3. The on-ground flag of the local player does not change. The client sends no packet.
   6. The client ignores `minecraft:teleport_entity` for each other id that has no client entity.
 - **Postconditions:** an entity that leaves a vehicle because of a removal ticks as an entity
-  that is not a passenger from the next tick (section 0.1, "Ticking area"). When the server moves
+  that is not a passenger from the next tick (CENTS-TIME-004). When the server moves
   the removed vehicle of the local player with a teleport, the local player moves to that place.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E11
@@ -1439,8 +1508,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 
 ### CENTS-RIDE-007: Tick of a passenger
 
-- **Inputs:** a client tick; a client entity that is not a passenger and that ticks (section 0.1,
-  "Ticking area"; CENTS-TIME-003, item 3); the entities that it carries.
+- **Inputs:** a client tick; a client entity that is not a passenger and that ticks
+  (CENTS-TIME-004); the entities that it carries.
 - **Behavior:**
   1. A passenger does not tick by itself. It ticks in the tick of its vehicle, after the vehicle.
   2. After an entity ticks, each passenger of its passenger list ticks, in the order of the list.
@@ -1457,6 +1526,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   6. Items 4 and 5 apply also to the local player. The local player does its own tick, and then
      its vehicle sets its seat position. Thus the local player is at its seat position at the end
      of its own tick. This occurs also when the chunk of the local player is not loaded (item 3).
+     When the vehicle does not tick, the local player does not tick (CENTS-TIME-005, item 5).
 - **Postconditions:** a frame shows the passenger between its previous position and its seat
   position (CENTS-FRAME-001). An entity move of a passenger does not change its position after
   the next tick of its vehicle. The position that the local player has after its tick is the seat
@@ -1880,6 +1950,30 @@ Provenance: `design`. Reason: decision of the owner.
 
 Provenance: `design`. Reason: the default kind for an accident of the reference.
 
+### CENTS-DEV-004: A stopped entity stands still
+
+- **Rule**: CENTS-TIME-001, items 4 and 5.
+- **Reference**: the vanilla client uses `pt` = 1 only for an entity that the frozen world stops.
+  While the world runs normally, it uses the usual `pt` for each entity. An entity that does not tick
+  keeps its previous values and its current values. In each tick interval, its image thus moves from
+  the previous values to the current values, and then jumps back. This repeats 20 times each second.
+  It applies to the position, the angles, the walk values, the death time and the entity clock.
+  The camera of a local player that rides a stopped vehicle jumps in the same way. The amplitude is
+  the movement of the last tick of the entity.
+- **Reference, in a frozen world**: the vanilla client uses `pt` = 1 for a passenger that is not a
+  player and that rides beside a player. That passenger ticks, so it moves in steps of one tick. The
+  client of mcrs shows a smooth movement.
+- **Reason**: an entity that does not tick has no movement. A player expects that it stands still, as
+  in a frozen world.
+- **Visible to the client**: yes. An example is a boat with the local player that moves into a chunk
+  that is not loaded. The view of the vanilla client shakes until the chunk arrives. The view of the
+  client of mcrs stands still.
+- **Bug reference**: none.
+- **Test**: a differential test compares the state after each tick of a stopped entity. It does not
+  compare a frame of that entity between two ticks.
+
+Provenance: `design`. Reason: the default kind for an accident of the reference.
+
 ---
 
 ## 19. Known vanilla quirks
@@ -2126,3 +2220,28 @@ Result:
 - The phantom of the size 3 has `(16, 3)`. The slime of the size 3 has `(18, 3)`. The `small`
   salmon has `(17, 0)`.
 - No other entity has an entry of the table of CENTS-DATA-007.
+
+### CENTS-E15: Entities in a chunk that is not loaded
+
+Put a proxy between the vanilla client and the server. The proxy holds back the data of each chunk
+with a chunk `x` of 4 or more. These chunks are the held columns. The client thus has no chunk there,
+but it receives the entities. After each tick, record the age, the position, the hurt time and the
+death time of the local player and of each client entity. Record the frames at 240 Hz.
+
+Steps:
+
+1. Ride an `oak_boat` on ice toward the held columns, with a pig as the second passenger. Continue
+   for 40 ticks after the boat enters a held column.
+2. While the boat stands in the held column, run `damage Capture 1 minecraft:generic`.
+3. Release the held columns.
+4. Hold the columns again. Teleport the local player into a held column, out of a vehicle. Run
+   `damage Capture 1 minecraft:generic`, wait 20 ticks, then run `kill Capture`.
+5. Respawn. Let a second player fly in a held column, above the maximum height of the world.
+
+Expected result:
+
+- In step 1, the boat, the pig and the local player do not tick after the boat enters the held column.
+  Their ages do not change. The view of the vanilla client shakes (CENTS-DEV-004).
+- In step 2, the hurt time of the local player stays 10. It decreases after step 3.
+- In step 4, the hurt time decreases in each tick. The death time increases to 20, and the image rolls.
+- In step 5, the age of the second player increases in each tick, and its movement is smooth.

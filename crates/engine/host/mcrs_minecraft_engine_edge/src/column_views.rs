@@ -1051,23 +1051,31 @@ fn send_cache_view(
     session: PlayerSession,
     out: &mut Vec<OutboundPlayerPacket>,
 ) {
-    if old.is_none_or(|old| old.center != new.center) {
-        out.push(to(
+    let center = old.is_none_or(|old| old.center != new.center).then(|| {
+        to(
             session,
             PacketPayload::SetChunkCacheCenter(ClientboundSetChunkCacheCenter {
                 x: VarInt(new.center.x),
                 z: VarInt(new.center.z),
             }),
-        ));
-    }
-    if old.is_none_or(|old| old.distance != new.distance) {
-        out.push(to(
+        )
+    });
+    let radius = old.is_none_or(|old| old.distance != new.distance).then(|| {
+        to(
             session,
             PacketPayload::SetChunkCacheRadius(ClientboundChunkCacheRadius {
                 radius: VarInt(i32::from(new.distance.saturating_sub(VIEW_MARGIN))),
             }),
-        ));
-    }
+        )
+    });
+    let grows = old.is_some_and(|old| old.distance < new.distance);
+    let (first, second) = if grows {
+        (radius, center)
+    } else {
+        (center, radius)
+    };
+    out.extend(first);
+    out.extend(second);
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1681,6 +1689,60 @@ pub(crate) mod tests {
         )));
         assert!(wants(&views, dim).contains(&ColumnRequest::Drop(column)));
         assert!(!views.holds(session, column));
+    }
+
+    #[test]
+    fn a_view_that_grows_sends_its_radius_before_its_centre() {
+        #[derive(Debug, PartialEq)]
+        enum Sent {
+            Center(i32),
+            Radius(i32),
+        }
+
+        let view = |x, distance| ChunkTrackingView::new(ColumnPos::new(x, 0), distance, 1);
+        let cases = [
+            (
+                "a move that grows",
+                Some(view(0, 3)),
+                view(5, 8),
+                [Sent::Radius(7), Sent::Center(5)],
+            ),
+            (
+                "a move that shrinks",
+                Some(view(0, 8)),
+                view(5, 3),
+                [Sent::Center(5), Sent::Radius(2)],
+            ),
+            (
+                "a first view",
+                None,
+                view(5, 8),
+                [Sent::Center(5), Sent::Radius(7)],
+            ),
+        ];
+        for (name, old, new, expected) in cases {
+            let dim = dim();
+            let session = PlayerSession(1);
+            let mut views = ColumnViews::default();
+            let mut enter = |view| {
+                let view = Some(view);
+                report(&mut views, dim, vec![PlayerView { session, view }])
+            };
+            if let Some(old) = old {
+                enter(old);
+            }
+            let sent: Vec<_> = enter(new)
+                .into_iter()
+                .filter_map(|packet| match packet.data {
+                    PacketPayload::SetChunkCacheCenter(center) => Some(Sent::Center(center.x.0)),
+                    PacketPayload::SetChunkCacheRadius(radius) => {
+                        Some(Sent::Radius(radius.radius.0))
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(sent, expected, "{name}");
+        }
     }
 
     #[test]

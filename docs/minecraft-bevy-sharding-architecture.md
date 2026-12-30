@@ -368,7 +368,7 @@ Entities, mobs included, are Bevy ECS entities with components (issue #1067). A 
 entities (#97) compared a tile-segmented store of rows in spatial order with components and a section
 cache. Rows take 30.6 ms for each tick. Components take 35.3 ms. The difference does not pay for a second
 storage model, for a tile address on each access, or for a second replication path. The hot
-loop skips quiet tiles through `StirredTiles`, and the sections give the spatial lookup.
+loop skips the kernel for an entity at rest, and the sections give the spatial lookup.
 Planned: the code still holds rows until the migration of mobs to entities.
 
 ---
@@ -446,7 +446,13 @@ A step can also read only a frozen view and write only its own item. Then the dr
 
 Inside the tick, the engine's driver is Bevy. There is no task graph, worker scheduler or dependency analyser of our own between systems.
 
-In the server, the tick schedules of the host app and of each dimension use the single-threaded executor. The systems of one world run one after the other. The tick is mostly a serial chain of systems, so a multi-threaded executor adds more thread wake-ups than parallel work. A system that has much work splits it on the compute pool. The dimension worlds still tick at the same time.
+In the server, the tick schedules of the host app always use the single-threaded executor. The dimension worlds tick at the same time. The schedules of a dimension also use the single-threaded executor, which is the default `DimensionExecutor::Single`. With `DimensionExecutor::Multi`, systems with separate data run at the same time. Systems with an explicit order run in that order. A sync point stops all systems of the world.
+
+The default is `Single` because it had the lower median tick in each scene with 0, 200 and 2000 players: 0.44, 1.25 and 4.58 ms against 0.70, 1.60 and 5.13 ms. A scene with 10,000 mobs showed no difference above the noise.
+
+Two schedules of a dimension always use the single-threaded executor: `CommandSettle` and `ColumnLanding`. The setting `DimensionExecutor::Multi` does not change them. In both modes, a system that has much work splits it on the compute pool.
+
+The executor applies the commands of the systems that have ended, in the order of the schedule. Two systems without an order can end on different sides of a sync point. Their commands can then apply in a different order in each run. The ambiguity check does not see this. Two systems whose commands take a number from one counter thus need an explicit order. For example, `drop_mob_loot` runs before `PlayerDropSet`, because the commands of each take numbers from `LaunchSequence`.
 
 Inside one system, a domain can run its tile tasks with dependency counters: a task starts when the tasks it reads from have ended, and each ending task decrements the counters of its dependents. The counters live for one tick, on the Bevy compute pool. The entity domain uses them to overlap the sequential groups, the movement checks and the main pass, and the block domain to drive its colour phases without global barriers. Bevy stays the scheduler between systems.
 
@@ -684,7 +690,7 @@ Chosen architecture (`physics-architecture.md`):
 - a Jacobi tick: a parallel map over a frozen start-of-tick state;
 - components for the hot and the cold fields, with a section cache for the hot loop;
 - one spatial index of entities: the links between sections and their entities;
-- rest per tile: a quiet tile costs no work;
+- rest per entity: a change of blocks wakes only the entities in the near sections;
 - a batched path for entities in air;
 - AI, sensing and pathfinding in one parallel pass over the mobs inside the tick, with a delay of one tick.
 

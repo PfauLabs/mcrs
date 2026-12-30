@@ -18,7 +18,9 @@ use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::{DimensionList, InDimension};
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_player_state::ClientInfo;
+use mcrs_minecraft_engine_player_state::{
+    ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, PlayerAppearance,
+};
 use mcrs_minecraft_engine_registries::{SelectedPacks, install_registries};
 use mcrs_minecraft_engine_section::{
     RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, Ticking, air_section,
@@ -31,10 +33,7 @@ use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
-use mcrs_minecraft_registry_fixtures::{
-    tag_members, test_corpus, test_item_table, test_known_packs, test_registries,
-    test_registries_with,
-};
+use mcrs_minecraft_registry_fixtures::{TestCorpus, TestLoaded, tag_members};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_world_preset::dimension::{
@@ -81,19 +80,24 @@ use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 use crate::host_app::{self, PlayServer};
 
 pub fn standalone_corpus() -> &'static (Blocks, Items) {
-    test_corpus()
+    &CORPUS.definitions
 }
 
-static LOOT_REGISTRIES: LazyLock<Registries> =
-    LazyLock::new(|| test_registries_with(add_loot_tables));
+static LOADED: LazyLock<TestLoaded> = LazyLock::new(|| TestLoaded::with(add_loot_tables));
 
-pub fn loot_registries() -> &'static Registries {
-    &LOOT_REGISTRIES
+static CORPUS: LazyLock<TestCorpus> = LazyLock::new(|| TestCorpus::over(&LOADED.registries));
+
+pub fn test_registries() -> &'static Registries {
+    &LOADED.registries
+}
+
+pub fn test_item_table() -> ItemTable {
+    CORPUS.item_table
 }
 
 pub fn selected_packs() -> SelectedPacks {
     SelectedPacks {
-        known: test_known_packs().to_vec(),
+        known: LOADED.known_packs.clone(),
         ..SelectedPacks::default()
     }
 }
@@ -102,7 +106,7 @@ pub fn insert_registries(app: &mut App) {
     let (blocks, items) = standalone_corpus();
     install_registries(
         app.world_mut(),
-        loot_registries().clone(),
+        test_registries().clone(),
         blocks.clone(),
         items.clone(),
     )
@@ -165,11 +169,13 @@ pub fn update_until_playing(app: &mut App) {
 
 pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
     ClientInfo {
-        locale: "en_us".to_owned(),
-        view_distance,
-        chat_mode: ChatMode::Enabled,
-        displayed_skin_parts: DisplayedSkinParts::new(),
-        main_arm: MainArm::Right,
+        view_distance: ClientViewDistance(view_distance),
+        appearance: PlayerAppearance {
+            skin_parts: DisplayedSkinParts::new(),
+            main_arm: MainArm::Right,
+        },
+        chat_mode: ClientChatMode(ChatMode::Enabled),
+        locale: ClientLocale("en_us".into()),
     }
 }
 

@@ -18,7 +18,10 @@ mod saved_transform;
 mod shift_key;
 mod teleport;
 
-pub use client_info::{ClientInfo, ClientInfoPlugin};
+pub use client_info::{
+    AppearanceEntriesPlugin, ClientChatMode, ClientInfo, ClientInfoPlugin, ClientLocale,
+    ClientViewDistance, PlayerAppearance,
+};
 pub use game_mode::{
     ChangeGameMode, GameModeChanged, GameModePlugin, GameModeSendSet, ListedGameMode, SentAbilities,
 };
@@ -29,11 +32,13 @@ pub use network_id::player_network_id;
 pub use own_attributes_set::OwnAttributesSet;
 pub use player_dimensions::{PlayerShape, PlayerShapeItem, player_dimensions, player_scale};
 pub use player_request::{PlayerMotionSet, PlayerRequest};
-pub use player_sprinting::{PlayerSprinting, PlayerSprintingPlugin};
-pub use player_state::{CarriedFileState, Ints, PlayerFileState, state_keys};
+pub use player_sprinting::PlayerSprintingPlugin;
+pub use player_state::{
+    CarriedFileState, FireTicks, Ints, PlayerFileState, PlayerFood, PortalCooldown, state_keys,
+};
 pub use respawn_packet::respawn_packet;
 pub use saved_transform::SavedTransform;
-pub use shift_key::{ShiftKey, ShiftKeyPlugin};
+pub use shift_key::ShiftKeyPlugin;
 pub use teleport::{
     AcceptOutcome, Arrival, ClientLevel, LevelLoad, MAX_XZ, MAX_XZ_BLOCKS, MAX_Y, TeleportSync,
     landing, position_packet, teleport_to, within_world_bounds,

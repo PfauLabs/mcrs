@@ -9,7 +9,7 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_bus::disconnect;
-use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;

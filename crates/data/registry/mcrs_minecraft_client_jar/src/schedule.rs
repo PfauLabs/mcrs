@@ -1,8 +1,10 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
+use crate::assets::DirectoryExt;
 use crate::fonts::{FontHint, font_textures, is_font_definition, is_texture};
-use crate::{Artifact, Directory, Files, Release, is_web_resource, verify};
+use crate::{Artifact, Release, is_web_resource, verify};
+use mcrs_zip::{Directory, Files};
 
 pub(crate) const HINTED_FONTS: u32 = 0;
 pub(crate) const DIRECTORY: u32 = 1;
@@ -618,7 +620,7 @@ pub(crate) mod tests {
     use zip::write::SimpleFileOptions;
 
     use super::*;
-    use crate::{directory_digest, sha1_hex};
+    use crate::{data_digest, directory_digest, sha1_hex};
 
     pub(crate) struct Fetched {
         pub(crate) requests: Vec<Range<u64>>,
@@ -722,6 +724,7 @@ pub(crate) mod tests {
     fn release_of(jar: &[u8], hint: String) -> &'static Release<'static> {
         let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
         let (directory_sha1, directory_size) = directory_digest(jar).unwrap();
+        let (data_sha1, data_size) = data_digest(jar).unwrap();
         let url = "http://jar.test/client.jar";
         Box::leak(Box::new(Release {
             id: "sample",
@@ -734,6 +737,11 @@ pub(crate) mod tests {
                 url,
                 sha1: leak(directory_sha1),
                 size: directory_size,
+            },
+            data: Artifact {
+                url,
+                sha1: leak(data_sha1),
+                size: data_size,
             },
             json: Artifact {
                 url: "http://jar.test/sample.json",

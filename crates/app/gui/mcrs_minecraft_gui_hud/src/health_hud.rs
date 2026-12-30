@@ -4,9 +4,9 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode, LocalPlayerTick};
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::GuiTick;
-use mcrs_minecraft_engine_damage::{DamageSet, Health, HurtTimers, player_max_health};
+use mcrs_minecraft_engine_health::{Health, HealthSet, HurtTimers, player_max_health};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::FrozenTicks;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_mob_effect::ActiveEffects;
@@ -160,8 +160,8 @@ impl Plugin for HealthHudPlugin {
             tick_health_hud
                 .run_if(resource_changed::<GuiTick>.and_then(health_hud_behind))
                 .after(LocalPlayerTick)
-                .before(DamageSet::Count)
-                .before(DamageSet::PlayerTick),
+                .before(HealthSet::Count)
+                .before(HealthSet::PlayerTick),
         );
         app.add_systems(
             PostUpdate,
@@ -187,7 +187,7 @@ impl Plugin for HealthHudPlugin {
                                         Changed<FoodLevel>,
                                         Changed<Attributes>,
                                         Changed<HardcoreMode>,
-                                        Changed<SyncedData>,
+                                        Changed<FrozenTicks>,
                                         Changed<ActiveEffects>,
                                     )>,
                                 )>,
@@ -198,7 +198,6 @@ impl Plugin for HealthHudPlugin {
                             .or_else(any_component_removed::<FoodLevel>)
                             .or_else(any_component_removed::<Attributes>)
                             .or_else(any_component_removed::<HardcoreMode>)
-                            .or_else(any_component_removed::<SyncedData>)
                             .or_else(any_component_removed::<ActiveEffects>),
                     )
                     .before(project_bars_frame),
@@ -477,13 +476,13 @@ fn hud_sprites() -> impl Iterator<Item = &'static str> {
         .chain(FOOD.into_iter().flatten())
 }
 
-fn hud_effects(synced: Option<&SyncedData>, effects: Option<&ActiveEffects>) -> HudEffects {
+fn hud_effects(frozen: Option<&FrozenTicks>, effects: Option<&ActiveEffects>) -> HudEffects {
     let has = |kind| effects.is_some_and(|effects| effects.contains(kind));
     let kind = if has(MobEffect::Poison) {
         HeartKind::Poisoned
     } else if has(MobEffect::Wither) {
         HeartKind::Withered
-    } else if synced.is_some_and(SyncedData::is_fully_frozen) {
+    } else if frozen.is_some_and(|ticks| ticks.is_fully_frozen()) {
         HeartKind::Frozen
     } else {
         HeartKind::Normal
@@ -575,7 +574,7 @@ fn project_survival_bars(
             &FoodLevel,
             Option<&Attributes>,
             Option<&HardcoreMode>,
-            Option<&SyncedData>,
+            Option<&FrozenTicks>,
             Option<&ActiveEffects>,
         ),
         With<LocalPlayer>,
@@ -587,11 +586,11 @@ fn project_survival_bars(
     mut bars: Single<&mut SurvivalBars, With<HealthLayer>>,
 ) {
     let next = match player.single() {
-        Ok((mode, health, food, attributes, hardcore, synced, effects))
+        Ok((mode, health, food, attributes, hardcore, frozen, effects))
             if has_survival_hud(mode.0) && !hud_blocked(hud.as_deref(), &hides_hud) =>
         {
             let state = health.state();
-            let effects = hud_effects(synced, effects);
+            let effects = hud_effects(frozen, effects);
             SurvivalBars::Shown(Bars {
                 hearts: Hearts {
                     health: ceil_health(state.health),
@@ -746,7 +745,7 @@ fn food_shake(tick: u64, icon: i32) -> i32 {
 mod tests {
     use super::*;
     use core::time::Duration;
-    use mcrs_minecraft_engine_damage::{
+    use mcrs_minecraft_engine_health::{
         HealthRequest, HealthRequestPlugin, InitialHealth, spawn_health,
     };
     use mcrs_minecraft_game_mode::GameMode;
@@ -1285,11 +1284,10 @@ mod tests {
                 Write::Received(health) => HealthRequest::received(player, health),
                 Write::Cooldown(ticks) => HealthRequest::set_damage_cooldown(player, ticks),
                 Write::Absorption(absorption) => HealthRequest::set_absorption(player, absorption),
-                Write::Freeze(ticks_frozen) => {
-                    app.world_mut().entity_mut(player).insert(SyncedData {
-                        ticks_frozen,
-                        ..SyncedData::default()
-                    });
+                Write::Freeze(ticks) => {
+                    app.world_mut()
+                        .entity_mut(player)
+                        .insert(FrozenTicks(ticks));
                     continue;
                 }
             };
@@ -1539,12 +1537,9 @@ mod tests {
             ),
         ];
         for (frozen, effects, expected) in cases {
-            let synced = frozen.map(|ticks_frozen| SyncedData {
-                ticks_frozen,
-                ..SyncedData::default()
-            });
+            let frozen = frozen.map(FrozenTicks);
             assert_eq!(
-                hud_effects(synced.as_ref(), Some(&effects_with(effects))),
+                hud_effects(frozen.as_ref(), Some(&effects_with(effects))),
                 expected
             );
         }

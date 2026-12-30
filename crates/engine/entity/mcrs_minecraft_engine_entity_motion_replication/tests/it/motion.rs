@@ -57,6 +57,7 @@ pub(crate) fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         (
             TickSet::DomainInput,
             TickSet::ClientInput,
+            TickSet::Decide,
             TickSet::Simulate,
             TickSet::WorldWrite,
             TickSet::Project,

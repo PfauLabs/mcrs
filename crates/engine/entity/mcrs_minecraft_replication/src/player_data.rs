@@ -1,6 +1,6 @@
 use crate::attribute_state::AttributeState;
+use crate::entry_bytes::EntryBytes;
 use crate::mob_signal::MobSignal;
-use crate::player_entries::PlayerEntries;
 use crate::pose::Pose;
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_debug_value::DebugType;
@@ -15,7 +15,7 @@ pub enum PlayerData {
     Spawn(PlayerSpawn),
     Pose(Pose),
     Attribute(AttributeState),
-    Entries(PlayerEntries),
+    Reported(PlayerEntryReport),
     Swing {
         hand: Hand,
         animation: SwingAnimationKind,
@@ -52,8 +52,13 @@ pub struct PlayerSpawn {
     pub uuid: Uuid,
     pub pose: Pose,
     pub spawn_profile: Option<PlayerProfile>,
-    pub attributes: Vec<AttributeState>,
-    pub entries: PlayerEntries,
+    pub held: EntryBytes,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlayerEntryReport {
+    pub changed: EntryBytes,
+    pub held: EntryBytes,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

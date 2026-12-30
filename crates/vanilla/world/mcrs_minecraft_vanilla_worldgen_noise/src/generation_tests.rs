@@ -13,6 +13,7 @@ use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
+use mcrs_minecraft_client_jar::installed_vanilla;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
@@ -34,7 +35,6 @@ use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, StructureGeneration, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
-use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator::world_tables::{
@@ -1387,7 +1387,7 @@ fn normal_plans(structures: impl Fn(&str) -> StructureGeneration) -> Baked<Dimen
         &mut app,
         &PackRoots {
             assets: String::new(),
-            vanilla: vanilla_dir().to_owned(),
+            vanilla: installed_vanilla().unwrap().clone(),
         },
         PackLayering {
             local_packs: Vec::new(),

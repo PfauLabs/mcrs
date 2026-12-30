@@ -1,6 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_chat_client::ChatScreen;
-use mcrs_minecraft_chat_client::Tag;
+use mcrs_minecraft_chat_client::{ChatScreen, Tag};
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_command::Source;
@@ -20,8 +19,10 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{Color, IntoText};
 
 use crate::chat::{
-    Chat, ChatMessage, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer, OnlinePlayers,
+    ChatInput, ChatMessage, ChatOptions, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer,
+    OnlinePlayers, PlayerChatIndex,
 };
+use crate::overlay::Overlay;
 
 const STATIC_REGISTRIES: [ResourceLocation<'static>; 5] = [
     mcrs_minecraft_worldgen_key::registry_keys::BIOME.location(),
@@ -59,7 +60,8 @@ pub(crate) fn on_commands(
 pub(crate) fn on_suggestions(
     event: On<Received<ClientboundCommandSuggestions<'static>>>,
     world: CommandWorld,
-    mut chat: ResMut<Chat>,
+    mut input: ResMut<ChatInput>,
+    options: Res<ChatOptions>,
     mut screens: Query<&mut ChatScreen>,
 ) {
     let Some(reply) = event.packet() else {
@@ -68,10 +70,10 @@ pub(crate) fn on_suggestions(
     let Ok(mut screen) = screens.single_mut() else {
         return;
     };
-    let chat = &mut *chat;
+    let input = &mut *input;
     let lookup = world.lookup();
     let source = Source::new(world.level(), &lookup);
-    let cx = world.context(&source, chat.abilities, chat.options, &chat.completions);
+    let cx = world.context(&source, *options, &input.completions);
     let start = usize::try_from(reply.start.0).unwrap_or_default();
     let length = usize::try_from(reply.length.0).unwrap_or_default();
     screen.reply_suggestions(
@@ -80,13 +82,13 @@ pub(crate) fn on_suggestions(
         length,
         &reply.suggestions,
         &cx,
-        &mut chat.request_ids,
+        &mut input.request_ids,
     );
 }
 
 pub(crate) fn on_system_chat(
     event: On<Received<ClientboundSystemChatPacket<'static>>>,
-    mut chat: ResMut<Chat>,
+    mut overlay: ResMut<Overlay>,
     tick: Res<GuiTick>,
     mut messages: MessageWriter<ChatMessage>,
 ) {
@@ -97,7 +99,7 @@ pub(crate) fn on_system_chat(
         return;
     };
     if packet.overlay {
-        chat.overlay.set(content, tick.0);
+        overlay.set(content, tick.0);
     } else {
         messages.write(ChatMessage {
             text: content,
@@ -109,17 +111,17 @@ pub(crate) fn on_system_chat(
 
 pub(crate) fn on_action_bar(
     event: On<Received<ClientboundSetActionBarText<'static>>>,
-    mut chat: ResMut<Chat>,
+    mut overlay: ResMut<Overlay>,
     tick: Res<GuiTick>,
 ) {
     if let Some(text) = event.packet().and_then(|packet| server_text(&packet.text)) {
-        chat.overlay.set(text, tick.0);
+        overlay.set(text, tick.0);
     }
 }
 
 pub(crate) fn on_player_chat(
     event: On<Received<ClientboundPlayerChat<'static>>>,
-    mut chat: ResMut<Chat>,
+    mut player_chats: ResMut<PlayerChatIndex>,
     players: Res<OnlinePlayers>,
     registries: Option<Res<CurrentRegistries>>,
     mut messages: MessageWriter<ChatMessage>,
@@ -128,7 +130,7 @@ pub(crate) fn on_player_chat(
     let Some(packet) = event.packet() else {
         return;
     };
-    if packet.global_index.0 != chat.player_chats {
+    if packet.global_index.0 != player_chats.0 {
         close_connection_later(
             commands.reborrow(),
             event.entity,
@@ -136,7 +138,7 @@ pub(crate) fn on_player_chat(
         );
         return;
     }
-    chat.player_chats = chat.player_chats.wrapping_add(1);
+    player_chats.0 = player_chats.0.wrapping_add(1);
     let Some(sender_name) = server_text(&packet.body.sender_name) else {
         return;
     };
@@ -260,12 +262,12 @@ pub(crate) fn on_disguised_chat(
 
 pub(crate) fn on_custom_completions(
     event: On<Received<ClientboundCustomChatCompletions<'static>>>,
-    mut chat: ResMut<Chat>,
+    mut input: ResMut<ChatInput>,
 ) {
     let Some(packet) = event.packet() else {
         return;
     };
-    let completions = &mut chat.completions;
+    let completions = &mut input.completions;
     match packet.action {
         CompletionAction::Set => {
             completions.clear();

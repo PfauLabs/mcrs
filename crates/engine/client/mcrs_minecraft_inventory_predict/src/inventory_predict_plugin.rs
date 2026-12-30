@@ -16,6 +16,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::apply_menu_inputs::apply_menu_inputs;
 use crate::click_request_id::ClickSource;
+use crate::close_at_respawn::close_at_respawn;
 use crate::empty_creative_cursor::empty_creative_cursor;
 use crate::outbox::Outbox;
 use crate::outbox::outbox_has_packets;
@@ -85,6 +86,7 @@ impl Plugin for InventoryPredictPlugin {
                         .run_if(outbox_has_packets),
                 ),
             )
-            .add_observer(empty_creative_cursor);
+            .add_observer(empty_creative_cursor)
+            .add_observer(close_at_respawn);
     }
 }

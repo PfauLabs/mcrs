@@ -27,10 +27,10 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, CommandWaits, DimMail, ForeignPlayers, SourceState,
 };
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_player_flow::DepartureRequests;
 use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -62,7 +62,6 @@ type PlayerRow = (
     Option<&'static Health>,
 );
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn commands_pending(
     queue: Res<CommandQueue>,
     handoffs: Option<Res<Messages<CommandHandoff>>>,
@@ -71,13 +70,6 @@ pub(crate) fn commands_pending(
     !waits.is_idle() || !queue.is_empty() || handoffs.is_some_and(|handoffs| !handoffs.is_empty())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "command handlers run as systems against the whole dimension world"
-    )
-)]
 pub(crate) fn run_commands<S: CommandSet>(world: &mut World) {
     let is_ready = world
         .get_resource::<CommandWaits>()

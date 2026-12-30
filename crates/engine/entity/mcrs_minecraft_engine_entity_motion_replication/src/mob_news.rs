@@ -8,9 +8,9 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::{EntityTeleported, Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion::Contacts;
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_mob::MobSpawned;
 use mcrs_minecraft_engine_mob::MobSwing;
 use mcrs_minecraft_engine_mob::MobSwung;
@@ -45,7 +45,7 @@ pub(crate) struct Strike {
     pub(crate) subject: Subject,
     pub(crate) order: usize,
     pub(crate) tile: TileKey,
-    pub(crate) signal: Option<MobSignal>,
+    pub(crate) signal: MobSignal,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -116,7 +116,7 @@ pub(crate) fn take_mob_news(
             id: id.0,
             entity: struck.target,
         };
-        let mut signal = |signal: Option<MobSignal>| {
+        let mut signal = |signal: MobSignal| {
             let order = news.strikes.len();
             news.strikes.push(Strike {
                 subject,
@@ -125,17 +125,13 @@ pub(crate) fn take_mob_news(
                 signal,
             });
         };
-        let full = struck.report.outcome == HitOutcome::Full;
-        if full {
-            signal(Some(MobSignal::Hurt {
+        if struck.report.outcome == HitOutcome::Full {
+            signal(MobSignal::Hurt {
                 damage_type: struck.source.damage_type,
-            }));
+            });
         }
         if struck.report.died {
-            signal(Some(MobSignal::Died));
-        }
-        if !full && !struck.report.died {
-            signal(None);
+            signal(MobSignal::Died);
         }
     }
     for entity in news.teleported.drain(..) {
@@ -149,12 +145,12 @@ pub(crate) fn take_mob_news(
             subject: Subject { id: id.0, entity },
             order: news.strikes.len(),
             tile: TileKey::at(transform.translation),
-            signal: Some(MobSignal::Teleported {
+            signal: MobSignal::Teleported {
                 position: transform.translation,
                 velocity: velocity.0,
                 look: transform.rotation.into(),
                 on_ground: on_ground.0,
-            }),
+            },
         });
     }
     news.strikes

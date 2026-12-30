@@ -1,3 +1,4 @@
+use crate::support::test_registries;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::RunSystemOnce;
@@ -9,7 +10,6 @@ use mcrs_minecraft_engine_dimension::{
 use mcrs_minecraft_engine_host::enqueue_dim_spawns;
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
-use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_world_preset::dimension::Dimensions;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 

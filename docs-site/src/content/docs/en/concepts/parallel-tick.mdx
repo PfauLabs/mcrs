@@ -1,6 +1,6 @@
 ---
 title: How a tick runs in parallel
-description: How mcrs runs work in parallel by the data it touches, with tiles, frozen positions and one result on any thread count.
+description: How mcrs runs work in parallel by the data it touches, with tiles, frozen positions and the checks for one result on any thread count.
 sidebar:
   order: 3
 kind: explanation
@@ -9,6 +9,7 @@ stability: changing
 tracking: [153, 160, 181, 190, 1110, 1180]
 sources:
   - docs/physics-architecture.md
+  - tools/schedule-graph/README.md
   - docs/minecraft-bevy-sharding-architecture.md
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/examples/state_hash.rs
@@ -20,7 +21,7 @@ sources:
   - tools/fixtures/mcrs_minecraft_engine_physics_fixtures/src/test_scene.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/count_timers.rs
+  - crates/engine/entity/mcrs_minecraft_engine_health/src/count_timers.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/ai_players.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
@@ -28,6 +29,12 @@ sources:
   - crates/rules/entity/mcrs_minecraft_damage/src/hurt.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/mob_news.rs
   - pr:1078
+  - pr:1337
+  - pr:1350
+  - docs/damage.md
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_pass_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity/src/physics.rs
+  - pr:1598
   - pr:1106
   - docs/lag-compensation.md
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/player_attack.rs
@@ -46,9 +53,9 @@ sources:
   - crates/engine/command/mcrs_minecraft_command_engine/src/executor.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 import Status from '~/components/Status.astro';
 import Example from '~/components/Example.astro';
@@ -56,31 +63,45 @@ import { Aside } from '@astrojs/starlight/components';
 
 mcrs runs work in parallel according to the data it reads and writes. This page explains how systems share the tick, how the entity motion pass reads frozen positions, and which guarantees the tests check today.
 
-## The server runs the systems of one world in order
+## How the systems of one world share the tick
 
-mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. The server runs the tick schedules of the host app and of each dimension on the single-threaded executor of Bevy, so two systems of one world do not run at the same time. The tick is mostly a serial chain of systems, and a multi-threaded executor spent more time on thread wake-ups than it saved. The parallel work is inside systems, which split their entities or tiles on the compute pool, and between dimension worlds.
+mcrs is built on Bevy ECS, short for entity component system. In an ECS, behaviour is a set of functions called systems, and each system is one transformation over every entity that has the data it names. Dimensions tick at the same time. Inside one dimension, the systems run one after the other by default. With `MCRS_DIMENSION_EXECUTOR=multi`, systems with separate data run at the same time, and systems with an explicit order run in that order. A sync point, where Bevy applies queued commands, then stops all of them. The host app always runs its systems one after the other. In both modes, a system with much work splits its entities or tiles on the compute pool.
+
+Many factors affect the tick: the load, the plugins, the number of cores and the cost of running systems on several threads. In our measurements with 0, 200 and 2000 players, `single` had the lower median tick. Measure both modes on your server, in the situations that matter to you, and keep the one that fits your case.
 
 System sets, which are named groups of systems, fix the order between the groups. The project also checks the schedule for ambiguity, as section 13 of [the sharding design note](https://github.com/PfauLabs/mcrs/blob/main/docs/minecraft-bevy-sharding-architecture.md) describes. The tick is split into a few phases with few sync points.[^364]
+
+## See the order of the systems
+
+You can draw the systems of one dimension world with their order edges and sync points. This command writes a page to `target/schedule-graph/index.html`:
+
+```sh
+cargo run -p mcrs_minecraft_schedule_graph -- --schedule FixedUpdate
+```
+
+The page needs Graphviz `dot` on `PATH`, which `brew install graphviz` gives on macOS. It shows the systems of the mcrs server only, so a system of a plugin that another application adds is not there. The [tool's README](https://github.com/PfauLabs/mcrs/blob/main/tools/schedule-graph/README.md) tells you how to read it.
 
 ## Entities read frozen positions and write their own components
 
 One system can still have many entities to process. The motion pass splits its Bevy query into parallel batches:
 
-1. Before the pass, a push system finds the neighbours of each mob. It searches the entity lists of the nearby sections, and it computes the velocity after the pushes. An entity in a section that is not loaded is not a neighbour.
-2. `MotionStep` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the blocks without changing them, and writes its own motion components.
+1. Before the pass, the push system `push_entities` finds the neighbours of each mob. It searches the entity lists of the nearby sections, and it computes the velocity after the pushes. An entity in a section that is not loaded is not a neighbour.
+2. `step_server_entities` uses `par_iter_mut` to step mobs, items and falling blocks. Each entity reads the blocks without changing them, and writes its own motion components.
 3. The pass collects movers and expiries. Later systems consume these results and the crowd damage candidates of the push; this damage applies after the pass.
 
-The push system only reads positions, and it finishes before the pass moves anything. So all entities read the same positions from the start of the step. The design note calls this Jacobi. No copy of the positions is made. To find entities near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position. Tiles group replication interest and wake resting entities near a changed block.
+The push system only reads positions, and it finishes before the pass moves anything. So all entities read the same positions from the start of the step. The design note calls this Jacobi. No copy of the positions is made. To find entities near a point, a plugin uses `NearbyEntities` of `mcrs_minecraft_engine_entity_query`: it gives players and mobs, each at its current position. Tiles group replication interest. A changed block wakes the resting entities in the sections near it.
 
 The cost of a search grows with the number of entities in the sections that it visits, not with the number of entities that are close. In one measurement on 16 threads, a tick with 1000 mobs in one section took 0.72 ms. The earlier design with a separate grid took 0.30 ms.
 
-Players are Bevy entities too. The mob AI reads their components through the player query, and the player publisher queries those components to produce tile events. Push rows are a short-lived projection for the push, not another player entity or another health model. Player movement uses a separate path from `MotionStep`.
+Players are Bevy entities too. The mob AI reads their components through the player query, and the player publisher queries those components to produce tile events. Push rows are a short-lived projection for the push, not another player entity or another health model. Player movement uses a separate path from the motion pass.
 
-## Hits have two apply points
+The motion of an entity lives in plain components: `Transform`, `Velocity`, `BodyRotation`, `FallDistance` and `OnGround`. To change an entity, a plugin writes the component. The push and the motion pass read the new value in the next tick.[^pr1598]
 
-Packet and command hits apply before simulation so knockback can affect the same tick's motion; hits produced by motion apply afterward. Each batch has its own ordering policy, filter and report sets, described in [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).[^pr1078][^pr1106]
+## Hits apply at three points
 
-## The result is the same on any thread count
+Packet hits apply before simulation so knockback can affect the same tick's motion; hits produced by motion apply afterward. A command hit applies in the `CommandSettle` schedule right after its command, so the next command reads the new health.[^pr1337] Each batch has its own ordering policy, filter and report sets, described in [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).[^pr1078][^pr1106]
+
+## Determinism and what the tests cover
 
 The checks below compare runs of the same scene with different thread counts; they do not prove that every subsystem is identical across architectures.
 
@@ -92,9 +113,11 @@ The project sorts determinism into three tiers:[^367]
 | Independent of the scheduler | The same inputs give the same tick regardless of thread order | Everything else |
 | Free | Any order is allowed | Entities and systems that share no written data |
 
-Two checks hold this today. The first is the test `tick_determinism.rs`. It ticks one dimension for 46 ticks, or for 60 ticks in the `full` test profile, once with every world inline on one thread and once with threads. It hashes selected section, column, light, block-entity and player-position state after every tick and fails at the first tick where the hashes differ.
+Two checks hold this today. The first is the two tests of `tick_determinism.rs`. They tick one dimension for 46 ticks in each run. The world runs inline, on a thread of its own or on the pool, and each of these runs with `MCRS_DIMENSION_EXECUTOR=single` and with `multi`. Every run is compared with the inline `single` run. A test hashes selected section, column, light, block-entity and player-position state after every tick and fails at the first tick where the hashes differ.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="The test: threads and inline must give the same world" />
+The scene has one player who moves and a few block changes. It has no mob, no item, no death, no respawn and no falling block. The goal is the same result on any number of threads, and these tests do not show it for those parts.
+
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs" from="fn assert_runs_match_one_thread(" title="The test: threads and inline must give the same world" />
 
 ## Run the hash check yourself
 
@@ -116,12 +139,11 @@ The example checks the design and makes no claim about speed. It needs a nightly
 |---|---|
 | Parallel motion query over frozen positions, hash equal across thread counts | in the code, covered by the example above |
 | Dimensions ticking at the same time, each world on a thread of its own | in the code, covered by `tick_determinism.rs` |
+| Systems of one dimension with separate data running at the same time, with `MCRS_DIMENSION_EXECUTOR=multi` | in the code, covered by `tick_determinism.rs` |
 | Lighting and world generation on one background pool, applied at a tick boundary | in the code |
 | Block simulation: scheduled ticks, block updates, shards | partly: kernels exist, shards that merge and split are <Status issue={160} /> |
 | Redstone | not started: <Status issue={190} /> |
 | One dimension on many machines | goal: <Status issue={181} /> |
-
-The ECS lint driver's checks and limits are described in [Repository checks](/docs/en/contributing/checks/).
 
 <Aside type="caution" title="WIP">
 Redstone and the many-node layout are directions and do not exist yet. Redstone will be semantic first, which means the results and delays match vanilla and the order inside a tick may differ.[^190] The exact order would come later as a change of one ordering policy. Do not plan a farm around it yet. Today the project has no redstone at all.
@@ -143,3 +165,5 @@ Next: [The road to many nodes](/docs/en/concepts/scaling/).
 [^324]: <Status issue={324} /> Tracks fixed component sizes and a count of section memory.
 [^pr1078]: <Status pr={1078} state="works" /> Adds the sorted damage step, mob defence and health replication for resting mobs.
 [^pr1106]: <Status pr={1106} state="works" /> Adds [pre-motion packet damage](/docs/en/plugins/damage-and-death/).
+[^pr1337]: <Status pr={1337} state="works" /> Splits health into owned components and applies command hits before the next command.
+[^pr1598]: <Status pr={1598} state="works" /> Holds the motion of an entity in `Transform` and plain components and removes the request message.

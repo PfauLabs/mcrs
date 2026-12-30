@@ -10,8 +10,12 @@ pub struct HeadTurn {
 
 impl HeadTurn {
     pub fn start(&mut self, target: f32) {
+        self.start_within(target, HEAD_TURN_TICKS);
+    }
+
+    pub fn start_within(&mut self, target: f32, ticks: u8) {
         self.target = target;
-        self.ticks_left = HEAD_TURN_TICKS;
+        self.ticks_left = ticks;
     }
 
     pub fn step(&mut self, head_yaw: f32) -> f32 {

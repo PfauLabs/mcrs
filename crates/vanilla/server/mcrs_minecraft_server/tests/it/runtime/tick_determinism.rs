@@ -8,11 +8,12 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
+use mcrs_minecraft_engine_cells::DimensionExecutor;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{BlockEntity, ColumnPosComponent, SectionIndex, SectionStage};
-use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SurfaceHeightmap};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -113,7 +114,6 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
     let mut hasher = DefaultHasher::new();
     let mut sections: Vec<_> = world
         .query::<(
-            Entity,
             &SectionPos,
             &InDimension,
             &SectionStage,
@@ -122,12 +122,11 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
         )>()
         .iter(world)
         .collect();
-    sections.sort_by_key(|(entity, pos, ..)| (pos.x, pos.y, pos.z, *entity));
-    for (entity, pos, &InDimension(dim), stage, block, sky) in sections {
+    sections.sort_by_key(|(pos, ..)| (pos.x, pos.y, pos.z));
+    for (pos, &InDimension(dim), stage, block, sky) in sections {
         let chunk = world
             .get::<SectionIndex>(dim)
             .and_then(|index| index.blocks(*pos));
-        entity.hash(&mut hasher);
         pos.hash(&mut hasher);
         hash_debug(&mut hasher, stage);
         hash_light(&mut hasher, block.map(|light| &light.0));
@@ -138,44 +137,42 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
     }
     let mut columns: Vec<_> = world
         .query::<(
-            Entity,
             &ColumnPosComponent,
             Option<&SurfaceHeightmap>,
             Option<&MotionHeightmap>,
         )>()
         .iter(world)
         .collect();
-    columns.sort_by_key(|(entity, pos, ..)| (pos.0.x, pos.0.z, *entity));
-    for (entity, pos, surface, motion) in columns {
-        entity.hash(&mut hasher);
+    columns.sort_by_key(|(pos, ..)| (pos.0.x, pos.0.z));
+    for (pos, surface, motion) in columns {
         pos.0.hash(&mut hasher);
         hash_debug(&mut hasher, &surface);
         hash_debug(&mut hasher, &motion);
     }
-    let mut block_entities: Vec<_> = world
-        .query::<(Entity, &BlockEntity)>()
-        .iter(world)
-        .collect();
-    block_entities.sort_by_key(|(entity, _)| *entity);
-    for (entity, block_entity) in block_entities {
-        entity.hash(&mut hasher);
+    let mut block_entities: Vec<_> = world.query::<&BlockEntity>().iter(world).collect();
+    block_entities.sort_by_key(|block_entity| {
+        let pos = block_entity.0.position();
+        pos.map(|pos| (pos.x, pos.y, pos.z))
+    });
+    for block_entity in block_entities {
         hash_debug(&mut hasher, block_entity);
     }
     let mut players: Vec<_> = world
-        .query_filtered::<(Entity, &Transform), With<Player>>()
+        .query_filtered::<(&Owner, &Transform), With<Player>>()
         .iter(world)
         .collect();
-    players.sort_by_key(|(entity, _)| *entity);
-    for (entity, transform) in players {
-        entity.hash(&mut hasher);
+    players.sort_by_key(|(owner, _)| owner.0.0);
+    for (owner, transform) in players {
+        owner.0.hash(&mut hasher);
         hash_debug(&mut hasher, transform);
     }
     hasher.finish()
 }
 
-fn run(worlds: WorldPlacement, ticks: usize) -> Vec<u64> {
+fn run(worlds: WorldPlacement, executor: DimensionExecutor, ticks: usize) -> Vec<u64> {
     let mut app = WorldServer {
         worlds,
+        executor,
         ..WorldServer::default()
     }
     .start();
@@ -250,18 +247,36 @@ fn first_divergence(left: &[u64], right: &[u64]) -> Option<usize> {
         .position(|(left, right)| left != right)
 }
 
-fn assert_threads_do_not_change_the_world(ticks: usize) {
-    let inline = run(WorldPlacement::Inline, ticks);
-    for worlds in [WorldPlacement::Thread, WorldPlacement::Pool] {
+fn assert_runs_match_one_thread(others: &[(WorldPlacement, DimensionExecutor)], ticks: usize) {
+    let reference = run(WorldPlacement::Inline, DimensionExecutor::Single, ticks);
+    for &(worlds, executor) in others {
         assert_eq!(
-            first_divergence(&inline, &run(worlds, ticks)),
+            first_divergence(&reference, &run(worlds, executor, ticks)),
             None,
-            "{worlds:?} diverges from Inline at the tick shown (the last entry holds the blocks)"
+            "{worlds:?} with {executor:?} diverges from Inline with Single at the tick shown (the last entry holds the blocks)"
         );
     }
 }
 
 #[test]
 fn the_world_a_tick_produces_does_not_depend_on_the_threads() {
-    assert_threads_do_not_change_the_world(SHORT_TICKS);
+    assert_runs_match_one_thread(
+        &[
+            (WorldPlacement::Thread, DimensionExecutor::Single),
+            (WorldPlacement::Pool, DimensionExecutor::Single),
+        ],
+        SHORT_TICKS,
+    );
+}
+
+#[test]
+fn the_world_a_tick_produces_does_not_depend_on_the_executor() {
+    assert_runs_match_one_thread(
+        &[
+            (WorldPlacement::Inline, DimensionExecutor::Multi),
+            (WorldPlacement::Thread, DimensionExecutor::Multi),
+            (WorldPlacement::Pool, DimensionExecutor::Multi),
+        ],
+        SHORT_TICKS,
+    );
 }

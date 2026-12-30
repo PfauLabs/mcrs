@@ -11,11 +11,11 @@ migration.
 
 | Value | Kind | Owner |
 |-------|------|-------|
-| `Health` on a living entity | authoritative truth: `health`, `absorption` | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health` |
-| `HurtTimers` on a living entity | authoritative truth: `last_damage`, `damage_cooldown`, `hurt_time` | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health`, the three count systems of `HurtTimerCountPlugin` |
-| `Dying` on a living entity in the dying state | authoritative truth: `death_time` and a `DyingCause` (`Death` or `NoHealth`) | the damage plugin: it inserts and removes the component with the health; the count systems advance `death_time` |
-| `HitRecord` on a living entity | authoritative truth: the last accepted hit and the strike count | the damage plugin: `apply_hits`, `apply_health_requests`, `spawn_health` |
-| `Air` on a player | authoritative truth: the air supply in ticks. An entity that is not a player has no air step yet, so it has no `Air` | the damage plugin gives it to each `Player` and resets it with the health; the air step of a feature calls `Air::breathe`; the client writes the value of the server through `HealthRequest::set_air` |
+| `Health` on a living entity | authoritative truth: `health`, `absorption` | the health crate: `HealthWriter`, `apply_health_requests`, `spawn_health` |
+| `HurtTimers` on a living entity | authoritative truth: `last_damage`, `damage_cooldown`, `hurt_time` | the health crate: `HealthWriter`, `apply_health_requests`, `spawn_health`, the three count systems of `HurtTimerCountPlugin` |
+| `Dying` on a living entity in the dying state | authoritative truth: `death_time` and a `DyingCause` (`Death` or `NoHealth`) | the health crate: it inserts and removes the component with the health; the count systems advance `death_time` |
+| `HitRecord` on a living entity | authoritative truth: the last accepted hit and the strike count | the health crate: `HealthWriter`, `apply_health_requests`, `spawn_health` |
+| `Air` on a player | authoritative truth: the air supply in ticks. An entity that is not a player has no air step yet, so it has no `Air` | no single owner: `HurtTimerCountPlugin` of the health crate gives it to each `Player`; the air step of a feature, the respawn of a player and the load of a player replace it with an insert; on the client, the entity data of the own player and its spawn replace it |
 | maximum health | derived from the attribute `max_health` on each read | none |
 | "has health", "is dying", "died" | derived: `Health::has_health`, `Has<Dying>`, `Dying::died` | none |
 | `Defence` of a hit | derived at each hit: armor and toughness from the attributes of the target; no stored component | none: the `SystemParam` `Defences` builds it when `hurt` asks for it; cost: one read of the attributes for each hit that passes the gate |
@@ -27,20 +27,32 @@ migration.
 | health bar, death screen, hurt animation | derived on the client from `Health`, `Dying` and the damage event packet | rendering plugins |
 
 A player and a mob carry the same four components, and a player also has `Air`. No second model of a living entity exists.
-The damage plugin is the one owner of these components. Each other crate reads them, and changes
-them only through a hit or a `HealthRequest`. `Air` has one exception: the air step of a feature
-changes it through `Air::breathe`, the only method that changes it. `Living` in
+The crate `mcrs_minecraft_engine_health` is the one owner of these components. Each other crate
+reads them, and changes them only through a hit, a `HealthRequest` or `HealthWriter`. `Air` is
+the exception: it is an immutable component, and another crate replaces it with an insert. The air
+step of a feature copies the value, changes the copy with `Air::breathe` and inserts it. `Living` in
 `mcrs_minecraft_motion_state` has no health fields. The motion step reads the dying state from
 `Has<Dying>`.
 
 - `Health` requires `HurtTimers` and `HitRecord`. An insert hook of `Health` inserts
   `Dying` with the cause `NoHealth` when the health is 0 or less, and removes `Dying` when the health is more
   than 0. The hook covers each insert and each replace of `Health`. A write in place gives no
-  hook: the apply of the hits, the apply of the health requests and `clamp_health` insert `Dying`
-  with the cause `Death`, or remove it, after the write.
-- `DamagePlugin` adds `MobAttributesPlugin` when the app does not have it. `HealthRequestPlugin`
-  adds `HurtTimerCountPlugin` when the app does not have it.
-- An observer of `DamagePlugin` gives the start health to an entity when its `Attributes` arrive.
+  hook: `HealthWriter`, the apply of the health requests and `clamp_health` insert `Dying`
+  with the cause `Death`, or remove it, after the write. They compare the health before the write
+  with the health after it. They do not read `Dying`, because its insert or its removal can still
+  wait in the commands of the same system.
+- `HealthPlugin` works without the hit pipeline: health requests, the clamp, the start health, the
+  timers, the dying state and the synced values. It adds `MobAttributesPlugin` and
+  `HurtTimerCountPlugin` when the app does not have them. `DamagePlugin` adds `HealthPlugin` when
+  the app does not have it. `HealthRequestPlugin` adds `HurtTimerCountPlugin` when the app does not
+  have it.
+- `HealthWriter` is the write of one health state at once. A system that decides a hit reads the
+  `HealthSnapshot` of the target with `get`, changes it and stores it with `set`. The next hit of
+  the same system then sees the new state. A system that only wants a change sends a
+  `HealthRequest`.
+- The health crate never writes `Died`. The system that decides the lethal hit writes it, because
+  only that system knows the `DamageSource`. `apply_hits` is that system in the hit pipeline.
+- An observer of `HealthPlugin` gives the start health to an entity when its `Attributes` arrive.
   The start health is the maximum health of the attributes. The observer uses `insert_if_new`, so
   a restored health stays.
 - `spawn_health(entity, InitialHealth)` inserts the components with loaded values. Persistence
@@ -51,15 +63,16 @@ changes it through `Air::breathe`, the only method that changes it. `Living` in
   An entity spawned with a health of 0 is in the dying state, but it did not die. The pose
   `dying` follows `died` (DMG-DTH-006).
 - A `HealthRequest` holds one `HealthWrite`. The writes are these:
-  - `Reset` sets the maximum health, clears the timers and `HitRecord`, and fills `Air`. A
-    respawn on the server sends it.
+  - `Reset` sets the maximum health, and clears the timers and `HitRecord`. The client sends it at a
+    login, and at a respawn that keeps no entity data. It does not change `Air`: the system that
+    sends it inserts a full `Air`. A respawn on the server does not send it: an observer of
+    `LifeReset` sets the same values in place.
   - `Set` sets the health and keeps the timers.
   - `Received` sets the health, and sets the damage cooldown when the health changes. A lower
     health sets the hurt cooldown, and a higher health sets the heal cooldown.
   - `SetAbsorption` sets the absorption.
-  - `SetAir` sets the air supply of a player.
   - `SetDamageCooldown` sets the damage cooldown. A damage event packet sets the hurt cooldown.
-- `HealthRequest::reset`, `set`, `received`, `set_absorption`, `set_air`, `set_damage_cooldown` and
+- `HealthRequest::reset`, `set`, `received`, `set_absorption`, `set_damage_cooldown` and
   `damage_event` make the requests. A request holds no order tag. `apply_health_requests` sorts
   the requests by target with a stable sort, so the requests of one target keep their order of
   arrival. It applies the writes of one target in that order and writes one result for each
@@ -69,7 +82,7 @@ changes it through `Air::breathe`, the only method that changes it. `Living` in
   new player and sets the food of a new player. A login packet that does not decode changes
   nothing. A respawn packet that keeps no entity data does the same as a login. A respawn packet
   that keeps the entity data sets the food of a new player and sends a `SetDamageCooldown` of 0.
-- The apply of a hit and `apply_health_requests` call one function after the write of the health.
+- `HealthWriter::set` and `apply_health_requests` call one function after the write of the health.
   It inserts `Dying` with the cause `Death` when the health becomes 0 or less, and removes it when
   the health becomes more than 0. It adds the entity to the timer work list when a timer is above 0
   or the health is 0 or less.
@@ -80,7 +93,8 @@ changes it through `Air::breathe`, the only method that changes it. `Living` in
 |-------|-------|---------|
 | `mcrs_minecraft_entity_key` (`no_std`) | 3, data | `EntityUuid`, `WriterKey`, `Cause { causing, direct }` |
 | `mcrs_minecraft_damage` (`no_std`, feature `bevy` for derives only) | 3, rules | `HealthState`, `HurtTimersState`, `DyingState`, `HitRecordState`, `HitResult`, `HitGate`, `Hit`, `DamageSource`, `Defence`, `DamageTypeRules`, `HurtRules`, `HitReport`, `HitOutcome`, `hurt`, `preview`, `knockback`, `Footing`, `fall_damage`, `Air`, `Breath`, `AirStep` |
-| `mcrs_minecraft_engine_damage` (new) | 4 | `DamagePlugin`, `HealthRequestPlugin`, `HurtTimerCountPlugin`, `DamageSet`, `PendingHits`, `CommandHits`, `DamageRequest`, `Damaged`, `Died`, `RespawnRequest`; the components `Health`, `HurtTimers`, `Dying` (with `DyingCause`) and `HitRecord`; the start health observer; `spawn_health`, `InitialHealth`, `HealthRequest`, `HealthWrite`; `damage_type_id`; no vanilla behaviour |
+| `mcrs_minecraft_engine_health` | 4 | `HealthPlugin`, `HealthRequestPlugin`, `HurtTimerCountPlugin`, `HealthSet`, `HealthWriter`, `HealthSnapshot`, `Died`, `RespawnRequest`; the components `Health`, `HurtTimers`, `Dying` (with `DyingCause`) and `HitRecord`; the start health observer; `spawn_health`, `InitialHealth`, `HealthRequest`, `HealthWrite`; the synced health, air and dying pose; no vanilla behaviour |
+| `mcrs_minecraft_engine_damage` | 4 | `DamagePlugin`, `DamageSet`, `PendingHits`, `CommandHits`, `DamageRequest`, `Damaged`, `Defences`; the crowd counts; the attackers; the bake of the damage types; `damage_type_id`; no vanilla behaviour |
 | `mcrs_minecraft_engine_player_death` (new) | 4 | `PlayerDeathPlugin`, `DeathMessage`, `PlayerDeathSet`; adds `MobAttributesPlugin` when the app does not have it; sends the health packet, the hit and death packets and the kill packet; removes a dead player from its viewers at death time 20; restores the player from a `RespawnRequest` |
 | `mcrs_minecraft_vanilla_player_attack` (new) | 5 | the attack packet becomes a `DamageRequest` and a knockback |
 | `mcrs_minecraft_vanilla_death` (new) | 5 | death drops and death messages, two plugins |
@@ -128,17 +142,18 @@ The kernel reads no registry and no world. A custom damage type from a data pack
 ## 4. The hit pipeline in the tick
 
 `DamageSet` has two chains of hit sets in `FixedUpdate`. Each chain is one apply point of
-ATK-ORD-002. The other sets of `DamageSet` hold the health requests and the counts. The text
-about the counters below states them. Both chains write a `DamageRequest { target: HitTarget, hit: Hit, key: HitKey,
+ATK-ORD-002. `HealthSet` holds the health requests and the counts. `DamagePlugin` orders its sets
+between them. The text about the counters below states them. Both chains write a `DamageRequest { target: HitTarget, hit: Hit, key: HitKey,
 follows: Option<HitKey> }` to `PendingHits`. `HitKey` holds its hit list, the `WriterKey` and a
 sequence. The hit list is `PendingHits` or `CommandHits`, so a key names one hit of the dimension.
 The sequence is the order of the writes to that list, and it never starts again. The apply stamps the tick of the hit record at its call point: the packet
 chain and the command stamp the tick before the current one while the tick runs normally, and
 `WorldWrite` stamps the current tick.
 
-- The packet chain: `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport`. It runs after
-  `TickSet::ClientInput` and before `TickSet::Simulate`. Thus it runs after the packet handlers of
-  the tick and before the motion pass. It applies its requests in the order of the queue.
+- The packet chain: `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport`. It runs in
+  `TickSet::ClientInput`, after the packet handlers of the tick. The motion pass comes later. The
+  chain applies its requests in the order of the queue. No sync point is between its sets. Thus a
+  system of a later phase sees the `Dying` that the chain inserts, and a system of the chain does not.
 - The pass chain: `Collect`, `Filter`, `Apply`, the sets of the player tick, `Report`. It runs in `TickSet::WorldWrite`, after
   the motion pass. It takes the hits of the entities of the pass and the own hits of DMG-ORD-002.
   It applies them in the sorted order.
@@ -150,7 +165,8 @@ The packet chain:
    packet does its checks: the attacker, the target, the reach. It resets the attack counter. Then
    it appends its hits to `PendingHits` and the data of their knockback to `AttackKnockbacks`. It
    applies no hit. `PacketCollect` takes a source that writes a request after the handlers. The
-   engine adds no system to it.
+   engine adds no system to it. A source of `TickSet::ClientInput` that is not in this set has no
+   order with the chain.
 2. `PacketFilter`. A user system takes `ResMut<PendingHits>`. It changes an amount or removes a
    request. It sees the hits of all packets of the tick as one batch, in the order of the packets.
    The engine adds no system to this set.
@@ -201,26 +217,54 @@ plugin finds the knockback of a hit by that key.
 
 Each of the three counters has one function: the decrease of `damage_cooldown`, the decrease of
 `hurt_time`, and the advance of `death_time`. Three systems call them. `HurtTimerCountPlugin` owns
-the three systems, the timer work list and the gates of their sets. `DamagePlugin` adds it on the
+the three systems, the timer work list and the gates of their sets. `HealthPlugin` adds it on the
 server, and `ClientPlayerPlugin` adds it on the client. Each plugin adds it only when the app does
 not have it, so an app counts each tick one time. On the client, the own player has no engine
-`Player` component, so `count_timers` counts it in `DamageSet::Count`.
+`Player` component, so `count_timers` counts it in `HealthSet::Count`.
 
-- `count_timers` counts for an entity that is not a player. It runs in `DamageSet::Count`, after
-  `DamageSet::PacketReport` and before the AI and the motion pass. It is the base entity tick of
+- `count_timers` counts for an entity that is not a player. It runs in `HealthSet::Count` of
+  `TickSet::Decide`, before the AI and the motion pass. It is the base entity tick of
   that entity (DMG-HIT-006, DMG-DTH-003). It skips an entity with `MotionHold`.
 - A player counts in two parts of each server tick (DMG-PLR-002). The own hits of the player apply
-  between the two parts. `DamageSet::PlayerTick` runs in `TickSet::WorldWrite`, between
+  between the two parts. `HealthSet::PlayerTick` runs in `TickSet::WorldWrite`, between
   `DamageSet::Apply` and `DamageSet::Report`. It holds these sets, in this order:
-  1. `DamageSet::PlayerCooldown`: `cool_players` decreases the `damage_cooldown`.
+  1. `HealthSet::PlayerCooldown`: `cool_players` decreases the `damage_cooldown`.
   2. `DamageSet::PlayerCollect`, `DamageSet::PlayerFilter` and `DamageSet::PlayerApply`: the hits
      of the base entity tick of a player, for example the drowning hit.
-  3. `DamageSet::PlayerCount`: `count_player_timers` decreases the `hurt_time` and advances the
-     `death_time`. The effect tick of a player follows this set, inside `DamageSet::PlayerTick`.
+  3. `HealthSet::PlayerCount`: `count_player_timers` decreases the `hurt_time` and advances the
+     `death_time`. The effect tick of a player follows this set, inside `HealthSet::PlayerTick`.
 - In `DamageSet::Report`, the readers of `Damaged` and `Died` see the hits of both runs.
   `PlayerDeathSet::Describe` follows this set. A reader never names one run of the hits.
-- `DamageSet::Requests` follows `DamageSet::Report`. There `apply_health_requests` applies the
-  reset of a respawn.
+- The commands of both runs apply one time, before `HealthSet::PlayerCount`. `DamageSet::Report` then
+  sees `Dying` of each death. A system between `DamageSet::Apply` and `HealthSet::PlayerCount` tests
+  `Health::has_health`, because `Dying` is not there yet.
+- `PlayerDropSet` follows `DamageSet::Report`. There the open menu of a dead player closes and gives
+  its items back. Then the inventory drops. A system that must run after these drops orders itself
+  after `PlayerDropSet` in `TickSet::WorldWrite`, not in `DamageSet::Report`.
+- `PlayerDeathSet::Notify` sends `player_combat_kill`. It follows the close of the menu (PLD-DTH-008)
+  and runs before `PlayerDeathSet::Respawn`. Thus the client always gets this packet before `respawn`,
+  and `respawn` closes the death screen.
+- `PlayerDeathSet::Respawn` follows `PlayerDropSet`. There a `RespawnRequest` applies. It triggers
+  `LifeReset`, where the engine resets the values of the old life, and then `Revived`. Thus a plugin
+  can write the request in `DamageSet::Report` of the tick of the death: the old inventory drops
+  first, and the items that an observer of `Revived` gives stay with the player.
+- `LifeReset` resets the health in place and drops each `HealthRequest` of the old life. It also removes
+  `HurtBy`. A health that an observer of `Revived` writes thus stays, through `HealthWriter` and
+  through a `HealthRequest`.
+- The place of a respawn is `RespawnRequest.transform`. It applies after `Revived`, so a placement
+  that an observer of `Revived` requests does not stay.
+- A hit that a source pushes after the last apply of the tick of the death belongs to the old life.
+  `LifeReset` removes it from `PendingHits` (PLD-RST-002). A hit that an observer of `Revived` pushes
+  applies in the next tick. When the respawn changes the dimension, this hit does not follow the player.
+- A game mode that a system of `DamageSet::Report` changes applies before the drops. A
+  spectator keeps the inventory (PLD-DRP-006). To drop the inventory first, change the game mode in an
+  observer of `Revived`.
+- The stacks on the cursor and in the crafting grid are not part of the inventory. They drop in each
+  game mode, also with `keep_inventory`. When a menu other than the inventory menu is open, it closes
+  at the death and the cursor stack drops then (PLD-DTH-008). All other stacks of the cursor and the
+  grid drop when the corpse is removed, at the respawn, or when the dead player leaves (PLD-DRP-005).
+- `HealthSet::Requests` follows `PlayerDeathSet::Respawn`. There `apply_health_requests` applies the
+  requests of the observers of `Revived`.
 
 Each system visits only its part of a work list, not the population. The list holds the entities
 with a timer above 0 or with `Dying`. The apply of a hit, `apply_health_requests` and the hook
@@ -231,7 +275,7 @@ merge them into the list.
 Two gates stop the counters. `tick_runs_normally` is the gate of the tick command: it is false in
 a frozen tick. `GameTickSystems` is the gate of the pause of an integrated server. In a frozen
 tick, a player counts in both places, because the player sets have no freeze gate. An entity
-that does not tick keeps its counters, because `DamageSet::Count` has the freeze gate
+that does not tick keeps its counters, because `HealthSet::Count` has the freeze gate
 (CMD-TICK-012). All count sets are in `GameTickSystems`, so no entity counts while the game
 is paused.
 `DamageSet::Report` is not in `GameTickSystems`. A command can kill a player in a pause, and the
@@ -281,7 +325,7 @@ Rules:
 
 | User | How the design serves it |
 |------|--------------------------|
-| PvP minigame | A system in `DamageSet::PacketFilter` removes lobby hits and friendly fire. The kill feed reads `Died` with `Cause`. It omits the death screen plugin and the respawn plugin, and writes `RespawnRequest` or sets spectator mode itself. |
+| PvP minigame | A system in `DamageSet::PacketFilter` removes lobby hits and friendly fire. The kill feed reads `Died` with `Cause`. It omits the death screen plugin and the respawn plugin, and writes `RespawnRequest` in `DamageSet::Report`. An observer of `Revived` gives the kit or sets spectator mode. |
 | Creative or build server | It adds no environment damage plugin. `/kill` still writes a `DamageRequest`. |
 | RPG server | A data pack adds damage types. Damage indicators and lifesteal read `HitReport` in `Damaged`. |
 | Headless bot | It reads `Health` and `Dying` on its own player. The damage event packet gives the `Cause`. |
