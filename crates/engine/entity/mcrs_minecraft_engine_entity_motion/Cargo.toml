@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_motion_row.workspace = true
 mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 bevy_app.workspace = true

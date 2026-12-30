@@ -55,9 +55,11 @@ use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
+use mcrs_minecraft_motion_row::ClimbRule;
+use mcrs_minecraft_motion_row::MotionRow;
 use mcrs_minecraft_motion_state::{
-    Age, BodyRotation, BodyState, ClimbRule, GaitState, LavaCurrent, MotionAttributes,
-    MotionEffects, MotionRow, OrientationState, Steering, TravelState,
+    Age, BodyRotation, BodyState, GaitState, LavaCurrent, MotionAttributes, MotionEffects,
+    OrientationState, Steering, TravelState,
 };
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;

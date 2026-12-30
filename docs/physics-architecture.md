@@ -699,7 +699,8 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 | `mcrs_minecraft_collision_shape` (new) | no | boxes, shapes, colliders, the collision table types |
 | `mcrs_minecraft_collision_world` (new) | no | the world view, masks, the world border, the overlay of blocks, the block scan, the support query, the sight ray |
 | `mcrs_minecraft_collision_query` (new) | no | the entity view, `Scratch`, the query of PHY-SHP-012, the collision algorithm, step-up, the push |
-| `mcrs_minecraft_motion_state` (new) | no | the motion values of an entity: body, flags, attributes, effects, `MotionRow` |
+| `mcrs_minecraft_motion_state` (new) | no | the motion values of an entity: body, flags, attributes, effects |
+| `mcrs_minecraft_motion_row` (new) | no | the motion constants of an entity type: `MotionRow` and the types of its fields |
 | `mcrs_minecraft_player_motion_state` (new) | no | `PlayerState` and the teleport rule |
 | `mcrs_minecraft_entity_tick` (new) | no | the move procedure, the travel step, the block effects, ticks, rest, in-air batch |
 | `mcrs_minecraft_player_tick` (new) | no | `tick_player`, PHY-SRV-008 and PHY-SRV-010, the pose selection |
