@@ -46,6 +46,7 @@
         "lava_flammable": "always"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:trapped_chest",
         "container": {
           "slot_count": 27
         }

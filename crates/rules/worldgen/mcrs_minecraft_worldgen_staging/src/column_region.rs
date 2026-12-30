@@ -380,15 +380,6 @@ impl BlockEntityVolumeMut for ColumnRegion<'_> {
         self.access(SectionPos::from(at)).check_write()?;
         Ok(set_held(&mut self.writes.block_entities, at, entity))
     }
-
-    fn block_entity_mut(&mut self, at: BlockPos) -> Result<Option<&mut SavedBlockEntity>, Denied> {
-        self.access(SectionPos::from(at)).check_write()?;
-        Ok(self
-            .writes
-            .block_entities
-            .iter_mut()
-            .find(|held| held.position() == Some(at)))
-    }
 }
 
 impl ScheduleTicks<GenerationKinds> for ColumnRegion<'_> {

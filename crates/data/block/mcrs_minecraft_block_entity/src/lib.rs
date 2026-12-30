@@ -14,13 +14,15 @@ mod typed_block_entity;
 mod vault_config;
 
 pub use bee_occupant::{BEE_MIN_TICKS_IN_HIVE, BeeOccupant};
-pub use client_data::{JigsawFront, TrialSpawnerPhase, has_update_packet, is_loot_container};
+pub use client_data::{
+    CAMPFIRE_SLOTS, JigsawFront, TrialSpawnerPhase, has_update_packet, is_loot_container,
+};
 pub use container_data::ContainerData;
 pub use end_gateway_data::EndGatewayData;
 pub use furnace_data::FurnaceData;
 pub use hopper_data::HopperData;
 pub use jigsaw::{EMPTY_LABEL, JigsawData, Joint};
-pub use saved_block_entity::{Loaded, ModelledBlockEntity, NoLootTable, SavedBlockEntity};
+pub use saved_block_entity::{ColumnLoaded, Loaded, ModelledBlockEntity, SavedBlockEntity};
 pub use saved_item::{SavedItem, one};
 pub use sign_text::{SignText, SignTexts, SignUpdate};
 pub use text::Text;

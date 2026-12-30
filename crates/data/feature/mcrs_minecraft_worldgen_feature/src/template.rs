@@ -12,7 +12,7 @@ use mcrs_minecraft_nbt_serde::from_bytes_unnamed;
 use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
 use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_voxel::BoundingBox;
+use mcrs_voxel::{BlockPos, BoundingBox};
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags};
@@ -87,6 +87,7 @@ pub struct ResolvedState {
     pub id: VoxelId,
     pub full_block: bool,
     pub orientation: Option<(Direction, Direction)>,
+    pub block_entity: Option<BlockEntityType>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,14 +99,20 @@ pub struct FrozenBlock {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FrozenPalette {
     blocks: Box<[FrozenBlock]>,
-    entities: Box<[SavedBlockEntity]>,
+    entities: Box<[FrozenBlockEntity]>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FrozenBlockEntity {
+    pub compound: NbtCompound,
+    pub front: JigsawFront,
 }
 
 impl FrozenPalette {
     #[must_use]
     pub fn new(
         plain: impl IntoIterator<Item = FrozenBlock>,
-        with_entity: impl IntoIterator<Item = (FrozenBlock, SavedBlockEntity)>,
+        with_entity: impl IntoIterator<Item = (FrozenBlock, FrozenBlockEntity)>,
     ) -> Self {
         let (tail, entities): (Vec<_>, Vec<_>) = with_entity.into_iter().unzip();
         Self {
@@ -119,7 +126,7 @@ impl FrozenPalette {
         &self.blocks
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (FrozenBlock, Option<&SavedBlockEntity>)> {
+    pub fn iter(&self) -> impl Iterator<Item = (FrozenBlock, Option<&FrozenBlockEntity>)> {
         let plain = self.blocks.len().saturating_sub(self.entities.len());
         let entities = std::iter::repeat_n(None, plain).chain(self.entities.iter().map(Some));
         self.blocks.iter().copied().zip(entities)
@@ -133,42 +140,46 @@ fn frozen_block(pos: [u16; 3], resolved: &ResolvedState) -> FrozenBlock {
     }
 }
 
-fn placed_compound(pos: [u16; 3], nbt: &NbtCompound) -> NbtCompound {
-    let mut compound = nbt.clone();
-    for (axis, at) in ["x", "y", "z"].into_iter().zip(pos) {
-        compound.put_int(axis, i32::from(at));
-    }
-    compound
+fn jigsaw_front(resolved: &ResolvedState) -> JigsawFront {
+    resolved
+        .orientation
+        .map(|(front, _)| JigsawFront::of(front))
+        .unwrap_or_default()
 }
 
-fn template_entity(
-    report_as: Option<&ResourceLocationBuf>,
+fn report_block_entity(
+    template: &ResourceLocationBuf,
     pos: [u16; 3],
     resolved: &ResolvedState,
     nbt: &NbtCompound,
-) -> SavedBlockEntity {
-    let front = resolved
-        .orientation
-        .map(|(front, _)| JigsawFront::of(front))
-        .unwrap_or_default();
-    let Loaded { entity, fault } = SavedBlockEntity::read(placed_compound(pos, nbt), |_| front);
-    let reason = match fault {
-        Some(error) => Some(error.to_string()),
-        None => entity
-            .is_opaque()
-            .then(|| "its type is not modelled".to_owned()),
+    definitions: &BlockDefinitions,
+) {
+    let Some(kind) = resolved.block_entity else {
+        return;
     };
-    if let Some((id, reason)) = report_as.zip(reason) {
+    let [x, y, z] = pos.map(i32::from);
+    let Loaded { entity, fault } = SavedBlockEntity::read_placed(
+        nbt.clone(),
+        kind,
+        BlockPos::new(x, y, z),
+        jigsaw_front(resolved),
+    );
+    let reason = fault.map(|error| error.to_string()).or_else(|| {
+        entity
+            .modelled()
+            .filter(|entry| entry.has_unread_block_state(definitions))
+            .map(|_| "`blockState` has a value that does not read".to_owned())
+    });
+    if let Some(reason) = reason {
         tracing::warn!(
-            template = %id,
-            kind = entity.kind().map(BlockEntityType::as_static_str),
+            %template,
+            kind = %kind.as_static_str(),
             ?pos,
             %reason,
             "a block entity of a template did not load fully: {}",
             entity.fault_outcome()
         );
     }
-    entity
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -614,7 +625,14 @@ fn freeze_palette(
         .filter(|(.., nbt)| nbt.is_none())
         .map(|&(pos, _, resolved, _)| frozen_block(pos, &resolved));
     let entities = placed.iter().filter_map(|&(pos, _, resolved, nbt)| {
-        let entity = template_entity(report_as, pos, &resolved, nbt?);
+        let compound = nbt?.clone();
+        if let Some(template) = report_as {
+            report_block_entity(template, pos, &resolved, &compound, definitions);
+        }
+        let entity = FrozenBlockEntity {
+            compound,
+            front: jigsaw_front(&resolved),
+        };
         Some((frozen_block(pos, &resolved), entity))
     });
     PaletteFreeze {
@@ -834,6 +852,7 @@ pub fn resolve_palette_state(
         id: VoxelId(id.number()),
         full_block,
         orientation,
+        block_entity: blocks.state(id).block_entity,
     })
 }
 
@@ -955,11 +974,7 @@ mod tests {
             ]
         );
         let last = frozen.palettes[0].iter().nth(7).and_then(|(_, nbt)| nbt);
-        let mut saved = chest_nbt();
-        for (axis, at) in [("x", 1), ("y", 0), ("z", 0)] {
-            saved.put_int(axis, at);
-        }
-        assert_eq!(last.map(SavedBlockEntity::saved), Some(&saved));
+        assert_eq!(last.map(|entity| &entity.compound), Some(&chest_nbt()));
         assert_eq!(
             frozen.palettes[0].blocks()[0].state,
             resolve(&state("minecraft:oak_planks", &[])).unwrap().id

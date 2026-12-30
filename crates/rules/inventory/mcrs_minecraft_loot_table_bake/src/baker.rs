@@ -9,8 +9,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::shapes::WRITTEN_BOOK_PAGE_ROOT;
-use mcrs_minecraft_item_shape_codec::{ItemPredicateFile, read_shaped};
+use mcrs_minecraft_item_shape_codec::{ItemPredicateFile, WrittenPageFile};
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::{read_saved_bytes, read_saved_patch};
@@ -30,7 +29,6 @@ use mcrs_minecraft_loot_table::{
     SetLevel, Span, Table, name_key,
 };
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
@@ -44,7 +42,6 @@ use crate::loot_table_file::{
 use crate::modifier_parts::{
     AttributeFile, AttributeOperation, BonusFormula, LimitFile, SlotsFile,
 };
-use crate::shaped_value::WrittenPageFile;
 use crate::table_links::{self, ChainPlace, Edge, TableLinks};
 use mcrs_minecraft_codec::Holder;
 
@@ -933,7 +930,7 @@ impl Baker<'_, '_> {
     fn written_pages(&mut self, pages: &[WrittenPageFile], path: &str) -> ModifierOp {
         let component = ComponentType(DataComponentType::WrittenBookContent.id().number());
         let read = pages.iter().try_for_each(|page| {
-            read_shaped(WRITTEN_BOOK_PAGE_ROOT, self.names, TagDeserializer(&page.0))
+            page.bytes(self.names)
                 .map(|_| ())
                 .map_err(|_| SavedError::BadShapedValue(component))
         });

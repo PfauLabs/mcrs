@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 
-use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::canonical_component;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -14,7 +13,7 @@ use mcrs_minecraft_item_shape_codec::{
 };
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
+use mcrs_minecraft_nbt_serde::{NumberTag, from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::ResolveError;
@@ -40,7 +39,7 @@ pub(crate) enum Form {
     Sherds,
     Components,
     Stack,
-    Stacks,
+    Stacks(usize),
     DisplayItem,
     Ints(usize),
     Typed(fn(&NbtTag) -> Option<NbtTag>),
@@ -138,8 +137,7 @@ impl Form {
             (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::String),
             (Form::Text, _) => text(tag, lost, 0),
             (Form::Side, NbtTag::Compound(held)) => side(held, lost),
-            (Form::BlockState, NbtTag::String(_)) => Some(tag.clone()),
-            (Form::BlockState, _) => rewritten::<BlockState>(tag),
+            (Form::BlockState, _) => Some(tag.clone()),
             (Form::Compound, NbtTag::Compound(_)) => Some(tag.clone()),
             (Form::Patterns, NbtTag::List(layers)) => Some(listed(layers, lost, pattern_layer)),
             (Form::Sherds, NbtTag::Compound(sides)) => Some(NbtTag::Compound(sherds(sides, lost))),
@@ -152,7 +150,7 @@ impl Form {
                 Some(NbtTag::Compound(components(kept, lost, 0)))
             }
             (Form::Stack, _) => stack(tag, lost).map(NbtTag::Compound),
-            (Form::Stacks, NbtTag::List(stacks)) => Some(listed(stacks, lost, slotted)),
+            (Form::Stacks(slots), NbtTag::List(stacks)) => Some(container(stacks, slots, lost)),
             (Form::DisplayItem, _) => display_item(tag, lost),
             (Form::Ints(len), _) => from_tag::<Vec<i32>>(tag.clone())
                 .ok()
@@ -595,20 +593,35 @@ fn stack(tag: &NbtTag, lost: &mut bool) -> Option<NbtCompound> {
     Some(written)
 }
 
-fn slotted(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
+fn container(items: &[NbtTag], slots: usize, lost: &mut bool) -> NbtTag {
+    let mut held: Vec<(u8, NbtTag)> = Vec::new();
+    for item in items {
+        let Some((slot, stack)) = slotted(item, slots, lost) else {
+            *lost = true;
+            continue;
+        };
+        let before = held.len();
+        held.retain(|(taken, _)| *taken != slot);
+        *lost |= held.len() != before;
+        held.push((slot, stack));
+    }
+    NbtTag::List(held.into_iter().map(|(_, stack)| stack).collect())
+}
+
+fn slotted(tag: &NbtTag, slots: usize, lost: &mut bool) -> Option<(u8, NbtTag)> {
     let NbtTag::Compound(held) = tag else {
         return None;
     };
-    let slot = match held.get("Slot") {
-        None => None,
-        Some(slot @ NbtTag::Byte(_)) => Some(slot),
-        Some(_) => return None,
+    let slot = match held.get("Slot").and_then(NumberTag::of) {
+        None => 0,
+        Some(number) => u8::deserialize(number).ok()?,
     };
-    let mut written = stack(tag, lost)?;
-    if let Some(slot) = slot {
-        written.put("Slot", slot.clone());
+    if usize::from(slot) >= slots {
+        return None;
     }
-    Some(NbtTag::Compound(written))
+    let mut written = stack(tag, lost)?;
+    written.put("Slot", NbtTag::Byte(slot.cast_signed()));
+    Some((slot, NbtTag::Compound(written)))
 }
 
 fn display_item(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {

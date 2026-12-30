@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_block::StateMask;
-use mcrs_minecraft_block_entity::{NoLootTable, is_loot_container};
+use mcrs_minecraft_block_entity::{JigsawFront, Loaded, SavedBlockEntity, is_loot_container};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest
 use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, IglooTemplate, ShipwreckPiece};
 use mcrs_minecraft_worldgen_template_place::{
     CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, block_mask, ignore_blocks,
-    place_positional, state,
+    place_positional, put_loot_table, state,
 };
 use mcrs_voxel::BlockPos;
 
@@ -31,20 +31,30 @@ pub fn seed_container_loot<W: WorldGenVolume>(
     loot_table: ResourceKey<'static, mcrs_minecraft_loot::registry_keys::LootTable>,
     takes_table: impl Fn(BlockEntityType) -> bool,
 ) {
-    let Some(entity) = site.volume.block_entity_mut(pos).ok().flatten() else {
+    let state = site.get(pos);
+    let Some(kind) = site
+        .states
+        .block_entity_of(state)
+        .filter(|kind| takes_table(*kind))
+    else {
         return;
     };
-    if !entity.kind().is_some_and(takes_table) {
-        return;
-    }
     let seed = site.rng.next_java_long();
-    let set = entity
-        .modelled_mut()
-        .ok_or(NoLootTable)
-        .and_then(|entity| entity.set_loot(loot_table.to_string(), seed));
-    if let Err(error) = set {
-        tracing::warn!(%error, "the loot table of a container was not set");
+    let mut compound = site
+        .volume
+        .block_entity(pos)
+        .ok()
+        .flatten()
+        .filter(|held| held.kind() == Some(kind))
+        .map(|held| held.saved().clone())
+        .unwrap_or_default();
+    put_loot_table(&mut compound, loot_table.to_string(), seed);
+    let Loaded { entity, fault } =
+        SavedBlockEntity::read_placed(compound, kind, pos, JigsawFront::default());
+    if let Some(error) = fault {
+        tracing::warn!(%error, "a container of a data marker did not load fully");
     }
+    site.place_block_entity(pos, entity);
 }
 
 fn shipwreck_loot(
@@ -172,109 +182,155 @@ pub fn paint_igloo<W: WorldGenVolume>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity};
     use mcrs_minecraft_core::Rotation;
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, StateCount, mask_of};
-    use mcrs_minecraft_worldgen_feature::template::{DataMarker, FrozenBlock, FrozenPalette};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, StateCount};
+    use mcrs_minecraft_worldgen_feature::template::{
+        DataMarker, FrozenBlock, FrozenBlockEntity, FrozenPalette,
+    };
     use mcrs_minecraft_worldgen_structure::piece_box::PieceBox;
     use mcrs_voxel::BoundingBox;
 
     const AIR: VoxelId = VoxelId(0);
-    const CONTAINER: VoxelId = VoxelId(1);
+    const CHEST: VoxelId = VoxelId(1);
+    const TRAPPED_CHEST: VoxelId = VoxelId(2);
+    const BARREL: VoxelId = VoxelId(3);
 
-    fn template_of_one_container(id: &str) -> FrozenTemplate {
-        let mut compound = NbtCompound::new();
-        compound.put_string("id", id.to_owned());
-        for axis in ["x", "y", "z"] {
-            compound.put_int(axis, 0);
-        }
-        let block = FrozenBlock {
-            pos: [0; 3],
-            state: CONTAINER,
+    fn template_of_one_container(state: VoxelId, compound: Option<NbtCompound>) -> FrozenTemplate {
+        let block = FrozenBlock { pos: [0; 3], state };
+        let palette = match compound {
+            Some(compound) => {
+                let entity = FrozenBlockEntity {
+                    compound,
+                    front: JigsawFront::default(),
+                };
+                FrozenPalette::new([], [(block, entity)])
+            }
+            None => FrozenPalette::new([block], []),
         };
-        let entity = SavedBlockEntity::read(compound, |_| JigsawFront::default()).entity;
         FrozenTemplate {
             size: [1, 2, 1],
-            palettes: vec![FrozenPalette::new([], [(block, entity)])],
+            palettes: vec![palette],
             entities: Vec::new(),
         }
+    }
+
+    fn paint_bottom_igloo(template: &FrozenTemplate) -> (BoxRegion, WorldgenRandom) {
+        let manifest = TemplateManifest {
+            size: [1, 2, 1],
+            jigsaws: vec![Vec::new()],
+            markers: vec![vec![DataMarker {
+                pos: [0, 1, 0],
+                metadata: "chest".to_owned(),
+            }]],
+        };
+        let bounds = BoundingBox {
+            min: BlockPos::new(0, 0, 0),
+            max: BlockPos::new(15, 15, 15),
+        };
+        let piece = IglooPiece {
+            template: IglooTemplate::Bottom,
+            position: IVec3::ZERO,
+            rotation: Rotation::None,
+            bounds: PieceBox {
+                min: bounds.min,
+                max: bounds.max,
+            },
+            height: 4,
+        };
+        let blocks = IglooBlocks {
+            chain: Vec::new(),
+            snow_block: AIR,
+            air: AIR,
+            ladder: StateMask::default(),
+        };
+        let mut region = BoxRegion::new(bounds.min, bounds.max, AIR);
+        region.world.state_count = StateCount(4);
+        region.world.block_entity_of_state = [
+            None,
+            Some(BlockEntityType::Chest),
+            Some(BlockEntityType::TrappedChest),
+            Some(BlockEntityType::Barrel),
+        ]
+        .into();
+        let world = region.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = WorldgenRandom::new(7);
+        paint_igloo(
+            &blocks,
+            template,
+            &manifest,
+            &piece,
+            &mut PieceTarget {
+                site: Site {
+                    volume: &mut region,
+                    states: &world,
+                    denied: &mut denied,
+                    rng: &mut rng,
+                },
+                spawns: &mut Vec::new(),
+                clip: bounds,
+                reference: IVec3::ZERO,
+            },
+        );
+        (region, rng)
     }
 
     #[test]
     fn an_igloo_marker_gives_its_table_only_to_a_chest() {
         let table = mcrs_minecraft_loot::loot_table_keys::CHESTS_IGLOO_CHEST.to_string();
         let mut stream = WorldgenRandom::new(7);
-        let [_, second, third] = std::array::from_fn(|_| stream.next_java_long());
-        for (id, seed, next) in [
-            ("minecraft:chest", Some(second), third),
-            ("minecraft:trapped_chest", Some(second), third),
-            ("minecraft:barrel", None, second),
+        let [first, second, third] = std::array::from_fn(|_| stream.next_java_long());
+        let empty = NbtCompound::new;
+        let undecodable = || {
+            let mut nbt = NbtCompound::new();
+            nbt.put_string("Items", "x".to_owned());
+            nbt
+        };
+        let holding = |nbt: &mut NbtCompound, seed: i64| {
+            nbt.child_tags.retain(|(key, _)| key != "Items");
+            nbt.put_string("LootTable", table.clone());
+            nbt.put_long("LootTableSeed", seed);
+        };
+        for (state, compound, kind, seed, next) in [
+            (
+                CHEST,
+                Some(empty()),
+                BlockEntityType::Chest,
+                Some(second),
+                third,
+            ),
+            (
+                TRAPPED_CHEST,
+                Some(empty()),
+                BlockEntityType::TrappedChest,
+                Some(second),
+                third,
+            ),
+            (
+                CHEST,
+                Some(undecodable()),
+                BlockEntityType::Chest,
+                Some(second),
+                third,
+            ),
+            (CHEST, None, BlockEntityType::Chest, Some(first), second),
+            (BARREL, Some(empty()), BlockEntityType::Barrel, None, second),
         ] {
-            let template = template_of_one_container(id);
-            let manifest = TemplateManifest {
-                size: [1, 2, 1],
-                jigsaws: vec![Vec::new()],
-                markers: vec![vec![DataMarker {
-                    pos: [0, 1, 0],
-                    metadata: "chest".to_owned(),
-                }]],
-            };
-            let bounds = BoundingBox {
-                min: BlockPos::new(0, 0, 0),
-                max: BlockPos::new(15, 15, 15),
-            };
-            let piece = IglooPiece {
-                template: IglooTemplate::Bottom,
-                position: IVec3::ZERO,
-                rotation: Rotation::None,
-                bounds: PieceBox {
-                    min: bounds.min,
-                    max: bounds.max,
-                },
-                height: 4,
-            };
-            let blocks = IglooBlocks {
-                chain: Vec::new(),
-                snow_block: AIR,
-                air: AIR,
-                ladder: StateMask::default(),
-            };
-            let mut region = BoxRegion::new(bounds.min, bounds.max, AIR);
-            region.world.state_count = StateCount(2);
-            region.world.has_block_entity = mask_of([CONTAINER.0]);
-            let world = region.world.clone();
-            let mut denied = DeniedAccesses::default();
-            let mut rng = WorldgenRandom::new(7);
-            paint_igloo(
-                &blocks,
-                &template,
-                &manifest,
-                &piece,
-                &mut PieceTarget {
-                    site: Site {
-                        volume: &mut region,
-                        states: &world,
-                        denied: &mut denied,
-                        rng: &mut rng,
-                    },
-                    spawns: &mut Vec::new(),
-                    clip: bounds,
-                    reference: IVec3::ZERO,
-                },
-            );
-            let mut expected: Vec<SavedBlockEntity> = template.palettes[0]
-                .iter()
-                .filter_map(|(_, entity)| entity.cloned())
-                .collect();
-            expected[0].set_position(BlockPos::new(0, 4, 0));
+            let template = template_of_one_container(state, compound.clone());
+            let (region, mut rng) = paint_bottom_igloo(&template);
+            let at = BlockPos::new(0, 4, 0);
+            let placed =
+                |nbt| SavedBlockEntity::read_placed(nbt, kind, at, JigsawFront::default()).entity;
+            let mut expected =
+                compound.map_or_else(NbtCompound::new, |nbt| placed(nbt).saved().clone());
             if let Some(seed) = seed {
-                let chest = expected[0].modelled_mut().expect("a modelled container");
-                chest.set_loot(table.clone(), seed).expect("a loot table");
+                holding(&mut expected, seed);
             }
-            assert_eq!(region.block_entities, expected, "{id}");
-            assert_eq!(rng.next_java_long(), next, "{id}");
+            let expected = placed(expected);
+            assert_eq!(region.block_entities, [expected], "{kind:?}");
+            assert_eq!(rng.next_java_long(), next, "{kind:?}");
         }
     }
 }

@@ -18,10 +18,9 @@ use crate::modifier_parts::{
     CopySource, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget, NbtSourceFile,
     StewEffectFile,
 };
-use crate::shaped_value::{
-    BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile, WrittenPageFile,
-};
+use crate::shaped_value::{BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile};
 use mcrs_minecraft_codec::Holder;
+use mcrs_minecraft_item_shape_codec::WrittenPageFile;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct LootTableFile {

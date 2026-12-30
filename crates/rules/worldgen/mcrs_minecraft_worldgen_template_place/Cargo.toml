@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-tracing.workspace = true
 mcrs_minecraft_block.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_block_entity.workspace = true

@@ -1,7 +1,11 @@
 use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TrialSpawnerPhase};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_test_alloc::allocations;
+use mcrs_voxel::BlockPos;
+
+use crate::read_in_own_block;
 
 fn saved(tags: &[(&str, NbtTag)]) -> NbtCompound {
     let mut compound = NbtCompound::new();
@@ -72,11 +76,12 @@ fn case(name: &'static str, kind: BlockEntityType, input: NbtCompound, want: Nbt
 }
 
 fn check(cases: Vec<Case>) {
-    for mut case in cases {
-        case.input
-            .put_string("id", case.kind.as_static_str().to_owned());
-        let entry = SavedBlockEntity::read(case.input, |_| case.front).entity;
-        let sent = entry.modelled().map(|entry| entry.client_data(case.phase));
+    for case in cases {
+        let at = BlockPos::new(1, 1, 1);
+        let entry = SavedBlockEntity::read_placed(case.input, case.kind, at, case.front).entity;
+        let sent = entry
+            .modelled()
+            .map(|entry| entry.client_data(case.phase, corpus()));
         assert!(
             sent.as_ref()
                 .is_some_and(|sent| sent.eq_unordered(&case.want)),
@@ -88,7 +93,7 @@ fn check(cases: Vec<Case>) {
 }
 
 fn loaded(input: NbtCompound, case: &str) -> SavedBlockEntity {
-    let read = SavedBlockEntity::read(input, |_| JigsawFront::default());
+    let read = read_in_own_block(input);
     assert!(read.fault.is_none(), "{case}: {:?}", read.fault);
     read.entity
 }
@@ -312,6 +317,66 @@ const OTHER_TYPES: &[(&str, BlockEntityType, &str, &str)] = &[
         r#"{blockState:"minecraft:stone",facing:1b,progress:0.0f,extending:0b,source:0b}"#,
     ),
     (
+        "a piston block state without a namespace gets one",
+        BlockEntityType::Piston,
+        r#"{blockState:"stone"}"#,
+        r#"{blockState:"minecraft:stone",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston default block state sends its name",
+        BlockEntityType::Piston,
+        r#"{blockState:"minecraft:oak_stairs"}"#,
+        r#"{blockState:"minecraft:oak_stairs",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state string with properties is air",
+        BlockEntityType::Piston,
+        r#"{blockState:"minecraft:oak_stairs[facing=east]"}"#,
+        r#"{blockState:"minecraft:air",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state with a bad name is air",
+        BlockEntityType::Piston,
+        r#"{blockState:"Nope"}"#,
+        r#"{blockState:"minecraft:air",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state compound drops an invalid value and an unknown property",
+        BlockEntityType::Piston,
+        r#"{blockState:{id:"minecraft:oak_stairs",properties:{facing:"up",half:"top",secret:"x"}}}"#,
+        r#"{blockState:{id:"minecraft:oak_stairs",properties:{facing:"north",half:"top",shape:"straight",waterlogged:"false"}},facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state with properties of a wrong type has the default ones",
+        BlockEntityType::Piston,
+        r#"{blockState:{id:"minecraft:oak_stairs",properties:5}}"#,
+        r#"{blockState:"minecraft:oak_stairs",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state value that is no string is skipped",
+        BlockEntityType::Piston,
+        r#"{blockState:{id:"minecraft:oak_stairs",properties:{waterlogged:1b}}}"#,
+        r#"{blockState:"minecraft:oak_stairs",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state of an unknown block is air",
+        BlockEntityType::Piston,
+        r#"{blockState:{id:"minecraft:nope"}}"#,
+        r#"{blockState:"minecraft:air",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state compound without an id is air",
+        BlockEntityType::Piston,
+        r"{blockState:{properties:{}}}",
+        r#"{blockState:"minecraft:air",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
+        "a piston block state of a wrong type is air",
+        BlockEntityType::Piston,
+        r"{blockState:5}",
+        r#"{blockState:"minecraft:air",facing:0b,progress:0.0f,extending:0b,source:0b}"#,
+    ),
+    (
         "a conduit sends its target",
         BlockEntityType::Conduit,
         "{Target:[I;1,2,3,4]}",
@@ -367,8 +432,9 @@ fn a_full_chest_costs_the_chunk_packet_no_allocation() {
     chest.put_string("id", "minecraft:chest".to_owned());
     let entry = loaded(chest, "a full chest");
     let entry = entry.modelled().expect("a full chest");
+    let blocks = corpus();
     let before = allocations();
-    let sent = entry.client_data(TrialSpawnerPhase::Other);
+    let sent = entry.client_data(TrialSpawnerPhase::Other, blocks);
     assert_eq!(allocations() - before, 0);
     assert_eq!(sent, NbtCompound::new());
 }
@@ -526,6 +592,51 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         r#"{id:"minecraft:mob_spawner",SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{block_light_limit:{secret:"x"}},equipment:{secret:"x"}}}"#,
         r#"{SPAWNER,SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{}}}"#,
     ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1s,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1L,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1.75f,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1.75d,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:-0.5d,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:"1",id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:shelf",Items:[{Slot:2,id:"minecraft:apple",count:1}]}"#,
+        r#"{align_items_to_bottom:0b,Items:[{Slot:2b,id:"minecraft:apple",count:1}]}"#,
+    ),
 ];
 
 #[test]
@@ -537,7 +648,7 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let loaded = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default()).entity;
+        let loaded = read_in_own_block(input.clone()).entity;
         for (name, tag) in input.child_tags {
             let kept = loaded.saved().get(&name);
             assert!(
@@ -548,7 +659,7 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
         let sent = loaded
             .modelled()
             .expect(case)
-            .client_data(TrialSpawnerPhase::Other);
+            .client_data(TrialSpawnerPhase::Other, corpus());
         let want = parse(&filled(want)).expect(case);
         let sent = NbtTag::Compound(sent);
         assert!(sent.eq_unordered(&want), "{case}: {sent:?} != {want:?}");
@@ -581,22 +692,6 @@ fn normal_data_keeps_no_second_form() {
         assert_eq!(allocations() - before - saved_alone, saved_alone, "{text}");
         assert_eq!((copy.saved(), &copy), (&saved, &entry), "{text}");
     }
-}
-
-#[test]
-fn a_loot_table_takes_the_stack_out_of_the_client_form() {
-    let Some(NbtTag::Compound(input)) = parse(
-        r#"{id:"minecraft:decorated_pot",x:0,y:0,z:0,item:{id:"minecraft:apple",count:1,secret:1}}"#,
-    ) else {
-        panic!("a compound");
-    };
-    let mut entry = loaded(input, "a pot");
-    let entry = entry.modelled_mut().expect("a pot");
-    entry.set_loot("example:table".to_owned(), 0).unwrap();
-    assert_eq!(
-        entry.client_data(TrialSpawnerPhase::Other).get("item"),
-        None
-    );
 }
 
 const INVALID_VALUES: &[(&str, &str)] = &[
@@ -655,8 +750,44 @@ const INVALID_VALUES: &[(&str, &str)] = &[
         r"{Items:[]}",
     ),
     (
-        r#"{id:"minecraft:campfire",Items:[{Slot:0,id:"minecraft:apple",count:1}]}"#,
+        r#"{id:"minecraft:campfire",Items:[{Slot:4b,id:"minecraft:apple",count:1}]}"#,
         r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:200,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:-1b,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:-1,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:257,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:-255,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:shelf",Items:[{Slot:3b,id:"minecraft:apple",count:1}]}"#,
+        r"{align_items_to_bottom:0b,Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:100,id:"minecraft:apple",count:1},{Slot:1,id:"minecraft:apple",count:2}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:2}]}"#,
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:1b,id:"minecraft:apple",count:1},{Slot:1,id:"minecraft:apple",count:2}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:2}]}"#,
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{id:"minecraft:apple",count:1},{id:"minecraft:apple",count:2}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:2}]}"#,
     ),
     (
         r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"mcrs:x":{}}}]}"#,
@@ -710,7 +841,7 @@ fn a_type_that_is_not_modelled_is_saved_as_it_was() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let entry = loaded(input.clone(), saved);
+        let entry = read_in_own_block(input.clone()).entity;
         assert_eq!(entry, SavedBlockEntity::Kept(input), "{saved}");
     }
 }
@@ -724,7 +855,7 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
         for axis in ["x", "y", "z"] {
             input.put_int(axis, 0);
         }
-        let read = SavedBlockEntity::read(input.clone(), |_| JigsawFront::default());
+        let read = read_in_own_block(input.clone());
         assert!(read.fault.is_some(), "{saved}");
         let entry = read.entity;
         for (name, tag) in input.child_tags {
@@ -733,7 +864,7 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
         let sent = entry
             .modelled()
             .expect(saved)
-            .client_data(TrialSpawnerPhase::Other);
+            .client_data(TrialSpawnerPhase::Other, corpus());
         let want = parse(&filled(want)).expect(want);
         let sent = NbtTag::Compound(sent);
         assert!(sent.eq_unordered(&want), "{saved}: {sent:?} != {want:?}");

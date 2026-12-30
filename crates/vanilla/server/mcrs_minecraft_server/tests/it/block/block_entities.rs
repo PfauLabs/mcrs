@@ -8,7 +8,7 @@ use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_block_entity::{
-    BeeOccupant, EndGatewayData, JigsawFront, SavedBlockEntity, TypedBlockEntity,
+    BeeOccupant, EndGatewayData, SavedBlockEntity, TypedBlockEntity,
 };
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::VERSION;
@@ -122,11 +122,7 @@ fn read_back_through_anvil(entries: &[TypedBlockEntity]) -> Vec<TypedBlockEntity
 }
 
 #[test]
-fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
-    let jukebox = positioned("minecraft:jukebox");
-    let read = saved_block_entities(&saved_column(vec![jukebox])).expect("a jukebox is skipped");
-    assert!(read.is_empty());
-
+fn a_broken_known_kind_is_an_error() {
     let mut broken = positioned("minecraft:beehive");
     broken.put_string("bees", "not a list".to_string());
     assert!(saved_block_entities(&saved_column(vec![broken])).is_err());
@@ -141,10 +137,7 @@ fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
     for entry in every_kind().iter().map(|(entry, _)| entry) {
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
         let id = compound.get_string("id").expect("tagged by its id");
-        assert!(
-            TypedBlockEntity::kind_of(id).is_some(),
-            "{id} is not a generated kind"
-        );
+        assert_eq!(BlockEntityType::read(id), Some(entry.kind()), "{id}");
     }
 }
 
@@ -281,13 +274,18 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 
 #[test]
 fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
-    let mut chest = positioned("minecraft:chest");
-    chest.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
-    let mut stack = NbtCompound::new();
-    stack.put_string("id", "minecraft:bread".to_owned());
-    chest.put_list("Items", vec![NbtTag::Compound(stack)]);
-    let entry = SavedBlockEntity::read(chest, |_| JigsawFront::default()).entity;
-    assert!(entry.is_opaque());
+    let kept = |id: Option<&str>| {
+        let mut saved = positioned("minecraft:chest");
+        saved.child_tags.retain(|(key, _)| key != "id");
+        if let Some(id) = id {
+            saved.put_string("id", id.to_owned());
+        }
+        saved.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = NbtCompound::new();
+        stack.put_string("id", "minecraft:bread".to_owned());
+        saved.put_list("Items", vec![NbtTag::Compound(stack)]);
+        SavedBlockEntity::Kept(saved)
+    };
 
     let without_data = ChunkDataBlockEntity {
         packed_xz: 0x32,
@@ -295,17 +293,27 @@ fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
         kind: BlockEntityType::Chest,
         data: Cow::Owned(NbtCompound::new()),
     };
-    for (block, expected) in [
-        ("minecraft:chest", Some(without_data)),
-        ("minecraft:stone", None),
+    for (id, block, expected) in [
+        (
+            Some("minecraft:chest"),
+            "minecraft:chest",
+            Some(without_data.clone()),
+        ),
+        (None, "minecraft:chest", Some(without_data.clone())),
+        (
+            Some("minecraft:barrel"),
+            "minecraft:chest",
+            Some(without_data),
+        ),
+        (Some("minecraft:chest"), "minecraft:stone", None),
     ] {
         let sent = packet_entry(
-            &entry,
+            &kept(id),
             mcrs_minecraft_registry_fixtures::block_state(block, &[]),
             &crate::support::standalone_corpus().0,
             None::<&RegistryNames<'static>>,
         );
-        assert_eq!(sent, expected, "{block}");
+        assert_eq!(sent, expected, "{id:?} in {block}");
     }
 }
 

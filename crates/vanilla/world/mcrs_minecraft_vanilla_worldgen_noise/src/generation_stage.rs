@@ -1474,7 +1474,7 @@ impl GenerationStage {
                         Arc::unwrap_or_clone(base),
                         &deltas,
                         &ctx.terrain.predicates,
-                        &ctx.decoration.world_states().has_block_entity,
+                        &ctx.decoration.world_states().block_entity_of_state,
                     );
                     StageOutput::of(StageResult::Merged(rung, Box::new(merged)))
                 });

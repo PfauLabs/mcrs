@@ -41,6 +41,7 @@ pub use shaped_value::EntityComponentsFile;
 pub use shaped_value::EntityPredicatesFile;
 pub use shaped_value::ItemPredicateFile;
 pub use shaped_value::MobEffectsFile;
+pub use shaped_value::WrittenPageFile;
 pub use shaped_value::read_shaped;
 pub use text_writer::list_tag_members;
 pub use text_writer::write_text;

@@ -1200,18 +1200,26 @@ optional list `heights` of 16 floats.
 | `has_below_zero_retrogen` | byte | false |
 | `missing_bedrock` | long array, a bit set | none |
 
-Block entities: a compound in `block_entities` has the string `id`, the ints `x`, `y` and `z` (absolute
-block coordinates), the optional compound `components`, and the keys of its block entity type. The
-reader keeps the whole compound as written. A numeric key reads by REG-FLD-012, except the keys of
-BES-KEY-003 (SAVE-DEV-021). This applies also to `x`, `y` and `z`, and the writer writes them as ints.
-No compound of the list fails the column or quarantines the region.
+Block entities: a compound in `block_entities` has the string `id`, the ints `x`, `y` and `z`
+(absolute block coordinates), the optional compound `components`, the byte `keepPacked`, and the
+keys of its block entity type.
+
+`keepPacked` is a key of the save file only. It is not a part of the data of a block entity in the
+world. The rules for a valid entry and for a kept entry, which this rule defines below, are:
+
+- **Valid entry:** the reader drops `keepPacked`, and its value has no effect. A read of the block
+  data does not show the key, for example with `/data get block` (`command-data.md`, CMD-DATA-003).
+  The writer writes `keepPacked` with the value 0 for each block entity in the world.
+- **Kept entry:** the reader keeps `keepPacked` with the other keys, and the writer writes the value
+  that the entry had. An entry without the key stays without it.
+
+The reader keeps each other key of the compound as written. A numeric key reads by REG-FLD-012, except the keys
+of BES-KEY-003 (SAVE-DEV-021). This applies also to `x`, `y` and `z`, and the writer writes them as
+ints. No compound of the list fails the column or quarantines the region.
 
 An `x` or a `z` can be outside the column. The entry then belongs to the block of this column with the
 same low 4 bits of the coordinate. Example: in the column 0 0, the `x` 27 reads as 11. The server logs a
 warning with the `id` and the position, and the next save has the new position.
-
-When two entries have one position, the server uses the later entry. It logs a warning with the `id`
-and the position of the earlier entry, and that entry is lost.
 
 An entry in one of these cases is a **kept entry**. It gives no block entity in the world:
 
@@ -1226,11 +1234,25 @@ An entry in one of these cases is a **kept entry**. It gives no block entity in 
 6. The server does not support the block entity type.
 
 The server keeps the compound, and the writer writes that compound again. In the cases 1 to 5, the
-server logs a warning with the `id` and the position, as far as the entry has them. A kept entry
-with a position leaves when another block replaces the block at that position, or when a block
-entity comes there. An entry of case 2 or 3 stays in the column. The server never sends a key of a
-kept entry to a client. `block-entity-sync.md`, BES-NET-003, states what the client gets for its
-block.
+server logs a warning with the `id` and the position, as far as the entry has them. The server never
+sends a key of a kept entry to a client. `block-entity-sync.md`, BES-NET-003, states what the client
+gets for its block.
+
+The load of a column never removes a kept entry. After the load, a kept entry of the cases 1, 4, 5
+and 6 with a position leaves in two events. Another block replaces the block at the position, or the
+block gets a new block entity. An entry of case 2 or 3 stays in the column.
+
+A **valid entry** is an entry that is not a kept entry. Two or more entries of the list can have one
+position, in each order:
+
+| Entries at one position | Result |
+| --- | --- |
+| two valid entries | the server uses the later entry. It logs a warning with the `id` and the position of the earlier entry, and that entry is lost |
+| a valid entry and a kept entry | the valid entry gives the block entity, and the next save has the two entries |
+| two kept entries | the next save has the two entries |
+
+Two entries with the same `y` outside the dimension are two kept entries. The order of the entries
+in the next save is unspecified.
 
 An invalid value of a key that the server sends makes no kept entry. An example is `SpawnData` of a
 spawner or `profile` of a skull. The block entity is in the world without the parts that BES-KEY-006
@@ -1242,10 +1264,13 @@ BES-KEY-005 states the save of a side text.
 The compounds of the block entities are the one exception to the typed layout. All other keys of a
 column are typed.
 
-Provenance: `source_suggested` for the layout. `black_box_confirmed`
-(`tools/vanilla-server/experiments/block-entity-invalid/record.jsonl`) for the number types, for an
-entry of another column and for two entries with one position. `design` for the kept entry and for
-an invalid value that stays in the save (SAVE-DEV-022). Reason: an entry that does not decode must
+Provenance: `source_suggested` for the layout of the column and its sections.
+`black_box_confirmed` for the block entities: `record.jsonl` in
+`tools/vanilla-server/experiments/block-entity-invalid/` for the number types and for an entry of
+another column, and `entries.jsonl` in the same directory for the keys of an entry, for two valid
+entries, and for `keepPacked` of a valid entry (the cases `valid` and `keepPacked 1`). `design` for
+the kept entry, for `keepPacked` with no effect on two entries of one position, and for an invalid
+value that stays in the save (SAVE-DEV-022). Reason: an entry that does not decode must
 not cost the other blocks of the column, and the owner of the save can repair a compound that stays
 in the file. Kind: file format. Confidence: high.
 
@@ -2668,7 +2693,7 @@ Provenance: `source_suggested_black_box_confirmed` for `Rotation`, and for `Moti
 the arrays `load` and `player_load` of `docs/spec/fixtures/entity-rotation.json`, from experiment
 PHY-E2 of `entity-physics.md`. `source_suggested` for `Pos` and for a NaN in `Motion`. `design` for a
 player file with a NaN in `Pos`. Kind: semantic, except the first `player_position`, which is wire.
-Confidence: high for the confirmed values, medium for the others. Experiment: E9.
+Confidence: high for the confirmed values, medium for the others. Experiment: E10.
 
 ## SAVE-OWNERSHIP-001: Ownership and eviction
 
@@ -2718,7 +2743,8 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E6 | SAVE-REGION-001, SAVE-REGION-006, SAVE-REGION-008 | Start the server with `tools/vanilla-server/run.sh serve`. Read the properties file that the server writes again. Read each region file of the overworld while the server runs. Stop the server with `SIGTERM` and read the files again. | The properties file holds `sync-chunk-writes=true` and `region-file-compression=deflate`. In each file, the first record starts at sector `2`, no two slots share a sector, each compression byte is `2`, and each payload starts with `78 9C`. While the server runs, the file length is not a multiple of `4096`. After the stop, it is. |
 | E7 | SAVE-REGION-003 | Keep the world of E6. Start the server jar that `tools/vanilla-server/run.sh fetch` gets, with commands on its standard input. Force-load three columns of `r.0.0.mca`. Fill parts of two of them with other blocks. Run `save-all flush` two times, and stop the server. Compare the header of `r.0.0.mca` with the header after E6. | Each slot that the game wrote again has a new first sector. No rewritten record stays in its old sectors. The record of one slot takes sectors `2` and `3`, which the record of another slot held after E6. The file is longer than after E6. |
 | E8 | SAVE-CHUNK-001, `container-loot.md` CTL-GEN-004 | Run `tools/vanilla-server/experiments/block-entity-invalid/run.py`. It places a template with compounds that are not valid. Then it changes the entries of `block_entities` of one column and lets the server load and save that column. Then run `jigsaw.py` in the same directory. It places a template of one jigsaw block or one structure block for each case, with a structure and with `place template`. It also starts new worlds that generate such a structure. | With `run.py`, the server starts in each case, and the template and the column load. SAVE-DEV-022 and CTL-DEV-002 state the result of each entry. With `jigsaw.py`, the output is `jigsaw.jsonl`, and CTL-GEN-004 and CTL-DEV-005 state the result of each case. |
-| E9 | SAVE-PLAYER-002 | Write a chunk of the entity region files with three `marker` entities. Give them the `Pos` `[4e7d, 100d, 0d]`, `[0d, 3e7d, 0d]` and `[NaN, 100d, 0d]`, and give the first one the `Motion` `[NaN, 1d, 1d]`. Start the game, force-load the columns and read `Pos` and `Motion`. | The first has x 30000512 and the velocity 0 on each axis. The second has y 20000000. The third does not exist. |
+| E9 | SAVE-CHUNK-001, `block-entity-sync.md` BES-KEY-006 and BES-NET-003 | Run `tools/vanilla-server/experiments/block-entity-invalid/entries.py` with the path of an output file. It places moving pistons, chests, a sign and a skull, and stops the server. Then it writes the entries of the column: one `blockState` for each piston, and one or two entries for each other position. It starts the server again, reads the chunk packet and the data of each block, and stops the server. | The output is `entries.jsonl` in the same directory. Of two valid entries, the later one gives the block entity. SAVE-DEV-022 states each other result of two entries. BES-KEY-006 states the `blockState` of each piston in the client data and in the next save. |
+| E10 | SAVE-PLAYER-002 | Write a chunk of the entity region files with three `marker` entities. Give them the `Pos` `[4e7d, 100d, 0d]`, `[0d, 3e7d, 0d]` and `[NaN, 100d, 0d]`, and give the first one the `Motion` `[NaN, 1d, 1d]`. Start the game, force-load the columns and read `Pos` and `Motion`. | The first has x 30000512 and the velocity 0 on each axis. The second has y 20000000. The third does not exist. |
 
 ## Unresolved
 
@@ -2740,6 +2766,11 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
   request of its region (SAVE-IO-004). At the admission limit, the world delays its unloads, so
   such a write request can fail to come. No rule states whether a failed column counts for the
   admission limit, or what ends the delay after a disk failure (SAVE-IO-007).
+
+- **U7.** `Items` of a block entity with no client data, for example a chest, can have a stack that
+  gets no slot. Its slot is after the last slot, or a later stack has the same slot (`item-stack.md`,
+  STK-SAV-010). The game loads the other stacks, and the next save does not have that stack. No rule
+  states whether mcrs loses the stack or makes a kept entry of the compound (SAVE-CHUNK-001, case 5).
 
 ## Intentional deviations
 
@@ -3030,7 +3061,16 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Rule:** SAVE-CHUNK-001, and `container-loot.md`, CTL-GEN-004.
 - **Reference:** the game reads each entry alone.
   - The game logs an error for an entry of the cases 1, 3 and 4 of SAVE-CHUNK-001. The entry is
-    lost, and a block that has a block entity gets a new one with default values.
+    lost. The chunk packet has no chunk entry for its block. For a block that has a block entity
+    type, a later read of the block data gives a block entity with default values, and the next save
+    has it. For a block that has no block entity type, such as `minecraft:stone`, the world and the
+    next save have no block entity.
+  - Such an entry does not remove an earlier valid entry with the same position. Example: a chest
+    keeps its stacks when a second entry of its position has an unknown `id`.
+  - An entry of the case 5 is a normal entry for the game. When it is the later of two entries, the
+    data of the earlier entry is lost.
+  - An entry with `keepPacked` 1 gives a block entity only when no entry with `keepPacked` 0 has its
+    position, in each order of the two entries.
   - A coordinate that is absent or is not a number reads as 0. The entry then belongs to another
     block, or it is lost.
   - A Long coordinate keeps its low 32 bits, and a Double coordinate rounds down.
@@ -3040,8 +3080,9 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Reason:** a save must not lose data because one key is not valid. A default value in place of a
   value that does not decode removes that value at the next save.
 - **Visible to the client:** yes, only for a compound that a tool, a data pack or another version
-  wrote. The client shows the block of a kept entry with default values, as in the game. A player
-  cannot use that block, because it has no block entity in the world.
+  wrote. The client gets a chunk entry with no data for the block of a kept entry
+  (`block-entity-sync.md`, BES-NET-003). A player cannot use that block, because it has no block
+  entity in the world.
 - **Bug reference:** `none`.
 - **Test:** a differential test uses only entries that the game wrote.
 

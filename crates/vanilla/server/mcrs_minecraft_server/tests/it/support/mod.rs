@@ -239,12 +239,6 @@ pub fn saved_block_entities(
     chunk
         .block_entities
         .iter()
-        .filter(|compound| {
-            compound
-                .get_string("id")
-                .and_then(mcrs_minecraft_block_entity::TypedBlockEntity::kind_of)
-                .is_some()
-        })
         .map(mcrs_minecraft_block_entity::TypedBlockEntity::from_compound)
         .collect()
 }

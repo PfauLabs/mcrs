@@ -45,6 +45,7 @@
         "down": "basedrum"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:dropper",
         "container": {
           "slot_count": 9
         }

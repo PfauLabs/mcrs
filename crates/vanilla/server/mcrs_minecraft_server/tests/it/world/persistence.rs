@@ -13,9 +13,10 @@ use bevy_ecs::world::World;
 use bevy_ecs::world::WorldId;
 use bevy_math::DVec3;
 use mcrs_engine_store::{BatchRecord, DiskStore};
-use mcrs_minecraft_anvil::StructureStart;
+use mcrs_minecraft_anvil::{StoredColumn, StructureStart};
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::TypedBlockEntity;
+use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
@@ -35,9 +36,10 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_world::WorldPlacement;
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_region_disk::{RegionDisk, region_dir};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -50,12 +52,13 @@ use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_structure::hardcoded::ocean_monument;
 use mcrs_minecraft_worldgen_structure::piece::OceanMonumentPiece;
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use serde::{Deserialize, Serialize};
 
 use crate::dimension::dimension_list;
 use crate::host_app::{self, PlayServer, label_of, world as dimension_world};
 use crate::mock_connection;
+use crate::support::write_block;
 use crate::support::{preset, row, rows_hold, slot_stack};
 use crate::world::player_file::a_vanilla_player_file_writes_back_equal;
 use crate::world::world_server::{
@@ -632,6 +635,203 @@ fn overworld_disk(app: &App, save_dir: &std::path::Path) -> RegionDisk {
     )
 }
 
+const KEPT_Y: i32 = 100;
+
+struct KeptCase {
+    name: &'static str,
+    position: Option<BlockPos>,
+    writes: Vec<BlockStateId>,
+    saved: Vec<SavedBlockEntity>,
+    left: Vec<SavedBlockEntity>,
+}
+
+fn kept_entry_cases(
+    stone: BlockStateId,
+    chest: BlockStateId,
+    turned: BlockStateId,
+) -> Vec<KeptCase> {
+    let at = |x: i32| BlockPos::new(x, KEPT_Y, 3);
+    let chest_entry = |pos: Option<BlockPos>| {
+        let mut compound = NbtCompound::new();
+        compound.put_string("id", "minecraft:chest".to_owned());
+        if let Some(pos) = pos {
+            compound.put_int("x", pos.x);
+            compound.put_int("y", pos.y);
+            compound.put_int("z", pos.z);
+        }
+        compound.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        compound
+    };
+    let kept = |pos| {
+        let mut compound = chest_entry(pos);
+        compound.put_string("id", "test:unknown".to_owned());
+        SavedBlockEntity::Kept(compound)
+    };
+    let valid = |pos: Option<BlockPos>| {
+        let at = pos.expect("a valid entry has a position");
+        let front = JigsawFront::default();
+        SavedBlockEntity::read_placed(chest_entry(pos), BlockEntityType::Chest, at, front).entity
+    };
+
+    let case = |name, position: Option<BlockPos>, writes, saved: Vec<_>, left| KeptCase {
+        name,
+        position,
+        writes,
+        saved,
+        left,
+    };
+    let [
+        replaced,
+        turned_at,
+        untouched,
+        back,
+        beside_turned,
+        beside_replaced,
+    ] = [1, 2, 3, 4, 5, 6].map(|x| Some(at(x)));
+    let outside = Some(BlockPos::new(7, 1000, 3));
+    vec![
+        case(
+            "another block replaces the block",
+            replaced,
+            vec![stone],
+            vec![kept(replaced)],
+            vec![],
+        ),
+        case(
+            "the block turns",
+            turned_at,
+            vec![turned],
+            vec![kept(turned_at)],
+            vec![kept(turned_at)],
+        ),
+        case(
+            "a block of the section changes elsewhere",
+            untouched,
+            vec![],
+            vec![kept(untouched)],
+            vec![kept(untouched)],
+        ),
+        case(
+            "another block and then the first one come in one tick",
+            back,
+            vec![stone, chest],
+            vec![kept(back)],
+            vec![],
+        ),
+        case(
+            "the block of a valid entry and a kept one turns",
+            beside_turned,
+            vec![turned],
+            vec![valid(beside_turned), kept(beside_turned)],
+            vec![valid(beside_turned), kept(beside_turned)],
+        ),
+        case(
+            "another block replaces the block of a valid entry and a kept one",
+            beside_replaced,
+            vec![stone],
+            vec![valid(beside_replaced), kept(beside_replaced)],
+            vec![],
+        ),
+        case(
+            "the position is outside the dimension",
+            outside,
+            vec![],
+            vec![kept(outside)],
+            vec![kept(outside)],
+        ),
+        case(
+            "the entry has no position",
+            None,
+            vec![],
+            vec![kept(None)],
+            vec![kept(None)],
+        ),
+    ]
+}
+
+#[test]
+fn a_kept_entry_leaves_the_save_only_when_another_block_replaces_its_block() {
+    let save_dir = scratch_world("kept-entries");
+    let column = ColumnPos::new(0, 0);
+    let (mut first, _) = started(WorldFolder::Save(save_dir.clone()));
+    save(&mut first, AppExit::Success);
+    let mut disk = overworld_disk(&first, &save_dir);
+    let blocks = first.world().resource::<Blocks>().clone();
+    let stone = block_state(&first, "minecraft:stone");
+    let chest = block_state(&first, "minecraft:chest");
+    let turned = blocks
+        .block("minecraft:chest")
+        .and_then(|block| block.with_text(chest, "facing", "south"))
+        .expect("a chest turns");
+    drop(first);
+
+    let cases = kept_entry_cases(stone, chest, turned);
+
+    let mut stored = disk
+        .read_column(column)
+        .unwrap()
+        .chunk()
+        .expect("the column is saved")
+        .chunk;
+    let section =
+        usize::try_from(SectionPos::from(BlockPos::new(0, KEPT_Y, 0)).y - stored.min_section_y)
+            .expect("the section is in the column");
+    for case in &cases {
+        if let Some(pos) = case.position.filter(|pos| pos.y == KEPT_Y) {
+            let local = LocalPos::from(pos);
+            stored.sections[section].blocks.make_mut().set(local, chest);
+        }
+        stored.block_entities.extend(case.saved.iter().cloned());
+    }
+    write_column(&mut disk, column, &stored);
+
+    let (mut second, label) = started(WorldFolder::Save(save_dir.clone()));
+    landed(&mut second, label, BlockPos::new(0, KEPT_Y, 0));
+    for case in &cases {
+        let world = dimension_world(&mut second, label);
+        for &state in &case.writes {
+            write_block(
+                world,
+                case.position.expect("a written case has a position"),
+                state,
+                BlockUpdateFlags::all(),
+            );
+        }
+    }
+    save(&mut second, AppExit::Success);
+
+    let saved = overworld_disk(&second, &save_dir)
+        .read_column(column)
+        .unwrap()
+        .chunk()
+        .expect("the column is saved")
+        .chunk
+        .block_entities;
+    let mut failed = Vec::new();
+    for case in &cases {
+        row(&mut failed, case.name, || {
+            let held: Vec<_> = saved
+                .iter()
+                .filter(|entry| entry.position() == case.position)
+                .cloned()
+                .collect();
+            assert_eq!(held, case.left);
+        });
+    }
+    rows_hold(failed);
+    let _ = std::fs::remove_dir_all(&save_dir);
+}
+
+fn write_column(disk: &mut RegionDisk, column: ColumnPos, stored: &StoredColumn) {
+    let payload = disk.encoder().encode(column, stored).unwrap();
+    disk.write_batch([BatchRecord {
+        key: column,
+        version: ChunkVersion::default(),
+        encoded: &payload,
+    }])
+    .unwrap();
+}
+
 fn save_monument_without_rooms(
     mut disk: RegionDisk,
     column: ColumnPos,
@@ -664,13 +864,7 @@ fn save_monument_without_rooms(
             })],
         },
     );
-    let payload = disk.encoder().encode(column, &stored.chunk).unwrap();
-    disk.write_batch([BatchRecord {
-        key: column,
-        version: ChunkVersion::default(),
-        encoded: &payload,
-    }])
-    .unwrap();
+    write_column(&mut disk, column, &stored.chunk);
 }
 
 fn monument_was_saved_with_its_rooms(

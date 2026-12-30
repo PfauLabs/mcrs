@@ -26,10 +26,24 @@ pub struct BlockEntities<'w, 's> {
 impl BlockEntities<'_, '_> {
     #[must_use]
     pub fn at(&self, section: Entity, pos: BlockPos) -> Option<(Entity, &SavedBlockEntity)> {
-        self.sections.get(section).ok()?.iter().find_map(|&entity| {
+        self.in_section(section)
+            .find(|(_, entry)| entry.position() == Some(pos))
+    }
+
+    pub fn in_section(&self, section: Entity) -> impl Iterator<Item = (Entity, &SavedBlockEntity)> {
+        let held = self.sections.get(section).ok();
+        (held.into_iter().flat_map(|held| held.iter())).filter_map(|&entity| {
             let BlockEntity(entry) = self.entities.get(entity).ok()?;
-            (entry.position() == Some(pos)).then_some((entity, entry))
+            Some((entity, entry))
         })
+    }
+
+    #[must_use]
+    pub fn get(&self, entity: Entity) -> Option<&SavedBlockEntity> {
+        self.entities
+            .get(entity)
+            .ok()
+            .map(|BlockEntity(entry)| entry)
     }
 }
 

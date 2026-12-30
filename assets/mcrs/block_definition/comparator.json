@@ -46,7 +46,9 @@
       "minecraft:instrument_sound": {
         "down": "harp"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:comparator"
+      },
       "minecraft:redstone_producer": {
         "power": 0
       },

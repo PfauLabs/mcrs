@@ -10,6 +10,8 @@ use crate::client_form::{
 };
 use crate::sign_text::number;
 
+pub const CAMPFIRE_SLOTS: usize = 4;
+
 #[derive(Clone, Copy)]
 pub(crate) enum Fill {
     Str(&'static str),
@@ -62,7 +64,6 @@ struct Key {
 #[derive(Clone, Copy)]
 pub(crate) enum Loot {
     Never,
-    Table,
     Stacks(&'static str),
 }
 
@@ -257,12 +258,12 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     ),
     (
         BlockEntityType::Campfire,
-        row(&[always("Items", Fill::List).holding(Form::Stacks)]),
+        row(&[always("Items", Fill::List).holding(Form::Stacks(CAMPFIRE_SLOTS))]),
     ),
     (
         BlockEntityType::Shelf,
         row(&[
-            always("Items", Fill::List).holding(Form::Stacks),
+            always("Items", Fill::List).holding(Form::Stacks(3)),
             always("align_items_to_bottom", Fill::Byte(0)),
         ]),
     ),
@@ -271,8 +272,7 @@ const ROWS: &[(BlockEntityType, Row)] = &[
         row(&[
             key("hit_direction", Rule::HitDirection),
             saved("item").holding(Form::Stack),
-        ])
-        .looting(Loot::Table),
+        ]),
     ),
     (
         BlockEntityType::DecoratedPot,

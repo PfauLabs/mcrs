@@ -1,5 +1,5 @@
-use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
 use mcrs_minecraft_volume::ColumnLayout;
@@ -181,7 +181,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
             ticks: Vec::new(),
         })],
         &predicates()?,
-        &StateMask::default(),
+        &[],
     );
     assert_eq!(merged.entities, vec![neighbour]);
     Ok(())
@@ -213,12 +213,7 @@ fn a_merge_applies_deltas_in_ascending_rank() -> Checked {
             },
         );
     }
-    let merged = merge_column(
-        snapshot.clone(),
-        &store.deltas(col, 0),
-        &predicates()?,
-        &StateMask::default(),
-    );
+    let merged = merge_column(snapshot.clone(), &store.deltas(col, 0), &predicates()?, &[]);
     let (palette, _) = merged.sections[0].as_ref().expect("the section survives");
     assert_eq!(
         palette.0.get(5, 6, 7),
@@ -253,12 +248,7 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -
         entities: Vec::new(),
         ticks: Vec::new(),
     });
-    let merged = merge_column(
-        snapshot,
-        std::slice::from_ref(&delta),
-        &predicates()?,
-        &StateMask::default(),
-    );
+    let merged = merge_column(snapshot, std::slice::from_ref(&delta), &predicates()?, &[]);
     let rebuilt = build_column_heightmaps(&merged.sections, layout, &predicates()?);
     let kept = merged.maps;
     assert_eq!(kept.surface.0.get(5, 7), 30);
@@ -282,7 +272,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let layout = ColumnLayout::new(0, 1).expect("a column extent");
     let col = ColumnPos::new(1, -1);
     let mut snapshot = flat_snapshot(col, layout, VoxelId(1));
-    let has_block_entity = mcrs_minecraft_worldgen_feature::placer::mask_of([1u16]);
+    let block_entity_of_state = [None, Some(BlockEntityType::Beehive)];
     snapshot.block_entities = vec![saved(TypedBlockEntity::Beehive {
         x: 20,
         y: 7,
@@ -290,7 +280,12 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
         bees: Vec::new(),
     })?];
 
-    let merged = merge_column(snapshot.clone(), &[], &predicates()?, &has_block_entity);
+    let merged = merge_column(
+        snapshot.clone(),
+        &[],
+        &predicates()?,
+        &block_entity_of_state,
+    );
     assert_eq!(
         merged.block_entities, snapshot.block_entities,
         "a snapshot's block entities reach its delivery"
@@ -299,11 +294,12 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let delta = Arc::new(ColumnDelta {
         source_rank: rank(col),
         writes: Vec::new(),
-        block_entities: vec![saved(TypedBlockEntity::chest(
-            BlockPos::new(21, 8, -11),
-            "minecraft:chests/simple_dungeon".to_owned(),
-            0,
-        ))?],
+        block_entities: vec![saved(TypedBlockEntity::Beehive {
+            x: 21,
+            y: 8,
+            z: -11,
+            bees: Vec::new(),
+        })?],
         entities: Vec::new(),
         ticks: Vec::new(),
     });
@@ -311,7 +307,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
         snapshot.clone(),
         std::slice::from_ref(&delta),
         &predicates()?,
-        &has_block_entity,
+        &block_entity_of_state,
     );
     assert_eq!(
         merged.block_entities.len(),
@@ -420,7 +416,7 @@ mod exhaustive {
 fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
     let layout = ColumnLayout::new(4, 1).expect("a column extent");
     let col = ColumnPos::new(0, 0);
-    let (stone, chest) = (VoxelId(1), VoxelId(2));
+    let (stone, chest, barrel) = (VoxelId(1), VoxelId(2), VoxelId(3));
     let snapshot = flat_snapshot(col, layout, stone);
     let at = BlockPos::new(3, 70, 5);
     let cell = cell_index(0, LocalPos::from(at));
@@ -438,13 +434,15 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         entities: Vec::new(),
         ticks: Vec::new(),
     });
-    let has_block_entity = mcrs_minecraft_worldgen_feature::placer::mask_of([chest.0]);
+    let mut block_entity_of_state = vec![None; usize::from(chest.0)];
+    block_entity_of_state.push(Some(BlockEntityType::Chest));
+    block_entity_of_state.push(Some(BlockEntityType::Barrel));
 
     let merged = merge_column(
         snapshot.clone(),
         std::slice::from_ref(&placed),
         &predicates()?,
-        &has_block_entity,
+        &block_entity_of_state,
     );
     assert_eq!(merged.block_entities, vec![entity(1)?], "the chest stands");
 
@@ -459,12 +457,30 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         snapshot.clone(),
         &[Arc::clone(&placed), replaced],
         &predicates()?,
-        &has_block_entity,
+        &block_entity_of_state,
     );
     assert_eq!(
         merged.block_entities,
         vec![entity(2)?],
         "the last entity written at a position stands alone"
+    );
+
+    let barrelled = Arc::new(ColumnDelta {
+        source_rank: 5,
+        writes: vec![(cell, barrel)],
+        block_entities: Vec::new(),
+        entities: Vec::new(),
+        ticks: Vec::new(),
+    });
+    let merged = merge_column(
+        snapshot.clone(),
+        &[Arc::clone(&placed), barrelled],
+        &predicates()?,
+        &block_entity_of_state,
+    );
+    assert!(
+        merged.block_entities.is_empty(),
+        "a block with another block entity type does not take the one written before it"
     );
 
     let buried = Arc::new(ColumnDelta {
@@ -478,7 +494,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         snapshot.clone(),
         &[placed, buried],
         &predicates()?,
-        &has_block_entity,
+        &block_entity_of_state,
     );
     assert!(
         merged.block_entities.is_empty(),

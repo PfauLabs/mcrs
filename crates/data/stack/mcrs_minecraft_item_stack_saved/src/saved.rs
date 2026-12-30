@@ -13,8 +13,10 @@ use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::NumberTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
+use serde::Deserialize;
 
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
@@ -171,8 +173,9 @@ pub fn read_saved_with_slot<L: NameIds>(
 ) -> Result<SlotStack<ItemTemplate>, SavedError> {
     let slot = match saved.get(SLOT) {
         None => 0,
-        Some(NbtTag::Byte(slot)) => slot.cast_unsigned(),
-        Some(_) => return Err(SavedError::BadSlot),
+        Some(tag) => NumberTag::of(tag)
+            .and_then(|number| u8::deserialize(number).ok())
+            .ok_or(SavedError::BadSlot)?,
     };
     let stack = read_saved(saved, names)?;
     Ok(SlotStack { slot, stack })

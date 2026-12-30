@@ -14,6 +14,7 @@ use mcrs_voxel::BlockPos;
 
 use serde::{Deserialize, Serialize};
 
+use crate::client_data::CAMPFIRE_SLOTS;
 use crate::{
     BeeOccupant, ContainerData, EMPTY_LABEL, EndGatewayData, FurnaceData, HopperData, Joint,
     SavedItem, SignText, Text, VaultConfig,
@@ -91,13 +92,13 @@ pub enum TypedBlockEntity {
         #[serde(rename = "Items", default)]
         items: Vec<NbtCompound>,
         #[serde(rename = "CookingTimes", default, serialize_with = "nbt_int_array")]
-        cooking_times: [i32; 4],
+        cooking_times: [i32; CAMPFIRE_SLOTS],
         #[serde(
             rename = "CookingTotalTimes",
             default,
             serialize_with = "nbt_int_array"
         )]
-        cooking_total_times: [i32; 4],
+        cooking_total_times: [i32; CAMPFIRE_SLOTS],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         components: Option<NbtCompound>,
     },

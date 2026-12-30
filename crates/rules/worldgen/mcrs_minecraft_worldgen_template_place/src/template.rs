@@ -15,18 +15,18 @@ use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, compile_rule, state_of, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{Rule, Site, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Reach, Rule, Site, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature::proto::{
     LinearPos, PosRuleTest, ProcessorRule, RuleBlockEntityModifier, StructureProcessor,
 };
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_feature::template::{
-    FinalState, FrozenTemplate, JigsawBlock, transform,
+    FinalState, FrozenBlockEntity, FrozenTemplate, JigsawBlock, transform,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
-use mcrs_minecraft_block_entity::{JigsawFront, NoLootTable, SavedBlockEntity, TypedBlockEntity};
+use mcrs_minecraft_block_entity::{SavedBlockEntity, is_loot_container};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -57,30 +57,32 @@ impl PosRule {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AppendLoot {
     pub loot_table: String,
-    pub entity_id: &'static str,
 }
 
 impl AppendLoot {
-    fn apply(&self, rng: &mut LegacyRandom, pos: IVec3, held: &mut Option<SavedBlockEntity>) {
-        let seed = rng.next_java_long();
-        if let Some(entity) = held {
-            let set = entity
-                .modelled_mut()
-                .ok_or(NoLootTable)
-                .and_then(|entity| entity.set_loot(self.loot_table.clone(), seed));
-            if let Err(error) = set {
-                tracing::warn!(%error, "a loot table was not appended");
-            }
+    fn apply(
+        &self,
+        kind: Option<BlockEntityType>,
+        rng: &mut LegacyRandom,
+        held: &mut Option<FrozenBlockEntity>,
+    ) {
+        let takes_table = kind
+            .is_some_and(|kind| is_loot_container(kind) || kind == BlockEntityType::BrushableBlock);
+        if !takes_table {
             return;
         }
-        let mut compound = NbtCompound::new();
-        compound.put_string("id", self.entity_id.to_owned());
-        compound.put_int("x", pos.x);
-        compound.put_int("y", pos.y);
-        compound.put_int("z", pos.z);
-        compound.put_string("LootTable", self.loot_table.clone());
+        let compound = &mut held.get_or_insert_default().compound;
+        put_loot_table(compound, self.loot_table.clone(), rng.next_java_long());
+    }
+}
+
+pub fn put_loot_table(compound: &mut NbtCompound, table: String, seed: i64) {
+    compound
+        .child_tags
+        .retain(|(key, _)| !["Items", "item", "LootTableSeed"].contains(&key.as_str()));
+    compound.put_string("LootTable", table);
+    if seed != 0 {
         compound.put_long("LootTableSeed", seed);
-        *held = Some(SavedBlockEntity::read(compound, |_| JigsawFront::default()).entity);
     }
 }
 
@@ -446,27 +448,11 @@ fn compile_processor_rule(
             axis: Some(axis.unwrap_or(Axis::Y)),
         }),
     };
-    let output_name = rule.output_state.name.to_string();
     let modifier = match &rule.block_entity_modifier {
         None | Some(RuleBlockEntityModifier::Passthrough) => None,
-        Some(RuleBlockEntityModifier::AppendLoot { loot_table }) => {
-            let entity_id = match output_name.as_str() {
-                name if name == Block::SuspiciousSand.as_static_str()
-                    || name == Block::SuspiciousGravel.as_static_str() =>
-                {
-                    BlockEntityType::BrushableBlock.as_static_str()
-                }
-                name => TypedBlockEntity::kind_of(name)
-                    .ok_or_else(|| {
-                        FeatureCompileError::Unsupported(format!("append_loot onto {name}"))
-                    })?
-                    .as_static_str(),
-            };
-            Some(AppendLoot {
-                loot_table: loot_table.to_string(),
-                entity_id,
-            })
-        }
+        Some(RuleBlockEntityModifier::AppendLoot { loot_table }) => Some(AppendLoot {
+            loot_table: loot_table.to_string(),
+        }),
         Some(RuleBlockEntityModifier::Clear) => {
             return Err(FeatureCompileError::Unsupported("clear".to_owned()));
         }
@@ -538,7 +524,7 @@ pub struct Processed {
     pub world_pos: IVec3,
     pub template_pos: IVec3,
     pub state: VoxelId,
-    pub entity: Option<SavedBlockEntity>,
+    pub entity: Option<FrozenBlockEntity>,
 }
 
 fn jigsaw_at(jigsaws: &[JigsawBlock], template_pos: IVec3) -> Option<&JigsawBlock> {
@@ -587,7 +573,8 @@ fn apply_rules<W: WorldGenVolume, R>(
         if passes {
             b.state = rule.output;
             if let Some(loot) = &rule.modifier {
-                loot.apply(&mut rng, b.world_pos, &mut b.entity);
+                let kind = site.states.block_entity_of(b.state);
+                loot.apply(kind, &mut rng, &mut b.entity);
             }
             return;
         }
@@ -779,7 +766,7 @@ pub fn place_template<W: WorldGenVolume>(
 
     let mut to_fill = Vec::new();
     let mut locked = Vec::new();
-    for b in &processed {
+    for b in processed {
         if !inside(b.world_pos) {
             continue;
         }
@@ -788,12 +775,14 @@ pub fn place_template<W: WorldGenVolume>(
         let world = site.states;
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
         site.set(pos, state);
-        let holds_entity = world.has_block_entity.contains(state.0 as usize)
-            && jigsaw_at(replaced_after_placement, b.template_pos).is_none();
-        if let Some(entity) = b.entity.as_ref().filter(|_| holds_entity) {
-            let seed = entity.holds_loot().then(|| site.rng.next_java_long());
-            let mut placed = entity.clone();
-            placed.set_position(pos);
+        let kind = world.block_entity_of(state).filter(|_| {
+            jigsaw_at(replaced_after_placement, b.template_pos).is_none()
+                && site.volume.reach(pos) != Reach::OutsideExtent
+        });
+        if let Some((kind, held)) = kind.zip(b.entity) {
+            let seed = is_loot_container(kind).then(|| site.rng.next_java_long());
+            let mut placed =
+                SavedBlockEntity::read_placed(held.compound, kind, pos, held.front).entity;
             if let Some(seed) = seed {
                 placed.set_loot_seed(seed);
             }
@@ -895,6 +884,7 @@ mod tests {
     use fixedbitset::FixedBitSet;
 
     use super::*;
+    use mcrs_minecraft_block_entity::{JigsawFront, TrialSpawnerPhase, TypedBlockEntity};
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -914,6 +904,11 @@ mod tests {
     const DIRT: VoxelId = VoxelId(4);
     const STONE: VoxelId = VoxelId(5);
     const STRUCTURE_VOID: VoxelId = VoxelId(6);
+    const CHEST: VoxelId = VoxelId(7);
+    const SUSPICIOUS_SAND: VoxelId = VoxelId(8);
+    const BARREL: VoxelId = VoxelId(9);
+    const FURNACE: VoxelId = VoxelId(10);
+    const SHULKER_BOX: VoxelId = VoxelId(11);
     const FENCE: VoxelId = VoxelId(32);
     const CANDLE: VoxelId = VoxelId(64);
     const SLAB: VoxelId = VoxelId(96);
@@ -976,7 +971,21 @@ mod tests {
             water_states: mask_of([WATER.0]),
             water_source: any_source.clone().into(),
             any_source_fluid: any_source.into(),
-            has_block_entity: mask_of([STONE.0, JIGSAW.0]),
+            block_entity_of_state: [
+                None,
+                None,
+                Some(BlockEntityType::Jigsaw),
+                None,
+                None,
+                None,
+                None,
+                Some(BlockEntityType::Chest),
+                Some(BlockEntityType::BrushableBlock),
+                Some(BlockEntityType::Barrel),
+                Some(BlockEntityType::Furnace),
+                Some(BlockEntityType::ShulkerBox),
+            ]
+            .into(),
             block_of_state: block_of_state.into(),
             layouts: layouts.into(),
             ..WorldStates::default()
@@ -1018,13 +1027,11 @@ mod tests {
         (block(pos, state), nbt)
     }
 
-    fn saved((block, mut nbt): (FrozenBlock, NbtCompound)) -> (FrozenBlock, SavedBlockEntity) {
-        for (axis, at) in ["x", "y", "z"].into_iter().zip(block.pos) {
-            nbt.put_int(axis, i32::from(at));
-        }
-        let entity =
-            SavedBlockEntity::read(nbt, |_| mcrs_minecraft_block_entity::JigsawFront::default())
-                .entity;
+    fn saved((block, compound): (FrozenBlock, NbtCompound)) -> (FrozenBlock, FrozenBlockEntity) {
+        let entity = FrozenBlockEntity {
+            compound,
+            front: JigsawFront::default(),
+        };
         (block, entity)
     }
 
@@ -1037,7 +1044,7 @@ mod tests {
         }
         blocks.push(block([0, 1, 0], AIR));
         blocks.push(block([1, 1, 1], STONE));
-        let (chest, mut nbt) = with_nbt([2, 1, 2], STONE, "minecraft:chest");
+        let (chest, mut nbt) = with_nbt([2, 1, 2], CHEST, "minecraft:chest");
         nbt.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
         FrozenTemplate {
             entities: vec![],
@@ -1110,13 +1117,17 @@ mod tests {
     }
 
     fn rule(input: Rule, output: VoxelId, modifier: Option<AppendLoot>) -> CompiledProcessor {
-        CompiledProcessor::Rule(vec![CompiledRule {
+        CompiledProcessor::Rule(vec![compiled_rule(input, output, modifier)])
+    }
+
+    fn compiled_rule(input: Rule, output: VoxelId, modifier: Option<AppendLoot>) -> CompiledRule {
+        CompiledRule {
             input,
             location: Rule::AlwaysTrue,
             position: None,
             output,
             modifier,
-        }])
+        }
     }
 
     #[test]
@@ -1306,14 +1317,9 @@ mod tests {
             .unwrap();
         let block_entities: Vec<_> = frozen.palettes[0]
             .iter()
-            .filter_map(|(block, entity)| {
-                Some((
-                    FrozenBlock {
-                        state: STONE,
-                        ..block
-                    },
-                    entity?.clone(),
-                ))
+            .zip([CHEST, SHULKER_BOX, CHEST])
+            .filter_map(|((block, entity), state)| {
+                Some((FrozenBlock { state, ..block }, entity?.clone()))
             })
             .collect();
         frozen.palettes = vec![FrozenPalette::new([], block_entities)];
@@ -1353,7 +1359,7 @@ mod tests {
     fn a_placed_block_entity_keeps_the_keys_that_its_type_does_not_model() {
         let mut components = NbtCompound::default();
         components.put_int("unmodelled", 3);
-        let (chest, mut nbt) = with_nbt([2, 1, 2], STONE, "minecraft:chest");
+        let (chest, mut nbt) = with_nbt([2, 1, 2], CHEST, "minecraft:chest");
         nbt.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
         nbt.put_int("unmodelled", 7);
         nbt.put_component("components", components.clone());
@@ -1382,6 +1388,192 @@ mod tests {
         );
     }
 
+    fn compound_of(build: impl FnOnce(&mut NbtCompound)) -> NbtCompound {
+        let mut nbt = NbtCompound::default();
+        build(&mut nbt);
+        nbt
+    }
+
+    fn table_of(nbt: &mut NbtCompound) {
+        nbt.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+    }
+
+    fn stacks_of(nbt: &mut NbtCompound) {
+        let stack = compound_of(|stack| {
+            stack.put_string("id", "minecraft:stone".to_owned());
+            stack.put_int("count", 7);
+        });
+        nbt.put("Items", NbtTag::List(vec![NbtTag::Compound(stack)]));
+    }
+
+    #[test]
+    fn each_compound_of_a_container_takes_its_draw() {
+        let table = || compound_of(table_of);
+        let seeded = |seed: i64| compound_of(|nbt| nbt.put_long("LootTableSeed", seed));
+        let drawn: [i64; 21] = {
+            let mut stream = WorldgenRandom::new(7);
+            std::array::from_fn(|_| stream.next_java_long())
+        };
+        let at = |draw: usize| Some(drawn[draw]);
+        let middles = [
+            (CHEST, Some(NbtCompound::default()), None),
+            (CHEST, Some(NbtCompound::default()), None),
+            (CHEST, None, None),
+            (
+                CHEST,
+                Some(compound_of(|nbt| nbt.put_string("Items", "x".to_owned()))),
+                None,
+            ),
+            (
+                CHEST,
+                Some(compound_of(|nbt| nbt.put_int("LootTable", 1))),
+                None,
+            ),
+            (CHEST, Some(table()), at(10)),
+            (
+                CHEST,
+                Some(compound_of(|nbt| {
+                    table_of(nbt);
+                    nbt.put_string("id", "minecraft:furnace".to_owned());
+                })),
+                at(12),
+            ),
+            (
+                CHEST,
+                Some(compound_of(|nbt| {
+                    nbt.put_long("LootTableSeed", 5);
+                    table_of(nbt);
+                })),
+                at(14),
+            ),
+            (CHEST, Some(seeded(5)), Some(5)),
+            (
+                CHEST,
+                Some(compound_of(|nbt| {
+                    table_of(nbt);
+                    stacks_of(nbt);
+                })),
+                at(18),
+            ),
+            (STONE, Some(table()), None),
+        ];
+        let before_each_middle = [0, 2, 4, 5, 7, 9, 11, 13, 15, 17, 19];
+        let mut rows = Vec::new();
+        for (middle, draw) in middles.into_iter().zip(before_each_middle) {
+            rows.push((CHEST, Some(table()), at(draw)));
+            rows.push(middle);
+        }
+        rows.push((CHEST, Some(table()), at(20)));
+
+        let cells = || (0u16..).zip(&rows);
+        let mut template = template();
+        template.size = [rows.len() as u16, 1, 1];
+        template.palettes = vec![FrozenPalette::new(
+            cells()
+                .filter(|(_, (_, nbt, _))| nbt.is_none())
+                .map(|(x, &(state, ..))| block([x, 0, 0], state)),
+            cells().filter_map(|(x, (state, nbt, _))| {
+                Some(saved((block([x, 0, 0], *state), nbt.clone()?)))
+            }),
+        )];
+
+        let mut region = new_region();
+        let mut rng = WorldgenRandom::new(7);
+        let start = IVec3::new(-8, 5, 4);
+        let chain = vec![];
+        let mut row = placement(&template, &chain, Rotation::None, None);
+        row.position = start;
+        row.reference = start;
+        place_into(&row, &mut region, &mut rng, &mut Vec::new());
+        let seeds: Vec<_> = cells()
+            .map(|(x, _)| {
+                let pos = BlockPos::from(start + IVec3::new(i32::from(x), 0, 0));
+                region
+                    .block_entities
+                    .iter()
+                    .find(|held| held.position() == Some(pos))
+                    .and_then(|held| held.saved().get_long("LootTableSeed"))
+            })
+            .collect();
+        let expected: Vec<_> = rows.iter().map(|&(.., seed)| seed).collect();
+        assert_eq!(seeds, expected);
+        let mut replay = WorldgenRandom::new(7);
+        for _ in drawn {
+            replay.next_java_long();
+        }
+        assert_eq!(rng.next_i64(), replay.next_i64());
+    }
+
+    #[test]
+    fn the_placed_block_decides_the_block_entity() {
+        let appended = || {
+            Some(AppendLoot {
+                loot_table: "minecraft:chests/end_city_treasure".to_owned(),
+            })
+        };
+        let only = |state: VoxelId| Rule::MatchingStates(mask_of([state.0]));
+        let chain = vec![CompiledProcessor::Rule(
+            [
+                (DIRT, BARREL, appended()),
+                (SHULKER_BOX, SHULKER_BOX, appended()),
+                (BARREL, FURNACE, None),
+                (FURNACE, CHEST, None),
+            ]
+            .into_iter()
+            .map(|(input, output, modifier)| compiled_rule(only(input), output, modifier))
+            .collect(),
+        )];
+        let held = || compound_of(table_of);
+        let mut template = template();
+        template.size = [4, 2, 1];
+        template.palettes = vec![FrozenPalette::new(
+            [block([3, 1, 0], DIRT)],
+            [
+                saved((block([0, 0, 0], BARREL), held())),
+                saved((block([1, 0, 0], FURNACE), held())),
+                saved((block([2, 0, 0], SHULKER_BOX), compound_of(stacks_of))),
+            ],
+        )];
+
+        let mut region = new_region();
+        place_into(
+            &placement(&template, &chain, Rotation::None, None),
+            &mut region,
+            &mut WorldgenRandom::new(7),
+            &mut Vec::new(),
+        );
+
+        let mut stream = WorldgenRandom::new(7);
+        let [first, second, third] = std::array::from_fn(|_| stream.next_java_long());
+        let expected = |kind: BlockEntityType, x: i32, y: i32, table: &str, seed: Option<i64>| {
+            let mut nbt = compound_of(|nbt| nbt.put_string("LootTable", table.to_owned()));
+            if let Some(seed) = seed {
+                nbt.put_long("LootTableSeed", seed);
+            }
+            let at = BlockPos::new(x, y, 4);
+            SavedBlockEntity::read_placed(nbt, kind, at, JigsawFront::default())
+                .entity
+                .saved()
+                .clone()
+        };
+        let dungeon = "minecraft:chests/simple_dungeon";
+        let city = "minecraft:chests/end_city_treasure";
+        let placed: Vec<&NbtCompound> = region
+            .block_entities
+            .iter()
+            .map(SavedBlockEntity::saved)
+            .collect();
+        let mut chest = expected(BlockEntityType::Chest, 5, 5, dungeon, None);
+        chest.put_long("LootTableSeed", second);
+        let expected = [
+            expected(BlockEntityType::Barrel, 7, 6, city, Some(first)),
+            expected(BlockEntityType::Furnace, 4, 5, dungeon, None),
+            chest,
+            expected(BlockEntityType::ShulkerBox, 6, 5, city, Some(third)),
+        ];
+        assert_eq!(placed, expected.iter().collect::<Vec<_>>());
+    }
+
     #[test]
     fn a_container_takes_the_next_long_of_the_stream_only_beside_a_table() {
         let template = template();
@@ -1401,7 +1593,7 @@ mod tests {
 
         let mut bare = template.clone();
         bare.palettes[0] =
-            FrozenPalette::new([], [saved(with_nbt([2, 1, 2], STONE, "minecraft:chest"))]);
+            FrozenPalette::new([], [saved(with_nbt([2, 1, 2], CHEST, "minecraft:chest"))]);
         let (_, entities, mut rng, _) = place(&placement(&bare, &chain, Rotation::None, None));
         let mut replay = WorldgenRandom::new(7);
         replay.next_i64();
@@ -1412,24 +1604,99 @@ mod tests {
     }
 
     #[test]
-    fn append_loot_seeds_from_the_positional_random_and_names_the_entity() {
+    fn append_loot_takes_the_next_long_of_the_rule_random_and_names_the_entity() {
         let mut template = template();
         template.palettes[0] = plain([block([1, 1, 1], DIRT)]);
-        let chain = vec![rule(
-            Rule::MatchingStates(mask_of([DIRT.0])),
-            STONE,
+        let loot = || {
             Some(AppendLoot {
                 loot_table: "minecraft:archaeology/desert_well".to_owned(),
-                entity_id: "minecraft:brushable_block",
-            }),
-        )];
-        let (region, entities, ..) = place(&placement(&template, &chain, Rotation::None, None));
-        assert_eq!(region.writes, vec![(BlockPos::new(5, 6, 5), STONE)]);
-        let expected_seed = LegacyRandom::new(block_pos_seed(IVec3::new(5, 6, 5))).next_java_long();
-        let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
-        assert_eq!(compound.get_string("id"), Some("minecraft:brushable_block"));
-        assert_eq!(compound.get_long("LootTableSeed"), Some(expected_seed));
-        assert_eq!(compound.get_int("x"), Some(5));
+            })
+        };
+        let matching = || Rule::MatchingStates(mask_of([DIRT.0]));
+        let random = |probability: f32| Rule::RandomStates {
+            states: mask_of([DIRT.0]),
+            probability,
+        };
+        let to_sand = |input: Rule| compiled_rule(input, SUSPICIOUS_SAND, loot());
+        let cases = [
+            ("block_match", vec![to_sand(matching())], 0),
+            ("random_block_match", vec![to_sand(random(1.0))], 1),
+            (
+                "a failed random rule, then block_match",
+                vec![to_sand(random(0.0)), to_sand(matching())],
+                1,
+            ),
+        ];
+        for (name, rules, draws) in cases {
+            let chain = vec![CompiledProcessor::Rule(rules)];
+            let (region, entities, ..) = place(&placement(&template, &chain, Rotation::None, None));
+            assert_eq!(
+                region.writes,
+                vec![(BlockPos::new(5, 6, 5), SUSPICIOUS_SAND)]
+            );
+            let mut replay = LegacyRandom::new(block_pos_seed(IVec3::new(5, 6, 5)));
+            for _ in 0..draws {
+                replay.next_f32();
+            }
+            let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
+            assert_eq!(compound.get_string("id"), Some("minecraft:brushable_block"));
+            assert_eq!(
+                compound.get_long("LootTableSeed"),
+                Some(replay.next_java_long()),
+                "{name}"
+            );
+            assert_eq!(compound.get_int("x"), Some(5));
+        }
+    }
+
+    #[test]
+    fn a_loot_table_takes_the_stacks_out_of_a_compound_and_keeps_the_other_keys() {
+        let mut bread = NbtCompound::new();
+        bread.put_string("id", "minecraft:bread".to_owned());
+        bread.put_int("count", 1);
+        let cases = [
+            (BlockEntityType::Chest, "Items", NbtTag::List(Vec::new())),
+            (BlockEntityType::Hopper, "Items", NbtTag::List(Vec::new())),
+            (
+                BlockEntityType::ShulkerBox,
+                "Items",
+                NbtTag::List(Vec::new()),
+            ),
+            (
+                BlockEntityType::DecoratedPot,
+                "item",
+                NbtTag::Compound(bread.clone()),
+            ),
+            (
+                BlockEntityType::BrushableBlock,
+                "item",
+                NbtTag::Compound(bread),
+            ),
+        ];
+        for (kind, key, stacks) in cases {
+            let mut compound = NbtCompound::new();
+            compound.put_int("unmodelled", 7);
+            compound.put_string("LootTable", "example:old".to_owned());
+            compound.put_long("LootTableSeed", 5);
+            compound.put(key, stacks);
+            let mut expected = NbtCompound::new();
+            expected.put_int("unmodelled", 7);
+            expected.put_string("LootTable", "example:table".to_owned());
+
+            put_loot_table(&mut compound, "example:table".to_owned(), 0);
+            assert!(compound.eq_unordered(&expected), "{kind:?}: {compound:?}");
+
+            put_loot_table(&mut compound, "example:table".to_owned(), 9);
+            expected.put_long("LootTableSeed", 9);
+            assert!(compound.eq_unordered(&expected), "{kind:?}: {compound:?}");
+
+            let at = BlockPos::new(0, 0, 0);
+            let read = SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default());
+            assert!(read.fault.is_none(), "{kind:?}: {:?}", read.fault);
+            let entry = read.entity.modelled().expect("a modelled block entity");
+            let sent = entry.client_data(TrialSpawnerPhase::Other, corpus());
+            assert_eq!(sent.get("item"), None, "{kind:?}");
+        }
     }
 
     #[test]
@@ -1478,7 +1745,7 @@ mod tests {
         let (region, ..) = place(&placement(&template, &unlimited, Rotation::None, None));
         assert_eq!(
             region.writes.iter().filter(|(_, s)| *s == STONE).count(),
-            9 + 2,
+            9 + 1,
             "the limit clamps to the block count"
         );
     }
@@ -1587,8 +1854,13 @@ mod tests {
         assert_eq!(kept_dirt, expected);
         assert_eq!(
             region.writes.iter().filter(|(_, s)| *s == STONE).count(),
-            2,
+            1,
             "stone is not rottable and never drawn for"
+        );
+        assert_eq!(
+            region.writes.iter().filter(|(_, s)| *s == CHEST).count(),
+            1,
+            "a chest is not rottable either"
         );
     }
 

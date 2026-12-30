@@ -127,6 +127,8 @@ states the shape of eight values that are not components (standalone roots).
   release (experiment E47). `tools/vanilla-oracle/absent-fields/measure.py` writes it.
 - `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
   pack of experiment E43.
+- `tools/vanilla-server/experiments/block-entity-invalid/slots.jsonl`: the slots of saved stacks in
+  three block entities (experiment E9 of `block-entity-sync.md`).
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
   E42.
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
@@ -557,15 +559,31 @@ Experiment E38 shows the omission. The wire form of `minecraft:use_remainder` wi
 `minecraft:creative_slot_lock` gives a saved form without that entry. The fixture
 `docs/spec/fixtures/item-component-samples.json` holds this sample.
 
-**STK-SAV-010** (`source_suggested`, wire). The saved stack with slot is the saved stack with one
-more key:
+**STK-SAV-010** (`source_suggested_black_box_confirmed`, wire). The saved stack with slot is the
+saved stack with one more key:
 
 | Key | Saved form | Reader | Writer |
 |-----|------------|--------|--------|
-| `Slot` | a byte, read as unsigned: `0..255` | optional; the default is 0 | always writes it |
+| `Slot` | a byte, read as unsigned: `0..255` | optional; the default is 0 | always writes it, as a Byte tag |
 
-A list of such maps holds the slots of a container. The writer writes no element for a slot that
-holds the empty stack. A slot number larger than 255 is an error of the writer.
+The reader accepts each numeric tag. `Slot` is a place for an unsigned byte (REG-FLD-012):
+
+- a Byte tag gives its 8 bits as an unsigned number. Thus `-1b` gives 255;
+- each other numeric tag gives its integer part, toward zero. Thus `1s`, `1`, `1L`, `1.0f` and
+  `1.75d` give 1, and `-0.5d` gives 0;
+- a result out of `0..255` is an error, and the reader gives no stack (deviation D24).
+
+A tag that is not a number is an error of the key. In `Items` of a block entity, such a key counts as
+an absent key, so the slot is 0. For a player file, deviation D23 applies.
+
+A list of such maps holds the slots of a container. The order of its elements has no meaning, with
+one exception: when two elements have one slot, the slot holds the stack of the later element. An
+element whose slot the container does not have gives no stack. The other elements stay. The writer
+writes no element for a slot that holds the empty stack.
+
+A slot number larger than 255 is an error of the writer. This sentence has the provenance
+`source_suggested`. The statement about a player file has the provenance `design`. Experiment E9 of `block-entity-sync.md` shows the other statements for a
+campfire, a shelf and a chest.
 
 **STK-SAV-011** (`source_suggested_black_box_confirmed`, wire). The saved form has no other
 variant for SNBT. In SNBT, the saved stack is the same map in the syntax of `snbt.md`. In JSON,
@@ -4209,6 +4227,21 @@ row is `source_suggested`.
 - **Visible to the client**: yes. The player joins as a new player, and the log names the file.
 - **Bug reference**: none.
 - **Test**: a differential test uses no saved stack with an unknown name or with a wrong count.
+
+**D24.**
+
+- **Rule**: STK-SAV-010.
+- **Reference**: a `Slot` out of `0..255` keeps its low 8 bits. Thus `257`, `257.0d`, `-255` and
+  `4294967297L` give the slot 1. A Float or a Double out of the range of an int first becomes the
+  nearest limit of that range, so `4294967297.0d` gives 255. Not a number gives 0.
+- **mcrs**: the reader gives an error and no stack. Reason: such a number names no slot. The low bits
+  put the stack into a slot that the file does not name, and the stack can replace a valid stack
+  there.
+- **Visible to the client**: yes, only for a value that a tool or a command wrote. For example, a
+  campfire with one stack in `Slot:257` is empty.
+- **Bug reference**: none.
+- **Test**: a differential test uses no `Slot` out of `0..255`. A negative Byte tag is not out of the
+  range.
 
 ## 10. Unresolved
 

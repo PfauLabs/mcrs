@@ -139,7 +139,13 @@ pub(crate) fn chunk_of(
     let block_entities = column
         .block_entities
         .iter()
-        .map(|entity| entity.saved().clone())
+        .map(|entity| {
+            let mut saved = entity.saved().clone();
+            if !entity.is_opaque() {
+                saved.put_byte("keepPacked", 0);
+            }
+            saved
+        })
         .collect();
     let (block_ticks, fluid_ticks) = saved_ticks(&column.ticks)?;
     Ok(Chunk {
