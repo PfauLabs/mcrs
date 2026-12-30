@@ -341,13 +341,17 @@ app.add_generator::<PlotGrid>();
 ```
 
 - `GeneratorSettings` holds `TYPE` and requires `Serialize` and `DeserializeOwned`. `ColumnGenerator`
-  has it as a supertrait and holds `Plan`, `Error`, `plan` and `column`.
+  has it as a supertrait and holds `Plan`, `Error`, `plan`, `spawn` and `column`.
 - `DimensionTemplate::new` takes a `GeneratorSettings`, and `DimensionTemplate::from_generator` takes a
   `ChunkGenerator`. Settings that do not serialize give an error in the answer. A template needs only the
   type name and the serialized settings. Thus the engine does not link a world generation crate.
 - `plan` runs once for each open, on the compute pool. It receives the seed, the height of the dimension,
   the blocks, the heightmap predicates and the registries. It turns names into ids and returns a typed
   error.
+- `spawn` runs after the plan. It returns `GeneratorSpawn`: the start column of the search and the spawn
+  height. The default body returns the column `0 0` and the height 64. The engine calls it on the main
+  thread for the dimension of the world spawn at a first start, for the column and the height. It also
+  calls it in the build of each dimension whose type has a ceiling, for the height.
 - `column` runs on the pool for each column. The engine lends the `ColumnDraft` and uses it again. A
   write outside the column makes the column fail, and the log names its position. A generator whose
   columns are all equal makes one column in `plan` and copies it. A column that has a copy and a write
@@ -355,7 +359,7 @@ app.add_generator::<PlotGrid>();
 
 `column` sees only its own column. A generator that needs neighbours or its own scheduler uses the lower
 door, `add_generator_type`. It takes a row of `fn` pointers for one type id: read the settings, build
-the plan, attach the state. The noise generator uses this door, and `add_generator` fills the same row. Both
+the plan, give the spawn, attach the state. The noise generator uses this door, and `add_generator` fills the same row. Both
 doors end in one table, so the engine has one path for vanilla and for plugins.
 
 `add_generator_type` also adds the plugin that routes the column requests and delivers the columns.
@@ -399,12 +403,26 @@ The start list and each call go through the same steps:
    dimension is decided over the start list only.
 6. **Answer.** The answer goes to the world of the call.
 
-For a new world, the server writes `world_gen_settings.dat` and then `level.dat`, after each dimension of
-the start list has built. No other file of the world state is written before these two. Before this RFD,
-the writer of the world state and the reserve of birth ticks could write earlier.
+A first start has two steps more, because it chooses the world spawn (`persistence.md`, SAVE-NEW-004).
+The resource `FirstStart` holds the current step on the host, and it is absent after the first start:
 
-A stop during the first start cancels the openings when a dimension of the start list is not built. It
-leaves only `session.lock`, and the next start makes the world. The client makes the two files of its
+1. **`Opening`.** The dimensions of the start list build. Then the server writes
+   `world_gen_settings.dat`, and the dimensions land.
+2. **`Choosing`.** The `spawn` function of the generator gives a position or a start column. For a start
+   column, the host sends `ChooseSpawn` to the dimension. The respawn plugin searches the columns there
+   and answers with `SpawnChosen`. With no respawn plugin, the host takes the fallback position.
+3. The host writes `level.dat` with the spawn, removes `FirstStart`, and lets the joins in.
+
+No other file of the world state is written before these two. The dimension holds the columns that the
+search generates in memory until then. Before this RFD, the writer of the world state and the reserve of
+birth ticks could write earlier.
+
+The simulation stands still while `FirstStart` exists: each dimension gets the pause of the game. The
+columns still load and generate, because that work is outside the pause.
+
+A stop during the first start leaves a folder that starts again. In the step `Opening`, the stop cancels
+the openings and leaves only `session.lock`. In the step `Choosing`, it also leaves
+`world_gen_settings.dat`. The next start then reads the same seed and chooses the same spawn. The client makes the two files of its
 world before its local server starts. When the first start then fails, these files stay, and the next
 start tries again.
 
@@ -521,7 +539,7 @@ commit can change this table.
 - **`dimension-generator.md`:** the open types, the difference from DIM-GEN-001, and the two new sources of
   a recipe: `dimension.dat` and the list of the server plugin.
 - **`persistence.md`:** the two new files, the locks of a named folder, and the moment of the first write in
-  SAVE-NEW-003.
+  SAVE-NEW-003. SAVE-NEW-004 states the choice of the first world spawn.
 - **RFD 84:** this RFD removes `DimensionAssetsPlugin`.
 
 ## Objections

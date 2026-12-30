@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::generation_stage::RELEASABLE_COLUMNS;
-use crate::plan_dimensions::{NOISE, NoiseTables, plan, read};
+use crate::plan_dimensions::{NOISE, NoiseTables, plan, read, spawn};
 use crate::world_generation::{
     ReleasableColumns, WorldGeneration, attach, collect_world_columns, request_world_columns,
 };
@@ -40,6 +40,7 @@ impl Plugin for NoiseWorldgenPlugin {
             id: NOISE,
             read,
             plan,
+            spawn,
             attach,
         });
         app.world_mut()

@@ -29,6 +29,12 @@ impl ContainsEntity for InDimension {
     }
 }
 
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SearchTop {
+    Heightmap,
+    Height(i32),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct DimensionTypeConfig {
     pub min_y: i32,

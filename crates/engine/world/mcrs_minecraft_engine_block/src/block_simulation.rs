@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_block_update::{BlockDrops, BlockDropsRolled, FallReque
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionIndex};
-use mcrs_minecraft_engine_tick::{GamePause, TickSet, TickState};
+use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet, TickState};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_random::WorldSeed;
@@ -160,7 +160,9 @@ where
             FixedUpdate,
             (
                 index_random_ticks.run_if(resource_exists_and_changed::<Baked<RandomTickTable>>),
-                run_block_simulation::<B, D>.run_if(tables_baked::<B>),
+                run_block_simulation::<B, D>
+                    .run_if(tables_baked::<B>)
+                    .in_set(GameTickSystems),
             )
                 .chain()
                 .in_set(BlockSimulationSet),
@@ -182,21 +184,14 @@ struct RandomTicking<'w> {
     table: Res<'w, Baked<RandomTickTable>>,
     seed: Option<Res<'w, WorldSeed>>,
     tick_state: Option<Res<'w, TickState>>,
-    pause: Option<Res<'w, GamePause>>,
 }
 
 impl RandomTicking<'_> {
-    fn paused(&self) -> bool {
-        self.pause.as_deref().is_some_and(|pause| pause.is_paused())
-    }
-
     fn runs_normally(&self) -> bool {
-        !self.paused()
-            && self
-                .tick_state
-                .as_deref()
-                .copied()
-                .is_none_or(TickState::runs_normally)
+        self.tick_state
+            .as_deref()
+            .copied()
+            .is_none_or(TickState::runs_normally)
     }
 
     fn now(&self) -> GameTick {
@@ -287,10 +282,8 @@ where
     let marks = &mut *outlets.marks;
     marks.mark_writes(&stepper.out.writes);
     let marked = stepper.out.writes.len();
-    if !random.paused() {
-        let entities = stepper.block_entities(&block_entities);
-        marks.send_to_everyone(&entities, streams, &mut outlets.changes);
-    }
+    let entities = stepper.block_entities(&block_entities);
+    marks.send_to_everyone(&entities, streams, &mut outlets.changes);
     if random.runs_normally() {
         let phase = Phase::BlockEvents;
         stepper.phase(StepAt { now, phase });
