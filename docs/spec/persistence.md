@@ -1796,10 +1796,11 @@ dimension with the same dimension key again. A close has these steps:
    the answer, and the other dimensions continue their ticks.
 
 A dimension that opens gets a new data layer. The new data layer waits until the flush of each
-closed data layer is complete, also of a closed dimension with a different dimension key. Thus a
-dimension that opens again with the same dimension key answers no read request before that flush
-is complete. Each read then gets the changes of the save-all of step 1. The wait holds only the
-requests to the new data layer. No tick waits for it.
+earlier closed data layer of its folder is complete. The folder is the directory of its region
+files. A close of another folder does not delay it. Thus a dimension that opens again on the same
+folder answers no read request before that flush is complete. Each read then gets the changes of
+the save-all of step 1. The wait holds only the requests to the new data layer. No tick waits for
+it.
 
 The shutdown also waits for the flush of each closed dimension (SAVE-SHUTDOWN-001, step 3). A
 closed data layer gets no other request. Thus a column whose record write fails gets no new attempt
@@ -2131,6 +2132,11 @@ Provenance: `design`. RFD 80 gives the reasons. Kind: semantic. Confidence: high
   A create that fails after the lock leaves the folder and its `session.lock`.
 - **Read-only world:** the storage "world" keeps the changes in memory, and the server writes no
   `dimension.dat`. Such a dimension does not exist after its close.
+- **Save:** a user of the library can save one open dimension. The answer of this call covers the
+  changed columns of the dimension. It also covers the player files that the dimension owns. A
+  player who leaves the dimension during the save takes the write of the player file along. The
+  dimension that the player enters then owns this write. A player file write that fails during the
+  save gives the call an error.
 - **Errors:** in each of these cases, the call gets an error, and no file changes:
 
 | Case | Call |

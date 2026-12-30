@@ -1218,6 +1218,39 @@ mod tests {
     }
 
     #[test]
+    fn a_close_that_failed_before_the_final_save_fails_that_save() {
+        let mut cells = DimCells::default();
+        cells.end_close(Entity::PLACEHOLDER, false);
+
+        cells.request_save_all();
+        cells.request_last_save();
+        cells.flush_stores_and_wait();
+
+        assert!(cells.save_failed());
+    }
+
+    #[test]
+    fn a_removed_dimension_holds_the_writes_of_its_key_until_its_flush_ends() {
+        let mut labels = World::new();
+        let label = labels.spawn_empty().id();
+        let mut cells = DimCells::default();
+        let store = SharedStore::held(Backing::None, Placement::Thread);
+        let dim = dim(one_section(), store);
+        let key = dim.key.clone();
+        cells.add(label, SubApp::new(), Placement::Inline, dim);
+
+        assert!(cells.remove(label), "the dimension had an entry");
+        for retiring in cells.retiring.values_mut() {
+            retiring.stage = RetireStage::Saved;
+        }
+        cells.retire_saved(None);
+        assert!(cells.holds_writes_of(&key), "the flush did not end");
+
+        cells.flush_stores_and_wait();
+        assert!(!cells.holds_writes_of(&key), "the flush ended");
+    }
+
+    #[test]
     fn a_dimension_that_closes_before_its_disk_is_installed_keeps_its_writes() {
         let mut labels = World::new();
         let closed = labels.spawn_empty().id();
