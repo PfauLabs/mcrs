@@ -787,7 +787,7 @@ mod exhaustive {
                 let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(
-                    nbt.saved().get_string("id"),
+                    nbt.compound.get_string("id"),
                     type_of.get(block_id).copied(),
                     "{block_id} at {:?}",
                     block.pos

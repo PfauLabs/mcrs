@@ -12,5 +12,5 @@ pub use reorient::reorient;
 pub use template::{
     AppendLoot, BlockAgeTables, ChainKind, CompiledChain, CompiledProcessor, CompiledRule,
     EntitySpawning, Placement, PosRule, Processed, SettingsRandom, block_mask, compile_chain,
-    ignore_blocks, place_template, state,
+    ignore_blocks, place_template, put_loot_table, state,
 };
