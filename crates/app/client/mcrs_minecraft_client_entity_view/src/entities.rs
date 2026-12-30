@@ -5,7 +5,7 @@ use bevy::render::settings::WgpuLimits;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
-use mcrs_minecraft_client_entity::{ClientEntityMotion, VelocityApproach};
+use mcrs_minecraft_client_entity::{ClientEntityMotion, InWaterPlugin, VelocityApproach};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_animation::PropertyDeclarations;
@@ -27,6 +27,7 @@ impl Plugin for ClientEntityRenderPlugin {
         app.add_plugins((
             EntityViewPlugin,
             EntityRenderPlugin,
+            InWaterPlugin,
             crate::player_skins::PlayerSkinsPlugin,
             crate::local_player_avatar::LocalPlayerAvatarPlugin,
         ))

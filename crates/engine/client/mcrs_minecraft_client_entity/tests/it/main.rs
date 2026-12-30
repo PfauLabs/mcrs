@@ -13,7 +13,7 @@ use bevy_app::{App, FixedUpdate, PostUpdate, Update};
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
-use mcrs_minecraft_client_entity::{ClientEntityPlugin, NetworkEntities};
+use mcrs_minecraft_client_entity::{ClientEntityPlugin, InWaterPlugin, NetworkEntities};
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_client_session_fixtures::{receive, receive_together};
 use mcrs_minecraft_engine_entity_motion::Kinematics;
@@ -36,7 +36,7 @@ pub struct Client {
 impl Client {
     fn new() -> Self {
         let mut app = App::new();
-        app.add_plugins(ClientEntityPlugin);
+        app.add_plugins((ClientEntityPlugin, InWaterPlugin));
         let connection = app.world_mut().spawn(ConnectionState::Game).id();
         Self { app, connection }
     }

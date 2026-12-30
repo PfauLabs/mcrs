@@ -14,7 +14,6 @@ use mcrs_minecraft_motion_state::Transform;
 pub struct Motion {
     pub previous: Transform,
     pub delta_base: DVec3,
-    pub in_water: bool,
     pub interpolation: Interpolation,
 }
 
@@ -24,7 +23,6 @@ impl Motion {
         Self {
             previous: transform,
             delta_base,
-            in_water: false,
             interpolation: Interpolation::default(),
         }
     }

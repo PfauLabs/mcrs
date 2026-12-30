@@ -4,7 +4,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_engine_entity_data::insert_kind;
-use mcrs_minecraft_entity_kind::FluidTest;
 use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::ShownHealth;
@@ -66,7 +65,6 @@ pub fn host_living_entity(
         ShownHealth::default(),
         Living::new(transform.rotation.yaw()),
         Equipment::default(),
-        FluidTest::BeforeMove,
     ))
 }
 

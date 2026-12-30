@@ -15,6 +15,7 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
 
 use crate::arm_swing::ArmSwing;
+use crate::in_water::InWater;
 #[cfg(feature = "bevy")]
 use crate::render_flags::RenderFlagsChanged;
 use crate::render_flags::{RenderFlags, RenderFlagsQuery, RenderFlagsRow, draws_fire};
@@ -27,7 +28,12 @@ pub const MOVING_DISTANCE: f64 = 1e-5;
 
 pub type RenderInputsQuery = (
     &'static EntityType,
-    (&'static Transform, &'static Motion, &'static KindTicks),
+    (
+        &'static Transform,
+        &'static Motion,
+        &'static KindTicks,
+        Option<&'static InWater>,
+    ),
     &'static OnGround,
     &'static Age,
     Option<&'static Living>,
@@ -59,6 +65,7 @@ pub struct RenderInputs<'a> {
     pub transform: &'a Transform,
     pub motion: &'a Motion,
     pub ticks: &'a KindTicks,
+    pub in_water: bool,
     pub on_ground: &'a OnGround,
     pub age: &'a Age,
     pub living: Option<&'a Living>,
@@ -77,7 +84,12 @@ pub struct RenderInputs<'a> {
 impl<'a>
     From<(
         &'a EntityType,
-        (&'a Transform, &'a Motion, &'a KindTicks),
+        (
+            &'a Transform,
+            &'a Motion,
+            &'a KindTicks,
+            Option<&'a InWater>,
+        ),
         &'a OnGround,
         &'a Age,
         Option<&'a Living>,
@@ -96,7 +108,7 @@ impl<'a>
     fn from(
         (
             kind,
-            (transform, motion, ticks),
+            (transform, motion, ticks, in_water),
             on_ground,
             age,
             living,
@@ -112,7 +124,12 @@ impl<'a>
             warden,
         ): (
             &'a EntityType,
-            (&'a Transform, &'a Motion, &'a KindTicks),
+            (
+                &'a Transform,
+                &'a Motion,
+                &'a KindTicks,
+                Option<&'a InWater>,
+            ),
             &'a OnGround,
             &'a Age,
             Option<&'a Living>,
@@ -133,6 +150,7 @@ impl<'a>
             transform,
             motion,
             ticks,
+            in_water: in_water.is_some_and(|in_water| in_water.0),
             on_ground,
             age,
             living,
@@ -295,7 +313,7 @@ impl RenderInputs<'_> {
             position_delta: movement,
             moving: movement.abs().max_element() > MOVING_DISTANCE,
             on_ground: self.on_ground.0,
-            in_water: motion.in_water,
+            in_water: self.in_water,
             upside_down: self.flags.upside_down,
             riding: false,
             has_rider: false,

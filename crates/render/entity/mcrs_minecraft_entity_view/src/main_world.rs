@@ -14,8 +14,8 @@ use mcrs_minecraft_entity_visual::{
     walk::WalkFrame,
 };
 use mcrs_minecraft_entity_visual_frame::{
-    ArmSwing, EntityLight, FrameValues, RenderInputs, RenderInputsQuery, RenderStateChanged,
-    SleepingBed, TickVelocity, WardenEvents, draws_fire, is_upside_down,
+    ArmSwing, EntityLight, FrameValues, InWater, RenderInputs, RenderInputsQuery,
+    RenderStateChanged, SleepingBed, TickVelocity, WardenEvents, draws_fire, is_upside_down,
 };
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::Equippable;
@@ -665,6 +665,7 @@ type InputChanged = Or<(
     Or<(
         Changed<PhysicsTransform>,
         Changed<Motion>,
+        Changed<InWater>,
         Changed<OnGround>,
         RenderStateChanged,
     )>,

@@ -5225,7 +5225,6 @@ dependencies = [
  "mcrs_minecraft_client_session_fixtures",
  "mcrs_minecraft_client_world_time",
  "mcrs_minecraft_collision_query",
- "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_environment",

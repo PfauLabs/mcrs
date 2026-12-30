@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
-use mcrs_minecraft_entity_kind::{FluidTest, LivingKind, has_kind};
+use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{EntityScale, ShownHealth};
 use mcrs_minecraft_entity_visual::{
@@ -110,9 +110,6 @@ fn on_add_entity(
     ));
     insert_kind(spawned.reborrow(), kind);
     insert_entity_form(spawned.reborrow(), kind);
-    if let Some(test) = FluidTest::of(kind) {
-        spawned.insert(test);
-    }
     let velocity = packet.movement.0;
     if is_simulated(kind) {
         let start = BodyStart::new(BodyState {

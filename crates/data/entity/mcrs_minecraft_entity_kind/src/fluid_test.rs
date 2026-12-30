@@ -1,7 +1,5 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
-#[cfg_attr(feature = "bevy", component(immutable))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FluidTest {
     BeforeMove,

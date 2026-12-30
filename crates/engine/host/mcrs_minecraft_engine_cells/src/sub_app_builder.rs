@@ -31,7 +31,6 @@ use mcrs_minecraft_engine_dimension::{
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
-use mcrs_minecraft_engine_player_state::DepartureRequests;
 use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn};
 use mcrs_minecraft_engine_tick::TickSet;
@@ -248,7 +247,6 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<CommandHandoff>();
     sub_app.add_message::<ShutdownRequest>();
     sub_app.init_resource::<DimMail>();
-    sub_app.init_resource::<DepartureRequests>();
     sub_app.init_resource::<ForeignPlayers>();
     sub_app.init_resource::<OwnPlayers>();
     sub_app.add_systems(Last, report_own_players);

@@ -16,7 +16,7 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_player_state::{EnterLevel, PlayerMotionSet};
+use mcrs_minecraft_engine_player_state::{DepartureRequests, EnterLevel, PlayerMotionSet};
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     AnnounceOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerSpawn, OpList,
@@ -35,6 +35,7 @@ pub enum InboundPlayerDespawnSet {
 impl Plugin for PlayerFlowPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameRules>();
+        app.init_resource::<DepartureRequests>();
         app.init_resource::<DefaultGameMode>();
         app.init_resource::<persistence::PlayerSaveQueue>();
         app.init_resource::<DimPlayerIndex>();
