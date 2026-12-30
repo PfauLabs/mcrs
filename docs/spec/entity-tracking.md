@@ -422,7 +422,8 @@ for `<entity>`.
    compound with TRK-SUM-003.
 5. Compute the UUID (TRK-LIFE-002). Make a spawn request of `type` at `pos` in
    the source dimension, with the values of the keys of the compound. The request has a rotation only
-   when the compound has the key `Rotation` (TRK-SUM-005). It has no velocity. When `setup` is true,
+   when the compound has the key `Rotation` (TRK-SUM-005). It has no velocity, except for a type whose
+   specification allows the key `Motion` (FBK-DAT-004 of `falling-block.md`). When `setup` is true,
    the mob also gets the first spawn setup of its type.
 6. If an entity with the same UUID exists in the dimension, fail with
    `commands.summon.failed.uuid`. A new UUID of PHY-CMP-013 cannot collide in practice, so G1 does not
@@ -453,8 +454,8 @@ hold only these keys:
   (`persistence.md`), and `NoAI`, `Rotation` and `PersistenceRequired`, with the values of
   TRK-SUM-005, and `DeathLootTable` and `DeathLootTableSeed`, with the values of TRK-SUM-010;
 - for a type that the column "Types" of TRK-SUM-005 names: the key of that row;
-- for a type of TRK-TYPE-005: the keys that its specification allows (for example FBK-DAT-004 of
-  `falling-block.md`).
+- for a type of TRK-TYPE-005: only the keys that its specification lists (for example FBK-DAT-004 of
+  `falling-block.md`). The keys of a mob do not apply to such a type by themselves.
 
 A `UUID` with a wrong value counts as absent. A compound with another key fails with
 `commands.summon.failed`. TRK-DEV-002 records this. A compound makes the mob without the first spawn
@@ -576,6 +577,9 @@ broadcast flag set. The display name of a mob without a custom name is:
 - with the hover event `show_entity`: the type, the UUID and the same translatable text as the
   name;
 - with the insertion: the UUID in its text form with hyphens.
+
+FBK-DAT-005 of `falling-block.md` states the display name of a falling block. The hover event and the
+insertion stay as in the list.
 
 Experiment: as an operator, run `summon minecraft:zombified_piglin ~ ~ ~ {}` and capture the
 `system_chat` packet. Compare its text with the list above.
