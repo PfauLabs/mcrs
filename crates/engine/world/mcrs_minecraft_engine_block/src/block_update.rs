@@ -164,16 +164,12 @@ impl StepBlockEntities<'_> {
         let replaced = self
             .writes
             .iter()
-            .any(|write| write.pos == pos && replaces_block(self.blocks, write.old, write.new));
+            .any(|write| write.pos == pos && self.blocks.replaces_block(write.old, write.new));
         if replaced {
             return None;
         }
         block_entity_update(block_entity, state, self.blocks).map(PacketPayload::BlockEntityData)
     }
-}
-
-pub(crate) fn replaces_block(blocks: &Blocks, old: BlockStateId, new: BlockStateId) -> bool {
-    blocks.block_index(old) != blocks.block_index(new)
 }
 
 fn block_payload<S: SectionBlocks>(

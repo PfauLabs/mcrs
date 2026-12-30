@@ -361,19 +361,11 @@ fn take_unplaceable(
 ) -> Vec<SavedBlockEntity> {
     entries
         .extract_if(.., |entry| {
-            let unplaceable = row_of(entry)
+            row_of(entry)
                 .and_then(|row| row.checked_sub(min_section_y))
                 .and_then(|index| usize::try_from(index).ok())
                 .and_then(|index| sections.get(index))
-                .is_none();
-            if unplaceable {
-                tracing::warn!(
-                    id = entry.saved().get_string("id"),
-                    position = ?entry.position(),
-                    "a stored block entity is outside its dimension and only stays in the save"
-                );
-            }
-            unplaceable
+                .is_none()
         })
         .collect()
 }

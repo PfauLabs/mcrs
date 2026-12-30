@@ -3,6 +3,7 @@ use bevy_ecs::event::{EntityEvent, EventPattern};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Has, Local, On, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading};
 use mcrs_minecraft_engine_section::{
@@ -14,7 +15,7 @@ use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
 use crate::section_edits::SectionEdits;
-use crate::stored_column::SavedLight;
+use crate::stored_column::{RawBlockEntities, SavedLight};
 use crate::stored_columns_landing::TakenFromStore;
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -44,6 +45,24 @@ pub(crate) fn mark_changed_sections(
             if let Some(mut light) = light {
                 light.set_if_neq(SavedLight::Stale);
             }
+        }
+    }
+}
+
+pub(crate) fn drop_replaced_kept_entries(
+    mut placed: MessageReader<BlockPlaced>,
+    blocks: Res<Blocks>,
+    mut sections: Query<&mut RawBlockEntities>,
+) {
+    for placed in placed.read() {
+        if !blocks.replaces_block(placed.old_state, placed.new_state) {
+            continue;
+        }
+        let at = Some(placed.block_pos);
+        if let Ok(mut kept) = sections.get_mut(placed.chunk)
+            && kept.0.iter().any(|entry| entry.position() == at)
+        {
+            kept.0.retain(|entry| entry.position() != at);
         }
     }
 }

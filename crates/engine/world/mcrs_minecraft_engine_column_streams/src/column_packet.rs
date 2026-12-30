@@ -80,6 +80,36 @@ pub(crate) struct ColumnWire<'a> {
     pub(crate) names: Option<&'a RegistryNames<'a>>,
 }
 
+fn chunk_entries(
+    column: ColumnPos,
+    stored: &StoredColumn,
+    blocks: &Blocks,
+    names: Option<&RegistryNames<'_>>,
+) -> Vec<ChunkDataBlockEntity<'static>> {
+    let entries = || stored.block_entities.iter();
+    let valid = entries().filter(|entry| !entry.is_opaque());
+    let kept = entries().filter(|entry| entry.is_opaque());
+    let mut sent: Vec<ChunkDataBlockEntity<'static>> = Vec::new();
+    for entry in valid.chain(kept) {
+        let Some(pos) = entry.position() else {
+            continue;
+        };
+        let Some(packet) = stored
+            .block_state(column, pos)
+            .and_then(|state| packet_entry(entry, state, blocks, names))
+        else {
+            continue;
+        };
+        let given = |other: &ChunkDataBlockEntity| {
+            (other.packed_xz, other.y) == (packet.packed_xz, packet.y)
+        };
+        if !(entry.is_opaque() && sent.iter().any(given)) {
+            sent.push(packet);
+        }
+    }
+    sent
+}
+
 pub(crate) fn encode_stored_column(
     column: ColumnPos,
     stored: &StoredColumn,
@@ -110,15 +140,7 @@ pub(crate) fn encode_stored_column(
             return None;
         }
     }
-    let block_entities: Vec<ChunkDataBlockEntity<'static>> = stored
-        .block_entities
-        .iter()
-        .filter_map(|entry| {
-            let pos = entry.position()?;
-            let state = stored.block_state(ColumnPos::from(pos), pos)?;
-            packet_entry(entry, state, blocks, names)
-        })
-        .collect();
+    let block_entities = chunk_entries(column, stored, blocks, names);
     let light_data = light.data(stored);
     let ColumnHeightmapSet {
         surface,
@@ -177,6 +199,7 @@ fn client_heightmaps<'a>(
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_anvil::StoredSection;
+    use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity};
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
     use mcrs_minecraft_chunk::{
         BlockLight, ChunkBlocks, ColumnHeights, LightStorage, PalettedContainer, SectionKind,
@@ -184,6 +207,7 @@ mod tests {
     };
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_engine_section::SectionStates;
+    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use mcrs_minecraft_registry_fixtures::{block_state, test_registries};
@@ -351,6 +375,53 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_position_has_one_chunk_entry_and_the_valid_block_entity_gives_it() {
+        let entry = |kind: &str, x: i32| {
+            let mut compound = NbtCompound::new();
+            compound.put_string("id", kind.to_owned());
+            compound.put_int("x", x);
+            compound.put_int("y", 0);
+            compound.put_int("z", 0);
+            SavedBlockEntity::read(compound, |_| JigsawFront::default()).entity
+        };
+        let kept = |x| {
+            let mut compound = entry("minecraft:sign", x).saved().clone();
+            compound.put_string("id", "test:unknown".to_owned());
+            SavedBlockEntity::Kept(compound)
+        };
+        let mut cells = vec![BlockStateId::AIR; LocalPos::COUNT];
+        cells[..3].fill(block_state("minecraft:oak_sign", &[]));
+        let mut stored = two_row_column();
+        stored.sections = vec![StoredSection::new(
+            ChunkBlocks::new(SectionStates::from_cells(&cells).expect("one state per cell")),
+            BiomePalette::default(),
+            None,
+            None,
+        )];
+        stored.block_entities = vec![
+            kept(0),
+            entry("minecraft:sign", 0),
+            kept(1),
+            kept(1),
+            entry("minecraft:sign", 2),
+        ];
+
+        let sent = chunk_entries(
+            ColumnPos::new(0, 0),
+            &stored,
+            mcrs_minecraft_registry_fixtures::blocks(),
+            None,
+        );
+
+        assert_eq!(
+            sent.iter()
+                .map(|entry| (entry.packed_xz, entry.data.child_tags.is_empty()))
+                .collect::<Vec<_>>(),
+            [(0x00, false), (0x20, false), (0x10, true)]
+        );
     }
 
     #[test]

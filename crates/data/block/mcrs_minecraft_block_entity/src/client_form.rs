@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 
-use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::canonical_component;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -138,7 +137,7 @@ impl Form {
             (Form::Location, NbtTag::String(text)) => location(text).map(NbtTag::String),
             (Form::Text, _) => text(tag, lost, 0),
             (Form::Side, NbtTag::Compound(held)) => side(held, lost),
-            (Form::BlockState, _) => rewritten::<BlockState>(tag),
+            (Form::BlockState, _) => Some(tag.clone()),
             (Form::Compound, NbtTag::Compound(_)) => Some(tag.clone()),
             (Form::Patterns, NbtTag::List(layers)) => Some(listed(layers, lost, pattern_layer)),
             (Form::Sherds, NbtTag::Compound(sides)) => Some(NbtTag::Compound(sherds(sides, lost))),

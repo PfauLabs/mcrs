@@ -1,6 +1,8 @@
 use std::fmt;
 
+use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_predicate::block_state::client_block_state;
 use mcrs_minecraft_nbt::Error;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
@@ -13,6 +15,7 @@ use crate::client_data::{
 use crate::{ContainerData, JigsawFront, TypedBlockEntity};
 
 const AXES: [&str; 3] = ["x", "y", "z"];
+const BLOCK_STATE: &str = "blockState";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SavedBlockEntity {
@@ -232,10 +235,6 @@ impl ModelledBlockEntity {
         position_in(&self.saved)
     }
 
-    pub fn saved(&self) -> &NbtCompound {
-        &self.saved
-    }
-
     pub fn set_loot(&mut self, table: String, seed: i64) -> Result<(), NoLootTable> {
         let stacks = match loot_of(self.kind) {
             Loot::Never => return Err(NoLootTable),
@@ -253,9 +252,20 @@ impl ModelledBlockEntity {
     }
 
     #[must_use]
-    pub fn client_data(&self, phase: TrialSpawnerPhase) -> NbtCompound {
+    pub fn client_data(&self, phase: TrialSpawnerPhase, blocks: &BlockDefinitions) -> NbtCompound {
         let loaded = self.client.as_deref().unwrap_or(&self.saved);
-        sent_data(self.kind, loaded, phase)
+        let mut data = sent_data(self.kind, loaded, phase);
+        if self.kind == BlockEntityType::Piston {
+            let state = client_block_state(self.saved.get(BLOCK_STATE), blocks);
+            data.put(BLOCK_STATE, state.tag);
+        }
+        data
+    }
+
+    #[must_use]
+    pub fn has_unread_block_state(&self, blocks: &BlockDefinitions) -> bool {
+        self.kind == BlockEntityType::Piston
+            && client_block_state(self.saved.get(BLOCK_STATE), blocks).unread
     }
 }
 

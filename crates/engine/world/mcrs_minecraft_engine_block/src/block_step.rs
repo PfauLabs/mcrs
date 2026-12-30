@@ -36,7 +36,7 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::block_turn::BlockBreak;
-use crate::block_update::{BroadcastMarks, StepBlockEntities, replaces_block};
+use crate::block_update::{BroadcastMarks, StepBlockEntities};
 use crate::cell_volume::CellVolume;
 
 #[derive(Clone, Debug)]
@@ -297,7 +297,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             let Some(chunk) = view.section_entity(chunk_pos) else {
                 continue;
             };
-            if replaces_block(self.definitions, write.old, write.new)
+            if self.definitions.replaces_block(write.old, write.new)
                 && let Some((entity, _)) = block_entities.at(chunk, write.pos)
             {
                 outlets.commands.entity(entity).try_despawn();

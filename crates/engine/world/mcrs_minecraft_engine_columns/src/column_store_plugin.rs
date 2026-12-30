@@ -15,8 +15,8 @@ use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::cold_columns::{
-    SaveRequest, mark_block_entity, mark_changed_sections, report_cold_columns,
-    save_loaded_columns, write_cold_columns,
+    SaveRequest, drop_replaced_kept_entries, mark_block_entity, mark_changed_sections,
+    report_cold_columns, save_loaded_columns, write_cold_columns,
 };
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
@@ -100,6 +100,8 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                     .before(ColdStageLandSet),
                 (
                     mark_changed_sections.run_if(on_message::<BlockPlaced>),
+                    drop_replaced_kept_entries.run_if(on_message::<BlockPlaced>),
+                    drop_replaced_kept_entries.run_if(on_message::<BlockPlaced>),
                     report_cold_columns.run_if(on_message::<ColumnCoverage>),
                     write_cold_columns
                         .run_if(on_message::<ColumnCoverage>)
