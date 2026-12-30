@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{
     Dimension, DimensionLabel, DimensionTypeConfig, GameRules, RunningDimension, RunningDimensions,
 };
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn};
 use mcrs_minecraft_game_mode::GameMode;
@@ -94,7 +94,11 @@ impl SpawnSite<'_, '_> {
             dimension: target.label,
             transform: Transform {
                 translation,
-                rotation: spawn_rotation(self.saved.as_deref()),
+                rotation: self
+                    .saved
+                    .as_deref()
+                    .map(SavedSpawn::rotation)
+                    .unwrap_or_default(),
             },
             search,
         })
@@ -111,7 +115,11 @@ impl SpawnSite<'_, '_> {
             .map_or(ArrivedSpawn::Waiting, |translation| {
                 ArrivedSpawn::At(Transform {
                     translation,
-                    rotation: spawn_rotation(self.saved.as_deref()),
+                    rotation: self
+                        .saved
+                        .as_deref()
+                        .map(SavedSpawn::rotation)
+                        .unwrap_or_default(),
                 })
             })
     }
@@ -133,7 +141,9 @@ impl SpawnSite<'_, '_> {
     }
 
     fn spawn_centre(&self) -> DVec3 {
-        lower_face_centre(spawn_block(self.saved.as_deref()))
+        self.saved
+            .as_deref()
+            .map_or(DVec3::new(0.5, 0.0, 0.5), SavedSpawn::bottom_centre)
     }
 
     fn join_columns(&self) -> SpawnColumns {
@@ -246,12 +256,6 @@ fn spawn_block(saved: Option<&SavedSpawn>) -> BlockPos {
     saved.map_or(BlockPos::new(0, 0, 0), |saved| {
         let [x, y, z] = saved.0.pos;
         BlockPos::new(x, y, z)
-    })
-}
-
-fn spawn_rotation(saved: Option<&SavedSpawn>) -> Rotation {
-    saved.map_or(Rotation::new(0.0, 0.0), |saved| {
-        Rotation::new(saved.0.yaw, saved.0.pitch)
     })
 }
 

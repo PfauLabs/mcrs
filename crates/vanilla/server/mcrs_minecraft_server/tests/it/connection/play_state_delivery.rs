@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
 use mcrs_minecraft_player_file_fixtures::test_profile;
-use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::support;
 
@@ -115,41 +114,4 @@ fn play_login_targets_host_anchor() {
         }
         other => panic!("PlayerLogin target must be SinglePlayer(session), got {other:?}"),
     }
-}
-
-#[test]
-fn the_login_lists_the_baked_dimensions_in_order() {
-    let mut dimensions = support::preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
-    let extra = dimensions
-        .values()
-        .next()
-        .expect("the preset has a dimension")
-        .clone();
-    dimensions.insert("test:extra".parse().unwrap(), extra);
-    let listed = support::baked(&dimensions, test_registries())
-        .into_iter()
-        .map(|(key, _)| key)
-        .collect();
-    let mut app = build_host_app();
-    let dim_label = spawn_subapp(&mut app);
-
-    let login = crate::host_app::join(&mut app, dim_label, listed);
-    let listed: Vec<&str> = login
-        .dimensions
-        .iter()
-        .map(mcrs_minecraft_resource::ResourceKeyBuf::as_str)
-        .collect();
-    assert_eq!(
-        listed,
-        [
-            "minecraft:overworld",
-            "minecraft:the_nether",
-            "minecraft:the_end",
-            "test:extra"
-        ]
-    );
-    assert_eq!(
-        login.player_spawn_info.dimension.as_str(),
-        "minecraft:overworld"
-    );
 }

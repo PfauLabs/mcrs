@@ -272,6 +272,106 @@ fn a_joining_player_enters_its_saved_dimension_or_else_the_overworld() {
 }
 
 #[test]
+fn a_file_without_a_dimension_keeps_its_position_when_the_spawn_dimension_is_closed() {
+    use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
+    use mcrs_minecraft_engine_entity::Rotation;
+    use mcrs_minecraft_engine_shared::SavedSpawn;
+    use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+    use mcrs_minecraft_save::{PlayerDat, RespawnData, write_player_dat};
+
+    #[derive(Resource, Default)]
+    struct Poses(Vec<JoinPose>);
+
+    fn keep_poses(mut routed: MessageReader<RoutedInput>, mut poses: ResMut<Poses>) {
+        let messages = routed.read().flat_map(|input| &input.control);
+        poses.0.extend(messages.filter_map(|message| match message {
+            ToDim::Prepare(join) => Some(join.pose),
+            _ => None,
+        }));
+    }
+
+    let mut app = build_host_app();
+    let save = std::env::temp_dir().join(format!("mcrs-closed-spawn-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&save).unwrap();
+    app.insert_resource(WorldSource(save.clone()));
+    app.insert_resource(WorldSave(save.clone()));
+    app.init_resource::<Poses>();
+    app.add_systems(
+        TickDimensions,
+        keep_poses
+            .after(TickDimensionsSet::Route)
+            .before(TickDimensionsSet::Tick),
+    );
+    app.insert_resource(SavedSpawn(RespawnData {
+        dimension: "test:gone".parse().unwrap(),
+        ..RespawnData::default()
+    }));
+    live_dimension(
+        &mut app,
+        mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
+    );
+    let (connection, _) = spawn_accepted_connection(&mut app);
+    let uuid = app
+        .world()
+        .get::<GameProfile>(connection)
+        .expect("profile")
+        .id;
+    let at = DVec3::new(10.5, 70.0, -3.5);
+    write_player_dat(&save, uuid, &{
+        let data_version = PlayerDat::default().data_version;
+        let mut dat = PlayerDat::new(data_version, NbtCompound::new());
+        dat.root
+            .put_list("Pos", at.to_array().map(NbtTag::Double).to_vec());
+        dat.root
+            .put_list("Rotation", [90.0, 10.0].map(NbtTag::Float).to_vec());
+        dat
+    })
+    .unwrap();
+
+    crate::host_app::start_preparation(&mut app, connection);
+    app.update();
+
+    assert_eq!(
+        app.world().resource::<Poses>().0,
+        [JoinPose::At(Transform {
+            translation: at,
+            rotation: Rotation::new(90.0, 10.0),
+        })]
+    );
+    std::fs::remove_dir_all(&save).unwrap();
+}
+
+#[test]
+fn the_login_lists_the_open_dimensions_in_order() {
+    let mut app = build_host_app();
+    let labels = [
+        "test:extra",
+        "minecraft:the_end",
+        "minecraft:overworld",
+        "minecraft:the_nether",
+    ]
+    .map(|name| live_dimension(&mut app, name.parse().unwrap()));
+    let (connection, host_anchor) = spawn_accepted_connection(&mut app);
+
+    enter_prepared_world(&mut app, connection, host_anchor);
+
+    let lists: Vec<Vec<String>> = labels
+        .into_iter()
+        .flat_map(|label| take_control(&mut app, label))
+        .map(|spawn| spawn.dimensions.iter().map(ToString::to_string).collect())
+        .collect();
+    assert_eq!(
+        lists,
+        [[
+            "minecraft:overworld",
+            "minecraft:the_nether",
+            "minecraft:the_end",
+            "test:extra"
+        ]]
+    );
+}
+
+#[test]
 fn a_player_whose_saved_dimension_opens_slowly_at_the_start_enters_it() {
     use mcrs_minecraft_engine_dimension::{WorldSave, WorldSource};
     use mcrs_minecraft_save::{PlayerDat, write_player_dat};

@@ -24,7 +24,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_item_registries::registry_names::ListedNames;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_save::{RespawnData, player_dat_path, read_player_dat};
+use mcrs_minecraft_save::{player_dat_path, read_player_dat};
 use mcrs_minecraft_text::Text;
 use std::mem;
 
@@ -67,7 +67,7 @@ impl JoinSources<'_> {
 
     fn read(&self, profile: &GameProfile) -> JoiningPlayer {
         let (saved_dimension, mut snapshot) = self.load_player(profile);
-        let spawn = self.saved_spawn.as_deref().map(|spawn| &spawn.0);
+        let spawn = self.saved_spawn.as_deref();
         let spawn_override = self.spawn_override.as_deref().map(|spawn| spawn.0);
         let pose = join_placement(&snapshot, spawn, spawn_override).unwrap_or_else(|err| {
             tracing::error!(uuid = %profile.id, "player pose not loaded, never saving it: {err}");
@@ -79,13 +79,13 @@ impl JoinSources<'_> {
         });
         JoiningPlayer {
             request: JoinRequest {
-                saved_dimension: if spawn_override.is_some() {
-                    None
-                } else {
-                    saved_dimension.or_else(|| spawn.map(|spawn| spawn.dimension.clone()))
+                destination: match saved_dimension {
+                    _ if spawn_override.is_some() => Destination::FirstDimension,
+                    Some(key) => Destination::Saved(key),
+                    None => Destination::WorldSpawn,
                 },
                 pose,
-                spawn_rotation: spawn_rotation(spawn),
+                spawn_rotation: spawn.map(SavedSpawn::rotation).unwrap_or_default(),
             },
             snapshot,
         }
@@ -99,9 +99,16 @@ struct JoiningPlayer {
 
 #[derive(Component, Debug)]
 pub(crate) struct JoinRequest {
-    saved_dimension: Option<ResourceKeyBuf<Dimension>>,
+    destination: Destination,
     pose: JoinPose,
     spawn_rotation: Rotation,
+}
+
+#[derive(Debug)]
+enum Destination {
+    Saved(ResourceKeyBuf<Dimension>),
+    WorldSpawn,
+    FirstDimension,
 }
 
 #[derive(Component, Clone, Copy, Debug)]
@@ -137,23 +144,16 @@ impl From<&JoinPrepared> for PreparedJoin {
     }
 }
 
-fn spawn_rotation(spawn: Option<&RespawnData>) -> Rotation {
-    spawn.map_or(Rotation::new(0.0, 0.0), |spawn| {
-        Rotation::new(spawn.yaw, spawn.pitch)
-    })
-}
-
 fn join_placement(
     snapshot: &PersistedSnapshot,
-    spawn: Option<&RespawnData>,
+    spawn: Option<&SavedSpawn>,
     spawn_override: Option<DVec3>,
 ) -> Result<JoinPose, PersistedError> {
     let pos = snapshot.pos()?;
-    let rotation = snapshot
-        .rotation()?
-        .map_or(spawn_rotation(spawn), |[yaw, pitch]| {
-            Rotation::new(yaw, pitch)
-        });
+    let rotation = match snapshot.rotation()? {
+        Some([yaw, pitch]) => Rotation::new(yaw, pitch),
+        None => spawn.map(SavedSpawn::rotation).unwrap_or_default(),
+    };
     Ok(match spawn_override.or(pos) {
         Some(translation) => JoinPose::At(Transform {
             translation,
@@ -181,7 +181,12 @@ pub(crate) fn request_joins(
 }
 
 pub(crate) fn place_joins(
-    mut sessions: Query<(&Session, &JoinRequest, &mut SessionPlacement)>,
+    mut sessions: Query<(
+        &Session,
+        &GameProfile,
+        &mut JoinRequest,
+        &mut SessionPlacement,
+    )>,
     live_dims: Query<
         (Entity, &ResourceKeyBuf<Dimension>),
         (With<DimSubAppHandle>, Without<ClosedDoor>),
@@ -197,24 +202,28 @@ pub(crate) fn place_joins(
             .find(|(_, live)| *live == key)
             .map(|(label, _)| label)
     };
-    for (&Session(session), request, mut placement) in &mut sessions {
+    for (&Session(session), profile, mut request, mut placement) in &mut sessions {
         let left = match placement.place() {
             Place::Unplaced => None,
             Place::Preparing(dim) if closed_doors.contains(dim) => Some(dim),
             Place::Preparing(_) | Place::Joining(_) | Place::InDim(_) => continue,
         };
-        let asked = match &request.saved_dimension {
-            Some(saved) => live(saved),
-            None => running.world_spawn().and_then(|first| live(&first.key)),
+        let asked = match &request.destination {
+            Destination::Saved(key) => live(key),
+            Destination::WorldSpawn => world_spawn.label(),
+            Destination::FirstDimension => running.iter().next().and_then(|first| live(&first.key)),
         };
-        let at_spawn = || {
-            Some((
-                world_spawn.label()?,
-                JoinPose::Facing(request.spawn_rotation),
-            ))
-        };
-        let Some((dim, pose)) = asked.map(|dim| (dim, request.pose)).or_else(at_spawn) else {
-            continue;
+        let (dim, pose, closed) = if let Some(dim) = asked {
+            (dim, request.pose, None)
+        } else {
+            let Some(dim) = world_spawn.label() else {
+                continue;
+            };
+            let closed = match &request.destination {
+                Destination::Saved(key) => Some(key.clone()),
+                Destination::WorldSpawn | Destination::FirstDimension => None,
+            };
+            (dim, JoinPose::Facing(request.spawn_rotation), closed)
         };
         if let Some(left) = left
             && !dim_inputs.send_control(left, ToDim::Despawn(InboundPlayerDespawn { session }))
@@ -224,6 +233,15 @@ pub(crate) fn place_joins(
         let join = PrepareJoin { session, pose };
         if dim_inputs.send_control(dim, ToDim::Prepare(join)) {
             placement.set(Place::Preparing(dim));
+            if let Some(key) = closed {
+                tracing::info!(
+                    name = %profile.username,
+                    dimension = %key,
+                    "the saved dimension is closed; the player joins at the world spawn"
+                );
+                request.destination = Destination::WorldSpawn;
+                request.pose = pose;
+            }
         }
     }
 }
@@ -349,14 +367,15 @@ pub(crate) fn send_entries(
 mod tests {
     use super::*;
     use bevy_math::DVec3;
+    use mcrs_minecraft_save::RespawnData;
 
-    fn spawn() -> RespawnData {
-        RespawnData {
+    fn spawn() -> SavedSpawn {
+        SavedSpawn(RespawnData {
             pos: [100, 64, -50],
             yaw: 30.0,
             pitch: -5.0,
             ..RespawnData::default()
-        }
+        })
     }
 
     fn pose_snapshot(at: DVec3, rotation: Option<[f32; 2]>) -> PersistedSnapshot {
@@ -406,7 +425,7 @@ mod tests {
                 placed,
                 JoinPose::Facing(Rotation::new(expected[0], expected[1])),
                 "SAVE-PLAYER-001: no position before the spawn placement, rotation {rotation:?} with spawn {:?}",
-                spawn.map(|spawn| spawn.pos)
+                spawn.map(|spawn| spawn.0.pos)
             );
         }
     }
