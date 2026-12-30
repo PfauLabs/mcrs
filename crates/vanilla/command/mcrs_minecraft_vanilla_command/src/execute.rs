@@ -263,7 +263,7 @@ impl ExecuteView<'_, '_> {
         let state = &invocation.source;
         let source = context.source(state)?;
         let at = |pos: Coordinates| {
-            block_floor(pos.position(source.position, source.anchor_position(), source.look()))
+            block_floor(pos.position(source.position, source.anchor_position(), source.look))
         };
         match test {
             Test::Entity(entities) => self.found.with(|out| {
@@ -353,7 +353,10 @@ fn fork_source(
                     position: target.position(),
                     ..*state
                 },
-                Each::RotatedAs => state.with_look(target.look()),
+                Each::RotatedAs => SourceState {
+                    look: target.look(),
+                    ..*state
+                },
                 Each::Facing(anchor) => facing_target(anchor, state, from, target),
             });
         }
@@ -369,7 +372,7 @@ fn change_source(
     let source = context.source(&call.invocation.source)?;
     let state = call.invocation.source.clone();
     let from = source.anchor_position();
-    let at = |pos: Coordinates| pos.position(source.position, from, source.look());
+    let at = |pos: Coordinates| pos.position(source.position, from, source.look);
     Ok(Modified::One(match call.input {
         Change::Positioned(pos) => SourceState {
             position: at(pos),
@@ -377,8 +380,14 @@ fn change_source(
             ..state
         },
         Change::PositionedOver(heightmap) => positioned_over(&dimension, heightmap, state)?,
-        Change::Rotated(rotation) => state.with_look(rotation.resolve(source.look())),
-        Change::Facing(pos) => state.with_look(rotation_toward(from, at(pos))),
+        Change::Rotated(rotation) => SourceState {
+            look: rotation.resolve(source.look),
+            ..state
+        },
+        Change::Facing(pos) => SourceState {
+            look: rotation_toward(from, at(pos)),
+            ..state
+        },
         Change::Align(axes) => SourceState {
             position: align(axes, state.position),
             ..state
@@ -490,9 +499,9 @@ fn at_target(targets: &CommandTargets, state: &SourceState, target: EntityView<'
     SourceState {
         dimension: target.dimension_label(targets, state.dimension),
         position: target.position(),
+        look: target.look(),
         ..*state
     }
-    .with_look(target.look())
 }
 
 fn facing_target(
@@ -502,5 +511,8 @@ fn facing_target(
     target: EntityView<'_>,
 ) -> SourceState {
     let to = mcrs_minecraft_command::anchored(anchor, target.position(), target.eye_height());
-    state.with_look(rotation_toward(from, to))
+    SourceState {
+        look: rotation_toward(from, to),
+        ..*state
+    }
 }

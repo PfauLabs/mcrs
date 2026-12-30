@@ -36,7 +36,7 @@ mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_mob_effect = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_motion_state = { workspace = true, features = ["bevy", "wire"] }
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_swing.workspace = true
 rustc-hash.workspace = true

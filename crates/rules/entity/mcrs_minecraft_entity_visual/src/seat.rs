@@ -150,7 +150,7 @@ impl Seat {
         };
         Self {
             position: at.position,
-            yaw: at.yaw,
+            yaw: at.look.yaw,
             shape,
             rule,
         }

@@ -17,7 +17,7 @@ pub(crate) fn living_entity(kind: EntityType) -> impl Bundle {
         Age::new(0),
         Pose::default(),
         ShownHealth::default(),
-        Living::new(placement.yaw),
+        Living::new(placement.look.yaw),
         Equipment::default(),
     )
 }

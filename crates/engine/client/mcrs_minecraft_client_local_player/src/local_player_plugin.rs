@@ -146,8 +146,7 @@ fn teleport_of(packet: &ClientboundPlayerPosition) -> Teleport {
     Teleport {
         position: packet.position,
         velocity: packet.velocity,
-        yaw: packet.look.yaw,
-        pitch: packet.look.pitch,
+        look: packet.look,
         relative: packet.flags,
     }
 }

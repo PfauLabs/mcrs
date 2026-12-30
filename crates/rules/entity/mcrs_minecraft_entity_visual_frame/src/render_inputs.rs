@@ -222,8 +222,8 @@ impl RenderInputs<'_> {
             let motion = self.motion;
             let yaw = trig::wrap_degrees(trig::alerp(
                 partial_tick,
-                motion.previous.yaw,
-                motion.current.yaw,
+                motion.previous.look.yaw,
+                motion.current.look.yaw,
             ));
             return LivingFrame {
                 body_yaw: yaw,
@@ -256,7 +256,11 @@ impl RenderInputs<'_> {
         let form = self.form;
         let position = motion.frame_position(partial_tick);
         let alive = !self.health.is_dying();
-        let pitch = numeric::lerp(partial_tick, motion.previous.pitch, motion.current.pitch);
+        let pitch = numeric::lerp(
+            partial_tick,
+            motion.previous.look.pitch,
+            motion.current.look.pitch,
+        );
         let LivingFrame {
             body_yaw,
             head_yaw,
@@ -318,8 +322,10 @@ impl RenderInputs<'_> {
             bed_y_rotation: bed.and_then(bed_y_rotation).unwrap_or(body_yaw),
             has_bed: bed.is_some(),
             sleep_rotation: if form.pose == Pose::Sleeping {
-                bed.and_then(bed_y_rotation)
-                    .unwrap_or_else(|| self.living.map_or(motion.current.yaw, |held| held.body_yaw))
+                bed.and_then(bed_y_rotation).unwrap_or_else(|| {
+                    self.living
+                        .map_or(motion.current.look.yaw, |held| held.body_yaw)
+                })
             } else {
                 0.0
             },

@@ -167,7 +167,7 @@ fn summon_entity(
     let source = context.source(&call.invocation.source)?;
     let position = match pos {
         Some(coordinates) => {
-            coordinates.position(source.position, source.anchor_position(), source.look())
+            coordinates.position(source.position, source.anchor_position(), source.look)
         }
         None => source.position,
     };

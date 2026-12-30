@@ -18,8 +18,7 @@ pub struct SourceState {
     pub mob: Option<SourceMob>,
     pub dimension: Entity,
     pub position: DVec3,
-    pub yaw: f32,
-    pub pitch: f32,
+    pub look: Look,
     pub anchor: LookAnchor,
 }
 
@@ -36,8 +35,7 @@ impl SourceState {
             mob: None,
             dimension,
             position: transform.translation,
-            yaw: transform.rotation.yaw(),
-            pitch: transform.rotation.pitch(),
+            look: transform.rotation.into(),
             anchor: LookAnchor::Feet,
         }
     }
@@ -49,18 +47,8 @@ impl SourceState {
             mob: None,
             dimension,
             position: DVec3::ZERO,
-            yaw: 0.0,
-            pitch: 0.0,
+            look: Look::default(),
             anchor: LookAnchor::Feet,
-        }
-    }
-
-    #[must_use]
-    pub fn with_look(&self, look: Look) -> Self {
-        Self {
-            yaw: look.yaw,
-            pitch: look.pitch,
-            ..*self
         }
     }
 }

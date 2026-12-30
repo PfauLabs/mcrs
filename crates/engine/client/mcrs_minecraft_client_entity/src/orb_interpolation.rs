@@ -8,10 +8,10 @@ pub(crate) fn step_orb_turns(mut orbs: Populated<(Ref<Age>, &mut Motion, &mut Or
         if !ticked(&age) || !turn.is_active() {
             continue;
         }
-        let next = turn.step(motion.current.rotation());
-        if motion.current.rotation() != next {
-            motion.current.yaw = next.yaw;
-            motion.current.pitch = next.pitch;
+        let next = turn.step(motion.current.look);
+        if motion.current.look != next {
+            motion.current.look.yaw = next.yaw;
+            motion.current.look.pitch = next.pitch;
         }
     }
 }

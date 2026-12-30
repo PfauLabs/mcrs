@@ -167,9 +167,9 @@ pub(crate) fn pose_inventory_figure(
             living.head_yaw = head_yaw;
             living.previous_head_yaw = head_yaw;
         }
-        if motion.current.pitch != pitch {
-            motion.current.pitch = pitch;
-            motion.previous.pitch = pitch;
+        if motion.current.look.pitch != pitch {
+            motion.current.look.pitch = pitch;
+            motion.previous.look.pitch = pitch;
         }
     }
 }

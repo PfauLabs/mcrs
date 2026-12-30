@@ -189,8 +189,8 @@ impl Facing {
                 }
             }
             None => Self {
-                body_yaw: motion.current.yaw,
-                head_yaw: motion.current.yaw,
+                body_yaw: motion.current.look.yaw,
+                head_yaw: motion.current.look.yaw,
                 ..Self::default()
             },
         }
@@ -257,7 +257,7 @@ fn write_entity_tick(
     let dying = health.copied().unwrap_or_default().is_dying();
     let frame = posed.then(|| run.partial_tick(clock.partial_tick));
     let facing = Facing::of(motion, living, dying, frame);
-    let pitch = (motion.current.pitch / 180.0 * 32767.0)
+    let pitch = (motion.current.look.pitch / 180.0 * 32767.0)
         .round()
         .clamp(-32767.0, 32767.0) as i16;
     let block = block.as_ivec3();

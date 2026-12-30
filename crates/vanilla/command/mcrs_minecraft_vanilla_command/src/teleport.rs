@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::{OrientationState, Rotation, Transform, Velocity};
+use mcrs_minecraft_motion_state::{Rotation, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::{
     DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
 };
@@ -279,8 +279,7 @@ fn destination(
             Turn::Keep => (location, None, None),
             Turn::Rotate(rotation) => (location, Some(rotation), None),
             Turn::FacePosition(position) => {
-                let at =
-                    position.position(source.position, source.anchor_position(), source.look());
+                let at = position.position(source.position, source.anchor_position(), source.look);
                 (location, None, Some(Facing::Position(at)))
             }
         },
@@ -288,8 +287,8 @@ fn destination(
     Ok(Destination {
         to: Teleport {
             dimension: call.source.dimension,
-            position: location.position(source.position, source.anchor_position(), source.look()),
-            rotation: rotation.map(|rotation| rotation.resolve(source.look())),
+            position: location.position(source.position, source.anchor_position(), source.look),
+            rotation: rotation.map(|rotation| rotation.resolve(source.look)),
             relative_position: location.relative(),
             relative_rotation: rotation.map_or(
                 RelativeRotation {
@@ -456,10 +455,8 @@ fn facing(
 }
 
 fn step_of(current: Transform, to: &Teleport, dimension_change: DimensionChange) -> Step {
-    let from = OrientationState::facing(current.rotation.yaw(), current.rotation.pitch());
-    let look = to
-        .rotation
-        .map_or(from, |look| OrientationState::facing(look.yaw, look.pitch));
+    let from = Look::from(current.rotation);
+    let look = to.rotation.unwrap_or(from);
     relative_move(
         current.translation,
         from,
@@ -474,7 +471,7 @@ fn step_of(current: Transform, to: &Teleport, dimension_change: DimensionChange)
 fn turned_to(from: Transform, anchor: LookAnchor, eye_height: f32, target: DVec3) -> Rotation {
     let eyes = mcrs_minecraft_command::anchored(anchor, from.translation, f64::from(eye_height));
     let look = mcrs_minecraft_command_coordinate::rotation_toward(eyes, target);
-    Rotation::new(look.yaw, look.pitch)
+    Rotation::from_look(look)
 }
 
 pub(crate) fn apply(
@@ -547,10 +544,7 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
     let arrival = Arrival {
         transform,
         position: step.position,
-        look: Look {
-            yaw: step.yaw,
-            pitch: step.pitch,
-        },
+        look: step.look,
         flags: step.relative,
         look_at: facing.map(|(target, entity)| ClientboundPlayerLookAt {
             from: to.anchor,
@@ -599,7 +593,7 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Plac
         current.rotation.into(),
         &step,
     );
-    let mut rotation = Rotation::new(moved.look.yaw, moved.look.pitch);
+    let mut rotation = moved.rotation;
     let mut body_yaw = TeleportBodyYaw::Keep;
     if let Some((target, _)) = facing {
         let from = Transform {

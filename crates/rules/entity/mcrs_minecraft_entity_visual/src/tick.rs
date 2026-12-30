@@ -40,7 +40,7 @@ pub fn tick_entity(
     if let Some(living) = living {
         tick_living(kind, motion, living);
     }
-    motion.previous.yaw = unwrap_towards(motion.previous.yaw, motion.current.yaw);
+    motion.previous.look.yaw = unwrap_towards(motion.previous.look.yaw, motion.current.look.yaw);
 }
 
 fn tick_living(kind: EntityType, motion: &Motion, tick: LivingTick<'_>) {
@@ -74,7 +74,7 @@ fn tick_living(kind: EntityType, motion: &Motion, tick: LivingTick<'_>) {
 
     if let Some(limits) = HeadLimits::of(kind) {
         let turn = living.body_turn.follow(
-            motion.current.yaw,
+            motion.current.look.yaw,
             living.head_yaw,
             living.body_yaw,
             horizontal,
@@ -84,7 +84,7 @@ fn tick_living(kind: EntityType, motion: &Motion, tick: LivingTick<'_>) {
         living.head_yaw = turn.head_yaw;
     } else if LivingKind::of(kind).is_some() {
         living.body_yaw =
-            body_turn::follow_movement(motion.current.yaw, living.body_yaw, horizontal);
+            body_turn::follow_movement(motion.current.look.yaw, living.body_yaw, horizontal);
     }
 
     living.previous_head_yaw = unwrap_towards(living.previous_head_yaw, living.head_yaw);

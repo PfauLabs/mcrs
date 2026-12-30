@@ -202,7 +202,7 @@ fn walk(world: &mut World, pigs: &mut [Pig], seed: &mut u64) {
         let position = &mut motion.current.position;
         position.x = (position.x - direction.sin() * f64::from(step)).clamp(0.0, side);
         position.z = (position.z + direction.cos() * f64::from(step)).clamp(0.0, side);
-        motion.current.yaw = pig.heading;
+        motion.current.look.yaw = pig.heading;
         let mut living = entity.get_mut::<Living>().unwrap();
         living.previous_body_yaw = living.body_yaw;
         living.previous_head_yaw = living.head_yaw;

@@ -5864,6 +5864,7 @@ name = "mcrs_minecraft_client_ticks"
 version = "0.6.0"
 dependencies = [
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_resource",
  "thiserror 2.0.18",
 ]

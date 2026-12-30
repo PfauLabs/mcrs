@@ -186,17 +186,16 @@ impl TeleportSync {
 #[must_use]
 pub fn teleport_to(known: Transform, destination: Transform) -> Teleport {
     let mut relative = RelativeFlags::VELOCITY;
-    let (yaw, pitch) = if destination.rotation == known.rotation {
+    let look = if destination.rotation == known.rotation {
         relative |= RelativeFlags::ROTATION;
-        (0.0, 0.0)
+        Look::default()
     } else {
-        (destination.rotation.yaw(), destination.rotation.pitch())
+        destination.rotation.into()
     };
     Teleport {
         position: destination.translation,
         velocity: DVec3::ZERO,
-        yaw,
-        pitch,
+        look,
         relative,
     }
 }
@@ -211,7 +210,7 @@ pub fn landing(known: Transform, teleport: &Teleport) -> Transform {
     );
     Transform {
         translation: moved.position,
-        rotation: Rotation::new(moved.look.yaw, moved.look.pitch),
+        rotation: moved.rotation,
     }
 }
 
@@ -221,10 +220,7 @@ pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlay
         teleport_id: VarInt(teleport_id),
         position: teleport.position,
         velocity: teleport.velocity,
-        look: Look {
-            yaw: teleport.yaw,
-            pitch: teleport.pitch,
-        },
+        look: teleport.look,
         flags: teleport.relative,
     }
 }

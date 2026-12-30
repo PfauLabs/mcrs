@@ -156,8 +156,7 @@ fn get_block(
         scale,
     } = call.input;
     let source = context.source(&call.invocation.source)?;
-    let pos =
-        block_floor(target.position(source.position, source.anchor_position(), source.look()));
+    let pos = block_floor(target.position(source.position, source.anchor_position(), source.look));
     dimension.readable(pos)?;
     let entry = dimension
         .block_entity(pos)

@@ -3,6 +3,7 @@ use mcrs_minecraft_client_player::{
     LocalMotion, LocalPlayerAvatar, LocalPlayerTick, PreviousPosition,
 };
 use mcrs_minecraft_client_session::{InSession, LocalPlayer, LocalPlayerSpawned};
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_visual::{
     CameraEntity, CameraMode, HostOf, HostTick, host_living_entity,
@@ -13,7 +14,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Invisible, ShownHealth};
 use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_visual::{
-    ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, TickRun,
+    ClientEntityTick, Living, Motion, PacketPath, Placement, TickRun,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
@@ -125,7 +126,7 @@ fn feed_local_player_tick(
     motion.snap(Placement::new(**previous, yaw, pitch));
     motion.start(
         Some(PacketPath::Linear(transform.translation)),
-        Some(Rotation { yaw, pitch }),
+        Some(Look { yaw, pitch }),
         1,
     );
     if living.head_yaw != yaw {
@@ -294,8 +295,8 @@ mod tests {
         }
         let motion = app.world().get::<Motion>(avatar).unwrap();
         assert_eq!(motion.current.position, DVec3::new(10.0, 64.0, -3.0));
-        assert_eq!(motion.current.yaw, 90.0);
-        assert_eq!(motion.current.pitch, 15.0);
+        assert_eq!(motion.current.look.yaw, 90.0);
+        assert_eq!(motion.current.look.pitch, 15.0);
         let living = app.world().get::<Living>(avatar).unwrap();
         assert_eq!((living.previous_head_yaw, living.head_yaw), (0.0, 90.0));
     }

@@ -118,8 +118,7 @@ pub(crate) fn teleport_of(packet: &ClientboundTeleportEntity) -> Teleport {
     Teleport {
         position: packet.position,
         velocity: packet.velocity,
-        yaw: packet.look.yaw,
-        pitch: packet.look.pitch,
+        look: packet.look,
         relative: packet.relatives,
     }
 }

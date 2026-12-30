@@ -1,7 +1,3 @@
-#![no_std]
-
-extern crate alloc;
-
 mod age;
 mod body;
 mod body_rotation;

@@ -2,7 +2,8 @@ use glam::DVec3;
 
 use crate::interpolation::{Interpolation, Start};
 use crate::path::PacketPath;
-use crate::placement::{Placement, Rotation};
+use crate::placement::Placement;
+use mcrs_minecraft_core::Look;
 
 #[cfg_attr(
     feature = "bevy",
@@ -35,7 +36,7 @@ impl Motion {
         self.previous = placement;
     }
 
-    pub fn start(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>, length: u32) {
+    pub fn start(&mut self, path: Option<PacketPath>, rotation: Option<Look>, length: u32) {
         if let Start::Snap(placement) =
             self.interpolation
                 .start(self.current, path, rotation, length)
@@ -47,7 +48,7 @@ impl Motion {
     pub fn replace_target(
         &mut self,
         path: Option<PacketPath>,
-        rotation: Option<Rotation>,
+        rotation: Option<Look>,
         length: u32,
     ) {
         if let Start::Snap(placement) =

@@ -412,7 +412,7 @@ fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
             "{}",
             context("path after")
         );
-        assert_angle(motion.current.pitch, row.pitch, &context("pitch"));
+        assert_angle(motion.current.look.pitch, row.pitch, &context("pitch"));
         assert_angle(living.body_yaw, row.body_yaw, &context("body yaw"));
         assert_angle(
             living.previous_body_yaw,

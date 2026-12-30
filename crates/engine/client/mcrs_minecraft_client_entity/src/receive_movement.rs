@@ -12,8 +12,7 @@ use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
-    interpolation_length,
+    KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, interpolation_length,
 };
 use mcrs_minecraft_motion_state::{OnGround, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::teleported;
@@ -42,7 +41,7 @@ pub(crate) fn add_observers(app: &mut bevy_app::App) {
 fn relative_move(
     network_id: i32,
     motion_delta: Option<&VecDelta>,
-    rotation: Option<Rotation>,
+    rotation: Option<Look>,
     on_ground: bool,
     entities: &NetworkEntities,
     mut query: Query<'_, '_, MovedEntity>,
@@ -86,7 +85,7 @@ fn on_move_entity_pos_rot(
     mut query: Query<MovedEntity>,
 ) {
     if let Some(packet) = event.packet() {
-        let rotation = Rotation {
+        let rotation = Look {
             yaw: packet.y_rot.to_degrees(),
             pitch: packet.x_rot.to_degrees(),
         };
@@ -107,7 +106,7 @@ fn on_move_entity_rot(
     mut query: Query<MovedEntity>,
 ) {
     if let Some(packet) = event.packet() {
-        let rotation = Rotation {
+        let rotation = Look {
             yaw: packet.y_rot.to_degrees(),
             pitch: packet.x_rot.to_degrees(),
         };
@@ -156,15 +155,16 @@ fn on_position_sync(
     if moved.motion.delta_base != end {
         moved.motion.delta_base = end;
     }
-    let rotation = Rotation {
-        yaw: packet.look.yaw,
-        pitch: packet.look.pitch,
-    };
+    let rotation = packet.look;
     let current = moved.current().position;
     let ticks_here =
         *moved.kind == EntityType::Player || in_ticking_area(columns.as_deref(), current);
     if !ticks_here || snaps(current, end) {
-        moved.snap(Placement::new(end, rotation.yaw, rotation.pitch), end);
+        let placement = Placement {
+            position: end,
+            look: rotation,
+        };
+        moved.snap(placement, end);
     } else {
         moved.update(Some(path), Some(rotation));
     }
@@ -197,14 +197,14 @@ fn on_teleport_entity(
     let landed = teleported(
         reference.position,
         moved.velocity.0,
-        Look {
-            yaw: reference.yaw,
-            pitch: reference.pitch,
-        },
+        reference.look,
         &teleport_of(&packet),
     );
     let position = landed.position;
-    let placement = Placement::new(position, landed.look.yaw, landed.look.pitch);
+    let placement = Placement {
+        position,
+        look: landed.rotation.into(),
+    };
     if snaps(current.position, position) {
         let previous = moved.motion.previous.position;
         let moved_by = position - current.position;
@@ -337,44 +337,43 @@ impl MovedEntityItem<'_, '_> {
 
     pub(crate) fn current(&self) -> Placement {
         let current = self.motion.current;
-        self.simulated.as_ref().map_or(current, |simulated| {
-            Placement::new(simulated.transform.translation, current.yaw, current.pitch)
-        })
+        self.simulated
+            .as_ref()
+            .map_or(current, |simulated| Placement {
+                position: simulated.transform.translation,
+                look: current.look,
+            })
     }
 
     pub(crate) fn reference(&self) -> Placement {
         let current = self.current();
         match (self.is_simulated(), &self.orb) {
-            (true, Some((orb, turn))) => {
-                let rotation = turn.reference(current.rotation());
-                Placement::new(
-                    orb.reference(current.position),
-                    rotation.yaw,
-                    rotation.pitch,
-                )
-            }
+            (true, Some((orb, turn))) => Placement {
+                position: orb.reference(current.position),
+                look: turn.reference(current.look),
+            },
             (true, None) => current,
             (false, _) => self.motion.interpolation.reference(current),
         }
     }
 
-    fn start_orb(&mut self, end: Option<DVec3>, rotation: Option<Rotation>) {
+    fn start_orb(&mut self, end: Option<DVec3>, rotation: Option<Look>) {
         let current = self.current();
         if let Some((orb, turn)) = self.orb.as_mut() {
             let position = end.unwrap_or(orb.reference(current.position));
-            let rotation = rotation.unwrap_or(turn.reference(current.rotation()));
+            let rotation = rotation.unwrap_or(turn.reference(current.look));
             let unchanged = orb.is_active()
                 && orb.reference(current.position) == position
-                && turn.reference(current.rotation()) == rotation;
+                && turn.reference(current.look) == rotation;
             if unchanged {
                 return;
             }
             orb.start(current.position, position);
-            turn.start(current.rotation(), rotation);
+            turn.start(current.look, rotation);
         }
     }
 
-    fn start_motion(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>) {
+    fn start_motion(&mut self, path: Option<PacketPath>, rotation: Option<Look>) {
         let length = interpolation_length(*self.kind, self.kind_data);
         if let Some(KindData::TeleportDuration(_)) = self.kind_data {
             self.motion.replace_target(path, rotation, length);
@@ -383,20 +382,15 @@ impl MovedEntityItem<'_, '_> {
         }
     }
 
-    fn set_rotation(&mut self, rotation: Rotation) {
+    fn set_rotation(&mut self, rotation: Look) {
         set_field(
             self.motion.reborrow(),
-            |motion| &mut motion.current.yaw,
-            rotation.yaw,
-        );
-        set_field(
-            self.motion.reborrow(),
-            |motion| &mut motion.current.pitch,
-            rotation.pitch,
+            |motion| &mut motion.current.look,
+            rotation,
         );
     }
 
-    pub(crate) fn update(&mut self, path: Option<PacketPath>, rotation: Option<Rotation>) {
+    pub(crate) fn update(&mut self, path: Option<PacketPath>, rotation: Option<Look>) {
         let end = path.as_ref().and_then(PacketPath::end);
         match (self.is_simulated(), self.orb.is_some()) {
             (true, true) => self.start_orb(end, rotation),
@@ -417,16 +411,16 @@ impl MovedEntityItem<'_, '_> {
     fn teleport_along(&mut self, placement: Placement) {
         match (self.is_simulated(), self.orb.is_some()) {
             (true, true) => {
-                self.start_orb(Some(placement.position), Some(placement.rotation()));
+                self.start_orb(Some(placement.position), Some(placement.look));
             }
             (true, false) => {
                 self.set_position(placement.position);
-                self.set_rotation(placement.rotation());
+                self.set_rotation(placement.look);
             }
             (false, _) => {
                 self.start_motion(
                     Some(PacketPath::Linear(placement.position)),
-                    Some(placement.rotation()),
+                    Some(placement.look),
                 );
             }
         }
@@ -435,7 +429,7 @@ impl MovedEntityItem<'_, '_> {
     pub(crate) fn snap(&mut self, placement: Placement, previous_position: DVec3) {
         if self.is_simulated() {
             self.set_position(placement.position);
-            self.set_rotation(placement.rotation());
+            self.set_rotation(placement.look);
         } else {
             set_field(
                 self.motion.reborrow(),
@@ -446,7 +440,10 @@ impl MovedEntityItem<'_, '_> {
         set_field(
             self.motion.reborrow(),
             |motion| &mut motion.previous,
-            Placement::new(previous_position, placement.yaw, placement.pitch),
+            Placement {
+                position: previous_position,
+                look: placement.look,
+            },
         );
     }
 

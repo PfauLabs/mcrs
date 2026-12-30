@@ -359,7 +359,10 @@ fn the_orb_rotation_wraps_the_yaw_and_clamps_the_pitch() {
         for (yaw, pitch) in case.yaws.into_iter().zip(case.pitches) {
             client.tick();
             let seen = client.inputs(ID, |inputs| {
-                (inputs.motion.current.yaw, inputs.motion.current.pitch)
+                (
+                    inputs.motion.current.look.yaw,
+                    inputs.motion.current.look.pitch,
+                )
             });
             assert_eq!(
                 seen,

@@ -160,7 +160,7 @@ fn handle_move_pos_rot(on: On<Received<ServerboundMovePlayerPosRot>>, mut player
             on.entity,
             PlayerMove {
                 position: Some(p.position.into()),
-                look: Some(Rotation::new(p.look.yaw, p.look.pitch)),
+                look: Some(Rotation::from_look(p.look)),
                 on_ground: OnGround(p.flags.on_ground()),
             },
         );
@@ -172,7 +172,7 @@ fn handle_move_rot(on: On<Received<ServerboundMovePlayerRot>>, mut players: Movi
         players.accept(
             on.entity,
             PlayerMove {
-                look: Some(Rotation::new(p.look.yaw, p.look.pitch)),
+                look: Some(Rotation::from_look(p.look)),
                 on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
@@ -324,8 +324,7 @@ fn resend(
     let teleport = Teleport {
         position: destination.translation,
         velocity: DVec3::ZERO,
-        yaw: rotation.yaw(),
-        pitch: rotation.pitch(),
+        look: rotation.into(),
         relative: RelativeFlags::empty(),
     };
     position(owner, teleport_id, &teleport)
@@ -397,7 +396,7 @@ fn handle_accept_teleportation(
         packets.write(invalid_movement(owner));
         return;
     }
-    let look = Rotation::new(accept.look.yaw, accept.look.pitch);
+    let look = Rotation::from_look(accept.look);
     match state.accept(accept.teleport_id.0, position, look) {
         AcceptOutcome::Mismatch { destination } => {
             let id = state.sent(destination, *time);
@@ -633,7 +632,7 @@ mod tests {
             .collect();
         let transform = *world.get::<Transform>(player).unwrap();
         let state = world.get::<TeleportSync>(player).unwrap();
-        let look = Rotation::new(case.look.yaw, case.look.pitch);
+        let look = Rotation::from_look(case.look);
         if sent.is_empty() {
             let confirmed = transform == start.with_rotation(look)
                 && state.pending().is_none()
