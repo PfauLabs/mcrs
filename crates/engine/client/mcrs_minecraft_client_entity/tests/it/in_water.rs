@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_registry_fixtures::test_corpus;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::passengers::set_passengers;
 use crate::simulated_step::{client_over_a_floor, set_entry, set_type_entry, stack};
@@ -180,43 +180,87 @@ fn the_box_in_the_water_has_the_size_of_the_type_and_of_the_entity_data() {
     }
 }
 
+fn move_to(end: DVec3) -> ClientboundEntityPositionSync {
+    ClientboundEntityPositionSync {
+        entity_id: VarInt(SWIMMER),
+        position: PositionPath::Linear(end),
+        look: Look::default(),
+        head_yaw: 0.0,
+        on_ground: false,
+    }
+}
+
+fn flags(client: &mut Client, ticks: usize) -> Vec<bool> {
+    let step = |_| {
+        client.tick();
+        in_water(client)
+    };
+    (0..ticks).map(step).collect()
+}
+
 #[test]
-fn an_entity_that_ticks_leaves_the_water_and_a_stopped_entity_keeps_its_flag() {
-    for (name, kind, end, expected) in [
+fn an_interpolated_entity_leaves_the_water_in_the_tick_of_its_step() {
+    let mut client = over(&[(CELL, fluid("minecraft:water", "0"))]);
+    client.receive(add_entity(SWIMMER, EntityType::Pig, CENTRE, 0.0, 0.0));
+    assert_eq!(flags(&mut client, 1), [true]);
+    client.receive(move_to(CENTRE.with_y(6.0)));
+    assert_eq!(flags(&mut client, 3), [true, false, false]);
+}
+
+#[test]
+fn a_type_with_no_fluid_test_is_never_in_water() {
+    let sand = test_corpus().0.default_state("minecraft:sand");
+    let sand = sand.expect("the corpus has it");
+    for (kind, expected) in [
+        (EntityType::FallingBlock, false),
+        (EntityType::EndCrystal, false),
+        (EntityType::ItemFrame, false),
+        (EntityType::Interaction, false),
+        (EntityType::Marker, false),
+        (EntityType::Tnt, true),
+        (EntityType::Minecart, true),
+        (EntityType::OakBoat, true),
+    ] {
+        let mut client = over(&[(CELL, fluid("minecraft:water", "0"))]);
+        let mut packet = add_entity(SWIMMER, kind, CENTRE, 0.0, 0.0);
+        packet.data = VarInt(i32::from(sand.number()));
+        client.receive(packet);
+        assert_eq!(flags(&mut client, 2), [expected; 2], "{kind:?}");
+    }
+}
+
+#[test]
+fn a_simulated_entity_is_in_water_at_its_position_of_the_test() {
+    for (name, kind, y, expected) in [
+        ("TNT after its fall", EntityType::Tnt, 4.9, [true; 3]),
         (
-            "above the water",
-            EntityType::Pig,
-            CENTRE.with_y(6.0),
-            false,
+            "an orb before its fall",
+            EntityType::ExperienceOrb,
+            4.9,
+            [false, false, true],
         ),
         (
-            "a player where no column is loaded",
-            EntityType::Player,
-            CENTRE.with_x(88.5),
-            false,
-        ),
-        (
-            "a mob where no column is loaded",
-            EntityType::Pig,
-            CENTRE.with_x(88.5),
-            true,
+            "an orb after its first tick",
+            EntityType::ExperienceOrb,
+            4.0,
+            [false, true, true],
         ),
     ] {
         let mut client = over(&[(CELL, fluid("minecraft:water", "0"))]);
+        client.receive(add_entity(SWIMMER, kind, CENTRE.with_y(y), 0.0, 0.0));
+        assert_eq!(flags(&mut client, 3), expected, "{name}");
+    }
+}
+
+#[test]
+fn an_entity_keeps_its_flag_while_it_does_not_tick() {
+    for (kind, expected) in [(EntityType::Pig, true), (EntityType::Player, false)] {
+        let mut client = over(&[(CELL, fluid("minecraft:water", "0"))]);
         client.receive(add_entity(SWIMMER, kind, CENTRE, 0.0, 0.0));
-        client.tick();
-        assert!(in_water(&mut client), "{name}");
-        client.receive(ClientboundEntityPositionSync {
-            entity_id: VarInt(SWIMMER),
-            position: PositionPath::Linear(end),
-            look: Look::default(),
-            head_yaw: 0.0,
-            on_ground: false,
-        });
-        for _ in 0..5 {
-            client.tick();
-        }
-        assert_eq!(in_water(&mut client), expected, "{name}");
+        assert_eq!(flags(&mut client, 1), [true], "{kind:?}");
+        let mut store = client.app.world_mut().resource_mut::<ColumnStore>();
+        store.remove(ColumnPos::new(0, 0));
+        assert_eq!(flags(&mut client, 2), [expected; 2], "{kind:?}");
     }
 }
 

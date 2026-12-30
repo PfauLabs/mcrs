@@ -3,11 +3,11 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::{boat_passenger_in_water, entity_in_water};
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_engine_entity::Riding;
-use mcrs_minecraft_engine_entity_motion_state::ticked;
+use mcrs_minecraft_engine_entity_motion_state::{StepOutcome, ticked};
 use mcrs_minecraft_engine_entity_visual::HostOf;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityFormQuery, KindTicks, Motion, entity_box, is_boat,
+    ClientEntity, EntityFormQuery, FluidTest, KindTicks, Motion, entity_box, is_boat,
 };
 use mcrs_minecraft_motion_state::{Age, Transform};
 use mcrs_minecraft_volume::BlockVolume;
@@ -23,7 +23,9 @@ pub(crate) fn probe_in_water(
             Entity,
             Ref<Age>,
             &EntityType,
+            &FluidTest,
             &Transform,
+            Option<&StepOutcome>,
             (EntityFormQuery, &KindTicks),
             Option<&HostOf>,
             &mut Motion,
@@ -32,14 +34,16 @@ pub(crate) fn probe_in_water(
     >,
 ) {
     let read = |pos: BlockPos| store.block(pos).ok();
-    for (entity, age, &kind, transform, (form, ticks), host, motion) in &mut entities {
-        if !ticked(&age) {
+    for (entity, age, &kind, test, transform, outcome, (form, ticks), host, motion) in &mut entities
+    {
+        let first_orb_tick = kind == EntityType::ExperienceOrb && age.get() == 1;
+        if !ticked(&age) || first_orb_tick {
             continue;
         }
-        let position = if kind == EntityType::Item {
-            transform.translation
-        } else {
-            motion.previous.translation
+        let position = match (test, outcome) {
+            (FluidTest::AfterMove, _) => transform.translation,
+            (FluidTest::BeforeMove, Some(outcome)) => outcome.start,
+            (FluidTest::BeforeMove, None) => motion.interpolation.stepped_position(),
         };
         let rider = host.map_or(entity, |host| host.0);
         let boat = riding

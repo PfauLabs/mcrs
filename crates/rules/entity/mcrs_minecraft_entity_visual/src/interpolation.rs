@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use glam::DVec3;
 use mcrs_minecraft_entity_kind::UpdateInterval;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric as numeric;
@@ -68,6 +69,11 @@ impl Interpolation {
         } else {
             current.into()
         }
+    }
+
+    #[must_use]
+    pub fn stepped_position(&self) -> DVec3 {
+        self.settled.translation
     }
 
     fn clear(&mut self) {
@@ -291,7 +297,6 @@ impl OrbTurn {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::DVec3;
 
     fn at(z: f64) -> Transform {
         Transform::from_translation(DVec3::new(0.0, 0.0, z))
