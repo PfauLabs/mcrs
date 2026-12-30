@@ -169,10 +169,9 @@ What each crate is:
   `entity_kind`. It holds `Player`, `Riding` and `Passengers`. The event `EntityTeleported`
   lives in `engine_player_state`, with `EntityTeleportRequest` and `EntityTeleportChange`.
   The message for a move to another dimension is superseded: a travel uses
-  `EntityTeleportRequest`. The message `RespawnDepartureRequest` serves only the departure of a
-  respawn. It lives in `engine_player_flow`, the crate that drains it, and it has no cause.
-  The message `EnterLevel` lives in `engine_player_state`, because a teleport takes over an entry
-  that waits.
+  `EntityTeleportRequest`. The message `RespawnDepartureRequest` is superseded too: the
+  departure of a respawn is an order in `DepartureRequests` of `engine_player_state`. The message
+  `EnterLevel` lives in the same crate, because a teleport takes over an entry that waits.
 - **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
 - **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
   components, the list of dimensions, the seed, the game rules, the entity ids and births, and

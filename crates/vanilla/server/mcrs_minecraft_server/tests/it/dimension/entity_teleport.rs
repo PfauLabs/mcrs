@@ -5,14 +5,16 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Command, Commands, Query, ResMut};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END};
+use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END, THE_NETHER};
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_health::{RespawnRequest, Revived};
 use mcrs_minecraft_engine_player_state::{
     Arrival, EnterLevel, EntityTeleportChange, EntityTeleportRequest, EntityTeleported, Place,
     PlayerRequest, TeleportRefusal,
 };
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{LevelStep, level_steps};
@@ -71,11 +73,14 @@ fn shown_in(server: &mut PlayServer, dim: Entity) -> Vec<Shown> {
 }
 
 fn start(observer: Observer) -> (PlayServer, Entity, Entity) {
+    let mut app = host_app::make_host_app();
+    app.add_plugins((VanillaEntityPhysicsPlugin, VanillaEntityAttributesPlugin));
     let mut server = PlayServer::start_in(
-        host_app::make_host_app(),
+        app,
         &[
             ("minecraft:overworld", "minecraft:overworld"),
             ("minecraft:the_end", "minecraft:the_end"),
+            ("minecraft:the_nether", "minecraft:the_nether"),
         ],
         &[],
         0,
@@ -304,4 +309,91 @@ fn a_placement_that_an_observer_of_a_teleport_writes_wins_over_the_teleport() {
     server.ticks(anchor, 2);
 
     assert_eq!(server.world().get(player), Some(&detour()));
+}
+
+#[test]
+fn a_teleport_after_a_respawn_in_one_tick_gives_the_place_of_the_respawned_player() {
+    let cases = [
+        (THE_END, OVERWORLD),
+        (THE_END, THE_END),
+        (THE_END, THE_NETHER),
+        (OVERWORLD, OVERWORLD),
+        (OVERWORLD, THE_END),
+    ];
+    for (respawns_in, teleports_to) in cases {
+        let case = format!("respawn in {respawns_in:?}, teleport to {teleports_to:?}");
+        let (mut server, _, anchor) = start(Observer::Watches);
+        let nether = host_app::label_of(&server.app, "minecraft:the_nether");
+        watch(server.world_in(nether));
+        let session = server.session_of(anchor).unwrap();
+        let player = server.player(anchor);
+        let from = Place {
+            dimension: OVERWORLD.to_buf(),
+            transform: *server.world().get::<Transform>(player).unwrap(),
+        };
+        let to = Place {
+            dimension: teleports_to.to_buf(),
+            transform: Transform {
+                translation: DVec3::new(20.5, 90.0, -3.5),
+                rotation: Rotation::new(90.0, 10.0),
+            },
+        };
+        let respawn_dimension = host_app::label_of(&server.app, &respawns_in.to_string());
+        let resides = host_app::label_of(&server.app, &teleports_to.to_string());
+        host_app::set_health(server.world(), player, 0.0);
+        let _ = server.ticks_all(1);
+        let _ = shown_in(&mut server, resides);
+        let world = server.world();
+        let order = EntityTeleportRequest {
+            dimension: Some(to.dimension.clone()),
+            ..EntityTeleportRequest::to(player, to.transform)
+        };
+        world.add_observer(move |_: On<Revived>, mut commands: Commands| {
+            commands.queue(order.clone());
+        });
+        world.write_message(RespawnRequest {
+            player,
+            dimension: respawn_dimension,
+            transform: detour(),
+        });
+
+        let packets = host_app::sent_to(session, server.ticks_all(4));
+
+        let respawns: Vec<_> = packets
+            .iter()
+            .filter_map(|packet| match packet {
+                PacketPayload::Respawn(respawn) => Some((
+                    respawn.player_spawn_info.dimension.clone(),
+                    u8::from(respawn.data_to_keep),
+                )),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(respawns, [(to.dimension.clone(), 0)], "{case}");
+        let positions: Vec<_> = packets
+            .iter()
+            .filter_map(|packet| match packet {
+                PacketPayload::PlayerPosition(position) => {
+                    Some((position.teleport_id.0, position.position))
+                }
+                _ => None,
+            })
+            .collect();
+        let placed = server.player_in(resides, anchor).expect(&case);
+        let world = server.world_in(resides);
+        assert_eq!(world.get(placed), Some(&to.transform), "{case}");
+        let pending = host_app::pending_teleport(world, placed);
+        assert_eq!(positions, Vec::from_iter(pending), "{case}");
+        let told = Shown {
+            from,
+            transform: to.transform,
+            on_ground: OnGround(true),
+        };
+        assert_eq!(shown_in(&mut server, resides), [told], "{case}");
+        assert!(
+            host_app::health_view(server.world_in(resides), placed)
+                .is_some_and(|view| view.health.health > 0.0),
+            "{case}"
+        );
+    }
 }

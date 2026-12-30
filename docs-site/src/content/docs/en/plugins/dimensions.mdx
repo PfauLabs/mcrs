@@ -76,7 +76,7 @@ A system of one dimension cannot reach another world, so the server cannot move 
 
 <Example file="crates/engine/player/mcrs_minecraft_engine_player_state/src/teleport.rs" from="pub struct EntityTeleportRequest {" title="EntityTeleportRequest" />
 
-The field `dimension` names the other dimension. [Teleport a player](/docs/en/plugins/players/#teleport-a-player) shows the call. A respawn has its own message, `RespawnDepartureRequest`.
+The field `dimension` names the other dimension. [Teleport a player](/docs/en/plugins/players/#teleport-a-player) shows the call. If you teleport a player in the tick of a respawn, after the respawn, the player appears at the place of the teleport.
 
 At the end of the tick, the old world takes the carried state of the player, despawns the player and hands a departure to the host. The player arrives in the new world on the next tick. The rules are in the section "Change of dimension" of [docs/command-dimensions.md](https://github.com/PfauLabs/mcrs/blob/main/docs/command-dimensions.md).
 

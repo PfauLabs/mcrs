@@ -174,10 +174,14 @@ request that refused a player.
   the kept data and the place that the player left. The player then moves one time, at that entry,
   with one position packet and one `EntityTeleported`.
 - `engine_player_state` owns the queues of the placements, the level entries and the departures.
+- `DepartureRequests` alone holds the destination of a player that leaves. A respawn in another
+  dimension is an order there. A later teleport takes it over: the client gets one respawn packet
+  with the kept data of the respawn, and the player appears at the place of the teleport. When that
+  place is in the present dimension, the departure becomes a level entry of that dimension.
 - The fields of `Arrival` are private. Its constructors take the resolved transform and the
   relative step, so that the packet and the server agree.
 - A later portal uses this request. This supersedes `ChangeDimensionRequest` and its cause.
-  `RespawnDepartureRequest` serves only a respawn in another dimension. It triggers neither event.
+  It also supersedes `RespawnDepartureRequest`.
 
 ## Design
 

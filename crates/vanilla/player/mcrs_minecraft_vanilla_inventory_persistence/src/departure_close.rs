@@ -8,14 +8,12 @@ use bevy_ecs::system::In;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
-use bevy_ecs::world::World;
-use mcrs_minecraft_engine_dimension::own_dimension_key;
+use bevy_ecs::world::{EntityRef, World};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_flow::RespawnDepartureRequest;
 use mcrs_minecraft_engine_player_flow::check_departure;
 use mcrs_minecraft_engine_player_state::DepartureRequests;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
@@ -46,12 +44,6 @@ type DepartingPlayer = (
     Option<&'static Attributes>,
     Option<&'static GameProfile>,
 );
-
-enum Departing {
-    Leave(Entity),
-    Written(RespawnDepartureRequest),
-    Ordered(Entity),
-}
 
 #[derive(SystemParam)]
 pub(crate) struct DepartureClose<'w, 's> {
@@ -94,21 +86,25 @@ pub(crate) fn close_at_leave(
         if let Some(&player) = index.0.get(&left.session)
             && carried.is_held_by(player)
         {
-            commands.run_system_cached_with(close_departing, Departing::Leave(player));
+            commands.run_system_cached_with(close_departing, player);
         }
     }
 }
 
 pub(crate) fn close_at_dimension_change(
-    mut written: MessageReader<RespawnDepartureRequest>,
-    ordered: Option<Res<DepartureRequests>>,
+    departures: Res<DepartureRequests>,
+    players: Query<EntityRef>,
+    carried: CarriedItems,
     mut commands: Commands,
 ) {
-    for request in written.read() {
-        commands.run_system_cached_with(close_departing, Departing::Written(request.clone()));
-    }
-    for player in ordered.iter().flat_map(|ordered| ordered.players()) {
-        commands.run_system_cached_with(close_departing, Departing::Ordered(player));
+    for player in departures.players() {
+        if carried.is_held_by(player)
+            && players
+                .get(player)
+                .is_ok_and(|player| check_departure(player).is_ok())
+        {
+            commands.run_system_cached_with(close_departing, player);
+        }
     }
 }
 
@@ -116,20 +112,8 @@ pub(crate) fn departures_requested(requests: Option<Res<DepartureRequests>>) -> 
     requests.is_some_and(|requests| requests.players().next().is_some())
 }
 
-fn close_departing(In(departing): In<Departing>, carried: CarriedItems, mut close: DepartureClose) {
-    let world = close.world;
-    let player = match departing {
-        Departing::Leave(player) => return close.close(player),
-        Departing::Written(request) if own_dimension_key(world) == Some(&request.to) => return,
-        Departing::Written(request) => request.player,
-        Departing::Ordered(player) => player,
-    };
-    let departs = world
-        .get_entity(player)
-        .is_ok_and(|player| check_departure(player).is_ok());
-    if departs && carried.is_held_by(player) {
-        close.close(player);
-    }
+fn close_departing(In(player): In<Entity>, mut close: DepartureClose) {
+    close.close(player);
 }
 
 impl DepartureClose<'_, '_> {

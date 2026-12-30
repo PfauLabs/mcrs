@@ -136,8 +136,8 @@ is a plain struct of the components that go with the player. A component that is
 in the old world and is despawned with the old entity.
 
 `EntityTeleportRequest` with another dimension writes a departure request. A command, a plugin
-and a later portal use it. A respawn writes `RespawnDepartureRequest`. At the end of tick T, the
-old world takes the carried state of each player that a request names. Then it despawns the
+and a later portal use it. A respawn in another dimension writes one too, and a later
+teleport takes it over. At the end of tick T, the old world takes the carried state of each player that a request names. Then it despawns the
 player and puts the departure in its output, after its packets. A game mode that changed in
 tick T reaches the viewers before the despawn.
 
@@ -206,7 +206,7 @@ entity only inside its world, because two worlds can give the same id.
 | `PlayerRoster` | materialized derived state: the players that each world reported | the coordinator; replaced by each report |
 | `ForeignPlayers` | copy of the rows of `PlayerRoster` for the other worlds | each dimension world; replaced by each input |
 | `RunningDimensions` | truth: the dimensions that run | the coordinator; each world holds a copy |
-| `DepartureRequests` | temporal fact: the players that the teleports of a tick send away | each dimension world; emptied after the tick |
+| `DepartureRequests` | temporal fact: the players that the teleports and the respawns of a tick send away | each dimension world; emptied after the tick |
 | `Whitelist` | truth: the whitelist and its two settings | the host; each dimension world holds a copy |
 | `DimMail` | temporal fact: the orders, clock changes, whitelist changes and handoffs of a tick | each dimension world; emptied into the output of the tick |
 | `CommandOutbox` | temporal fact: the order of the effects and the messages of one call | each dimension world; emptied after each call |

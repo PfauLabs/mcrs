@@ -1,9 +1,9 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{Message, Messages};
+use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::{EntityRef, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_dimension::{Dimension, InDimension, own_dimension_key};
+use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -21,44 +21,16 @@ use mcrs_minecraft_engine_shared::{
     CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
 
-#[derive(Message, Clone, Debug)]
-pub struct RespawnDepartureRequest {
-    pub player: Entity,
-    pub to: ResourceKeyBuf<DimensionKey>,
-    pub transform: Transform,
-}
-
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
     let ordered = world
         .get_resource_mut::<DepartureRequests>()
         .map(|mut requests| requests.take())
         .unwrap_or_default();
-    let requests: Vec<RespawnDepartureRequest> = world
-        .get_resource_mut::<Messages<RespawnDepartureRequest>>()
-        .map(|mut written| written.drain().collect())
-        .unwrap_or_default();
-    if requests.is_empty() && ordered.is_empty() {
-        return;
-    }
-    let written: Vec<DepartureRequest> = requests
-        .into_iter()
-        .filter_map(|request| {
-            if own_dimension_key(world) == Some(&request.to) {
-                tracing::error!(to = %request.to, "a respawn in another dimension names its own dimension");
-                return None;
-            }
-            Some(DepartureRequest {
-                player: request.player,
-                to: request.to,
-                arrival: Arrival::respawned(request.transform),
-            })
-        })
-        .collect();
     for DepartureRequest {
         player,
         to,
         arrival,
-    } in written.into_iter().chain(ordered)
+    } in ordered
     {
         match depart(world, player, to, arrival) {
             Ok(departure) => departures.push(departure),
