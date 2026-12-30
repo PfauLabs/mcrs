@@ -8581,7 +8581,9 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "glam",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_value",

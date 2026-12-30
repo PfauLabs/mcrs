@@ -1,7 +1,12 @@
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_value::Baby;
-use mcrs_minecraft_entity_visual::{EntityForm, KindData, KindTicks, Seat, SeatSlot, SeatVehicle};
+use mcrs_minecraft_entity_value::{Baby, EntityScale};
+use mcrs_minecraft_entity_visual::{
+    EntityForm, KindData, KindTicks, Seat, SeatSlot, SeatVehicle, entity_box, entity_size,
+};
 use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_pose::Pose;
 
@@ -327,4 +332,145 @@ fn the_stand_value_of_a_horse_lifts_the_seat_one_tick_late() {
     ticks.advance(&standing);
     assert_eq!(ticks.previous_stand, first);
     assert!(first > 0.0, "a standing horse raises u");
+}
+
+#[test]
+fn the_eye_height_has_the_base_and_the_factors_of_the_box() {
+    let size = EntitySize::new;
+    let sleeping = |form: &mut EntityForm| form.pose = Pose::Sleeping;
+    let sitting = |form: &mut EntityForm| form.pose = Pose::Sitting;
+    let baby = |form: &mut EntityForm| form.baby = Baby(true);
+    let cube = |n: i32| move |form: &mut EntityForm| form.kind_data = Some(KindData::Size(n));
+    for (name, (kind, form), expected) in [
+        (
+            "a slime of the size 4",
+            with(EntityType::Slime, cube(4)),
+            size(0.52 * 4.0, 0.52 * 4.0, 0.325 * 4.0),
+        ),
+        (
+            "a slime of the scale 4",
+            with(EntityType::Slime, |form| form.scale = EntityScale(4.0)),
+            size(0.52 * 4.0, 0.52 * 4.0, 0.325 * 4.0),
+        ),
+        (
+            "a mob that sleeps, also when scaled",
+            with(EntityType::Villager, |form| {
+                form.pose = Pose::Sleeping;
+                form.scale = EntityScale(2.0);
+            }),
+            size(0.2, 0.2, 0.2),
+        ),
+        (
+            "TNT has no pose",
+            with(EntityType::Tnt, sleeping),
+            EntitySize::of(EntityType::Tnt),
+        ),
+        (
+            "a mannequin that swims",
+            with(EntityType::Mannequin, |form| form.pose = Pose::Swimming),
+            size(0.6, 0.6, 0.4),
+        ),
+        (
+            "a camel that sits",
+            with(EntityType::Camel, sitting),
+            size(1.7, 2.375 - 1.43, 0.845),
+        ),
+        (
+            "a baby camel that sits",
+            with(EntityType::Camel, |form| {
+                sitting(form);
+                baby(form);
+            }),
+            size(0.95, 0.425, 0.41),
+        ),
+        (
+            "a sniffer that digs",
+            with(EntityType::Sniffer, |form| {
+                form.kind_data = Some(KindData::Digging(true));
+            }),
+            size(1.9, 1.75 - 0.4, 0.81),
+        ),
+        (
+            "a warden that digs",
+            with(EntityType::Warden, |form| form.pose = Pose::Digging),
+            size(0.9, 1.0, 0.85),
+        ),
+        (
+            "a baby pig",
+            with(EntityType::Pig, baby),
+            size(0.45, 0.45, 0.40625),
+        ),
+        (
+            "a baby bee",
+            with(EntityType::Bee, baby),
+            size(0.55 * 0.5, 0.5 * 0.5, 0.3 * 0.5),
+        ),
+        (
+            "a small armor stand",
+            with(EntityType::ArmorStand, baby),
+            size(0.25, 0.9875, 0.9875),
+        ),
+        (
+            "a baby sulfur cube of the size 2",
+            with(EntityType::SulfurCube, |form| {
+                baby(form);
+                cube(2)(form);
+            }),
+            entity_size(
+                EntityType::SulfurCube,
+                with(EntityType::SulfurCube, cube(2)).1,
+                &KindTicks::default(),
+            ),
+        ),
+    ] {
+        assert_eq!(
+            entity_size(kind, form, &KindTicks::default()),
+            expected,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_box_of_a_polar_bear_follows_its_stand_one_tick_late() {
+    let kind = EntityType::PolarBear;
+    let adult = EntitySize::of(kind);
+    let standing = KindData::Standing(true);
+    let mut ticks = KindTicks::default();
+    ticks.advance(&standing);
+    assert_eq!(entity_size(kind, form(kind), &ticks), adult);
+    for _ in 0..6 {
+        ticks.advance(&standing);
+    }
+    let expected = EntitySize::new(adult.width, adult.height * 2.0, adult.eye_height * 2.0);
+    assert_eq!(entity_size(kind, form(kind), &ticks), expected);
+}
+
+#[test]
+fn an_open_shulker_grows_away_from_its_attach_face() {
+    let kind = EntityType::Shulker;
+    let half = DVec3::new(0.5, 0.0, 0.5);
+    let closed = Aabb::new(AT - half, AT + half + DVec3::Y);
+    let open = KindTicks {
+        peek: 1.0,
+        ..KindTicks::default()
+    };
+    for (attach_face, ticks, expected) in [
+        (Direction::Down, KindTicks::default(), closed),
+        (Direction::Down, open, closed.expand_towards(DVec3::Y)),
+        (Direction::Up, open, closed.expand_towards(-DVec3::Y)),
+        (Direction::East, open, closed.expand_towards(-DVec3::X)),
+    ] {
+        let (kind, form) = with(kind, |form| {
+            form.kind_data = Some(KindData::Shulker {
+                attach_face,
+                peek: 100,
+            });
+        });
+        assert_eq!(
+            entity_box(kind, form, &ticks, AT),
+            expected,
+            "{attach_face:?}"
+        );
+    }
 }

@@ -7,7 +7,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::Sitting;
-use mcrs_minecraft_entity_visual::{EntityFormQuery, entity_size};
+use mcrs_minecraft_entity_visual::{EntityFormQuery, KindTicks, entity_box};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -60,7 +60,7 @@ fn index_spectator_blocks(blocks: Res<Blocks>, mut table: ResMut<SpectatorBlocks
 
 type Cats = (
     &'static EntityType,
-    EntityFormQuery,
+    (EntityFormQuery, &'static KindTicks),
     &'static Transform,
     &'static Sitting,
 );
@@ -138,12 +138,12 @@ impl SpectatorBlocks {
 fn sitting_cat_in_box_above(cats: &Query<Cats>, pos: BlockPos) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter().any(|(&kind, form, transform, sitting)| {
-        kind == EntityType::Cat && sitting.0 && {
-            let size = entity_size(kind, form.into());
-            Aabb::of_entity(transform.translation, size.width, size.height).intersects(&lid_box)
-        }
-    })
+    cats.iter()
+        .any(|(&kind, (form, ticks), transform, sitting)| {
+            kind == EntityType::Cat
+                && sitting.0
+                && entity_box(kind, form.into(), ticks, transform.translation).intersects(&lid_box)
+        })
 }
 
 fn lid_blocked(

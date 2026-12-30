@@ -31,7 +31,7 @@ use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, entity_size};
+use mcrs_minecraft_entity_visual::{ClientEntity, entity_box};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_motion_state::{Rotation, Transform};
@@ -268,9 +268,9 @@ impl ControlledClient<'_, '_> {
             .entities
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
-            .map(|(_, _, transform, _, form, &kind)| {
-                let height = f64::from(entity_size(kind, form.into()).height);
-                transform.translation + DVec3::Y * height / 2.0
+            .map(|(_, _, transform, _, (form, ticks), &kind)| {
+                let bounds = entity_box(kind, form.into(), ticks, transform.translation);
+                bounds.min.midpoint(bounds.max)
             })
             .ok_or(Missing::Entity)?;
         self.look_at(center)

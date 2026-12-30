@@ -6,8 +6,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Baby, EntityScale};
 use mcrs_minecraft_entity_value::{ShownHealth, VariantId};
 use mcrs_minecraft_entity_visual::{
-    EntityForm, EntityFormQuery, EntityFormRow, Equipment, Living, Motion, PlayerPoseTicks,
-    walk::WalkFrame,
+    EntityForm, EntityFormQuery, EntityFormRow, Equipment, KindTicks, Living, Motion,
+    PlayerPoseTicks, entity_size, walk::WalkFrame,
 };
 use mcrs_minecraft_motion_state::{Age, OnGround, Transform};
 use mcrs_minecraft_numeric as numeric;
@@ -27,7 +27,7 @@ pub const MOVING_DISTANCE: f64 = 1e-5;
 
 pub type RenderInputsQuery = (
     &'static EntityType,
-    (&'static Transform, &'static Motion),
+    (&'static Transform, &'static Motion, &'static KindTicks),
     &'static OnGround,
     &'static Age,
     Option<&'static Living>,
@@ -58,6 +58,7 @@ pub struct RenderInputs<'a> {
     pub kind: &'a EntityType,
     pub transform: &'a Transform,
     pub motion: &'a Motion,
+    pub ticks: &'a KindTicks,
     pub on_ground: &'a OnGround,
     pub age: &'a Age,
     pub living: Option<&'a Living>,
@@ -76,7 +77,7 @@ pub struct RenderInputs<'a> {
 impl<'a>
     From<(
         &'a EntityType,
-        (&'a Transform, &'a Motion),
+        (&'a Transform, &'a Motion, &'a KindTicks),
         &'a OnGround,
         &'a Age,
         Option<&'a Living>,
@@ -95,7 +96,7 @@ impl<'a>
     fn from(
         (
             kind,
-            (transform, motion),
+            (transform, motion, ticks),
             on_ground,
             age,
             living,
@@ -111,7 +112,7 @@ impl<'a>
             warden,
         ): (
             &'a EntityType,
-            (&'a Transform, &'a Motion),
+            (&'a Transform, &'a Motion, &'a KindTicks),
             &'a OnGround,
             &'a Age,
             Option<&'a Living>,
@@ -131,6 +132,7 @@ impl<'a>
             kind,
             transform,
             motion,
+            ticks,
             on_ground,
             age,
             living,
@@ -269,7 +271,7 @@ impl RenderInputs<'_> {
             death_ticks,
             hurt_time,
         } = self.living_frame(partial_tick, alive);
-        let eye_height = form.eye_height(*self.kind);
+        let eye_height = f64::from(entity_size(*self.kind, form, self.ticks).eye_height);
         let movement = motion.movement(self.transform);
         let upside_down_sign = if self.flags.upside_down { -1.0 } else { 1.0 };
         let bed = self

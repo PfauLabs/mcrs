@@ -1,12 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_kind::has_kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::ShownHealth;
-use mcrs_minecraft_entity_visual::{ClientEntity, EntityFormQuery, entity_size};
+use mcrs_minecraft_entity_visual::{ClientEntity, EntityFormQuery, KindTicks, entity_box};
 use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 
 use crate::block_target::{EntityBox, Reach, Target, target};
@@ -25,7 +24,7 @@ pub type Targets = (
     &'static ClientEntity,
     &'static PhysicsTransform,
     Option<&'static ShownHealth>,
-    EntityFormQuery,
+    (EntityFormQuery, &'static KindTicks),
     &'static EntityType,
 );
 
@@ -59,20 +58,20 @@ pub fn pick(
     let direction = look_direction(rotation.yaw(), rotation.pitch())
         .as_dvec3()
         .normalize();
-    let boxes = targets
-        .iter()
-        .filter_map(|(entity, _, transform, health, form, &kind)| {
-            if !is_aimable(kind) || health.is_some_and(|health| health.is_dying()) {
-                return None;
-            }
-            let size = entity_size(kind, form.into());
-            let aabb = Aabb::of_entity(transform.translation, size.width, size.height);
-            Some(EntityBox {
-                entity,
-                min: aabb.min,
-                max: aabb.max,
-            })
-        });
+    let boxes =
+        targets
+            .iter()
+            .filter_map(|(entity, _, transform, health, (form, ticks), &kind)| {
+                if !is_aimable(kind) || health.is_some_and(|health| health.is_dying()) {
+                    return None;
+                }
+                let aabb = entity_box(kind, form.into(), ticks, transform.translation);
+                Some(EntityBox {
+                    entity,
+                    min: aabb.min,
+                    max: aabb.max,
+                })
+            });
     target(
         eye,
         direction,

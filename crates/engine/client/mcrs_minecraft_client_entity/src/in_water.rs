@@ -2,13 +2,13 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::{boat_passenger_in_water, entity_in_water};
 use mcrs_minecraft_client_column_cache::ColumnStore;
-use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_entity_visual::HostOf;
-use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, EntityFormQuery, Motion, entity_size, is_boat};
+use mcrs_minecraft_entity_visual::{
+    ClientEntity, EntityFormQuery, KindTicks, Motion, entity_box, is_boat,
+};
 use mcrs_minecraft_motion_state::{Age, Transform};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
@@ -17,14 +17,14 @@ pub(crate) fn probe_in_water(
     blocks: Res<Blocks>,
     store: Res<ColumnStore>,
     riding: Query<&Riding>,
-    vehicles: Query<(&EntityType, &Transform)>,
+    vehicles: Query<(&EntityType, &Transform, EntityFormQuery, &KindTicks)>,
     mut entities: Populated<
         (
             Entity,
             Ref<Age>,
             &EntityType,
             &Transform,
-            EntityFormQuery,
+            (EntityFormQuery, &KindTicks),
             Option<&HostOf>,
             &mut Motion,
         ),
@@ -32,7 +32,7 @@ pub(crate) fn probe_in_water(
     >,
 ) {
     let read = |pos: BlockPos| store.block(pos).ok();
-    for (entity, age, &kind, transform, form, host, motion) in &mut entities {
+    for (entity, age, &kind, transform, (form, ticks), host, motion) in &mut entities {
         if !ticked(&age) {
             continue;
         }
@@ -46,13 +46,11 @@ pub(crate) fn probe_in_water(
             .get(rider)
             .and_then(|vehicle| vehicles.get(vehicle.0))
             .ok()
-            .filter(|&(&vehicle, _)| is_boat(vehicle))
-            .map(|(&vehicle, at)| {
-                let size = EntitySize::of(vehicle);
-                Aabb::of_entity(at.translation, size.width, size.height)
+            .filter(|&(&vehicle, ..)| is_boat(vehicle))
+            .map(|(&vehicle, at, form, ticks)| {
+                entity_box(vehicle, form.into(), ticks, at.translation)
             });
-        let size = entity_size(kind, form.into());
-        let bounds = Aabb::of_entity(position, size.width, size.height);
+        let bounds = entity_box(kind, form.into(), ticks, position);
         let in_water = match boat {
             Some(boat) => boat_passenger_in_water(
                 &blocks,

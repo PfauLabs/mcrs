@@ -2,7 +2,9 @@ use bevy::ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, EntityForm, EntityFormChanged, EntityFormQuery};
+use mcrs_minecraft_entity_visual::{
+    ClientEntity, EntityFormChanged, EntityFormQuery, KindTicks, entity_size,
+};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_volume::LightVolume;
@@ -11,8 +13,10 @@ use mcrs_voxel::{BlockPos, ColumnPos};
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LightSampledAt(BlockPos);
 
-fn eye_block(position: DVec3, eye_height: f64) -> BlockPos {
-    let eye = (position + DVec3::Y * eye_height).floor().as_ivec3();
+fn eye_block(position: DVec3, eye_height: f32) -> BlockPos {
+    let eye = (position + DVec3::Y * f64::from(eye_height))
+        .floor()
+        .as_ivec3();
     BlockPos::new(eye.x, eye.y, eye.z)
 }
 
@@ -34,21 +38,27 @@ pub(crate) fn write_entity_light(
             &EntityType,
             &Transform,
             EntityFormQuery,
+            &KindTicks,
             Option<&mut LightSampledAt>,
             Option<&mut EntityLight>,
         ),
         (
             With<ClientEntity>,
             Without<HostLight>,
-            Or<(Changed<Transform>, EntityFormChanged, Without<EntityLight>)>,
+            Or<(
+                Changed<Transform>,
+                EntityFormChanged,
+                Changed<KindTicks>,
+                Without<EntityLight>,
+            )>,
         ),
     >,
     mut commands: Commands,
 ) {
-    for (entity, &kind, transform, form, sampled_at, light) in &mut entities {
+    for (entity, &kind, transform, form, ticks, sampled_at, light) in &mut entities {
         let at = eye_block(
             transform.translation,
-            EntityForm::from(form).eye_height(kind),
+            entity_size(kind, form.into(), ticks).eye_height,
         );
         match (sampled_at, light) {
             (Some(mut sampled_at), Some(mut light)) => {

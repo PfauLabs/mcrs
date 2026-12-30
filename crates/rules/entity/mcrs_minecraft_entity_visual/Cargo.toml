@@ -17,6 +17,8 @@ mcrs_minecraft_entity_value.workspace = true
 mcrs_minecraft_pose.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_shape.workspace = true
