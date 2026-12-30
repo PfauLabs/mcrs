@@ -17,7 +17,7 @@ use crate::shared_frames::{
     FormState, FrameTarget, FrameUse, MadeForm, NoFrame, Recipients, SharedAppend, SharedBlocks,
     SharedFrames, SharedShape,
 };
-use crate::traffic::{LinkState, count};
+use crate::traffic::{EndReport, Ends, LinkSide, LinkState, count};
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket, TrafficMeter};
@@ -53,7 +53,6 @@ use std::sync::Arc;
 use std::task::{Poll, ready};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
-use tokio::sync::oneshot::error::TryRecvError;
 use tokio::sync::{Notify, oneshot, watch};
 use tracing::warn;
 
@@ -377,8 +376,8 @@ impl<S> PacketIo<S> {
         let from_client = inbound == Inbound::FromClient;
 
         let queue = WriterQueue::new(self.outbound, transform.clone());
-        let (writer_end_sender, writer_end) = oneshot::channel();
-        let (end_sender, reader_end) = oneshot::channel();
+        let writer_end = EndReport::new(link.clone(), LinkSide::Writer);
+        let reader_end = EndReport::new(link.clone(), LinkSide::Reader);
         let (release, released) = oneshot::channel();
         let (inbound_switch, switches) = flume::unbounded();
         let beats = own
@@ -426,13 +425,13 @@ impl<S> PacketIo<S> {
         let reading = Reading {
             frames,
             sender: incoming_sender,
-            end: end_sender,
+            end: reader_end,
         };
         spawn_writer(
             writer,
             Box::new(frame_writer),
             batches,
-            writer_end_sender,
+            writer_end,
             released,
         );
 
@@ -446,9 +445,7 @@ impl<S> PacketIo<S> {
             announced_compression: None,
             client_phase: WirePhase::Login,
             signal,
-            writer_end,
-            reader_end,
-            read_end: None,
+            ends: Ends::default(),
             end: None,
             closes: from_client,
             inbound_switch: Some(inbound_switch),
@@ -523,7 +520,7 @@ impl<T: FrameTransform> Default for Decoding<T> {
 pub struct Reading<T: FrameTransform> {
     frames: FrameReader<T>,
     sender: InboundSender,
-    end: oneshot::Sender<EndReason>,
+    end: EndReport,
 }
 
 impl<T: FrameTransform> Reading<T> {
@@ -541,7 +538,7 @@ impl<T: FrameTransform> Reading<T> {
     }
 
     pub fn end(self, reason: EndReason) {
-        report_end(self.end, reason);
+        report_end(&self.end, reason);
     }
 }
 
@@ -573,7 +570,7 @@ async fn read_until_closed<R: AsyncRead + Unpin, T: FrameTransform>(
     reader: &mut R,
     frames: &mut FrameReader<T>,
     incoming_sender: &mut InboundSender,
-    end: oneshot::Sender<EndReason>,
+    end: EndReport,
 ) {
     let receiver = incoming_sender.take_receiver();
     let receiver_dropped = async {
@@ -604,17 +601,17 @@ async fn reader_loop<R: AsyncRead + Unpin, T: FrameTransform>(
     reader: &mut R,
     frames: &mut FrameReader<T>,
     incoming_sender: &mut InboundSender,
-    end: oneshot::Sender<EndReason>,
+    end: EndReport,
 ) {
     let reason = read_frames(reader, frames, incoming_sender).await;
-    report_end(end, reason);
+    report_end(&end, reason);
 }
 
-fn report_end(end: oneshot::Sender<EndReason>, reason: EndReason) {
+fn report_end(end: &EndReport, reason: EndReason) {
     if !matches!(reason, EndReason::PeerClosed) {
         warn!("the reader ends the session: {reason}");
     }
-    let _ = end.send(reason);
+    end.send(reason);
 }
 
 async fn read_frames<R: AsyncRead + Unpin, T: FrameTransform>(
@@ -966,22 +963,12 @@ impl Batches {
 
 type Released<T> = oneshot::Receiver<Box<RawConnection<T>>>;
 
-struct EndReport(Option<oneshot::Sender<EndReason>>);
-
-impl EndReport {
-    fn send(&mut self, reason: EndReason) {
-        if let Some(end) = self.0.take() {
-            let _ = end.send(reason);
-        }
-    }
-
-    fn send_stop(&mut self, stop: Option<Stop>) -> Result<(), EndReason> {
-        let Some(Stop::Ended(reason)) = stop else {
-            return Ok(());
-        };
-        self.send(reason);
-        Err(reason)
-    }
+fn report_stop(end: &EndReport, stop: Option<Stop>) -> Result<(), EndReason> {
+    let Some(Stop::Ended(reason)) = stop else {
+        return Ok(());
+    };
+    end.send(reason);
+    Err(reason)
 }
 
 struct WriterTask<W, T: FrameTransform> {
@@ -995,7 +982,7 @@ fn spawn_writer<W, T>(
     mut task: WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
-    end: oneshot::Sender<EndReason>,
+    end: EndReport,
     released: Released<T>,
 ) where
     W: AsyncWrite + Unpin + MaybeSend + 'static,
@@ -1004,8 +991,7 @@ fn spawn_writer<W, T>(
     #[cfg(not(target_family = "wasm"))]
     tokio::spawn(async move {
         let mut released = released;
-        let mut end = EndReport(Some(end));
-        write_until_closed(&mut task, frames, batches, &mut end, &mut released).await;
+        write_until_closed(&mut task, frames, batches, &end, &mut released).await;
         drop(task);
         drop(end);
         if !released.is_terminated()
@@ -1018,7 +1004,7 @@ fn spawn_writer<W, T>(
     drop(released);
     #[cfg(target_family = "wasm")]
     wasm_bindgen_futures::spawn_local(async move {
-        writer_loop(&mut task, frames, batches, &mut EndReport(Some(end))).await;
+        writer_loop(&mut task, frames, batches, &end).await;
     });
 }
 
@@ -1027,7 +1013,7 @@ async fn write_until_closed<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
-    end: &mut EndReport,
+    end: &EndReport,
     released: &mut Released<T>,
 ) {
     let mut writing = pin!(writer_loop(task, frames, batches, end));
@@ -1047,7 +1033,7 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     frames: Box<FrameWriter<T>>,
     batches: Box<Batches>,
-    end: &mut EndReport,
+    end: &EndReport,
 ) {
     let written = write_batches(task, frames, batches, end).await;
     task.heartbeat = None;
@@ -1068,7 +1054,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
     task: &mut WriterTask<W, T>,
     mut frames: Box<FrameWriter<T>>,
     mut batches: Box<Batches>,
-    end: &mut EndReport,
+    end: &EndReport,
 ) -> Result<(), EndReason> {
     let WriterTask {
         writer,
@@ -1091,7 +1077,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
             } else {
                 Some(frames.time_out())
             };
-            writer.write(&mut frames, end.send_stop(stop)).await?;
+            writer.write(&mut frames, report_stop(end, stop)).await?;
             writer.flush().await?;
         }
         let next = batches.next();
@@ -1101,7 +1087,7 @@ async fn write_batches<W: AsyncWrite + Unpin, T: FrameTransform>(
                 let framed = writer.frame(*start, frames, batch).await?;
                 frames = framed.writer;
                 let stop = framed.stop;
-                writer.write(&mut frames, end.send_stop(stop)).await?;
+                writer.write(&mut frames, report_stop(end, stop)).await?;
                 if stop.is_some() {
                     return Ok(());
                 }
@@ -1261,9 +1247,7 @@ pub struct RawConnection<T: FrameTransform = Identity> {
     client_phase: WirePhase,
     queue: WriterQueue<T>,
     signal: Arc<Notify>,
-    writer_end: oneshot::Receiver<EndReason>,
-    reader_end: oneshot::Receiver<EndReason>,
-    read_end: Option<EndReason>,
+    ends: Ends,
     end: Option<EndReason>,
     closes: bool,
     inbound_switch: Option<flume::Sender<InboundSwitch<T::InboundFact>>>,
@@ -1350,7 +1334,7 @@ impl<T: FrameTransform + Default> RawConnection<T> {
         let (outgoing_tx, outgoing_rx) = flume::bounded::<OutboundBatch>(outgoing_capacity);
         let (inbound_tx, inbound_rx) = flume::bounded::<ReceivedPacket>(128);
         let addr = SocketAddr::from(([127, 0, 0, 1], 0));
-        let (writer_end_sender, writer_end) = oneshot::channel();
+        let link = watch::Sender::<LinkState>::default();
         let raw = RawConnection::<T> {
             outgoing: outgoing_tx,
             rest: None,
@@ -1361,19 +1345,17 @@ impl<T: FrameTransform + Default> RawConnection<T> {
             announced_compression: None,
             client_phase: WirePhase::Login,
             signal: Arc::new(Notify::new()),
-            writer_end,
-            reader_end: oneshot::channel().1,
-            read_end: None,
+            ends: Ends::default(),
             end: None,
             closes: false,
             inbound_switch: Some(flume::unbounded().0),
             play_switch: None,
             queue: WriterQueue::default(),
-            link: watch::Sender::default().subscribe(),
+            link: link.subscribe(),
         };
         (
             raw,
-            OutboundReceiver::new(outgoing_rx, writer_end_sender),
+            OutboundReceiver::new(outgoing_rx, EndReport::new(link, LinkSide::Writer)),
             inbound_tx,
         )
     }
@@ -1540,27 +1522,23 @@ impl<T: FrameTransform> RawConnection<T> {
         if self.end.is_some() {
             return;
         }
-        self.end = match self.writer_end.try_recv() {
-            Ok(reason) => Some(reason),
-            Err(TryRecvError::Closed) => Some(EndReason::Internal),
-            Err(TryRecvError::Empty) => None,
-        };
+        self.end = self.ends().writer();
+    }
+
+    fn ends(&mut self) -> &Ends {
+        if self.ends.is_open() && !matches!(self.link.has_changed(), Ok(false)) {
+            self.ends = self.link.borrow_and_update().ends.clone();
+        }
+        &self.ends
     }
 
     #[must_use]
     pub fn peer_left(&mut self) -> bool {
-        self.end_of_reading().is_some_and(EndReason::socket_lost)
-    }
-
-    fn end_of_reading(&mut self) -> Option<EndReason> {
-        if self.read_end.is_none() {
-            self.read_end = self.reader_end.try_recv().ok();
-        }
-        self.read_end
+        self.ends().reader().is_some_and(EndReason::socket_lost)
     }
 
     fn observe_reader(&mut self) {
-        let Some(reason) = self.end_of_reading() else {
+        let Some(reason) = self.ends().reader() else {
             return;
         };
         if self.end.is_some() {
@@ -2188,7 +2166,7 @@ mod tests {
             &mut source,
             &mut frames,
             &mut sender,
-            oneshot::channel().0,
+            EndReport::new(watch::Sender::default(), LinkSide::Reader),
         ));
         let mut context = Context::from_waker(Waker::noop());
 
@@ -2271,7 +2249,7 @@ mod tests {
             &mut source,
             &mut frames,
             &mut sender,
-            oneshot::channel().0,
+            EndReport::new(watch::Sender::default(), LinkSide::Reader),
         ));
         let mut context = Context::from_waker(Waker::noop());
 
@@ -2303,7 +2281,7 @@ mod tests {
             &mut source,
             &mut frames,
             &mut sender,
-            oneshot::channel().0,
+            EndReport::new(watch::Sender::default(), LinkSide::Reader),
         ));
         let mut context = Context::from_waker(Waker::noop());
 
@@ -2888,8 +2866,10 @@ mod tests {
                 let _ = connection.append_records(record_of(1024), &mut FrameBuffers::default());
                 let _ = connection.flush();
             }
-            if case == TestPeer::Left && !connection.writer_end.is_terminated() {
-                let _ = runtime.block_on(&mut connection.writer_end);
+            if case == TestPeer::Left {
+                let mut link = connection.link.clone();
+                let ended = link.wait_for(|link| link.ends.writer().is_some());
+                assert!(runtime.block_on(ended).is_ok());
             }
 
             connection.release();

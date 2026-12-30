@@ -23,6 +23,8 @@ use crate::session_end::{DisconnectBodies, EndReason};
 use crate::shared_frames::{
     FoundFrame, FoundRecords, NoFrame, Packets, SharedBlocks, SharedRecords, SharedShape, common_id,
 };
+#[cfg(not(target_family = "wasm"))]
+use crate::traffic::EndReport;
 use crate::traffic::PoolTime;
 
 pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
@@ -1263,15 +1265,12 @@ fn append_packet(
 pub struct OutboundReceiver {
     batches: flume::Receiver<OutboundBatch>,
     frames: FrameWriter,
-    _end: oneshot::Sender<EndReason>,
+    _end: EndReport,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl OutboundReceiver {
-    pub(crate) fn new(
-        batches: flume::Receiver<OutboundBatch>,
-        end: oneshot::Sender<EndReason>,
-    ) -> Self {
+    pub(crate) fn new(batches: flume::Receiver<OutboundBatch>, end: EndReport) -> Self {
         Self {
             batches,
             frames: FrameWriter::new(
