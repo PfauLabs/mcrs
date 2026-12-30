@@ -11,6 +11,6 @@ pub use disk_store::{
     BatchRecord, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, Reading,
     RecordDecision, RecordSize,
 };
-pub use shared_store::SharedStore;
+pub use shared_store::{FlushTicket, SharedStore};
 pub use store_messages::{StoreInput, StoreOutput};
 pub use versioned_chunk::{ChunkVersion, VersionedChunk};

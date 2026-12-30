@@ -31,7 +31,8 @@ use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::dimension::StructureGeneration;
 use tracing::{error, warn};
 
-use crate::dim_cells::{ClosingDimensions, DimCells, Written};
+use crate::dim::DimSubAppHandle;
+use crate::dim_cells::{ClosingDimensions, DimCells, EndedClose};
 use crate::dim_opening::{AskedOpening, EndedOpening, Openings, StartError, StartFailures};
 use crate::dimension_door::{ClosedDoor, DimensionDoors};
 use crate::folder_claims::{Claimed, FolderClaims, TakenLock};
@@ -113,11 +114,12 @@ pub(crate) fn orders_wait(called: Res<CalledOrders>, orders: Res<DimensionOrders
     !called.arrived.is_empty() || !called.held.is_empty() || !orders.0.is_empty()
 }
 
-pub(crate) fn orders_run(running: Res<RunningOrders>) -> bool {
-    running
-        .orders
-        .iter()
-        .any(|running| !matches!(running.step, OrderStep::Opening(_)))
+pub(crate) fn orders_run(running: Res<RunningOrders>, cells: Res<DimCells>) -> bool {
+    cells.any_close_ended()
+        || running
+            .orders
+            .iter()
+            .any(|running| !matches!(running.step, OrderStep::Opening(_)))
 }
 
 pub(crate) fn openings_ended(openings: Res<Openings>) -> bool {
@@ -132,6 +134,14 @@ enum Progress {
 impl Progress {
     fn failed(error: DimensionError) -> Self {
         Self::Answered(Err(error))
+    }
+
+    fn written(written: bool) -> Self {
+        Self::Answered(if written {
+            Ok(DimensionOutcome::Done)
+        } else {
+            Err(DimensionError::NotWritten)
+        })
     }
 }
 
@@ -238,7 +248,7 @@ impl OrderAnswers<'_, '_> {
 #[derive(SystemParam)]
 pub(crate) struct HostOrders<'w, 's> {
     answers: OrderAnswers<'w, 's>,
-    closing: ResMut<'w, ClosingDimensions>,
+    closing: Res<'w, ClosingDimensions>,
     start_list: ResMut<'w, StartListWriter>,
 }
 
@@ -306,9 +316,11 @@ pub(crate) fn carry_out_orders(
 pub(crate) fn advance_orders(
     mut running: ResMut<RunningOrders>,
     mut opening: OpeningOrders,
-    mut closing: ClosingOrders,
+    closing: ClosingOrders,
     mut answers: OrderAnswers,
 ) {
+    let ended = answers.cells.take_ended_closes();
+    let end_of = |label| ended.iter().find(|end: &&EndedClose| end.label == label);
     for RunningOrder { called, step } in mem::take(&mut running.orders) {
         let key = &called.order.key;
         let progress = match step {
@@ -347,18 +359,16 @@ pub(crate) fn advance_orders(
             },
             step @ OrderStep::Opening(_) => Progress::Running(step),
             OrderStep::Saving(label) => match answers.cells.saved(label) {
-                Written::Waiting => Progress::Running(OrderStep::Saving(label)),
-                Written::Yes => Progress::Answered(Ok(DimensionOutcome::Done)),
-                Written::No => Progress::Answered(Err(DimensionError::NotWritten)),
+                None => Progress::Running(OrderStep::Saving(label)),
+                Some(written) => Progress::written(written),
             },
             OrderStep::Evicting(label) if closing.doors.is_empty(label) => {
                 Progress::Answered(Ok(DimensionOutcome::Done))
             }
             step @ OrderStep::Evicting(_) => Progress::Running(step),
-            OrderStep::Closing(label) => match answers.cells.closed(label) {
-                Written::Waiting => Progress::Running(OrderStep::Closing(label)),
-                Written::Yes => Progress::Answered(Ok(DimensionOutcome::Done)),
-                Written::No => Progress::Answered(Err(DimensionError::NotWritten)),
+            OrderStep::Closing(label) => match end_of(label) {
+                None => Progress::Running(OrderStep::Closing(label)),
+                Some(end) => Progress::written(end.written),
             },
             OrderStep::CheckingDeletion(mut task) => match check_ready(&mut task) {
                 None => Progress::Running(OrderStep::CheckingDeletion(task)),
@@ -375,7 +385,10 @@ pub(crate) fn advance_orders(
                 Some(Ok(())) => match closing.open.find(key).map(|open| open.label) {
                     None => run_deletion(deletion),
                     Some(label) => {
-                        closing.close(label);
+                        answers
+                            .commands
+                            .entity(label)
+                            .try_remove::<DimSubAppHandle>();
                         Progress::Running(OrderStep::ClosingDeleted(deletion, label))
                     }
                 },
@@ -384,9 +397,9 @@ pub(crate) fn advance_orders(
                     Progress::Answered(Err(error.into()))
                 }
             },
-            OrderStep::ClosingDeleted(deletion, label) => match answers.cells.closed(label) {
-                Written::Waiting => Progress::Running(OrderStep::ClosingDeleted(deletion, label)),
-                Written::Yes | Written::No => run_deletion(deletion),
+            OrderStep::ClosingDeleted(deletion, label) => match end_of(label) {
+                None => Progress::Running(OrderStep::ClosingDeleted(deletion, label)),
+                Some(_) => run_deletion(deletion),
             },
         };
         match progress {
@@ -407,7 +420,6 @@ fn run_deletion(deletion: DimensionDeletion) -> Progress {
 pub(crate) struct ClosingOrders<'w, 's> {
     open: Res<'w, RunningDimensions>,
     doors: DimensionDoors<'w, 's>,
-    queue: ResMut<'w, ClosingDimensions>,
 }
 
 impl ClosingOrders<'_, '_> {
@@ -436,10 +448,6 @@ impl ClosingOrders<'_, '_> {
             deletion,
             IoTaskPool::get().spawn(update.write()),
         ))
-    }
-
-    fn close(&mut self, label: Entity) {
-        self.queue.0.push(label);
     }
 
     fn open_door(&self, key: &ResourceKeyBuf<Dimension>, mut commands: Commands) {
@@ -777,7 +785,11 @@ impl DimensionHost<'_, '_> {
         let label = open.ok_or(DimensionError::NotOpen)?;
         self.doors.check_close(label)?;
         self.doors.close(label, orders.answers.commands.reborrow());
-        orders.closing.0.push(label);
+        orders
+            .answers
+            .commands
+            .entity(label)
+            .try_remove::<DimSubAppHandle>();
         Ok(Progress::Running(OrderStep::Closing(label)))
     }
 

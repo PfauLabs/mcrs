@@ -12,7 +12,7 @@ use bevy_platform::cell::SyncCell;
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
 use mcrs_engine_cell::Tick;
-use mcrs_engine_store::Backing;
+use mcrs_engine_store::{Backing, SharedStore};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_channel::DimOpened;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
@@ -332,9 +332,8 @@ impl Landing {
                 unsent_from,
                 facts.layout,
                 hosts.cells,
-                hosts.stores,
+                SharedStore::held(disk, hosts.stores),
             );
-            cells.set_disk(label, disk, hosts.stores);
         });
         Ok(label)
     }

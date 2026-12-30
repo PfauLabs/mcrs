@@ -108,6 +108,7 @@ pub struct DimOutput {
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
     pub(crate) coverage: Vec<ColumnCoverage>,
     pub(crate) player_save_failed: bool,
+    pub(crate) player_files_wait: bool,
     pub(crate) sample: Option<DimensionSample>,
 }
 
@@ -337,9 +338,10 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
     }
     drain_into(world, &mut output.client.tab.players);
     drain_into(world, &mut output.client.tab.nodes);
-    output.player_save_failed = world
-        .get_resource_mut::<PlayerSaveQueue>()
-        .is_some_and(|mut queue| queue.take_failed());
+    if let Some(mut queue) = world.get_resource_mut::<PlayerSaveQueue>() {
+        output.player_save_failed = queue.take_failed();
+        output.player_files_wait = !queue.is_idle();
+    }
     if let Some(log) = world.get_resource::<ColumnTraceLog>() {
         output.traces.extend(log.drain());
     }
