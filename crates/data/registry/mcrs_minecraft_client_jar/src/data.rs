@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use mcrs_minecraft_datapack::{PackStorage, ZipPack};
-use mcrs_minecraft_lang::{EN_US, Language};
+use mcrs_minecraft_lang::{DEPRECATED_LANGUAGE, DeprecatedKeys, EN_US, Language};
 use mcrs_zip::{Directory, ZipError, ZipTree};
 
 use crate::assets::{VERSION, data_spans};
@@ -122,16 +122,17 @@ impl OpenJar {
 
     fn english(self) -> Result<Language, VanillaDataError> {
         let path = self.path.clone();
-        let name = format!("assets/{EN_US}");
-        let json = self
-            .pack(|entry| (entry == name).then_some(entry))?
-            .read(&name)
-            .map_err(|source| match source.kind() {
-                ErrorKind::NotFound => VanillaDataError::NoEntry { name: name.clone() },
-                _ => VanillaDataError::Io { path, source },
-            })?;
-        Language::from_json(&json)
-            .map_err(|source| VanillaDataError::MalformedEntry { name, source })
+        let [english, deprecated] =
+            [EN_US, DEPRECATED_LANGUAGE].map(|asset| format!("assets/{asset}"));
+        let pack = self.pack(|entry| (entry == english || entry == deprecated).then_some(entry))?;
+        let mut language = json_entry(&pack, &path, &english, Language::from_json)?;
+        language.retire(&json_entry(
+            &pack,
+            &path,
+            &deprecated,
+            DeprecatedKeys::from_json,
+        )?);
+        Ok(language)
     }
 
     fn vanilla(self) -> Result<ZipPack, VanillaDataError> {
@@ -168,6 +169,27 @@ impl OpenJar {
         let files = ZipTree::new(&self.directory, place).map_err(malformed)?;
         Ok(ZipPack::new(self.file, files))
     }
+}
+
+fn json_entry<T>(
+    pack: &ZipPack,
+    path: &Path,
+    name: &str,
+    parse: impl FnOnce(&[u8]) -> Result<T, serde_json::Error>,
+) -> Result<T, VanillaDataError> {
+    let json = pack.read(name).map_err(|source| match source.kind() {
+        ErrorKind::NotFound => VanillaDataError::NoEntry {
+            name: name.to_owned(),
+        },
+        _ => VanillaDataError::Io {
+            path: path.to_owned(),
+            source,
+        },
+    })?;
+    parse(&json).map_err(|source| VanillaDataError::MalformedEntry {
+        name: name.to_owned(),
+        source,
+    })
 }
 
 #[cfg(test)]
