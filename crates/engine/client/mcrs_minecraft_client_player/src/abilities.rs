@@ -34,9 +34,9 @@ pub(crate) fn on_game_event(
         abilities.set_if_neq(Abilities::new(mode));
     }
     if let Ok(motion) = motion.single_mut() {
-        let flying = mode.flying_after_change(motion.0.flight0);
+        let flying = mode.flying_after_change(motion.flight0);
         motion
-            .map_unchanged(|motion| &mut motion.0.flight0)
+            .map_unchanged(|motion| &mut motion.flight0)
             .set_if_neq(flying);
     }
 }
@@ -59,7 +59,7 @@ pub(crate) fn on_player_abilities(
     }
     if let Ok(motion) = motion.single_mut() {
         motion
-            .map_unchanged(|motion| &mut motion.0.flight0)
+            .map_unchanged(|motion| &mut motion.flight0)
             .set_if_neq(packet.flying);
     }
 }

@@ -36,6 +36,7 @@ mcrs_minecraft_entity_kind.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["wire"] }
 mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
@@ -52,6 +53,7 @@ mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_server_ticking = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
@@ -70,7 +72,6 @@ mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 uuid.workspace = true

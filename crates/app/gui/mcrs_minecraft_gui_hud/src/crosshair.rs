@@ -133,6 +133,7 @@ fn aim_crosshair(
             &PlayerGameMode,
             &PhysicsTransform,
             Option<&LocalMotion>,
+            Option<&Attributes>,
             Option<&Slots>,
             Option<&Selected>,
         ),
@@ -143,8 +144,15 @@ fn aim_crosshair(
     spectator_targets: SpectatorTargets,
     mut aim: ResMut<CrosshairAim>,
 ) {
-    let Ok((FrameTarget(target), PlayerGameMode(mode), transform, motion, slots, selected)) =
-        player.single()
+    let Ok((
+        FrameTarget(target),
+        PlayerGameMode(mode),
+        transform,
+        motion,
+        attributes,
+        slots,
+        selected,
+    )) = player.single()
     else {
         aim.set_if_neq(CrosshairAim::default());
         return;
@@ -161,7 +169,7 @@ fn aim_crosshair(
                 .and_then(|(slots, selected)| slots.selected(*selected));
             let view = held.and_then(|stack| stacks.as_ref()?.view(stack));
             let range: Option<AttackRange> = view.as_ref().and_then(Holds::get);
-            let eye = local_dimensions(motion).eye(transform.translation);
+            let eye = local_dimensions(motion, attributes).eye(transform.translation);
             in_attack_reach(range, *mode, eye.distance(hit.point))
         }
         _ => true,
@@ -511,7 +519,7 @@ mod tests {
             ("survival same", spear, Survival, 6.0, Hidden),
         ];
         let table = test_item_table();
-        let eye = f64::from(local_dimensions(None).eye_height);
+        let eye = f64::from(local_dimensions(None, None).eye_height);
         for (name, range, mode, distance, expected) in cases {
             let (mut app, player) = crosshair_app();
             app.add_plugins(ItemPlugin)
