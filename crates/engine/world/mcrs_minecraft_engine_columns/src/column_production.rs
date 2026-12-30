@@ -374,7 +374,7 @@ impl ColumnProduction {
 
     pub(crate) fn take_snapshots(
         &mut self,
-        dim_row: Option<(&ColumnLoading, &ColumnIndex, &DimensionTypeConfig)>,
+        dim_row: Option<(&ColumnLoading, &ColumnIndex)>,
         snapshots: &ClientColumns,
         store: &mut ColumnStoreLink,
         lights: Lights,
@@ -388,7 +388,7 @@ impl ColumnProduction {
         );
         pending.sort_unstable();
         for column in pending.drain(..) {
-            let Some((_, index, _)) = dim_row.filter(|(loading, ..)| {
+            let Some((_, index)) = dim_row.filter(|(loading, _)| {
                 loading.is_column_loaded(column) && !store.is_refused(column)
             }) else {
                 self.fetching.remove(&column);
