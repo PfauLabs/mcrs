@@ -692,7 +692,9 @@ fn kept_entry_cases(
     let valid = |pos: Option<BlockPos>| {
         let at = pos.expect("a valid entry has a position");
         let front = JigsawFront::default();
-        SavedBlockEntity::read_placed(chest_entry(pos), BlockEntityType::Chest, at, front).entity
+        let mut compound = chest_entry(pos);
+        compound.put_byte("keepPacked", 0);
+        SavedBlockEntity::read_placed(compound, BlockEntityType::Chest, at, front).entity
     };
 
     let case = |name, position: Option<BlockPos>, writes, saved: Vec<_>, left| KeptCase {
