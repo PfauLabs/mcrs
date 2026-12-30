@@ -9,6 +9,7 @@ use crate::client_form::{
     Form, INSTANCE_DATA, INSTANCE_ERRORS, PROFILE, SHARED_DATA, SPAWN_DATA, location,
 };
 use crate::sign_text::number;
+use crate::typed_block_entity::CAMPFIRE_SLOTS;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Fill {
@@ -257,12 +258,12 @@ const ROWS: &[(BlockEntityType, Row)] = &[
     ),
     (
         BlockEntityType::Campfire,
-        row(&[always("Items", Fill::List).holding(Form::Stacks)]),
+        row(&[always("Items", Fill::List).holding(Form::Stacks(CAMPFIRE_SLOTS))]),
     ),
     (
         BlockEntityType::Shelf,
         row(&[
-            always("Items", Fill::List).holding(Form::Stacks),
+            always("Items", Fill::List).holding(Form::Stacks(3)),
             always("align_items_to_bottom", Fill::Byte(0)),
         ]),
     ),

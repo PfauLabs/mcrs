@@ -676,11 +676,22 @@ fn the_optional_form_is_an_empty_map_and_the_slot_is_an_unsigned_byte() {
         Ok(Some(stone.clone()))
     );
 
-    let slots: [(&str, Result<u8, SavedError>); 4] = [
+    let slots: [(&str, Result<u8, SavedError>); 12] = [
         (r#"{id:"stone"}"#, Ok(0)),
         (r#"{id:"stone",Slot:5b}"#, Ok(5)),
         (r#"{id:"stone",Slot:-1b}"#, Ok(255)),
-        (r#"{id:"stone",Slot:5}"#, Err(SavedError::BadSlot)),
+        (r#"{id:"stone",Slot:5}"#, Ok(5)),
+        (r#"{id:"stone",Slot:5L}"#, Ok(5)),
+        (r#"{id:"stone",Slot:1.75d}"#, Ok(1)),
+        (r#"{id:"stone",Slot:-0.5d}"#, Ok(0)),
+        (r#"{id:"stone",Slot:-1}"#, Err(SavedError::BadSlot)),
+        (r#"{id:"stone",Slot:257}"#, Err(SavedError::BadSlot)),
+        (
+            r#"{id:"stone",Slot:4294967297.0d}"#,
+            Err(SavedError::BadSlot),
+        ),
+        (r#"{id:"stone",Slot:NaNd}"#, Err(SavedError::BadSlot)),
+        (r#"{id:"stone",Slot:"1"}"#, Err(SavedError::BadSlot)),
     ];
     for (input, expected) in slots {
         let read = read_saved_with_slot(&saved(input), &Names).map(|slotted| slotted.slot);

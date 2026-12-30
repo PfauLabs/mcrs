@@ -33,6 +33,8 @@ fn air_id() -> String {
     Block::Air.as_static_str().to_owned()
 }
 
+pub(crate) const CAMPFIRE_SLOTS: usize = 4;
+
 #[data_value(registry = mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum TypedBlockEntity {
@@ -91,13 +93,13 @@ pub enum TypedBlockEntity {
         #[serde(rename = "Items", default)]
         items: Vec<NbtCompound>,
         #[serde(rename = "CookingTimes", default, serialize_with = "nbt_int_array")]
-        cooking_times: [i32; 4],
+        cooking_times: [i32; CAMPFIRE_SLOTS],
         #[serde(
             rename = "CookingTotalTimes",
             default,
             serialize_with = "nbt_int_array"
         )]
-        cooking_total_times: [i32; 4],
+        cooking_total_times: [i32; CAMPFIRE_SLOTS],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         components: Option<NbtCompound>,
     },

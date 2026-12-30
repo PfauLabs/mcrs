@@ -13112,6 +13112,7 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_location_predicate",
  "mcrs_minecraft_nbt",
+ "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_registries",
@@ -13124,6 +13125,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_swing",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
+ "serde",
  "tracing",
 ]
 

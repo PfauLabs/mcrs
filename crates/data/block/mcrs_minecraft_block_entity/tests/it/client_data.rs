@@ -526,6 +526,51 @@ const UNKNOWN_KEYS: &[(&str, &str, &str)] = &[
         r#"{id:"minecraft:mob_spawner",SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{block_light_limit:{secret:"x"}},equipment:{secret:"x"}}}"#,
         r#"{SPAWNER,SpawnData:{entity:{id:"minecraft:zombie"},custom_spawn_rules:{}}}"#,
     ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1s,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1L,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1.75f,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:1.75d,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:-0.5d,id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:campfire",Items:[{Slot:"1",id:"minecraft:apple",count:1}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:1}]}"#,
+    ),
+    (
+        "slot of a stack",
+        r#"{id:"minecraft:shelf",Items:[{Slot:2,id:"minecraft:apple",count:1}]}"#,
+        r#"{align_items_to_bottom:0b,Items:[{Slot:2b,id:"minecraft:apple",count:1}]}"#,
+    ),
 ];
 
 #[test]
@@ -655,8 +700,44 @@ const INVALID_VALUES: &[(&str, &str)] = &[
         r"{Items:[]}",
     ),
     (
-        r#"{id:"minecraft:campfire",Items:[{Slot:0,id:"minecraft:apple",count:1}]}"#,
+        r#"{id:"minecraft:campfire",Items:[{Slot:4b,id:"minecraft:apple",count:1}]}"#,
         r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:200,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:-1b,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:-1,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:257,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:-255,id:"minecraft:apple",count:1}]}"#,
+        r"{Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:shelf",Items:[{Slot:3b,id:"minecraft:apple",count:1}]}"#,
+        r"{align_items_to_bottom:0b,Items:[]}",
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:100,id:"minecraft:apple",count:1},{Slot:1,id:"minecraft:apple",count:2}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:2}]}"#,
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{Slot:1b,id:"minecraft:apple",count:1},{Slot:1,id:"minecraft:apple",count:2}]}"#,
+        r#"{Items:[{Slot:1b,id:"minecraft:apple",count:2}]}"#,
+    ),
+    (
+        r#"{id:"minecraft:campfire",Items:[{id:"minecraft:apple",count:1},{id:"minecraft:apple",count:2}]}"#,
+        r#"{Items:[{Slot:0b,id:"minecraft:apple",count:2}]}"#,
     ),
     (
         r#"{id:"minecraft:campfire",Items:[{Slot:0b,id:"minecraft:apple",count:1,components:{"mcrs:x":{}}}]}"#,

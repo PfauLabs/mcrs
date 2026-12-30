@@ -10,9 +10,12 @@ use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::NumberTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
+use serde::Deserialize;
+use std::collections::BTreeMap;
 
 const BLOCK_STATE: &str = "minecraft:block_state";
 const CONTAINER: &str = "minecraft:container";
@@ -260,8 +263,7 @@ fn copy_keys(probe: &Probe, entity: &NbtCompound, keys: Keys, components: &mut N
         match key {
             "Items" => {
                 let items = value.and_then(NbtTag::extract_list).unwrap_or_default();
-                let mut slots: Vec<_> = items.iter().filter_map(slot_entry).collect();
-                slots.sort_by_key(|(slot, _)| *slot);
+                let slots = items.iter().filter_map(slot_entry).collect();
                 put_slots(probe, components, component, slots);
             }
             "item" => {
@@ -312,9 +314,12 @@ fn copy_keys(probe: &Probe, entity: &NbtCompound, keys: Keys, components: &mut N
     }
 }
 
-fn slot_entry(tag: &NbtTag) -> Option<(i8, NbtTag)> {
+fn slot_entry(tag: &NbtTag) -> Option<(u8, NbtTag)> {
     let stack = tag.extract_compound()?;
-    let slot = stack.get_byte("Slot")?;
+    let slot = match stack.get("Slot").and_then(NumberTag::of) {
+        None => 0,
+        Some(number) => u8::deserialize(number).ok()?,
+    };
     let mut item = NbtCompound::new();
     for (key, value) in stack.clone() {
         if key != "Slot" {
@@ -328,18 +333,19 @@ fn put_slots(
     probe: &Probe,
     components: &mut NbtCompound,
     component: &str,
-    slots: Vec<(i8, NbtTag)>,
+    slots: Vec<(u8, NbtTag)>,
 ) {
-    let entries: Vec<NbtTag> = slots
+    let entries: BTreeMap<u8, NbtTag> = slots
         .into_iter()
         .map(|(slot, item)| {
             let mut entry = NbtCompound::new();
             entry.put_int("slot", i32::from(slot));
             entry.put("item", item);
-            NbtTag::Compound(entry)
+            (slot, NbtTag::Compound(entry))
         })
+        .filter(|(_, entry)| probe.accepts(component, &NbtTag::List(vec![entry.clone()])))
         .collect();
-    components.put(component, NbtTag::List(probe.accepted(component, &entries)));
+    components.put(component, NbtTag::List(entries.into_values().collect()));
 }
 
 #[cfg(test)]
@@ -466,6 +472,12 @@ mod tests {
             "chest",
             r#"{id:"minecraft:chest",Items:[{Slot:0b,id:"minecraft:nothing",count:1},{Slot:1b,id:"minecraft:stone",count:1}]}"#,
             r#"{"minecraft:container":[{slot:1,item:{id:"minecraft:stone"}}]}"#,
+        ),
+        case(
+            "items-slot-of-each-form",
+            "chest",
+            r#"{id:"minecraft:chest",Items:[{Slot:1.75d,id:"minecraft:dirt",count:2},{id:"minecraft:stone",count:1},{Slot:257,id:"minecraft:stone",count:1},{Slot:2,id:"minecraft:stone",count:1},{Slot:2s,id:"minecraft:dirt",count:3},{Slot:2b,id:"minecraft:nothing",count:1}]}"#,
+            r#"{"minecraft:container":[{slot:0,item:{id:"minecraft:stone"}},{slot:1,item:{id:"minecraft:dirt",count:2}},{slot:2,item:{id:"minecraft:dirt",count:3}}]}"#,
         ),
         case(
             "lock-invalid-name-kept",
