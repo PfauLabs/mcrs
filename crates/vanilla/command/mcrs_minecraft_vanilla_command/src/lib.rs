@@ -10,9 +10,9 @@ mod fill;
 mod forceload;
 mod gamemode;
 mod kill;
-mod look_keys;
 mod plugin;
 mod summon;
+mod summoned_looks;
 mod teleport;
 
 pub use damage::HitMob;

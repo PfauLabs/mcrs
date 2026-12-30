@@ -50,7 +50,7 @@ use mcrs_voxel::BlockPos;
 use std::num::NonZeroI64;
 use uuid::Uuid;
 
-use crate::look_keys::{LookKeys, boolean};
+use crate::summoned_looks::{LookKeys, boolean};
 
 struct Summoning<'a> {
     entity: ResourceLocation<'a>,
