@@ -6,6 +6,7 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, SingleThreadedExecutor, 
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, ServerSideConnection, TickWake};
+use mcrs_minecraft_engine_packet_events::UnobservedPackets;
 use mcrs_minecraft_engine_tick::messages_pending;
 
 use crate::bridge_queue::OutboundQueue;
@@ -31,6 +32,7 @@ pub struct BridgePlugin;
 impl Plugin for BridgePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BridgeTelemetry>();
+        app.init_resource::<UnobservedPackets>();
         app.init_resource::<TickWake>();
         app.init_resource::<Messages<OutboundPlayerPacket>>();
         app.init_resource::<Messages<SceneryRelease>>();

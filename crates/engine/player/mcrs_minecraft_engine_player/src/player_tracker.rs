@@ -1,8 +1,9 @@
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, Last, Plugin};
 use bevy_ecs::prelude::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::{any_match_filter, on_message};
+use bevy_ecs::schedule::common_conditions::{any_match_filter, any_with_component, on_message};
 use bevy_ecs::system::{ParamBuilder, SystemParamBuilder};
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
+use mcrs_minecraft_engine_entity::Player;
 
 use crate::player_entries::PlayerEntries;
 use crate::player_listing::{
@@ -45,7 +46,9 @@ impl Plugin for PlayerTrackerPlugin {
         app.add_systems(
             FixedPostUpdate,
             (
-                publish_player_tiles.after(VoxelUpdateSet::NetworkSync),
+                publish_player_tiles
+                    .run_if(any_with_component::<Player>)
+                    .after(VoxelUpdateSet::NetworkSync),
                 (
                     ParamBuilder,
                     ParamBuilder,

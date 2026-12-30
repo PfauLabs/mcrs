@@ -207,17 +207,30 @@ fn a_viewer_that_moves_plans_only_the_tiles_with_subjects() {
             subject: Some(EntityId(1)),
         },
     );
-    let mut walk = |ticks: std::ops::Range<u64>| {
-        for tick in ticks {
-            muxer.receive([tick as f64, 0.0, 0.0]);
-            muxer.publish(&deltas(tick, &[], || EntityEvent::Move(())));
+    let moves: Vec<TileDeltas<()>> = (1..9)
+        .map(|tick| TileDeltas {
+            tick,
+            tiles: vec![TileDelta {
+                tile: TileKey::new(0, 0, 0),
+                events: vec![SubjectEvent {
+                    subject: EntityId(1),
+                    event: EntityEvent::Move(()),
+                }],
+            }],
+        })
+        .collect();
+    let mut walk = |moves: &[TileDeltas<()>]| {
+        for tick in moves {
+            muxer.receive([tick.tick as f64, 0.0, 0.0]);
+            muxer.publish(tick);
             drop(muxer.take_output());
         }
     };
-    walk(1..4);
+    let (warm, measured) = moves.split_at(4);
+    walk(warm);
 
     let before = allocations();
-    walk(4..8);
+    walk(measured);
 
     assert_eq!(
         allocations() - before,

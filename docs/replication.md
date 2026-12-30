@@ -168,8 +168,9 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
   decides which subjects are hidden: a player is hidden when a plugin gives it `Hidden<R>` or
   `HiddenEntity<R>`, or when `Dying` states that its corpse is gone. The Muxer applies the decision,
   and the codec writes no record of a player that the Muxer marked as gone. A
-  `Show` starts a new entity on the client, so its delta base is that of its spawn bundle, and the bundle holds its current entries. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. The cell still publishes
-  its moves and its tile crossings, because a hidden player is also a viewer.
+  `Show` starts a new entity on the client, so its delta base is that of its spawn bundle, and the bundle holds its current entries. The Muxer ignores `Hide` and `Show` for a subject that did not spawn. A hidden player is also a viewer. Thus the cell
+  publishes its move only when its tile changes, or when it is 0.5 blocks or more from its last
+  published position. Before a `Show`, the cell publishes a move with its exact position.
 - `Respawn` starts a new entity with the same id. The subject stays in each shown set. Each holder gets the
   removal and then the spawn bundle in the same tick. A signal or a swing before the
   `Respawn` belongs to the old entity, and one after it belongs to the new entity. Each goes only to the
@@ -218,6 +219,7 @@ The record table lives for one tick. For each player that is not hidden, it hold
 
 The codec writes each record one time. The Muxer asks for a removal or a spawn bundle only when a
 viewer needs it.
+The position of a subject changes only through an event of that subject.
 
 Rules for the delta base of a player:
 
