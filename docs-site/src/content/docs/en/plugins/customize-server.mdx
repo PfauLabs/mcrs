@@ -47,7 +47,7 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_column_streams/src/hot_ticket.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_break_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/player_swing_broadcast.rs
-  - crates/engine/host/mcrs_minecraft_engine_server/src/dimension_assets_plugin.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_flat/src/flat_generator.rs
 verified:
   snapshot: "26.4"
   commit: f8fb518ba
@@ -64,11 +64,11 @@ In Paper you start from a finished server and add plugins. In mcrs you start fro
 
 ## The server is a group of plugins
 
-`MinecraftServerPlugins` is a Bevy `PluginGroup`, which is a set of plugins that you add to the app as one value. Its five fields are the parts that take settings:
+`MinecraftServerPlugins` is a Bevy `PluginGroup`, which is a set of plugins that you add to the app as one value. Its six fields are the parts that take settings:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="pub struct MinecraftServerPlugins {" title="The fields of the group" />
 
-`build()` adds the rest of the vanilla server. The members, in the order `build()` adds them, are the server core, the asset server of the dimensions, world generation registries, the command engine, vanilla commands, server state and its commands, the join and leave lines, the locate command, dimension worlds, live columns, chat, entity physics, player pose, entity attributes and player vitals, respawn, death drops, mob loot, death messages, the sprint attribute, creative reach, item entities, falling blocks, block drops and support, block breaking, the plugin of each vanilla mob, inventory saving, block placement, the swing broadcast, arm swings, player attacks, generation, world generation, structures, flat world generation, the generator order, lighting and the network.[^279]
+`build()` adds the rest of the vanilla server. The members, in the order `build()` adds them, are the server core, the command engine, vanilla commands, server state commands, chat commands, world generation registries, the locate command, server state, difficulty requests, the join and leave lines, dimension worlds, live columns, chat, entity physics, player pose, landed flight, entity attributes and player vitals, respawn, death drops, mob loot, death messages, drowning, the sprint attribute, creative reach, item entities, falling blocks, block drops and support, block breaking, the plugin of each vanilla mob, inventory saving, block placement, the swing broadcast, arm swings, player attacks, world generation, structures, flat world generation, lighting and the network.[^279]
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs" from="impl PluginGroup for MinecraftServerPlugins" title="The members of the group" />
 
@@ -82,9 +82,9 @@ The binary switches mob AI off like this:
 
 <Example file="src/main.rs" from="if !settings.mob_ai {" title="src/main.rs: switch off mob AI" />
 
-`VanillaMobsPlugins::disable_in` disables the plugin of each vanilla mob. It calls `disable::<T>()`, a method of the Bevy plugin group builder, where `T` is the plugin you leave out. A repository test uses that method to start a server without world generation and lighting:
+`VanillaMobsPlugins::disable_in` disables the plugin of each vanilla mob. It calls `disable::<T>()`, a method of the Bevy plugin group builder, where `T` is the plugin you leave out. A repository test uses that method to start a server without lighting:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without world generation and lighting" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without lighting" />
 
 That test also calls `MinecraftServerPlugins::embedded()`. It gives a server that runs inside another process. Such a server listens on loopback only, takes a port that the OS assigns, and leaves the task pools to the host app.
 
@@ -102,16 +102,21 @@ MinecraftServerPlugins::default()
     .disable::<WorldGenPlugin>()
 ```
 
-The server then builds no generation table and reads no structure template. A dimension whose generator is absent does not open, so give the overworld of your map a flat generator with no layers. A data pack does it with the file `data/minecraft/dimension/overworld.json`:
+The server then builds no generation table and reads no structure template. A dimension whose generator is absent does not open, so give the overworld of your map a flat generator with no layers. In your own program, do it with the list of dimensions:
 
-```json
-{
-  "type": "minecraft:overworld",
-  "generator": { "type": "minecraft:flat", "settings": { "layers": [] } }
-}
+```rust
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
+use mcrs_minecraft_engine_dimensions::DimensionTemplate;
+use mcrs_minecraft_worldgen_flat::FlatGenerator;
+
+let mut server = MinecraftServerPlugins::default();
+let empty = DimensionTemplate::new(FlatGenerator::default());
+server.worlds.dimensions = Some([(OVERWORLD.into(), empty)].into());
 ```
 
-The saved columns load as before, and a column that the world folder does not have is air. The server saves such a column as a generated one, so it stays air when you add the noise generator again. Open the map as `WorldFolder::ReadOnly` to keep its files as they are. Keep `FlatWorldgenPlugin`, which is a separate member. The Nether and the End of the map stay closed, their files do not change, and the log names the absent generator. A new world needs a generator for each of its dimensions, or the server does not start.
+The list replaces the dimensions that the world preset or the save names. Every dimension of the list opens at start. With only the overworld in it, the Nether and the End of the map do not open, and their files do not change. A data pack can set the overworld too: in a [local pack](/docs/en/server/data-packs/), the file is `mcrs/datapacks/<pack>/minecraft/dimension/overworld.json`.
+
+The saved columns load as before, and a column that the world folder does not have is air. The server saves such a column of a writable world as a generated one, so it stays air when you add the noise generator again. Open the map as `WorldFolder::ReadOnly` to keep its files as they are. Keep `FlatWorldgenPlugin`, which is a separate member.
 
 ### The smallest lobby
 
@@ -130,9 +135,10 @@ The server does not run a member that you leave out, and it creates no state for
 | `VanillaBlocksPlugin` | the block simulation. `/fill` tells the player that the server has no block simulation, and `BlockBreakPlugin`, `VanillaBlockPlacePlugin` and `VanillaFallingBlockPlugin` refuse to start, so leave them out too. Scheduled ticks in the save stay there |
 | `PlayerSwingBroadcastPlugin` | arm swings that other players see; `VanillaSwingPlugin` refuses to start without it |
 | `LightingPlugin` | the light engine. A column that has light in the save goes out with that light, and a column without any goes out at full brightness. A block change does not move the light: the column keeps its saved light until it unloads, the save drops the light of a changed column, and the column is at full brightness when it loads again |
-| `DimensionAssetsPlugin` | the asset server in dimension worlds. The noise generator reads structure templates through it, so keep it with `WorldGenPlugin` and also if your dimension plugin reads assets |
 
 The pass that moves entities has no member of its own. It goes when you leave out `VanillaEntityPhysicsPlugin`, `VanillaItemEntityPlugin` and `VanillaFallingBlockPlugin`.
+
+No dimension world has an asset server. If your dimension plugin needs a file, read it in the server app, and give each dimension a copy of the result with `DimensionBuilders::share`.
 
 ### A server without structures
 
@@ -163,14 +169,13 @@ The server writes this choice into a new world, the same as the "Generate Struct
 If you give the dimensions yourself, each one says whether it has structures, next to its generator:
 
 ```rust
-DimensionEntry {
-    dimension_type,
-    generator,
-    structures: StructureGeneration::Off,
+DimensionTemplate {
+    structures: Some(StructureGeneration::Off),
+    ..DimensionTemplate::from_generator(generator)
 }
 ```
 
-Pass the entries in `DimensionWorldsPlugin::dimensions`. The value is not written into the save, so state it at each start. In a world without structures it has no effect.
+Pass the templates in `DimensionWorldsPlugin::dimensions`. The value is not written into the save, so state it at each start. In a world without structures it has no effect.
 
 The server reads a structure template file only when a dimension can place it.
 
@@ -206,7 +211,7 @@ A lobby that needs none of them writes this in its `Cargo.toml`. `client-jar` is
 mcrs_minecraft_server = { git = "https://github.com/PfauLabs/mcrs", default-features = false, features = ["client-jar"] }
 ```
 
-The server then does not link, load or start these parts. Without `worldgen`, the group has no `world_gen` field and no generator, and a dimension with no generator does not open. Add your own generator type, or the crate `mcrs_minecraft_vanilla_worldgen_flat` with its `FlatWorldgenPlugin`, and give your overworld that generator as in [the lobby without world generation](#a-lobby-without-world-generation). The registries that a client needs stay the same.
+The server then does not link, load or start these parts. Without `worldgen`, the group has no `world_gen` field and no noise generator, and a dimension with no generator does not open. The flat generator stays in the group. A new world needs a generator for each of its dimensions, and the usual world preset uses the noise generator for the Overworld, the Nether and the End. So give your dimensions in `DimensionWorldsPlugin::dimensions`, as in [the lobby without world generation](#a-lobby-without-world-generation). The list replaces those three: with only the overworld in it, the server has no Nether and no End. To keep them, add each one to the list with its dimension type and a generator, a flat one or your own. The registries that a client needs stay the same.
 
 Without `gameplay`, no block changes: a client that breaks or places a block gets the old block back, and `/fill` reports an error. If you want block changes there, add your own `BlockTablesPlugin` and `BlockBreakPlugin`. [Drops come from the loot tables of the data pack](/docs/en/plugins/blocks/#drops-come-from-the-loot-tables-of-the-data-pack) shows a `BlockTablesPlugin`.
 
