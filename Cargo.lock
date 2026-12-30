@@ -5258,6 +5258,7 @@ dependencies = [
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_kind",
  "mcrs_minecraft_entity_type_key",

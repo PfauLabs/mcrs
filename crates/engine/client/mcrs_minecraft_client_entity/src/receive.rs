@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_section::LargestEntity;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -39,6 +40,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::{Hand, SwingAnimationKind, entity_data_index};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::add_entity_data::AddEntityData;
 use crate::fuse::{FUSE_INDEX, Fuse};
@@ -56,7 +58,7 @@ pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct EntityDamaged {
     pub entity: Entity,
-    pub damage_type: u32,
+    pub damage_type: Id<DamageType>,
     pub cause: Cause,
     pub source_position: Option<DVec3>,
 }
@@ -363,6 +365,7 @@ fn on_damage_event(
     own_player: Query<Entity, With<LocalPlayer>>,
     avatar: Query<Entity, With<LocalPlayerAvatar>>,
     clients: Query<&ClientEntity>,
+    registries: Option<Res<CurrentRegistries>>,
     mut living: Query<&mut Living>,
     mut damaged: MessageWriter<EntityDamaged>,
 ) {
@@ -385,7 +388,10 @@ fn on_damage_event(
         living.hurt();
         living.walk.hurt();
     }
-    let (Some(entity), Ok(damage_type)) = (entity, u32::try_from(packet.damage_type.0)) else {
+    let (Some(entity), Some(damage_type)) = (
+        entity,
+        damage_type_of(registries.as_deref(), packet.damage_type.0),
+    ) else {
         return;
     };
     let uuid_of = |shifted_id: i32| {
@@ -403,6 +409,11 @@ fn on_damage_event(
         },
         source_position: packet.source_position,
     });
+}
+
+fn damage_type_of(registries: Option<&CurrentRegistries>, wire: i32) -> Option<Id<DamageType>> {
+    let types = registries?.entries::<DamageType>()?;
+    Id::checked(u16::try_from(wire).ok()?, types.len())
 }
 
 fn on_hurt_animation(
