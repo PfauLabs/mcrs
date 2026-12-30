@@ -7,6 +7,7 @@ use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundTe
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_mob::{DeathTable, MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player_state::within_world_bounds;
@@ -318,14 +319,9 @@ fn rotation(tag: &NbtTag) -> Rotation {
     let NbtTag::List(entries) = tag else {
         return Rotation::default();
     };
-    let mut angles = entries
-        .iter()
-        .filter_map(Number::of)
-        .map(|angle| Some(angle.to_f32()).filter(|angle| angle.is_finite()));
+    let mut angles = entries.iter().filter_map(Number::of).map(Number::to_f32);
     match (angles.next(), angles.next()) {
-        (Some(yaw), Some(pitch)) => {
-            Rotation::new(yaw.unwrap_or_default(), pitch.unwrap_or_default())
-        }
+        (Some(yaw), Some(pitch)) => Rotation::default().store(Look { yaw, pitch }.remainder_yaw()),
         _ => Rotation::default(),
     }
 }

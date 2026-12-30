@@ -54,13 +54,9 @@ pub(crate) fn respawn_players(
             });
             continue;
         }
-        entries.write(EnterLevel {
-            player,
-            arrival: Arrival {
-                kept: KeptPlayerData::new(),
-                ..Arrival::absolute(request.transform)
-            },
-        });
+        let mut arrival = Arrival::absolute(request.transform);
+        arrival.kept = KeptPlayerData::new();
+        entries.write(EnterLevel { player, arrival });
         commands.entity(player).try_remove::<SentHealth>();
         if !dying.is_some_and(|dying| dying.state().corpse_removed()) {
             respawned.write(PlayerRespawned { player });

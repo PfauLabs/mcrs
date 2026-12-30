@@ -319,7 +319,7 @@ pub(crate) fn place_player(
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Arrival {
-    pub from: Option<Place>,
+    pub(crate) from: Option<Place>,
     pub transform: Transform,
     pub position: DVec3,
     pub look: Look,

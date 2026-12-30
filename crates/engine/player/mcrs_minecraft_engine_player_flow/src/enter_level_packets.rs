@@ -85,13 +85,9 @@ pub(crate) fn enter_levels(
             packets.write(packet);
         });
         packets.write(to(session, PacketPayload::PlayerAbilities(abilities)));
-        placements.write(PlayerRequest::place(
-            player,
-            Arrival {
-                level_load: LevelLoad::Starts,
-                ..arrival
-            },
-        ));
+        let mut arrival = arrival;
+        arrival.level_load = LevelLoad::Starts;
+        placements.write(PlayerRequest::place(player, arrival));
         entered.write(PlayerEnteredWorld { player });
     }
 }

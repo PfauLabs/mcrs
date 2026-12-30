@@ -470,7 +470,7 @@ fn step_of(current: Transform, to: &Teleport, dimension_change: DimensionChange)
 fn turned_to(from: Transform, anchor: LookAnchor, eye_height: f32, target: DVec3) -> Rotation {
     let eyes = mcrs_minecraft_command::anchored(anchor, from.translation, f64::from(eye_height));
     let look = mcrs_minecraft_command_coordinate::rotation_toward(eyes, target);
-    Rotation::from_look(look)
+    from.rotation.store(look)
 }
 
 pub(crate) fn apply(
@@ -540,18 +540,15 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
     if let Some((target, _)) = facing {
         transform.rotation = turned_to(transform, to.anchor, eye_height, target);
     }
-    let arrival = Arrival {
-        transform,
-        position: step.position,
-        look: step.look,
-        flags: step.relative,
-        look_at: facing.map(|(target, entity)| ClientboundPlayerLookAt {
-            from: to.anchor,
-            target,
-            entity,
-        }),
-        ..Arrival::absolute(transform)
-    };
+    let mut arrival = Arrival::absolute(transform);
+    arrival.position = step.position;
+    arrival.look = step.look;
+    arrival.flags = step.relative;
+    arrival.look_at = facing.map(|(target, entity)| ClientboundPlayerLookAt {
+        from: to.anchor,
+        target,
+        entity,
+    });
     match worlds.teleport(player, destination, arrival) {
         Ok(accepted) => {
             let mut dimensions = worlds.targets().dimensions.iter();

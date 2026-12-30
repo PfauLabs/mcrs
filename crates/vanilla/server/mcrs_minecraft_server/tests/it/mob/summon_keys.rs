@@ -17,13 +17,16 @@ use crate::mob::item_summon::{run, start};
 const OPERATOR: Uuid = Uuid::from_u128(1);
 const KEYS_WITHOUT_STATE: [&str; 4] = ["Age:", "InLove:", "EggLayTime:", "equipment:"];
 
-fn fixture_rows() -> Vec<(String, Value)> {
+fn fixture() -> Value {
     let path = std::fs::canonicalize("../../../..")
         .expect("the workspace")
         .join("docs/spec/fixtures/entity-rotation.json");
     let text = std::fs::read_to_string(path).expect("the fixture is read");
-    let fixture: Value = serde_json::from_str(&text).expect("the fixture is JSON");
-    fixture["summon_key"]
+    serde_json::from_str(&text).expect("the fixture is JSON")
+}
+
+fn fixture_rows() -> Vec<(String, Value)> {
+    fixture()["summon_key"]
         .as_array()
         .expect("the rows")
         .iter()
@@ -36,24 +39,25 @@ fn fixture_rows() -> Vec<(String, Value)> {
 }
 
 fn rotation_rows() -> Vec<(String, Value)> {
-    [
-        ("[90f,-20f]", [90.0, -20.0]),
-        ("[90,20]", [90.0, 20.0]),
-        ("[90L,20.5d]", [90.0, 20.5]),
-        (r#"["a",90f,20f,30f]"#, [90.0, 20.0]),
-        ("[90f]", [0.0, 0.0]),
-        ("[1e300d,20d]", [0.0, 20.0]),
-        (r#""90""#, [0.0, 0.0]),
-        ("{a:1}", [0.0, 0.0]),
-    ]
-    .into_iter()
-    .map(|(tag, angles)| {
-        (
-            format!(r#"summon warden 8 -60 8 {{Tags:["t"],Rotation:{tag}}}"#),
-            json!({ "Rotation": angles, "head and body": [angles[0], angles[0]] }),
-        )
-    })
-    .collect()
+    fixture()["load"]
+        .as_array()
+        .expect("the rows")
+        .iter()
+        .filter_map(|row| {
+            let command = row["commands"][0].as_str().expect("a command");
+            let angles = row["values"]
+                .get("Rotation")?
+                .as_array()
+                .expect("two angles");
+            let stated = angles.iter().all(|angle| angle != "random");
+            (command.starts_with("summon pig ") && stated).then(|| {
+                (
+                    command.to_owned(),
+                    json!({ "Rotation": angles, "head and body": [angles[0], angles[0]] }),
+                )
+            })
+        })
+        .collect()
 }
 
 fn name<R: Registered>(registries: &Registries, id: Id<R>) -> Value {
