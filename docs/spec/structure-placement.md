@@ -121,7 +121,7 @@ high.
 The start state in this rule is a fact of the game. STP-DEV-001 states what mcrs does.
 
 Provenance: `source_suggested_black_box_confirmed` (`record.jsonl`, field `expected`: the roofs of
-three pyramids, each in two chunks). Kind: semantic. Confidence: high.
+34 pyramids in the four orientations, each in two chunks or more). Kind: semantic. Confidence: high.
 
 ---
 
@@ -130,9 +130,11 @@ three pyramids, each in two chunks). Kind: semantic. Confidence: high.
 - `run.py` of section 0.2 generates one world with one desert pyramid in each chunk. A chunk places
   4 pyramids. The field `draws` shows how many draws of the placement stream come before the seed of
   each chest. When the cellar advances the stream, each earlier pyramid adds 26 draws.
-- The same script generates a second world two times with one seed. It compares the roofs of the
-  cellars, the setup of the mobs and the UUIDs. It also compares each roof with the start state of
-  STP-RND-003.
+- The same script generates a second world with one desert pyramid in each square of 3 chunks. It
+  compares each roof with the start state of STP-RND-003, for the orientation of the pyramid in the
+  save.
+- The same script generates a third world two times with one seed. It compares the roofs of the
+  cellars, the setup of the mobs and of their riders, and the UUIDs.
 - The geometry fixture gives the counts of draws for each structure type. Its harness must give the
   level a generator that is not the placement stream.
 

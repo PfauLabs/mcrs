@@ -7,17 +7,20 @@ than one pyramid with one placement stream. A row of this world is one chunk. `p
 pyramids that the chunk places, and `draws` has the number of 32-bit draws of the stream before the
 seed of each chest of the chunk.
 
-The second world has one structure of STRUCTURES in each square of 6 chunks. The script generates it two
+The second world has one desert pyramid in each square of 3 chunks, so no two pyramids share a chunk. A
+row of this world is the cellar of one pyramid. `facing` is the orientation of the pyramid in the save.
+`roof` is the roof of the cellar, `.` for sand, `#` for sandstone and `s` for the suspicious sand.
+`expected` tells that the sand and the sandstone of the roof are those of a generator that starts at
+`seed_of_level` in each chunk, for that orientation.
+
+The third world has one structure of STRUCTURES in each square of 6 chunks. The script generates it two
 times with the same world seed. A row of this world is the cellar of one pyramid or the mobs at one
-position, with the values of the two runs. `roof` is the roof of the cellar, `.` for sand, `#` for
-sandstone and `s` for the suspicious sand. `expected` tells that the sand and the sandstone of the roof are
-those of a generator that starts at `seed_of_level` in each chunk. `different uuids` is true when a mob
-has another UUID in the second run.
+position, with the values of the two runs. `rides` is the vehicle of a rider. `different uuids` is true
+when each mob has another UUID in the second run.
 """
 import hashlib
 import importlib.util
 import json
-import shutil
 import struct
 import sys
 import tempfile
@@ -35,6 +38,12 @@ STRUCTURES = {
     "monument": {"type": "minecraft:ocean_monument"},
     "ruin": {"type": "minecraft:ocean_ruin", "biome_temp": "warm", "large_probability": 1.0, "cluster_probability": 1.0},
     "mansion": {"type": "minecraft:woodland_mansion"},
+}
+FACINGS = {
+    0: ("south", lambda a, b: (a, b)),
+    1: ("west", lambda a, b: (b, 4 - a)),
+    2: ("north", lambda a, b: (a, 4 - b)),
+    3: ("east", lambda a, b: (b, a)),
 }
 KEPT = ("LeftHanded", "IsBaby", "equipment", "variant", "sound_variant")
 
@@ -81,24 +90,24 @@ def blocks_of(chunk):
 
 
 def generate(jar, structures, spacing):
-    work = Path(tempfile.mkdtemp(prefix="structure-level-random-"))
-    (work / "eula.txt").write_text("eula=true\n")
-    settings = {**draws.FLAT, "structure_overrides": ["mcrs:all"]}
-    properties = signs.PROPERTIES.replace("generate-structures=false", "generate-structures=true").replace("spawn-monsters=false", "spawn-monsters=true")
-    (work / "server.properties").write_text(properties + f"level-seed={draws.WORLD_SEED}\ngenerator-settings={json.dumps(settings)}\n")
-    write_pack(work / "world", structures, spacing)
-    server = signs.start(jar, work)
-    try:
-        server.ask("tick freeze", "frozen")
-        server.ask("forceload add 0 0 255 255", "force loaded")
-        server.ask("save-all flush", "Saved the game", 120)
-        path = signs.region(work)
-        chunks = [chunk for chunk in region(path) if chunk["xPos"] < 16 and chunk["zPos"] < 16]
-        mobs = [mob for chunk in region(path.parents[1] / "entities/r.0.0.mca") for mob in chunk["Entities"]]
-        return chunks, mobs
-    finally:
-        server.stop()
-        shutil.rmtree(work, ignore_errors=True)
+    with tempfile.TemporaryDirectory(prefix="structure-level-random-", ignore_cleanup_errors=True) as directory:
+        work = Path(directory)
+        (work / "eula.txt").write_text("eula=true\n")
+        settings = {**draws.FLAT, "structure_overrides": ["mcrs:all"]}
+        properties = signs.PROPERTIES.replace("generate-structures=false", "generate-structures=true").replace("spawn-monsters=false", "spawn-monsters=true")
+        (work / "server.properties").write_text(properties + f"level-seed={draws.WORLD_SEED}\ngenerator-settings={json.dumps(settings)}\n")
+        write_pack(work / "world", structures, spacing)
+        server = signs.start(jar, work)
+        try:
+            server.ask("tick freeze", "frozen")
+            server.ask("forceload add 0 0 255 255", "force loaded")
+            server.ask("save-all flush", "Saved the game", 120)
+            path = signs.region(work)
+            chunks = [chunk for chunk in region(path) if chunk["xPos"] < 16 and chunk["zPos"] < 16]
+            mobs = [mob for chunk in region(path.parents[1] / "entities/r.0.0.mca") for mob in chunk["Entities"]]
+            return chunks, mobs
+        finally:
+            server.stop()
 
 
 def of_pyramids(chunks):
@@ -134,7 +143,7 @@ def signed64(value):
     return (value + (1 << 63)) % (1 << 64) - (1 << 63)
 
 
-def expected(roof, x, z):
+def expected(roof, x, z, turn):
     marks = {}
     for dx in range(5):
         for dz in range(5):
@@ -145,41 +154,64 @@ def expected(roof, x, z):
         source = words_of(*seed_of_level(*chunk))
         next(source)
         drawn[chunk] = ["#" if (next(source) >> 40) / (1 << 24) < 0.33 else "." for _ in range(25)]
-    turns = [lambda a, b: (a, b), lambda a, b: (a, 4 - b), lambda a, b: (b, a), lambda a, b: (4 - b, a)]
-    return any(all(mark in ("s", drawn[chunk][turn(dx, dz)[0] * 5 + turn(dx, dz)[1]]) for (dx, dz), (mark, chunk) in marks.items()) for turn in turns)
+    local = {at: turn(*at) for at in marks}
+    return all(mark in ("s", drawn[chunk][local[at][0] * 5 + local[at][1]]) for at, (mark, chunk) in marks.items())
 
 
-def roofs(blocks):
+def roofs(chunks):
+    blocks = {at: name for chunk in chunks for at, name in blocks_of(chunk).items()}
     marks = {"minecraft:sand": ".", "minecraft:sandstone": "#", "minecraft:suspicious_sand": "s"}
     centres = [(x, y, z) for (x, y, z), name in blocks.items() if name == "minecraft:blue_terracotta" and "sand" in blocks.get((x, y + 1, z), "")]
     return {(x, z): "".join(marks.get(blocks.get((x + dx, y + 4, z + dz)), "?") for dx in range(-2, 3) for dz in range(-2, 3)) for x, y, z in centres}
 
 
+def facings(chunks):
+    for chunk in chunks:
+        for start in chunk["structures"]["starts"].values():
+            for piece in start.get("Children", []):
+                if piece["id"] == "minecraft:tedp":
+                    x0, _, z0, x1, _, z1 = struct.unpack(">6i", piece["BB"][4:])
+                    yield (x0, z0, x1, z1), FACINGS[piece["O"]]
+
+
+def cellars(world, *runs):
+    roof = [roofs(chunks) for chunks in runs]
+    boxes = list(facings(runs[0]))
+    for x, z in sorted(set().union(*roof)):
+        values = [held.get((x, z)) for held in roof]
+        name, turn = next(facing for (x0, z0, x1, z1), facing in boxes if x0 <= x <= x1 and z0 <= z <= z1)
+        yield {"world": world, "cellar": [x, z], "facing": name, "roof": values, "expected": all(value and expected(value, x, z, turn) for value in values)}
+
+
+def with_riders(mobs, vehicle=None):
+    for mob in mobs:
+        yield mob, vehicle
+        yield from with_riders(mob.get("Passengers", []), mob["id"])
+
+
 def of_mobs(mobs):
     held = {}
-    for mob in mobs:
+    for mob, vehicle in with_riders(mobs):
         place = tuple(int(at // 1) for at in mob["Pos"])
         if place[0] < 256 and place[2] < 256:
             kept = {key: list(value) if isinstance(value, bytes) else value for key, value in mob.items() if key in KEPT}
-            held.setdefault(place, []).append(({"id": mob["id"], **kept}, mob["UUID"]))
+            held.setdefault(place, []).append(({"id": mob["id"], **({"rides": vehicle} if vehicle else {}), **kept}, mob["UUID"]))
     return held
 
 
 def of_two_runs(first, second):
-    found = [({at: name for chunk in chunks for at, name in blocks_of(chunk).items()}, of_mobs(mobs)) for chunks, mobs in (first, second)]
-    roof = [roofs(blocks) for blocks, _ in found]
-    for at in sorted(roof[0].keys() | roof[1].keys()):
-        values = [held.get(at) for held in roof]
-        yield {"world": "two runs", "cellar": list(at), "roof": values, "expected": all(value and expected(value, *at) for value in values)}
-    for at in sorted(found[0][1].keys() | found[1][1].keys()):
-        values = [mobs.get(at, []) for _, mobs in found]
+    yield from cellars("two runs", first[0], second[0])
+    found = [of_mobs(mobs) for _, mobs in (first, second)]
+    for at in sorted(found[0].keys() | found[1].keys()):
+        values = [mobs.get(at, []) for mobs in found]
         uuids = [[uuid for _, uuid in mobs] for mobs in values]
-        yield {"world": "two runs", "mobs at": list(at), "values": [[mob for mob, _ in mobs] for mobs in values], "different uuids": uuids[0] != uuids[1]}
+        yield {"world": "two runs", "mobs at": list(at), "values": [[mob for mob, _ in mobs] for mobs in values], "different uuids": all(first != second for first, second in zip(*uuids))}
 
 
 def main():
     jar = signs.harness.server_jar(signs.PORT)
     out = list(of_pyramids(generate(jar, {"pyramid": PYRAMID}, 1)[0]))
+    out += cellars("one pyramid in 9 chunks", generate(jar, {"pyramid": PYRAMID}, 3)[0])
     out += of_two_runs(generate(jar, STRUCTURES, 6), generate(jar, STRUCTURES, 6))
     Path(sys.argv[1]).write_text("".join(json.dumps(line) + "\n" for line in out))
 

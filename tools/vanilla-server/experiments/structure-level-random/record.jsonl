@@ -223,9 +223,40 @@
 {"world": "one pyramid in each chunk", "chunk": [13, 15], "pyramids": 4, "draws": [3, 5, 7, 9]}
 {"world": "one pyramid in each chunk", "chunk": [14, 15], "pyramids": 4, "draws": [2, 4, 6, 8]}
 {"world": "one pyramid in each chunk", "chunk": [15, 15], "pyramids": 4, "draws": [4, 6, 8, 10]}
-{"world": "two runs", "cellar": [16, 13], "roof": ["...##....##.#..###....s#.", "...##....##.#..###....s#."], "expected": true}
-{"world": "two runs", "cellar": [16, 103], "roof": ["...###.#...###.##....s.##", "...###.#...###.##....s.##"], "expected": true}
-{"world": "two runs", "cellar": [112, 103], "roof": ["#.................#....#s", "#.................#....#s"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [7, 208], "facing": "west", "roof": ["##.##..s...#.....#.#....."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [13, 64], "facing": "east", "roof": ["..#.#..#...#.#.s#.#..###."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [16, 13], "facing": "south", "roof": ["...##....##.s..###.....#."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [16, 103], "facing": "north", "roof": ["...###.#...###.##....#.s#"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [16, 151], "facing": "north", "roof": [".#s..#.##....#...#...#.#."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [16, 253], "facing": "south", "roof": ["s.#..###..###..#.#......."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [55, 112], "facing": "west", "roof": [".#s.#........#.#.#..#.#.."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [61, 16], "facing": "east", "roof": ["#...#...#.s....##.....#.."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [64, 55], "facing": "north", "roof": ["..##..#.#.#......#..s.##."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [64, 151], "facing": "north", "roof": [".###..#.........#..#s..#."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [64, 199], "facing": "north", "roof": ["...#.####.#....s#...#.#.#"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [64, 253], "facing": "south", "roof": [".#....#.#...#.##..#...#.s"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [103, 64], "facing": "west", "roof": ["#...##..#s##..........#.#"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [109, 16], "facing": "east", "roof": [".#..#..##....##.#....s.#."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [109, 208], "facing": "east", "roof": ["#.....#.##.#..#s.....####"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [112, 103], "facing": "north", "roof": ["#.s...............#....##"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [112, 157], "facing": "south", "roof": ["###.....#..###.#..#.s..#."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [157, 112], "facing": "east", "roof": [".s##.#...........#.###.#."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [160, 13], "facing": "south", "roof": [".......#s...#.....#...#.."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [160, 61], "facing": "south", "roof": [".s.##.#...#.............."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [160, 151], "facing": "north", "roof": ["...#...#...s#.#.###.#.#.#"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [160, 199], "facing": "north", "roof": ["...#....##s....#...#....."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [160, 247], "facing": "north", "roof": ["......#..s....##..#.#.#.."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [199, 16], "facing": "west", "roof": ["#...##......s.#.#..#.##.."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [199, 112], "facing": "west", "roof": ["..##...###....s..#...#..."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [205, 64], "facing": "east", "roof": ["...#..#.#...#..#.#s..#..."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [208, 157], "facing": "south", "roof": ["#...s.#..#.#...##......##"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [208, 205], "facing": "south", "roof": ["..s####...#.##..#....#.#."], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [208, 253], "facing": "south", "roof": ["###.#...#..s..#.#.....###"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [247, 112], "facing": "west", "roof": ["###........#.#...s.#..###"], "expected": true}
+{"world": "one pyramid in 9 chunks", "cellar": [253, 160], "facing": "east", "roof": ["..#.#.....s#.....#...##.."], "expected": true}
+{"world": "two runs", "cellar": [16, 13], "facing": "south", "roof": ["...##....##.#..###....s#.", "...##....##.#..###....s#."], "expected": true}
+{"world": "two runs", "cellar": [16, 103], "facing": "north", "roof": ["...###.#...###.##....s.##", "...###.#...###.##....s.##"], "expected": true}
+{"world": "two runs", "cellar": [112, 103], "facing": "north", "roof": ["#.................#....#s", "#.................#....#s"], "expected": true}
 {"world": "two runs", "mobs at": [3, 69, 194], "values": [[{"id": "minecraft:witch", "LeftHanded": 0}, {"id": "minecraft:cat", "sound_variant": "minecraft:classic", "variant": "minecraft:jellie", "LeftHanded": 0}], [{"id": "minecraft:witch", "LeftHanded": 0}, {"id": "minecraft:cat", "sound_variant": "minecraft:classic", "variant": "minecraft:jellie", "LeftHanded": 0}]], "different uuids": true}
 {"world": "two runs", "mobs at": [71, 68, 2], "values": [[{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}], [{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}]], "different uuids": true}
 {"world": "two runs", "mobs at": [87, 68, 9], "values": [[{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}], [{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}]], "different uuids": true}
@@ -246,7 +277,7 @@
 {"world": "two runs", "mobs at": [190, 68, 69], "values": [[{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}], [{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}]], "different uuids": true}
 {"world": "two runs", "mobs at": [191, 75, 46], "values": [[{"id": "minecraft:vindicator", "equipment": {"mainhand": {"count": 1, "id": "minecraft:iron_axe"}}, "LeftHanded": 0}], [{"id": "minecraft:vindicator", "equipment": {"mainhand": {"count": 1, "id": "minecraft:iron_axe"}}, "LeftHanded": 0}]], "different uuids": true}
 {"world": "two runs", "mobs at": [192, 68, 169], "values": [[{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}], [{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}]], "different uuids": true}
-{"world": "two runs", "mobs at": [196, 68, 91], "values": [[{"id": "minecraft:zombie_nautilus", "variant": "minecraft:temperate", "LeftHanded": 0}], [{"id": "minecraft:zombie_nautilus", "variant": "minecraft:temperate", "LeftHanded": 0}]], "different uuids": true}
+{"world": "two runs", "mobs at": [196, 68, 91], "values": [[{"id": "minecraft:zombie_nautilus", "variant": "minecraft:temperate", "LeftHanded": 0}, {"id": "minecraft:drowned", "rides": "minecraft:zombie_nautilus", "IsBaby": 0, "equipment": {"mainhand": {"count": 1, "id": "minecraft:trident"}}, "LeftHanded": 0}], [{"id": "minecraft:zombie_nautilus", "variant": "minecraft:temperate", "LeftHanded": 0}, {"id": "minecraft:drowned", "rides": "minecraft:zombie_nautilus", "IsBaby": 0, "equipment": {"mainhand": {"count": 1, "id": "minecraft:trident"}}, "LeftHanded": 0}]], "different uuids": true}
 {"world": "two runs", "mobs at": [199, 69, 200], "values": [[{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}], [{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}]], "different uuids": true}
 {"world": "two runs", "mobs at": [201, 67, 62], "values": [[{"id": "minecraft:vindicator", "equipment": {"mainhand": {"count": 1, "id": "minecraft:iron_axe"}}, "LeftHanded": 0}], [{"id": "minecraft:vindicator", "equipment": {"mainhand": {"count": 1, "id": "minecraft:iron_axe"}}, "LeftHanded": 0}]], "different uuids": true}
 {"world": "two runs", "mobs at": [201, 68, 87], "values": [[{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}], [{"id": "minecraft:drowned", "IsBaby": 0, "LeftHanded": 0}]], "different uuids": true}

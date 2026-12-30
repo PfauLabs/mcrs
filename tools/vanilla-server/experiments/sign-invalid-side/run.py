@@ -161,7 +161,11 @@ def sent(work):
 
 def start(jar, work):
     server = harness.Server(jar, work)
-    server.wait(r"Done \(", 300)
+    try:
+        server.wait(r"Done \(", 300)
+    except BaseException:
+        server.stop()
+        raise
     return server
 
 
