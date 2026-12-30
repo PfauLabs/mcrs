@@ -44,6 +44,7 @@ pub(crate) enum Form {
     DisplayItem,
     Ints(usize),
     Typed(fn(&NbtTag) -> Option<NbtTag>),
+    Listed(fn(&NbtTag) -> Option<NbtTag>),
     Record(&'static [Field]),
     Records(&'static [Field]),
 }
@@ -111,7 +112,7 @@ pub(crate) const SPAWN_DATA: Form = Form::Record(&[
 
 pub(crate) const SHARED_DATA: Form = Form::Record(&[
     optional("display_item", Form::DisplayItem),
-    optional("connected_players", Form::Typed(rewritten::<Vec<Uuid>>)),
+    optional("connected_players", Form::Listed(rewritten::<Uuid>)),
     optional("connected_particles_range", Form::Typed(rewritten::<f64>)),
 ]);
 
@@ -158,6 +159,9 @@ impl Form {
                 .filter(|ints| ints.len() == len)
                 .map(NbtTag::IntArray),
             (Form::Typed(read), _) => read(tag),
+            (Form::Listed(read), NbtTag::List(items)) => {
+                Some(listed(items, lost, |item, _| read(item)))
+            }
             (Form::Record(fields), NbtTag::Compound(held)) => record(fields, held, lost),
             (Form::Records(fields), NbtTag::List(items)) => {
                 Some(listed(items, lost, |item, lost| {

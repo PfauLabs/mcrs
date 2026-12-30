@@ -596,6 +596,10 @@ fn a_loot_table_takes_the_stack_out_of_the_client_form() {
 
 const INVALID_VALUES: &[(&str, &str)] = &[
     (
+        r#"{id:"minecraft:vault",shared_data:{connected_players:[[I;1,2],[I;1,2,3,4]]}}"#,
+        r"{shared_data:{connected_players:[[I;1,2,3,4]]}}",
+    ),
+    (
         r#"{id:"minecraft:mob_spawner",SpawnData:5,Delay:7s}"#,
         r"{Delay:7s,MinSpawnDelay:200s,MaxSpawnDelay:800s,SpawnCount:4s,MaxNearbyEntities:6s,RequiredPlayerRange:16s,SpawnRange:4s}",
     ),
