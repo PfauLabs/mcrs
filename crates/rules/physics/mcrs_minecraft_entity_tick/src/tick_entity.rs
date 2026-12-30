@@ -412,6 +412,9 @@ fn tick_other<W: CollisionWorld, B: EntityColliders>(
         weaving: false,
     };
     block_effects::apply(view, &context, body, None, actions);
+    if category == Category::FallingBlock {
+        outcome.velocity_before_drag = body.velocity;
+    }
     if !resting_item {
         settle(
             view,
@@ -546,12 +549,13 @@ pub fn applied_dy(resolved: &DVec3, start: DVec3, end: DVec3) -> f64 {
     if start == end { 0.0 } else { resolved.y }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TickOutcome {
     pub landed: bool,
     pub stuck_in_block: bool,
     pub bounced: bool,
     pub needs_sync: bool,
+    pub velocity_before_drag: DVec3,
 }
 
 pub fn turn_body(
