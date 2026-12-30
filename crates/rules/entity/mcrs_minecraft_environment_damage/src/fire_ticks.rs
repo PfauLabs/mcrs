@@ -1,14 +1,14 @@
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream};
 
-const HIT_PERIOD: i16 = 20;
-const FIRE_IGNITION: i16 = 160;
-const LAVA_IGNITION: i16 = 300;
-const PLAYER_GRACE: i16 = 20;
+const HIT_PERIOD: i32 = 20;
+const FIRE_IGNITION: i32 = 160;
+const LAVA_IGNITION: i32 = 300;
+const PLAYER_GRACE: i32 = 20;
 const FIRE_DRAW: u64 = 1;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
-pub struct FireTicks(i16);
+pub struct FireTicks(i32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FlammableKind {
@@ -56,19 +56,19 @@ pub enum TouchStep {
 pub struct IgnitionOffer {
     before: FireTicks,
     warmed: FireTicks,
-    ticks: i16,
+    ticks: i32,
     contact: FireContact,
     flammability: Flammability,
 }
 
 impl IgnitionOffer {
     #[must_use]
-    pub const fn ticks(self) -> i16 {
+    pub const fn ticks(self) -> i32 {
         self.ticks
     }
 
     #[must_use]
-    pub fn settle(self, answer: Option<i16>) -> FireTicks {
+    pub fn settle(self, answer: Option<i32>) -> FireTicks {
         let mut fire = self.warmed;
         match answer {
             Some(ticks) => fire.ignite(self.flammability, ticks),
@@ -81,12 +81,12 @@ impl IgnitionOffer {
 
 impl FireTicks {
     #[must_use]
-    pub const fn new(ticks: i16) -> Self {
+    pub const fn new(ticks: i32) -> Self {
         Self(ticks)
     }
 
     #[must_use]
-    pub const fn ticks(self) -> i16 {
+    pub const fn ticks(self) -> i32 {
         self.0
     }
 
@@ -133,7 +133,7 @@ impl FireTicks {
             }
         }
         if let Some(ticks) = ignited {
-            let ticks = libm::ceil(f64::from(ticks) * flammability.burning_time) as i16;
+            let ticks = libm::ceil(f64::from(ticks) * flammability.burning_time) as i32;
             if fire.0 < ticks {
                 return TouchStep::Ignites(IgnitionOffer {
                     before: self,
@@ -174,13 +174,13 @@ impl FireTicks {
         }
     }
 
-    fn ignite(&mut self, flammability: Flammability, ticks: i16) {
+    fn ignite(&mut self, flammability: Flammability, ticks: i32) {
         if self.0 < ticks {
             self.write(flammability, ticks);
         }
     }
 
-    fn write(&mut self, flammability: Flammability, ticks: i16) {
+    fn write(&mut self, flammability: Flammability, ticks: i32) {
         self.0 = if flammability.invulnerable {
             ticks.min(1)
         } else {
@@ -274,11 +274,18 @@ mod tests {
             ),
             ("no burning time", burning_for(0.0), 0, LAVA, 0..=0),
             (
-                "a long burning time saturates",
+                "a burn longer than a short",
+                burning_for(110.0),
+                0,
+                LAVA,
+                33_000..=33_000,
+            ),
+            (
+                "the longest burning time",
                 burning_for(1024.0),
                 0,
                 LAVA,
-                i16::MAX..=i16::MAX,
+                307_200..=307_200,
             ),
         ] {
             let ticks = match FireTicks::new(before).touch(contact, flammability, &key, 7) {
@@ -326,7 +333,7 @@ mod tests {
 
     #[test]
     fn env_fir_002_a_burn_hits_each_twenty_ticks_outside_lava() {
-        let hits = |ignited: i16, flammability, lava| {
+        let hits = |ignited: i32, flammability, lava| {
             let mut ticks = FireTicks::new(ignited);
             let mut hits = Vec::new();
             for tick in 1..=ignited {

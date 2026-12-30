@@ -360,11 +360,12 @@ struct SavedFire(i16);
 
 impl PersistedForm<FireTicks> for SavedFire {
     fn from_value(fire: &FireTicks) -> Self {
-        Self(fire.ticks())
+        let ticks = fire.ticks().clamp(i16::MIN.into(), i16::MAX.into());
+        Self(ticks as i16)
     }
 
     fn into_value(self) -> Result<FireTicks, String> {
-        Ok(FireTicks::new(self.0))
+        Ok(FireTicks::new(self.0.into()))
     }
 }
 

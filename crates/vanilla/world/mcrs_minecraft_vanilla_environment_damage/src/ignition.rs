@@ -9,7 +9,7 @@ use mcrs_minecraft_environment_damage::{FireTicks, IgnitionOffer};
 pub struct Ignition {
     #[event_target]
     pub entity: Entity,
-    pub ticks: i16,
+    pub ticks: i32,
     pub cancelled: bool,
 }
 
