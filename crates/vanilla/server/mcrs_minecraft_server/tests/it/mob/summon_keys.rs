@@ -27,7 +27,7 @@ fn fixture() -> Value {
     serde_json::from_str(&text).expect("the fixture is JSON")
 }
 
-fn rows_of(array: &str) -> Vec<Value> {
+pub(crate) fn rows_of(array: &str) -> Vec<Value> {
     fixture()[array].as_array().expect("the rows").clone()
 }
 
