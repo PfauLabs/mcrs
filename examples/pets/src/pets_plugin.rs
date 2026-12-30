@@ -122,15 +122,17 @@ fn spawn_pigs(
     let mut spawn = |name: &str, x: f64| {
         let uuid = births.born(&source, sequences.next(births.tick(), &source));
         requests.write(MobSpawnRequest {
-            entity_type: EntityType::Pig,
-            position: origin.0 + DVec3::new(x, 0.0, 4.0),
-            uuid: uuid.as_u128(),
             // No random looks, so that the pigs differ only by their goals.
             setup: SpawnSetup::None,
             extras: MobExtras {
                 custom_name: Some(name.to_owned()),
                 ..MobExtras::default()
             },
+            ..MobSpawnRequest::new(
+                EntityType::Pig,
+                origin.0 + DVec3::new(x, 0.0, 4.0),
+                uuid.as_u128(),
+            )
         });
         uuid
     };

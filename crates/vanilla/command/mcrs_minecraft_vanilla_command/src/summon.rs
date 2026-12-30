@@ -18,10 +18,12 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::registry_keys::LootTable;
+use mcrs_minecraft_motion_state::{Rotation, Velocity};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_registries::{Entries, Registries};
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
+use mcrs_minecraft_nbt_path::Number;
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
 use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
@@ -29,6 +31,8 @@ use mcrs_voxel::BlockPos;
 use std::collections::HashSet;
 use std::num::NonZeroI64;
 use uuid::Uuid;
+
+use crate::look_keys::{LookKeys, boolean};
 
 struct Summoning<'a> {
     entity: ResourceLocation<'a>,
@@ -92,6 +96,7 @@ struct Spawns<'w> {
 enum Summon {
     Mob {
         setup: SpawnSetup,
+        rotation: Rotation,
         extras: MobExtras,
     },
     Item(SummonedItem),
@@ -113,7 +118,7 @@ fn read_summon(
     entity_type: EntityType,
     nbt: Option<NbtCompound>,
     table: Option<&ItemTable>,
-    loot_tables: Option<Entries<'_, LootTable>>,
+    registries: Option<&Registries>,
 ) -> Option<(Summon, Option<u128>)> {
     if entity_type == EntityType::Item {
         let item = read_item_keys(nbt?, table?)?;
@@ -127,15 +132,21 @@ fn read_summon(
         None => (
             Summon::Mob {
                 setup: SpawnSetup::First,
+                rotation: Rotation::default(),
                 extras: MobExtras::default(),
             },
             None,
         ),
         Some(compound) => {
-            let Summoned { extras, uuid } = read_keys(compound, loot_tables)?;
+            let Summoned {
+                rotation,
+                extras,
+                uuid,
+            } = read_keys(compound, entity_type, registries)?;
             (
                 Summon::Mob {
                     setup: SpawnSetup::None,
+                    rotation,
                     extras,
                 },
                 uuid,
@@ -182,13 +193,9 @@ fn summon_entity(
         .map(|text| text.read())
         .transpose()
         .map_err(|_| failed())?;
-    let loot_tables = context
-        .lookup()
-        .registry_lookup()
-        .registries
-        .and_then(Registries::entries::<LootTable>);
+    let registries = context.lookup().registry_lookup().registries;
     let (summon, uuid) =
-        read_summon(entity_type, nbt, spawns.table.as_deref(), loot_tables).ok_or_else(failed)?;
+        read_summon(entity_type, nbt, spawns.table.as_deref(), registries).ok_or_else(failed)?;
     if order.tick != births.tick() {
         *order = SummonOrder {
             tick: births.tick(),
@@ -227,11 +234,17 @@ fn summon_entity(
                 thrower: item.thrower,
             },
         ),
-        Summon::Mob { setup, extras } => output.effect(
+        Summon::Mob {
+            setup,
+            rotation,
+            extras,
+        } => output.effect(
             &mut spawns.mobs,
             MobSpawnRequest {
                 entity_type,
                 position,
+                rotation,
+                velocity: Velocity::default(),
                 uuid,
                 setup,
                 extras,
@@ -256,26 +269,25 @@ fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool 
 
 #[derive(Default)]
 struct Summoned {
+    rotation: Rotation,
     extras: MobExtras,
     uuid: Option<u128>,
 }
 
 fn read_keys(
     compound: NbtCompound,
-    loot_tables: Option<Entries<'_, LootTable>>,
+    entity_type: EntityType,
+    registries: Option<&Registries>,
 ) -> Option<Summoned> {
     let mut summoned = Summoned::default();
+    let mut looks = LookKeys::default();
     let extras = &mut summoned.extras;
     for (key, tag) in compound {
         match (key.as_str(), tag) {
-            ("UUID", NbtTag::IntArray(words)) => {
-                if let [a, b, c, d] = words[..] {
-                    let word = |value: i32| u128::from(value.cast_unsigned());
-                    summoned.uuid = Some(word(a) << 96 | word(b) << 64 | word(c) << 32 | word(d));
-                }
-            }
-            ("NoAI", NbtTag::Byte(value)) => extras.no_ai = value != 0,
-            ("OnGround", NbtTag::Byte(value)) => extras.on_ground = value != 0,
+            ("UUID", NbtTag::IntArray(words)) => summoned.uuid = uuid_of(&words),
+            ("NoAI", tag) => extras.no_ai = boolean(&tag),
+            ("OnGround", tag) => extras.on_ground = boolean(&tag),
+            ("Rotation", tag) => summoned.rotation = rotation(&tag),
             ("CustomName", NbtTag::String(name)) => extras.custom_name = Some(name),
             ("Tags", NbtTag::List(tags)) => {
                 extras.tags = tags
@@ -287,31 +299,34 @@ fn read_keys(
                     .collect();
             }
             ("DeathLootTable", NbtTag::String(table)) => {
-                let key = table.parse::<ResourceKeyBuf<LootTable>>().ok()?;
-                let table = loot_tables
-                    .as_ref()?
-                    .by_name(key.location().as_location())?;
+                let table = ResourceLocation::parse(&table)?;
+                let table = registries?.entries::<LootTable>()?.by_name(table)?;
                 extras.death_loot.table = DeathTable::Table(table);
             }
             ("DeathLootTableSeed", seed) => {
-                extras.death_loot.seed = NonZeroI64::new(integer(&seed)?);
+                extras.death_loot.seed = NonZeroI64::new(Number::of(&seed)?.to_i64());
             }
-            ("NoAI" | "OnGround" | "CustomName" | "Tags" | "UUID" | "PersistenceRequired", _) => {}
-            _ => return None,
+            ("CustomName" | "Tags" | "UUID" | "PersistenceRequired", _) => {}
+            (key, tag) => looks.read(key, &tag, entity_type, registries)?,
         }
     }
+    extras.looks = looks.into();
     Some(summoned)
 }
 
-fn integer(tag: &NbtTag) -> Option<i64> {
-    match *tag {
-        NbtTag::Byte(value) => Some(value.into()),
-        NbtTag::Short(value) => Some(value.into()),
-        NbtTag::Int(value) => Some(value.into()),
-        NbtTag::Long(value) => Some(value),
-        NbtTag::Float(value) => Some(value as i64),
-        NbtTag::Double(value) => Some(value as i64),
-        _ => None,
+fn rotation(tag: &NbtTag) -> Rotation {
+    let NbtTag::List(entries) = tag else {
+        return Rotation::default();
+    };
+    let mut angles = entries
+        .iter()
+        .filter_map(Number::of)
+        .map(|angle| Some(angle.to_f32()).filter(|angle| angle.is_finite()));
+    match (angles.next(), angles.next()) {
+        (Some(yaw), Some(pitch)) => {
+            Rotation::new(yaw.unwrap_or_default(), pitch.unwrap_or_default())
+        }
+        _ => Rotation::default(),
     }
 }
 

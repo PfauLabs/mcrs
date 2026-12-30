@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest};
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
@@ -311,15 +311,16 @@ fn plc_ent_001_a_mob_blocks_a_block_only_while_it_has_the_marker() {
     let (mut server, placer, ground) = placer_beside(on_the_ground);
     let stone = stone(&mut server).number();
     server.world().write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: (ground + IVec3::Y).as_dvec3() + DVec3::new(0.5, 0.0, 0.5),
-        uuid: 2,
-        setup: SpawnSetup::None,
         extras: MobExtras {
             no_ai: true,
             on_ground: true,
             ..MobExtras::default()
         },
+        ..MobSpawnRequest::new(
+            EntityType::Pig,
+            (ground + IVec3::Y).as_dvec3() + DVec3::new(0.5, 0.0, 0.5),
+            2,
+        )
     });
     ticks(&mut server, 2);
     let pig = mob_entities(&mut server)

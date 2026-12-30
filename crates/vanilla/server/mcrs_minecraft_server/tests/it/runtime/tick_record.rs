@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_edge::TileDeltaLog;
 use mcrs_minecraft_engine_health::{Died, RespawnRequest, Revived};
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts};
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_mob::{MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_section::SectionIndex;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_engine_slots::Slots;
@@ -225,11 +225,8 @@ impl Stage {
             }
             45 => {
                 server.world().write_message(MobSpawnRequest {
-                    entity_type: EntityType::Wolf,
-                    position: DVec3::new(6.5, 117.0, 12.5),
-                    uuid: 100,
                     setup: SpawnSetup::First,
-                    extras: MobExtras::default(),
+                    ..MobSpawnRequest::new(EntityType::Wolf, DVec3::new(6.5, 117.0, 12.5), 100)
                 });
                 run(server, ann, "summon minecraft:pig 14.5 117 4.5");
                 run(server, ann, "summon minecraft:pig 4.5 117 16.5");

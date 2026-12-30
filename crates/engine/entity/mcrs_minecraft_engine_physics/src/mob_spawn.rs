@@ -28,6 +28,7 @@ use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
 use mcrs_minecraft_entity_value::CustomName;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 pub(crate) fn spawn_mob_entities(
@@ -79,6 +80,9 @@ pub(crate) fn spawn_mob_entities(
         let id = ids.allocate(|id| network_ids.as_ref().is_some_and(|live| live.is_live(id)));
         let mut start = mob_start(request.position);
         start.body.flags.on_ground = request.extras.on_ground;
+        start.body.velocity = request.velocity.0;
+        start.orientation =
+            OrientationState::facing(request.rotation.yaw(), request.rotation.pitch());
         let instances = attribute_bases(entity_type).map(AttributeInstances::new);
         let setup = match request.setup {
             SpawnSetup::First => {
@@ -86,8 +90,10 @@ pub(crate) fn spawn_mob_entities(
             }
             SpawnSetup::None => FirstSetup::default(),
         };
+        let mut looks = setup.looks;
+        looks.type_entries.extend(request.extras.looks.type_entries);
         let mob = Mob {
-            looks: setup.looks,
+            looks,
             tags: request.extras.tags,
         };
         let mut spawned = commands.spawn_empty();

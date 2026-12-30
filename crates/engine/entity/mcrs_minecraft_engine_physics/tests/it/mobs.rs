@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSpawned;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_physics::mob_start;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
@@ -243,12 +242,8 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     scene
         .app
         .add_systems(FixedUpdate, publish.in_set(MobPublish));
-    let request = |uuid: u128, x: f64| MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: DVec3::new(x, f64::from(FLOOR), 5.5),
-        uuid,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
+    let request = |uuid: u128, x: f64| {
+        MobSpawnRequest::new(EntityType::Pig, DVec3::new(x, f64::from(FLOOR), 5.5), uuid)
     };
     for (uuid, x) in [(9, 5.5), (3, 9.5), (9, 12.5)] {
         scene.app.world_mut().write_message(request(uuid, x));
@@ -321,12 +316,8 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
 #[test]
 fn a_later_request_with_the_uuid_of_a_mob_makes_no_second_mob() {
     let mut scene = TestScene::new(1, 0, 0, 1);
-    let request = |uuid: u128, x: f64| MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: DVec3::new(x, f64::from(FLOOR), 5.5),
-        uuid,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
+    let request = |uuid: u128, x: f64| {
+        MobSpawnRequest::new(EntityType::Pig, DVec3::new(x, f64::from(FLOOR), 5.5), uuid)
     };
     for (uuid, x) in [(5, 5.5), (6, 7.5)] {
         scene.app.world_mut().write_message(request(uuid, x));
@@ -351,13 +342,11 @@ fn a_later_request_with_the_uuid_of_a_mob_makes_no_second_mob() {
 fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
     let mut scene = TestScene::new(1, 0, 0, 1);
     for (entity_type, uuid) in [(EntityType::Zombie, 4), (EntityType::Pig, 5)] {
-        scene.app.world_mut().write_message(MobSpawnRequest {
+        scene.app.world_mut().write_message(MobSpawnRequest::new(
             entity_type,
-            position: DVec3::new(5.5, f64::from(FLOOR), 5.5),
+            DVec3::new(5.5, f64::from(FLOOR), 5.5),
             uuid,
-            setup: SpawnSetup::None,
-            extras: MobExtras::default(),
-        });
+        ));
     }
     scene.step();
 
@@ -400,15 +389,12 @@ fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
         .collect();
     for ((uuid, row), start) in (1..).zip(&rows).zip(&starts) {
         scene.app.world_mut().write_message(MobSpawnRequest {
-            entity_type: EntityType::Pig,
-            position: *start + DVec3::Y * row.height,
-            uuid,
-            setup: SpawnSetup::None,
             extras: MobExtras {
                 no_ai: true,
                 on_ground: row.on_ground,
                 ..MobExtras::default()
             },
+            ..MobSpawnRequest::new(EntityType::Pig, *start + DVec3::Y * row.height, uuid)
         });
     }
     for _ in 0..21 {

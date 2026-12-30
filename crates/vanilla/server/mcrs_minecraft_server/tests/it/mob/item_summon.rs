@@ -2,9 +2,7 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_entity::ItemEntity;
@@ -38,7 +36,7 @@ pub(crate) fn start() -> PlayServer {
     PlayServer::start(app, &[(OPERATOR, 2)], 0)
 }
 
-fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
+pub(crate) fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
     let replies = server.send(
         operator,
         &ServerboundChatCommand {
@@ -109,13 +107,11 @@ fn a_taken_uuid_makes_no_entity() {
     world.write_message(request(OPERATOR.as_u128(), 1));
     world.write_message(request(2, 2));
     world.write_message(request(2, 3));
-    world.write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: DVec3::new(4.5, 64.0, 4.5),
-        uuid: 3,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
+    world.write_message(MobSpawnRequest::new(
+        EntityType::Pig,
+        DVec3::new(4.5, 64.0, 4.5),
+        3,
+    ));
     world.write_message(request(3, 4));
     server.ticks(operator, 2);
 

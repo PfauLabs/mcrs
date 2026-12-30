@@ -18,10 +18,8 @@ use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlug
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::MobSwung;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
@@ -117,13 +115,10 @@ fn scene() -> TestScene {
 }
 
 fn summon(scene: &mut TestScene, position: DVec3) -> Entity {
-    scene.app.world_mut().write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position,
-        uuid: PIG,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
+    scene
+        .app
+        .world_mut()
+        .write_message(MobSpawnRequest::new(EntityType::Pig, position, PIG));
     let seen = tick(scene);
     assert!(
         matches!(seen.first(), Some(Seen::Spawn { .. })),
@@ -211,13 +206,10 @@ fn swing(scene: &mut TestScene, pig: Entity, hand: Hand, animation: SwingAnimati
 fn a_pig_that_starts_to_fall_in_the_tick_of_its_spawn_is_announced_with_the_state_of_that_tick() {
     let mut scene = scene();
     let start = DVec3::new(4.5, f64::from(FLOOR) + 6.0, 4.5);
-    scene.app.world_mut().write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: start,
-        uuid: PIG,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
+    scene
+        .app
+        .world_mut()
+        .write_message(MobSpawnRequest::new(EntityType::Pig, start, PIG));
     let first = tick(&mut scene);
     let pig = (scene.app.world().resource::<EntityIndex>())
         .get(EntityUuid::from_u128(PIG))
@@ -488,13 +480,11 @@ fn a_bound_entry_of_a_mob_is_in_its_spawn_and_each_change_is_published_once() {
             })
             .collect()
     };
-    scene.app.world_mut().write_message(MobSpawnRequest {
-        entity_type: EntityType::Wolf,
-        position: DVec3::new(4.5, f64::from(FLOOR), 4.5),
-        uuid: PIG,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
+    scene.app.world_mut().write_message(MobSpawnRequest::new(
+        EntityType::Wolf,
+        DVec3::new(4.5, f64::from(FLOOR), 4.5),
+        PIG,
+    ));
 
     assert_eq!(
         entries(&mut scene),

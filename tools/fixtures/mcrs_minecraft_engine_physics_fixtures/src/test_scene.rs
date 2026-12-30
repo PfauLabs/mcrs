@@ -75,9 +75,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use crate::floor::FLOOR;
 use mcrs_minecraft_engine_mob::EntityIndex;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 
 const MIN_Y: i32 = -2048;
@@ -294,13 +292,9 @@ impl TestScene {
 
     #[must_use]
     pub fn request_mob(&mut self, uuid: u128, kind: EntityType, at: DVec3) -> Option<Entity> {
-        self.app.world_mut().write_message(MobSpawnRequest {
-            entity_type: kind,
-            position: at,
-            uuid,
-            setup: SpawnSetup::None,
-            extras: MobExtras::default(),
-        });
+        self.app
+            .world_mut()
+            .write_message(MobSpawnRequest::new(kind, at, uuid));
         self.step();
         self.app
             .world()

@@ -17,6 +17,7 @@ pub const PLAYER_ABSORPTION: u8 = 17;
 pub const TAME_FLAGS: u8 = 18;
 pub const PIGLIN_BABY: u8 = 17;
 pub const PIG_VARIANT: u8 = 19;
+pub const SHEEP_WOOL: u8 = 18;
 pub const FROG_VARIANT: u8 = 18;
 pub const PHANTOM_SIZE: u8 = 16;
 pub const CUBE_SIZE: u8 = 18;
@@ -32,6 +33,8 @@ pub const WOLF_ANGER_END: u8 = 22;
 
 pub const MOB_FLAG_NO_AI: i8 = 1 << 0;
 pub const MOB_FLAG_LEFT_HANDED: i8 = 1 << 1;
+
+pub const SHEEP_WOOL_SHEARED: i8 = 1 << 4;
 
 pub const DISPLAY_INTERPOLATION_START: u8 = 8;
 pub const DISPLAY_INTERPOLATION_DURATION: u8 = 9;
