@@ -172,7 +172,7 @@ pub struct NbtRules {
     pub prefer: &'static [KeyPreference],
     pub sound: Option<SoundRule>,
     pub typed: TypedData,
-    pub bodies: BodyFields,
+    pub typed_fields: TypedFields,
 }
 
 #[derive(Clone, Copy)]
@@ -197,9 +197,9 @@ pub enum TypedData {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum BodyFields {
-    Keys,
-    TextsAndKeys,
+pub enum TypedFields {
+    Mapped,
+    Kept,
 }
 
 #[derive(Clone, Copy)]
@@ -245,7 +245,7 @@ impl NbtRules {
         prefer: &[],
         sound: None,
         typed: TypedData::Kept,
-        bodies: BodyFields::Keys,
+        typed_fields: TypedFields::Mapped,
     };
 
     pub fn text<'a, T>(
@@ -661,9 +661,10 @@ impl NbtRules {
                 self.atlas(atlas);
                 return true;
             }
-            if self.bodies == BodyFields::TextsAndKeys
-                && let Some(lost) = self.text_or_kept(name, child)
-            {
+            if self.typed_fields == TypedFields::Kept && holds_text(&KEPT_VALUES, name) {
+                return true;
+            }
+            if let Some(lost) = self.body_text(name, child) {
                 dropped = dropped.saturating_add(lost);
                 return true;
             }
@@ -675,11 +676,10 @@ impl NbtRules {
         dropped
     }
 
-    fn text_or_kept(&self, name: &str, child: &mut NbtTag) -> Option<u64> {
-        if KEPT_VALUES.iter().any(|kept| same_key(kept, name)) {
-            return Some(0);
-        }
-        if holds_text(&TEXT_FIELDS, name) {
+    fn body_text(&self, name: &str, child: &mut NbtTag) -> Option<u64> {
+        let message = name == DESCRIPTION
+            && matches!(child, NbtTag::Compound(message) if message.get(CONTENTS).is_some());
+        if holds_text(&TEXT_FIELDS, name) && !message {
             return Some(self.tree(Direction::Down, child));
         }
         if !holds_text(&TEXT_LISTS, name) {
@@ -1415,7 +1415,7 @@ pub struct SoundRule {
     pub sound_id: SoundIdKey,
 }
 
-const TEXT_FIELDS: [&str; 12] = [
+const TEXT_FIELDS: [&str; 17] = [
     "minecraft:custom_name",
     "minecraft:item_name",
     "CustomName",
@@ -1427,7 +1427,12 @@ const TEXT_FIELDS: [&str; 12] = [
     "error_message",
     TEXT,
     TRANSLATE,
-    "fallback",
+    FALLBACK,
+    CONTENTS,
+    EXTERNAL_TITLE,
+    LABEL,
+    TOOLTIP,
+    DISPLAY,
 ];
 const TEXT_LISTS: [&str; 2] = ["messages", "filtered_messages"];
 
