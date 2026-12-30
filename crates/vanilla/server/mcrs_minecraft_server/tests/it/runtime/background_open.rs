@@ -447,6 +447,7 @@ fn refuse_plans_of_the_debug_generator(app: &mut App) {
         read: |generator| Ok(generator.clone()),
         plan: |_, _, _| Err(GeneratorFailure::new(DEBUG, "it has no plan")),
         spawn: |_, _| GeneratorSpawn::default(),
+        sea_level: |_, _| 63,
         attach: |_, _, _| {},
     });
 }

@@ -15,6 +15,7 @@ pub fn spawn_info(game_mode: GameMode) -> anyhow::Result<PlayerSpawnInfo> {
         dimension_type,
         OVERWORLD.into(),
         game_mode,
+        63,
     ))
 }
 

@@ -32,6 +32,7 @@ pub struct GeneratorType {
     pub read: fn(&ChunkGenerator) -> Result<ChunkGenerator, GeneratorFailure>,
     pub plan: fn(&DimensionRecipe, &DimensionBuild<'_>, &mut World) -> Result<(), GeneratorFailure>,
     pub spawn: fn(&DimensionRecipe, &World) -> GeneratorSpawn,
+    pub sea_level: fn(&DimensionRecipe, &World) -> i32,
     pub attach: fn(&mut World, Entity, &mut World),
 }
 

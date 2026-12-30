@@ -78,6 +78,10 @@ impl ColumnGenerator for FlatGenerator {
         }
     }
 
+    fn sea_level(&self, _: &ReadyColumn) -> i32 {
+        -63
+    }
+
     fn column(plan: &ReadyColumn, _: ColumnPos, out: &mut ColumnDraft) {
         out.copy(plan);
     }

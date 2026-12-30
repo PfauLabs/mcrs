@@ -16,7 +16,7 @@ use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::GeneratorSpawn;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, DEFAULT_SEA_LEVEL};
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator::world_tables::{
@@ -150,6 +150,14 @@ pub(crate) fn spawn(_: &DimensionRecipe, dimension: &World) -> GeneratorSpawn {
         .filter(|router| router.has_spawn_target())
         .map_or_else(GeneratorSpawn::default, |router| {
             GeneratorSpawn::around(ColumnPos::from(climate_position(router)))
+        })
+}
+
+pub(crate) fn sea_level(_: &DimensionRecipe, dimension: &World) -> i32 {
+    dimension
+        .get_resource::<NoisePlan>()
+        .map_or(DEFAULT_SEA_LEVEL, |plan| {
+            plan.worldgen.terrain.terrain.router.sea_level
         })
 }
 

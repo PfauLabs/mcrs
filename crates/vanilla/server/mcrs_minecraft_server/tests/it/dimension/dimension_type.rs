@@ -99,22 +99,23 @@ fn every_join_into_a_dimension_sends_the_type_of_its_entry(app: &mut App) {
     let nether = host_app::label_of(app, "test:nether");
     let end = host_app::label_of(app, "minecraft:the_end");
 
-    let numbers: Vec<u16> = [overworld, nether, end, overworld]
+    let sent: Vec<(u16, i32)> = [overworld, nether, end, overworld]
         .into_iter()
         .map(|label| {
-            host_app::join(app, label, Vec::new().into())
-                .player_spawn_info
-                .dimension_type_id
-                .number()
+            let info = host_app::join(app, label, Vec::new().into()).player_spawn_info;
+            (info.dimension_type_id.number(), info.sea_level.0)
         })
         .collect();
     assert_eq!(
-        numbers,
+        sent,
         [
-            support::dimension_type("minecraft:beta").number(),
-            support::dimension_type("minecraft:the_nether").number(),
-            support::dimension_type("minecraft:the_end").number(),
-            support::dimension_type("minecraft:beta").number(),
+            (support::dimension_type("minecraft:beta").number(), 64),
+            (
+                support::dimension_type("minecraft:the_nether").number(),
+                -63
+            ),
+            (support::dimension_type("minecraft:the_end").number(), -63),
+            (support::dimension_type("minecraft:beta").number(), 64),
         ]
     );
 }

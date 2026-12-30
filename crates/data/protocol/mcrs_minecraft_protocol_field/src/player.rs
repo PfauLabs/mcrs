@@ -25,6 +25,7 @@ impl PlayerSpawnInfo {
         dimension_type_id: Id<DimensionType>,
         dimension: ResourceKeyBuf<Dimension>,
         game_mode: GameMode,
+        sea_level: i32,
     ) -> Self {
         Self {
             dimension_type_id,
@@ -34,7 +35,7 @@ impl PlayerSpawnInfo {
             is_flat: true,
             last_depth_location: None,
             portal_cooldown: VarInt(0),
-            sea_level: VarInt(63),
+            sea_level: VarInt(sea_level),
         }
     }
 }
