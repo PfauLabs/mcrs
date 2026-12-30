@@ -41,17 +41,18 @@ valid_compression() {
 manifest_url=https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
 
 resolve_release() {
-    if [ -n "${VANILLA_RELEASE:-}" ]; then
+    local pinned_id
+    pinned_id=$(jq -r '.id' "$release")
+    release_id=${VANILLA_RELEASE:-$pinned_id}
+    if [ "$release_id" = "$pinned_id" ]; then
+        package_url=$(jq -r '.json.url' "$release")
+        package_sha1=$(jq -r '.json.sha1' "$release")
+    else
         local manifest
-        release_id=$VANILLA_RELEASE
         manifest=$(curl -fsSL --retry 3 "$manifest_url") || { echo "could not fetch $manifest_url" >&2; return 1; }
         package_url=$(jq -r --arg id "$release_id" '.versions[] | select(.id == $id) | .url' <<<"$manifest")
         package_sha1=$(jq -r --arg id "$release_id" '.versions[] | select(.id == $id) | .sha1' <<<"$manifest")
         [ -n "$package_url" ] || { echo "release $release_id is not in the manifest" >&2; return 1; }
-    else
-        release_id=$(jq -r '.id' "$release")
-        package_url=$(jq -r '.json.url' "$release")
-        package_sha1=$(jq -r '.json.sha1' "$release")
     fi
 }
 

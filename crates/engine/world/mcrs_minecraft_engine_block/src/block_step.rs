@@ -293,22 +293,20 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
                 "neighbor update chain limit reached; further updates dropped",
             );
         }
+        let entities = StepBlockEntities {
+            view,
+            block_entities,
+            blocks: self.definitions,
+            writes: &self.out.writes,
+        };
+        outlets
+            .marks
+            .remove_replaced(&entities, &mut outlets.commands, &mut outlets.kept);
         for write in &self.out.writes {
             let chunk_pos = SectionPos::from(write.pos);
             let Some(chunk) = view.section_entity(chunk_pos) else {
                 continue;
             };
-            if self.definitions.replaces_block(write.old, write.new) {
-                if let Some((entity, _)) = block_entities.at(chunk, write.pos) {
-                    outlets.commands.entity(entity).try_despawn();
-                }
-                let at = Some(write.pos);
-                if let Ok(mut kept) = outlets.kept.get_mut(chunk)
-                    && kept.0.iter().any(|entry| entry.position() == at)
-                {
-                    kept.0.retain(|entry| entry.position() != at);
-                }
-            }
             outlets.placed.write(BlockPlaced {
                 chunk,
                 chunk_pos,
