@@ -21,10 +21,6 @@ pub(crate) static NBT_RULES: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_26_1),
     keys: &KEY_SUBSTITUTES,
     conversions: &CONVERSIONS,
-    fields: &[FieldRule {
-        holds: |key| part_index(key).is_some(),
-        convert: reshape_entity_predicate,
-    }],
     blocks: &BLOCK_RULES,
     sound: Some(SoundRule {
         degraded: 0,
@@ -33,6 +29,15 @@ pub(crate) static NBT_RULES: NbtRules = NbtRules {
     }),
     typed: TypedData::Walked,
     ..NbtRules::EMPTY
+};
+
+static BODIES: NbtRules = NbtRules {
+    fields: &[FieldRule {
+        holds: |key| part_index(key).is_some(),
+        convert: reshape_entity_predicate,
+    }],
+    typed: TypedData::WalkedBy(&NBT_RULES),
+    ..NBT_RULES
 };
 
 static CONVERSIONS: [ValueRule; 1] = [ValueRule {
@@ -67,7 +72,7 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
         TEST_ENVIRONMENT => difficulty(body),
         _ => {}
     }
-    let dropped = saved(body);
+    let dropped = BODIES.body(Direction::Down, body);
     if registry != ENCHANTMENT {
         return dropped;
     }
