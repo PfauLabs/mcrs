@@ -3,8 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_environment_damage::{FireContact, FireTicks, Flammability};
+use mcrs_minecraft_environment_damage::{FireTicks, IgnitionOffer};
 
 #[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ignition {
@@ -15,39 +14,12 @@ pub struct Ignition {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct FireTouch {
+pub(crate) struct OfferIgnition {
     pub(crate) entity: Entity,
-    pub(crate) before: FireTicks,
-    pub(crate) contact: FireContact,
-    pub(crate) flammability: Flammability,
-    pub(crate) key: EntityUuid,
-    pub(crate) tick: u64,
+    pub(crate) offer: IgnitionOffer,
 }
 
-impl FireTouch {
-    fn apply_to(self, ignition: impl FnOnce(i16) -> Option<i16>) -> FireTicks {
-        let mut fire = self.before;
-        fire.touch(
-            self.contact,
-            self.flammability,
-            &self.key,
-            self.tick,
-            ignition,
-        );
-        fire
-    }
-
-    pub(crate) fn without_ignition(self) -> Option<FireTicks> {
-        let mut offered = false;
-        let fire = self.apply_to(|ticks| {
-            offered = true;
-            Some(ticks)
-        });
-        (!offered).then_some(fire)
-    }
-}
-
-impl Command for FireTouch {
+impl Command for OfferIgnition {
     type Out = ();
 
     fn apply(self, world: &mut World) {
@@ -55,15 +27,15 @@ impl Command for FireTouch {
         if world.get_entity(entity).is_err() {
             return;
         }
-        let fire = self.apply_to(|ticks| {
-            let mut ignition = Ignition {
-                entity,
-                ticks,
-                cancelled: false,
-            };
-            world.trigger_ref(&mut ignition);
-            (!ignition.cancelled).then_some(ignition.ticks)
-        });
+        let mut ignition = Ignition {
+            entity,
+            ticks: self.offer.ticks(),
+            cancelled: false,
+        };
+        world.trigger_ref(&mut ignition);
+        let fire = self
+            .offer
+            .settle((!ignition.cancelled).then_some(ignition.ticks));
         let Ok(mut burning) = world.get_entity_mut(entity) else {
             return;
         };

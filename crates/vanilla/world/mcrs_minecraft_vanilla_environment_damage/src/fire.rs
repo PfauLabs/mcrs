@@ -21,13 +21,15 @@ use mcrs_minecraft_entity_key::{EntityUuid, WriterKey};
 use mcrs_minecraft_entity_kind::FireImmune;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::OnFire;
-use mcrs_minecraft_environment_damage::{BurnStep, FireContact, FireTicks, Flammability};
+use mcrs_minecraft_environment_damage::{
+    BurnStep, FireContact, FireTicks, Flammability, FlammableKind, Lava, TouchStep,
+};
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::{Age, FluidContact, Transform};
 use mcrs_minecraft_resource_id::Id;
 
 use crate::fire_types::FireTypes;
-use crate::ignition::FireTouch;
+use crate::ignition::OfferIgnition;
 
 const BURN_DAMAGE: f32 = 1.0;
 const FIRE_DAMAGE: f32 = 1.0;
@@ -53,14 +55,13 @@ pub(crate) struct FireStep<'w, 's> {
 }
 
 impl FireStep<'_, '_> {
-    fn burn(
-        &mut self,
-        victim: &Victim,
-        fire: &mut FireTicks,
-        shown: Option<&OnFire>,
-        in_lava: bool,
-    ) {
-        if fire.burn(victim.flammability, in_lava) == BurnStep::Burns {
+    fn burn(&mut self, victim: &Victim, fire: &mut FireTicks, shown: Option<&OnFire>) {
+        let lava = if victim.fluid.in_lava() {
+            Lava::Inside
+        } else {
+            Lava::Outside
+        };
+        if fire.burn(victim.flammability, lava) == BurnStep::Burns {
             self.hit(victim.target, self.types.on_fire, BURN_DAMAGE);
         }
         show(self.commands.reborrow(), victim.target.entity, shown, *fire);
@@ -74,7 +75,7 @@ impl FireStep<'_, '_> {
         let mut touched = FireContact {
             fire: false,
             lava: victim.alive && (victim.fluid.path_lava || victim.fluid.in_lava()),
-            extinguisher: victim.alive && (victim.fluid.path_water || victim.fluid.in_water()),
+            extinguishes: victim.alive && (victim.fluid.path_water || victim.fluid.in_water()),
         };
         let fire_damage = contact.and_then(|contact| self.walk(contact, &mut touched));
         if let Some(amount) = fire_damage {
@@ -84,19 +85,21 @@ impl FireStep<'_, '_> {
         if touched.lava && !victim.flammability.fire_immune {
             self.hit(victim.target, self.types.lava, LAVA_DAMAGE);
         }
-        let touch = FireTouch {
-            entity: victim.target.entity,
-            before,
-            contact: touched,
-            flammability: victim.flammability,
-            key: victim.target.key,
-            tick: self.clock.0,
-        };
-        let settled = touch.without_ignition();
-        if settled.is_none() {
-            self.commands.queue(touch);
+        match before.touch(
+            touched,
+            victim.flammability,
+            &victim.target.key,
+            self.clock.0,
+        ) {
+            TouchStep::Settled(fire) => Some(fire),
+            TouchStep::Ignites(offer) => {
+                self.commands.queue(OfferIgnition {
+                    entity: victim.target.entity,
+                    offer,
+                });
+                None
+            }
         }
-        settled
     }
 
     fn walk(&self, contact: &BlockContact, touched: &mut FireContact) -> Option<f32> {
@@ -109,7 +112,7 @@ impl FireStep<'_, '_> {
                 SOUL_FIRE_DAMAGE
             } else {
                 touched.lava |= block == Some(Block::LavaCauldron.id());
-                touched.extinguisher |= block == Some(Block::WaterCauldron.id())
+                touched.extinguishes |= block == Some(Block::WaterCauldron.id())
                     || block == Some(Block::PowderSnowCauldron.id())
                     || block == Some(Block::PowderSnow.id());
                 continue;
@@ -165,7 +168,7 @@ impl MobItem<'_, '_> {
                 position: self.transform.translation,
             },
             flammability: Flammability {
-                is_player: false,
+                kind: FlammableKind::OtherEntity,
                 fire_immune: FireImmune::of_entity(self.fire_immune, Some(self.kind)),
                 invulnerable: false,
                 burning_time: burning_time(self.attributes),
@@ -188,7 +191,7 @@ pub(crate) fn burn_mobs(
         }
         let victim = mob.victim();
         let mut fire = *ticks;
-        step.burn(&victim, &mut fire, mob.shown, victim.fluid.in_lava());
+        step.burn(&victim, &mut fire, mob.shown);
         let burned_out = !fire.is_burning();
         let Some(settled) = step.touch(&victim, fire) else {
             ticks.set_if_neq(fire);
@@ -235,7 +238,7 @@ impl BurnerItem<'_, '_> {
                 position: self.transform.translation,
             },
             flammability: Flammability {
-                is_player: true,
+                kind: FlammableKind::Player,
                 fire_immune: self.fire_immune.0,
                 invulnerable: Abilities::new(self.mode.0).invulnerable,
                 burning_time: burning_time(self.attributes),
@@ -250,7 +253,7 @@ pub(crate) fn burn_players(mut players: Populated<Burner, With<Player>>, mut ste
     for mut player in &mut players {
         let victim = player.victim();
         let mut fire = *player.ticks;
-        step.burn(&victim, &mut fire, player.shown, victim.fluid.in_lava());
+        step.burn(&victim, &mut fire, player.shown);
         player.ticks.set_if_neq(fire);
     }
 }
