@@ -14,6 +14,7 @@ use crate::material::PushReaction;
 use crate::material::map::MapColor;
 use crate::side_height::SideHeight;
 use crate::state_condition::{ConditionError, StateCondition, StateInputs};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{Direction, DirectionSet};
@@ -39,7 +40,6 @@ bitflags::bitflags! {
         const EMISSIVE_RENDERING = 1 << 6;
         const IS_SOLID_RENDER = 1 << 7;
         const IS_COLLISION_SHAPE_FULL_BLOCK = 1 << 8;
-        const HAS_BLOCK_ENTITY = 1 << 9;
         const IS_SIGNAL_SOURCE = 1 << 10;
         const REDSTONE_CONDUCTOR = 1 << 11;
         const STICKY = 1 << 12;
@@ -101,6 +101,7 @@ pub struct BlockStateData {
     pub experience: Option<ExperienceId>,
     pub fluid: Option<FluidState>,
     pub sound_set: Option<SoundSetId>,
+    pub block_entity: Option<BlockEntityType>,
     pub flags: BlockStateFlags,
 }
 
@@ -532,6 +533,7 @@ const UNCLAIMED: BlockStateData = BlockStateData {
     experience: None,
     fluid: None,
     sound_set: None,
+    block_entity: None,
     flags: BlockStateFlags::empty(),
 };
 
@@ -854,10 +856,6 @@ impl Builder {
             BlockStateFlags::SHADES_CORNERS,
         );
         flag(
-            components.block_entity.is_some(),
-            BlockStateFlags::HAS_BLOCK_ENTITY,
-        );
-        flag(
             components.redstone_producer.is_some(),
             BlockStateFlags::IS_SIGNAL_SOURCE,
         );
@@ -920,6 +918,9 @@ impl Builder {
             experience,
             fluid,
             sound_set,
+            block_entity: components
+                .block_entity
+                .map(|block_entity| block_entity.kind),
             flags,
         })
     }

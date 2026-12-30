@@ -281,13 +281,20 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 
 #[test]
 fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
-    let mut chest = positioned("minecraft:chest");
-    chest.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
-    let mut stack = NbtCompound::new();
-    stack.put_string("id", "minecraft:bread".to_owned());
-    chest.put_list("Items", vec![NbtTag::Compound(stack)]);
-    let entry = SavedBlockEntity::read(chest, |_| JigsawFront::default()).entity;
-    assert!(entry.is_opaque());
+    let kept = |id: Option<&str>| {
+        let mut saved = positioned("minecraft:chest");
+        saved.child_tags.retain(|(key, _)| key != "id");
+        if let Some(id) = id {
+            saved.put_string("id", id.to_owned());
+        }
+        saved.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = NbtCompound::new();
+        stack.put_string("id", "minecraft:bread".to_owned());
+        saved.put_list("Items", vec![NbtTag::Compound(stack)]);
+        let entry = SavedBlockEntity::read(saved, |_| JigsawFront::default()).entity;
+        assert!(entry.is_opaque(), "{id:?}");
+        entry
+    };
 
     let without_data = ChunkDataBlockEntity {
         packed_xz: 0x32,
@@ -295,17 +302,27 @@ fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
         kind: BlockEntityType::Chest,
         data: Cow::Owned(NbtCompound::new()),
     };
-    for (block, expected) in [
-        ("minecraft:chest", Some(without_data)),
-        ("minecraft:stone", None),
+    for (id, block, expected) in [
+        (
+            Some("minecraft:chest"),
+            "minecraft:chest",
+            Some(without_data.clone()),
+        ),
+        (None, "minecraft:chest", Some(without_data.clone())),
+        (
+            Some("minecraft:barrel"),
+            "minecraft:chest",
+            Some(without_data),
+        ),
+        (Some("minecraft:chest"), "minecraft:stone", None),
     ] {
         let sent = packet_entry(
-            &entry,
+            &kept(id),
             mcrs_minecraft_registry_fixtures::block_state(block, &[]),
             &crate::support::standalone_corpus().0,
             None::<&RegistryNames<'static>>,
         );
-        assert_eq!(sent, expected, "{block}");
+        assert_eq!(sent, expected, "{id:?} in {block}");
     }
 }
 

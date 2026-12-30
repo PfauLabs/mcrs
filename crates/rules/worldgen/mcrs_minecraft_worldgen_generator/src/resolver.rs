@@ -579,7 +579,11 @@ impl<'a> Resolver<'a> {
                 &block(Block::ChippedAnvil)?,
                 &block(Block::DamagedAnvil)?,
             ]),
-            has_block_entity: self.flag_mask(BlockStateFlags::HAS_BLOCK_ENTITY),
+            block_entity_of_state: self
+                .blocks
+                .states()
+                .map(|id| self.blocks.state(id).block_entity)
+                .collect(),
             block_of_state: self
                 .blocks
                 .states()

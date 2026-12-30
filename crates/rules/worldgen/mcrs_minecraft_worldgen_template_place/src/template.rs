@@ -788,7 +788,7 @@ pub fn place_template<W: WorldGenVolume>(
         let world = site.states;
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
         site.set(pos, state);
-        let holds_entity = world.has_block_entity.contains(state.0 as usize)
+        let holds_entity = world.block_entity_of(state).is_some()
             && jigsaw_at(replaced_after_placement, b.template_pos).is_none();
         if let Some(entity) = b.entity.as_ref().filter(|_| holds_entity) {
             let seed = entity.holds_loot().then(|| site.rng.next_java_long());
@@ -976,7 +976,15 @@ mod tests {
             water_states: mask_of([WATER.0]),
             water_source: any_source.clone().into(),
             any_source_fluid: any_source.into(),
-            has_block_entity: mask_of([STONE.0, JIGSAW.0]),
+            block_entity_of_state: [
+                None,
+                None,
+                Some(BlockEntityType::Jigsaw),
+                None,
+                None,
+                Some(BlockEntityType::Chest),
+            ]
+            .into(),
             block_of_state: block_of_state.into(),
             layouts: layouts.into(),
             ..WorldStates::default()

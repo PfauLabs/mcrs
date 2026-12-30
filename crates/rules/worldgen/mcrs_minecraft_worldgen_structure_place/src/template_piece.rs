@@ -176,7 +176,7 @@ mod tests {
     use mcrs_minecraft_core::Rotation;
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, StateCount, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, StateCount};
     use mcrs_minecraft_worldgen_feature::template::{DataMarker, FrozenBlock, FrozenPalette};
     use mcrs_minecraft_worldgen_structure::piece_box::PieceBox;
     use mcrs_voxel::BoundingBox;
@@ -243,7 +243,7 @@ mod tests {
             };
             let mut region = BoxRegion::new(bounds.min, bounds.max, AIR);
             region.world.state_count = StateCount(2);
-            region.world.has_block_entity = mask_of([CONTAINER.0]);
+            region.world.block_entity_of_state = [None, Some(BlockEntityType::Chest)].into();
             let world = region.world.clone();
             let mut denied = DeniedAccesses::default();
             let mut rng = WorldgenRandom::new(7);

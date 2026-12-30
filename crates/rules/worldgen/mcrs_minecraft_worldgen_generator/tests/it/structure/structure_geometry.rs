@@ -469,7 +469,7 @@ fn jigsaw_the_oracle_keeps_after_its_block_is_gone(
 ) -> bool {
     type_id == BlockEntityType::Jigsaw.as_static_str()
         && written.iter().any(|(at, state)| {
-            at.to_array() == pos && !world_states().has_block_entity.contains(state.0 as usize)
+            at.to_array() == pos && world_states().block_entity_of(*state).is_none()
         })
 }
 

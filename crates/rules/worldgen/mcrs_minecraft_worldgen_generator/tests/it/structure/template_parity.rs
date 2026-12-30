@@ -708,6 +708,38 @@ fn portal_processors(key: &str) -> Checked<Vec<StructureProcessor>> {
     Ok(list)
 }
 
+#[test]
+fn every_state_has_the_block_entity_type_of_its_block() -> Checked {
+    let mut types = block_entity_types()?;
+    types.insert("minecraft:moving_piston", "minecraft:piston");
+    let blocks = &blocks().0;
+    let expected: BTreeSet<(&str, Option<&str>)> = blocks
+        .blocks()
+        .iter()
+        .map(|block| {
+            let name = block.identifier.as_str();
+            (name, types.get(name).copied())
+        })
+        .collect();
+    assert_eq!(
+        expected.iter().filter(|(_, kind)| kind.is_some()).count(),
+        types.len(),
+        "every row of the census names a block"
+    );
+    let actual: BTreeSet<(&str, Option<&str>)> = blocks
+        .states()
+        .filter_map(|id| {
+            let kind = blocks.state(id).block_entity;
+            Some((
+                blocks.owner(id)?.identifier.as_str(),
+                kind.map(BlockEntityType::as_static_str),
+            ))
+        })
+        .collect();
+    assert_eq!(actual, expected);
+    Ok(())
+}
+
 mod exhaustive {
     use super::*;
 

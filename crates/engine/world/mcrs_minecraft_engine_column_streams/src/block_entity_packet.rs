@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{
     ModelledBlockEntity, SavedBlockEntity, TrialSpawnerPhase, has_update_packet,
 };
@@ -24,13 +24,7 @@ pub fn packet_entry(
             let kind = entry.kind();
             (kind, data_for_client(entry, kind, state, blocks, names))
         }
-        SavedBlockEntity::Kept(_) => {
-            let flags = blocks.0.state(state).flags;
-            if !flags.contains(BlockStateFlags::HAS_BLOCK_ENTITY) {
-                return None;
-            }
-            (entry.kind()?, NbtCompound::new())
-        }
+        SavedBlockEntity::Kept(_) => (blocks.0.state(state).block_entity?, NbtCompound::new()),
     };
     Some(ChunkDataBlockEntity {
         packed_xz: (((pos.x & 15) << 4) | (pos.z & 15)) as i8,

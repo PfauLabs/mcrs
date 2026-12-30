@@ -1,5 +1,5 @@
 use mcrs_minecraft_block::block_schema::BlockProperty;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
+use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_command_argument::ResourceOrTag;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
@@ -121,10 +121,7 @@ impl<'a> RegistryLookup<'a> {
         let (Some(blocks), Some(entry)) = (self.blocks, self.block(block)) else {
             return false;
         };
-        blocks
-            .state(entry.default_state_id)
-            .flags
-            .contains(BlockStateFlags::HAS_BLOCK_ENTITY)
+        blocks.state(entry.default_state_id).block_entity.is_some()
     }
 
     pub fn ids(

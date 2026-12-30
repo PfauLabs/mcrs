@@ -1,6 +1,6 @@
 use crate::ColumnBlocks;
-use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_entity::SavedBlockEntity;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::{
     ColumnHeights, PalettedContainer, VoxelId,
     voxel_palette::{BiomePalette, BlockPalette},
@@ -474,7 +474,7 @@ pub fn merge_column(
     mut merged: FilledSnapshot,
     deltas: &[Arc<ColumnDelta>],
     predicates: &HeightmapPredicates,
-    has_block_entity: &StateMask,
+    block_entity_of_state: &[Option<BlockEntityType>],
 ) -> FilledSnapshot {
     let _span = info_span!("world::column_merge").entered();
     let block_entities = std::mem::take(&mut merged.block_entities);
@@ -519,7 +519,7 @@ pub fn merge_column(
             .iter()
             .chain(deltas.iter().flat_map(|delta| delta.block_entities.iter())),
         &merged,
-        has_block_entity,
+        block_entity_of_state,
     );
     merged.entities.extend(
         deltas
@@ -533,7 +533,7 @@ pub fn merge_column(
 fn settle_block_entities<'a>(
     entities: impl Iterator<Item = &'a SavedBlockEntity>,
     merged: &FilledSnapshot,
-    has_block_entity: &StateMask,
+    block_entity_of_state: &[Option<BlockEntityType>],
 ) -> Vec<SavedBlockEntity> {
     let mut settled: Vec<SavedBlockEntity> = Vec::new();
     for entity in entities {
@@ -554,7 +554,9 @@ fn settle_block_entities<'a>(
             .slot(at.y)
             .and_then(|slot| merged.sections.get(slot)?.as_ref())
             .is_some_and(|(blocks, _)| {
-                has_block_entity.contains(blocks.0.get_local(local).0 as usize)
+                block_entity_of_state
+                    .get(usize::from(blocks.0.get_local(local).0))
+                    .is_some_and(Option::is_some)
             })
     });
     settled
