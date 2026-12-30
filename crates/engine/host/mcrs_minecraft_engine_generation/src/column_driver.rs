@@ -235,8 +235,8 @@ pub(crate) fn request_columns<G: ColumnGenerator>(
     mut generation: Query<(&mut ColumnDriver<G>, &mut ColumnRequests)>,
 ) {
     for (mut driver, mut requests) in &mut generation {
-        for want in requests.take_wanted() {
-            driver.link.send(want.column);
+        for column in requests.take_new_columns() {
+            driver.link.send(column);
         }
     }
 }

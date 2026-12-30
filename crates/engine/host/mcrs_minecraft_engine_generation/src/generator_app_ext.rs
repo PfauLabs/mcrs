@@ -11,10 +11,8 @@ use mcrs_minecraft_engine_dimensions::{
     DimensionTemplate, GeneratorFailure, GeneratorType, GeneratorTypes,
 };
 use mcrs_minecraft_engine_world::{DimensionBuild, StageHosts};
-use mcrs_minecraft_nbt::Error as ReadError;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_world_preset::DimensionRecipe;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_column::{ColumnGenerator, PlanInputs};
@@ -64,14 +62,11 @@ impl GeneratorAppExt for App {
 #[derive(Resource)]
 struct BuiltPlan<G: ColumnGenerator> {
     plan: G::Plan,
-    layout: ColumnLayout,
+    tables: ColumnTables,
 }
 
 fn settings<G: ColumnGenerator>(generator: &ChunkGenerator) -> Result<G, GeneratorFailure> {
-    generator
-        .fields()
-        .and_then(|fields| fields.as_ref().read())
-        .map_err(|error: ReadError| GeneratorFailure::new(G::TYPE, error))
+    G::from_chunk_generator(generator).map_err(|error| GeneratorFailure::new(G::TYPE, error))
 }
 
 fn failure<G: ColumnGenerator>(text: &str) -> GeneratorFailure {
@@ -100,10 +95,7 @@ fn plan<G: ColumnGenerator>(
         .zip(dimension.get_resource::<CurrentRegistries>())
         .ok_or_else(|| failure::<G>("the registries are not loaded"))?;
     let inputs = PlanInputs {
-        seed: dimension
-            .get_resource::<WorldSeed>()
-            .copied()
-            .unwrap_or_default(),
+        seed: WorldSeed(recipe.seed.cast_unsigned()),
         layout,
         blocks,
         registries,
@@ -112,30 +104,6 @@ fn plan<G: ColumnGenerator>(
     let plan = settings
         .plan(&inputs)
         .map_err(|error| GeneratorFailure::new(G::TYPE, error))?;
-    dimension.insert_resource(BuiltPlan::<G> { plan, layout });
-    Ok(())
-}
-
-fn attach<G: ColumnGenerator>(
-    host: &mut World,
-    label: Entity,
-    dimension: &mut World,
-) -> Result<(), GeneratorFailure> {
-    let BuiltPlan { plan, layout } = dimension
-        .remove_resource::<BuiltPlan<G>>()
-        .ok_or_else(|| failure::<G>("the plan is not built"))?;
-    let ((blocks, predicates), registries) = dimension
-        .get_resource::<Blocks>()
-        .zip(dimension.get_resource::<BlockHeightmapPredicates>())
-        .zip(dimension.get_resource::<CurrentRegistries>())
-        .ok_or_else(|| failure::<G>("the registries are not loaded"))?;
-    let inputs = PlanInputs {
-        seed: WorldSeed::default(),
-        layout,
-        blocks,
-        registries,
-        predicates: &predicates.0,
-    };
     let tables = ColumnTables {
         layout,
         states: blocks.state_count(),
@@ -144,6 +112,18 @@ fn attach<G: ColumnGenerator>(
             .biome(THE_VOID.location())
             .map_err(|error| GeneratorFailure::new(G::TYPE, error))?,
     };
+    dimension.insert_resource(BuiltPlan::<G> { plan, tables });
+    Ok(())
+}
+
+fn attach<G: ColumnGenerator>(
+    host: &mut World,
+    label: Entity,
+    dimension: &mut World,
+) -> Result<(), GeneratorFailure> {
+    let BuiltPlan { plan, tables } = dimension
+        .remove_resource::<BuiltPlan<G>>()
+        .ok_or_else(|| failure::<G>("the plan is not built"))?;
     let driver = ColumnDriver::<G>::new(plan, tables, StageHosts::of(host).cells);
     let mut entity = host
         .get_entity_mut(label)

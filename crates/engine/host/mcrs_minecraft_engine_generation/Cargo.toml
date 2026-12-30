@@ -25,7 +25,6 @@ mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_heightmap.workspace = true
-mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_volume.workspace = true
