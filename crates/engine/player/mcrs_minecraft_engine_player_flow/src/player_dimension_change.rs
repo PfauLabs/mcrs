@@ -6,7 +6,6 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension, own_dimension_key};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::client_view_distance::view_distance;
@@ -49,12 +48,10 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
                 tracing::error!(to = %request.to, "a respawn in another dimension names its own dimension");
                 return None;
             }
-            let mut arrival = Arrival::absolute(request.transform);
-            arrival.kept = KeptPlayerData::new();
             Some(DepartureRequest {
                 player: request.player,
                 to: request.to,
-                arrival,
+                arrival: Arrival::respawned(request.transform),
             })
         })
         .collect();
@@ -151,7 +148,7 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         write,
         ..
     } = departure;
-    let arrived = place(world, session, arrival.transform, carried)?;
+    let arrived = place(world, session, arrival.transform(), carried)?;
     if let Some(mut teleport) = world.get_mut::<TeleportSync>(arrived) {
         teleport.arrived();
     }

@@ -9,9 +9,7 @@ use mcrs_minecraft_core::WorldDifficulty;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId};
-use mcrs_minecraft_engine_player_state::{
-    Arrival, LevelLoad, PlayerRequest, SentAbilities, respawn_packet,
-};
+use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest, SentAbilities, respawn_packet};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     CommandTreePackets, DefaultOpLevel, OpList, PlayerEnteredWorld, PlayerFlying, PlayerOpLevel,
@@ -79,15 +77,13 @@ pub(crate) fn enter_levels(
         sent.set_if_neq(SentAbilities::from(&abilities));
         packets.write(to(
             session,
-            respawn_packet(dimension_type.0, key.clone(), game_mode.0, arrival.kept),
+            respawn_packet(dimension_type.0, key.clone(), game_mode.0, arrival.kept()),
         ));
         level.entry_packets(session, op_level, |packet| {
             packets.write(packet);
         });
         packets.write(to(session, PacketPayload::PlayerAbilities(abilities)));
-        let mut arrival = arrival;
-        arrival.level_load = LevelLoad::Starts;
-        placements.write(PlayerRequest::place(player, arrival));
+        placements.write(PlayerRequest::place(player, arrival.starting_level_load()));
         entered.write(PlayerEnteredWorld { player });
     }
 }

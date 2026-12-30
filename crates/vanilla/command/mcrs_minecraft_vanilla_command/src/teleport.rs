@@ -540,15 +540,12 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
     if let Some((target, _)) = facing {
         transform.rotation = turned_to(transform, to.anchor, eye_height, target);
     }
-    let mut arrival = Arrival::absolute(transform);
-    arrival.position = step.position;
-    arrival.look = step.look;
-    arrival.flags = step.relative;
-    arrival.look_at = facing.map(|(target, entity)| ClientboundPlayerLookAt {
+    let look_at = facing.map(|(target, entity)| ClientboundPlayerLookAt {
         from: to.anchor,
         target,
         entity,
     });
+    let arrival = Arrival::stepped(transform, &step).facing(look_at);
     match worlds.teleport(player, destination, arrival) {
         Ok(accepted) => {
             let mut dimensions = worlds.targets().dimensions.iter();

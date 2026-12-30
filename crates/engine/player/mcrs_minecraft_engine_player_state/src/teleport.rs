@@ -188,14 +188,14 @@ impl Command for EntityTeleportRequest {
             Mover::Mob if !stays => return Err(TeleportRefusal::OtherDimension),
             Mover::Mob => place_mob(world, entity, destination.transform, velocity, body_yaw),
             Mover::Player(session) => {
-                let mut arrival = if destination.dimension != asked.dimension {
+                let arrival = if destination.dimension != asked.dimension {
                     arrival.redirected(destination.transform, DimensionChange::Changes)
                 } else if destination.transform != asked.transform {
                     arrival.redirected(destination.transform, DimensionChange::Stays)
                 } else {
                     arrival
-                };
-                arrival.from = Some(from.clone());
+                }
+                .leaving(from.clone());
                 if !stays {
                     depart(world, entity, &destination.dimension, arrival)?;
                     return Ok(destination);
@@ -320,17 +320,17 @@ pub(crate) fn place_player(
 #[derive(Clone, Debug, PartialEq)]
 pub struct Arrival {
     pub(crate) from: Option<Place>,
-    pub transform: Transform,
-    pub position: DVec3,
-    pub look: Look,
-    pub flags: RelativeFlags,
-    pub look_at: Option<ClientboundPlayerLookAt>,
-    pub level_load: LevelLoad,
-    pub kept: KeptPlayerData,
+    pub(crate) transform: Transform,
+    position: DVec3,
+    look: Look,
+    flags: RelativeFlags,
+    look_at: Option<ClientboundPlayerLookAt>,
+    pub(crate) level_load: LevelLoad,
+    kept: KeptPlayerData,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum LevelLoad {
+pub(crate) enum LevelLoad {
     #[default]
     Kept,
     Starts,
@@ -349,6 +349,55 @@ impl Arrival {
             kept: KeptPlayerData::new()
                 .with_attribute_modifiers(true)
                 .with_entity_data(true),
+        }
+    }
+
+    #[must_use]
+    pub fn stepped(transform: Transform, step: &Teleport) -> Self {
+        Self {
+            position: step.position,
+            look: step.look,
+            flags: step.relative,
+            ..Self::absolute(transform)
+        }
+    }
+
+    #[must_use]
+    pub fn respawned(transform: Transform) -> Self {
+        Self {
+            kept: KeptPlayerData::new(),
+            ..Self::absolute(transform)
+        }
+    }
+
+    #[must_use]
+    pub fn facing(self, look_at: Option<ClientboundPlayerLookAt>) -> Self {
+        Self { look_at, ..self }
+    }
+
+    #[must_use]
+    pub fn starting_level_load(self) -> Self {
+        Self {
+            level_load: LevelLoad::Starts,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub const fn transform(&self) -> Transform {
+        self.transform
+    }
+
+    #[must_use]
+    pub const fn kept(&self) -> KeptPlayerData {
+        self.kept
+    }
+
+    #[must_use]
+    fn leaving(self, from: Place) -> Self {
+        Self {
+            from: Some(from),
+            ..self
         }
     }
 

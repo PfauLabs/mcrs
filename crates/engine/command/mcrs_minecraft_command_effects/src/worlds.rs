@@ -73,7 +73,7 @@ impl<'w> Worlds<'w> {
             .players
             .get_mut(player)
             .ok_or(PlayerChangeError::NotOnline)?;
-        let transform = arrival.transform;
+        let transform = arrival.transform();
         let place = if let Some(entity) = entry.entity {
             EntityTeleportRequest {
                 dimension: Some(to),

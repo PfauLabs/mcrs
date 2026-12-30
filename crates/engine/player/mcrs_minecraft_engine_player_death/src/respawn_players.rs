@@ -9,7 +9,6 @@ use mcrs_minecraft_engine_player::PlayerRespawned;
 use mcrs_minecraft_engine_player_flow::EnterLevel;
 use mcrs_minecraft_engine_player_flow::RespawnDepartureRequest;
 use mcrs_minecraft_engine_player_state::Arrival;
-use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
 
 use crate::send_health::SentHealth;
 
@@ -53,9 +52,10 @@ pub(crate) fn respawn_players(
             });
             continue;
         }
-        let mut arrival = Arrival::absolute(request.transform);
-        arrival.kept = KeptPlayerData::new();
-        entries.write(EnterLevel { player, arrival });
+        entries.write(EnterLevel {
+            player,
+            arrival: Arrival::respawned(request.transform),
+        });
         commands.entity(player).try_remove::<SentHealth>();
         if !dying.is_some_and(|dying| dying.state().corpse_removed()) {
             respawned.write(PlayerRespawned { player });

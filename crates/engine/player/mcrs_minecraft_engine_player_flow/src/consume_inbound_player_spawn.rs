@@ -79,12 +79,12 @@ pub(crate) fn consume_inbound_player_spawn(
         let op_level = ops.level_of(&profile.id, *default_op_level);
         let arrival = Arrival::absolute(transform);
         let mut teleport_state = TeleportSync::default();
-        let login_teleport_id = teleport_state.sent(arrival.transform, level.game_time());
+        let login_teleport_id = teleport_state.sent(transform, level.game_time());
         let new_entity = spawn_player_entity(
             commands.reborrow(),
             spawn,
             dim,
-            arrival.transform,
+            transform,
             view_distance,
             op_level,
             default_game_mode.0,
@@ -95,7 +95,7 @@ pub(crate) fn consume_inbound_player_spawn(
         }
         let session = spawn.session;
         let wire_id = player_network_id(session);
-        let spawn_pos = arrival.transform.translation;
+        let spawn_pos = arrival.transform().translation;
 
         info!(
             "{} logged in with entity id {wire_id} in {dim_key} at ({:.2}, {:.2}, {:.2})",
