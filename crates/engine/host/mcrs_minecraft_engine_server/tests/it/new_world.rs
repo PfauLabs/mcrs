@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_login::ShutdownPlugin;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldFolder, runner,
 };
-use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
+use mcrs_minecraft_engine_shared::{DefaultGameMode, SavedSpawn, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random::WorldSeed;
@@ -135,6 +135,13 @@ fn preset_dimensions() -> DimensionEntries {
         .clone()
 }
 
+fn fallback_spawn() -> RespawnData {
+    RespawnData {
+        pos: [8, 64, 8],
+        ..RespawnData::default()
+    }
+}
+
 fn empty(_: &Path) {}
 
 fn only_the_backup(dir: &Path) {
@@ -247,11 +254,28 @@ fn a_world_opens_again_with_its_seed_and_its_settings() {
             "{name}"
         );
         assert!(level.initialized, "{name}");
-        assert_eq!(level.spawn, RespawnData::default(), "{name}");
+        assert_eq!(level.spawn, fallback_spawn(), "{name}");
         assert_eq!(level.singleplayer_uuid, Some(host), "{name}");
         assert!(!dir.join("level.dat_old").exists(), "{name}");
         std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
+}
+
+#[test]
+fn a_first_start_on_a_read_only_world_chooses_a_spawn_for_this_run() {
+    let dir = scratch("read-only");
+    std::fs::create_dir_all(&dir).unwrap();
+    written_by_a_creator(&dir);
+    let level = std::fs::read(dir.join("level.dat")).unwrap();
+    let app = started(DimensionWorldsPlugin {
+        world: Some(WorldFolder::ReadOnly(dir.clone())),
+        ..Default::default()
+    });
+    assert_eq!(app.should_exit(), None);
+    assert_eq!(app.world().resource::<SavedSpawn>().0, fallback_spawn());
+    drop(app);
+    assert_eq!(std::fs::read(dir.join("level.dat")).unwrap(), level);
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }
 
 #[test]

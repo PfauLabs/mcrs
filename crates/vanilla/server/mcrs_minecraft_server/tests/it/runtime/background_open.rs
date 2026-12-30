@@ -32,6 +32,7 @@ use mcrs_minecraft_save::{
     read_start_dimensions,
 };
 use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_minecraft_world_preset::GeneratorSpawn;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_voxel::{BlockStateId, ColumnPos};
 
@@ -445,6 +446,7 @@ fn refuse_plans_of_the_debug_generator(app: &mut App) {
         id: DEBUG,
         read: |generator| Ok(generator.clone()),
         plan: |_, _, _| Err(GeneratorFailure::new(DEBUG, "it has no plan")),
+        spawn: |_, _| GeneratorSpawn::default(),
         attach: |_, _, _| {},
     });
 }

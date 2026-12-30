@@ -43,7 +43,7 @@ pub enum TerrainPlanError {
         structure: ResourceLocationBuf,
     },
     #[error(
-        "{dimension}: {set} places at the spawn chunk with dimension_origin when the noise settings name a spawn_target, and there is no spawn finder yet"
+        "{dimension}: {set} places at the spawn chunk with dimension_origin when the noise settings name a spawn_target, and dimension_origin does not use the climate position of the spawn yet"
     )]
     OriginNeedsSpawn {
         dimension: ResourceLocationBuf,

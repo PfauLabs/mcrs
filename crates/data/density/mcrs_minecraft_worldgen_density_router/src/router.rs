@@ -3,6 +3,7 @@ use crate::cell_lattice::{CellLattice, JitBuffers};
 use crate::column_bound::ColumnBound;
 use crate::column_seeds::ColumnSeeds;
 use crate::router_key::{RouterBuild, RouterKey};
+use crate::spawn_targets::{SpawnTargetRoots, SpawnTargets};
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
@@ -43,7 +44,6 @@ pub struct NoiseRouter {
     pub sea_level: i32,
     pub noise: NoiseSettings,
     pub world_seed: u64,
-    pub has_spawn_target: bool,
     pub default_block_state: VoxelId,
     pub default_fluid_state: VoxelId,
     pub water_state: VoxelId,
@@ -52,6 +52,7 @@ pub struct NoiseRouter {
     column_bound: Option<ColumnBound>,
     build: RouterBuild,
     climate: Option<Gather>,
+    spawn_targets: Option<SpawnTargets>,
     #[cfg(feature = "jit")]
     cell_jit: Option<CellJit>,
     #[cfg(feature = "jit")]
@@ -65,6 +66,7 @@ impl NoiseRouter {
         world_seed: u64,
         build: RouterBuild,
         blocks: RouterBlocks,
+        spawn_targets: SpawnTargetRoots,
     ) -> Self {
         let cell_bounds = CellBounds::new(&program, program.root_node(FINAL_DENSITY));
         let key = RouterKey::new(build, world_seed);
@@ -72,12 +74,12 @@ impl NoiseRouter {
             .chain_input()
             .and_then(|input| ColumnBound::new(&mut program, key, input, &cell_bounds));
         let climate = program.gather(&CLIMATE_ROOTS.map(|root| program.root_node(root)));
+        let spawn_targets = SpawnTargets::new(&mut program, spawn_targets);
         Self {
             program,
             sea_level: settings.sea_level,
             noise: settings.noise,
             world_seed,
-            has_spawn_target: !settings.spawn_target.is_empty(),
             default_block_state: blocks.default_block,
             default_fluid_state: blocks.default_fluid,
             water_state: blocks.water,
@@ -86,11 +88,27 @@ impl NoiseRouter {
             column_bound,
             build,
             climate,
+            spawn_targets,
             #[cfg(feature = "jit")]
             cell_jit: None,
             #[cfg(feature = "jit")]
             block_jit: None,
         }
+    }
+
+    #[must_use]
+    pub fn has_spawn_target(&self) -> bool {
+        self.spawn_targets.is_some()
+    }
+
+    pub fn spawn_target_distance(
+        &self,
+        ws: &mut Workspace,
+        at: IVec3,
+        values: &mut Vec<f32>,
+    ) -> Option<i64> {
+        let targets = self.spawn_targets.as_ref()?;
+        Some(targets.distance(&self.program, ws, at, values))
     }
 
     #[must_use]

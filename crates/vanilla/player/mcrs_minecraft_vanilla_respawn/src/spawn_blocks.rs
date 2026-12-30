@@ -49,6 +49,18 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
 
     #[must_use]
     pub(crate) fn column(&self, x: i32, z: i32, heights: SpawnColumnHeights) -> Option<DVec3> {
+        self.above_full_top(x, z, heights)
+            .map(lower_face_centre)
+            .filter(|&feet| self.is_clear(feet))
+    }
+
+    #[must_use]
+    pub(crate) fn above_full_top(
+        &self,
+        x: i32,
+        z: i32,
+        heights: SpawnColumnHeights,
+    ) -> Option<BlockPos> {
         let top = heights.motion;
         if top < self.min_y {
             return None;
@@ -63,8 +75,7 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
                 return None;
             }
             if has_full_top(self.world.table, state) {
-                let feet = at(x, y.saturating_add(1), z);
-                return self.is_clear(feet).then_some(feet);
+                return Some(BlockPos::new(x, y.saturating_add(1), z));
             }
         }
         None
