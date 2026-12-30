@@ -286,6 +286,10 @@ A falling block has none of the other steps of the tick of an entity. It does no
 air supply, a fluid current does not push it, and the removal below the world does not apply to
 it. FBK-TCK-005 replaces that removal.
 
+A falling block has no fluid test (`entity-fluids.md`, FLD-DET-004). It is never in water, on the
+server and on the client, also while it moves through water. The water contact of step 4 starts a
+landing and has no other effect.
+
 **FBK-TCK-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). A falling block
 that lands in a tick is removed in that tick, except at a target cell that holds `moving_piston`
 (FBK-LND-001). The captures `e3_drop_stone.json` and

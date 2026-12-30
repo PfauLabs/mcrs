@@ -676,7 +676,7 @@ that looks at you. Walk around the pig. Record the head yaw. Each change takes 3
      tick, also when the interpolation is not active: then item 1 of CENTS-INTERP-002 empties
      the path. A path can keep a segment after `T` reaches 0, because `T`, `W` and `d` are
      `f32` values. After the step, the velocity changes as CENTS-VEL-002 states.
-  3. The age increases by 1.
+  3. The age increases by 1. Then the client does the fluid test (CENTS-FLAG-002).
   4. When the hurt time is more than 0, it decreases by 1 (CENTS-HURT-001).
   5. When the entity is dying, the death time changes (CENTS-DEATH-002).
   6. The previous head yaw and the previous body yaw become the current values.
@@ -1129,14 +1129,24 @@ from a block. The flag changes when the frog lands.
 
 ### CENTS-FLAG-002: In water
 
-- **Inputs:** the position and the bounding box of the entity; the fluids of the client world.
-- **Behavior:** in each tick, the client computes the in-water flag from its own world. The flag
-  is true when the entity is in water (`entity-fluids.md`, FLD-DET-002).
-- **Postconditions:** the query `is_in_water` is the in-water flag. The server does not send
-  this flag.
+- **Inputs:** the type, the position and the current box of the entity; the fluids of the client
+  world.
+- **Behavior:** the client computes the in-water flag from its own world. The flag is true when the
+  entity is in water (`entity-fluids.md`, FLD-DET-002). `entity-fluids.md`, FLD-DET-004, states the
+  moment of the test in the tick and the types with no test. The client uses the same rows as the
+  server, with these points:
+  1. For an entity with the path of CENTS-INTERP-001, the test uses the position after the step of
+     the interpolation (CENTS-TICK-001, step 2).
+  2. A falling block and each other type with no fluid test have the flag false in each tick.
+  3. An experience orb has no test in its first tick (CENTS-SIM-002, item 4).
+  4. The box is the current entity box (section 0.1), with the size of a slime and the scale. It is
+     not the box of the frame.
+- **Postconditions:**
+  - The query `is_in_water` is the in-water flag. The server does not send this flag.
+  - The flag is false before the first test. It keeps its value while the entity does not tick
+    (CENTS-TIME-004).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: low. Experiment: put a frog in water
-of depth 1. Record the flag with a test mod. Compare it with the top of the water.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E17.
 
 ---
 
@@ -1287,9 +1297,9 @@ Confidence: high.
 
 | Type | Steps that the client does | Steps of the server that the client does not do |
 |------|---------------------------|-------------------------------------------------|
-| item | `item-entity.md`, IEN-MOV-006: step 2 (remove the item when its stack is empty), the fluid update of step 3, the removal below the world of step 4 (IEN-MOV-004), and the move of step 6 with the row "item" of `entity-physics.md`, PHY-ORD-005 | the portal, the burn, the pickup delay, the push out of a solid block, the merge, the removal at the age 6000, the pickup, the damage of the block effects |
+| item | `item-entity.md`, IEN-MOV-006: step 2 (remove the item when its stack is empty), the fluid test and the fluid update of step 3, the removal below the world of step 4 (IEN-MOV-004), the move of step 6 with the row "item" of `entity-physics.md`, PHY-ORD-005, and the fluid test of step 9 | the portal, the burn, the pickup delay, the push out of a solid block, the merge, the removal at the age 6000, the pickup, the damage of the block effects |
 | falling block | `falling-block.md`, FBK-TCK-001: step 1 (remove the falling block when its state is `air`), the gravity, the move and the block effects of step 3, and the drag `0.98F` of step 7 | the ground rule of the row "falling block" of PHY-ORD-005, the target cell, the landing, the drop, the time limits |
-| primed TNT | the row "primed TNT" of PHY-ORD-005, the ground rule included; then the fuse of `explosions.md`, EXP-TNT-001: the fuse decreases by 1, and when it is 0 or less the client removes the TNT | the explosion |
+| primed TNT | the row "primed TNT" of PHY-ORD-005, the ground rule included; then the fuse of `explosions.md`, EXP-TNT-001: the fuse decreases by 1, and when it is 0 or less the client removes the TNT; otherwise the fluid test | the explosion |
 | experience orb | `experience.md`, XP-ORB-001, steps 1 to 3 and the move of steps 8 to 10 with the row "experience orb" of PHY-ORD-005; the removal below the world of the base tick of step 1 | step 4 (the lava step, XP-ORB-003) and step 6 (the attraction, XP-ATT-001, XP-ATT-002), which are out of scope (section 0.4); step 5 (the merge), step 7 (the push), the removal at the age 6000 of step 11 (CENTS-DEV-002), the pickup |
 
   Additional rules:
@@ -2322,3 +2332,13 @@ them. Read the rotation of the entity on the client after each step.
    Expected: the current pitch is 90, and the previous pitch is 90 in the next frame.
 5. Do steps 1 to 3 with an item and with an experience orb. Expected for the item in step 3: the pitch
    50, because an item has no interpolation.
+
+### CENTS-E17: In-water flag on the client
+
+Record the in-water flag of each client entity after each client tick. Do the parts 1 to 3 of
+`entity-fluids.md`, E7, with the vanilla client near the pool. Expected:
+
+- the flag of the falling block is false in each tick;
+- the flag of an item, a TNT, a minecart and an arrow changes in the tick in which the client moves
+  the entity into the water;
+- the flag of a pig, a boat and a frog changes in the first tick that starts its test in the water.
