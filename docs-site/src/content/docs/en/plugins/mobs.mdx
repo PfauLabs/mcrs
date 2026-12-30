@@ -241,7 +241,7 @@ No mob attacks its target yet. Of the vanilla mobs, only the wild wolf chooses o
 
 ## Choose the phase of your system
 
-The tick of the mobs has five sets, in this order. No set runs while the ticks are frozen or the game is paused:
+The tick of the mobs runs in `TickSet::Decide`, after the packets of the players and before the motion pass. It has five sets, in this order. No set runs while the ticks are frozen or the game is paused:
 
 | Set | What runs there |
 |---|---|

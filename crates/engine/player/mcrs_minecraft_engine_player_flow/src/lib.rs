@@ -10,6 +10,7 @@ mod player_bundle;
 mod player_dimension_change;
 mod player_flow_plugin;
 mod player_order;
+mod revived_file_state;
 
 pub use consume_inbound_player_spawn::InboundPlayerSpawnSet;
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};

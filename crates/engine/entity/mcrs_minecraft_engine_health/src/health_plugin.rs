@@ -20,6 +20,7 @@ use crate::count_timers::{
     cool_players, count_player_timers, count_timers, has_other_timers, has_player_timers,
 };
 use crate::health_request::{ClampCursor, apply_health_requests, clamp_health};
+use crate::revived::{fill_air, fill_health};
 use crate::shown_health::{
     DeathPose, ShownAir, ShownHealth, hide_death, hide_removed_health, show_death,
     show_inserted_health,
@@ -54,6 +55,7 @@ impl Plugin for HurtTimerCountPlugin {
         if let Err(error) = app.try_register_required_components::<Player, Air>() {
             tracing::error!("a player does not require its air supply: {error}");
         }
+        app.add_observer(fill_air);
         app.init_resource::<TimerWork>();
         app.configure_sets(
             FixedUpdate,
@@ -98,6 +100,7 @@ impl Plugin for HealthPlugin {
         }
         add_shown_health(app);
         app.add_observer(give_start_health);
+        app.add_observer(fill_health);
         app.init_resource::<ClampCursor>();
         app.add_message::<AttributeChanged>();
         app.add_message::<Died>();
@@ -106,11 +109,9 @@ impl Plugin for HealthPlugin {
         app.configure_sets(
             FixedUpdate,
             (
-                HealthSet::PacketRequests.after(TickSet::ClientInput),
-                HealthSet::Count.before(MotionPass),
-            )
-                .chain()
-                .before(TickSet::Simulate),
+                HealthSet::PacketRequests.in_set(TickSet::ClientInput),
+                HealthSet::Count.in_set(TickSet::Decide),
+            ),
         );
         app.configure_sets(
             FixedUpdate,
@@ -120,7 +121,7 @@ impl Plugin for HealthPlugin {
                 .after(MotionPass),
         );
         app.configure_sets(FixedUpdate, HealthSet::Clamp.in_set(TickSet::Project));
-        app.configure_sets(CommandSettle, HealthSet::Clamp.after(SettleSet::Effects));
+        app.configure_sets(CommandSettle, HealthSet::Clamp.after(SettleSet::Player));
         app.add_systems(
             FixedUpdate,
             (

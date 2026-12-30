@@ -1,5 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -35,7 +36,10 @@ impl Plugin for BlockBreakDimensionPlugin {
         }
         app.add_systems(
             FixedUpdate,
-            advance_digs.run_if(any_digger).in_set(TickSet::ClientInput),
+            advance_digs
+                .run_if(any_digger)
+                .in_set(TickSet::ClientInput)
+                .before_ignore_deferred(DamageSet::PacketCollect),
         );
     }
 }

@@ -67,15 +67,15 @@ impl Plugin for TicketPlugin {
             (
                 track_held_simulation_areas
                     .in_set(ChunkSpawnSet)
-                    .before(SectionEntitySet),
+                    .before_ignore_deferred(SectionEntitySet),
                 (
                     release_sections
                         .run_if(release_pending)
-                        .after(ColumnCoolSet),
+                        .after_ignore_deferred(ColumnCoolSet),
                     despawn_chunks.run_if(on_message::<SectionStageChanged>.or_else(any_condemned)),
-                    spawn_chunks,
+                    spawn_chunks.run_if(spawns_pending),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(SectionEntitySet),
             ),
         );
@@ -128,6 +128,10 @@ fn release_sections(
 
 fn release_pending(dims: Query<&ColumnLoading>) -> bool {
     dims.iter().any(ColumnLoading::has_release_work)
+}
+
+fn spawns_pending(dims: Query<&ColumnLoading>) -> bool {
+    dims.iter().any(ColumnLoading::has_pending_spawns)
 }
 
 #[derive(Resource, Default)]

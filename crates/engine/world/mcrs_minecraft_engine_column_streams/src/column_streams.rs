@@ -60,7 +60,9 @@ impl Plugin for ColumnStreamPlugin {
                 (
                     take_column_requests.run_if(column_requests_pending),
                     report_player_views.before(ColumnProductionSet),
-                    land_viewed_columns.after(ColumnProductionSet),
+                    land_viewed_columns
+                        .run_if(columns_viewed)
+                        .after(ColumnProductionSet),
                     take_unproduced_columns.run_if(on_message::<ColumnUnproduced>),
                     requeue_covered_columns.run_if(on_message::<ColumnCoverage>),
                     raise_wanted_columns.run_if(columns_queued),
@@ -346,6 +348,10 @@ fn light_change(
         })),
         audience,
     }
+}
+
+fn columns_viewed(store: Res<ColumnStoreLink>) -> bool {
+    store.has_viewed()
 }
 
 pub(crate) fn land_viewed_columns(

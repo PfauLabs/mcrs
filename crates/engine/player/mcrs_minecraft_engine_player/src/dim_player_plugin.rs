@@ -114,7 +114,7 @@ impl Plugin for DimPlayerPlugin {
                 .run_if(on_message::<InboundPlayerPacket>)
                 .in_set(InboundDispatch)
                 .after(DimInboxDrain::After)
-                .after(PlayerMotionSet::OrderRequests),
+                .after_ignore_deferred(PlayerMotionSet::OrderRequests),
         );
         app.add_systems(
             Update,

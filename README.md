@@ -46,9 +46,9 @@ this repository. mcrs starts with the engine.
 - **The ECS is the engine.** World state is components and resources; behaviour
   is systems, each one transformation over every entity that has the data it
   names. Dimensions tick at the same time, and a system with much work splits
-  its entities across threads. Inside one dimension, Bevy's scheduler runs
-  systems with separate data at the same time; systems with an explicit order
-  run in that order. Nobody writes a lock for that.
+  its entities across threads. Inside one dimension, systems run one after the
+  other; with `MCRS_DIMENSION_EXECUTOR=multi`, Bevy's scheduler runs systems
+  with separate data at the same time. Nobody writes a lock for that.
   The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the
   hot path; this is WIP, see
   [#566](https://github.com/PfauLabs/mcrs/issues/566).

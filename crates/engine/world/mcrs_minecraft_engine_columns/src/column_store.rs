@@ -817,6 +817,11 @@ impl ColumnStoreLink {
         });
     }
 
+    #[must_use]
+    pub fn has_viewed(&self) -> bool {
+        !self.viewed.is_empty()
+    }
+
     pub fn take_viewed(&mut self) -> vec::Drain<'_, ViewedColumn> {
         self.viewed.drain(..)
     }

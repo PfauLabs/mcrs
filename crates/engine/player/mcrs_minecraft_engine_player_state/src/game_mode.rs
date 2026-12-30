@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_health::Health;
+use mcrs_minecraft_engine_health::{Health, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
@@ -61,7 +61,8 @@ impl Plugin for GameModePlugin {
         app.init_resource::<TabPlayerChanges>();
         app.add_observer(change_game_mode)
             .add_observer(handle_change_game_mode)
-            .add_observer(handle_player_abilities);
+            .add_observer(handle_player_abilities)
+            .add_observer(reset_revived_abilities);
         app.configure_sets(Update, GameModeSendSet.after(AnnounceOpLevel));
         app.add_systems(Update, send_abilities.in_set(GameModeSendSet));
     }
@@ -135,6 +136,24 @@ fn handle_player_abilities(
         sent.map_unchanged(|sent| &mut sent.flying)
             .set_if_neq(accepted);
     }
+}
+
+fn reset_revived_abilities(
+    reset: On<LifeReset>,
+    mut players: Query<(
+        &PlayerGameMode,
+        &mut AbilitySpeeds,
+        &mut SentAbilities,
+        &mut PlayerFlying,
+    )>,
+) {
+    let Ok((mode, mut speeds, mut sent, mut flying)) = players.get_mut(reset.player) else {
+        return;
+    };
+    speeds.set_if_neq(AbilitySpeeds::default());
+    flying.set_if_neq(PlayerFlying(mode.always_flies()));
+    let packet = ClientboundPlayerAbilities::new(mode.0, *speeds, flying.0);
+    sent.set_if_neq(SentAbilities::from(&packet));
 }
 
 fn send_abilities(

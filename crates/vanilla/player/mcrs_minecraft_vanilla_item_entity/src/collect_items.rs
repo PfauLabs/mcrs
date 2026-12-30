@@ -123,7 +123,9 @@ pub(crate) fn collect_items(
             {
                 let stack = stepped.stack;
                 commands.queue(move |world: &mut World| {
-                    if world.resource::<Claimed>().0.contains(&stack) {
+                    if world.get_entity(stack).is_err()
+                        || world.resource::<Claimed>().0.contains(&stack)
+                    {
                         return;
                     }
                     let offer = Offer {

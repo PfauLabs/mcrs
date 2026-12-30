@@ -63,8 +63,10 @@ step of a feature copies the value, changes the copy with `Air::breathe` and ins
   An entity spawned with a health of 0 is in the dying state, but it did not die. The pose
   `dying` follows `died` (DMG-DTH-006).
 - A `HealthRequest` holds one `HealthWrite`. The writes are these:
-  - `Reset` sets the maximum health, and clears the timers and `HitRecord`. A respawn on
-    the server sends it. It does not change `Air`: the system that sends it inserts a full `Air`.
+  - `Reset` sets the maximum health, and clears the timers and `HitRecord`. The client sends it at a
+    login, and at a respawn that keeps no entity data. It does not change `Air`: the system that
+    sends it inserts a full `Air`. A respawn on the server does not send it: an observer of
+    `LifeReset` sets the same values in place.
   - `Set` sets the health and keeps the timers.
   - `Received` sets the health, and sets the damage cooldown when the health changes. A lower
     health sets the hurt cooldown, and a higher health sets the heal cooldown.
@@ -148,9 +150,10 @@ The sequence is the order of the writes to that list, and it never starts again.
 chain and the command stamp the tick before the current one while the tick runs normally, and
 `WorldWrite` stamps the current tick.
 
-- The packet chain: `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport`. It runs after
-  `TickSet::ClientInput` and before `TickSet::Simulate`. Thus it runs after the packet handlers of
-  the tick and before the motion pass. It applies its requests in the order of the queue.
+- The packet chain: `PacketCollect`, `PacketFilter`, `PacketApply`, `PacketReport`. It runs in
+  `TickSet::ClientInput`, after the packet handlers of the tick. The motion pass comes later. The
+  chain applies its requests in the order of the queue. No sync point is between its sets. Thus a
+  system of a later phase sees the `Dying` that the chain inserts, and a system of the chain does not.
 - The pass chain: `Collect`, `Filter`, `Apply`, the sets of the player tick, `Report`. It runs in `TickSet::WorldWrite`, after
   the motion pass. It takes the hits of the entities of the pass and the own hits of DMG-ORD-002.
   It applies them in the sorted order.
@@ -162,7 +165,8 @@ The packet chain:
    packet does its checks: the attacker, the target, the reach. It resets the attack counter. Then
    it appends its hits to `PendingHits` and the data of their knockback to `AttackKnockbacks`. It
    applies no hit. `PacketCollect` takes a source that writes a request after the handlers. The
-   engine adds no system to it.
+   engine adds no system to it. A source of `TickSet::ClientInput` that is not in this set has no
+   order with the chain.
 2. `PacketFilter`. A user system takes `ResMut<PendingHits>`. It changes an amount or removes a
    request. It sees the hits of all packets of the tick as one batch, in the order of the packets.
    The engine adds no system to this set.
@@ -218,8 +222,8 @@ server, and `ClientPlayerPlugin` adds it on the client. Each plugin adds it only
 not have it, so an app counts each tick one time. On the client, the own player has no engine
 `Player` component, so `count_timers` counts it in `HealthSet::Count`.
 
-- `count_timers` counts for an entity that is not a player. It runs in `HealthSet::Count`, after
-  `DamageSet::PacketReport` and before the AI and the motion pass. It is the base entity tick of
+- `count_timers` counts for an entity that is not a player. It runs in `HealthSet::Count` of
+  `TickSet::Decide`, before the AI and the motion pass. It is the base entity tick of
   that entity (DMG-HIT-006, DMG-DTH-003). It skips an entity with `MotionHold`.
 - A player counts in two parts of each server tick (DMG-PLR-002). The own hits of the player apply
   between the two parts. `HealthSet::PlayerTick` runs in `TickSet::WorldWrite`, between
@@ -231,8 +235,36 @@ not have it, so an app counts each tick one time. On the client, the own player 
      `death_time`. The effect tick of a player follows this set, inside `HealthSet::PlayerTick`.
 - In `DamageSet::Report`, the readers of `Damaged` and `Died` see the hits of both runs.
   `PlayerDeathSet::Describe` follows this set. A reader never names one run of the hits.
-- `HealthSet::Requests` follows `DamageSet::Report`. There `apply_health_requests` applies the
-  reset of a respawn.
+- The commands of both runs apply one time, before `HealthSet::PlayerCount`. `DamageSet::Report` then
+  sees `Dying` of each death. A system between `DamageSet::Apply` and `HealthSet::PlayerCount` tests
+  `Health::has_health`, because `Dying` is not there yet.
+- `PlayerDropSet` follows `DamageSet::Report`. There the open menu of a dead player closes and gives
+  its items back. Then the inventory drops. A system that must run after these drops orders itself
+  after `PlayerDropSet` in `TickSet::WorldWrite`, not in `DamageSet::Report`.
+- `PlayerDeathSet::Notify` sends `player_combat_kill`. It follows the close of the menu (PLD-DTH-008)
+  and runs before `PlayerDeathSet::Respawn`. Thus the client always gets this packet before `respawn`,
+  and `respawn` closes the death screen.
+- `PlayerDeathSet::Respawn` follows `PlayerDropSet`. There a `RespawnRequest` applies. It triggers
+  `LifeReset`, where the engine resets the values of the old life, and then `Revived`. Thus a plugin
+  can write the request in `DamageSet::Report` of the tick of the death: the old inventory drops
+  first, and the items that an observer of `Revived` gives stay with the player.
+- `LifeReset` resets the health in place and drops each `HealthRequest` of the old life. It also removes
+  `HurtBy`. A health that an observer of `Revived` writes thus stays, through `HealthWriter` and
+  through a `HealthRequest`.
+- The place of a respawn is `RespawnRequest.transform`. It applies after `Revived`, so a placement
+  that an observer of `Revived` requests does not stay.
+- A hit that a source pushes after the last apply of the tick of the death belongs to the old life.
+  `LifeReset` removes it from `PendingHits` (PLD-RST-002). A hit that an observer of `Revived` pushes
+  applies in the next tick. When the respawn changes the dimension, this hit does not follow the player.
+- A game mode that a system of `DamageSet::Report` changes applies before the drops. A
+  spectator keeps the inventory (PLD-DRP-006). To drop the inventory first, change the game mode in an
+  observer of `Revived`.
+- The stacks on the cursor and in the crafting grid are not part of the inventory. They drop in each
+  game mode, also with `keep_inventory`. When a menu other than the inventory menu is open, it closes
+  at the death and the cursor stack drops then (PLD-DTH-008). All other stacks of the cursor and the
+  grid drop when the corpse is removed, at the respawn, or when the dead player leaves (PLD-DRP-005).
+- `HealthSet::Requests` follows `PlayerDeathSet::Respawn`. There `apply_health_requests` applies the
+  requests of the observers of `Revived`.
 
 Each system visits only its part of a work list, not the population. The list holds the entities
 with a timer above 0 or with `Dying`. The apply of a hit, `apply_health_requests` and the hook
@@ -293,7 +325,7 @@ Rules:
 
 | User | How the design serves it |
 |------|--------------------------|
-| PvP minigame | A system in `DamageSet::PacketFilter` removes lobby hits and friendly fire. The kill feed reads `Died` with `Cause`. It omits the death screen plugin and the respawn plugin, and writes `RespawnRequest` or sets spectator mode itself. |
+| PvP minigame | A system in `DamageSet::PacketFilter` removes lobby hits and friendly fire. The kill feed reads `Died` with `Cause`. It omits the death screen plugin and the respawn plugin, and writes `RespawnRequest` in `DamageSet::Report`. An observer of `Revived` gives the kit or sets spectator mode. |
 | Creative or build server | It adds no environment damage plugin. `/kill` still writes a `DamageRequest`. |
 | RPG server | A data pack adds damage types. Damage indicators and lifesteal read `HitReport` in `Damaged`. |
 | Headless bot | It reads `Health` and `Dying` on its own player. The damage event packet gives the `Cause`. |

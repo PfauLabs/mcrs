@@ -112,7 +112,7 @@ pub(crate) fn apply_player_requests(
                         && sprinting.is_sprinting()
                         && sprinting.last_changed() == read_at
                     {
-                        commands.entity(target).insert(PlayerSprinting(false));
+                        commands.entity(target).try_insert(PlayerSprinting(false));
                     }
                 }
             }

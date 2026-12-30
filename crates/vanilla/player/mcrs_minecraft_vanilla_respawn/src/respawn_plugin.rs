@@ -76,11 +76,11 @@ impl Plugin for RespawnPlugin {
                     finish_spawn_searches.run_if(any_with_component::<PendingSpawnSearch>),
                     request_respawns.run_if(on_message::<RespawnCommand>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(TickSet::WorldWrite)
-                    .after(BlockSimulationSet)
-                    .before(FallStartSet)
-                    .before(DamageSet::Collect),
+                    .after_ignore_deferred(BlockSimulationSet)
+                    .before_ignore_deferred(FallStartSet)
+                    .before_ignore_deferred(DamageSet::Collect),
             );
     }
 }

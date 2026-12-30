@@ -398,8 +398,8 @@ pub struct SynchronousChunkWrites(pub SynchronousWrites);
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DimensionExecutor {
-    Single,
     #[default]
+    Single,
     Multi,
 }
 

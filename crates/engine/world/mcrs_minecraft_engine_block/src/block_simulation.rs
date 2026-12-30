@@ -169,7 +169,7 @@ where
             FixedUpdate,
             BlockSimulationSet
                 .in_set(TickSet::WorldWrite)
-                .before(DamageSet::Collect)
+                .before_ignore_deferred(DamageSet::Collect)
                 .before(ColumnSaveSet),
         );
     }

@@ -19,8 +19,8 @@ use crate::PendingHits;
 use crate::apply_hits::ApplyOrder;
 use crate::apply_hits::{apply_command_hits, apply_hits};
 use crate::bake_damage_types::{ImmunityTable, bake_damage_types, bake_immunity};
-use crate::forget_attackers::forget_attackers;
-use crate::pending_hits::{CommandHits, has_command_hits, has_pending_hits};
+use crate::forget_attackers::{forget_attacker_of_old_life, forget_attackers};
+use crate::pending_hits::{CommandHits, drop_hits_of_old_life, has_command_hits, has_pending_hits};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DamagePlugin;
@@ -40,6 +40,8 @@ impl Plugin for DamagePlugin {
         app.init_resource::<DamageTypeRules>();
         app.init_resource::<ImmunityTable>();
         app.add_message::<Damaged>();
+        app.add_observer(drop_hits_of_old_life)
+            .add_observer(forget_attacker_of_old_life);
         order_hits(app);
         add_command_settle(app);
         app.add_systems(
@@ -62,7 +64,7 @@ impl Plugin for DamagePlugin {
                     .in_set(DamageSet::PlayerApply),
                 forget_attackers
                     .run_if(any_with_component::<HurtBy>)
-                    .after(HealthSet::Requests)
+                    .after_ignore_deferred(HealthSet::Requests)
                     .in_set(TickSet::WorldWrite),
             ),
         );
@@ -78,18 +80,18 @@ fn order_hits(app: &mut App) {
             DamageSet::PacketApply,
             DamageSet::PacketReport,
         )
-            .chain()
-            .after(HealthSet::PacketRequests)
-            .before(HealthSet::Count),
+            .chain_ignore_deferred()
+            .in_set(TickSet::ClientInput)
+            .after_ignore_deferred(HealthSet::PacketRequests),
     );
     app.configure_sets(
         FixedUpdate,
         (DamageSet::Collect, DamageSet::Filter, DamageSet::Apply)
-            .chain()
+            .chain_ignore_deferred()
             .in_set(TickSet::WorldWrite)
             .in_set(GameTickSystems)
             .after(MotionPass)
-            .before(HealthSet::PlayerTick),
+            .before_ignore_deferred(HealthSet::PlayerTick),
     );
     app.configure_sets(
         FixedUpdate,
@@ -98,16 +100,16 @@ fn order_hits(app: &mut App) {
             DamageSet::PlayerFilter,
             DamageSet::PlayerApply,
         )
-            .chain()
+            .chain_ignore_deferred()
             .in_set(HealthSet::PlayerTick)
-            .after(HealthSet::PlayerCooldown)
+            .after_ignore_deferred(HealthSet::PlayerCooldown)
             .before(HealthSet::PlayerCount),
     );
     app.configure_sets(
         FixedUpdate,
         DamageSet::Report
             .in_set(TickSet::WorldWrite)
-            .after(HealthSet::PlayerTick)
+            .after_ignore_deferred(HealthSet::PlayerTick)
             .before(HealthSet::Requests),
     );
 }
