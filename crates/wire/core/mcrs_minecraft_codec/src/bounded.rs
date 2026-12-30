@@ -47,7 +47,7 @@ impl fmt::Display for OutOfRange {
 impl core::error::Error for OutOfRange {}
 
 impl<const MIN: i32, const MAX: i32, const DEFAULT: i32> Bounded<MIN, MAX, DEFAULT> {
-    pub(crate) fn new(value: i32) -> Result<Self, OutOfRange> {
+    pub fn new(value: i32) -> Result<Self, OutOfRange> {
         if (MIN..=MAX).contains(&value) {
             Ok(Bounded(value))
         } else {

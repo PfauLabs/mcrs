@@ -7014,12 +7014,9 @@ name = "mcrs_minecraft_engine_dimensions"
 version = "0.6.0"
 dependencies = [
  "bevy_ecs",
- "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_world",
- "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
@@ -7295,7 +7292,6 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_heightmap",
- "mcrs_minecraft_nbt",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_volume",
@@ -13989,6 +13985,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_engine_columns",
+ "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_nbt",
@@ -14163,6 +14160,8 @@ version = "0.6.0"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_biome",
+ "mcrs_minecraft_block_key",
+ "mcrs_minecraft_codec",
  "mcrs_minecraft_data_value",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_nbt",
@@ -14172,6 +14171,7 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_worldgen_key",
  "serde",
+ "tracing",
 ]
 
 [[package]]
@@ -14508,6 +14508,7 @@ dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_heightmap",
+ "mcrs_minecraft_nbt",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
@@ -14519,7 +14520,6 @@ dependencies = [
  "mcrs_voxel",
  "serde",
  "serde_json",
- "thiserror 2.0.18",
  "tracing",
 ]
 

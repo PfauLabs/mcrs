@@ -2,11 +2,8 @@ use std::fmt;
 use std::path::PathBuf;
 
 use bevy_ecs::component::Component;
-use mcrs_minecraft_data_value::DataValue;
 use mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::Autosave;
@@ -55,10 +52,8 @@ pub struct DimensionTemplate {
 
 impl DimensionTemplate {
     pub fn new<G: GeneratorSettings>(generator: G) -> Self {
-        let generator = to_nbt_compound(&generator)
-            .and_then(|fields| {
-                ChunkGenerator::from_fields(G::TYPE, DataValue::from(NbtTag::Compound(fields)))
-            })
+        let generator = generator
+            .into_chunk_generator()
             .map_err(|error| GeneratorFailure::new(G::TYPE, error));
         Self::with_generator(generator)
     }

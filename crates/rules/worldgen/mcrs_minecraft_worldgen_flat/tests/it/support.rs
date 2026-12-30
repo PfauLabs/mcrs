@@ -4,13 +4,15 @@ use std::sync::LazyLock;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
-use mcrs_minecraft_worldgen_flat::{FlatGenerator, FlatSettings};
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
+use mcrs_minecraft_worldgen_flat::FlatGenerator;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
 struct DimensionFile {
-    generator: FlatGenerator,
+    generator: ChunkGenerator<Named>,
 }
 
 pub fn fixture_dir(pack: &str, namespace: &str) -> PathBuf {
@@ -26,12 +28,10 @@ pub fn fixture_generator(pack: &str, namespace: &str, name: &str) -> Option<Flat
     let path = fixture_dir(pack, namespace).join(format!("{name}.json"));
     let text = std::fs::read_to_string(path).ok()?;
     let dimension: DimensionFile = serde_json::from_str(&text).ok()?;
-    Some(dimension.generator)
-}
-
-pub fn fixture_settings(pack: &str, namespace: &str, name: &str) -> Option<FlatSettings> {
-    let generator = fixture_generator(pack, namespace, name)?;
-    FlatSettings::read(&generator.settings, blocks(), test_registries()).ok()
+    match dimension.generator {
+        ChunkGenerator::Flat(FlatChunkGenerator { settings }) => Some(FlatGenerator { settings }),
+        _ => None,
+    }
 }
 
 pub fn blocks() -> &'static BlockDefinitions {

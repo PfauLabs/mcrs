@@ -1,19 +1,44 @@
 use alloc::format;
-use alloc::string::ToString;
 
 use mcrs_minecraft_nbt::Error;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_data_value::{DataValue, OpenEntry, data_value};
-use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
+use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
+
+use crate::flat_settings::FlatSettings;
 
 pub trait GeneratorSettings: Serialize + DeserializeOwned {
     const TYPE: ResourceLocation<'static>;
+
+    fn into_chunk_generator(self) -> Result<ChunkGenerator, Error> {
+        if Self::TYPE.namespace() == DEFAULT_NAMESPACE {
+            return Err(Error::SerdeError(format!(
+                "{} is not the type of a plugin generator",
+                Self::TYPE
+            )));
+        }
+        Ok(ChunkGenerator::Plugin(OpenEntry {
+            id: Self::TYPE.to_buf(),
+            fields: DataValue::from(NbtTag::Compound(to_nbt_compound(&self)?)),
+        }))
+    }
+
+    fn from_chunk_generator(generator: &ChunkGenerator) -> Result<Self, Error> {
+        match generator {
+            ChunkGenerator::Plugin(entry) if entry.id == Self::TYPE => entry.fields.as_ref().read(),
+            _ => Err(Error::SerdeError(format!(
+                "the settings of {} are not those of {}",
+                generator.location(),
+                Self::TYPE
+            ))),
+        }
+    }
 }
 
 #[registry_value]
@@ -29,35 +54,9 @@ pub enum ChunkGenerator<M: Refs = Resolved> {
     Plugin(OpenEntry),
 }
 
-impl ChunkGenerator {
-    pub fn fields(&self) -> Result<DataValue, Error> {
-        let fields = match self {
-            Self::Noise(_) => return Err(needs_registries(self.location())),
-            Self::Flat(flat) => to_nbt_compound(flat)?,
-            Self::Debug => NbtCompound::new(),
-            Self::Plugin(entry) => return Ok(entry.fields.clone()),
-        };
-        Ok(DataValue::from(NbtTag::Compound(fields)))
-    }
-
-    pub fn from_fields(id: ResourceLocation<'_>, mut fields: DataValue) -> Result<Self, Error> {
-        fields.insert("type", &id.to_string());
-        match fields.read::<ChunkGenerator<Named>, Error>()? {
-            ChunkGenerator::Noise(_) => Err(needs_registries(&id.to_string())),
-            ChunkGenerator::Flat(flat) => Ok(Self::Flat(flat)),
-            ChunkGenerator::Debug => Ok(Self::Debug),
-            ChunkGenerator::Plugin(entry) => Ok(Self::Plugin(entry)),
-        }
-    }
-}
-
-fn needs_registries(id: &str) -> Error {
-    Error::SerdeError(format!("a generator of the type {id} needs the registries"))
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FlatChunkGenerator {
-    pub settings: NbtTag,
+    pub settings: FlatSettings,
 }
 
 #[registry_value]

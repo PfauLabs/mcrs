@@ -1,4 +1,8 @@
-use crate::support::{fixture_dir, fixture_settings};
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, FlatChunkGenerator};
+use mcrs_minecraft_world_preset::{FlatLayers, FlatSettings};
+
+use crate::support::{fixture_dir, fixture_generator};
 
 #[test]
 fn each_flat_settings_fixture_decodes_or_fails_as_the_spec_states() {
@@ -15,11 +19,12 @@ fn each_flat_settings_fixture_decodes_or_fails_as_the_spec_states() {
     valid.sort();
     assert!(!valid.is_empty(), "the valid pack holds flat dimensions");
     for name in &valid {
-        assert!(fixture_settings("valid", "fgen", name).is_some(), "{name}");
+        assert!(fixture_generator("valid", "fgen", name).is_some(), "{name}");
     }
     let invalid = [
         ("negative", false),
         ("no_layers", false),
+        ("no_settings", false),
         ("properties", false),
         ("sum_over", false),
         ("unknown_block", false),
@@ -28,22 +33,47 @@ fn each_flat_settings_fixture_decodes_or_fails_as_the_spec_states() {
     for (name, decodes) in invalid {
         let file = fixture_dir("invalid", "fbad").join(format!("{name}.json"));
         assert!(file.is_file(), "{name} has no fixture");
-        let read = fixture_settings("invalid", "fbad", name);
+        let read = fixture_generator("invalid", "fbad", name);
         assert_eq!(read.is_some(), decodes, "{name}");
     }
 }
 
 #[test]
-fn a_missing_or_unknown_biome_is_plains() {
-    let plains = fixture_settings("valid", "fgen", "nobiome")
-        .expect("nobiome decodes")
-        .biome;
-    let unknown = fixture_settings("valid", "fgen", "badbiome")
-        .expect("badbiome decodes")
-        .biome;
-    let desert = fixture_settings("valid", "fgen", "layers")
-        .expect("layers decodes")
-        .biome;
-    assert_eq!(plains, unknown, "both fall back to plains");
-    assert_ne!(plains, desert, "a named biome is kept");
+fn a_flat_field_that_is_absent_or_does_not_decode_is_the_default() {
+    let plains = || FlatSettings {
+        layers: FlatLayers::default(),
+        biome: "minecraft:plains".parse().expect("a biome key"),
+        features: false,
+        lakes: false,
+        structure_overrides: None,
+    };
+    let rows = [
+        ("no field", r#"{ "layers": [] }"#, Some(plains())),
+        (
+            "each default",
+            r#"{ "layers": [], "biome": "minecraft:plains", "features": false, "lakes": false }"#,
+            Some(plains()),
+        ),
+        (
+            "a biome that is a number",
+            r#"{ "layers": [], "biome": 5 }"#,
+            Some(plains()),
+        ),
+        (
+            "structure overrides that are a number",
+            r#"{ "layers": [], "structure_overrides": 5 }"#,
+            Some(plains()),
+        ),
+        (
+            "lakes that are a string",
+            r#"{ "layers": [], "lakes": "yes" }"#,
+            None,
+        ),
+    ];
+    for (name, settings, wanted) in rows {
+        let generator = format!(r#"{{ "type": "minecraft:flat", "settings": {settings} }}"#);
+        let read = serde_json::from_str::<ChunkGenerator<Named>>(&generator).ok();
+        let wanted = wanted.map(|settings| ChunkGenerator::Flat(FlatChunkGenerator { settings }));
+        assert_eq!(read, wanted, "{name}");
+    }
 }
