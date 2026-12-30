@@ -584,9 +584,9 @@ is exact and does not ignore case.
   - the position of a marker of a woodland mansion already holds the block `minecraft:chest`.
 - **Entities:** in world generation, each of these markers makes entities and takes no draw from the
   generator of the placement: `drowned` of an ocean ruin, `Mage`, `Warrior` and `Group of Allays` of
-  a woodland mansion, and `Sentry` and `Elytra` of an end city. The number of the allays and the
-  setup of each entity come from a different generator. Thus such a marker does not change the seed
-  of a later container.
+  a woodland mansion, and `Sentry` and `Elytra` of an end city. `structure-placement.md`,
+  STP-RND-001, states the general rule. Thus such a marker does not change the seed of a later
+  container.
 - **`place structure`:** here the generator of the placement is the dimension random (CTL-GEN-002),
   and the setup of a mob takes its draws from the same generator. Thus `drowned`, `Mage`, `Warrior`
   and `Group of Allays` change the seeds of the later containers. `Sentry` and `Elytra` do not
