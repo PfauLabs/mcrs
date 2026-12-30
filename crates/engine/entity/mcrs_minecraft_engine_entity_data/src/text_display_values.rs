@@ -4,15 +4,17 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_registries::Named;
 
-use crate::entry_value::{BitsValue, EntryValue, byte, entry_value, flag_value, var_int};
+use crate::entry_value::{
+    BitsValue, EntryData, EntryValue, byte, entry_value, flag_value, var_int,
+};
 
 #[derive(Component, Clone, Debug, Default, PartialEq)]
 #[component(immutable)]
 pub struct DisplayText(pub Text<Named>);
 
 impl EntryValue for DisplayText {
-    fn entry(&self) -> MetaDataValue<'static> {
-        MetaDataValue::Text(self.0.clone())
+    fn entry(&self) -> EntryData {
+        EntryData::Text(self.0.clone())
     }
 }
 

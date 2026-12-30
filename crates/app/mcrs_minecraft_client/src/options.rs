@@ -2,16 +2,17 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use mcrs_minecraft_client_camera::FovOptions;
-use mcrs_minecraft_client_chat::{Chat, ChatOptions};
+use mcrs_minecraft_client_chat::ChatOptions;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_gui_options::MenuOptionsSystems;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
+use mcrs_minecraft_render::block_outline::HighContrastBlockOutline;
 use mcrs_minecraft_render_frame::{Brightness, ImprovedFog, ImprovedTransparency};
 
 use mcrs_minecraft_client_sky::Clouds;
-use mcrs_minecraft_client_terrain::stream::LightOptions;
+use mcrs_minecraft_client_terrain::stream::{BiomeBlend, LightOptions};
 
 pub struct ClientOptionsPlugin {
     pub options: ClientOptions,
@@ -92,12 +93,14 @@ fn project_options(
     mut view_distance: ResMut<RequestedViewDistance>,
     fov: Option<ResMut<FovOptions>>,
     light: Option<ResMut<LightOptions>>,
+    blend: Option<ResMut<BiomeBlend>>,
     clouds: Option<ResMut<Clouds>>,
     brightness: Option<ResMut<Brightness>>,
     improved_transparency: Option<ResMut<ImprovedTransparency>>,
     improved_fog: Option<ResMut<ImprovedFog>>,
+    high_contrast_block_outline: Option<ResMut<HighContrastBlockOutline>>,
     gui: Option<ResMut<GuiConfig>>,
-    chat: Option<ResMut<Chat>>,
+    chat: Option<ResMut<ChatOptions>>,
 ) {
     view_distance.set_if_neq(requested_view_distance(&options));
     if let Some(mut fov) = fov {
@@ -115,6 +118,11 @@ fn project_options(
             },
         });
     }
+    if let Some(mut blend) = blend {
+        blend.set_if_neq(BiomeBlend {
+            radius: options.biome_blend_radius,
+        });
+    }
     if let Some(mut clouds) = clouds {
         clouds.set_if_neq(options.clouds.into());
     }
@@ -129,6 +137,11 @@ fn project_options(
     if let Some(mut improved_fog) = improved_fog {
         improved_fog.set_if_neq(ImprovedFog(options.improved_fog));
     }
+    if let Some(mut high_contrast_block_outline) = high_contrast_block_outline {
+        high_contrast_block_outline.set_if_neq(HighContrastBlockOutline(
+            options.high_contrast_block_outline,
+        ));
+    }
     if let Some(mut gui) = gui {
         gui.set_if_neq(GuiConfig {
             scale: gui_scale.0.unwrap_or(options.gui_scale),
@@ -136,14 +149,14 @@ fn project_options(
             ..*gui
         });
     }
-    if let Some(chat) = chat {
-        chat.map_unchanged(|chat| &mut chat.options)
-            .set_if_neq(ChatOptions {
-                auto_suggest: options.auto_suggest_commands,
-                save_unsent: options.save_unsent_chats,
-                text_background_opacity: options.text_background_opacity,
-                text_background: options.text_background,
-            });
+    if let Some(mut chat) = chat {
+        chat.set_if_neq(ChatOptions {
+            auto_suggest: options.auto_suggest_commands,
+            save_unsent: options.save_unsent_chats,
+            text_background_opacity: options.text_background_opacity,
+            text_background: options.text_background,
+            abilities: chat.abilities,
+        });
     }
 }
 
@@ -184,8 +197,9 @@ mod tests {
             .init_resource::<Brightness>()
             .init_resource::<ImprovedTransparency>()
             .init_resource::<ImprovedFog>()
+            .init_resource::<HighContrastBlockOutline>()
             .init_resource::<GuiConfig>()
-            .init_resource::<Chat>()
+            .init_resource::<ChatOptions>()
             .init_resource::<WinitSettings>()
             .init_resource::<Time<Real>>()
             .add_message::<WindowResized>()
@@ -299,7 +313,7 @@ mod tests {
             PresentMode::AutoNoVsync
         );
 
-        let cases: [(fn(&mut ClientOptions), fn(&World) -> bool); 12] = [
+        let cases: [(fn(&mut ClientOptions), fn(&World) -> bool); 13] = [
             (
                 |options| options.fov = 90,
                 |world| world.resource::<FovOptions>().fov == 90,
@@ -314,7 +328,7 @@ mod tests {
             ),
             (
                 |options| options.save_unsent_chats = true,
-                |world| world.resource::<Chat>().options.save_unsent,
+                |world| world.resource::<ChatOptions>().save_unsent,
             ),
             (
                 |options| options.smooth_light = false,
@@ -331,6 +345,10 @@ mod tests {
             (
                 |options| options.improved_fog = false,
                 |world| !world.resource::<ImprovedFog>().0,
+            ),
+            (
+                |options| options.high_contrast_block_outline = true,
+                |world| world.resource::<HighContrastBlockOutline>().0,
             ),
             (
                 |options| options.vsync = true,

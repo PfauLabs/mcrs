@@ -1,37 +1,38 @@
 use alloc::vec::Vec;
-use mcrs_minecraft_protocol_layout::Layout;
+use mcrs_minecraft_protocol_layout::{Layout, PacketLayout};
 
-use mcrs_minecraft_chunk::{NON_AIR_COUNT_BYTES, POSITION_BYTES};
+use mcrs_minecraft_chunk::POSITION_BYTES;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::PacketSide;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
-use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::frame::{Subjects, Translated};
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol_clientbound::packet_ids::v778::play_clientbound;
+use mcrs_minecraft_protocol_translation_core::HolderIds;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState, TranslateError,
-    drop_unmapped, renumber,
+    Direction, DownScope, Editor, Frame, HopContext, MALFORMED, Phase, Plan, Records, SessionState,
+    TranslateError, drop_unmapped, renumber,
 };
 
 use crate::chunk::{
-    LevelEvents, SectionCounts, block_entities, block_entity_counted, block_entity_nbt,
-    block_entity_types, map_chunk_sections, map_section_updates,
+    ChunkRules, LevelEvents, QuartWalk, block_entity_counted, block_entity_nbt, block_entity_types,
+    map_section_updates,
 };
 use crate::command_tree::{NodeChecks, argument_parser, command_nodes, suggestion_name};
+use crate::entity::EntityDataRules;
 use crate::item_packets::{
     ClientStack, CreativeSlot, HiddenWindows, WindowEnd, advancements, clears_creative_slot,
     creative_slot, item_packet, item_route,
 };
 use crate::particles::{map_sound, sound_key_field, sound_source_field};
 use crate::stack::{StackRules, Stacks};
-use crate::text::{Hovers, KeySubstitute, same_key};
+use crate::text::KeySubstitute;
 use crate::walk::walk;
 
 const STOPS_SOURCE: u8 = 1;
 const STOPS_SOUND: u8 = 2;
-const ITEM: &str = "minecraft:item";
 
 pub struct Ctx<'c, S> {
     pub hop: &'c HopContext,
@@ -207,27 +208,6 @@ pub fn level_particles<S>(
     .map(Handled::edited)
 }
 
-pub fn level_chunk<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    keys: fn(&mut NbtTag) -> u64,
-) -> Result<Handled, TranslateError> {
-    const COUNTS: SectionCounts = SectionCounts {
-        read: NON_AIR_COUNT_BYTES,
-        kept: NON_AIR_COUNT_BYTES,
-    };
-    let target = c.target()?;
-    let types = block_entity_types(c.hop)?;
-    let states = &c.hop.down.block_state;
-    let degraded = &mut c.session.counters.degraded;
-    c.out
-        .edit_changed(target, frame.body, |e| {
-            map_chunk_sections(e, c.rebuilt, states, COUNTS)?;
-            block_entities(e, &types, keys, |_, _| Ok(0), degraded)
-        })
-        .map(Handled::edited)
-}
-
 pub fn explode<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
@@ -268,7 +248,7 @@ fn creative_stack<S>(
     }
     let target = c.target()?;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(&c.hop.up, &[], &mut session.counters.pruned)
+    let mut stacks = Stacks::new(&c.hop.up, HolderIds::empty(), &mut session.counters.pruned)
         .with_registry_keys(session.registries.keys.get());
     creative_slot(
         rules,
@@ -339,33 +319,11 @@ pub fn stop_sound<S>(
         .map(Handled::edited)
 }
 
-pub fn item_cooldown<S>(
-    c: &mut Ctx<'_, S>,
-    frame: Frame<'_>,
-    table: &[KeySubstitute],
-) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let mut input = frame.body;
-    let group = <&str>::decode(&mut input).map_err(|_| MALFORMED)?;
-    let Some(row) = table
-        .iter()
-        .find(|row| row.registry == ITEM && same_key(row.key, group))
-    else {
-        return Ok(Handled::Pass);
-    };
-    c.out.edit(target, frame.body, |e| {
-        let field = e.read::<&str>()?;
-        e.replace(&field, &row.substitute)?;
-        e.read::<VarInt>().map(drop)
-    })?;
-    Ok(Handled::Done)
-}
-
 pub fn block_entity_data(
     hop: &HopContext,
     session: &mut SessionState,
     target: i32,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
@@ -381,7 +339,7 @@ pub fn block_entity_data(
     out.edit_changed(target, body, |e| {
         e.bytes(POSITION_BYTES)?;
         e.map_var_int(&types)?;
-        *degraded = degraded.saturating_add(block_entity_nbt(e, keys)?);
+        *degraded = degraded.saturating_add(block_entity_nbt(e, saved)?);
         Ok(())
     })
     .map(Handled::edited)
@@ -390,7 +348,7 @@ pub fn block_entity_data(
 pub fn block_entity_data_counted<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    keys: fn(&mut NbtTag) -> u64,
+    saved: fn(&mut NbtTag) -> u64,
 ) -> Result<Handled, TranslateError> {
     let target = c.target()?;
     let session = &mut *c.session;
@@ -399,27 +357,9 @@ pub fn block_entity_data_counted<S>(
         .edit_changed(target, frame.body, |e| {
             e.bytes(POSITION_BYTES)?;
             e.read::<VarInt>()?;
-            block_entity_counted(e, degraded, keys)
+            block_entity_counted(e, degraded, saved)
         })
         .map(Handled::edited)
-}
-
-const MAX_KNOWN_PACKS: usize = 64;
-
-pub fn no_known_packs<S>(c: &mut Ctx<'_, S>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
-    let target = c.target()?;
-    let (session, out) = (&mut *c.session, &mut c.out);
-    let mut input = frame.body;
-    let answer = ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() || answer.known_packs.len() > MAX_KNOWN_PACKS {
-        return Err(MALFORMED);
-    }
-    out.edit(target, &[], |e| {
-        let here = e.here();
-        e.insert(&here, &VarInt(0))
-    })?;
-    session.count_pruned(u64::try_from(answer.known_packs.len()).unwrap_or(u64::MAX));
-    Ok(Handled::Done)
 }
 
 pub(crate) type Hook<S> = fn(&mut Ctx<'_, S>, Frame<'_>) -> Result<Handled, TranslateError>;
@@ -428,6 +368,14 @@ pub struct HookRow<S: 'static> {
     pub phase: Phase,
     pub id: i32,
     pub hook: Hook<S>,
+    pub reads: HookReads,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HookReads {
+    Session,
+    EntityType,
+    PacketOnly { adds: &'static [i32] },
 }
 
 pub struct PhaseHook<S: 'static> {
@@ -443,8 +391,11 @@ pub struct Hooks<S: 'static> {
 pub struct Hop<S: 'static> {
     pub protocol: i32,
     pub session: &'static [i32],
-    pub hovers: &'static Hovers,
+    pub entities: &'static [i32],
     pub stacks: &'static StackRules,
+    pub chunk: ChunkRules,
+    pub quarts: Option<QuartWalk<S>>,
+    pub entity_data: EntityDataRules<S>,
     pub down: Hooks<S>,
     pub up: Hooks<S>,
 }
@@ -452,7 +403,32 @@ pub struct Hop<S: 'static> {
 impl<S> HookRow<S> {
     #[must_use]
     pub const fn new(phase: Phase, id: i32, hook: Hook<S>) -> Self {
-        Self { phase, id, hook }
+        Self {
+            phase,
+            id,
+            hook,
+            reads: HookReads::Session,
+        }
+    }
+
+    #[must_use]
+    pub const fn play_packet_only(id: i32, adds: &'static [i32], hook: Hook<S>) -> Self {
+        Self {
+            phase: Phase::Game,
+            id,
+            hook,
+            reads: HookReads::PacketOnly { adds },
+        }
+    }
+
+    #[must_use]
+    pub const fn play_entity_type(id: i32, hook: Hook<S>) -> Self {
+        Self {
+            phase: Phase::Game,
+            id,
+            hook,
+            reads: HookReads::EntityType,
+        }
     }
 
     #[must_use]
@@ -485,6 +461,10 @@ impl<S> Hooks<S> {
         true
     }
 
+    fn hooked(&self, phase: Phase, id: i32) -> bool {
+        self.phases.iter().any(|row| row.phase == phase) || hooked(self.packets, phase, id)
+    }
+
     fn run(
         &self,
         ctx: &mut Ctx<'_, S>,
@@ -515,8 +495,55 @@ impl<S> Hooks<S> {
 
 impl<S> Hop<S> {
     #[must_use]
-    pub fn is_session(&self, phase: Phase, id: i32) -> bool {
-        phase == Phase::Game && self.session.contains(&id)
+    pub fn is_session(&self, phase: Phase, id: i32, subjects: Subjects) -> bool {
+        let is_entity = subjects == Subjects::Any && self.entities.contains(&id);
+        phase == Phase::Game && (is_entity || self.session.contains(&id))
+    }
+
+    #[must_use]
+    pub fn stops(&self, hop: &HopContext, direction: Direction, phase: Phase, id: i32) -> bool {
+        match direction {
+            Direction::Down => {
+                self.is_session(phase, id, Subjects::Any)
+                    || self.down.hooked(phase, id)
+                    || (phase == Phase::Game && !matches!(item_route(&hop.plans, id), Ok(None)))
+                    || edited_layout(hop, phase, id).is_some()
+            }
+            Direction::Up => self.up.hooked(phase, id),
+        }
+    }
+
+    pub fn play_scope(
+        &self,
+        hop: &HopContext,
+        id: i32,
+        subjects: Subjects,
+        written: &mut Vec<i32>,
+    ) -> DownScope {
+        if self.is_session(Phase::Game, id, subjects) {
+            return DownScope::Writer;
+        }
+        let is_play = |phase| phase == Phase::Game;
+        if is_level_chunk(hop, id) || self.down.phases.iter().any(|row| is_play(row.phase)) {
+            return DownScope::Queue;
+        }
+        let target = hop.plans.play_down().renumber(id).ok();
+        written.extend(target);
+        let is_entity = self.entities.contains(&id);
+        if is_entity && subjects == Subjects::Players {
+            return DownScope::Version;
+        }
+        let mut rows = self.down.packets.iter();
+        let row = rows.find(|row| is_play(row.phase) && row.id == id);
+        match row.map(|row| row.reads) {
+            Some(HookReads::PacketOnly { adds }) => {
+                written.extend_from_slice(adds);
+                DownScope::Version
+            }
+            Some(HookReads::EntityType) if is_entity => DownScope::Version,
+            None if is_entity || target.is_some() => DownScope::Version,
+            _ => DownScope::Queue,
+        }
     }
 
     #[must_use]
@@ -580,6 +607,10 @@ pub fn dropped<S>(ctx: &mut Ctx<'_, S>, _: Frame<'_>) -> Result<Handled, Transla
     Ok(Handled::Done)
 }
 
+fn is_level_chunk(hop: &HopContext, id: i32) -> bool {
+    hop.plans.native_play().renumber(id) == Ok(play_clientbound::LEVEL_CHUNK_WITH_LIGHT)
+}
+
 fn items<S>(
     hop: &Hop<S>,
     ctx: &mut Ctx<'_, S>,
@@ -604,7 +635,6 @@ fn items<S>(
 pub fn walk_after_leading_var_int<S>(
     c: &mut Ctx<'_, S>,
     frame: Frame<'_>,
-    hovers: &Hovers,
     rules: &StackRules,
 ) -> Result<Handled, TranslateError> {
     let layouts = c.hop.down.from;
@@ -621,11 +651,23 @@ pub fn walk_after_leading_var_int<S>(
     out.edit(target, frame.body, |e| {
         let leading = e.read::<VarInt>()?;
         e.remove(&leading)?;
-        degraded = walk(layouts, &tail, hovers, rules, stacks, e)?;
+        degraded = walk(layouts, &tail, rules, stacks, e)?;
         Ok(())
     })?;
     c.session.count_degraded(degraded);
     Ok(Handled::Done)
+}
+
+fn edited_layout(hop: &HopContext, phase: Phase, id: i32) -> Option<&'static PacketLayout> {
+    let state = match phase {
+        Phase::Login => ConnectionState::Login,
+        Phase::Configuration => ConnectionState::Configuration,
+        Phase::Game => ConnectionState::Game,
+    };
+    hop.down
+        .from
+        .packet(state, PacketSide::Clientbound, id)
+        .filter(|packet| packet.edited)
 }
 
 fn leaves<S>(
@@ -635,15 +677,7 @@ fn leaves<S>(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let layouts = ctx.hop.down.from;
-    let state = match phase {
-        Phase::Login => ConnectionState::Login,
-        Phase::Configuration => ConnectionState::Configuration,
-        Phase::Game => ConnectionState::Game,
-    };
-    let Some(packet) = layouts
-        .packet(state, PacketSide::Clientbound, frame.id)
-        .filter(|packet| packet.edited)
-    else {
+    let Some(packet) = edited_layout(ctx.hop, phase, frame.id) else {
         return Ok(Handled::Pass);
     };
     let plan = ctx.hop.plans.down(phase);
@@ -653,7 +687,7 @@ fn leaves<S>(
     let DownWalk { stacks, out, .. } = ctx.down_walk();
     let mut degraded = 0;
     let changed = out.edit_changed(target, frame.body, |e| {
-        degraded = walk(layouts, &packet.layout, hop.hovers, hop.stacks, stacks, e)?;
+        degraded = walk(layouts, &packet.layout, hop.stacks, stacks, e)?;
         Ok(())
     })?;
     if changed {

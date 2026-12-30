@@ -1,8 +1,9 @@
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{
-    ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
-    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE,
+    BlendRadius, ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP,
+    MENU_BACKGROUND_BLUR_RANGE, SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT,
+    VIEW_DISTANCE_RANGE,
 };
 use mcrs_minecraft_client_widget::{GuiInput, TooltipDelay, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
@@ -14,6 +15,7 @@ use mcrs_minecraft_widget_kernel::{CycleButton, Slider, WidgetId};
 
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
 use crate::option_sub_screen::{self, OptionList, option_sub_screen};
+use crate::option_toggle::OptionToggle;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::WidgetTooltip;
@@ -38,6 +40,31 @@ pub(crate) const IMPROVED_TRANSPARENCY: WidgetId = WidgetId(13);
 pub(crate) const SIMULATION_DISTANCE: WidgetId = WidgetId(14);
 pub(crate) const MENU_BACKGROUND_BLUR: WidgetId = WidgetId(15);
 pub(crate) const IMPROVED_FOG: WidgetId = WidgetId(16);
+pub(crate) const BIOME_BLEND: WidgetId = WidgetId(17);
+
+const TOGGLES: [OptionToggle; 6] = [
+    OptionToggle::new(VSYNC, "options.vsync", |options| &mut options.vsync),
+    OptionToggle::new(FULLSCREEN, "options.fullscreen", |options| {
+        &mut options.fullscreen
+    }),
+    OptionToggle::new(SMOOTH_LIGHTING, "options.ao", |options| {
+        &mut options.smooth_light
+    }),
+    OptionToggle {
+        id: CLOUDS,
+        name_key: "options.renderClouds",
+        on_key: "options.clouds.fancy",
+        option: |options| &mut options.clouds,
+    },
+    OptionToggle::new(IMPROVED_FOG, "options.improvedFog", |options| {
+        &mut options.improved_fog
+    }),
+    OptionToggle::new(
+        IMPROVED_TRANSPARENCY,
+        "options.improvedTransparency",
+        |options| &mut options.improved_transparency,
+    ),
+];
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
@@ -49,7 +76,7 @@ pub(crate) fn video_settings_screen(
     font: &Font,
     options: &ClientOptions,
     max_gui_scale: u32,
-) -> Option<[Widget; 17]> {
+) -> Option<[Widget; 18]> {
     let [title, done] = option_sub_screen(
         screen,
         language,
@@ -57,6 +84,14 @@ pub(crate) fn video_settings_screen(
         "options.videoTitle",
         GuiExtent::new(DONE_BUTTON_WIDTH, BUTTON_HEIGHT),
     )?;
+    let [
+        vsync,
+        fullscreen,
+        smooth_lighting,
+        clouds,
+        improved_fog,
+        improved_transparency,
+    ] = TOGGLES.map(|toggle| toggle.button(language, options));
     let mut list = OptionList::new(screen);
     let [
         display,
@@ -65,9 +100,17 @@ pub(crate) fn video_settings_screen(
         gui_scale,
         fullscreen,
         brightness,
-    ] = display_widgets(&mut list, language, font, options, max_gui_scale)?;
+    ] = display_widgets(
+        &mut list,
+        language,
+        font,
+        options,
+        max_gui_scale,
+        [vsync, fullscreen],
+    )?;
     let [
         quality,
+        biome_blend,
         render_distance,
         simulation_distance,
         smooth_lighting,
@@ -75,7 +118,13 @@ pub(crate) fn video_settings_screen(
         menu_background_blur,
         improved_fog,
         improved_transparency,
-    ] = quality_widgets(&mut list, language, font, options)?;
+    ] = quality_widgets(
+        &mut list,
+        language,
+        font,
+        options,
+        [smooth_lighting, clouds, improved_fog, improved_transparency],
+    )?;
     Some([
         title,
         list.into_widget(),
@@ -86,6 +135,7 @@ pub(crate) fn video_settings_screen(
         fullscreen,
         brightness,
         quality,
+        biome_blend,
         render_distance,
         simulation_distance,
         smooth_lighting,
@@ -97,21 +147,13 @@ pub(crate) fn video_settings_screen(
     ])
 }
 
-fn boolean_button(language: &ClientLanguage, id: WidgetId, name_key: &str, value: bool) -> Widget {
-    Widget::new(
-        id,
-        GuiRect::default(),
-        boolean_caption(language, name_key, value),
-        WidgetKind::CycleButton(CycleButton::boolean(value)),
-    )
-}
-
 fn display_widgets(
     list: &mut OptionList,
     language: &ClientLanguage,
     font: &Font,
     options: &ClientOptions,
     max_gui_scale: u32,
+    [vsync, fullscreen]: [Widget; 2],
 ) -> Option<[Widget; 6]> {
     let gui_scale_values = usize::try_from(max_gui_scale).ok()?.checked_add(1)?;
     let gui_scale_index = usize::try_from(options.gui_scale.min(max_gui_scale)).ok()?;
@@ -129,7 +171,7 @@ fn display_widgets(
             max_framerate_caption(language, options.max_framerate),
             WidgetKind::Slider(framerate_slider),
         ),
-        boolean_button(language, VSYNC, "options.vsync", options.vsync),
+        vsync,
     ])?;
     let [gui_scale, fullscreen] = list.option_row([
         Widget::new(
@@ -138,12 +180,7 @@ fn display_widgets(
             gui_scale_caption(language, options.gui_scale),
             WidgetKind::CycleButton(CycleButton::new(gui_scale_values, gui_scale_index)?),
         ),
-        boolean_button(
-            language,
-            FULLSCREEN,
-            "options.fullscreen",
-            options.fullscreen,
-        ),
+        fullscreen,
     ])?;
     let [brightness] = list.option_row([Widget::new(
         BRIGHTNESS,
@@ -166,8 +203,19 @@ fn quality_widgets(
     language: &ClientLanguage,
     font: &Font,
     options: &ClientOptions,
-) -> Option<[Widget; 8]> {
+    [
+        smooth_lighting,
+        clouds,
+        mut improved_fog,
+        mut improved_transparency,
+    ]: [Widget; 4],
+) -> Option<[Widget; 9]> {
     let view_distance = options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT);
+    let biome_blend_slider = Slider::range(
+        0,
+        i32::from(BlendRadius::MAX),
+        i32::from(u8::from(options.biome_blend_radius)),
+    )?;
     let render_distance_slider = Slider::range(
         i32::from(*VIEW_DISTANCE_RANGE.start()),
         i32::from(*VIEW_DISTANCE_RANGE.end()),
@@ -185,13 +233,21 @@ fn quality_widgets(
     )?;
     let quality =
         list.section_label(QUALITY, language.get("options.video.quality.header"), font)?;
-    let [render_distance, simulation_distance] = list.option_row([
+    let [biome_blend, render_distance] = list.option_row([
+        Widget::new(
+            BIOME_BLEND,
+            GuiRect::default(),
+            biome_blend_caption(language, options.biome_blend_radius),
+            WidgetKind::Slider(biome_blend_slider),
+        ),
         Widget::new(
             RENDER_DISTANCE,
             GuiRect::default(),
             distance_caption(language, "options.renderDistance", i32::from(view_distance)),
             WidgetKind::Slider(render_distance_slider),
         ),
+    ])?;
+    let [simulation_distance, smooth_lighting] = list.option_row([
         Widget::new(
             SIMULATION_DISTANCE,
             GuiRect::default(),
@@ -202,20 +258,7 @@ fn quality_widgets(
             ),
             WidgetKind::Slider(simulation_slider),
         ),
-    ])?;
-    let [smooth_lighting, clouds] = list.option_row([
-        boolean_button(
-            language,
-            SMOOTH_LIGHTING,
-            "options.ao",
-            options.smooth_light,
-        ),
-        Widget::new(
-            CLOUDS,
-            GuiRect::default(),
-            clouds_caption(language, options.clouds),
-            WidgetKind::CycleButton(CycleButton::new(2, usize::from(options.clouds))?),
-        ),
+        smooth_lighting,
     ])?;
     let mut menu_background_blur = Widget::new(
         MENU_BACKGROUND_BLUR,
@@ -224,25 +267,14 @@ fn quality_widgets(
         WidgetKind::Slider(blur_slider),
     );
     menu_background_blur.tooltip = Some(TooltipDelay::default());
-    let mut improved_fog = boolean_button(
-        language,
-        IMPROVED_FOG,
-        "options.improvedFog",
-        options.improved_fog,
-    );
     improved_fog.tooltip = Some(TooltipDelay::default());
-    let [menu_background_blur, improved_fog] =
-        list.option_row([menu_background_blur, improved_fog])?;
-    let mut improved_transparency = boolean_button(
-        language,
-        IMPROVED_TRANSPARENCY,
-        "options.improvedTransparency",
-        options.improved_transparency,
-    );
+    let [clouds, menu_background_blur] = list.option_row([clouds, menu_background_blur])?;
     improved_transparency.tooltip = Some(TooltipDelay::default());
-    let [improved_transparency] = list.option_row([improved_transparency])?;
+    let [improved_fog, improved_transparency] =
+        list.option_row([improved_fog, improved_transparency])?;
     Some([
         quality,
+        biome_blend,
         render_distance,
         simulation_distance,
         smooth_lighting,
@@ -330,16 +362,6 @@ fn brightness_caption(language: &ClientLanguage, brightness: f32) -> String {
     option_caption(language, "options.generic_value", "options.gamma", &value)
 }
 
-fn boolean_caption(language: &ClientLanguage, name_key: &str, value: bool) -> String {
-    let value = if value { "options.on" } else { "options.off" };
-    option_caption(
-        language,
-        "options.generic_value",
-        name_key,
-        language.get(value),
-    )
-}
-
 fn max_framerate_caption(language: &ClientLanguage, max_framerate: u16) -> String {
     let value: String = if max_framerate == *MAX_FRAMERATE_RANGE.end() {
         language.get("options.framerateLimit.max").to_owned()
@@ -356,6 +378,18 @@ fn max_framerate_caption(language: &ClientLanguage, max_framerate: u16) -> Strin
         "options.generic_value",
         "options.framerateLimit",
         &value,
+    )
+}
+
+fn biome_blend_caption(language: &ClientLanguage, radius: BlendRadius) -> String {
+    let side = u16::from(u8::from(radius)) * 2 + 1;
+    let key = format!("options.biomeBlendRadius.{side}");
+    let value = language.get(&key);
+    option_caption(
+        language,
+        "options.generic_value",
+        "options.biomeBlendRadius",
+        value,
     )
 }
 
@@ -382,22 +416,9 @@ fn distance_caption(language: &ClientLanguage, name_key: &str, columns: i32) -> 
     option_caption(language, "options.generic_value", name_key, &value)
 }
 
-fn clouds_caption(language: &ClientLanguage, clouds: bool) -> String {
-    let value = if clouds {
-        "options.clouds.fancy"
-    } else {
-        "options.off"
-    };
-    option_caption(
-        language,
-        "options.generic_value",
-        "options.renderClouds",
-        language.get(value),
-    )
-}
-
 impl OptionScreen for VideoSettingsScreen {
     const DONE: WidgetId = option_sub_screen::DONE;
+    const TOGGLES: &'static [OptionToggle] = &TOGGLES;
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {
         let widgets = video_settings_screen(
@@ -437,22 +458,18 @@ impl OptionScreen for VideoSettingsScreen {
                     options.simulation_distance = columns;
                 }
             }
+            (BIOME_BLEND, Some(WidgetValue::Int(radius))) => {
+                if let Some(radius) = u8::try_from(radius)
+                    .ok()
+                    .and_then(|radius| BlendRadius::try_from(radius).ok())
+                {
+                    options.biome_blend_radius = radius;
+                }
+            }
             (MENU_BACKGROUND_BLUR, Some(WidgetValue::Int(radius))) => {
                 if let Ok(radius) = u8::try_from(radius) {
                     options.menu_background_blur = radius;
                 }
-            }
-            (IMPROVED_FOG, Some(WidgetValue::Choice(_))) => {
-                options.improved_fog = !options.improved_fog;
-            }
-            (VSYNC, Some(WidgetValue::Choice(_))) => options.vsync = !options.vsync,
-            (FULLSCREEN, Some(WidgetValue::Choice(_))) => options.fullscreen = !options.fullscreen,
-            (SMOOTH_LIGHTING, Some(WidgetValue::Choice(_))) => {
-                options.smooth_light = !options.smooth_light;
-            }
-            (CLOUDS, Some(WidgetValue::Choice(_))) => options.clouds = !options.clouds,
-            (IMPROVED_TRANSPARENCY, Some(WidgetValue::Choice(_))) => {
-                options.improved_transparency = !options.improved_transparency;
             }
             (GUI_SCALE, Some(WidgetValue::Choice(_))) => {
                 options.gui_scale =

@@ -21,6 +21,9 @@ impl Registered for crate::registry_keys::BlockTransformer {
 pub const FLUID: RegistryKey<crate::fluid_keys::Fluid> =
     <crate::fluid_keys::Fluid as Registered>::REGISTRY;
 
+pub const GAME_EVENT: RegistryKey<crate::game_event_keys::GameEvent> =
+    <crate::game_event_keys::GameEvent as Registered>::REGISTRY;
+
 pub enum DirectBlockStateProvider {}
 
 pub const BLOCK_STATE_PROVIDER: RegistryKey<crate::registry_keys::DirectBlockStateProvider> =

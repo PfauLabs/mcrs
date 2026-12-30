@@ -77,13 +77,6 @@ impl ColumnBlocks {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "six box bounds beside the section index and value in a public signature"
-        )
-    )]
     pub fn fill_box_in_section(
         &mut self,
         index: usize,

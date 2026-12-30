@@ -1,25 +1,25 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
+use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_edge::MuxerPlacement;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound::ClientboundGamePacket;
 use mcrs_minecraft_protocol_field::position_delta;
-use mcrs_minecraft_replication_codec::{LIST_INTERVAL_TICKS, LISTED_CAP};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::host_app::{self, PlayServer, sent_to};
+use crate::mock_connection;
 use crate::packet_viewer::PacketViewer;
 
-const SLOWEST_TIER_TICKS: usize = 20;
+const SETTLE_TICKS: usize = 8;
 
-const CAP: usize = 200;
+const FILL_TICKS: usize = 40;
 
 #[derive(Default)]
 struct ClientModel {
@@ -49,11 +49,6 @@ impl ClientModel {
                         self.listed.remove(&uuid);
                     }
                 }
-                assert!(
-                    self.listed.len() <= LISTED_CAP,
-                    "the client lists {} players",
-                    self.listed.len()
-                );
             }
             ClientboundGamePacket::ClientboundPlayerInfoRemove(remove) => {
                 for uuid in remove.players {
@@ -94,14 +89,11 @@ impl ClientModel {
     }
 
     fn step(&mut self, id: VarInt, delta: &VecDelta) {
-        let steps: Vec<[i16; 3]> = match delta {
-            VecDelta::Linear(delta) => vec![*delta],
-            VecDelta::Stepped { steps, .. } => steps.iter().map(|step| step.delta).collect(),
+        let &VecDelta::Linear(delta) = delta else {
+            panic!("a player moves in one step");
         };
         if let Some(pos) = self.entities.get_mut(&id.0) {
-            for delta in steps {
-                *pos = position_delta::decode(*pos, delta);
-            }
+            *pos = position_delta::decode(*pos, delta);
         }
     }
 
@@ -143,7 +135,7 @@ impl Viewer {
 fn is_entity_packet(data: &PacketPayload) -> bool {
     matches!(
         data,
-        PacketPayload::PlayerInfoUpdate { .. } | PacketPayload::Replication(_)
+        PacketPayload::PlayerInfo(_) | PacketPayload::Replication(_)
     )
 }
 
@@ -204,10 +196,16 @@ impl Scene {
     }
 
     fn disconnect(&mut self, index: usize) {
-        let session = self.server.session_of(self.anchors[index]).unwrap();
-        let dim = self.server.dim;
-        self.server
-            .submit_to(dim, ToDim::Despawn(InboundPlayerDespawn { session }));
+        let world = self.server.app.world_mut();
+        let connection = world
+            .get::<SessionConnection>(self.anchors[index])
+            .unwrap()
+            .entity();
+        let (raw, _frames) = mock_connection::make_mock_raw_connection();
+        world
+            .entity_mut(connection)
+            .insert(ServerSideConnection { raw: Box::new(raw) })
+            .remove::<ServerSideConnection>();
     }
 
     fn place(&mut self, index: usize, translation: DVec3) {
@@ -219,15 +217,6 @@ impl Scene {
             .translation = translation;
     }
 
-    fn position(&mut self, index: usize) -> DVec3 {
-        let player = self.server.player(self.anchors[index]);
-        self.server
-            .world()
-            .get::<Transform>(player)
-            .unwrap()
-            .translation
-    }
-
     fn place_second(&mut self, translation: DVec3) {
         self.place(1, translation);
         self.tick(1);
@@ -235,19 +224,6 @@ impl Scene {
 
     fn first_sees_second_at(&self) -> Option<DVec3> {
         self.viewers[0].client.position_of(self.uuids[1])
-    }
-
-    fn shown_at(&self, at: &[DVec3]) -> usize {
-        let client = &self.viewers[0].client;
-        self.uuids
-            .iter()
-            .zip(at)
-            .filter(|(uuid, at)| {
-                client
-                    .position_of(**uuid)
-                    .is_some_and(|seen| seen.distance(**at) < 1e-3)
-            })
-            .count()
     }
 }
 
@@ -272,7 +248,7 @@ fn walk_away(muxer: Placement) {
     for step in 1..=20 {
         let target = start + DVec3::new(2.3 * f64::from(step), 0.0, 0.0);
         scene.place_second(target);
-        scene.tick(SLOWEST_TIER_TICKS - 1);
+        scene.tick(SETTLE_TICKS - 1);
         let seen = scene.first_sees_second_at().unwrap();
         assert!(
             seen.distance(target) < 1e-3,
@@ -281,7 +257,7 @@ fn walk_away(muxer: Placement) {
     }
     let jumped = start + DVec3::new(60.0, 0.0, 0.0);
     scene.place_second(jumped);
-    scene.tick(SLOWEST_TIER_TICKS - 1);
+    scene.tick(SETTLE_TICKS - 1);
     assert!(
         scene.first_sees_second_at().unwrap().distance(jumped) < 1e-3,
         "a jump of more than 8 blocks lands where the server has the walker"
@@ -293,25 +269,20 @@ fn walk_away(muxer: Placement) {
 }
 
 #[test]
-fn a_crowd_is_listed_and_shown_up_to_the_cap() {
-    a_crowd_lists_at_most_the_cap_and_costs_nothing_once_it_stands_still();
-    a_crowd_past_the_cap_shows_at_most_the_cap_and_moves_each_player_it_shows();
-}
-
-fn a_crowd_lists_at_most_the_cap_and_costs_nothing_once_it_stands_still() {
-    let mut scene = Scene::crowd(LISTED_CAP + 10, 1);
-    scene.tick(LIST_INTERVAL_TICKS as usize);
+fn a_crowd_is_listed_with_no_cap_and_costs_nothing_once_it_stands_still() {
+    let players = 90;
+    let mut scene = Scene::crowd(players, 1);
+    scene.tick(FILL_TICKS);
 
     let client = &scene.viewers[0].client;
     assert_eq!(
-        client.profiles.len(),
-        LISTED_CAP + 10,
-        "it has every player near it"
+        (client.profiles.len(), client.listed.len()),
+        (players, players),
+        "PLIST-SCP-002: the client lists every player, with no cap"
     );
-    assert_eq!(client.listed.len(), LISTED_CAP);
 
     let settled = scene.viewers[0].received_bytes;
-    scene.tick(2 * LIST_INTERVAL_TICKS as usize);
+    scene.tick(4 * SETTLE_TICKS);
     assert_eq!(
         scene.viewers[0].received_bytes - settled,
         0,
@@ -329,49 +300,4 @@ fn a_player_that_disconnects_leaves_the_player_list_of_its_viewers() {
 
     assert!(!scene.viewers[0].client.profiles.contains(&scene.uuids[1]));
     assert_eq!(scene.first_sees_second_at(), None);
-}
-
-fn a_crowd_past_the_cap_shows_at_most_the_cap_and_moves_each_player_it_shows() {
-    let players = CAP + 20;
-    let mut scene = Scene::crowd(players, 1);
-    let origin = scene.position(0);
-    for index in 1..players {
-        let tile = (index % 7) as f64 - 3.0;
-        scene.place(index, origin + DVec3::new(32.0 * tile, 0.0, 0.0));
-    }
-    scene.tick(SLOWEST_TIER_TICKS);
-    let shown = scene.viewers[0].client.entities.len();
-    assert!(
-        (CAP / 2..=CAP).contains(&shown),
-        "the client shows {shown} of {players} players"
-    );
-
-    let start: Vec<DVec3> = (0..players).map(|index| scene.position(index)).collect();
-    for step in 1..=SLOWEST_TIER_TICKS {
-        for (index, start) in start.iter().enumerate().skip(1) {
-            scene.place(index, *start + DVec3::new(0.0, 0.0, 0.25 * step as f64));
-        }
-        scene.tick(1);
-    }
-    assert_eq!(
-        scene.shown_at(&start),
-        0,
-        "every player that the client shows moved"
-    );
-
-    let exact = |scene: &mut Scene| {
-        let at: Vec<DVec3> = (0..players).map(|index| scene.position(index)).collect();
-        scene.shown_at(&at)
-    };
-    scene.tick(2);
-    assert!(
-        exact(&mut scene) >= 31,
-        "the nearest tier shows its players where they are within 2 ticks"
-    );
-    scene.tick(SLOWEST_TIER_TICKS);
-    assert_eq!(
-        exact(&mut scene),
-        scene.viewers[0].client.entities.len(),
-        "each tier shows its players where they stopped"
-    );
 }

@@ -1,38 +1,50 @@
-use bevy_ecs::prelude::{Commands, Entity, On, Query, Res};
+use bevy_ecs::prelude::{Entity, MessageWriter, On, Query, Res, With};
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_access::{BanEntry, BanList, Whitelist};
-use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_bridge::HostAnchorRef;
+use mcrs_minecraft_engine_bus::{DisconnectCause, OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::server_side_connection_event::{Auth, Login, LoginRefusal};
+use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_engine_shared::{GameProfile, OpList};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid;
 use mcrs_minecraft_text::Text;
 
-pub(crate) type Connections<'w, 's> = Query<
-    'w,
-    's,
-    (
-        Entity,
-        &'static mut ServerSideConnection,
-        &'static ConnectionState,
-        &'static GameProfile,
-    ),
->;
+#[derive(SystemParam)]
+pub(crate) struct OnlinePlayers<'w, 's> {
+    connections: Query<
+        'w,
+        's,
+        (
+            &'static HostAnchorRef,
+            &'static ConnectionState,
+            &'static GameProfile,
+        ),
+        With<ServerSideConnection>,
+    >,
+    sessions: Query<'w, 's, &'static Session>,
+    packets: MessageWriter<'w, OutboundPlayerPacket>,
+}
 
-pub(crate) fn kick_where(
-    connections: Connections,
-    mut commands: Commands,
-    cause: DisconnectCause,
-    reason: &Text,
-    mut refused: impl FnMut(&GameProfile) -> bool,
-) {
-    for (connection, mut con, &state, profile) in connections {
-        if state == ConnectionState::Configuration || !refused(profile) {
-            continue;
+impl OnlinePlayers<'_, '_> {
+    pub(crate) fn disconnect_where(
+        &mut self,
+        cause: DisconnectCause,
+        reason: &Text,
+        mut refused: impl FnMut(&GameProfile) -> bool,
+    ) {
+        for (&HostAnchorRef(anchor), &state, profile) in &self.connections {
+            if state == ConnectionState::Configuration || !refused(profile) {
+                continue;
+            }
+            let Ok(&Session(session)) = self.sessions.get(anchor) else {
+                continue;
+            };
+            tracing::info!(name = %profile.username, "disconnected: {cause:?}");
+            self.packets
+                .write(disconnect(session, cause, reason.clone()));
         }
-        tracing::info!(name = %profile.username, "disconnected: {cause:?}");
-        con.kick(commands.entity(connection), cause, reason.clone());
     }
 }
 

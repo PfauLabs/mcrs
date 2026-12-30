@@ -39,7 +39,6 @@ impl<M: Refs> Validate for BlockTransformer<M> {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BlockTransformData<M: Refs = Resolved> {
     pub block_state_provider: BlockStateProvider<M>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

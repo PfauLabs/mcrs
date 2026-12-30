@@ -10,6 +10,8 @@ use mcrs_minecraft_gui_scene::{GuiPointer, GuiSize, gui_clock};
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_widget_kernel::{KeyModifiers, WidgetEvent, WidgetId};
 
+use crate::option_toggle::OptionToggle;
+
 #[derive(Clone, Copy)]
 pub(crate) struct OptionLayout<'a> {
     pub(crate) language: &'a ClientLanguage,
@@ -26,6 +28,7 @@ pub(crate) struct OptionInput {
 
 pub(crate) trait OptionScreen: Component {
     const DONE: WidgetId;
+    const TOGGLES: &'static [OptionToggle];
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu>;
 
@@ -153,7 +156,9 @@ pub(crate) fn follow_option_screen<K: OptionScreen>(
             let WidgetEvent::ValueChanged { widget } = change else {
                 continue;
             };
-            if let Some(widget) = menu.widgets.get(widget) {
+            if let Some(toggle) = K::TOGGLES.iter().find(|toggle| toggle.id == widget) {
+                toggle.flip(&mut next);
+            } else if let Some(widget) = menu.widgets.get(widget) {
                 K::write_option(&mut next, widget, input);
             }
         }

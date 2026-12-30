@@ -21,7 +21,7 @@ use mcrs_minecraft_light_render::{
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use mcrs_minecraft_client_column::{Column, Columns};
+use mcrs_minecraft_client_column::{Column, Columns, StoredBlocks};
 use mcrs_minecraft_client_column_cache::{ClientTerrainSet, ColumnChange, ColumnStore};
 use mcrs_minecraft_volume::ColumnLayout;
 
@@ -142,17 +142,46 @@ fn column_of(section: IVec3) -> ColumnPos {
     ColumnPos::new(section.x, section.z)
 }
 
+fn holds_emitter(stored: &StoredBlocks, registry: &LightRegistry) -> bool {
+    stored
+        .states
+        .iter()
+        .any(|&state| !registry.emission(state.into()).is_zero())
+        && stored
+            .cells
+            .iter()
+            .any(|&state| !registry.emission(state.into()).is_zero())
+}
+
 fn emitter_rows(column: &Column, registry: &LightRegistry) -> Vec<i32> {
     column
         .sections()
-        .filter_map(|(y, section)| {
-            section?
-                .states
-                .iter()
-                .any(|&state| !registry.emission(state.into()).is_zero())
-                .then_some(y)
-        })
+        .filter_map(|(y, section)| holds_emitter(section.blocks.as_ref()?, registry).then_some(y))
         .collect()
+}
+
+fn row_wanted(
+    scope: &Scope,
+    column: ColumnPos,
+    y: i32,
+    store: &ColumnStore,
+    emitters: &HashMap<ColumnPos, Vec<i32>>,
+) -> bool {
+    if !store.holds(column) || scope.columns_from_camera(column) > scope.radius + 1 {
+        return false;
+    }
+    for dz in -2..=2 {
+        for dx in -2..=2 {
+            let around = ColumnPos::new(column.x + dx, column.z + dz);
+            if emitters
+                .get(&around)
+                .is_some_and(|rows| rows.iter().any(|emitter| (emitter - y).abs() <= 2))
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn wanted_rows<'a>(
@@ -192,6 +221,21 @@ fn dirtied_by(at: ColumnPos, extent: ColumnLayout) -> impl Iterator<Item = IVec3
     })
 }
 
+fn dirtied_section(at: SectionPos, scope: &Scope) -> impl Iterator<Item = IVec3> {
+    let low_y = at.y.saturating_sub(1).max(scope.extent.min_section_y());
+    let high_y = at.y.saturating_add(1).min(scope.max_y());
+    (low_y..=high_y).flat_map(move |y| {
+        (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| IVec3::new(at.x + dx, y, at.z + dz)))
+    })
+}
+
+fn reset(extent: ColumnLayout) -> VolumeCommand {
+    VolumeCommand::Reset {
+        min_section_y: extent.min_section_y(),
+        sections: extent.sections().get(),
+    }
+}
+
 impl LightVolumeFeed {
     pub fn idle(&self) -> bool {
         self.to_build.is_empty() && self.building.is_empty() && self.dirty.is_empty()
@@ -199,6 +243,15 @@ impl LightVolumeFeed {
 
     fn clear(&mut self) {
         *self = Self::default();
+    }
+
+    fn stop(&mut self, queue: &VolumeQueue) {
+        if let Some(extent) = self.extent
+            && queue.radius() > 0
+        {
+            queue.push(reset(extent));
+        }
+        self.clear();
     }
 
     fn start(
@@ -214,10 +267,7 @@ impl LightVolumeFeed {
         self.generation = generation;
         self.extent = Some(scope.extent);
         self.camera = column_of(scope.camera);
-        queue.push(VolumeCommand::Reset {
-            min_section_y: scope.extent.min_section_y(),
-            sections: scope.extent.sections().get(),
-        });
+        queue.push(reset(scope.extent));
         let mut resident: Vec<ColumnPos> = store.resident().map(|(at, _)| at).collect();
         resident.sort_unstable_by_key(|&at| scope.columns_from_camera(at));
         for at in resident {
@@ -354,22 +404,92 @@ impl LightVolumeFeed {
                 }
             }
             ColumnChange::Departed(at, _) => self.depart(*at, scope),
-            ColumnChange::Relit(..)
+            ColumnChange::Rebiomed(_)
+            | ColumnChange::Relit(..)
             | ColumnChange::Filled(_)
             | ColumnChange::Reblocked(..)
             | ColumnChange::Signed(_) => {}
         }
     }
 
+    fn reconcile_column_bricks(
+        &mut self,
+        target: ColumnPos,
+        rebuilt: bool,
+        affected_rows: &RangeInclusive<i32>,
+        scope: &Scope,
+        store: &ColumnStore,
+    ) {
+        for y in scope.brick_rows() {
+            let section = IVec3::new(target.x, y, target.z);
+            if row_wanted(scope, target, y, store, &self.emitters) {
+                if (rebuilt && affected_rows.contains(&y)) || !self.built.contains_key(&section) {
+                    self.to_build.insert(section);
+                }
+            } else {
+                self.to_build.remove(&section);
+                self.building.remove(&section);
+                if self.built.remove(&section).is_some() {
+                    self.evicting.push(section);
+                }
+            }
+        }
+    }
+
     fn reblock(
         &mut self,
-        at: ColumnPos,
+        at: SectionPos,
         store: &ColumnStore,
         scope: &Scope,
-        rows: impl Fn(&Column) -> Vec<i32>,
+        has_emitter: impl Fn(&StoredBlocks) -> bool,
     ) {
-        if let Some(column) = store.get(at) {
-            self.arrive(at, rows(column), scope, |c| store.holds(c));
+        let col = ColumnPos::new(at.x, at.z);
+        let Some(column) = store.get(col) else {
+            return;
+        };
+        let has = column.stored_blocks(at.y).is_some_and(has_emitter);
+        let had = self
+            .emitters
+            .get(&col)
+            .is_some_and(|rows| rows.contains(&at.y));
+        let emitters_changed = had != has;
+        if emitters_changed {
+            if has {
+                let entry = self.emitters.entry(col).or_default();
+                entry.push(at.y);
+                entry.sort_unstable();
+            } else if let Some(entry) = self.emitters.get_mut(&col) {
+                entry.retain(|&y| y != at.y);
+                if entry.is_empty() {
+                    self.emitters.remove(&col);
+                }
+            }
+        }
+        let brick_rows = scope.brick_rows();
+        let affected_rows = at.y.saturating_sub(1).max(*brick_rows.start())
+            ..=at.y.saturating_add(1).min(*brick_rows.end());
+        let stale = rebuilt_by(col);
+        if emitters_changed {
+            for dz in -2..=2 {
+                for dx in -2..=2 {
+                    let target = ColumnPos::new(col.x + dx, col.z + dz);
+                    let rebuilt = stale.contains(&target);
+                    self.reconcile_column_bricks(target, rebuilt, &affected_rows, scope, store);
+                }
+            }
+        } else {
+            for target in stale {
+                for y in affected_rows.clone() {
+                    if row_wanted(scope, target, y, store, &self.emitters) {
+                        self.to_build.insert(IVec3::new(target.x, y, target.z));
+                    }
+                }
+            }
+        }
+        for section in dirtied_section(at, scope) {
+            if scope.colours(section) && store.holds(column_of(section)) {
+                self.dirty.insert(section);
+            }
         }
     }
 
@@ -471,14 +591,6 @@ impl LightVolumeFeed {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "every buffer stays empty, so it does not allocate, on a tick with no column change and no section to light"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(21))]
 fn feed_light_volume(
     mut feed: ResMut<LightVolumeFeed>,
     mut changes: MessageReader<ColumnChange>,
@@ -494,7 +606,7 @@ fn feed_light_volume(
         (colours, blocks, store.extent(), radius)
     else {
         if feed.active {
-            feed.clear();
+            feed.stop(&queue);
         }
         return;
     };
@@ -514,12 +626,13 @@ fn feed_light_volume(
         let mut reblocked = HashSet::new();
         for change in changes.read() {
             if let ColumnChange::Reblocked(at, _) = change {
-                reblocked.insert(ColumnPos::from(*at));
+                reblocked.insert(SectionPos::from(*at));
             }
             feed.observe(change, &store, &scope, rows);
         }
+        let section_lit = |stored: &StoredBlocks| holds_emitter(stored, &registry);
         for at in reblocked {
-            feed.reblock(at, &store, &scope, rows);
+            feed.reblock(at, &store, &scope, section_lit);
         }
         feed.follow(&scope, |c| store.holds(c));
         if colours.is_changed() {
@@ -542,10 +655,9 @@ fn report_unsettled(mut unsettled: MessageWriter<Unsettled>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_chunk::PalettedContainer;
     use mcrs_minecraft_client_column::{AIR, Dimension, Section};
+    use mcrs_minecraft_client_session_fixtures::air_section;
     use mcrs_minecraft_light_color::colors::LightType;
-    use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_voxel::BlockStateId;
     use std::time::Duration;
 
@@ -628,23 +740,60 @@ mod tests {
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
         let at = ColumnPos::new(0, 0);
-        store.insert(at, Column::unlit(0, vec![None, None, None, None]));
+        store.insert(at, column(&[2]));
         let mut feed = LightVolumeFeed::default();
         feed.arrive(at, vec![2], &scope, |column| store.holds(column));
         feed.built
             .extend(feed.to_build.drain().map(|section| (section, Vec::new())));
         feed.dirty.clear();
 
-        feed.reblock(at, &store, &scope, |_: &Column| vec![2]);
+        let lamp = glowstone();
+        feed.reblock(SectionPos::new(0, 2, 0), &store, &scope, |stored| {
+            stored.cells.contains(&lamp)
+        });
         assert!(
-            scope
-                .brick_rows()
-                .filter(|y| (y - 2).abs() <= 2)
-                .all(|y| feed.to_build.contains(&IVec3::new(at.x, y, at.z))),
+            (1..=3).all(|y| feed.to_build.contains(&IVec3::new(at.x, y, at.z))),
             "{:?}",
             feed.to_build
         );
+        assert!(!feed.to_build.contains(&IVec3::new(at.x, 0, at.z)));
+        assert!(!feed.to_build.contains(&IVec3::new(at.x, -1, at.z)));
         assert!(feed.dirty.contains(&IVec3::new(at.x, 2, at.z)));
+        assert!(!feed.dirty.contains(&IVec3::new(at.x, 0, at.z)));
+    }
+
+    #[test]
+    fn a_block_change_in_a_tall_column_leaves_distant_rows_untouched() {
+        let extent = ColumnLayout::new(0, 16).expect("a column extent");
+        let scope = Scope {
+            camera: IVec3::ZERO,
+            radius: 4,
+            extent,
+        };
+        let mut store = ColumnStore::default();
+        store.enter(extent);
+        let at = ColumnPos::new(0, 0);
+        store.insert(at, column_in(extent, &[0, 10]));
+        let mut feed = LightVolumeFeed::default();
+        feed.arrive(at, vec![0, 10], &scope, |column| store.holds(column));
+        feed.built
+            .extend(feed.to_build.drain().map(|section| (section, Vec::new())));
+        feed.dirty.clear();
+
+        let lamp = glowstone();
+        feed.reblock(SectionPos::new(0, 10, 0), &store, &scope, |stored| {
+            stored.cells.contains(&lamp)
+        });
+        assert_eq!(
+            feed.to_build,
+            HashSet::from([
+                IVec3::new(0, 9, 0),
+                IVec3::new(0, 10, 0),
+                IVec3::new(0, 11, 0),
+            ])
+        );
+        assert!(feed.dirty.iter().all(|s| (9..=11).contains(&s.y)));
+        assert!(feed.dirty.contains(&IVec3::new(0, 10, 0)));
     }
 
     #[test]
@@ -653,7 +802,7 @@ mod tests {
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
         let at = ColumnPos::new(0, 0);
-        store.insert(at, Column::unlit(0, vec![None, None, None, None]));
+        store.insert(at, Column::unlit(0, vec![air_section(0); 4]));
         let mut feed = LightVolumeFeed::default();
         feed.arrive(at, vec![2], &scope, |column| store.holds(column));
         let before = (
@@ -690,13 +839,13 @@ mod tests {
         let stone_state = BlockStateId::checked(1, 2).expect("a state past air");
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
-        let stone = Section {
-            blocks: Box::new([stone_state; SECTION_VOLUME]),
-            biomes: PalettedContainer::Homogeneous(0),
-            states: vec![stone_state],
-        };
+        let stone = StoredBlocks::filled(stone_state);
+        let sections = [None, Some(stone), None, None].map(|blocks| Section {
+            blocks,
+            ..air_section(0)
+        });
         let at = ColumnPos::new(2, -1);
-        store.insert(at, Column::unlit(0, vec![None, Some(stone), None, None]));
+        store.insert(at, Column::unlit(0, sections.into()));
         check(&store, stone_state);
         check(&store.around(at), stone_state);
     }
@@ -806,16 +955,14 @@ mod tests {
         let sections =
             extent.min_section_y()..extent.min_section_y() + extent.sections().get() as i32;
         let sections = sections
-            .map(|y| {
-                lit.contains(&y).then(|| {
-                    let mut blocks = Box::new([AIR; SECTION_VOLUME]);
-                    blocks[0] = lamp;
-                    Section {
-                        blocks,
-                        biomes: PalettedContainer::Homogeneous(0),
-                        states: vec![AIR, lamp],
-                    }
-                })
+            .map(|y| Section {
+                blocks: lit.contains(&y).then(|| {
+                    let mut blocks = StoredBlocks::filled(AIR);
+                    blocks.cells[0] = lamp;
+                    blocks.states.push(lamp);
+                    blocks
+                }),
+                ..air_section(0)
             })
             .collect();
         Column::unlit(extent.min_section_y(), sections)
@@ -913,10 +1060,54 @@ mod tests {
     }
 
     #[test]
+    fn removing_the_last_emitter_evicts_orphaned_bricks_and_dirties_neighbours() {
+        let mut app = app(2);
+        let at = ColumnPos::new(0, 0);
+        let neighbour = ColumnPos::new(1, 0);
+        store(&mut app).insert(at, column(&[2]));
+        store(&mut app).insert(neighbour, column(&[]));
+        let initial = settle(&mut app);
+        assert!(bricks(&initial).contains(&IVec3::new(0, 2, 0)));
+        assert!(bricks(&initial).contains(&IVec3::new(1, 2, 0)));
+
+        store(&mut app).set_block(mcrs_voxel::BlockPos::new(0, 32, 0), AIR);
+        let commands = settle_commands(&mut app);
+        let sent_after: Vec<Sent> = commands.iter().map(sent).collect();
+        let gone = evicted(&sent_after);
+        assert!(gone.contains(&IVec3::new(0, 2, 0)), "{gone:?}");
+        assert!(gone.contains(&IVec3::new(1, 2, 0)), "{gone:?}");
+        let feed = app.world().resource::<LightVolumeFeed>();
+        assert!(!feed.emitters.contains_key(&at));
+        assert!(!feed.built.contains_key(&IVec3::new(0, 2, 0)));
+        assert!(!feed.built.contains_key(&IVec3::new(1, 2, 0)));
+        for target in [IVec3::new(0, 2, 0), IVec3::new(1, 2, 0)] {
+            let dirty = commands.iter().find_map(|command| match command {
+                VolumeCommand::Dirty { section, lanes } if *section == target => Some(lanes),
+                _ => None,
+            });
+            assert_eq!(dirty.map(Vec::as_slice), Some(&[][..]), "{target:?}");
+        }
+
+        app.world().resource::<VolumeQueue>().restart(3);
+        let restarted = settle(&mut app);
+        assert!(
+            bricks(&restarted).is_empty(),
+            "removed emitter must not resurrect after restart: {:?}",
+            bricks(&restarted)
+        );
+
+        store(&mut app).set_block(mcrs_voxel::BlockPos::new(0, 32, 0), glowstone());
+        let relit = settle(&mut app);
+        assert!(bricks(&relit).contains(&IVec3::new(0, 2, 0)));
+        assert!(bricks(&relit).contains(&IVec3::new(1, 2, 0)));
+    }
+
+    #[test]
     fn the_feeder_follows_columns_the_camera_and_the_colours() {
         a_departed_column_evicts_every_brick_it_built();
         moving_the_camera_evicts_what_leaves_and_builds_what_enters_the_radius();
         switching_off_and_on_resets_and_rescans_without_replaying_old_changes();
+        a_disconnect_resets_the_volume_and_a_rejoin_builds_it_again();
         a_new_extent_resets_the_volume();
         reloaded_colours_rebuild_and_recolour_the_radius();
     }
@@ -1024,6 +1215,23 @@ mod tests {
             .collect();
         assert_eq!(bricks(&back), rows_of(&[kept, new], -1..=3));
         assert_eq!(built.len(), bricks(&back).len(), "each brick is built once");
+    }
+
+    fn a_disconnect_resets_the_volume_and_a_rejoin_builds_it_again() {
+        let mut app = app(1);
+        let at = ColumnPos::new(0, 0);
+        store(&mut app).insert(at, column_lit());
+        assert_eq!(bricks(&settle(&mut app)), rows_of(&[at], -1..=3));
+
+        store(&mut app).clear();
+        assert_eq!(settle(&mut app), [Sent::Reset(0, 4)]);
+        assert_eq!(settle(&mut app), [], "one disconnect resets once");
+
+        store(&mut app).enter(EXTENT);
+        store(&mut app).insert(at, column_lit());
+        let back = settle(&mut app);
+        assert_eq!(back[0], Sent::Reset(0, 4));
+        assert_eq!(bricks(&back), rows_of(&[at], -1..=3));
     }
 
     fn a_new_extent_resets_the_volume() {

@@ -10,15 +10,14 @@
 mod click_event;
 mod color;
 mod data_source;
-mod discriminator;
 pub mod field_name;
 mod format_code;
+mod held_fields;
 mod into_text;
 mod item_hover;
 mod json_text;
 mod object_info;
 mod raw_text;
-mod tagged_compound;
 mod text;
 mod text_types;
 

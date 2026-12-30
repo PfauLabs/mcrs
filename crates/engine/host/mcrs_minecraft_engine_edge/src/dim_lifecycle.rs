@@ -2,12 +2,13 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 
+use crate::dim_outputs::forget_departures;
 use crate::muxer_link::MuxerLink;
-use crate::packet_delivery;
-use mcrs_minecraft_engine_bridge::DimInputs;
-use mcrs_minecraft_engine_bus::DisconnectCause;
+use crate::tab_list_plugin;
+use mcrs_minecraft_engine_bridge::{DimInputs, run_pending_flush};
+use mcrs_minecraft_engine_bus::{DisconnectCause, PacketPayload, PacketTarget, to_target};
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened};
-use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_text::Text;
 
 pub fn receive_dim_lifecycle(world: &mut World) {
@@ -29,6 +30,8 @@ pub fn receive_dim_lifecycle(world: &mut World) {
         if let Some(mut muxer) = world.get_resource_mut::<MuxerLink>() {
             muxer.close_dim(dim);
         }
+        tab_list_plugin::close_dimension(world, dim);
+        forget_departures(world, |departing| departing.dim == dim);
     }
 }
 
@@ -36,25 +39,21 @@ pub fn disconnect_players(world: &mut World, closing: &[Entity]) {
     if closing.is_empty() {
         return;
     }
-    let mut in_world = Vec::new();
-    for (&Session(session), mut placement) in world
-        .query::<(&Session, &mut SessionPlacement)>()
-        .iter_mut(world)
-    {
-        match placement.place() {
-            Place::Preparing(dim) if closing.contains(&dim) => placement.set(Place::Unplaced),
-            Place::Joining(dim) | Place::InDim(dim) if closing.contains(&dim) => {
-                in_world.push(session);
-            }
-            _ => {}
+    for mut placement in world.query::<&mut SessionPlacement>().iter_mut(world) {
+        if let Place::Preparing(dim) = placement.place()
+            && closing.contains(&dim)
+        {
+            placement.set(Place::Unplaced);
         }
     }
-    for session in in_world {
-        packet_delivery::disconnect(
-            world,
-            session,
-            DisconnectCause::DimensionClosed,
-            Text::text("The dimension closed."),
-        );
-    }
+    world.write_message_batch(closing.iter().map(|&dim| {
+        to_target(
+            PacketTarget::AllInDim(dim),
+            PacketPayload::Disconnect {
+                cause: DisconnectCause::DimensionClosed,
+                reason: Text::text("The dimension closed."),
+            },
+        )
+    }));
+    run_pending_flush(world);
 }

@@ -41,6 +41,7 @@ mod command {
     mod effect_command;
     mod environment_attribute_command;
     mod hostile_commands;
+    mod plugin_commands;
     mod teleport_commands;
     mod time_commands;
 }
@@ -51,7 +52,6 @@ mod connection {
     mod configuration_tags;
     mod cross_player_isolation;
     mod disconnect;
-    mod epoch_round_trip;
     mod login_handshake_e2e;
     mod login_profile;
     mod own_list_entry;
@@ -62,18 +62,21 @@ mod connection {
 }
 mod dimension {
     mod dimension_change;
-    mod dimension_list;
+    pub(crate) mod dimension_list;
     mod dimension_plugins;
     mod dimension_type;
+    mod entity_teleport;
 }
 mod mob {
     mod dead_targets;
-    mod entity_ids;
     mod entity_replication;
     mod item_summon;
     mod mob_ai;
+    pub(crate) mod mob_loot;
     pub(crate) mod mob_replication;
+    pub(crate) mod pets;
     pub(crate) mod pig_watch;
+    pub(crate) mod summon_keys;
 }
 mod player {
     mod death_drops;
@@ -83,25 +86,31 @@ mod player {
     mod inventory;
     mod own_attributes;
     mod player_attack;
+    mod player_list;
     mod player_pose;
     mod respawn;
     mod swing;
+    mod tab_list;
 }
 mod runtime {
+    mod background_open;
     mod game_pause;
     mod host_subapp_handoff;
+    mod idle_dimension;
     mod run_server_loop_exit;
     mod schedule_ambiguity;
+    mod shared_tables;
     mod subapp_lifecycle;
-    mod thread_budget;
     mod tick_determinism;
     mod tick_freeze;
+    mod tick_record;
 }
 mod world {
     mod column_store;
     mod light_engine_e2e;
     pub(crate) mod persistence;
     mod player_file;
+    mod read_only;
     mod view_distance;
     pub(crate) mod world_server;
     mod worldgen_y_range_clamp;

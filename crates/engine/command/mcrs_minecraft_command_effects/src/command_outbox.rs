@@ -1,5 +1,5 @@
-use crate::effect_queue::ApplyNext;
-use crate::operator_broadcast::OperatorBroadcast;
+use crate::command_messages::CommandMessages;
+use crate::effect_queue::QueuedEffect;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
@@ -12,24 +12,44 @@ use std::mem;
 
 #[derive(Resource, Debug, Default)]
 pub struct CommandOutbox {
-    pub effects: Vec<ApplyNext>,
-    pub packets: Vec<OutboundPlayerPacket>,
-    pub(crate) feedback: Vec<OutboundPlayerPacket>,
-    pub(crate) broadcasts: Vec<OperatorBroadcast>,
+    pub effects: Vec<QueuedEffect>,
     pub forked: Vec<SourceState>,
 }
 
-pub fn deliver_outbox(world: &mut World) {
-    let rules = world.get_resource::<GameRules>();
-    let is_on = |rule| rules.is_none_or(|rules| rules.is_on(rule));
-    let sends_feedback = is_on(GameRule::SendCommandFeedback);
-    let logs_admins = is_on(GameRule::LogAdminCommands);
+pub fn discard_outbox(world: &mut World, line: &str) {
+    let mut messages = 0;
+    if let Some(mut held) = world.get_resource_mut::<CommandMessages>() {
+        messages = held.packets.len() + held.feedback.len() + held.broadcasts.len();
+        held.packets.clear();
+        held.feedback.clear();
+        held.broadcasts.clear();
+    }
     let Some(mut outbox) = world.get_resource_mut::<CommandOutbox>() else {
         return;
     };
-    let packets = mem::take(&mut outbox.packets);
-    let feedback = mem::take(&mut outbox.feedback);
-    let broadcasts = mem::take(&mut outbox.broadcasts);
+    outbox.forked.clear();
+    let effects = mem::take(&mut outbox.effects);
+    for effect in &effects {
+        (effect.discard)(world);
+    }
+    if messages > 0 || !effects.is_empty() {
+        tracing::warn!(
+            "a system of `{line}` wrote before it loaded its data: this output is dropped, and \
+             the system runs again"
+        );
+    }
+}
+
+pub fn deliver_outbox(world: &mut World) {
+    let rules = world.resource::<GameRules>();
+    let sends_feedback = rules.is_on(GameRule::SendCommandFeedback);
+    let logs_admins = rules.is_on(GameRule::LogAdminCommands);
+    let Some(mut held) = world.get_resource_mut::<CommandMessages>() else {
+        return;
+    };
+    let packets = mem::take(&mut held.packets);
+    let feedback = mem::take(&mut held.feedback);
+    let broadcasts = mem::take(&mut held.broadcasts);
     if let Some(mut messages) = world.get_resource_mut::<Messages<OutboundPlayerPacket>>() {
         messages.write_batch(packets);
         if sends_feedback {
@@ -39,9 +59,11 @@ pub fn deliver_outbox(world: &mut World) {
             let of_players = broadcasts
                 .iter()
                 .filter(|broadcast| broadcast.receiver != PlayerSession::SERVER);
-            messages.write_batch(of_players.filter_map(|broadcast| {
-                system_message(PlayerSession::SERVER, &broadcast.admin_text())
-            }));
+            messages.write_batch(
+                of_players.map(|broadcast| {
+                    system_message(PlayerSession::SERVER, &broadcast.admin_text())
+                }),
+            );
         }
     }
     if sends_feedback {

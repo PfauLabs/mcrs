@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -34,28 +34,26 @@ pub(crate) fn any_full_send(sends: Res<FullSends>) -> bool {
     !sends.0.is_empty()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the slot list of a full content send moves into the outbound packet, and the packet owns its stack frames, so a patched stack whose frame does not fit inline is copied once out of the reused buffer"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
 pub(crate) fn send_full_state(
     mut sends: ResMut<FullSends>,
-    players: Query<(&Owner, &Selected, &Menus, Option<&PlayerHolders>)>,
+    mut players: Query<(
+        &Owner,
+        &Selected,
+        &mut SentSelected,
+        &Menus,
+        Option<&PlayerHolders>,
+    )>,
     holders: Query<&Slots>,
     mut menus: Query<(&MenuLayout, &MenuParts, &ContainerId, &mut MenuSync)>,
     mut stacks: Stacks,
     wire_names: WireNames,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut bytes: Local<Vec<u8>>,
-    mut commands: Commands,
 ) {
     let names = wire_names.names();
     for player in sends.0.drain(..) {
-        let Ok((&Owner(session), selected, player_menus, player_holders)) = players.get(player)
+        let Ok((&Owner(session), selected, mut sent, player_menus, player_holders)) =
+            players.get_mut(player)
         else {
             continue;
         };
@@ -84,6 +82,6 @@ pub(crate) fn send_full_state(
             }),
         ));
         packets.write(to(session, PacketPayload::ContainerSetContent(content)));
-        commands.entity(player).insert(SentSelected(selected.0));
+        sent.set_if_neq(SentSelected(selected.0));
     }
 }

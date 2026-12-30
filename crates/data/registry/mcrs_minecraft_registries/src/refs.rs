@@ -1,19 +1,15 @@
 use std::fmt;
 use std::io::Write;
-use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
 use mcrs_minecraft_resource_id::{Id, Namer, Resolve, ResolveError, Resolver, TagId};
 use mcrs_minecraft_wire::{
     Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireId, WireNames,
 };
-use serde::de::value::{
-    BoolDeserializer, F64Deserializer, I64Deserializer, MapAccessDeserializer,
-    SeqAccessDeserializer, U64Deserializer,
-};
-use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
+use serde::de::{self, Deserialize, Deserializer, SeqAccess};
 use serde::ser::{Serialize, SerializeSeq, Serializer};
 
 use crate::static_key::StaticEntry;
@@ -104,32 +100,21 @@ fn location<E: de::Error>(text: &str) -> Result<ResourceLocationBuf, E> {
 
 impl<'de, R> Deserialize<'de> for KeySet<R> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SetVisitor<R>(PhantomData<fn() -> R>);
+        read_held(deserializer)
+    }
+}
 
-        impl<'de, R> Visitor<'de> for SetVisitor<R> {
-            type Value = KeySet<R>;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a #tag, an identifier or a list of identifiers")
-            }
-
-            fn visit_str<E: de::Error>(self, text: &str) -> Result<KeySet<R>, E> {
-                match text.strip_prefix('#') {
-                    Some(tag) => {
-                        location(tag).map(|tag| KeySet::Tag(TagKeyBuf::from_location(tag)))
-                    }
-                    None => location(text)
-                        .map(|key| KeySet::List(Box::new([ResourceKeyBuf::from_location(key)]))),
-                }
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<KeySet<R>, A::Error> {
-                let keys = Vec::<ResourceKeyBuf<R>>::deserialize(SeqAccessDeserializer::new(seq))?;
-                Ok(KeySet::List(keys.into_boxed_slice()))
-            }
+impl<'de, R> ReadHeld<'de> for KeySet<R> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() != DataKind::String {
+            return held.read().map(KeySet::List);
         }
-
-        deserializer.deserialize_any(SetVisitor(PhantomData))
+        let text = held.read::<String>()?;
+        match text.strip_prefix('#') {
+            Some(tag) => location(tag).map(|tag| KeySet::Tag(TagKeyBuf::from_location(tag))),
+            None => location(&text)
+                .map(|key| KeySet::List(Box::new([ResourceKeyBuf::from_location(key)]))),
+        }
     }
 }
 
@@ -157,51 +142,17 @@ impl<R: Registered, V: Serialize> Serialize for Ref<Named, R, V> {
 
 impl<'de, R: Registered, V: Deserialize<'de>> Deserialize<'de> for Ref<Named, R, V> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct RefVisitor<R, V>(PhantomData<fn() -> (R, V)>);
+        read_held(deserializer)
+    }
+}
 
-        impl<'de, R: Registered, V: Deserialize<'de>> RefVisitor<R, V> {
-            fn inline<D: Deserializer<'de>>(deserializer: D) -> Result<Ref<Named, R, V>, D::Error> {
-                V::deserialize(deserializer).map(|value| Ref::Inline(Arc::new(value)))
-            }
+impl<'de, R: Registered, V: Deserialize<'de>> ReadHeld<'de> for Ref<Named, R, V> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() == DataKind::String {
+            location(&held.read::<String>()?).map(|key| Ref::Id(ResourceKeyBuf::from_location(key)))
+        } else {
+            held.read().map(|inline| Ref::Inline(Arc::new(inline)))
         }
-
-        impl<'de, R: Registered, V: Deserialize<'de>> Visitor<'de> for RefVisitor<R, V> {
-            type Value = Ref<Named, R, V>;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("an identifier or an inline value")
-            }
-
-            fn visit_str<E: de::Error>(self, text: &str) -> Result<Self::Value, E> {
-                location(text).map(|key| Ref::Id(ResourceKeyBuf::from_location(key)))
-            }
-
-            fn visit_bool<E: de::Error>(self, v: bool) -> Result<Self::Value, E> {
-                Self::inline(BoolDeserializer::new(v))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                Self::inline(U64Deserializer::new(v))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                Self::inline(I64Deserializer::new(v))
-            }
-
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                Self::inline(F64Deserializer::new(v))
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-                Self::inline(SeqAccessDeserializer::new(seq))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                Self::inline(MapAccessDeserializer::new(map))
-            }
-        }
-
-        deserializer.deserialize_any(RefVisitor(PhantomData))
     }
 }
 
@@ -220,7 +171,7 @@ impl<R: Registered> Resolve for IdSet<R> {
         }
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<KeySet<R>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<KeySet<R>, ResolveError> {
         match self {
             IdSet::Tag(tag) => names
                 .tag_name(*tag)
@@ -247,7 +198,7 @@ impl<R: Registered, V: Resolve<Named: Clone>> Resolve for Ref<Resolved, R, V> {
         }
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         match self {
             Ref::Id(id) => id.name(names).map(Ref::Id),
             Ref::Inline(value) => value.name(names).map(|value| Ref::Inline(Arc::new(value))),
@@ -268,7 +219,7 @@ macro_rules! resolve_as_is {
                 ::core::result::Result::Ok(named)
             }
 
-            fn name<C: $crate::Namer>(
+            fn name<C: $crate::Namer + $crate::Resolver>(
                 &self,
                 _: &C,
             ) -> ::core::result::Result<Self, $crate::ResolveError> {

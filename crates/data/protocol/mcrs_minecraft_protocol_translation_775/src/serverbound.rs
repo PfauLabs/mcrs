@@ -1,5 +1,6 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v776 as serverbound_v776;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled};
@@ -8,11 +9,7 @@ const SUBSCRIPTIONS: usize = 16;
 
 pub(crate) fn spectate(c: &mut Ctx<'_, ()>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let (session, out) = (&mut *c.session, &mut c.out);
-    let mut input = frame.body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let VarInt(entity) = decode_whole(frame.body)?;
     match entity.checked_add(1).filter(|_| entity >= 0) {
         Some(action) => out.edit(
             serverbound_v776::play_serverbound::SPECTATOR_ACTION,

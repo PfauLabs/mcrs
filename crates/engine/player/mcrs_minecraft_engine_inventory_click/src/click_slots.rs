@@ -3,6 +3,7 @@ use core::iter;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_slot_gate::Gate;
@@ -25,12 +26,6 @@ use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxStackSize;
 
 const CAPACITY: usize = MenuLayout::MAX_LEN as usize + 42;
-
-const OPEN: SlotAccess = SlotAccess {
-    limit: 99,
-    take: Gate::Permits,
-    place: Gate::Permits,
-};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct StackHandle {
@@ -77,6 +72,7 @@ impl<'w> ClickSlots<'w> {
         player: Entity,
         layout: &MenuLayout,
         parts: &MenuParts,
+        buttons: MenuButtons,
         cursor: SlotRef,
         holder_slots: &Query<(&Slots, Option<&SlotPolicy>)>,
         stacks: &mut Stacks,
@@ -88,13 +84,18 @@ impl<'w> ClickSlots<'w> {
             slots: [UNKNOWN; CAPACITY],
             len: 0,
         };
-        let entries = (0..layout.len()).filter_map(|index| parts.slot(layout.entry(index)?));
+        let slot = |index| parts.slot(layout.entry(index)?);
+        let entries = (0..layout.len()).filter_map(slot);
         let inventory = (0..Holder::Inventory.slot_count()).map(|index| SlotRef {
             holder: player,
             index,
         });
         for slot in entries.chain(iter::once(cursor)).chain(inventory) {
             read.add(slot, holder_slots, stacks);
+        }
+        let pressed = (0..layout.len()).filter(|&index| buttons.contains(index));
+        for slot in pressed.filter_map(slot) {
+            read.refuse(slot);
         }
         read
     }
@@ -119,7 +120,7 @@ impl<'w> ClickSlots<'w> {
         let stack = content
             .get(index)
             .and_then(|entity| planned(entity, self.len, known, stacks));
-        let access = policy.map_or(OPEN, |policy| policy.access(slot.index));
+        let access = policy.map_or(SlotAccess::OPEN, |policy| policy.access(slot.index));
         let Some(free) = self.slots.get_mut(self.len) else {
             return;
         };
@@ -128,6 +129,18 @@ impl<'w> ClickSlots<'w> {
             state: SlotState::Holds { stack, access },
         };
         self.len += 1;
+    }
+
+    fn refuse(&mut self, slot: SlotRef) {
+        let known = self.slots.get_mut(..self.len).unwrap_or_default();
+        if let Some(KnownSlot {
+            state: SlotState::Holds { access, .. },
+            ..
+        }) = known.iter_mut().find(|known| known.slot == slot)
+        {
+            access.take = Gate::Refuses;
+            access.place = Gate::Refuses;
+        }
     }
 
     fn find(&self, slot: SlotRef) -> Option<&KnownSlot> {

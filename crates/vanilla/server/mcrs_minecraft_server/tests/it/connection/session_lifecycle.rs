@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn make_app() -> App {
@@ -20,6 +21,7 @@ fn make_app() -> App {
     app.insert_resource(LoginMode::Offline);
     app.add_plugins(LoginPlugin::default());
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.init_resource::<DimInputs>();
     app.add_plugins(DisconnectProtocolPlugin);
     app.add_message::<InboundPlayerDespawn>();
@@ -39,7 +41,7 @@ fn fresh_profile() -> GameProfile {
     GameProfile {
         id: Uuid::new_v4(),
         username: "test_player".into(),
-        properties: Vec::new(),
+        properties: ProfileProperties::default(),
     }
 }
 

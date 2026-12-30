@@ -1,5 +1,6 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_connection::PlayConnection;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundClientCommand,
@@ -10,9 +11,10 @@ pub struct RequestRespawn;
 
 pub(crate) fn send_respawn_requests(
     mut requests: MessageReader<RequestRespawn>,
-    connection: Option<Single<&mut ClientConnection>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
 ) {
-    let Some(mut connection) = connection else {
+    let Some(mut connection) = connection.and_then(|connection| connection.into_inner().writer())
+    else {
         requests.clear();
         return;
     };

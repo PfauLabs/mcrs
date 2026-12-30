@@ -1,6 +1,6 @@
 use super::error::{BlockError, BlockSubject};
 use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt, entries};
-use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
+use mcrs_command_reader::{Argument, ArgumentType, Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{
     StringSpan, SuggestionBuilder, SuggestionText, SyntaxError, starts_with_ignore_case,
 };
@@ -385,10 +385,12 @@ fn read<'a, L: BlockLookup>(
     })
 }
 
-impl<L: BlockLookup> Argument<Source<'_, L>> for BlockPredicateArgument {
+impl ArgumentType for BlockPredicateArgument {
     type Value<'a> = BlockPredicate<'a>;
     type Error = BlockError;
+}
 
+impl<L: BlockLookup> Argument<Source<'_, L>> for BlockPredicateArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,
@@ -444,10 +446,12 @@ impl BlockStateArgument {
     }
 }
 
-impl<L: BlockLookup> Argument<Source<'_, L>> for BlockStateArgument {
+impl ArgumentType for BlockStateArgument {
     type Value<'a> = BlockStateInput<'a>;
     type Error = BlockError;
+}
 
+impl<L: BlockLookup> Argument<Source<'_, L>> for BlockStateArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

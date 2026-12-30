@@ -17,8 +17,8 @@ pub use identifier::{
 };
 pub use loot_lookup::{LootCheck, LootDefinition, LootFault, LootKind};
 pub use packet::{
-    PlayerTree, SuggestionEntry, SuggestionReply, WireArgument, player_tree, signatures_match,
-    signed_argument_names, suggestion_reply,
+    PlayerTree, SuggestType, SuggestionEntry, SuggestionReply, Tooltip, WireArgument, player_tree,
+    signatures_match, signed_argument_names, suggestion_reply,
 };
 pub use permission::PermissionCheck;
 pub use source::{Lookup, NoLookup, Source, anchored};

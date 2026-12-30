@@ -79,21 +79,19 @@ pub struct CameraUniform {
     pub section: [i32; 3],
     pub _pad_156: u32,
     pub offset: [f32; 3],
-    pub _pad_172: u32,
-    pub tint_origin: [f32; 2],
-    pub tint_scale: [f32; 2],
     pub hiz_levels: u32,
     pub quad_cull: u32,
+    pub _pad_180: u32,
     pub viewport: [f32; 2],
     pub shade_table: u32,
     pub render_distance: u32,
     pub raster_viewport: [f32; 2],
     pub fog_color: [f32; 3],
-    pub _pad_236: u32,
+    pub _pad_220: u32,
     pub fog_environmental: [f32; 3],
-    pub _pad_252: u32,
+    pub _pad_236: u32,
     pub fog_render_distance: [f32; 3],
-    pub _pad_268: u32,
+    pub _pad_252: u32,
 }
 
 pub const CAMERA_SIZE: u64 = size_of::<CameraUniform>() as u64;
@@ -165,3 +163,37 @@ pub struct TextFrame {
 
 pub const TEXT_FRAME_SIZE: u64 = size_of::<TextFrame>() as u64;
 const _: () = assert!(TEXT_FRAME_SIZE > 0);
+
+#[derive(Copy, Clone, Default, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(C)]
+pub struct OutlineFrame {
+    pub view_from_relative: [f32; 16],
+    pub clip_from_view: [f32; 16],
+    pub fog_color: [f32; 4],
+    pub viewport: [f32; 2],
+    pub _pad_152: [u32; 2],
+    pub fog_environmental: [f32; 3],
+    pub _pad_172: u32,
+    pub fog_render_distance: [f32; 3],
+    pub _pad_188: u32,
+    pub camera_offset: [f32; 3],
+    pub view_scale: f32,
+    pub section: [i32; 3],
+    pub view_z_offset: f32,
+}
+
+pub const OUTLINE_FRAME_SIZE: u64 = size_of::<OutlineFrame>() as u64;
+const _: () = assert!(OUTLINE_FRAME_SIZE > 0);
+
+#[derive(Copy, Clone, Default, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(C)]
+pub struct OutlineStroke {
+    pub color: [f32; 4],
+    pub block: [i32; 3],
+    pub min_width: f32,
+    pub width_per_viewport_pixel: f32,
+    pub _pad_36: [u32; 3],
+}
+
+pub const OUTLINE_STROKE_SIZE: u64 = size_of::<OutlineStroke>() as u64;
+const _: () = assert!(OUTLINE_STROKE_SIZE > 0);

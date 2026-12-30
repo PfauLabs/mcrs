@@ -29,6 +29,20 @@ pub struct Edits {
 }
 
 impl Edits {
+    pub fn release_spare(&mut self, kept: impl Fn(usize) -> usize) {
+        let Self {
+            list,
+            bytes,
+            checks,
+        } = self;
+        list.clear();
+        list.shrink_to(kept(list.capacity()));
+        bytes.clear();
+        bytes.shrink_to(kept(bytes.capacity()));
+        checks.clear();
+        checks.shrink_to(kept(checks.capacity()));
+    }
+
     pub fn apply<'a, R>(
         &mut self,
         input: &'a [u8],
@@ -39,18 +53,6 @@ impl Edits {
         let value = rule(&mut editor)?;
         editor.finish(out)?;
         Ok(value)
-    }
-
-    #[must_use]
-    pub fn capacity(&self) -> usize {
-        let Self {
-            list,
-            bytes,
-            checks,
-        } = self;
-        (list.capacity() * size_of::<Edit>())
-            .saturating_add(bytes.capacity())
-            .saturating_add(checks.capacity() * size_of::<Check>())
     }
 }
 

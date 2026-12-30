@@ -4,7 +4,6 @@ use std::sync::LazyLock;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
-use bevy_ecs::message::Messages;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bytes::BytesMut;
@@ -13,7 +12,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_network::{FrameBuffers, OutboundReceiver};
+use mcrs_minecraft_network::{FrameBuffers, InboundSender, OutboundReceiver};
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
@@ -27,7 +26,6 @@ use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::{Text, TextContent};
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
-use tokio::sync::mpsc;
 
 pub fn build_bridge_world() -> World {
     let mut world = World::new();
@@ -35,6 +33,7 @@ pub fn build_bridge_world() -> World {
     world.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
     world.init_resource::<mcrs_minecraft_engine_bridge::BridgeFrames>();
+    world.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
     world.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     world
 }
@@ -77,6 +76,8 @@ pub fn play_disconnect_reason(frames: &[PacketFrame]) -> Text {
     ClientboundDisconnect::decode(&mut &frame.body[..])
         .unwrap()
         .reason
+        .to_text()
+        .unwrap()
 }
 
 pub fn register_player(world: &mut World, socket: Entity, dim: Entity) -> (Entity, PlayerSession) {
@@ -91,54 +92,27 @@ pub fn register_player_at(
     if !world.contains_resource::<PlayerSessionCounter>() {
         world.init_resource::<PlayerSessionCounter>();
     }
-    let session = world.resource_mut::<PlayerSessionCounter>().next();
+    let session = world.resource_mut::<PlayerSessionCounter>().next(|_| false);
     let anchor = world
-        .spawn(SessionBundle::placed(
-            session,
-            SessionPlacement::new(place, 0),
-        ))
+        .spawn(SessionBundle::placed(session, SessionPlacement::new(place)))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
     (anchor, session)
 }
 
-pub fn write_packet(
-    world: &mut World,
-    target: PacketTarget,
-    session: PlayerSession,
-    epoch: u32,
-    seq: u32,
-) {
-    world
-        .resource_mut::<Messages<OutboundPlayerPacket>>()
-        .write(OutboundPlayerPacket {
-            target,
-            data: marker(seq),
-            session,
-            epoch,
-        });
+pub fn write_packet(world: &mut World, target: PacketTarget, seq: u32) {
+    world.write_message(OutboundPlayerPacket {
+        target,
+        data: marker(seq),
+    });
 }
 
-pub fn write_packet_broadcast(world: &mut World, target: PacketTarget, seq: u32) {
-    write_packet(world, target, PlayerSession(0), 0, seq);
-}
-
-pub fn write_packet_stamped(world: &mut World, session: PlayerSession, epoch: u32, seq: u32) {
-    write_packet(
-        world,
-        PacketTarget::SinglePlayer(session),
-        session,
-        epoch,
-        seq,
-    );
-}
-
-pub fn register_session(world: &mut World, session: PlayerSession, socket: Entity, epoch: u32) {
+pub fn register_session(world: &mut World, session: PlayerSession, socket: Entity) {
     let dim = Entity::from_raw_u32(9998).expect("nonzero");
     let anchor = world
         .spawn(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::InDim(dim), epoch),
+            SessionPlacement::new(Place::InDim(dim)),
         ))
         .id();
     world.entity_mut(socket).insert(HostAnchorRef(anchor));
@@ -222,11 +196,8 @@ pub fn bring_client_to(
     while outgoing.try_recv().is_ok() {}
 }
 
-pub fn make_mock_raw_connection_full() -> (
-    RawConnection<Transform>,
-    OutboundReceiver,
-    mpsc::Sender<mcrs_minecraft_network::ReceivedPacket>,
-) {
+pub fn make_mock_raw_connection_full() -> (RawConnection<Transform>, OutboundReceiver, InboundSender)
+{
     TEST_RT.block_on(async { RawConnection::new_for_test_full(16) })
 }
 
@@ -237,7 +208,9 @@ pub fn disconnect_key(outgoing: &mut OutboundReceiver) -> Option<String> {
         .map(|frame| {
             let reason = ClientboundDisconnect::decode(&mut &frame.body[..])
                 .unwrap()
-                .reason;
+                .reason
+                .to_text()
+                .unwrap();
             match &reason.content {
                 TextContent::Translate { translate, .. } => translate.to_string(),
                 other => panic!("{other:?}"),

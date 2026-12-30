@@ -2,23 +2,21 @@ use crate::sign_text_layout::{SignQuad, span_quads};
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
+use mcrs_minecraft_client_session::{HudVisibility, hud_hidden};
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
+use mcrs_minecraft_entity_kind::kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{CustomName, Invisible, NameVisible, ShiftKey};
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData, TickRun};
-use mcrs_minecraft_entity_visual_frame::{EntityLight, NameTag, name_text};
+use mcrs_minecraft_entity_visual::{
+    ClientEntity, DrawnAt, DrawnAtQuery, EntityFormQuery, KindTicks, Motion, TickRun, entity_size,
+};
+use mcrs_minecraft_entity_visual_frame::EntityLight;
 use mcrs_minecraft_font::{ClientLanguage, Font, text_spans};
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
 use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear};
 use crate::player_skins::ProfileSkins;
-
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum NameTagVisibility {
-    #[default]
-    Shown,
-    Hidden,
-}
 
 pub const SCALE: f32 = 0.025;
 pub const MAX_DISTANCE_SQUARED: f64 = 64.0 * 64.0;
@@ -179,7 +177,7 @@ pub struct NameTagPlugin;
 impl Plugin for NameTagPlugin {
     fn build(&self, app: &mut App) {
         ensure_loaded(app);
-        app.init_resource::<NameTagVisibility>().add_systems(
+        app.add_systems(
             PostUpdate,
             sync_name_tags
                 .run_if(resource_exists::<TextAssets>)
@@ -216,14 +214,6 @@ fn publish(tags: &mut NameTags, through: &[NameTagVertex], world: &[NameTagVerte
     tags.revision += 1;
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the spans and the pieces are built only for the few named entities that show a tag near the camera"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
 fn sync_name_tags(
     (font, language): (Res<Font>, Res<ClientLanguage>),
     mut assets: ResMut<TextAssets>,
@@ -231,17 +221,26 @@ fn sync_name_tags(
     camera: Query<&GlobalTransform, With<Camera3d>>,
     clock: Option<Res<EntityClock>>,
     skins: Option<Res<ProfileSkins>>,
-    visibility: Res<NameTagVisibility>,
-    entities: Query<(
-        &ClientEntity,
-        &Motion,
-        &TickRun,
-        &SyncedData,
-        Option<&NameTag>,
-        Option<&EntityLight>,
-        Option<&EntityViews>,
-        Has<CameraEntity>,
-    )>,
+    hud: Option<Res<HudVisibility>>,
+    entities: Query<
+        (
+            &ClientEntity,
+            &EntityType,
+            (DrawnAtQuery, &Motion),
+            &TickRun,
+            (EntityFormQuery, &KindTicks),
+            (
+                Option<&CustomName>,
+                Option<&NameVisible>,
+                Option<&ShiftKey>,
+                Option<&Invisible>,
+            ),
+            Option<&EntityLight>,
+            Option<&EntityViews>,
+            Has<CameraEntity>,
+        ),
+        Or<(With<CustomName>, With<kind::Player>)>,
+    >,
     mut tags: ResMut<NameTags>,
     mut scratch: Local<Scratch>,
 ) {
@@ -251,7 +250,7 @@ fn sync_name_tags(
     };
     let eye = camera.translation().as_dvec3();
     let partial_tick = clock.map_or(0.0, |clock| clock.partial_tick);
-    let hud_hidden = *visibility == NameTagVisibility::Hidden;
+    let hud_hidden = hud_hidden(hud.as_deref());
     let matrix = tag_matrix(camera.rotation().as_dquat());
     let assets = &mut *assets;
     let Scratch {
@@ -261,28 +260,39 @@ fn sync_name_tags(
     } = &mut *scratch;
     through.clear();
     world.clear();
-    for (entity, motion, run, data, host, light, views, camera_entity) in &entities {
-        let player = entity.kind == EntityType::Player;
+    for (
+        entity,
+        &kind,
+        (drawn_at, motion),
+        run,
+        (form, ticks),
+        (custom_name, name_visible, shift_key, invisible),
+        light,
+        views,
+        camera_entity,
+    ) in &entities
+    {
+        let player = kind == EntityType::Player;
         let profile = skins
             .as_deref()
             .filter(|_| player)
             .and_then(|skins| skins.name(entity.uuid.as_u128()));
-        let frame = matches!(
-            entity.kind,
-            EntityType::ItemFrame | EntityType::GlowItemFrame
-        );
-        let custom_name = data.custom_name.as_ref().filter(|_| !frame);
-        let text = name_text(host, custom_name, profile);
-        let position = motion.frame_position(run.partial_tick(partial_tick));
+        let frame = matches!(kind, EntityType::ItemFrame | EntityType::GlowItemFrame);
+        let custom_name = custom_name
+            .and_then(|name| name.0.as_ref())
+            .filter(|_| !frame);
+        let text = custom_name.or(profile);
+        let position =
+            motion.frame_position(&DrawnAt::from(drawn_at).0, run.partial_tick(partial_tick));
         let inputs = TagInputs {
             distance_squared: eye.distance_squared(position),
-            crouching: data.is_sneaking(),
+            crouching: shift_key.is_some_and(|held| held.0),
             player,
             named: text.is_some(),
-            name_visible: data.name_visible,
+            name_visible: name_visible.is_some_and(|visible| visible.0),
             targeted: false,
             camera_entity,
-            hidden: data.is_invisible()
+            hidden: invisible.is_some_and(|invisible| invisible.0)
                 || views.is_some_and(|views| views.0 & EntityViews::WORLD.0 == 0),
             has_passenger: false,
             hud_hidden,
@@ -304,7 +314,10 @@ fn sync_name_tags(
         );
         let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
         let placed = pieces(draw, &tag, &matrix, glyphs, light, BACKGROUND_OPACITY);
-        let at = anchor(position, entity.box_height(data));
+        let at = anchor(
+            position,
+            f64::from(entity_size(kind, form.into(), ticks).height),
+        );
         let block = at.floor();
         let around = (at - block).as_vec3();
         let cell = block.as_ivec3().to_array();
@@ -580,7 +593,8 @@ mod tests {
 
     #[test]
     fn ceren_name_001_hidden_name_tags_hide_each_name_tag() {
-        use mcrs_minecraft_entity_visual::{NameText, Placement};
+        use mcrs_minecraft_item::Text;
+        use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
         use mcrs_minecraft_protocol::uuid::Uuid;
 
         let font = Font::default();
@@ -603,14 +617,12 @@ mod tests {
             ClientEntity {
                 network_id: 1,
                 uuid: Uuid::from_u128(1),
-                kind: EntityType::Pig,
             },
-            Motion::new(Placement::new(DVec3::ZERO, 0.0, 0.0), DVec3::ZERO),
-            SyncedData {
-                custom_name: Some(NameText::text("Pig")),
-                name_visible: true,
-                ..SyncedData::default()
-            },
+            EntityType::Pig,
+            PhysicsTransform::default(),
+            Motion::new(PhysicsTransform::default(), DVec3::ZERO),
+            CustomName(Some(Text::text("Pig"))),
+            NameVisible(true),
         ));
         let drawn = |app: &mut App| {
             app.update();
@@ -621,7 +633,7 @@ mod tests {
             0,
             "a named pig near the camera shows its tag"
         );
-        app.insert_resource(NameTagVisibility::Hidden);
+        app.insert_resource(HudVisibility::Hidden);
         assert_eq!(drawn(&mut app), 0, "hidden name tags draw nothing");
     }
 }

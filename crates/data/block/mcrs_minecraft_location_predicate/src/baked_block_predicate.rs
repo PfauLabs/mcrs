@@ -1,23 +1,26 @@
+use core::borrow::Borrow;
+
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block::block_schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::state_properties::{StatePropertiesPredicate, ValueMatcher};
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_BLOCKS, BLOCK_PREDICATE_COMPONENTS, BLOCK_PREDICATE_NBT,
     BLOCK_PREDICATE_PREDICATES, BLOCK_PREDICATE_ROOT, BLOCK_PREDICATE_STATE, SHAPES,
 };
 use mcrs_minecraft_item_shape::{
-    EntryKey, EntrySet, Leaf, NameLookup, ShapeError, ValueRef, ValueView,
+    EntryKey, EntrySet, Leaf, NameIds, ShapeError, Typed, ValueRef, ValueView,
 };
-use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_item_shape_codec::BlockPredicateFile;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Decode;
 use mcrs_voxel::{BlockPos, BlockStateId};
-use serde::de::DeserializeSeed;
 
 use crate::location_issue::LocationIssue;
 use crate::location_view::LocationView;
@@ -29,15 +32,9 @@ const RANGE_MAX: u8 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedBlockPredicate {
-    states: Option<FixedBitSet>,
+    states: Option<StateMask>,
     nbt: Option<NbtCompound>,
     components: ComponentTest,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BlockForm {
-    World,
-    Held,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,25 +44,22 @@ enum ComponentTest {
 }
 
 impl BakedBlockPredicate {
-    pub fn read<L: NameLookup>(
-        saved: &NbtTag,
+    pub fn read<L: NameIds>(
+        file: &BlockPredicateFile,
         names: &L,
         registries: &Registries,
         definitions: &BlockDefinitions,
     ) -> Result<Self, LocationIssue> {
-        let mut bytes = Vec::new();
-        SavedSeed::at_root(SHAPES, BLOCK_PREDICATE_ROOT, names, &mut bytes)
-            .ok_or(LocationIssue::UnreadableBlockPredicate(None))?
-            .deserialize(TagDeserializer(saved))
+        let bytes = file
+            .bytes(names)
             .map_err(|error| LocationIssue::UnreadableBlockPredicate(Some(error.to_string())))?;
         let value = ValueRef::at_root(&SHAPES, BLOCK_PREDICATE_ROOT, &bytes)
             .ok_or(LocationIssue::UnreadableBlockPredicate(None))?;
-        Self::bake(value, BlockForm::World, registries, definitions)
+        Self::bake(value, registries, definitions)
     }
 
-    pub fn bake(
+    fn bake(
         value: ValueRef<'_>,
-        form: BlockForm,
         registries: &Registries,
         definitions: &BlockDefinitions,
     ) -> Result<Self, LocationIssue> {
@@ -87,17 +81,12 @@ impl BakedBlockPredicate {
             .map(compound)
             .transpose()
             .map_err(unreadable)?;
-        let components = match form {
-            BlockForm::Held => ComponentTest::Absent,
-            BlockForm::World => {
-                if is_empty(field(BLOCK_PREDICATE_COMPONENTS)?).map_err(unreadable)?
-                    && is_empty(field(BLOCK_PREDICATE_PREDICATES)?).map_err(unreadable)?
-                {
-                    ComponentTest::Absent
-                } else {
-                    ComponentTest::Unmatched
-                }
-            }
+        let components = if is_empty(field(BLOCK_PREDICATE_COMPONENTS)?).map_err(unreadable)?
+            && is_empty(field(BLOCK_PREDICATE_PREDICATES)?).map_err(unreadable)?
+        {
+            ComponentTest::Absent
+        } else {
+            ComponentTest::Unmatched
         };
         let state = state.as_ref().filter(|state| !state.is_any());
         let states = match (&blocks, state) {
@@ -119,7 +108,7 @@ impl BakedBlockPredicate {
                         .filter(|&id| state.is_none_or(|state| passes(state, block, id)));
                     bits.extend(passing.map(mcrs_voxel::BlockStateId::index));
                 }
-                Some(bits)
+                Some(StateMask::from(bits))
             }
         };
         Ok(BakedBlockPredicate {
@@ -175,6 +164,65 @@ impl BakedBlockPredicate {
             ComponentTest::Unmatched => false,
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct CanBreak<'a>(pub ValueRef<'a>);
+
+impl<'a> Typed<'a> for CanBreak<'a> {
+    const TYPE: ComponentType = ComponentType(DataComponentType::CanBreak.id().number());
+
+    fn read(value: ValueRef<'a>) -> Option<Self> {
+        Some(Self(value))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct CanPlaceOn<'a>(pub ValueRef<'a>);
+
+impl<'a> Typed<'a> for CanPlaceOn<'a> {
+    const TYPE: ComponentType = ComponentType(DataComponentType::CanPlaceOn.id().number());
+
+    fn read(value: ValueRef<'a>) -> Option<Self> {
+        Some(Self(value))
+    }
+}
+
+pub fn bake_held_predicates<'a>(
+    value: ValueRef<'a>,
+    registries: &'a Registries,
+    definitions: &'a BlockDefinitions,
+) -> impl Iterator<Item = BakedBlockPredicate> + 'a {
+    let elements = match ValueView::of(value) {
+        Ok(ValueView::Elements(elements)) => Some(elements),
+        _ => None,
+    };
+    elements.into_iter().flatten().filter_map(move |element| {
+        let baked = BakedBlockPredicate::bake(element.ok()?, registries, definitions).ok()?;
+        Some(BakedBlockPredicate {
+            components: ComponentTest::Absent,
+            ..baked
+        })
+    })
+}
+
+#[must_use]
+pub fn any_predicate_matches(
+    predicates: impl IntoIterator<Item = impl Borrow<BakedBlockPredicate>>,
+    state: BlockStateId,
+    block_entity: impl FnOnce() -> Option<NbtCompound>,
+) -> bool {
+    let mut read = Some(block_entity);
+    let mut data = None;
+    predicates.into_iter().any(|predicate| {
+        let predicate = predicate.borrow();
+        if predicate.reads_block_entity()
+            && let Some(read) = read.take()
+        {
+            data = read();
+        }
+        predicate.matches_state(Some(state), data.as_ref())
+    })
 }
 
 fn present(value: ValueRef<'_>) -> Result<Option<ValueRef<'_>>, ShapeError> {

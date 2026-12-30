@@ -12,7 +12,12 @@ use crate::Slots;
 use crate::write_slot_changed;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[component(immutable, on_insert = occupy, on_discard = vacate)]
+#[component(
+    immutable,
+    storage = "SparseSet",
+    on_insert = occupy,
+    on_discard = vacate
+)]
 pub struct InSlot {
     holder: Entity,
     index: u16,

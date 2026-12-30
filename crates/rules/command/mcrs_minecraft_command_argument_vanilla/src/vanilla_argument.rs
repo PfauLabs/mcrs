@@ -5,9 +5,8 @@ use crate::loot_argument::LootArgument;
 use crate::message_argument::MessageArgument;
 use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
-use crate::suggested_argument::SuggestedArgument;
 use core::fmt;
-use mcrs_command::{ArgumentSet, ContextView};
+use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{Contains, Graph};
 use mcrs_command_reader::{
     Argument, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument, LongArgument, Reader,
@@ -15,11 +14,13 @@ use mcrs_command_reader::{
 };
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
-use mcrs_minecraft_command::{Lookup, LootKind, PermissionCheck, Source, WireArgument};
+use mcrs_minecraft_command::{
+    Lookup, LootKind, PermissionCheck, Source, SuggestType, WireArgument,
+};
 use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, GameModeArgument, HeightmapArgument,
     PlayerNameArgument, ResourceArgument, ResourceLocationArgument, ResourceOrTagArgument,
-    TimeArgument, TimeLookup, TimeMarkerArgument, TimelineArgument,
+    TimeArgument,
 };
 use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec2Argument,
@@ -27,10 +28,10 @@ use mcrs_minecraft_command_coordinate::{
 };
 use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type as parser;
+use mcrs_minecraft_keys::command_suggestion_type::ASK_SERVER;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
-use std::borrow::Cow;
 
 pub type VanillaGraph<H> = Graph<VanillaArgument, PermissionCheck, H>;
 
@@ -83,8 +84,6 @@ vanilla_arguments! {
     String(StringArgument)
     Entity(EntityArgument)
     Vec2(Vec2Argument)
-    SuggestedFloat(SuggestedArgument<FloatArgument>)
-    SuggestedTime(SuggestedArgument<TimeArgument>)
     Vec3(Vec3Argument)
     Rotation(RotationArgument)
     ResourceLocationBuf(ResourceLocationArgument)
@@ -100,8 +99,6 @@ vanilla_arguments! {
     BlockPredicate(BlockPredicateArgument)
     Time(TimeArgument)
     Resource(ResourceArgument)
-    TimeMarker(TimeMarkerArgument)
-    Timeline(TimelineArgument)
     PlayerName(PlayerNameArgument)
     NbtCompound(NbtCompoundArgument)
     NbtPath(NbtPathArgument)
@@ -127,21 +124,21 @@ where
 
 impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
     type Error = ArgumentError;
-    type Tooltip = &'static str;
 
     fn check(
         &self,
         input: &str,
         start: usize,
-        source: &Source<'_, L>,
+        source: &mut Source<'_, L>,
     ) -> Result<usize, CommandSyntaxError> {
         self.check_input(input, start, source)
     }
+}
 
+impl<L: VanillaLookup> SuggestType<L> for VanillaArgument {
     fn suggest<'t>(
         &'t self,
         source: &'t Source<'_, L>,
-        context: &ContextView<'_>,
         builder: &mut SuggestionBuilder<'t, '_, &'static str>,
     ) {
         match self {
@@ -159,16 +156,12 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             VanillaArgument::BlockState(_) => BlockStateArgument::suggest(source, builder),
             VanillaArgument::Time(_) => TimeArgument::suggest(builder),
             VanillaArgument::Resource(argument) => argument.suggest(source, builder),
-            VanillaArgument::TimeMarker(argument) => argument.suggest(source, context, builder),
-            VanillaArgument::Timeline(argument) => argument.suggest(source, context, builder),
             VanillaArgument::PlayerName(argument) => argument.suggest(source, builder),
             VanillaArgument::Loot(argument) => argument.suggest(source, builder),
             VanillaArgument::Swizzle(_)
             | VanillaArgument::Integer(_)
             | VanillaArgument::Long(_)
             | VanillaArgument::Float(_)
-            | VanillaArgument::SuggestedFloat(_)
-            | VanillaArgument::SuggestedTime(_)
             | VanillaArgument::Double(_)
             | VanillaArgument::String(_)
             | VanillaArgument::Rotation(_)
@@ -180,8 +173,6 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
         }
     }
 }
-
-const ASK_SERVER: ResourceLocation<'static> = mcrs_minecraft_resource::rl!("minecraft:ask_server");
 
 fn range<T>((min, max): (Option<T>, Option<T>)) -> NumberRange<T> {
     NumberRange { min, max }
@@ -240,7 +231,6 @@ impl VanillaArgument {
         match self {
             VanillaArgument::ResourceOrTag(argument) => Some(argument.registry),
             VanillaArgument::Resource(argument) => Some(argument.registry),
-            VanillaArgument::Timeline(_) => Some(TimelineArgument::RESOURCE.registry),
             VanillaArgument::Loot(argument) => Some(argument.kind.registry()),
             VanillaArgument::BlockPredicate(_) | VanillaArgument::BlockState(_) => {
                 Some(BLOCK.location())
@@ -338,19 +328,20 @@ impl WireArgument for VanillaArgument {
 
     fn suggestion_type(&self) -> Option<SuggestionType<'static>> {
         match self {
-            VanillaArgument::TimeMarker(_)
-            | VanillaArgument::Timeline(_)
-            | VanillaArgument::PlayerName(_) => Some(SuggestionType::Key(ASK_SERVER)),
-            VanillaArgument::SuggestedFloat(SuggestedArgument { strings, .. })
-            | VanillaArgument::SuggestedTime(SuggestedArgument { strings, .. }) => Some(
-                SuggestionType::Literal(strings.iter().map(|&text| Cow::Borrowed(text)).collect()),
-            ),
+            VanillaArgument::PlayerName(_) => Some(SuggestionType::Key(ASK_SERVER)),
             _ => None,
         }
     }
 
     fn is_signed(&self) -> bool {
         matches!(self, VanillaArgument::Message(_))
+    }
+
+    fn reads_rest(&self) -> bool {
+        matches!(
+            self,
+            VanillaArgument::String(StringArgument::Greedy) | VanillaArgument::Message(_)
+        )
     }
 
     fn wire(&self) -> Result<ArgumentParser<'static>, UnknownParser> {
@@ -391,12 +382,6 @@ impl WireArgument for VanillaArgument {
             VanillaArgument::Vec2(argument) => {
                 (parser::VEC2, ParserProperties::Center(argument.center))
             }
-            VanillaArgument::SuggestedFloat(suggested) => {
-                return VanillaArgument::Float(suggested.argument).wire();
-            }
-            VanillaArgument::SuggestedTime(suggested) => {
-                return VanillaArgument::Time(suggested.argument).wire();
-            }
             VanillaArgument::Vec3(argument) => {
                 (parser::VEC3, ParserProperties::Center(argument.center))
             }
@@ -424,11 +409,6 @@ impl WireArgument for VanillaArgument {
                 }),
             ),
             VanillaArgument::Resource(argument) => (parser::RESOURCE, registry(argument.registry)),
-            VanillaArgument::TimeMarker(_) => (parser::RESOURCE_LOCATION, ParserProperties::None),
-            VanillaArgument::Timeline(_) => (
-                parser::RESOURCE,
-                registry(TimelineArgument::RESOURCE.registry),
-            ),
             VanillaArgument::PlayerName(_) => (parser::WORD, ParserProperties::None),
             VanillaArgument::NbtCompound(_) => (parser::NBT_COMPOUND_TAG, ParserProperties::None),
             VanillaArgument::NbtPath(_) => (parser::NBT_PATH, ParserProperties::None),
@@ -450,9 +430,9 @@ impl WireArgument for VanillaArgument {
     }
 }
 
-pub trait VanillaLookup: Lookup + BlockLookup + TimeLookup {}
+pub trait VanillaLookup: Lookup + BlockLookup {}
 
-impl<T: Lookup + BlockLookup + TimeLookup> VanillaLookup for T {}
+impl<T: Lookup + BlockLookup> VanillaLookup for T {}
 
 #[cfg(test)]
 mod tests {

@@ -20,7 +20,7 @@ use crate::server::fixture::TABLE;
 use crate::server::fixture::app;
 use crate::server::fixture::apply;
 
-const PLAYERS: u64 = 8;
+const PLAYERS: u32 = 8;
 
 #[test]
 fn the_sync_of_unchanged_inventories_allocates_nothing() {

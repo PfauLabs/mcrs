@@ -1,6 +1,6 @@
 use crate::entity::{EntityArgument, EntityError, Selector};
 use core::fmt;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::{ErrorKind, SyntaxError};
 use mcrs_minecraft_command::{ErrorText, Source};
 use mcrs_minecraft_text::Text;
@@ -110,10 +110,12 @@ impl<'a> MessageText<'a> {
     }
 }
 
-impl<L> Argument<Source<'_, L>> for MessageArgument {
+impl ArgumentType for MessageArgument {
     type Value<'a> = MessageText<'a>;
     type Error = MessageError;
+}
 
+impl<L> Argument<Source<'_, L>> for MessageArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

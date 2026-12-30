@@ -19,7 +19,6 @@ mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true
 bevy_ecs = { workspace = true, optional = true }
-rayon.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
 

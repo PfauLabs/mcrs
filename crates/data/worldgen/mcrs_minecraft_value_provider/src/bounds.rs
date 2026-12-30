@@ -1,9 +1,8 @@
 use std::cmp::Ordering;
-use std::fmt;
-use std::marker::PhantomData;
 
-use mcrs_minecraft_codec::{Number, int_value};
-use serde::de::{Error as _, MapAccess, Visitor, value};
+use mcrs_minecraft_codec::int_value;
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, read_held};
+use serde::de::{Error as _, SeqAccess};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -84,89 +83,52 @@ impl<T: Bound> Serialize for MinMaxBounds<T> {
 }
 
 fn optional_bound<'de, T: Bound, D: Deserializer<'de>>(d: D) -> Result<Option<T>, D::Error> {
-    struct OptionalBound<T>(PhantomData<T>);
+    T::read(d).map(Some)
+}
 
-    impl<'de, T: Bound> Visitor<'de> for OptionalBound<T> {
-        type Value = Option<T>;
+struct Exact<T>(T);
 
-        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-            f.write_str("a number")
-        }
-
-        fn visit_none<E: serde::de::Error>(self) -> Result<Self::Value, E> {
-            Ok(None)
-        }
-
-        fn visit_unit<E: serde::de::Error>(self) -> Result<Self::Value, E> {
-            Ok(None)
-        }
-
-        fn visit_some<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-            T::read(d).map(Some)
-        }
+impl<'de, T: Bound> Deserialize<'de> for Exact<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        T::read(d).map(Exact)
     }
+}
 
-    d.deserialize_option(OptionalBound(PhantomData))
+#[derive(Deserialize)]
+#[serde(bound = "T: Bound")]
+struct Range<T> {
+    #[serde(default, deserialize_with = "optional_bound")]
+    min: Option<T>,
+    #[serde(default, deserialize_with = "optional_bound")]
+    max: Option<T>,
 }
 
 impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(bound = "T: Bound")]
-        struct Range<T> {
-            #[serde(default, deserialize_with = "optional_bound")]
-            min: Option<T>,
-            #[serde(default, deserialize_with = "optional_bound")]
-            max: Option<T>,
-        }
+        read_held(d)
+    }
+}
 
-        struct BoundsVisitor<T>(PhantomData<T>, bool);
-
-        fn exactly<T: Bound, E: serde::de::Error>(number: Number) -> Result<MinMaxBounds<T>, E> {
-            let exact = T::read(number).map_err(E::custom)?;
-            Ok(MinMaxBounds {
+impl<'de, T: Bound> ReadHeld<'de> for MinMaxBounds<T> {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() != DataKind::Map {
+            let Exact(exact) = held.read()?;
+            return Ok(MinMaxBounds {
                 min: Some(exact),
                 max: Some(exact),
-            })
+            });
         }
-
-        impl<'de, T: Bound> Visitor<'de> for BoundsVisitor<T> {
-            type Value = MinMaxBounds<T>;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a number or a {min, max} range")
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                let Range::<T> { min, max } =
-                    Range::deserialize(value::MapAccessDeserializer::new(map))?;
-                if let (Some(lo), Some(hi)) = (min, max)
-                    && lo.compare(hi) == Ordering::Greater
-                {
-                    return Err(A::Error::custom(format_args!(
-                        "Swapped bounds in range: Optional[{}] is higher than Optional[{}]",
-                        lo.java_string(),
-                        hi.java_string()
-                    )));
-                }
-                Ok(MinMaxBounds { min, max })
-            }
-
-            fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                exactly(Number::I64(v, self.1))
-            }
-
-            fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                exactly(Number::U64(v, self.1))
-            }
-
-            fn visit_f64<E: serde::de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                exactly(Number::F64(v, self.1))
-            }
+        let Range::<T> { min, max } = held.read()?;
+        if let (Some(lo), Some(hi)) = (min, max)
+            && lo.compare(hi) == Ordering::Greater
+        {
+            return Err(A::Error::custom(format_args!(
+                "Swapped bounds in range: Optional[{}] is higher than Optional[{}]",
+                lo.java_string(),
+                hi.java_string()
+            )));
         }
-
-        let human_readable = d.is_human_readable();
-        d.deserialize_any(BoundsVisitor(PhantomData, human_readable))
+        Ok(MinMaxBounds { min, max })
     }
 }
 

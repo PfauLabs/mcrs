@@ -3,6 +3,8 @@ use std::sync::LazyLock;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use mcrs_minecraft_client_session_fixtures::Joined;
+use mcrs_minecraft_client_session_fixtures::joined;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_slots::Slots;
@@ -85,6 +87,11 @@ pub(crate) fn client_with_player() -> (App, Entity) {
         .expect("the holders restore");
     world.flush();
     (app, player)
+}
+
+pub(crate) fn joined_client_with_player() -> (Joined, Entity) {
+    let (app, player) = client_with_player();
+    (joined(app).expect("the client joins"), player)
 }
 
 pub(crate) fn stack(kind: Kind, count: u8) -> ItemStack {

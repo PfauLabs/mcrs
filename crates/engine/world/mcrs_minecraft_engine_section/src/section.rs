@@ -1,4 +1,4 @@
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::random_ticks::RandomTickIndex;
 use crate::section_stage::SectionStage;
@@ -89,6 +89,15 @@ impl SectionIndex {
 
     pub fn blocks(&self, pos: SectionPos) -> Option<&ChunkBlocks> {
         self.0.get(&pos)?.blocks.as_ref()
+    }
+
+    pub fn block_state(&self, pos: BlockPos) -> Option<BlockStateId> {
+        let local = LocalPos::from(pos);
+        self.blocks(SectionPos::from(pos))?.get_cell(
+            usize::from(local.x()),
+            usize::from(local.y()),
+            usize::from(local.z()),
+        )
     }
 
     pub fn section_mut<'a>(

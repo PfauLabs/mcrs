@@ -38,7 +38,7 @@ Read [Writing docs](/docs/en/contributing/docs/) (source: `src/content/docs/en/c
 
 ## Docs in the same PR
 
-A change that alters behavior described on a page updates that page in the same PR. When a file listed in a page's `sources` changes, the `docs` workflow adds a warning on that page. Update the page and its `verified` block, or explain in the PR why no change is needed.
+A change that alters behavior described on a page updates that page in the same PR. `npm run check-sources` lists the pages whose `sources` changed. Update each page, or explain in the PR why no change is needed. [Writing docs](/docs/en/contributing/docs/#docs-go-in-the-same-pr) states when to move `verified`.
 
 ## Updating the docs
 
@@ -46,5 +46,5 @@ The skill `.agents/skills/mcrs-update-docs/SKILL.md` brings the site up to date 
 
 ## CI
 
-- the `docs` job of `.github/workflows/checks.yml` - type check, build and source check on every pull request that changes `docs-site/` or a crate.
+- the `docs` job of `.github/workflows/checks.yml` - tests, type check and build on every pull request.
 - `.github/workflows/pages.yml` - on main, builds `site/` and `docs-site/` and deploys one artifact (`site/` at the root, the docs under `docs/`).

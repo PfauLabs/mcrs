@@ -5,9 +5,9 @@ use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, INT_ARRAY_ID, LIST_ID, NbtBudget, NbtQuotaExceeded,
     split_wire, with_nbt_budget,
 };
-use mcrs_minecraft_nbt_serde::decode_wire;
-use mcrs_minecraft_wire::Decode;
-use serde::de::IgnoredAny;
+use mcrs_minecraft_nbt_serde::read_wire;
+use mcrs_minecraft_wire::{Decode, Error};
+use serde::de::{DeserializeOwned, IgnoredAny};
 
 use mcrs_test_alloc::largest_request;
 
@@ -35,6 +35,10 @@ fn split(budget: NbtBudget, bytes: &[u8]) -> Result<bool, NbtQuotaExceeded> {
 
 fn budget(bytes: u64, tags: u64) -> NbtBudget {
     NbtBudget { bytes, tags }
+}
+
+fn reads<T: DeserializeOwned>(mut bytes: &[u8]) -> bool {
+    read_wire(&mut bytes, |d| T::deserialize(d).map_err(Error::other)).is_ok()
 }
 
 #[test]
@@ -84,11 +88,7 @@ fn a_compound_is_charged_its_kind_bytes_name_and_data_on_every_read_path() {
         3,
         0,
     ];
-    let serde = |budget| {
-        with_nbt_budget(budget, || {
-            decode_wire::<HashMap<String, IgnoredAny>>(&mut &bytes[..]).is_ok()
-        })
-    };
+    let serde = |budget| with_nbt_budget(budget, || reads::<HashMap<String, IgnoredAny>>(&bytes));
     assert_eq!(as_tag(budget(7, 2), &bytes), Ok(true));
     assert_eq!(split(budget(7, 2), &bytes), Ok(true));
     assert_eq!(serde(budget(7, 2)), Ok(true));
@@ -119,8 +119,7 @@ fn a_list_of_wrapped_values_is_charged_once_on_the_serde_path() {
         2,
         0,
     ];
-    let serde =
-        |budget| with_nbt_budget(budget, || decode_wire::<Vec<i8>>(&mut &bytes[..]).is_ok());
+    let serde = |budget| with_nbt_budget(budget, || reads::<Vec<i8>>(&bytes));
     assert_eq!(as_tag(budget(19, 5), &bytes), Ok(true));
     assert_eq!(serde(budget(19, 5)), Ok(true));
     for short in [budget(18, 5), budget(19, 4)] {

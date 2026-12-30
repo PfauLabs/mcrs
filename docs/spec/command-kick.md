@@ -147,13 +147,15 @@ Provenance: `source_suggested_black_box_confirmed` (experiment KICK-E1: `kick-ad
   - The departure saves the player (`persistence.md`, SAVE-PLAYER-001).
   - The departures of one run occur in the order of KICK-004. The tick of a departure is
     unspecified, but it is not before the end of the run.
+  - The place of step 2 in the order is free, inside the bounds of `player-list.md`,
+    PLIST-DEP-002.
 - **Edge cases:** the vanilla server also writes a log line with the name and the reason. The
   form of that line is unspecified.
 
 Provenance: `source_suggested_black_box_confirmed` (experiment KICK-E1 and KICK-E2: the
 `multiplayer.player.left` messages after the feedback; `command-stop.md`, experiment STOP-E1:
-the order of steps 1 to 4). Kind: semantic; unspecified for the tick of the departure.
-Confidence: high.
+the order of steps 1 to 4). Kind: semantic; unspecified for the tick of the departure and for the
+place of step 2. Confidence: high.
 
 ---
 

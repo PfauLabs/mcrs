@@ -1,16 +1,19 @@
-use crate::fixture::{BLOCKS, SPECIAL, TABLES, TYPES};
+use crate::fixture::{BLOCKS, SPECIAL, TABLES};
 use crate::mob::mob;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_collision_world::{
+    CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
+};
 use mcrs_minecraft_path::Path;
 use mcrs_minecraft_path::PathStatus;
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobInputs, PathSearch, SearchLimits, SearchRegion, SearchScratch,
-    SearchStatus, find_path,
+    SearchStatus, find_path, ground_target,
 };
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_test_alloc::allocations;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 fn inputs() -> MobInputs {
     let mut inputs = mob(DVec3::new(0.5, 1.0, 0.5));
@@ -49,49 +52,49 @@ fn src_001_budgets_and_walked_limits_keep_the_best_frontier_node() {
             length: 16.0,
             popped: 0,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 1,
             length: 16.0,
             popped: 0,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 2,
             length: 16.0,
             popped: 1,
             end: 1,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 3,
             length: 16.0,
             popped: 2,
             end: 2,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
             length: 0.0,
             popped: 1,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
             length: 1.0,
             popped: 1,
             end: 0,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
             length: 2.0,
             popped: 2,
             end: 1,
-            status: PathStatus::Partial,
+            status: PathStatus::SearchLimit,
         },
         Case {
             budget: 50,
@@ -101,9 +104,8 @@ fn src_001_budgets_and_walked_limits_keep_the_best_frontier_node() {
             status: PathStatus::Reached,
         },
     ] {
-        let mut evaluator =
-            GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
-                .expect("evaluator");
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
         let mut search = PathSearch::new(
             &mut evaluator,
             &[BlockPos::new(5, 1, 0)],
@@ -165,9 +167,8 @@ fn src_004_unreachable_targets_choose_by_manhattan_then_count_then_position() {
             end: 0,
         },
     ] {
-        let mut evaluator =
-            GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
-                .expect("evaluator");
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
         find_path(
             &mut evaluator,
             &case.targets,
@@ -179,7 +180,7 @@ fn src_004_unreachable_targets_choose_by_manhattan_then_count_then_position() {
             &mut path,
         )
         .expect("partial path");
-        assert_eq!(path.status, PathStatus::Partial);
+        assert_eq!(path.status, PathStatus::NoWay);
         assert_eq!(path.target, case.expected);
         assert_eq!(
             path.nodes.last().map(|node| node.position),
@@ -207,9 +208,8 @@ fn inv_002_wall_paths_pass_the_gap_and_every_step_is_an_evaluator_neighbour() {
     let mut scratch = SearchScratch::default();
     let mut path = Path::default();
     {
-        let mut evaluator =
-            GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
-                .expect("evaluator");
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
         find_path(
             &mut evaluator,
             &[BlockPos::new(6, 1, 0)],
@@ -236,9 +236,8 @@ fn inv_002_wall_paths_pass_the_gap_and_every_step_is_an_evaluator_neighbour() {
     for pair in path.nodes.windows(2) {
         let mut inputs = mob(pair[0].position.bottom_centre());
         inputs.on_ground = true;
-        let mut evaluator =
-            GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
-                .expect("evaluator");
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
         let start = evaluator.start();
         let mut neighbours = [None; 8];
         evaluator.neighbours(start, &mut neighbours);
@@ -281,7 +280,7 @@ fn src_003_magma_detours_and_lava_overrides_apply_the_mob_malus_table() {
         Case {
             world: lava.clone(),
             malus: MalusTable::default(),
-            status: PathStatus::Partial,
+            status: PathStatus::NoWay,
             detour: false,
         },
         Case {
@@ -297,15 +296,9 @@ fn src_003_magma_detours_and_lava_overrides_apply_the_mob_malus_table() {
         let region = SearchRegion::new(inputs.path.block_position, 32.0, -64..=319);
         let mut scratch = SearchScratch::default();
         let mut path = Path::default();
-        let mut evaluator = GroundEvaluator::new(
-            &case.world,
-            &SPECIAL.tables,
-            &SPECIAL.types,
-            &inputs,
-            &region,
-            &mut scratch,
-        )
-        .expect("evaluator");
+        let mut evaluator =
+            GroundEvaluator::new(&case.world, &SPECIAL.tables, &inputs, &region, &mut scratch)
+                .expect("evaluator");
         find_path(
             &mut evaluator,
             &[BlockPos::new(10, 1, 0)],
@@ -357,15 +350,9 @@ fn src_004_reached_paths_can_end_at_a_better_node_still_in_the_open_set() {
     let mut scratch = SearchScratch::default();
     let mut path = Path::default();
     {
-        let mut evaluator = GroundEvaluator::new(
-            &world,
-            &SPECIAL.tables,
-            &SPECIAL.types,
-            &inputs,
-            &region,
-            &mut scratch,
-        )
-        .expect("evaluator");
+        let mut evaluator =
+            GroundEvaluator::new(&world, &SPECIAL.tables, &inputs, &region, &mut scratch)
+                .expect("evaluator");
         find_path(
             &mut evaluator,
             &[BlockPos::new(3, 1, 0)],
@@ -413,15 +400,9 @@ fn src_003_node_costs_match_known_f32_values() {
     let mut scratch = SearchScratch::default();
     let mut path = Path::default();
     {
-        let mut evaluator = GroundEvaluator::new(
-            &world,
-            &SPECIAL.tables,
-            &SPECIAL.types,
-            &inputs,
-            &region,
-            &mut scratch,
-        )
-        .expect("evaluator");
+        let mut evaluator =
+            GroundEvaluator::new(&world, &SPECIAL.tables, &inputs, &region, &mut scratch)
+                .expect("evaluator");
         find_path(
             &mut evaluator,
             &[BlockPos::new(5, 1, 5)],
@@ -461,9 +442,8 @@ fn det_002_reuse_and_slices_preserve_paths_node_bits_and_warm_allocations() {
         budget: 512,
     };
     {
-        let mut evaluator =
-            GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
-                .expect("evaluator");
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
         find_path(&mut evaluator, &targets, 0, limits, &mut path).expect("path");
     }
     for node in &path.nodes {
@@ -480,7 +460,7 @@ fn det_002_reuse_and_slices_preserve_paths_node_bits_and_warm_allocations() {
         let before = allocations();
         {
             let mut evaluator =
-                GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
+                GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
                     .expect("evaluator");
             let mut search = PathSearch::new(&mut evaluator, &targets, 0, limits).expect("search");
             if slice == 0 {
@@ -525,8 +505,7 @@ fn det_003_invalid_requests_clear_the_output_and_targets_are_sorted_as_a_set() {
     let mut scratch = SearchScratch::default();
     let mut path = Path::default();
     let mut evaluator =
-        GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
-            .expect("evaluator");
+        GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch).expect("evaluator");
     let targets = [
         BlockPos::new(2, 1, 0),
         BlockPos::new(0, 2, 0),
@@ -602,9 +581,8 @@ fn src_003_a_rejected_neighbour_still_gets_a_new_walked_distance() {
     let mut scratch = SearchScratch::default();
     let mut path = Path::default();
     {
-        let mut evaluator =
-            GroundEvaluator::new(&world, &TABLES, &TYPES, &inputs, &region, &mut scratch)
-                .expect("evaluator");
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
         find_path(
             &mut evaluator,
             &[BlockPos::new(4, 1, 0)],
@@ -628,4 +606,171 @@ fn src_003_a_rejected_neighbour_still_gets_a_new_walked_distance() {
         .node(diagonal.previous.expect("start predecessor"))
         .expect("start node");
     assert_eq!(previous.position, BlockPos::new(0, 1, 0));
+}
+
+#[test]
+fn src_006_a_node_at_the_length_that_is_not_expanded_is_the_search_limit_and_a_fence_there_is_not()
+{
+    let blocked = SPECIAL.id(PathType::Blocked).expect("special state");
+    let fence = SPECIAL.id(PathType::Fence).expect("special state");
+    let mut bridge = TestWorld::new();
+    for step in 0..=13 {
+        bridge.set(BlockPos::new(step, 0, step), blocked);
+    }
+    let mut closed = TestWorld::new();
+    closed.fill(BlockPos::new(0, 0, 0), BlockPos::new(3, 0, 0), blocked);
+    closed.set(BlockPos::new(4, 0, 0), blocked);
+    closed.set(BlockPos::new(4, 1, 0), fence);
+    let distance = 288.0_f32.sqrt();
+    let walked = (0..12).fold(0.0_f32, |sum, _| sum + 2.0_f32.sqrt());
+    assert!(walked < distance, "the sum of the steps rounds down");
+    for (mut world, length, target, status) in [
+        (
+            bridge,
+            distance,
+            BlockPos::new(13, 1, 13),
+            PathStatus::SearchLimit,
+        ),
+        (closed, 4.0, BlockPos::new(8, 1, 0), PathStatus::NoWay),
+    ] {
+        world.build_masks(&SPECIAL.tables.collision);
+        let inputs = inputs();
+        let region = SearchRegion::new(inputs.path.block_position, 32.0, -64..=319);
+        let mut scratch = SearchScratch::default();
+        let mut path = Path::default();
+        let mut evaluator =
+            GroundEvaluator::new(&world, &SPECIAL.tables, &inputs, &region, &mut scratch)
+                .expect("evaluator");
+        find_path(
+            &mut evaluator,
+            &[target],
+            0,
+            SearchLimits {
+                length,
+                budget: 512,
+            },
+            &mut path,
+        )
+        .expect("partial path");
+        assert_eq!(path.status, status, "{target:?}");
+    }
+}
+
+#[test]
+fn req_001_a_mob_walks_and_climbs_onto_the_highest_blocks_of_the_dimension() {
+    let mut world = TestWorld::new();
+    world.fill(BlockPos::new(0, 0, 0), BlockPos::new(3, 0, 0), BLOCKS.stone);
+    world.fill(BlockPos::new(4, 1, 0), BlockPos::new(8, 1, 0), BLOCKS.stone);
+    world.build_masks(&TABLES.collision);
+    for (start, end) in [
+        (BlockPos::new(4, 2, 0), BlockPos::new(8, 2, 0)),
+        (BlockPos::new(0, 1, 0), BlockPos::new(8, 2, 0)),
+    ] {
+        let mut inputs = mob(start.bottom_centre());
+        inputs.on_ground = true;
+        let region = SearchRegion::new(start, 32.0, -64..=1);
+        let mut scratch = SearchScratch::default();
+        let mut path = Path::default();
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
+        let found = find_path(
+            &mut evaluator,
+            &[end],
+            0,
+            SearchLimits {
+                length: 32.0,
+                budget: 512,
+            },
+            &mut path,
+        );
+        assert_eq!(
+            found.map(|path| (path.status, path.nodes.last().map(|node| node.position))),
+            Some((PathStatus::Reached, Some(end))),
+            "from {start:?}"
+        );
+    }
+}
+
+#[test]
+fn req_002_a_solid_column_up_to_the_highest_position_has_no_ground_target() {
+    struct Rock;
+    impl CollisionSection for Rock {
+        fn masks(&self) -> Option<&SectionMasks> {
+            None
+        }
+        fn state(&self, _: LocalPos) -> BlockStateId {
+            BLOCKS.stone
+        }
+    }
+    impl CollisionWorld for Rock {
+        type Section<'a> = Self;
+        fn section(&self, _: SectionPos) -> SectionLookup<Self> {
+            SectionLookup::Loaded(Self)
+        }
+        fn border(&self) -> Option<&WorldBorder> {
+            None
+        }
+    }
+    let top = BlockPos::new(0, i32::MAX, 0);
+    assert_eq!(
+        ground_target(&Rock, &TABLES.collision, 0..=i32::MAX, top),
+        None
+    );
+}
+
+#[test]
+fn dbgv_pth_003_search_data_has_the_open_nodes_and_the_popped_nodes() {
+    struct Case {
+        target: i32,
+        budget: usize,
+        open: &'static [(i32, i32)],
+        closed: &'static [(i32, i32)],
+    }
+    let mut world = corridor();
+    world.set(BlockPos::new(0, 0, -1), BLOCKS.stone);
+    world.set(BlockPos::new(0, 1, 1), BLOCKS.fence);
+    world.build_masks(&TABLES.collision);
+    let inputs = inputs();
+    let region = SearchRegion::new(inputs.path.block_position, 16.0, -64..=319);
+    let at = |&(x, z): &(i32, i32)| BlockPos::new(x, 1, z);
+    let mut scratch = SearchScratch::default();
+    for case in [
+        Case {
+            target: 2,
+            budget: 50,
+            open: &[(0, -1)],
+            closed: &[(0, 0), (1, 0)],
+        },
+        Case {
+            target: 3,
+            budget: 3,
+            open: &[(2, 0), (0, -1)],
+            closed: &[(0, 0), (1, 0)],
+        },
+    ] {
+        let mut evaluator = GroundEvaluator::new(&world, &TABLES, &inputs, &region, &mut scratch)
+            .expect("evaluator");
+        let mut path = Path::default();
+        find_path(
+            &mut evaluator,
+            &[BlockPos::new(case.target, 1, 0)],
+            0,
+            SearchLimits {
+                length: 16.0,
+                budget: case.budget,
+            },
+            &mut path,
+        )
+        .expect("path");
+        let probed = scratch
+            .nodes()
+            .iter()
+            .find(|node| node.position == at(&(0, 1)));
+        assert_eq!(probed.map(|node| node.closed), Some(true));
+        let open: Vec<_> = scratch.open_nodes().map(|node| node.position).collect();
+        let mut closed: Vec<_> = scratch.expanded_nodes().map(|node| node.position).collect();
+        closed.sort_by_key(|at| (at.x, at.z));
+        assert_eq!(open, case.open.iter().map(at).collect::<Vec<_>>());
+        assert_eq!(closed, case.closed.iter().map(at).collect::<Vec<_>>());
+    }
 }

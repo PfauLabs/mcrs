@@ -1,5 +1,5 @@
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_shape::{NameLookup, NameTable};
+use mcrs_minecraft_item_shape::{IdNames, NameIds, NameTable};
 use mcrs_minecraft_item_stack::{ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, write_saved};
 use mcrs_minecraft_item_stack_wire::WireTemplate;
@@ -26,8 +26,8 @@ impl Resolve for ResolvedItem {
         Ok(Self(template))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<SavedItem, ResolveError> {
-        let names = NamerNames(names);
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<SavedItem, ResolveError> {
+        let names = RegistryNames(names);
         let id = names
             .name(NameTable::Item, self.0.kind.0)
             .ok_or_else(|| ResolveError::new(format!("no item is numbered {}", self.0.kind.0)))?
@@ -58,31 +58,17 @@ impl FromWire for ResolvedItem {
     }
 }
 
-pub(crate) struct NamerNames<'a, C>(&'a C);
+pub(crate) struct ResolverNames<'a, C>(&'a C);
 
-impl<C: Namer> NameLookup for NamerNames<'_, C> {
-    fn id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
-        None
-    }
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.0.name_in(table.registry(), id)
-    }
-
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.0.tag_name_in(table.registry(), id)
+impl<'a, C> ResolverNames<'a, C> {
+    pub(crate) fn new(resolver: &'a C) -> Self {
+        Self(resolver)
     }
 }
 
-pub(crate) struct ResolverNames<'a, C>(&'a C);
-
-impl<C: Resolver> NameLookup for ResolverNames<'_, C> {
+impl<C: Resolver> NameIds for ResolverNames<'_, C> {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.0.number_in(table.registry(), name)
-    }
-
-    fn name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
-        None
     }
 
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
@@ -92,17 +78,19 @@ impl<C: Resolver> NameLookup for ResolverNames<'_, C> {
 
 pub(crate) struct RegistryNames<'a, C>(&'a C);
 
-impl<C: Resolver + Namer> NameLookup for RegistryNames<'_, C> {
+impl<C: Resolver + Namer> NameIds for RegistryNames<'_, C> {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.0.number_in(table.registry(), name)
     }
 
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        self.0.name_in(table.registry(), id)
-    }
-
     fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         self.0.tag_number_in(table.registry(), name)
+    }
+}
+
+impl<C: Resolver + Namer> IdNames for RegistryNames<'_, C> {
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.0.name_in(table.registry(), id)
     }
 
     fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {

@@ -12,7 +12,6 @@ use mcrs_minecraft_protocol_translation_rules::{
     entity_ref, filter_entity_data, map_added_entity, map_entity_value, map_particle,
 };
 
-use crate::body::HOVERS;
 use crate::stack;
 use crate::state::{Ghast, State};
 
@@ -37,7 +36,7 @@ pub(crate) fn add_entity(
     let types = hop.down.from.entity_types.ok_or(TranslateError::Internal)?;
     c.state.ghasts.remove(&entity);
     let kind = types.key(kind);
-    if kind.is_some_and(moves_indices) && !c.session.entities.contains_key(&entity) {
+    if kind.is_some_and(moves_indices) && !c.session.entities.contains(entity) {
         c.session.count_drop();
         return Ok(Handled::Done);
     }
@@ -66,9 +65,8 @@ fn value(
         stacks,
         e,
         serializer,
-        &HOVERS,
         Walks {
-            stack: stack::down,
+            rules: &stack::RULES,
             particle: |stacks, e| map_particle(stacks, e, stack::down),
         },
     )?;
@@ -78,6 +76,19 @@ fn value(
 
 fn shift<'a>(e: &mut Editor<'a, '_>, index: &Part<'a, u8>) -> Result<(), TranslateError> {
     e.replace(index, &index.value().saturating_sub(1))
+}
+
+fn hangs(kind: EntityType) -> bool {
+    is_frame(kind) || kind == EntityType::Painting
+}
+
+pub(crate) fn data_index(kind: EntityType, index: u8) -> Option<u8> {
+    let removed = match kind {
+        EntityType::HappyGhast => (GHAST_BABY..=GHAST_LAST).contains(&index),
+        _ => hangs(kind) && index == HANGING_DIRECTION,
+    };
+    let shift = u8::from(hangs(kind) && index > HANGING_DIRECTION);
+    (!removed).then(|| index.saturating_sub(shift))
 }
 
 pub(crate) fn entity_data(
@@ -92,7 +103,7 @@ pub(crate) fn entity_data(
         body: frame.body,
         untyped_from: None,
     };
-    let hangs = kind.is_some_and(|kind| is_frame(kind) || kind == EntityType::Painting);
+    let hangs = kind.is_some_and(hangs);
     let end = filter_entity_data(
         hop,
         c.session,

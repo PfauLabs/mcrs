@@ -8,7 +8,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_region_file::{
-    RecordCompression, RecordPayload, RegionError, RegionFile, SECTOR_BYTES,
+    RecordCompression, RecordPayload, RecordRead, RegionError, RegionFile, SECTOR_BYTES,
 };
 use mcrs_voxel::ColumnPos;
 
@@ -290,14 +290,13 @@ pub(crate) fn read_with(
     registry: &TestRegistry,
 ) -> Result<Chunk, RegionError<ChunkError>> {
     let path = fixture.region(0, 0, &single_slot(version, root));
-    Ok(RegionFile::open(&path)
-        .unwrap()
-        .read_record(
-            ColumnPos::new(0, 0),
-            chunk_parser(ColumnPos::new(0, 0), registry),
-        )?
-        .unwrap()
-        .value)
+    Ok(read_region_record(
+        &RegionFile::open(&path).unwrap(),
+        ColumnPos::new(0, 0),
+        chunk_parser(ColumnPos::new(0, 0), registry),
+    )?
+    .unwrap()
+    .value)
 }
 
 pub(crate) fn chunk_parser(
@@ -308,4 +307,16 @@ pub(crate) fn chunk_parser(
         let (mut blocks, mut biomes) = (registry, registry);
         parse_chunk_in_slot(slot, nbt, &mut blocks, &mut biomes, |_| true)
     }
+}
+
+pub(crate) fn read_region_record<T>(
+    region: &RegionFile,
+    pos: ColumnPos,
+    parse: impl Fn(&[u8]) -> Result<Option<T>, ChunkError>,
+) -> Result<Option<RecordRead<T>>, RegionError<ChunkError>> {
+    let stored = region.stored_record(pos).map_err(|error| RegionError {
+        path: error.path,
+        kind: error.kind.widen(),
+    })?;
+    stored.map_or(Ok(None), |stored| stored.decode(parse))
 }

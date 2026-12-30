@@ -1,0 +1,5 @@
+# Bot actions for protocol 777, with commands-confirmation.txt and --no-loaded. The bot sends two
+# positions in one client tick before the server takes the client as loaded, after 60 ticks.
+0.8 client_tick_end
+1 move_player_pos 3ff800000000000040594000000000003fe000000000000001  # x 1.5, y 101, z 0.5, on the ground
+1 move_player_pos 3ff999999999999a40594000000000003fe000000000000001  # x 1.6, y 101, z 0.5, on the ground

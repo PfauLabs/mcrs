@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::support::test_item_table;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
@@ -9,18 +10,18 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_health::RespawnRequest;
+use mcrs_minecraft_engine_host::GamePauseHostPlugin;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -30,7 +31,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand,
     ServerboundContainerClick,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{
     VanillaDeathDropsPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
@@ -43,17 +43,25 @@ use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, Arrival, PlayServer};
-
-type Held = (Item, u8);
+use crate::support::{StackValue, dropped, read_stack_value, set_host};
 
 const HEAD: u16 = 39;
 const OFF_HAND: u16 = 40;
 const SPECTATOR: i32 = 3;
 const MENU_SLOT_OF_MAIN_3: i16 = 39;
-const STONE: Held = (Item::Stone, 5);
-const HELMET: Held = (Item::IronHelmet, 1);
-const TORCH: Held = (Item::Torch, 7);
-const START: [(u16, Held); 3] = [(3, STONE), (HEAD, HELMET), (OFF_HAND, TORCH)];
+const STONE: StackValue = StackValue {
+    item: Item::Stone,
+    count: 5,
+};
+const HELMET: StackValue = StackValue {
+    item: Item::IronHelmet,
+    count: 1,
+};
+const TORCH: StackValue = StackValue {
+    item: Item::Torch,
+    count: 7,
+};
+const START: [(u16, StackValue); 3] = [(3, STONE), (HEAD, HELMET), (OFF_HAND, TORCH)];
 
 #[derive(Clone, Copy)]
 enum Exit {
@@ -67,10 +75,10 @@ struct Case {
     game_type: i32,
     helmet_enchantment: Option<&'static str>,
     cursor_from: Option<i16>,
-    held: &'static [(u16, Held)],
+    held: &'static [(u16, StackValue)],
     before_removal: Option<Exit>,
-    dropped_at_death: &'static [Held],
-    dropped_at_removal: &'static [Held],
+    dropped_at_death: &'static [StackValue],
+    dropped_at_removal: &'static [StackValue],
 }
 
 fn stack(item: Item, count: u8) -> NbtCompound {
@@ -81,9 +89,9 @@ fn stack(item: Item, count: u8) -> NbtCompound {
 }
 
 fn file(case: &Case) -> PlayerDat {
-    let mut main = stack(STONE.0, STONE.1);
+    let mut main = stack(STONE.item, STONE.count);
     main.put_byte("Slot", 3);
-    let mut helmet = stack(HELMET.0, HELMET.1);
+    let mut helmet = stack(HELMET.item, HELMET.count);
     if let Some(enchantment) = case.helmet_enchantment {
         let mut levels = NbtCompound::new();
         levels.put_int(enchantment, 1);
@@ -93,7 +101,7 @@ fn file(case: &Case) -> PlayerDat {
     }
     let mut equipment = NbtCompound::new();
     equipment.put("head", helmet);
-    equipment.put("offhand", stack(TORCH.0, TORCH.1));
+    equipment.put("offhand", stack(TORCH.item, TORCH.count));
     let mut dat = PlayerDat::default();
     dat.root.put_list("Inventory", vec![NbtTag::Compound(main)]);
     dat.root.put("equipment", equipment);
@@ -101,29 +109,12 @@ fn file(case: &Case) -> PlayerDat {
     dat
 }
 
-fn held(world: &World, player: Entity) -> Vec<(u16, Held)> {
+fn held(world: &World, player: Entity) -> Vec<(u16, StackValue)> {
     let slots = world.get::<Slots>(player).unwrap();
     (0..)
         .zip(slots.iter())
-        .filter_map(|(slot, stack)| Some((slot, read(world, stack?))))
+        .filter_map(|(slot, stack)| Some((slot, read_stack_value(world, stack?))))
         .collect()
-}
-
-fn read(world: &World, stack: Entity) -> Held {
-    let stack = world.entity(stack);
-    let kind = stack.get::<Kind>().unwrap();
-    let item = Item::from_protocol_id(kind.0).unwrap();
-    (item, stack.get::<Count>().unwrap().get())
-}
-
-fn dropped(world: &mut World) -> Vec<Held> {
-    let stacks: Vec<Entity> = world
-        .query_filtered::<Entity, With<Dropped>>()
-        .iter(world)
-        .collect();
-    let mut dropped: Vec<Held> = stacks.into_iter().map(|stack| read(world, stack)).collect();
-    dropped.sort_unstable();
-    dropped
 }
 
 const CASES: [Case; 10] = [
@@ -239,7 +230,7 @@ const CASES: [Case; 10] = [
     },
 ];
 
-fn in_id_order(world: &mut World) -> Vec<Held> {
+fn in_id_order(world: &mut World) -> Vec<StackValue> {
     let mut stacks: Vec<(MotionId, Entity)> = world
         .query_filtered::<(&MotionId, Entity), With<Dropped>>()
         .iter(world)
@@ -248,11 +239,11 @@ fn in_id_order(world: &mut World) -> Vec<Held> {
     stacks.sort_unstable();
     stacks
         .into_iter()
-        .map(|(_, stack)| read(world, stack))
+        .map(|(_, stack)| read_stack_value(world, stack))
         .collect()
 }
 
-fn sorted(stacks: &[Held]) -> Vec<Held> {
+fn sorted(stacks: &[StackValue]) -> Vec<StackValue> {
     let mut stacks = stacks.to_vec();
     stacks.sort_unstable();
     stacks
@@ -295,8 +286,9 @@ fn leave_death(server: &mut PlayServer, anchor: Entity, exit: Exit) {
 
 fn start(case: &Case) -> (PlayServer, Entity, Entity) {
     let mut app = host_app::make_host_app();
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins((
+        GamePauseHostPlugin,
         CommandPlugin::<VanillaCommands>::new(),
         VanillaCommandsPlugin,
         VanillaEntityPhysicsPlugin,
@@ -386,6 +378,36 @@ fn a_dying_player_drops_what_the_rules_select() {
             case.name
         );
     }
+}
+
+#[test]
+fn a_player_killed_by_a_command_in_a_pause_drops_its_inventory() {
+    let case = &CASES[0];
+    let (mut server, anchor, player) = start(case);
+    set_host(&mut server, PauseWish::Pause);
+    server.ticks(anchor, 2);
+    server.queue(
+        anchor,
+        &ServerboundChatCommand {
+            command: Bounded("kill @s"),
+        },
+    );
+    server.ticks(anchor, 3);
+    set_host(&mut server, PauseWish::Run);
+    server.ticks(anchor, 3);
+
+    let world = server.world();
+    assert!(
+        host_app::health_view(world, player)
+            .unwrap()
+            .death_time
+            .is_some(),
+        "the player is dead"
+    );
+    assert_eq!(
+        (held(world, player), dropped(world)),
+        (case.held.to_vec(), sorted(case.dropped_at_death)),
+    );
 }
 
 #[test]
@@ -496,7 +518,7 @@ fn a_death_closes_the_open_menu_before_the_kill_and_drops_its_cursor_stack() {
             .iter()
             .filter_map(|packet| match packet {
                 PacketPayload::ContainerClose(_) => Some("container_close"),
-                PacketPayload::PlayerCombatKill(_) => Some("player_combat_kill"),
+                PacketPayload::PlayerCombatKill { .. } => Some("player_combat_kill"),
                 _ => None,
             })
             .collect();

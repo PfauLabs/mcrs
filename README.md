@@ -45,20 +45,23 @@ this repository. mcrs starts with the engine.
 
 - **The ECS is the engine.** World state is components and resources; behaviour
   is systems, each one transformation over every entity that has the data it
-  names. Bevy's scheduler runs systems in parallel when their data access does
-  not overlap, and a system can split its entities across threads. Nobody
-  writes a lock for that. The goal is mcrs code with no `Arc`, no `Mutex` and no
-  trait object on the hot path; this is WIP, see
+  names. Dimensions tick at the same time, and a system with much work splits
+  its entities across threads. Inside one dimension, systems run one after the
+  other; with `MCRS_DIMENSION_EXECUTOR=multi`, Bevy's scheduler runs systems
+  with separate data at the same time. Nobody writes a lock for that.
+  The goal is mcrs code with no `Arc`, no `Mutex` and no trait object on the
+  hot path; this is WIP, see
   [#566](https://github.com/PfauLabs/mcrs/issues/566).
 - **Parallel by what the work touches.** Java server forks move one job at a
   time off the main thread and sell it as a feature: async pathfinding, async
   entity tracking, parallel world ticking, sometimes as a paid jar. Folia goes
   further and cuts the world into regions, but a crowded spot still ends up on
-  one thread. mcrs looks at what each piece of work reads and writes. A mob
-  farm and the redstone that drives it sit in the same chunks, yet mob AI and
-  redstone run in parallel, and so do two farms at opposite ends of a base.
-  Work that really interacts stays together and runs in order, and the result
-  is the same on any number of threads.
+  one thread. mcrs looks at what each piece of work reads and writes. The
+  design target: a mob farm and the redstone that drives it sit in the same
+  chunks, yet mob AI and redstone can run at the same time, and so can two
+  farms at opposite ends of a base. Redstone does not exist yet.
+  Work that really interacts stays together and runs in order, and the goal
+  is the same result on any number of threads.
 - **Work is proportional to change.** A resting entity and an untouched section
   cost nothing.
 - **Specified before it is built.** Each domain is written from a
@@ -117,6 +120,21 @@ cargo run --release
 cargo run --release -- "<path to a world folder>"
 ```
 
+On x86-64 Linux and Windows the build targets `x86-64-v3`, so the binary needs a CPU with AVX2
+and FMA and does not start on an older one. For an older CPU, replace the flags of
+`.cargo/config.toml` through the environment:
+
+```bash
+RUSTFLAGS="-C target-cpu=x86-64" cargo run --release
+```
+
+In PowerShell:
+
+```powershell
+$env:RUSTFLAGS = "-C target-cpu=x86-64"
+cargo run --release
+```
+
 Run the client, which starts its own server for the world you give it:
 
 ```bash
@@ -138,12 +156,42 @@ cargo run --release -p mcrs_minecraft_client --example block_viewer --features p
 
 ```bash
 cargo nextest run -p <crate>        # one crate
-cargo run -p xtask -- test          # changed crates and their dependents, before a push
+cargo clippy -p <crate> --all-targets -- -D warnings
 cargo nextest run --profile full    # plus the exhaustive sweeps
 ```
 
 Updating to a new snapshot is one command; the procedure is in
 [`tools/mcrs_minecraft_update/README.md`](tools/mcrs_minecraft_update/README.md).
+
+### World generation benchmark
+
+```bash
+cargo run -p genbench --release -- --radius 64 --reps 3 --json genbench.json
+```
+
+The tool lives in `tools/genbench`. It builds the release `mcrs`, or takes `--bin`. For each
+repetition it starts a server on a fresh world with a fixed seed and waits until the server is quiet. It then sends
+`tick freeze` and `forceload add` for every 16 by 16 chunk slice of the square from `-R` to `R`
+chunks. Generation ends at the first one-second window with less than 0.1 CPU-seconds after
+activity, sampled every 25 ms from the CPU time of the process. The server then stops with
+SIGTERM, and the tool reads the region files of the square.
+
+A result is valid only when every chunk of the square has the status `minecraft:full` and the
+server stopped cleanly. The tool reports columns per second, CPU-milliseconds per column,
+average busy cores, peak RSS, the tick time p50 and p99 that `tick query` reports, and the page faults on Linux.
+It also reads the `column_supply` lines of the server log and writes their sums and maximums to
+the JSON:
+
+- for the generator: `generator_lines`, `interval_us`, `busy_us`, `receive_us`, `finish_us`,
+  `dispatch_us`, `pack_tasks`, `pack_work_us`, `in_flight_max`, `queued_max`, `ready_max`,
+  `parked_max`, `staged_bytes_max`, `staged_max`, `staged_bytes_per_entry`, `fill_columns`,
+  `refills` and `evicted`;
+- for the cells: `cell_lines`, `cell_landed`, `cell_landed_max`, `cell_held_gets_max` and
+  `cell_deferred_max`.
+
+The server writes these lines at the level `DEBUG`; the tool turns them on with `RUST_LOG`.
+
+`--cpus 0-3` pins the server with `taskset` on Linux.
 
 ## Community
 

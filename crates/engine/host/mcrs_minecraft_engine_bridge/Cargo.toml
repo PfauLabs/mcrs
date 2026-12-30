@@ -11,23 +11,30 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
+mcrs_minecraft_item_registries = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
+bevy_tasks.workspace = true
 bytes.workspace = true
+mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_move_report.workspace = true
-mcrs_minecraft_move_validate = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_translation.workspace = true
 mcrs_minecraft_text.workspace = true
+mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_connection.workspace = true

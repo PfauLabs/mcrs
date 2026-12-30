@@ -12,6 +12,9 @@ one of the six crates, move one of their files, or add a file to one of the new 
 
 Names in this RFD drop the prefix `mcrs_minecraft_`. This RFD holds no code.
 
+RFD 81 supersedes each statement here about the tint map, `create_tints`, `stage_tint_square` and
+`tint_size`: the mesher computes the tint, and `render_sprites` holds no tint map.
+
 ## Problem
 
 The baseline `.deslop-please.allow` holds one line for each of the six crates. The limit of RFD 14
@@ -1046,7 +1049,9 @@ of `entity_visual` and adds no line.
 
 2026-12-09: the maintainer accepted the two rulings of step 4.
 
-- `dimensions`, `eye_height` and `box_height` are methods of `ClientEntity`.
+- `dimensions`, `eye_height` and `box_height` are methods of `ClientEntity`. **Superseded** on
+  2026-12-30: the functions `entity_size` and `entity_box` of `mcrs_minecraft_entity_visual` give
+  the size, the eye height and the box of each entity type.
 - `alerp` is a function of `mcrs_minecraft_trig`.
 
 2026-12-09: the cut of `render` and the GPU part of `entity_render` have a measured design. The

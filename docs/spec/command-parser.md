@@ -55,6 +55,8 @@ and the errors. It does not prescribe an architecture.
 - **Context**: the record of one parse level. It holds the source and the parsed nodes with
   their ranges. It also holds the parsed values by argument name, the command of the last
   parsed node, and the child context after a redirect.
+- **Pass**: the contexts of a chain (CMD-EXEC-001) from the start of a parse to the next redirect
+  whose target is the root. The context after that redirect starts a new pass.
 - **Range**: a pair of positions `[start, end]` with `start ≤ end`.
 - **Parse result**: a context, a final cursor and a list of errors (CMD-PARSE-006).
 - **Error**: an error kind, a position and arguments (CMD-ERR-001).
@@ -354,13 +356,17 @@ high.
 
 - **Inputs:** a node `N` that is added as a child of `P`, when `P` already has a child `C` with
   the name of `N`.
-- **Behavior:** `C` keeps its position. If `N` has a command, it replaces the command of `C`.
-  Each child of `N` is added to `C` by this same rule, in order.
-- **Postconditions:** a merge where a field of `N` differs from the field of `C` is an error.
-  The fields are the kind, the argument type, the requirement, the redirect, the source
-  modifier, the fork flag and the suggestion source (CMD-DEV-002).
+- **Behavior:** `C` keeps its position. If `N` has a command and `C` has none, `C` takes the
+  command of `N`. Each child of `N` is added to `C` by this same rule, in order.
+- **Postconditions:**
+  - A merge where `N` and `C` each have a command is an error (CMD-DEV-015).
+  - A merge where a field of `N` differs from the field of `C` is an error. The fields are the
+    kind, the argument type, the requirement, the redirect, the source modifier, the fork flag
+    and the suggestion source (CMD-DEV-002).
+  - The server must not start when a merge has an error. The error must name the node.
 
-Provenance: `library_source`. Kind: semantic. Confidence: high.
+Provenance: `library_source` for the merge, `design` for the errors. Kind: semantic, with
+deviations (CMD-DEV-002 and CMD-DEV-015). Confidence: high.
 
 ### CMD-TREE-004: Redirect
 
@@ -631,7 +637,7 @@ Provenance: `library_source`. Kind: wire. Confidence: high.
      `X` has no parsed nodes, the parent is the root of `X`, and the start is `s`.
   3. The final start is the smaller of the start and `c`.
 - **Postconditions:** the suggestions come from the children of the parent. The context for
-  the suggestion sources is `X`, with the values that it parsed.
+  the suggestion sources is `X`. CMD-EXEC-003 states the argument values that a source can read.
 
 Provenance: `library_source`. Kind: wire: the client uses the range of the reply. Confidence:
 high.
@@ -641,17 +647,26 @@ high.
 - **Behavior:** the truncated input is the command line up to `c`. Take the children of the
   parent whose requirement passes for the source (CMD-DEV-001). For each one, in order,
   collect its suggestions for the truncated input and the start.
-- **Postconditions:** a child that fails contributes no suggestions. The request always gets a
-  reply (CMD-DEV-008).
+- **Postconditions:**
+  - A child that fails contributes no suggestions.
+  - A child can need data that is not ready. `commands-packet.md`, CMDP-SUG-003, states how long
+    the reply waits for it. A child that is not ready at the end of that wait contributes no
+    suggestions.
+  - The latest request of a player always gets a reply (CMD-DEV-008).
 
-Provenance: `library_source`. Kind: semantic. Confidence: high.
+Provenance: `library_source` for the behavior, `design` for the postconditions. Kind: semantic,
+with deviations (CMD-DEV-001, CMD-DEV-008 and CMDP-DEV-005). Confidence: high.
 
 ### CMD-SUG-004: Suggestions of a node
 
 - A literal suggests its name when its name, in lower case, starts with the remaining input in
   lower case.
-- An argument with a suggestion source uses that source. An argument without one uses the
-  suggestions of its type.
+- An argument without a suggestion source uses the suggestions of its type.
+- An argument with a suggestion source uses that source. For each request, the source has one of
+  two results:
+  - It gives its own suggestions. The argument then has no suggestions of its type.
+  - It hands over to the type. The argument then has the suggestions that it has without a
+    source, for the same truncated input and the same start.
 
 Provenance: `library_source`. Kind: semantic. Confidence: high.
 
@@ -835,8 +850,8 @@ Confidence: high.
 - **Behavior:** a parse result is a chain of contexts: the top context, then each child
   context. The command line can run only when the last context has a command (CMD-PARSE-007,
   case 4). Each context before the last one is a modifier stage. The last one is the run stage.
-- **Postconditions:** the values of a context are visible only to that context. A value with
-  the same name in two contexts of one chain does not overwrite the other.
+- **Postconditions:** a value with the same name in two contexts of one chain does not
+  overwrite the other. CMD-EXEC-003 states which value counts for a read.
 
 Provenance: `library_source`. Kind: semantic. Confidence: high.
 
@@ -849,6 +864,30 @@ The results of a chain and the limits on its length and its forks belong to a sp
 of the command executor. That specification does not exist yet (section 12).
 
 Provenance: `library_source`. Kind: semantic. Confidence: high.
+
+### CMD-EXEC-003: The value of an argument
+
+- **Inputs:** a context `X` of a chain, and an argument `A`. The command, the source modifier or
+  a suggestion source of `X` reads the value of `A`.
+- **Behavior:**
+  1. Take the contexts of the pass of `X`, from the start of the pass to `X`.
+  2. The value of `A` is the value in the last of these contexts that has a value of `A`.
+  3. If no such context has a value of `A`, then `A` has no value for this read.
+- **Postconditions:** a read never gives a value from a context after `X`. A read never gives a
+  value from an earlier pass.
+- **Edge cases:** in this table, `x` is a child of the root and has the child `<p: word>`. The
+  children of `<p>` are the executable `h`, the literal `opt` and the literal `run`. `opt` has the
+  child `<n: integer>`, which redirects to `<p>`. `run` redirects to the root. The last two
+  columns show what the command of the last `h` reads.
+
+| Command line | `<p>` | `<n>` |
+|--------------|-------|-------|
+| `x bob h` | `bob` | no value |
+| `x bob opt 1 h` | `bob` | 1 |
+| `x bob opt 1 opt 2 h` | `bob` | 2 |
+| `x bob opt 1 run x amy h` | `amy` | no value |
+
+Provenance: `design`. Kind: deviation (CMD-DEV-016). Confidence: high.
 
 ---
 
@@ -1021,6 +1060,37 @@ Provenance: `library_source`. Kind: semantic. Confidence: high.
   character in an argument of the game fails with a syntax error. The server is then stricter
   than the client, as section 0.2.1 allows.
   An SNBT text in a data pack field fails in the same way (`snbt.md`, SNBT-ARG-004).
+
+### CMD-DEV-015: A second command on a node is an error
+
+- **Rule:** CMD-TREE-003.
+- **Reference:** the library replaces the command of the node with the command of the added node.
+  It reports no error, and the first command never runs.
+- **Reason:** the order of registration selects the command that runs. The author of the first
+  command gets no sign that it is lost.
+- **Visible to the client:** no. The server does not start, so no player can join. The error is
+  visible to the person who starts the server. A tree with no second command on a node gives the
+  same result as in the reference.
+- **Bug reference:** none.
+- **Test:** a differential test does not add a second command to a node.
+
+### CMD-DEV-016: A value stays visible after a redirect inside a pass
+
+- **Rule:** CMD-EXEC-003.
+- **Reference:** each redirect starts a new set of values, also a redirect whose target is not the
+  root. A command, a source modifier or a suggestion source reads only the values of its own
+  context. A read of an argument from an earlier context fails with an error that is not a syntax
+  error.
+- **Reason:** a node can offer options that redirect back to an earlier node. In the reference,
+  the command after such an option cannot read an argument that the player typed before it.
+- **Visible to the client:** yes, only for a command that reads an argument from before a redirect
+  to a node that is not the root. The player gets the result of the command. In the reference, the
+  player gets `command.failed` (`commands-packet.md`, CMDP-EXEC-005). For a suggestion source,
+  the player gets a list, and in the reference no reply (CMD-DEV-008). Such a read always fails in
+  the reference, so no vanilla command depends on it.
+- **Bug reference:** none.
+- **Test:** a differential test of the vanilla commands does not find this difference. A test of
+  CMD-EXEC-003 uses a tree of its own.
 
 ---
 

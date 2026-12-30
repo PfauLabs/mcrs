@@ -1,52 +1,36 @@
 use crate::ColumnEncoder;
 use crate::RegionDiskError;
 use crate::column_damage::{ColumnDamage, DamagedColumn, RegionDamage};
+use crate::column_decoder::{ColumnDecoder, decode_error};
 use crate::quarantine::{self, CopyFailure};
 use mcrs_engine_store::{
-    BatchRecord, ChunkVersion, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
-    RecordDecision, RecordSize, VersionedChunk,
+    BatchRecord, ChunkVersion, DecodeEnd, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
+    Reading, RecordDecision, RecordSize, VersionedChunk,
 };
+use std::collections::VecDeque;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_atomic_file::force_directory;
-use mcrs_minecraft_anvil::{
-    Chunk, ColumnTicks, PaletteLookup, Properties, SavedBlockTick, SavedFluidTick, Section,
-    StoredColumn, StoredSection, StoredTick, parse_chunk_in_slot,
-};
-use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_block::block_schema::PropertyValue;
-use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
-use mcrs_minecraft_block_entity::{GeneratedBlockEntity, JigsawFront, apply_load_defaults};
-use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_chunk::{
-    BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
-};
+use mcrs_minecraft_anvil::StoredColumn;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_heightmap::{
-    ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
-};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_region_file::{
-    HeldHeader, MethodRecovery, RecordCompression, RecordPayload, RegionError, RegionErrorKind,
-    RegionFile, RegionRecord, SynchronousWrites, external_file_name,
+    HeldHeader, RecordCompression, RecordPayload, RecordRead, RegionError, RegionErrorKind,
+    RegionFile, RegionRecord, StoredRecord, SynchronousWrites, external_file_name,
 };
-use mcrs_minecraft_registries::{Registries, Registry};
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, rl};
-use mcrs_minecraft_scheduled_tick::TickUrgency;
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_volume::ColumnLayout;
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
-use mcrs_voxel::{LocalPos, RegionPos};
+use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
 
-use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-
-const OPEN_REGIONS: usize = 4;
+const OPEN_REGIONS: usize = 32;
 
 const COPY_RETRY: Duration = Duration::from_secs(60);
-
-const SECTIONS_PER_COLUMN: i32 = 16;
 
 pub fn region_dir(world: &Path, dimension: &ResourceKeyBuf<Dimension>) -> Option<PathBuf> {
     Some(key_dir(world, "dimensions", dimension)?.join("region"))
@@ -72,12 +56,19 @@ fn key_dir(world: &Path, root: &str, dimension: &ResourceKeyBuf<Dimension>) -> O
     )
 }
 
+fn damage_or_access(RegionError { path, kind }: RegionError) -> RegionDiskError {
+    decode_error(RegionError {
+        path,
+        kind: kind.widen(),
+    })
+}
+
 pub struct RegionDisk {
     dir: PathBuf,
     layout: ColumnLayout,
     blocks: Blocks,
     registries: Registries,
-    open: FxHashMap<RegionPos, RegionFile>,
+    open: VecDeque<(RegionPos, RegionFile)>,
     held: FxHashMap<RegionPos, HeldHeader>,
     durable: FxHashMap<ColumnPos, ChunkVersion>,
     quarantine: Option<PathBuf>,
@@ -102,16 +93,6 @@ enum QuarantineCopy {
     Failed { at: Instant, cause: CopyFailure },
 }
 
-struct SavedRecord {
-    full: Option<StoredColumn>,
-    recovery: Option<MethodRecovery>,
-}
-
-enum DecodeFailure {
-    Access(RegionDiskError),
-    Damage(ColumnDamage),
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ColumnFate {
     Damaged,
@@ -126,7 +107,7 @@ impl RegionDisk {
             layout,
             blocks,
             registries,
-            open: FxHashMap::default(),
+            open: VecDeque::new(),
             held: FxHashMap::default(),
             durable: FxHashMap::default(),
             quarantine: None,
@@ -167,6 +148,49 @@ impl RegionDisk {
         }
     }
 
+    fn decoder(&self) -> ColumnDecoder {
+        ColumnDecoder {
+            layout: self.layout,
+            blocks: self.blocks.clone(),
+            registries: self.registries.clone(),
+        }
+    }
+
+    fn stored_record(&mut self, key: ColumnPos) -> Result<Option<StoredRecord>, RegionDiskError> {
+        let at = RegionPos::from(key);
+        if let Some(ColumnFate::Quarantined | ColumnFate::BelowFull) = self.fates.get(&key) {
+            return Ok(None);
+        }
+        let Some(region) = self.take_region(at)? else {
+            return Ok(None);
+        };
+        match region.stored_record(key).map_err(damage_or_access) {
+            Ok(record) => {
+                self.keep_open(at, region);
+                Ok(record)
+            }
+            Err(RegionDiskError::Damage(damage)) => {
+                self.quarantine(key, region, damage)?;
+                Ok(None)
+            }
+            Err(error) => {
+                self.release(at, region);
+                Err(error)
+            }
+        }
+    }
+
+    pub fn read_column(
+        &mut self,
+        key: ColumnPos,
+    ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
+        let Some(record) = self.stored_record(key)? else {
+            return Ok(DiskRead::Missing);
+        };
+        let decoded = self.decoder().decode(key, &record);
+        self.finish_read(key, decoded)
+    }
+
     fn path(&self, region: RegionPos) -> PathBuf {
         self.dir.join(format!("r.{}.{}.mca", region.x, region.z))
     }
@@ -176,6 +200,7 @@ impl DiskStore for RegionDisk {
     type Key = ColumnPos;
     type Chunk = StoredColumn;
     type Encoded = RecordPayload;
+    type Decoded = Result<Option<RecordRead<Option<StoredColumn>>>, RegionDiskError>;
     type Error = RegionDiskError;
     type Region = RegionPos;
 
@@ -183,27 +208,50 @@ impl DiskStore for RegionDisk {
         RegionPos::from(key)
     }
 
-    fn read(&mut self, key: ColumnPos) -> Result<DiskRead<StoredColumn>, Self::Error> {
-        let at = RegionPos::from(key);
-        if let Some(ColumnFate::Quarantined | ColumnFate::BelowFull) = self.fates.get(&key) {
-            return Ok(DiskRead::Missing);
-        }
-        let Some(region) = self.take_region(at)? else {
-            return Ok(DiskRead::Missing);
+    fn read(
+        &mut self,
+        key: ColumnPos,
+        begin: impl FnOnce() -> DecodeEnd<Self>,
+    ) -> Reading<StoredColumn, RegionDiskError> {
+        let Some(pool) = AsyncComputeTaskPool::try_get() else {
+            return Reading::Done(self.read_column(key));
         };
-        let read = match self.decode(key, &region) {
+        let record = match self.stored_record(key) {
+            Ok(Some(record)) => record,
+            Ok(None) => return Reading::Done(Ok(DiskRead::Missing)),
+            Err(error) => return Reading::Done(Err(error)),
+        };
+        let decoder = self.decoder();
+        let end = begin();
+        pool.spawn(async move { end.finish(decoder.decode(key, &record)) })
+            .detach();
+        Reading::Started
+    }
+
+    fn finish_read(
+        &mut self,
+        key: ColumnPos,
+        decoded: Self::Decoded,
+    ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
+        let read = match decoded {
             Ok(read) => read,
-            Err(DecodeFailure::Access(error)) => {
-                self.release(at, region);
-                return Err(error);
+            Err(RegionDiskError::Damage(damage)) => {
+                match self.take_region(RegionPos::from(key)) {
+                    Ok(Some(region)) => self.quarantine(key, region, damage)?,
+                    Ok(None) => {}
+                    Err(error) => {
+                        self.fates.insert(key, ColumnFate::Damaged);
+                        return Err(error.into());
+                    }
+                }
+                return Ok(DiskRead::Missing);
             }
-            Err(DecodeFailure::Damage(damage)) => return self.quarantine(key, region, damage),
+            Err(error) => return Err(error),
         };
-        self.keep_open(at, region);
         let Some(read) = read else {
             return Ok(DiskRead::Missing);
         };
-        let Some(chunk) = read.full else {
+        let Some(chunk) = read.value else {
             self.fates.insert(key, ColumnFate::BelowFull);
             return Ok(DiskRead::Missing);
         };
@@ -218,7 +266,7 @@ impl DiskStore for RegionDisk {
             ?key,
             stub = ?recovery.stub,
             selected = ?recovery.selected,
-            "an external column file has another compression than its stub, the column loads with the compression of its bytes and is written again"
+            "an external column file has another compression than its stub, the column loads with the compression of its bytes"
         );
         Ok(DiskRead::Recovered(chunk))
     }
@@ -247,9 +295,17 @@ impl DiskStore for RegionDisk {
         &mut self,
         key: ColumnPos,
         column: &StoredColumn,
-        _: impl FnOnce() -> EncodeEnd<RecordPayload, RegionDiskError>,
+        begin: impl FnOnce() -> EncodeEnd<Self>,
     ) -> Encoding<RecordPayload, RegionDiskError> {
-        Encoding::Done(self.encoder().encode(key, column))
+        let encoder = self.encoder();
+        let Some(pool) = AsyncComputeTaskPool::try_get() else {
+            return Encoding::Done(encoder.encode(key, column));
+        };
+        let column = column.clone();
+        let end = begin();
+        pool.spawn(async move { end.finish(encoder.encode(key, &column)) })
+            .detach();
+        Encoding::Started
     }
 
     fn record_size(&self, payload: &RecordPayload) -> RecordSize {
@@ -304,54 +360,12 @@ impl DiskStore for RegionDisk {
 }
 
 impl RegionDisk {
-    fn decode(
-        &self,
-        key: ColumnPos,
-        region: &RegionFile,
-    ) -> Result<Option<SavedRecord>, DecodeFailure> {
-        let Some(biomes) = self.registries.registry::<BiomeFile>() else {
-            return Err(DecodeFailure::Access(RegionDiskError::NoBiomes));
-        };
-        let absent_biome = biomes
-            .by_name(rl!("minecraft:plains"))
-            .and_then(|id| id.narrow().ok())
-            .unwrap_or_default();
-        let is_structure = |id: ResourceLocation<'_>| {
-            self.registries
-                .id_of(rl!("minecraft:worldgen/structure"), id)
-                .is_some()
-        };
-        let read = region.read_record(key, |nbt| {
-            let mut blocks = CorpusBlockStates(&self.blocks);
-            let mut biomes = RegistryBiomes(biomes);
-            parse_chunk_in_slot(key, nbt, &mut blocks, &mut biomes, is_structure)
-        });
-        let read = read.map_err(|RegionError { path, kind }| match kind {
-            RegionErrorKind::Io(source) => {
-                let kind = RegionErrorKind::Io(source);
-                DecodeFailure::Access(RegionError { path, kind }.into())
-            }
-            damage => DecodeFailure::Damage(ColumnDamage::Record(damage)),
-        })?;
-        let Some(read) = read else {
-            return Ok(None);
-        };
-        let full = (read.value.status == ChunkStatus::Full)
-            .then(|| stored(read.value, self.layout, &self.blocks, absent_biome))
-            .transpose()
-            .map_err(|error| DecodeFailure::Damage(ColumnDamage::Content(Box::new(error))))?;
-        Ok(Some(SavedRecord {
-            full,
-            recovery: read.recovery,
-        }))
-    }
-
     fn quarantine(
         &mut self,
         key: ColumnPos,
         region: RegionFile,
         damage: ColumnDamage,
-    ) -> Result<DiskRead<StoredColumn>, RegionDiskError> {
+    ) -> Result<(), RegionDiskError> {
         let at = RegionPos::from(key);
         let damage = RegionDamage(vec![DamagedColumn {
             column: key,
@@ -362,7 +376,7 @@ impl RegionDisk {
         match copied {
             Ok(damage) => {
                 self.give_up(damage);
-                Ok(DiskRead::Missing)
+                Ok(())
             }
             Err(error) => {
                 self.fates.insert(key, ColumnFate::Damaged);
@@ -398,13 +412,18 @@ impl RegionDisk {
             if damage.iter().any(|listed| listed.column == column) {
                 continue;
             }
-            match self.decode(column, region) {
+            let decoded = match region.stored_record(column) {
+                Ok(Some(record)) => self.decoder().decode(column, &record),
+                Ok(None) => continue,
+                Err(error) => Err(damage_or_access(error)),
+            };
+            match decoded {
                 Ok(_) => {}
-                Err(DecodeFailure::Damage(found)) => damage.push(DamagedColumn {
+                Err(RegionDiskError::Damage(found)) => damage.push(DamagedColumn {
                     column,
                     damage: found,
                 }),
-                Err(DecodeFailure::Access(error)) => return Err(error),
+                Err(error) => return Err(error),
             }
         }
         Ok(RegionDamage(damage))
@@ -419,23 +438,20 @@ impl RegionDisk {
         if damage.0.is_empty() {
             return Ok(damage);
         }
-        let copied = match (self.copies.get(&at), self.quarantine.as_deref()) {
-            (Some(QuarantineCopy::Made), _) => return Ok(damage),
-            (
-                Some(&QuarantineCopy::Failed {
-                    at: failed_at,
-                    cause,
-                }),
-                _,
-            ) if failed_at.elapsed() < COPY_RETRY => {
+        let Some(root) = self.quarantine.as_deref() else {
+            return Err(RegionDiskError::NoQuarantine { region: at, damage });
+        };
+        match self.copies.get(&at) {
+            Some(QuarantineCopy::Made) => return Ok(damage),
+            Some(&QuarantineCopy::Failed {
+                at: failed_at,
+                cause,
+            }) if failed_at.elapsed() < COPY_RETRY => {
                 return Err(RegionDiskError::CopyPaused { region: at, cause });
             }
-            (_, Some(root)) => {
-                quarantine::quarantine_region(root, region, &damage).map_err(CopyFailure::from)
-            }
-            (_, None) => Err(CopyFailure::NoDirectory),
-        };
-        match copied {
+            _ => {}
+        }
+        match quarantine::quarantine_region(root, region, &damage).map_err(CopyFailure::from) {
             Ok(copy) => {
                 tracing::error!(
                     region = ?at,
@@ -464,12 +480,11 @@ impl RegionDisk {
 
     fn keep_open(&mut self, at: RegionPos, region: RegionFile) {
         if self.open.len() >= OPEN_REGIONS
-            && let Some(oldest) = self.open.keys().next().copied()
-            && let Some(closed) = self.open.remove(&oldest)
+            && let Some((oldest, closed)) = self.open.pop_front()
         {
             self.release(oldest, closed);
         }
-        self.open.insert(at, region);
+        self.open.push_back((at, region));
     }
 
     fn release(&mut self, at: RegionPos, region: RegionFile) {
@@ -479,7 +494,8 @@ impl RegionDisk {
     }
 
     fn take_region(&mut self, at: RegionPos) -> Result<Option<RegionFile>, RegionError> {
-        if let Some(region) = self.open.remove(&at) {
+        let index = self.open.iter().position(|(open_at, _)| *open_at == at);
+        if let Some((_, region)) = index.and_then(|index| self.open.remove(index)) {
             return Ok(region.exists().then_some(region));
         }
         let opened = match self.held.get(&at) {
@@ -580,209 +596,26 @@ impl fmt::Debug for RegionDisk {
     }
 }
 
-pub struct CorpusBlockStates<'a>(pub &'a BlockDefinitions);
-
-impl PaletteLookup<VoxelId> for CorpusBlockStates<'_> {
-    fn resolve(&mut self, name: &str, properties: Properties<'_>) -> Option<VoxelId> {
-        let block = self.0.block(name)?;
-        let mut id = block.default_state_id;
-        for (property, text) in properties.iter() {
-            id = block.with_text(id, property, text)?;
-        }
-        Some(VoxelId::from(id))
-    }
-}
-
-pub struct RegistryBiomes<'a>(pub &'a Registry<BiomeFile>);
-
-impl PaletteLookup<u8> for RegistryBiomes<'_> {
-    fn resolve(&mut self, name: &str, _properties: Properties<'_>) -> Option<u8> {
-        let name = ResourceLocationBuf::read(name).ok()?;
-        self.0.by_name(&name).and_then(|id| id.narrow().ok())
-    }
-}
-
-fn stored_blocks(
-    blocks: Option<PalettedContainer<VoxelId, { SectionPos::SIZE }>>,
-) -> Result<ChunkBlocks, RegionDiskError> {
-    let container = blocks.unwrap_or(PalettedContainer::Homogeneous(VoxelId(0)));
-    let state = |voxel: VoxelId| {
-        BlockStateId::checked(voxel.0, usize::MAX).ok_or(RegionDiskError::UnknownBlock(voxel.0))
-    };
-    if let PalettedContainer::Homogeneous(voxel) = container {
-        return Ok(ChunkBlocks::new(VoxelPalette::homogeneous(state(voxel)?)));
-    }
-    let mut cells = Vec::with_capacity(LocalPos::COUNT);
-    for y in 0..SectionPos::SIZE {
-        for z in 0..SectionPos::SIZE {
-            for x in 0..SectionPos::SIZE {
-                let voxel = container.get(x, y, z).ok_or(RegionDiskError::Container)?;
-                cells.push(state(voxel)?);
-            }
-        }
-    }
-    Ok(ChunkBlocks::new(
-        VoxelPalette::from_cells(&cells).ok_or(RegionDiskError::Container)?,
-    ))
-}
-
-fn stored(
-    chunk: Chunk,
-    layout: ColumnLayout,
-    blocks: &Blocks,
-    absent_biome: u8,
-) -> Result<StoredColumn, RegionDiskError> {
-    if !chunk.decode_report.is_clean() {
-        tracing::warn!(
-            column = ?chunk.pos,
-            report = ?chunk.decode_report,
-            "entries of the column did not decode and are dropped from its next write"
-        );
-    }
-    let ticks = ticks_of(chunk.block_ticks, chunk.fluid_ticks);
-    let mut sections = chunk.sections;
-    sections.retain(|section| section.block_states.is_some());
-    sections.sort_by_key(|section| section.y);
-    let min_section_y = sections.first().map_or(0, |section| i32::from(section.y));
-    let subsequent_y = sections.last().map_or(0, |section| i32::from(section.y)) + 1;
-    let height = u32::try_from((subsequent_y - min_section_y).max(0) * SECTIONS_PER_COLUMN)
-        .unwrap_or_default();
-    let base = min_section_y * SECTIONS_PER_COLUMN;
-    let heights = |raw: &Option<Vec<i64>>| {
-        raw.as_deref()
-            .and_then(|raw| ColumnHeights::from_raw(height, base, raw))
-            .ok_or(RegionDiskError::MissingHeightmaps)
-    };
-    let saved_heightmaps = ColumnHeightmapSet {
-        surface: SurfaceHeightmap(heights(&chunk.heightmaps.world_surface)?),
-        solid: SolidHeightmap(heights(&chunk.heightmaps.ocean_floor)?),
-        motion: MotionHeightmap(heights(&chunk.heightmaps.motion_blocking)?),
-        no_leaves: NoLeavesHeightmap(heights(&chunk.heightmaps.motion_blocking_no_leaves)?),
-    };
-    let mut heightmaps = ColumnHeightmapSet::new(layout);
-    heightmaps.raise_to(&saved_heightmaps);
-    let mut column = StoredColumn::new(chunk.status, layout.min_section_y(), heightmaps);
-    column.is_light_on = chunk.is_light_on;
-    column.inhabited_time = chunk.inhabited_time;
-    column.last_update = chunk.last_update;
-    column.sections = dense_sections(sections, layout, absent_biome)?;
-    for mut compound in chunk.block_entities {
-        let Some(kind) = compound.get_string("id").and_then(BlockEntityType::read) else {
-            column.unknown_block_entities.push(compound);
-            continue;
-        };
-        let front = jigsaw_front(&column, chunk.pos, blocks, &compound);
-        apply_load_defaults(kind, &mut compound, front);
-        if GeneratedBlockEntity::kind_of(kind.as_static_str()).is_some() {
-            column
-                .block_entities
-                .push(GeneratedBlockEntity::from_compound(&compound)?);
-        } else {
-            column.unknown_block_entities.push(compound);
-        }
-    }
-    column.retrogen = chunk.retrogen;
-    column.ticks = ticks;
-    column.structures = chunk.structures;
-    column.post_processing = chunk.post_processing;
-    column.upgrade_data = chunk.upgrade_data;
-    column.blending_data = chunk.blending_data;
-    Ok(column)
-}
-
-fn jigsaw_front(
-    column: &StoredColumn,
-    pos: ColumnPos,
-    blocks: &Blocks,
-    compound: &NbtCompound,
-) -> JigsawFront {
-    let (Some(x), Some(y), Some(z)) = (
-        compound.get_int("x"),
-        compound.get_int("y"),
-        compound.get_int("z"),
-    ) else {
-        return JigsawFront::default();
-    };
-    let Some(state) = column.block_state(pos, BlockPos::new(x, y, z)) else {
-        return JigsawFront::default();
-    };
-    match blocks
-        .owner(state)
-        .and_then(|block| block.value_of(state, "orientation"))
-    {
-        Some(PropertyValue::Str(orientation)) => JigsawFront::of_orientation(orientation),
-        _ => JigsawFront::default(),
-    }
-}
-
-fn dense_sections(
-    sections: Vec<Section>,
-    layout: ColumnLayout,
-    absent_biome: u8,
-) -> Result<Vec<StoredSection>, RegionDiskError> {
-    let mut sections = sections.into_iter().peekable();
-    layout
-        .section_ys()
-        .map(|y| {
-            while sections
-                .next_if(|section| i32::from(section.y) < y)
-                .is_some()
-            {}
-            let section = sections.next_if(|section| i32::from(section.y) == y);
-            let Some(section) = section else {
-                return Ok(StoredSection::new(
-                    stored_blocks(None)?,
-                    VoxelPalette::homogeneous(absent_biome),
-                    None,
-                    None,
-                ));
-            };
-            Ok(StoredSection::new(
-                stored_blocks(section.block_states)?,
-                VoxelPalette(
-                    section
-                        .biomes
-                        .unwrap_or(PalettedContainer::Homogeneous(absent_biome)),
-                ),
-                section.block_light.map(|light| {
-                    BlockLight(mcrs_minecraft_chunk::LightStorage::from_nibbles(&light))
-                }),
-                section.sky_light.map(|light| {
-                    SkyLight(mcrs_minecraft_chunk::LightStorage::from_nibbles(&light))
-                }),
-            ))
-        })
-        .collect()
-}
-
-fn ticks_of(block: Vec<SavedBlockTick>, fluid: Vec<SavedFluidTick>) -> ColumnTicks {
-    fn stored_tick<T>(pos: BlockPos, kind: T, delay: i32, priority: i32) -> StoredTick<T> {
-        StoredTick::new(pos, kind, delay, TickUrgency::from_saved(priority))
-    }
-    ColumnTicks::new(
-        block
-            .into_iter()
-            .map(|tick| stored_tick(tick.pos, tick.kind.id(), tick.delay, tick.priority))
-            .collect(),
-        fluid
-            .into_iter()
-            .map(|tick| stored_tick(tick.pos, tick.kind.id(), tick.delay, tick.priority))
-            .collect(),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::column_decoder::stored;
     use crate::column_encoder::{chunk_of, heightmaps_of, intern_biomes, intern_blocks};
     use mcrs_engine_store::{ChunkVersion, DiskStore};
-    use mcrs_minecraft_anvil::PaletteNames;
+    use mcrs_minecraft_anvil::{Chunk, PaletteNames, StoredSection, StoredTick};
+    use mcrs_minecraft_biome_file::BiomeFile;
+    use mcrs_minecraft_block_entity::{JigsawFront, SavedBlockEntity, TypedBlockEntity};
+    use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
-    use mcrs_minecraft_chunk::{LightStorage, VoxelPalette};
+    use mcrs_minecraft_chunk::{
+        BlockLight, ChunkBlocks, ColumnHeights, LightStorage, PalettedContainer, SkyLight, VoxelId,
+        VoxelPalette,
+    };
+    use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_region_file::SECTOR_BYTES;
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
-    use mcrs_voxel::BlockPos;
+    use mcrs_voxel::{BlockPos, LocalPos};
     use std::path::Path;
 
     fn temp_dir(name: &str) -> PathBuf {
@@ -806,7 +639,7 @@ mod tests {
     }
 
     fn read_back(disk: &mut RegionDisk, key: ColumnPos) -> StoredColumn {
-        disk.read(key).unwrap().chunk().unwrap().chunk
+        disk.read_column(key).unwrap().chunk().unwrap().chunk
     }
 
     fn full_maps() -> ColumnHeightmapSet {
@@ -914,7 +747,12 @@ mod tests {
             neighbour.sections[0].blocks.get_cell(0, 0, 0),
             Some(test_corpus().0.default_state_of(Block::Dirt.id()))
         );
-        assert!(disk.read(ColumnPos::new(0, 0)).unwrap().chunk().is_none());
+        assert!(
+            disk.read_column(ColumnPos::new(0, 0))
+                .unwrap()
+                .chunk()
+                .is_none()
+        );
         let _ = std::fs::remove_dir_all(Path::new(&dir));
     }
 
@@ -1069,10 +907,20 @@ mod tests {
             .references
             .insert(id, BTreeSet::from([ColumnPos::new(4, 5)]));
         let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
-        chunk.unknown_block_entities.push(raw);
+        chunk.block_entities.push(SavedBlockEntity::Kept(raw));
         let spawner =
-            GeneratedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
-        chunk.block_entities.push(spawner);
+            TypedBlockEntity::mob_spawner(BlockPos::new(7, 8, 9), "minecraft:cave_spider");
+        let spawner = SavedBlockEntity::from_typed(spawner).unwrap();
+        chunk.block_entities.push(
+            SavedBlockEntity::read_placed(
+                spawner.saved().clone(),
+                BlockEntityType::MobSpawner,
+                BlockPos::new(7, 8, 9),
+                JigsawFront::default(),
+            )
+            .entity,
+        );
+        place(&mut chunk, Block::Spawner, [7, 8, 9]);
         chunk.structures = structures;
         chunk.post_processing = vec![vec![5], Vec::new()];
         chunk.upgrade_data.sides = 3;
@@ -1115,14 +963,169 @@ mod tests {
 
         let mut disk = RegionDisk::new(dir.clone(), one_section(), blocks, registries);
         let read = read_back(&mut disk, ColumnPos::new(0, 0));
-        assert_eq!(read.unknown_block_entities, written.unknown_block_entities);
-        assert_eq!(read.block_entities, written.block_entities);
+        let saved = |column: &[SavedBlockEntity]| {
+            column
+                .iter()
+                .map(|entity| entity.saved().clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(saved(&read.block_entities), saved(&written.block_entities));
         assert_eq!(read.structures, written.structures);
         assert_eq!(read.post_processing, written.post_processing);
         assert_eq!(read.upgrade_data.sides, written.upgrade_data.sides);
         assert_eq!(read.blending_data, written.blending_data);
         assert_eq!(read.ticks, written.ticks);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_block_entity_that_does_not_decode_is_written_again_as_it_was_saved() {
+        use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+
+        let mut raw = NbtCompound::new();
+        raw.put_string("id", "minecraft:mob_spawner".to_owned());
+        raw.put_int("x", 1);
+        raw.put_int("y", 2);
+        raw.put_int("z", 3);
+        raw.put_int("SpawnData", 1);
+        let mut chest = NbtCompound::new();
+        chest.put_string("id", "minecraft:chest".to_owned());
+        chest.put_int("x", 2);
+        chest.put_int("y", 2);
+        chest.put_int("z", 3);
+        chest.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = NbtCompound::new();
+        stack.put_string("id", "minecraft:bread".to_owned());
+        chest.put_list("Items", vec![NbtTag::Compound(stack)]);
+        let mut nameless = NbtCompound::new();
+        nameless.put_int("id", 7);
+        nameless.put_string("x", "east".to_owned());
+        let placed = |compound, kind, at| {
+            SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default()).entity
+        };
+        let entries = [
+            placed(raw, BlockEntityType::MobSpawner, BlockPos::new(1, 2, 3)),
+            placed(chest, BlockEntityType::Chest, BlockPos::new(2, 2, 3)),
+            SavedBlockEntity::Kept(nameless),
+        ];
+        let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
+        chunk.block_entities.extend(entries.clone());
+        place(&mut chunk, Block::Spawner, [1, 2, 3]);
+        place(&mut chunk, Block::Chest, [2, 2, 3]);
+
+        for save in ["undecodable_first", "undecodable_again"] {
+            let dir = temp_dir(save);
+            let _ = std::fs::remove_dir_all(&dir);
+            write(
+                &mut disk_in(dir.clone()),
+                ColumnPos::new(0, 0),
+                VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk,
+                },
+            )
+            .unwrap();
+            chunk = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
+            assert_eq!(chunk.block_entities, entries);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn a_column_loads_each_block_entity_by_its_position_and_the_block_there() {
+        let entry = |kind: Option<BlockEntityType>, [x, y, z]: [i32; 3], table: &str| {
+            let mut compound = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
+            compound.put_int("x", x);
+            compound.put_int("y", y);
+            compound.put_int("z", z);
+            compound.put_string("LootTable", table.to_owned());
+            match kind {
+                Some(kind) => {
+                    let at = BlockPos::new(x, y, z);
+                    SavedBlockEntity::read_placed(compound, kind, at, JigsawFront::default()).entity
+                }
+                None => SavedBlockEntity::Kept(compound),
+            }
+        };
+        let chest = |at, table| entry(Some(BlockEntityType::Chest), at, table);
+        let furnace = |at| entry(Some(BlockEntityType::Furnace), at, "test:furnace");
+        let nameless = |at| entry(None, at, "test:nameless");
+
+        let mut chunk = column(Block::Stone, biome(), ChunkStatus::Full);
+        for x in 1..6 {
+            place(&mut chunk, Block::Chest, [x, 2, 3]);
+        }
+        chunk.block_entities = vec![
+            chest([17, 2, 3], "test:wrapped"),
+            chest([2, 2, 3], "test:earlier"),
+            chest([2, 2, 3], "test:later"),
+            furnace([3, 2, 3]),
+            chest([3, 2, 3], "test:beside_a_kept_entry"),
+            chest([4, 2, 3], "test:beside_a_kept_entry"),
+            nameless([4, 2, 3]),
+            furnace([5, 2, 3]),
+            furnace([5, 2, 3]),
+            chest([6, 2, 3], "test:on_stone"),
+            chest([1, 40, 3], "test:outside"),
+        ];
+        let lost = |entry: SavedBlockEntity| {
+            let mut compound = entry.saved().clone();
+            compound.put_byte("keepPacked", 0);
+            SavedBlockEntity::Kept(compound)
+        };
+        let loaded = vec![
+            chest([1, 2, 3], "test:wrapped"),
+            chest([2, 2, 3], "test:later"),
+            lost(furnace([3, 2, 3])),
+            chest([3, 2, 3], "test:beside_a_kept_entry"),
+            chest([4, 2, 3], "test:beside_a_kept_entry"),
+            nameless([4, 2, 3]),
+            lost(furnace([5, 2, 3])),
+            lost(furnace([5, 2, 3])),
+            lost(chest([6, 2, 3], "test:on_stone")),
+            lost(chest([1, 40, 3], "test:outside")),
+        ];
+        let kinds = |entries: &[SavedBlockEntity]| {
+            entries
+                .iter()
+                .map(SavedBlockEntity::is_opaque)
+                .collect::<Vec<_>>()
+        };
+
+        let dir = temp_dir("block_entities_by_position");
+        let _ = std::fs::remove_dir_all(&dir);
+        write(
+            &mut disk_in(dir.clone()),
+            ColumnPos::new(0, 0),
+            VersionedChunk {
+                version: ChunkVersion::default(),
+                chunk,
+            },
+        )
+        .unwrap();
+        let read = read_back(&mut disk_in(dir.clone()), ColumnPos::new(0, 0));
+        let compounds = |entries: &[SavedBlockEntity]| {
+            entries
+                .iter()
+                .map(|entity| entity.saved().clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(compounds(&read.block_entities), compounds(&loaded));
+        assert_eq!(
+            kinds(&read.block_entities),
+            [
+                false, false, true, false, false, true, true, true, true, true
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn place(column: &mut StoredColumn, block: Block, [x, y, z]: [usize; 3]) {
+        let state = test_corpus().0.default_state_of(block.id());
+        column.sections[0]
+            .blocks
+            .make_mut()
+            .set_cell(x, y, z, state);
     }
 
     fn disk_in(dir: PathBuf) -> RegionDisk {
@@ -1169,11 +1172,11 @@ mod tests {
         drop(file);
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read(pos).unwrap().chunk().is_none());
+        assert!(disk.read_column(pos).unwrap().chunk().is_none());
         let attempt = dir.join("quarantine/r.0.0/attempt-1");
         assert!(attempt.join("r.0.0.mca").is_file());
         assert!(attempt.join("report.txt").is_file());
-        assert!(disk.read(pos).unwrap().chunk().is_none());
+        assert!(disk.read_column(pos).unwrap().chunk().is_none());
         assert!(!dir.join("quarantine/r.0.0/attempt-2").exists());
 
         write(
@@ -1220,7 +1223,7 @@ mod tests {
             .unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read(pos).unwrap().chunk().is_none());
+        assert!(disk.read_column(pos).unwrap().chunk().is_none());
         assert!(dir.join("quarantine/r.0.0/attempt-1/r.0.0.mca").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1240,7 +1243,7 @@ mod tests {
         let saved = std::fs::read(&region).unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read(pos).unwrap().chunk().is_none());
+        assert!(disk.read_column(pos).unwrap().chunk().is_none());
         assert!(!dir.join("quarantine").exists());
         write(
             &mut disk,
@@ -1288,8 +1291,8 @@ mod tests {
             .unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read(bad).unwrap().chunk().is_none());
-        assert!(disk.read(good).unwrap().chunk().is_some());
+        assert!(disk.read_column(bad).unwrap().chunk().is_none());
+        assert!(disk.read_column(good).unwrap().chunk().is_some());
         assert!(!dir.join("quarantine/r.0.0/attempt-2").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1312,7 +1315,7 @@ mod tests {
         );
         assert!(dir.join("r.0.0.mca").is_file());
         assert!(
-            disk_in(dir.clone()).read(failing).is_err(),
+            disk_in(dir.clone()).read_column(failing).is_err(),
             "a file that cannot be read is not a missing column"
         );
 
@@ -1344,7 +1347,7 @@ mod tests {
         )
         .unwrap();
         let mut disk = disk_in(dir.clone());
-        assert!(disk.read(failed).unwrap().chunk().is_some());
+        assert!(disk.read_column(failed).unwrap().chunk().is_some());
         let mut bytes = std::fs::read(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir(&path).unwrap();
@@ -1353,8 +1356,8 @@ mod tests {
         bytes[..4].copy_from_slice(&((3u32 << 8) | 1).to_be_bytes());
         std::fs::write(&path, bytes).unwrap();
         let region = RegionPos::new(0, 0);
-        for x in 1..32 {
-            if !disk.open.contains_key(&region) {
+        for x in 1..=i32::try_from(OPEN_REGIONS).unwrap() {
+            if !disk.open.iter().any(|(open_at, _)| *open_at == region) {
                 break;
             }
             write(
@@ -1364,7 +1367,7 @@ mod tests {
             )
             .unwrap();
         }
-        assert!(!disk.open.contains_key(&region));
+        assert!(!disk.open.iter().any(|(open_at, _)| *open_at == region));
 
         write(&mut disk, later, versioned(Block::Stone, ChunkStatus::Full)).unwrap();
         let bytes = std::fs::read(&path).unwrap();
@@ -1388,7 +1391,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("region")).unwrap();
         std::fs::write(dir.join("region/r.0.0.mca"), [0u8; 2]).unwrap();
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read(pos).unwrap().chunk().is_none());
+        assert!(disk.read_column(pos).unwrap().chunk().is_none());
         assert!(!dir.join("quarantine").exists());
 
         write(
@@ -1468,7 +1471,7 @@ mod tests {
 
         let mut disk = disk_with_quarantine(&dir);
         assert!(
-            disk.read(pos).is_err(),
+            disk.read_column(pos).is_err(),
             "a failed copy must not look missing"
         );
         assert!(write(&mut disk, pos, versioned(Block::Dirt, ChunkStatus::Full)).is_err());
@@ -1479,12 +1482,12 @@ mod tests {
 
         std::fs::remove_file(dir.join("quarantine")).unwrap();
         assert!(
-            disk.read(pos).is_err() && !dir.join("quarantine").exists(),
+            disk.read_column(pos).is_err() && !dir.join("quarantine").exists(),
             "a read soon after a failed copy does not copy the region again"
         );
         disk.begin_flush();
         assert!(
-            disk.read(pos).unwrap().chunk().is_none(),
+            disk.read_column(pos).unwrap().chunk().is_none(),
             "a flush ends the pause of the copy"
         );
         assert!(dir.join("quarantine/r.0.0/attempt-1/r.0.0.mca").is_file());
@@ -1513,7 +1516,7 @@ mod tests {
             std::fs::write(&region, &damaged).unwrap();
 
             let mut disk = disk_in(dir.join("region"));
-            assert!(disk.read(pos).is_err(), "{name}");
+            assert!(disk.read_column(pos).is_err(), "{name}");
             assert!(
                 write(&mut disk, pos, versioned(Block::Dirt, ChunkStatus::Full)).is_err(),
                 "{name}"
@@ -1527,7 +1530,7 @@ mod tests {
         let dir = temp_dir("release");
         let _ = std::fs::remove_dir_all(&dir);
         let mut disk = disk_with_quarantine(&dir);
-        for x in 0..5 {
+        for x in 0..=i32::try_from(OPEN_REGIONS).unwrap() {
             write(
                 &mut disk,
                 ColumnPos::new(x * 32, 0),
@@ -1538,9 +1541,9 @@ mod tests {
             )
             .unwrap();
         }
-        for x in 0..5 {
+        for x in 0..=i32::try_from(OPEN_REGIONS).unwrap() {
             assert!(
-                disk.read(ColumnPos::new(x * 32, 0))
+                disk.read_column(ColumnPos::new(x * 32, 0))
                     .unwrap()
                     .chunk()
                     .is_some()
@@ -1554,9 +1557,83 @@ mod tests {
         let dir = temp_dir("missing");
         let _ = std::fs::remove_dir_all(&dir);
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read(ColumnPos::new(0, 0)).unwrap().chunk().is_none());
+        assert!(
+            disk.read_column(ColumnPos::new(0, 0))
+                .unwrap()
+                .chunk()
+                .is_none()
+        );
         assert!(!dir.join("quarantine").exists());
     }
+
+    #[test]
+    fn a_region_read_as_absent_finds_a_column_written_to_it_later() {
+        let dir = temp_dir("absent_then_written");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut disk = disk_with_quarantine(&dir);
+        let key = ColumnPos::new(3, 4);
+        assert!(disk.read_column(key).unwrap().chunk().is_none());
+        let others =
+            (1..=i32::try_from(OPEN_REGIONS).unwrap()).map(|region| ColumnPos::new(32 * region, 0));
+        for written in std::iter::once(key).chain(others) {
+            write(
+                &mut disk,
+                written,
+                VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk: column(Block::Stone, biome(), ChunkStatus::Full),
+                },
+            )
+            .unwrap();
+        }
+        assert!(
+            disk.read_column(key).unwrap().chunk().is_some(),
+            "a region that the disk created is present after its handle closes"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_region_file_that_appears_after_a_missing_read_keeps_its_columns() {
+        let dir = temp_dir("appears_later");
+        let _ = std::fs::remove_dir_all(&dir);
+        let [read_first, saved, written] = [0, 1, 2].map(|x| ColumnPos::new(x, 0));
+        for (name, reads_again) in [("read and write", false), ("two reads", true)] {
+            let mut disk = disk_with_quarantine(&dir);
+            assert!(
+                disk.read_column(read_first).unwrap().chunk().is_none(),
+                "{name}"
+            );
+            write(
+                &mut disk_with_quarantine(&dir),
+                saved,
+                versioned(Block::Dirt, ChunkStatus::Full),
+            )
+            .unwrap();
+            if reads_again {
+                assert!(disk.read_column(saved).unwrap().chunk().is_some(), "{name}");
+            }
+            write(
+                &mut disk,
+                written,
+                versioned(Block::Stone, ChunkStatus::Full),
+            )
+            .unwrap();
+            for key in [saved, written] {
+                assert!(
+                    disk_with_quarantine(&dir)
+                        .read_column(key)
+                        .unwrap()
+                        .chunk()
+                        .is_some(),
+                    "{name}: the column {key:?} is lost"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
     fn quarantine_copies_an_external_column_beside_its_region() {
         let dir = temp_dir("quarantine_external");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1572,7 +1649,12 @@ mod tests {
         std::fs::write(region_dir.join("c.0.0.mcc"), b"not a compressed chunk").unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        assert!(disk.read(ColumnPos::new(0, 0)).unwrap().chunk().is_none());
+        assert!(
+            disk.read_column(ColumnPos::new(0, 0))
+                .unwrap()
+                .chunk()
+                .is_none()
+        );
         let attempt = dir.join("quarantine/r.0.0/attempt-1");
         assert!(attempt.join("r.0.0.mca").is_file());
         assert!(attempt.join("c.0.0.mcc").is_file());
@@ -1580,7 +1662,10 @@ mod tests {
         std::fs::remove_file(region_dir.join("c.0.0.mcc")).unwrap();
         let mut disk = disk_with_quarantine(&dir);
         assert!(
-            disk.read(ColumnPos::new(0, 0)).unwrap().chunk().is_none(),
+            disk.read_column(ColumnPos::new(0, 0))
+                .unwrap()
+                .chunk()
+                .is_none(),
             "an absent external file leaves nothing to copy"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -1615,7 +1700,7 @@ mod tests {
                 "{compression:?}"
             );
             let mut disk = disk_with_quarantine(&dir);
-            assert!(matches!(disk.read(key).unwrap(), DiskRead::Found(_)));
+            assert!(matches!(disk.read_column(key).unwrap(), DiskRead::Found(_)));
             let _ = std::fs::remove_dir_all(&dir);
         }
     }
@@ -1640,7 +1725,7 @@ mod tests {
         std::fs::write(&region_path, region).unwrap();
 
         let mut disk = disk_with_quarantine(&dir);
-        let DiskRead::Recovered(column) = disk.read(key).unwrap() else {
+        let DiskRead::Recovered(column) = disk.read_column(key).unwrap() else {
             panic!("the column is recovered");
         };
         assert!(!dir.join("quarantine").exists());
@@ -1650,7 +1735,7 @@ mod tests {
         let region = std::fs::read(&region_path).unwrap();
         assert_eq!(region[record_at_slot_zero(&region) + 4], 4);
         let mut disk = disk_with_quarantine(&dir);
-        assert!(matches!(disk.read(key).unwrap(), DiskRead::Found(_)));
+        assert!(matches!(disk.read_column(key).unwrap(), DiskRead::Found(_)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1743,7 +1828,7 @@ mod tests {
         write(&mut disk, key, at_version(2, Block::Stone)).unwrap();
         write(&mut disk, key, at_version(1, Block::Dirt)).unwrap();
 
-        let read = disk.read(key).unwrap().chunk().unwrap();
+        let read = disk.read_column(key).unwrap().chunk().unwrap();
 
         assert_eq!(read.version, ChunkVersion(2));
         assert_eq!(

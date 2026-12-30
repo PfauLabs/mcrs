@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use bevy::asset::io::memory::Dir;
-use mcrs_minecraft_client_jar::Files;
+use mcrs_zip::Files;
 
 pub fn fill(root: &Dir, files: Files) {
     for (path, bytes) in files {

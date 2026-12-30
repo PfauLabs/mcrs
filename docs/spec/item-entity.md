@@ -134,6 +134,35 @@ with the empty stack, removes the item entity at once.
 high (`entity-physics.md`, section 9.3). A new item entity gets a random yaw `U(0, 360)`. The yaw has
 no effect that a player can see. Kind of the yaw: unspecified.
 
+**IEN-DAT-006** (`source_suggested`, semantic, confidence high). The command
+`summon minecraft:item <pos> <nbt>` makes an item entity at `<pos>`. The compound of `<nbt>` can
+hold only these keys. Each key except `Item` is optional, and the keys do not depend on each other.
+
+| Key | Value | Sets | Without the key, or with a wrong value |
+|-----|-------|------|------------------------------------------|
+| `Item` | a saved stack (STK-SAV-001) | the stack. A wrong `count` gives the count 1 (STK-CNT-006) | no item entity (IEN-DAT-004) |
+| `Age` | an i16. Each value is allowed | the age | 0 |
+| `PickupDelay` | an i16. Each value is allowed | the pickup delay | 0 |
+| `Health` | an i16. Each value is allowed | the health | 5 |
+| `Owner` | a UUID | the owner | no value |
+| `Thrower` | a UUID | the thrower | no value |
+| `Motion` | a list of three numbers | the velocity, by SAVE-PLAYER-002 (`persistence.md`) | the velocity 0 |
+| `Rotation` | a list of two numbers: yaw, pitch | the rotation, by SAVE-PLAYER-002 | yaw 0, pitch 0 |
+| `OnGround` | a Boolean | the on-ground flag | false |
+| `CustomName` | a text component | the custom name | no custom name |
+| `Tags` | a list of strings (SAVE-PLAYER-001) | the tags of the entity | no tags |
+| `UUID` | a UUID (SAVE-PLAYER-001) | the UUID | a new UUID |
+
+- TRK-SUM-008 of `entity-tracking.md` converts each number and each Boolean. For example, `Age:7`,
+  `Age:7L` and `Age:7s` give 7, `Age:2.9d` gives 2 and `Age:70000` gives 4464.
+- A wrong value of a key other than `Item` never makes the command fail. TRK-DEV-002 states the
+  result of a key that is not in the table.
+- The display name in the success message (TRK-SUM-004) is the custom name. Without a custom name,
+  it is the item name of the stack: its effective component `minecraft:item_name`. For example,
+  `Item:{id:"stone"}` gives "Summoned new Stone". It is never the name of the type `item`.
+
+Deviation D7 states what this server does with a wrong `Item`.
+
 ## 2. Start values for each cause
 
 **IEN-SPN-001** (`source_suggested_black_box_confirmed`, semantic, confidence high). The table gives the start values
@@ -154,9 +183,9 @@ absent. The age and the health start at their defaults, except where the table s
 | contents of a destroyed container block | IEN-SPN-005 | 0 | no value | no value |
 | item of a dispenser or a dropper that drops it (DSP-BHV-004 of `dispenser.md`) | DSP-BHV-004 | 0 | no value | no value |
 | contents of a destroyed item entity (IEN-DMG-005) | default form at the item entity | 0 | no value | no value |
-| `summon item` | the command position, velocity 0 | 0 | no value | no value |
+| `summon item` without the keys of IEN-DAT-006 | the command position, velocity 0 | 0 | no value | no value |
 
-The table is not complete.
+The table is not complete. A key of `summon item` replaces the value of the last row (IEN-DAT-006).
 
 **IEN-SPN-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). The hand form of an entity at
 `(x, y, z)` with the eye height `e` has the position `(x, y + e - 0.3F, z)`. It has one of two
@@ -620,6 +649,19 @@ Each Bedrock value comes from the public protocol documentation or is not known 
   to the source follows `CMD-GIVE-012` in [command-give.md](command-give.md).
 - **Bug reference**: none.
 
+**D7.**
+
+- **Rule**: IEN-DAT-006, the key `Item`.
+- **Reference**: `summon item` with no `Item`, with an unknown item or with air succeeds. The
+  success message names the item air, and the item entity disappears at once. A `count` out of the
+  range `1..99`, or a `count` that is not a number, gives a stack with the count 1.
+- **This server**: the command fails with `commands.summon.failed`, and no item entity appears.
+- **Reason**: a command must not report an entity that does not exist, and it must not make an
+  entity that differs from its text without a message (TRK-DEV-002 of `entity-tracking.md`).
+- **Visible to the client**: yes. The operator reads the failure.
+- **Bug reference**: none.
+- **Test**: a differential test summons an item entity only with a valid stack.
+
 ### 11.2 Known vanilla quirks
 
 None. The motion of an item entity on land and in air keeps the quirks of `entity-physics.md`.
@@ -642,7 +684,14 @@ None. The motion of an item entity on land and in air keeps the quirks of `entit
   stay, or does it wait until the Bedrock lifetime is needed?
 - **U3**: IEN-SPN-001. The rows that no experiment decided: the throw click, the click outside the menu, the
   creative drop, the menu close, the leave of a player and the reward of an advancement.
+- **U4**: IEN-DAT-006. The results of E17 have no recording in the repository.
 
 ## 12. Experiments
 
 Experiments E1 to E16 ran on the vanilla server in a flat world with scripted clients. They decide the start values of each cause, the motion in fluids, the pickup, the merge, the damage times and the removal.
+
+Experiment E17, on the vanilla server: freeze the ticks. Run `summon item` with a stone stack and
+one key of IEN-DAT-006, and read the key with `data get entity`. Do it for a correct value, another
+numeric tag, a wrong tag and a value out of range. Then run it with no `Item`, with `Item:5`, with
+an unknown item, with air and with the counts 200, 100, 99, 0, −1 and `"x"`. Read the success
+message of each run.

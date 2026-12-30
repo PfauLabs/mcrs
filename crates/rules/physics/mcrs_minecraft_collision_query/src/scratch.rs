@@ -1,5 +1,5 @@
 use crate::EntityCollider;
-use crate::GridRow;
+use crate::PushRow;
 use mcrs_minecraft_collision_shape::Collider;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -9,8 +9,8 @@ pub struct Scratch {
     pub entities: Vec<EntityCollider>,
     pub(crate) lines: Vec<f64>,
     pub(crate) candidates: Vec<f32>,
-    pub neighbours: Vec<GridRow>,
-    pub ranked: Vec<GridRow>,
+    pub neighbours: Vec<PushRow>,
+    pub ranked: Vec<PushRow>,
 }
 
 impl Scratch {

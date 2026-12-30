@@ -4,7 +4,7 @@ use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Error, Nbt};
-use mcrs_minecraft_nbt_serde::{from_bytes_unnamed, to_bytes_unnamed};
+use mcrs_minecraft_nbt_serde::{encode_wire, from_bytes_unnamed};
 use serde::{Deserialize, Serialize};
 
 fn every_tag_kind() -> NbtCompound {
@@ -58,7 +58,7 @@ fn an_unknown_field_of_any_tag_kind_is_skipped() {
         after: 7,
     };
     let mut bytes = Vec::new();
-    to_bytes_unnamed(&wide, &mut bytes).unwrap();
+    encode_wire(&wide, &mut bytes).unwrap();
 
     let narrow: Narrow = from_bytes_unnamed(Cursor::new(bytes)).unwrap();
     assert_eq!(

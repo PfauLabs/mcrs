@@ -1,22 +1,16 @@
-use std::num::NonZeroUsize;
-
-use bevy_app::AppExit;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
-use mcrs_engine_link::{Link, Placement};
-use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests, claim_generation};
-use mcrs_minecraft_engine_world::DimensionBuild;
-use mcrs_voxel::SectionPos;
-use tracing::error;
+use mcrs_engine_link::Link;
+use mcrs_minecraft_engine_cells::GenerationClaim;
+use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests};
+use mcrs_minecraft_engine_world::StageHosts;
 
 use crate::generation_input::GenerationInput;
-use crate::generation_stage::{
-    GenerationStage, IN_FLIGHT_PER_THREAD, SchedulerConfig, available_threads,
-};
-use crate::plan_dimensions::DimensionPlans;
+use crate::generation_stage::GenerationStage;
+use crate::plan_dimensions::NoisePlan;
 
 #[derive(Component)]
 pub struct WorldGeneration {
@@ -30,53 +24,29 @@ impl WorldGeneration {
 }
 
 #[derive(Resource, Clone, Copy)]
-pub(crate) struct GenerationThreads(pub(crate) NonZeroUsize);
+pub(crate) struct ReleasableColumns(pub(crate) usize);
 
-pub(crate) fn build_world_generation(
-    host: &mut World,
-    label: Entity,
-    build: &DimensionBuild<'_>,
-    _cell: &World,
-) {
-    let Some(worldgen) = host
-        .get_resource::<DimensionPlans>()
-        .and_then(|plans| plans.0.get(build.dimension.location()))
-        .cloned()
+pub(crate) fn attach(host: &mut World, label: Entity, dimension: &mut World) {
+    let Some(NoisePlan {
+        pool,
+        worldgen,
+        rows,
+        report_as,
+    }) = dimension.remove_resource::<NoisePlan>()
     else {
         return;
     };
-    let first = build.type_config.min_y >> SectionPos::BITS;
-    let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
-    let threads = host
-        .get_resource::<GenerationThreads>()
-        .map_or_else(available_threads, |threads| threads.0);
-    let config = SchedulerConfig {
-        max_in_flight: threads.get().saturating_mul(IN_FLIGHT_PER_THREAD),
-        num_threads: threads,
-        ..SchedulerConfig::default()
-    };
-    let rows = first..first.saturating_add(count);
-    let Ok(mut entity) = host.get_entity_mut(label) else {
-        return;
-    };
-    if let Err(claimed) = claim_generation(&mut entity) {
-        error!(dimension = %build.dimension.location(), "{claimed}");
-        host.write_message(AppExit::error());
-        return;
+    let mut stage = GenerationStage::new(pool, rows);
+    if let Some(bound) = host.get_resource::<ReleasableColumns>() {
+        stage.bound_releasable(bound.0);
     }
-    let mut link = Link::new(GenerationStage::new(config, rows), Placement::Thread);
+    stage.report_as(report_as);
+    let mut link = Link::new(stage, StageHosts::of(host).cells);
     link.send(GenerationInput::Context(Box::new(worldgen)));
-    entity.insert(WorldGeneration { link });
+    host.entity_mut(label)
+        .insert((GenerationClaim, WorldGeneration { link }));
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the view list and the centre list allocate only when they change, as they move into the generation link"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn request_world_columns(
     mut generation: Query<(&mut WorldGeneration, &mut ColumnRequests)>,
 ) {
@@ -87,10 +57,11 @@ pub(crate) fn request_world_columns(
                 pin: want.pin,
             });
         }
-        if let Some(views) = requests.take_changed_views() {
-            generation
-                .link
-                .send(GenerationInput::Views(views.collect()));
+        if let Some(coverage) = requests.take_changed_interest() {
+            generation.link.send(GenerationInput::Views {
+                views: requests.views().collect(),
+                coverage,
+            });
         }
         if let Some(centres) = requests.take_changed_centres() {
             generation

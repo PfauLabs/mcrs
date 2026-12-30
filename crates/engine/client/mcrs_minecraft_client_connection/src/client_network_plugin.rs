@@ -1,6 +1,6 @@
 use crate::configuration::{HoldsVanillaPack, on_configuration_packet, on_start_configuration};
 use crate::connection::{ClientPlayTable, flush, on_keep_alive, receive_packets};
-use crate::connection_end::{ConnectionEnded, on_configuration_disconnect, on_disconnect};
+use crate::connection_end::{ConnectionEnded, on_disconnect};
 #[cfg(not(target_family = "wasm"))]
 use crate::join::ClientRuntime;
 use crate::join::{
@@ -82,9 +82,12 @@ pub(crate) fn add_packet_observers(app: &mut App) {
         on_configuration_packet::<configuration::ClientboundSelectKnownPacks<'static>>,
     );
     app.add_observer(on_configuration_packet::<configuration::ClientboundRegistryData<'static>>);
+    app.add_observer(
+        on_configuration_packet::<configuration::ClientboundUpdateEnabledFeatures<'static>>,
+    );
     app.add_observer(on_configuration_packet::<configuration::ClientboundUpdateTags<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundKeepAlive>);
-    app.add_observer(on_configuration_disconnect);
+    app.add_observer(on_configuration_packet::<configuration::ClientboundDisconnect<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundFinishConfiguration>);
     app.add_observer(on_disconnect);
     app.add_observer(on_start_configuration);
@@ -100,14 +103,18 @@ mod tests {
     use crate::connection_end::ConnectionEnd;
     use crate::join::{ClientSession, PendingJoin};
     use bevy_ecs::entity::Entity;
-    use bevy_ecs::prelude::{Commands, On, Query, ResMut};
+    use bevy_ecs::prelude::{Commands, On, Query, ResMut, With};
     use bevy_ecs::resource::Resource;
     use bytes::{Bytes, BytesMut};
+    use mcrs_minecraft_client_fixtures::Server;
     use mcrs_minecraft_core::VERSION;
     use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_engine_packet_events::Received;
+    use mcrs_minecraft_item_stack_fixtures::raw_text;
     use mcrs_minecraft_network::join::Configuration;
-    use mcrs_minecraft_network::{Instant, OutboundReceiver, RawConnection, ReceivedPacket};
+    use mcrs_minecraft_network::{
+        InboundSender, Instant, OutboundReceiver, RawConnection, ReceivedPacket,
+    };
     use mcrs_minecraft_protocol::CompressionThreshold;
     use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::Decode;
@@ -118,7 +125,7 @@ mod tests {
     use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
     use mcrs_minecraft_protocol::configuration::{
         ClientboundFinishConfiguration, ClientboundRegistryData, ClientboundSelectKnownPacks,
-        ClientboundUpdateTags, RegistryTags, TagGroup,
+        ClientboundUpdateEnabledFeatures, ClientboundUpdateTags, RegistryTags, TagGroup,
     };
     use mcrs_minecraft_protocol::decode::PacketDecoder;
     use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
@@ -127,9 +134,9 @@ mod tests {
         ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
     };
     use mcrs_minecraft_protocol::{Encode, Packet};
-    use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocation, rl};
     use mcrs_minecraft_text::Text;
-    use tokio::sync::mpsc;
+    use std::net::TcpListener;
     use tokio::sync::oneshot;
 
     fn runtime() -> Runtime {
@@ -139,9 +146,7 @@ mod tests {
             .unwrap()
     }
 
-    fn client_app(
-        runtime: &Runtime,
-    ) -> (App, mpsc::Sender<ReceivedPacket>, Entity, OutboundReceiver) {
+    fn client_app(runtime: &Runtime) -> (App, InboundSender, Entity, OutboundReceiver) {
         let _guard = runtime.enter();
         let (raw, outgoing, inbound) = RawConnection::new_for_test_full(8);
         let mut app = App::new();
@@ -208,12 +213,12 @@ mod tests {
     #[test]
     fn a_disconnect_packet_ends_the_session() {
         let runtime = runtime();
-        let (mut app, inbound, entity, _outgoing) = client_app(&runtime);
+        let (mut app, mut inbound, entity, _outgoing) = client_app(&runtime);
         deliver(
-            &runtime,
-            &inbound,
+            &mut inbound,
             &ClientboundDisconnect {
-                reason: Text::text("the server is restarting"),
+                reason: raw_text(&<Text>::text("the server is restarting"))
+                    .expect("the text encodes"),
             },
         );
         app.update();
@@ -224,18 +229,61 @@ mod tests {
     #[test]
     fn a_configuration_disconnect_packet_kicks_the_client() {
         let runtime = runtime();
-        let (mut app, inbound, _, _outgoing) = client_app(&runtime);
+        let (mut app, mut inbound, _, _outgoing) = client_app(&runtime);
         let mut state = app.world_mut().query::<&mut ConnectionState>();
         *state.single_mut(app.world_mut()).unwrap() = ConnectionState::Configuration;
         deliver(
-            &runtime,
-            &inbound,
+            &mut inbound,
             &ConfigurationDisconnect {
-                reason: Text::text("the server is restarting"),
+                reason: raw_text(&<Text>::text("the server is restarting"))
+                    .expect("the text encodes"),
             },
         );
         app.update();
         assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
+    }
+
+    #[test]
+    fn a_disconnect_packet_in_the_first_configuration_kicks_the_client() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut app = App::new();
+        app.add_plugins(ClientNetworkPlugin {
+            holds_vanilla_pack: false,
+            play: None,
+            account: None,
+        });
+        app.world_mut().write_message(JoinRequest {
+            server: listener.local_addr().unwrap(),
+            username: "Steve".to_owned(),
+            profile_id: None,
+            view_distance: 8,
+        });
+        app.update();
+        let session = app
+            .world_mut()
+            .query_filtered::<Entity, With<PendingJoin>>()
+            .single(app.world())
+            .unwrap();
+        let mut server = Server::log_in(&listener).unwrap();
+        server
+            .send(&ConfigurationDisconnect {
+                reason: raw_text(&<Text>::text("You are banned")).expect("the text encodes"),
+            })
+            .unwrap();
+        let end = app
+            .world_mut()
+            .entity_mut(session)
+            .take::<PendingJoin>()
+            .unwrap()
+            .joined
+            .blocking_recv()
+            .unwrap()
+            .err()
+            .unwrap();
+        assert!(
+            matches!(&end, ConnectionEnd::Kicked(reason) if *reason == Text::text("You are banned")),
+            "the client shows the reason of the server: {end:?}"
+        );
     }
 
     fn body<P: Encode>(packet: &P) -> Bytes {
@@ -244,29 +292,20 @@ mod tests {
         body.into()
     }
 
-    fn deliver_frame(
-        runtime: &Runtime,
-        inbound: &mpsc::Sender<ReceivedPacket>,
-        id: i32,
-        payload: Bytes,
-    ) {
-        runtime
-            .block_on(inbound.send(ReceivedPacket {
+    fn deliver_frame(inbound: &mut InboundSender, id: i32, payload: Bytes) {
+        inbound
+            .try_send(ReceivedPacket {
                 timestamp: Instant::now(),
                 id,
                 payload,
                 verdict: None,
                 sources: 1,
-            }))
+            })
             .unwrap();
     }
 
-    fn deliver<P: Encode + Packet>(
-        runtime: &Runtime,
-        inbound: &mpsc::Sender<ReceivedPacket>,
-        packet: &P,
-    ) {
-        deliver_frame(runtime, inbound, P::ID, body(packet));
+    fn deliver<P: Encode + Packet>(inbound: &mut InboundSender, packet: &P) {
+        deliver_frame(inbound, P::ID, body(packet));
     }
 
     const PROBE_NAME: &str = "minecraft:test_probe";
@@ -323,7 +362,7 @@ mod tests {
 
     struct Harness {
         app: App,
-        inbound: mpsc::Sender<ReceivedPacket>,
+        inbound: InboundSender,
         outgoing: OutboundReceiver,
         entity: Entity,
     }
@@ -363,8 +402,8 @@ mod tests {
             Harness::new(runtime, ConnectionState::Game)
         }
 
-        fn deliver<P: Encode + Packet>(&self, runtime: &Runtime, packet: &P) {
-            deliver(runtime, &self.inbound, packet);
+        fn deliver<P: Encode + Packet>(&mut self, packet: &P) {
+            deliver(&mut self.inbound, packet);
         }
 
         fn sent(&mut self) -> Vec<mcrs_minecraft_protocol::frame::PacketFrame> {
@@ -409,11 +448,11 @@ mod tests {
         let second = probe_data(&["minecraft:beta"]);
         let old_tags = probe_tags("minecraft:old", &[0]);
         let new_tags = probe_tags("minecraft:t", &[2, 0]);
-        client.deliver(&runtime, &first);
-        client.deliver(&runtime, &second);
-        client.deliver(&runtime, &old_tags);
-        client.deliver(&runtime, &new_tags);
-        client.deliver(&runtime, &ClientboundFinishConfiguration);
+        client.deliver(&first);
+        client.deliver(&second);
+        client.deliver(&old_tags);
+        client.deliver(&new_tags);
+        client.deliver(&ClientboundFinishConfiguration);
         client.app.update();
 
         assert_eq!(
@@ -421,6 +460,7 @@ mod tests {
             [Configuration {
                 registry_data: vec![body(&first), body(&second)],
                 tags: vec![body(&old_tags), body(&new_tags)],
+                enabled_features: None,
                 vanilla_known: false,
             }]
         );
@@ -429,17 +469,17 @@ mod tests {
     }
 
     #[test]
-    fn a_registry_packet_that_does_not_decode_drops_the_connection() {
+    fn a_configuration_packet_that_does_not_decode_drops_the_connection() {
         let runtime = runtime();
-        let mut client = Harness::configuring(&runtime);
-        deliver_frame(
-            &runtime,
-            &client.inbound,
+        for id in [
             ClientboundRegistryData::ID,
-            Bytes::from_static(&[0xff]),
-        );
-        client.app.update();
-        assert!(client.dropped());
+            ClientboundUpdateEnabledFeatures::ID,
+        ] {
+            let mut client = Harness::configuring(&runtime);
+            deliver_frame(&mut client.inbound, id, Bytes::from_static(&[0xff]));
+            client.app.update();
+            assert!(client.dropped(), "packet {id}");
+        }
     }
 
     #[test]
@@ -447,28 +487,17 @@ mod tests {
         use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 
         let runtime = runtime();
-        let vanilla = || KnownPack {
-            namespace: "minecraft",
-            id: "core",
-            version: VERSION.id,
-        };
-        let other = KnownPack {
-            namespace: "minecraft",
-            id: "core",
-            version: "an-older-snapshot",
-        };
+        let vanilla = || KnownPack::core(VERSION.id);
+        let other = KnownPack::core("an-older-snapshot");
         let answer = |holds: bool, offered: Vec<KnownPack<'static>>| {
             let mut client = Harness::configuring(&runtime);
             if holds {
                 client.app.insert_resource(HoldsVanillaPack);
             }
-            client.deliver(
-                &runtime,
-                &ClientboundSelectKnownPacks {
-                    known_packs: offered,
-                },
-            );
-            client.deliver(&runtime, &ClientboundFinishConfiguration);
+            client.deliver(&ClientboundSelectKnownPacks {
+                known_packs: offered,
+            });
+            client.deliver(&ClientboundFinishConfiguration);
             client.app.update();
             let sent = client.sent();
             assert_eq!(sent[0].id, ServerboundSelectKnownPacks::ID);
@@ -488,12 +517,11 @@ mod tests {
     fn a_frame_behind_the_finish_is_read_once_the_finish_is_answered() {
         let runtime = runtime();
         let mut client = Harness::configuring(&runtime);
-        client.deliver(&runtime, &probe_data(&["minecraft:a"]));
-        client.deliver(&runtime, &ClientboundFinishConfiguration);
-        client.deliver(
-            &runtime,
-            &GameKeepAlive(mcrs_minecraft_protocol::common::KeepAlive { payload: 7 }),
-        );
+        client.deliver(&probe_data(&["minecraft:a"]));
+        client.deliver(&ClientboundFinishConfiguration);
+        client.deliver(&GameKeepAlive(mcrs_minecraft_protocol::common::KeepAlive {
+            payload: 7,
+        }));
         client.app.update();
         client.app.update();
 
@@ -504,9 +532,9 @@ mod tests {
     fn a_state_change_inside_a_bundle_drops_the_connection() {
         let runtime = runtime();
         let mut client = Harness::playing(&runtime);
-        client.deliver(&runtime, &ClientboundBundleDelimiter);
-        client.deliver(&runtime, &ClientboundStartConfiguration);
-        client.deliver(&runtime, &ClientboundBundleDelimiter);
+        client.deliver(&ClientboundBundleDelimiter);
+        client.deliver(&ClientboundStartConfiguration);
+        client.deliver(&ClientboundBundleDelimiter);
         client.app.update();
 
         assert!(client.dropped());
@@ -516,12 +544,12 @@ mod tests {
     fn re_entering_configuration_acknowledges_and_collects_afresh() {
         let runtime = runtime();
         let mut client = Harness::configuring(&runtime);
-        client.deliver(&runtime, &probe_data(&["minecraft:a"]));
-        client.deliver(&runtime, &ClientboundFinishConfiguration);
+        client.deliver(&probe_data(&["minecraft:a"]));
+        client.deliver(&ClientboundFinishConfiguration);
         client.app.update();
         client.sent_ids();
 
-        client.deliver(&runtime, &ClientboundStartConfiguration);
+        client.deliver(&ClientboundStartConfiguration);
         client.app.update();
         assert_eq!(client.state(), ConnectionState::Configuration);
         assert_eq!(
@@ -530,13 +558,43 @@ mod tests {
         );
 
         let again = probe_data(&["minecraft:c"]);
-        client.deliver(&runtime, &again);
-        client.deliver(&runtime, &ClientboundFinishConfiguration);
+        client.deliver(&again);
+        client.deliver(&ClientboundFinishConfiguration);
         client.app.update();
         assert_eq!(
             client.handed().configurations[1].registry_data,
             [body(&again)]
         );
         assert_eq!(client.state(), ConnectionState::Game);
+    }
+
+    #[test]
+    fn a_configuration_carries_the_last_enabled_features_that_it_received() {
+        let runtime = runtime();
+        let mut client = Harness::configuring(&runtime);
+        let first = ClientboundUpdateEnabledFeatures {
+            features: vec![EnabledFeatures::VANILLA, rl!("minecraft:bundle")],
+        };
+        let second = ClientboundUpdateEnabledFeatures {
+            features: vec![rl!("minecraft:trade_rebalance")],
+        };
+        client.deliver(&first);
+        client.deliver(&second);
+        client.deliver(&ClientboundFinishConfiguration);
+        client.app.update();
+        assert_eq!(
+            client.handed().configurations[0].enabled_features,
+            Some(
+                [rl!("minecraft:trade_rebalance").to_buf()]
+                    .into_iter()
+                    .collect()
+            )
+        );
+
+        client.deliver(&ClientboundStartConfiguration);
+        client.app.update();
+        client.deliver(&ClientboundFinishConfiguration);
+        client.app.update();
+        assert_eq!(client.handed().configurations[1].enabled_features, None);
     }
 }

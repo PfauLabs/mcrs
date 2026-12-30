@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_collision_query"
-description = "How a kernel reads the bodies of a world, and the queries and the move resolution over blocks and bodies"
+description = "How a kernel reads the entities of a world, the queries and the move resolution over blocks and entities, and the push between entities"
 version.workspace = true
 edition.workspace = true
 

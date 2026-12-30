@@ -1,8 +1,11 @@
 #![recursion_limit = "256"]
 
+pub mod block_outline;
+mod block_outline_bindings;
 pub mod name_tag;
 mod pass;
 mod pipeline;
+mod roomy_buffer;
 mod show;
 mod show_bindings;
 pub mod sky;

@@ -1,14 +1,11 @@
-use std::fs::DirBuilder;
 use std::fs::File;
+use std::io::ErrorKind;
 use std::io::Write;
-use std::net::TcpListener;
-use std::os::unix::fs::DirBuilderExt;
-use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::process::CommandExt;
+use std::net::SocketAddr;
 use std::path::Path;
 use std::path::PathBuf;
+use std::process::ChildStdin;
 use std::process::Command;
-use std::process::Stdio;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -16,6 +13,16 @@ use serde::Deserialize;
 use serde::Serialize;
 
 use crate::error::McpError;
+#[cfg(unix)]
+use crate::unix_process as process;
+#[cfg(windows)]
+use crate::windows_process as process;
+
+pub const WATCHDOG: &str = "--watchdog";
+
+const LOG: &str = "log.txt";
+
+const STOP_GRACE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -35,12 +42,14 @@ impl Kind {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Handle {
     pub id: String,
     pub kind: Kind,
-    pub pid: u32,
-    pub port: Option<u16>,
+    #[serde(flatten)]
+    pub process: process::Process,
+    #[serde(default)]
+    pub address: Option<SocketAddr>,
     #[serde(default)]
     pub session: String,
     #[serde(default)]
@@ -59,7 +68,7 @@ pub struct Launch<'a> {
     pub workdir: &'a Path,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
-    pub port: Option<u16>,
+    pub address: Option<SocketAddr>,
     pub control: Option<PathBuf>,
     pub run: &'a RunDir,
 }
@@ -68,31 +77,36 @@ pub fn state_dir() -> PathBuf {
     std::env::temp_dir().join("mcrs_minecraft_mcp")
 }
 
-pub fn free_port() -> Result<u16, McpError> {
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(McpError::PortProbe)?;
-    let port = listener.local_addr().map_err(McpError::PortProbe)?.port();
-    Ok(port)
-}
-
 impl RunDir {
     pub fn create(kind: Kind) -> Result<Self, McpError> {
         let state = state_dir();
         std::fs::create_dir_all(&state).map_err(McpError::StateDir)?;
         for number in 1..100_000 {
             let id = format!("{}{number}", kind.prefix());
-            if DirBuilder::new()
-                .mode(0o700)
-                .create(state.join(&id))
-                .is_ok()
-            {
-                return Ok(Self { id });
+            match process::create_private_dir(&state.join(&id)) {
+                Ok(()) => return Ok(Self { id }),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(McpError::StateDir(error)),
             }
         }
         Err(McpError::NoRunDir(state))
     }
 
+    pub fn open(id: &str) -> Result<Self, McpError> {
+        let run = Self { id: id.to_owned() };
+        if run.log().is_file() {
+            Ok(run)
+        } else {
+            Err(McpError::NoRun { id: run.id })
+        }
+    }
+
     pub fn path(&self) -> PathBuf {
         state_dir().join(&self.id)
+    }
+
+    pub fn log(&self) -> PathBuf {
+        self.path().join(LOG)
     }
 }
 
@@ -102,7 +116,7 @@ impl Handle {
     }
 
     pub fn log(&self) -> PathBuf {
-        self.dir().join("log.txt")
+        self.dir().join(LOG)
     }
 
     pub fn load(id: &str) -> Result<Self, McpError> {
@@ -133,7 +147,7 @@ impl Handle {
     }
 
     pub fn alive(&self) -> bool {
-        signal(self.pid, 0) && !is_zombie(self.pid)
+        self.process.alive(&self.dir())
     }
 
     pub fn send(&self, line: &str) -> Result<(), McpError> {
@@ -142,40 +156,49 @@ impl Handle {
                 id: self.id.clone(),
             });
         }
-        let mut stdin = std::fs::OpenOptions::new()
-            .write(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open(self.dir().join("stdin"))
+        self.process
+            .send_line(&self.dir(), line)
             .map_err(|source| McpError::NoInput {
                 id: self.id.clone(),
                 source,
-            })?;
-        writeln!(stdin, "{line}").map_err(McpError::InputWrite)
+            })
     }
 
-    pub fn stop(&self) -> Result<&'static str, McpError> {
-        let control = self
-            .control
-            .as_ref()
-            .map_or(Ok(()), |control| remove_if_present(control));
-        let forgotten = self.forget();
-        let outcome = self.terminate();
-        control?;
-        forgotten?;
+    pub fn port(&self) -> Option<u16> {
+        self.address.map(|address| address.port())
+    }
+
+    pub fn stop(&self) -> Result<String, McpError> {
+        let outcome = self.terminate()?;
+        if let Some(control) = &self.control {
+            remove_if_present(control)?;
+        }
+        self.forget()?;
         Ok(outcome)
     }
 
-    fn terminate(&self) -> &'static str {
+    fn terminate(&self) -> Result<String, McpError> {
         if !self.alive() {
-            return "had exited";
+            return Ok("had exited".to_owned());
         }
-        signal_group(self.pid, libc::SIGTERM);
-        if wait_until_dead(self, Duration::from_secs(10)) {
-            return "stopped";
+        let asked = self.process.ask_to_stop();
+        if asked.is_ok() && wait_until_dead(self, STOP_GRACE) {
+            return Ok("stopped".to_owned());
         }
-        signal_group(self.pid, libc::SIGKILL);
-        wait_until_dead(self, Duration::from_secs(2));
-        "killed"
+        let killed = self.process.kill();
+        if !wait_until_dead(self, Duration::from_secs(2)) {
+            let id = self.id.clone();
+            return Err(match killed {
+                Ok(()) => McpError::StillRunning { id },
+                Err(source) => McpError::Kill { id, source },
+            });
+        }
+        Ok(match (asked, killed) {
+            (Ok(()), Ok(())) => "killed".to_owned(),
+            (Err(error), Ok(())) => format!("killed, because it took no stop request: {error}"),
+            (Ok(()), Err(_)) => "stopped".to_owned(),
+            (Err(_), Err(_)) => "had exited".to_owned(),
+        })
     }
 }
 
@@ -200,50 +223,26 @@ fn wait_until_dead(handle: &Handle, timeout: Duration) -> bool {
     true
 }
 
-fn signal(pid: u32, signal: i32) -> bool {
-    let Ok(pid) = i32::try_from(pid) else {
-        return false;
-    };
-    // SAFETY: kill takes plain integers and touches no memory of this process.
-    unsafe { libc::kill(pid, signal) == 0 }
-}
-
-#[cfg(target_os = "linux")]
-fn is_zombie(pid: u32) -> bool {
-    match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
-        Ok(stat) => proc_stat_is_dead(&stat),
-        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn is_zombie(_pid: u32) -> bool {
-    false
-}
-
-#[cfg(target_os = "linux")]
-fn proc_stat_is_dead(stat: &str) -> bool {
-    stat.rsplit_once(')')
-        .and_then(|(_, rest)| rest.trim_start().as_bytes().first().copied())
-        .is_some_and(|state| matches!(state, b'Z' | b'X'))
-}
-
-fn signal_group(pid: u32, number: i32) {
-    if let Ok(pid) = i32::try_from(pid) {
-        // SAFETY: kill takes plain integers and touches no memory of this process.
-        unsafe { libc::kill(-pid, number) };
-    }
+pub fn stop_when_input_ends() {
+    let watched: Vec<Handle> = std::io::stdin()
+        .lines()
+        .map_while(Result::ok)
+        .filter_map(|line| serde_json::from_str(&line).ok())
+        .collect();
+    std::thread::scope(|scope| {
+        for handle in &watched {
+            if Handle::load(&handle.id).is_ok_and(|recorded| recorded == *handle) {
+                scope.spawn(|| handle.stop());
+            }
+        }
+    });
 }
 
 pub struct Supervisor {
     pub workdir: PathBuf,
     session: String,
-    watchdog: Option<std::process::ChildStdin>,
+    watchdog: Option<ChildStdin>,
 }
-
-const WATCHDOG: &str = "trap '' INT TERM HUP; while read run; do set -- \"$@\" \"$run\"; done; \
-for run; do [ -e \"${run#* }/handle.json\" ] && kill -TERM -\"${run%% *}\"; done 2>/dev/null; sleep 5; \
-for run; do [ -e \"${run#* }/handle.json\" ] && kill -KILL -\"${run%% *}\"; done 2>/dev/null";
 
 impl Supervisor {
     pub fn command_line(workdir: PathBuf, session: Option<String>) -> Self {
@@ -255,13 +254,8 @@ impl Supervisor {
     }
 
     pub fn serving(workdir: PathBuf) -> Result<Self, McpError> {
-        let watchdog = Command::new("/bin/sh")
-            .args(["-c", WATCHDOG])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .spawn()
+        let watchdog = std::env::current_exe()
+            .and_then(|program| process::watchdog(&program, WATCHDOG).spawn())
             .map_err(McpError::WatchdogStart)?;
         Ok(Self {
             workdir,
@@ -276,53 +270,42 @@ impl Supervisor {
 
     pub fn spawn(&mut self, launch: Launch<'_>) -> Result<Handle, McpError> {
         let dir = launch.run.path();
-        let stdin = dir.join("stdin");
-        let made = Command::new("mkfifo").arg(&stdin).status();
-        if !made.is_ok_and(|status| status.success()) {
-            return Err(McpError::Mkfifo(stdin));
-        }
-        let open = |path: &Path| {
-            std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(path)
-                .map_err(|source| McpError::OpenFifo {
-                    path: path.to_path_buf(),
-                    source,
-                })
-        };
-        let input = open(&stdin)?;
-        let log = File::create(dir.join("log.txt")).map_err(McpError::RunLog)?;
+        let log = File::create(launch.run.log()).map_err(McpError::RunLog)?;
         let log_err = log.try_clone().map_err(McpError::RunLog)?;
-        let mut child = Command::new(&launch.program)
+        let mut command = Command::new(&launch.program);
+        command
             .args(&launch.args)
             .envs(launch.env.iter().map(|(key, value)| (key, value)))
             .current_dir(&dir)
-            .stdin(input)
             .stdout(log)
-            .stderr(log_err)
-            .process_group(0)
-            .spawn()
-            .map_err(|source| McpError::Spawn {
-                program: launch.program.clone(),
-                source,
-            })?;
+            .stderr(log_err);
+        let (mut child, process) = process::spawn(command, &dir)?;
         let handle = Handle {
             id: launch.run.id.clone(),
             kind: launch.kind,
-            pid: child.id(),
-            port: launch.port,
+            process,
+            address: launch.address,
             session: self.session.clone(),
             workdir: launch.workdir.to_owned(),
             control: launch.control,
         };
-        if let Some(watchdog) = &mut self.watchdog {
-            writeln!(watchdog, "{} {}", handle.pid, dir.display())
-                .map_err(McpError::WatchdogWrite)?;
-            std::thread::spawn(move || child.wait());
+        let recorded = self.record(&handle);
+        std::thread::spawn(move || child.wait());
+        match recorded.map_err(|record| (record, handle.stop())) {
+            Ok(()) => Ok(handle),
+            Err((record, Ok(_))) => Err(record),
+            Err((record, Err(stop))) => Err(McpError::Unrecorded {
+                record: Box::new(record),
+                stop: Box::new(stop),
+            }),
         }
-        let text = serde_json::to_string(&handle).map_err(McpError::HandleEncode)?;
-        std::fs::write(dir.join("handle.json"), text).map_err(McpError::HandleWrite)?;
-        Ok(handle)
+    }
+
+    fn record(&mut self, handle: &Handle) -> Result<(), McpError> {
+        let text = serde_json::to_string(handle).map_err(McpError::HandleEncode)?;
+        if let Some(watchdog) = &mut self.watchdog {
+            writeln!(watchdog, "{text}").map_err(McpError::WatchdogWrite)?;
+        }
+        std::fs::write(handle.dir().join("handle.json"), text).map_err(McpError::HandleWrite)
     }
 }

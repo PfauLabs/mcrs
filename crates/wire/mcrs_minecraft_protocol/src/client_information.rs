@@ -1,4 +1,5 @@
 use bitfield_struct::bitfield;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_wire::{Decode, Encode};
 
 #[derive(
@@ -13,7 +14,7 @@ pub enum ChatMode {
 }
 
 #[bitfield(u8)]
-#[derive(PartialEq, Eq, Encode, Decode)]
+#[derive(PartialEq, Eq, Encode, Decode, serde::Serialize, serde::Deserialize)]
 pub struct DisplayedSkinParts {
     pub cape: bool,
     pub jacket: bool,
@@ -23,13 +24,6 @@ pub struct DisplayedSkinParts {
     pub right_pants_leg: bool,
     pub hat: bool,
     _pad: bool,
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Default, Encode, Decode)]
-pub enum MainArm {
-    Left,
-    #[default]
-    Right,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]

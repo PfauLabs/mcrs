@@ -1,8 +1,9 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 const SIDES: [IVec3; 5] = [

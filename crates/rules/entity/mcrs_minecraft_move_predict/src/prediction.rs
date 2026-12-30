@@ -2,15 +2,15 @@ use std::collections::VecDeque;
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::BlockOverlay;
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_player_tick::Observation;
@@ -38,12 +38,7 @@ use crate::kept_changes::KeptChanges;
 use crate::rollback::Edit;
 use crate::rollback::Rollback;
 
-const KEPT_FROM_CLIENT: Relative = Relative::X
-    .union(Relative::Y)
-    .union(Relative::Z)
-    .union(Relative::VELOCITY_X)
-    .union(Relative::VELOCITY_Y)
-    .union(Relative::VELOCITY_Z);
+const KEPT_FROM_CLIENT: RelativeFlags = RelativeFlags::POSITION.union(RelativeFlags::VELOCITY);
 
 #[derive(Clone, Debug)]
 pub struct Prediction {
@@ -150,7 +145,7 @@ impl Prediction {
         Outcome::default()
     }
 
-    pub fn tick<W: CollisionWorld, B: BodyView>(
+    pub fn tick<W: CollisionWorld, B: EntityColliders>(
         &mut self,
         view: View<'_, W, B>,
         pushers: &[Pusher],
@@ -189,7 +184,7 @@ impl Prediction {
         outcome
     }
 
-    fn follow<W: CollisionWorld, B: BodyView>(
+    fn follow<W: CollisionWorld, B: EntityColliders>(
         &mut self,
         view: View<'_, W, B>,
         pushers: &[Pusher],
@@ -222,7 +217,7 @@ impl Prediction {
         self.spare = record.start;
     }
 
-    fn predict<W: CollisionWorld, B: BodyView>(
+    fn predict<W: CollisionWorld, B: EntityColliders>(
         &mut self,
         view: View<'_, W, B>,
         pushers: &[Pusher],
@@ -274,7 +269,7 @@ impl Prediction {
         outcome
     }
 
-    fn drop_old_record<W: CollisionWorld, B: BodyView>(
+    fn drop_old_record<W: CollisionWorld, B: EntityColliders>(
         &mut self,
         view: View<'_, W, B>,
         pushers: &[Pusher],
@@ -373,7 +368,7 @@ impl Prediction {
         Outcome::from(Mode::Coarse)
     }
 
-    fn resync<W: CollisionWorld, B: BodyView>(
+    fn resync<W: CollisionWorld, B: EntityColliders>(
         &mut self,
         view: View<'_, W, B>,
         tick: &ClientTick,
@@ -394,7 +389,7 @@ impl Prediction {
             base: view.world,
             blocks: &self.work.undone,
         };
-        let client = View::new(&world, view.bodies, view.tables);
+        let client = View::new(&world, view.colliders, view.tables);
         let mut end = start.state;
         tick_player(
             client,
@@ -441,9 +436,8 @@ impl Prediction {
         let correction = Teleport {
             position: state.body.position,
             velocity: state.body.velocity,
-            yaw: 0.0,
-            pitch: 0.0,
-            relative: Relative::YAW | Relative::PITCH,
+            look: Look::default(),
+            relative: RelativeFlags::ROTATION,
         };
         self.pending = Some(correction);
         self.records.clear();
@@ -477,7 +471,7 @@ impl Prediction {
     }
 }
 
-fn replay<W: CollisionWorld, B: BodyView>(
+fn replay<W: CollisionWorld, B: EntityColliders>(
     context: &Context<'_, W, B>,
     records: &mut VecDeque<Record>,
     steps: &mut u32,

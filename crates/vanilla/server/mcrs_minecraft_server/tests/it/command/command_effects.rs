@@ -1,9 +1,12 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
+use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_player_state::EntityTeleportChange;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -109,6 +112,37 @@ fn each_hit_applies_before_the_next_command(server: &mut PlayServer, operator: E
         .map(|health| health.state().health)
         .collect();
     assert_eq!(health, [0.0], "the fourth hit kills the pig");
+}
+
+#[test]
+fn a_cancelled_teleport_is_not_reported_as_a_success() {
+    let mut server = start();
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+    in_one_tick(
+        &mut server,
+        operator,
+        &["summon minecraft:pig 4 64 4 {NoAI:1b,UUID:[I;9,9,9,9]}"],
+    );
+    server.ticks(operator, 2);
+    server
+        .world()
+        .add_observer(|mut change: On<EntityTeleportChange>| change.event_mut().cancelled = true);
+    let before = pig_positions(&mut server);
+    let answers = in_one_tick(&mut server, operator, &[&format!("tp {PIG} 8 64 8")]);
+    assert_eq!(
+        (answers, pig_positions(&mut server)),
+        (vec![("command.failed".to_owned(), true)], before)
+    );
+}
+
+fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
+    let world = server.world();
+    world
+        .query_filtered::<&Transform, With<Mob>>()
+        .iter(world)
+        .map(|transform| transform.translation)
+        .collect()
 }
 
 fn a_killed_player_is_not_selected(server: &mut PlayServer, operator: Entity) {

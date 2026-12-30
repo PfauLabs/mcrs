@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_process_usage"
+description = "CPU time, memory, threads and open files of a process, and the CPU load of the machine, on macOS and Linux, for the benchmarks"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+libc.workspace = true
+serde.workspace = true

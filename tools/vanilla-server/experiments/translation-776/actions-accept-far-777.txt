@@ -1,0 +1,4 @@
+# Bot actions for protocol 777, with commands-confirmation.txt and --confirm=none. The accept names a
+# position 1000 blocks from the teleport. The server answers with a correction, a player_position.
+6 accept_teleportation 02408f44000000000040594000000000003fe00000000000000000000000000000  # id 2, 1000.5 101 0.5
+6.2 client_tick_end

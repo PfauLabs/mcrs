@@ -1,5 +1,5 @@
 use core::fmt;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::{Span, SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::{
     Lookup, LootCheck, LootDefinition, LootFault, LootKind, ResourceError, Source,
@@ -94,10 +94,12 @@ impl LootArgument {
     }
 }
 
-impl<L: Lookup> Argument<Source<'_, L>> for LootArgument {
+impl ArgumentType for LootArgument {
     type Value<'a> = LootValue<'a>;
     type Error = LootError;
+}
 
+impl<L: Lookup> Argument<Source<'_, L>> for LootArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

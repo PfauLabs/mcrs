@@ -1,25 +1,25 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_math::IVec3;
 use std::sync::Arc;
 
+use crate::support::write_block;
+use crate::support::{standalone_corpus, test_item_table};
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_block::BlockSimulationConfig;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_registries::{install_item_table, install_registries};
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
+use mcrs_minecraft_engine_registries::install_registries;
+use mcrs_minecraft_engine_section::SectionIndex;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::{loot_registries, replies, rows_hold, run_case};
+use crate::support::{add_section, replies, rows_hold, run_case, test_registries};
 
 pub(super) const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);
@@ -61,12 +61,19 @@ impl World {
     fn assemble(blocks: Option<Blocks>, chain_limit: ChainLimit, commands: bool) -> Self {
         let mut app = host_app::make_host_app();
         if let Some(blocks) = blocks {
-            let items = test_corpus().1.clone();
-            install_registries(app.world_mut(), loot_registries().clone(), blocks, items);
+            let items = standalone_corpus().1.clone();
+            install_registries(app.world_mut(), test_registries().clone(), blocks, items).unwrap();
         }
-        install_item_table(app.world_mut(), test_item_table()).unwrap();
+        app.insert_resource(test_item_table());
+        app.insert_resource(BlockSimulationConfig {
+            kernel: KernelConfig {
+                chain_limit,
+                ..KernelConfig::default()
+            },
+            ..BlockSimulationConfig::default()
+        });
         app.add_plugins((
-            VanillaBlocksPlugin { chain_limit },
+            VanillaBlocksPlugin,
             VanillaEntityPhysicsPlugin,
             VanillaItemEntityPlugin,
         ));
@@ -82,6 +89,7 @@ impl World {
             &[]
         };
         let mut server = PlayServer::start(app, ops, 0);
+        server.leave_missing_columns_unanswered(server.dim);
         let (anchor, _) = server.join(Uuid::from_u128(1), "Watcher");
         let player = server.player(anchor);
         if commands {
@@ -98,32 +106,9 @@ impl World {
             operator: anchor,
         };
         for y in [BELOW.y, ABOVE.y] {
-            this.add_section(BlockPos::new(P.x, y, P.z));
+            add_section(&mut this.server, dimension, BlockPos::new(P.x, y, P.z));
         }
         this
-    }
-
-    fn add_section(&mut self, pos: BlockPos) {
-        let section_pos = SectionPos::from(pos);
-        let world = self.server.world();
-        let index = world.get::<SectionIndex>(self.dimension).unwrap();
-        if index.blocks(section_pos).is_some() {
-            return;
-        }
-        let section = world.spawn((section_pos, InDimension(self.dimension))).id();
-        let mut random_ticks = world.remove_resource::<RandomTickIndex>();
-        let mut index = world.get_mut::<SectionIndex>(self.dimension).unwrap();
-        index.insert(section_pos, section);
-        index.land(
-            section_pos,
-            section,
-            air_section(),
-            random_ticks.as_mut(),
-            Ticking::Static,
-        );
-        if let Some(random_ticks) = random_ticks {
-            world.insert_resource(random_ticks);
-        }
     }
 
     pub(super) fn state(&mut self, block: &str, values: &[(&str, &str)]) -> BlockStateId {
@@ -137,14 +122,7 @@ impl World {
     }
 
     pub(super) fn set(&mut self, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
-        let dimension = self.dimension;
-        self.server
-            .world()
-            .resource_mut::<Messages<BlockSetRequest>>()
-            .write(BlockSetRequest {
-                flags,
-                ..BlockSetRequest::set(dimension, pos, state)
-            });
+        write_block(self.server.world(), pos, state, flags);
         self.server.ticks_all(2);
     }
 
@@ -330,7 +308,7 @@ fn carpet_column(world: &mut World) -> Vec<BlockStateId> {
 }
 
 #[test]
-fn sim_nbr_004_the_chain_limit_of_the_plugin_stops_a_support_cascade() {
+fn sim_nbr_004_the_chain_limit_of_the_config_stops_a_support_cascade() {
     for (limit, gone) in [
         (ChainLimit::Limited(20), 3),
         (ChainLimit::Unlimited, COLUMN),

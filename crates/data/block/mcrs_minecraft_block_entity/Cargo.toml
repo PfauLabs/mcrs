@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_block_entity"
-description = "Block entities in the typed shape the save, the chunk packet and the anvil reader share"
+description = "Block entities as the saved compound with a typed view of it, which the save, the chunk packet and the anvil reader share"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,12 +15,30 @@ workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
+mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_block_predicate.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
+mcrs_minecraft_item_stack_saved.workspace = true
+mcrs_minecraft_profile.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
-mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_data_value.workspace = true
 mcrs_minecraft_value_provider.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+mcrs_test_alloc.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_snbt.workspace = true

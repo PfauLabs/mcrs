@@ -3,6 +3,7 @@ use core::num::NonZeroI32;
 use glam::DVec3;
 use mcrs_minecraft_environment_attribute::{AttributeValue, PlainValue};
 use mcrs_minecraft_item_predicate::ItemSubject;
+use mcrs_minecraft_loot_condition_file::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_numeric::{Divisor, max_f32, min_f32, pow_f32};
 use mcrs_minecraft_predicate::{BakedDamageSourcePredicate, PredicateScratch, PredicateTables};
 use mcrs_minecraft_random::Random;
@@ -10,11 +11,11 @@ use mcrs_minecraft_trig::Sine;
 
 use crate::context_param::ContextParam;
 use crate::loot_inputs::LootInputs;
-use crate::loot_world::{LootWorld, ScoreHolder, WeatherView};
+use crate::loot_world::{EnvironmentView, LootWorld, ScoreHolder, WeatherView};
 use crate::node::{
-    Condition, DispatchCase, EnvironmentNumber, EnvironmentRead, FloatAggregate, FloatBinary,
-    FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary, ObjectiveTest,
-    ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
+    Condition, DispatchCase, FloatAggregate, FloatBinary, FloatProvider, FloatUnary, IntAggregate,
+    IntBinary, IntProvider, IntUnary, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck,
+    WeightedEntry,
 };
 
 pub struct ConditionEvaluation<'e, 'i, 'c, E, W, R> {
@@ -124,7 +125,9 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> ConditionEvaluation<'e, 'i
             Condition::EnchantmentActiveCheck { active } => {
                 context.enchantment_active == Some(*active)
             }
-            Condition::EnvironmentAttributeCheck(check) => check.matches(world, context.origin),
+            Condition::EnvironmentAttributeCheck(check) => {
+                attribute_matches(check, world, context.origin)
+            }
         }
     }
 
@@ -550,4 +553,18 @@ pub fn binomial<R: Random>(random: &mut R, trials: i32, chance: f32) -> i32 {
     (0..trials)
         .map(|_| i32::from(random.next_f32() < chance))
         .sum()
+}
+
+fn attribute_matches<W: EnvironmentView>(
+    check: &AttributeCheck,
+    world: &W,
+    origin: Option<DVec3>,
+) -> bool {
+    let attribute = check.attribute();
+    let read = if check.positional() {
+        origin.and_then(|origin| world.environment_value(attribute, Some(origin)))
+    } else {
+        world.environment_value(attribute, None)
+    };
+    check.matches_value(read.as_ref())
 }

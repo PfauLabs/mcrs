@@ -1,0 +1,4 @@
+4.0 set_creative_mode_slot 002401010100080118
+4.1 set_creative_mode_slot 0025010101001400
+4.2 set_creative_mode_slot 002601010100300101
+16.0 interact @139 00 00 00

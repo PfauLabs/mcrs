@@ -2,7 +2,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
-bot="$here/../translation-776/bot.py"
+bot="$here/../bot.py"
 [ -n "${1:-}" ] || { echo "usage: run.sh <output directory> console|player" >&2; exit 2; }
 who=${2:-}
 case "$who" in console | player) ;; *) echo "the second argument is console or player" >&2; exit 2 ;; esac

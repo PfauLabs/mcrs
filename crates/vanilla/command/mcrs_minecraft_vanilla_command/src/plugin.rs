@@ -4,8 +4,11 @@ use crate::{
     kill, summon, teleport,
 };
 use bevy_app::{App, Plugin};
-use mcrs_minecraft_command_effects::{AppCommandsExt, report_registration};
+use mcrs_minecraft_command_effects::AppCommandsExt;
+use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::EntityIndexPlugin;
+use mcrs_minecraft_engine_loot::LootBakePlugin;
 
 pub struct VanillaCommandsPlugin;
 
@@ -13,47 +16,41 @@ impl Plugin for VanillaCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(teleport::apply)
             .add_command_effect(gamemode::apply)
-            .add_command_effect(summon::apply)
-            .add_command_effect(summon::apply_item)
             .add_command_effect(damage::apply)
             .add_command_effect(kill::apply_elsewhere)
             .add_command_effect(kill::apply)
             .add_command_effect(attribute::apply)
             .add_command_effect(effect::apply);
-        report_registration(
-            "execute",
-            app.add_modifying_command(execute::build, execute::run, execute::modify),
-        );
-        report_registration("gamemode", app.add_command(gamemode::build, gamemode::run));
-        report_registration("teleport", app.add_command(teleport::build, teleport::run));
-        report_registration("summon", app.add_command(summon::build, summon::run));
-        report_registration("kill", app.add_command(kill::build, kill::run));
-        report_registration("damage", app.add_command(damage::build, damage::run));
-        report_registration(
-            "attribute",
-            app.add_command(attribute::build, attribute::run),
-        );
-        report_registration(
-            "environmentattribute",
-            app.add_command(environment_attribute::build, environment_attribute::run),
-        );
-        report_registration("effect", app.add_command(effect::build, effect::run));
-        report_registration("data", app.add_command(data::build, data::run));
-        report_registration("fill", app.add_command(fill::build, fill::run));
-        report_registration(
-            "forceload",
-            app.add_command(forceload::build, forceload::run),
-        );
-        app.add_dimension_plugin(ForcedColumnsPlugin);
-        app.add_dimension_plugin(fill::FillAnswerPlugin);
+        execute::add(app);
+        gamemode::add(app);
+        teleport::add(app);
+        summon::add(app);
+        kill::add(app);
+        damage::add(app);
+        attribute::add(app);
+        environment_attribute::add(app);
+        effect::add(app);
+        data::add(app);
+        fill::add(app);
+        forceload::add(app);
+        if !app.is_plugin_added::<LootBakePlugin>() {
+            app.add_plugins(LootBakePlugin);
+        }
+        app.add_dimension_plugin(CommandStatePlugin);
     }
 }
 
 #[derive(Clone)]
-struct ForcedColumnsPlugin;
+struct CommandStatePlugin;
 
-impl Plugin for ForcedColumnsPlugin {
+impl Plugin for CommandStatePlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<EntityIndexPlugin>() {
+            app.add_plugins(EntityIndexPlugin);
+        }
+        if !app.is_plugin_added::<DamagePlugin>() {
+            app.add_plugins(DamagePlugin);
+        }
         app.init_resource::<ForcedColumns>();
     }
 }

@@ -6,7 +6,7 @@ use mcrs_minecraft_client_entity::NetworkEntities;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer, LocalPlayerSpawned};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Living};
+use mcrs_minecraft_entity_visual::Living;
 use mcrs_minecraft_mob_effect::{
     ActiveEffects, BlendStart, DarknessBlend, Effect, EffectChange, EffectDuration, EffectFlags,
     EffectOutcome, immune,
@@ -22,7 +22,7 @@ pub(crate) struct Holders<'w, 's> {
     connections: Query<'w, 's, &'static JoinedGame>,
     player: Query<'w, 's, Entity, With<LocalPlayer>>,
     network: Option<Res<'w, NetworkEntities>>,
-    living: Query<'w, 's, &'static ClientEntity, With<Living>>,
+    living: Query<'w, 's, &'static EntityType, With<Living>>,
 }
 
 impl Holders<'_, '_> {
@@ -39,8 +39,8 @@ impl Holders<'_, '_> {
                 .map(|player| (player, EntityType::Player));
         }
         let entity = self.network.as_deref()?.get(network_id)?;
-        let client = self.living.get(entity).ok()?;
-        Some((entity, client.kind))
+        let kind = self.living.get(entity).ok()?;
+        Some((entity, *kind))
     }
 }
 
@@ -78,7 +78,7 @@ pub(crate) fn on_update_mob_effect(
         },
     );
     let started = if let Some(mut effects) = effects {
-        let started = effects.get(packet.effect).is_none();
+        let started = !effects.contains(packet.effect);
         effects.replace(effect);
         started
     } else {

@@ -12,3 +12,4 @@ workspace = true
 
 [dependencies]
 glam = { workspace = true, features = ["nostd-libm"] }
+mcrs_minecraft_core.workspace = true

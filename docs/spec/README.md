@@ -94,14 +94,42 @@ These tools run an experiment against the game:
 - `tools/mcrs_minecraft_client_recorder` records a vanilla client that the input agent of
   `tools/vanilla-client` plays.
 - `tools/vanilla-server` starts the vanilla server for a script.
+  - `experiments/harness.py` starts the server for a Python script. It sends console lines and waits
+    for log lines.
+  - `experiments/bot.py` joins the server as a client with no game. It writes each packet to a
+    capture file.
+  - A new experiment uses these two files.
 
-A confirmed label cites a recording or a fixture in this repository. A screenshot in a pull
-request is not an artefact.
+A confirmed label cites one of these artefacts by its path:
+
+- a recording or a fixture in this repository;
+- a report that the game produced, under `assets/mcrs/reports/` (`registry.md`, section 0.4). The
+  game did not produce `names.json`;
+- a file of the pinned client jar, by its path in the jar.
+
+A document can cite an artefact one time, in its section on provenance, for all its rules. A
+screenshot in a pull request is not an artefact.
+
+The experiment of a rule with the label `source_suggested` (`registry.md`, section 0.3) can wait
+for its run. `docs/clean-room.md` states when the label changes.
 
 ## One owner for each test
 
 One document owns each test, for example the test that an entity is in water. Other documents
 refer to its rule id and do not repeat the test.
+
+## One home for each shared translation rule
+
+A hop document `translation-<protocol>.md` states the differences between two adjacent versions. A
+rule that is equal for more than one hop has one home:
+
+- `translation-777.md` states the counters and the terms of a translated session;
+- `translation-claims.md` states the claims of a container click;
+- `translation-nbt.md` states the item components in NBT: a hover, a dialog, a lock and a block
+  entity. It also states the places of a key with no namespace.
+
+A hop document cites the shared rule and states only its own differences. A new shared subject gets a
+file `translation-<subject>.md`.
 
 ## Unresolved
 
@@ -112,7 +140,8 @@ A specification is ready when "Unresolved" is empty and no rule carries `source_
 ## Forbidden in a specification
 
 - A captured result, transcript or run log.
-- An experiment that has not run.
+- An experiment that has not run, unless a rule with the label `source_suggested` or an item of
+  "Unresolved" names it.
 - A "Milestone" field.
 - Text about our code: a crate, a type or a file name, an implementation plan, a hook,
   parallelism, cost, "this server" or a plan for a parity test.

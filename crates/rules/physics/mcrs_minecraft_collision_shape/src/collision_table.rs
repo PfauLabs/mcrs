@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockStateId, StateTable};
 
 use crate::{Aabb, BlockFlags, BlockMotion, InsideEffect, PathType, Shape};
 
@@ -32,7 +32,7 @@ const _: () = assert!(size_of::<StateCollision>() == 44);
 impl StateCollision {
     pub const AIR: StateCollision = StateCollision {
         class: ShapeClass::Empty,
-        flags: BlockFlags::empty(),
+        flags: BlockFlags::AIR,
         inside: InsideEffect::None,
         inside_shape: InsideShape::FullCube,
         motion: BlockMotion::DEFAULT,
@@ -51,11 +51,50 @@ impl StateCollision {
     pub fn is_solid(&self) -> bool {
         self.class != ShapeClass::Empty || self.flags.contains(BlockFlags::MOVING_PISTON)
     }
+
+    pub(crate) fn key(&self) -> StateKey {
+        let class = match self.class {
+            ShapeClass::Empty => (0, 0),
+            ShapeClass::FullCube => (1, 0),
+            ShapeClass::OneBox(id) => (2, id.0),
+            ShapeClass::Compound(id) => (3, id.0),
+            ShapeClass::Scaffolding { bottom } => (4, u32::from(bottom)),
+            ShapeClass::PowderSnow => (5, 0),
+        };
+        let inside_shape = match self.inside_shape {
+            InsideShape::FullCube => (0, 0, 0),
+            InsideShape::Boxes(range) => (1, range.start, range.end),
+            InsideShape::Collision => (2, 0, 0),
+        };
+        StateKey {
+            class,
+            flags: self.flags.bits(),
+            inside: self.inside as u8,
+            inside_shape,
+            motion: [
+                self.motion.friction.to_bits(),
+                self.motion.speed_factor.to_bits(),
+                self.motion.jump_factor.to_bits(),
+                self.motion.bounce.to_bits(),
+            ],
+            path: self.path,
+        }
+    }
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct StateKey {
+    class: (u8, u32),
+    flags: u32,
+    inside: u8,
+    inside_shape: (u8, u32, u32),
+    motion: [u32; 4],
+    path: PathType,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CollisionTable {
-    pub(crate) states: Vec<StateCollision>,
+    pub(crate) states: StateTable<StateCollision>,
     pub(crate) shapes: Vec<Shape>,
     pub(crate) inside_boxes: Vec<Aabb>,
     pub(crate) powder_snow_deep_inside: BoxRange,
@@ -68,10 +107,7 @@ pub struct CollisionTable {
 impl CollisionTable {
     #[must_use]
     pub fn state(&self, id: BlockStateId) -> StateCollision {
-        self.states
-            .get(id.index())
-            .copied()
-            .unwrap_or(StateCollision::AIR)
+        self.states.get(id).copied().unwrap_or(StateCollision::AIR)
     }
 
     #[must_use]
@@ -109,6 +145,11 @@ impl CollisionTable {
             ShapeClass::OneBox(id) | ShapeClass::Compound(id) => self.shape(id),
             ShapeClass::Scaffolding { .. } => self.shape(self.scaffolding_top),
         }
+    }
+
+    #[must_use]
+    pub fn top_without_context(&self, class: ShapeClass) -> f64 {
+        self.shape_without_context(class).map_or(0.0, Shape::top)
     }
 
     #[must_use]

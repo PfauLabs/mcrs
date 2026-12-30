@@ -8,6 +8,7 @@ mod parse_line;
 mod pass;
 mod player_source;
 mod plugin;
+mod waiting;
 
 pub use command_event::CommandEvent;
 pub use command_limits::CommandLimits;

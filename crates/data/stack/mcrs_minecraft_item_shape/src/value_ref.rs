@@ -83,7 +83,8 @@ impl<'a> ValueRef<'a> {
         }
     }
 
-    pub(crate) fn bytes(&self) -> &'a [u8] {
+    #[must_use]
+    pub fn bytes(&self) -> &'a [u8] {
         self.bytes
     }
 
@@ -418,7 +419,7 @@ impl<'a> ValueView<'a> {
             Shape::Float(_) => Leaf::Float(f32::from_be_bytes(value.fixed(input)?)),
             Shape::Double => Leaf::Double(f64::from_be_bytes(value.fixed(input)?)),
             Shape::String { .. } => Leaf::String(value.string(input)?),
-            Shape::Name => Leaf::Name(value.string(input)?),
+            Shape::Name | Shape::TagName => Leaf::Name(value.string(input)?),
             Shape::Word(words) => {
                 let id = value.var_int(input)?;
                 Leaf::Word(*words.iter().find(|word| word.id == id).ok_or(value.bad())?)
@@ -965,15 +966,16 @@ impl<'a> Record<'a> {
             .ok_or(self.value.bad())?
     }
 
-    fn default(&self, index: u8) -> Result<&'a [u8], ShapeError> {
+    fn default(&self, index: u8) -> Result<Option<&'a [u8]>, ShapeError> {
         let field = self
             .fields
             .get(usize::from(index))
             .ok_or(self.value.bad())?;
         match field.default {
-            FieldDefault::Absent => Ok(&[0]),
-            FieldDefault::Constant(bytes) => Ok(bytes),
-            FieldDefault::Field(other) if other < index => Ok(self.field(other)?.bytes()),
+            FieldDefault::Absent => Ok(Some(&[0])),
+            FieldDefault::Unstated => Ok(None),
+            FieldDefault::Constant(bytes) => Ok(Some(bytes)),
+            FieldDefault::Field(other) if other < index => Ok(Some(self.field(other)?.bytes())),
             FieldDefault::Field(_) => Err(self.value.bad()),
         }
     }
@@ -1013,7 +1015,7 @@ impl ExactSizeIterator for Fields<'_> {}
 pub struct FieldRef<'a> {
     index: u8,
     value: ValueRef<'a>,
-    default: &'a [u8],
+    default: Option<&'a [u8]>,
 }
 
 impl<'a> FieldRef<'a> {
@@ -1029,7 +1031,7 @@ impl<'a> FieldRef<'a> {
 
     #[must_use]
     pub fn is_default(&self) -> bool {
-        self.value.bytes() == self.default
+        self.default == Some(self.value.bytes())
     }
 }
 
@@ -1309,7 +1311,7 @@ impl<'t> ValueSplit<'t> {
             }
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4),
             Shape::Long | Shape::Double => self.bytes(input, 8),
-            Shape::String { .. } | Shape::Name => {
+            Shape::String { .. } | Shape::Name | Shape::TagName => {
                 let length = usize::try_from(self.var_int(input)?).map_err(|_| self.bad())?;
                 self.bytes(input, length)
             }

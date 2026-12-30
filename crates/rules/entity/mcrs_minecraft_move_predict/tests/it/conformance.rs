@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use glam::DVec3;
 use mcrs_minecraft_client_ticks::Event;
 use mcrs_minecraft_client_ticks::Recording;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_motion_state::MotionEffects;
@@ -23,10 +23,9 @@ use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_physics_fixtures::set_attribute;
 use mcrs_minecraft_physics_fixtures::set_effect;
+use mcrs_minecraft_physics_fixtures::teleport_of;
 use mcrs_minecraft_physics_fixtures::test_state;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::Relative;
-use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_voxel::BlockPos;
 
@@ -253,18 +252,6 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
     Ok(tally)
 }
 
-fn teleport_of(teleport: &mcrs_minecraft_client_ticks::Teleport) -> Result<Teleport, String> {
-    Ok(Teleport {
-        position: DVec3::from_array(teleport.position),
-        velocity: DVec3::from_array(teleport.velocity),
-        yaw: teleport.rotation.yaw,
-        pitch: teleport.rotation.pitch,
-        relative: Relative::from_bits_truncate(
-            u16::try_from(teleport.relative).map_err(|error| error.to_string())?,
-        ),
-    })
-}
-
 impl Server {
     fn send(&mut self, event: &Event) -> Result<(), String> {
         let change = match event {
@@ -345,7 +332,7 @@ impl Server {
             applied: self.applied,
             seen: self.applied,
         };
-        let view = View::new(&self.world, &NoBodies, &self.tables);
+        let view = View::new(&self.world, &NoEntities, &self.tables);
         let outcome = self.prediction.tick(view, &[] as &[Pusher], &self.tick);
         self.tick.sprint = None;
         self.tick.item_use = None;

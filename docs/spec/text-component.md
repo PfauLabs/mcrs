@@ -363,8 +363,9 @@ The rule sets no limit on the length.
 
 **TXT-CLK-004** (`source_suggested_black_box_confirmed`, wire). The `dialog` is a string or a map.
 The string is the identifier of an entry of the registry `minecraft:dialog`. An identifier that
-names no entry is an error. The map is one dialog that the text holds. This document does not
-state the fields of a dialog. A writer writes the form that the reader read.
+names no entry is an error. The map is one dialog that the text holds. `dialog.md`, sections 1 to 4,
+states the fields of a dialog. DLG-WIRE-007 of `dialog.md` states the checks for a text of an item
+stack. A writer writes the form that the reader read.
 
 **TXT-CLK-005** (`source_suggested_black_box_confirmed`, wire). The `payload` is free NBT, as
 `item-stack.md`, STK-TYP-004, uses the term. Each tag kind is valid, also a string, a number, a
@@ -744,6 +745,41 @@ checks the range of the field after the conversion. A string is an error.
 **TXT-JSN-005** (`black_box_confirmed`, wire). A JSON array has no kinds, thus TXT-NBT-002 does
 not apply to JSON. A `payload` that has an NBT array is a JSON array of numbers. A read of that
 JSON gives a List tag, not the array. Thus JSON does not keep each `payload`.
+
+**TXT-JSN-007** (`source_suggested`, semantic). In JSON, a key with the value `null` is an absent key.
+This rule applies in these places:
+
+- the map form;
+- the map of `score`;
+- a click event;
+- a hover event.
+
+It has these results:
+
+| Key with `null` | Result |
+|-----------------|--------|
+| `extra`, `with`, `fallback`, `separator`, a style field, `click_event`, `hover_event`, `payload` | absent |
+| `type` | absent; TXT-SAV-005 selects the content kind |
+| a necessary field of the content kind | that content kind is not valid (TXT-SAV-004, TXT-SAV-005) |
+| a necessary field of an event, for example `action` or `url` | an error |
+| a key that this document does not list | the reader ignores the key (TXT-SAV-006) |
+
+The reader ignores an unlisted key also when its value is a list or an object that contains `null`.
+The same applies to a field that the content kind or the click action does not read (TXT-SAV-004).
+A `null` as the text itself is an error (TXT-SAV-001). A `null` as an element of `extra`, or of a
+`with` that the reader reads, is an error. A `null` inside a `payload` that the reader reads is an
+error of the text, because NBT has no `null`. For example:
+
+| JSON | Text |
+|------|------|
+| `{"text":"a","bold":null,"extra":null}` | the plain text `a` |
+| `{"text":"a","junk":[null,{"b":null}]}` | the plain text `a` |
+| `{"type":"text","text":"a","with":[null]}` | the plain text `a` |
+| `{"text":null,"translate":"t"}` | the translation `t` |
+| `{"text":null}`, `{"type":"text","text":null}` | an error |
+| `{"text":"a","extra":[null]}`, `null` | an error |
+
+Confidence: medium. Experiment: decode each JSON value of the table with the text reader of the game.
 
 **TXT-JSN-006** (`source_suggested`, semantic). The JSON form has no other difference from the
 saved form in NBT. In SNBT, the saved form is the same tree in the syntax of `snbt.md`.
@@ -1337,7 +1373,6 @@ For the owner:
 
 - **Q3**: TXT-CNT-011. Which document owns the profile of a player, with its keys `name`, `id` and
   `properties` and its skin fields?
-- **Q4**: TXT-CLK-004. Which document owns the fields of a dialog that a text holds?
 - **Q5**: TXT-NBT-002. The wrapper rule is a rule of NBT. Does it move to a document for NBT?
 - **Q6**: TXT-EQ-005. The item hover keeps the components of a `show_item` hover as
   NBT below the item crate. Equality of two such hovers then compares NBT, not components. The

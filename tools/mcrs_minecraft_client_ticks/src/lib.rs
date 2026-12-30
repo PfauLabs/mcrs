@@ -20,7 +20,6 @@ pub use event::Event;
 pub use event::Keys;
 pub use event::Modifier;
 pub use event::Move;
-pub use event::Rotation;
 pub use event::Teleport;
 pub use recording::Fill;
 pub use recording::Header;

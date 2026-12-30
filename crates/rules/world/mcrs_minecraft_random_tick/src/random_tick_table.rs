@@ -10,7 +10,7 @@ bitflags::bitflags! {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RandomTickTable {
-    kinds: Vec<RandomTicks>,
+    kinds: Box<[RandomTicks]>,
 }
 
 impl RandomTickTable {
@@ -18,23 +18,23 @@ impl RandomTickTable {
         states: impl IntoIterator<Item = BlockStateId>,
         mut kinds_of: impl FnMut(BlockStateId) -> RandomTicks,
     ) -> Self {
-        let mut table = Self::default();
+        let mut kinds: Vec<RandomTicks> = Vec::new();
         for state in states {
-            let kinds = kinds_of(state);
-            if kinds.is_empty() {
+            let ticks = kinds_of(state);
+            if ticks.is_empty() {
                 continue;
             }
             let index = state.index();
-            if table.kinds.len() <= index {
-                table
-                    .kinds
-                    .resize(index.saturating_add(1), RandomTicks::empty());
+            if kinds.len() <= index {
+                kinds.resize(index.saturating_add(1), RandomTicks::empty());
             }
-            if let Some(slot) = table.kinds.get_mut(index) {
-                *slot = kinds;
+            if let Some(slot) = kinds.get_mut(index) {
+                *slot = ticks;
             }
         }
-        table
+        Self {
+            kinds: kinds.into(),
+        }
     }
 
     #[must_use]

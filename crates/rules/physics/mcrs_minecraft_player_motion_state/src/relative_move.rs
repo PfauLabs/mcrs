@@ -1,8 +1,8 @@
 use glam::{BVec3, DVec3};
-use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_trig::wrap_degrees;
 
-use crate::teleport::{Relative, Teleport};
+use crate::teleport::Teleport;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RelativeRotation {
@@ -19,19 +19,19 @@ pub enum DimensionChange {
 #[must_use]
 pub fn relative_move(
     from_position: DVec3,
-    from: OrientationState,
+    from: Look,
     to_position: DVec3,
-    to: OrientationState,
+    to: Look,
     relative_position: BVec3,
     relative_rotation: RelativeRotation,
     dimension_change: DimensionChange,
 ) -> Teleport {
     let stays = dimension_change == DimensionChange::Stays;
-    let mut relative = Relative::empty();
+    let mut relative = RelativeFlags::empty();
     let axes = [
-        (Relative::X, Relative::VELOCITY_X),
-        (Relative::Y, Relative::VELOCITY_Y),
-        (Relative::Z, Relative::VELOCITY_Z),
+        (RelativeFlags::X, RelativeFlags::VELOCITY_X),
+        (RelativeFlags::Y, RelativeFlags::VELOCITY_Y),
+        (RelativeFlags::Z, RelativeFlags::VELOCITY_Z),
     ];
     for ((axis, velocity), is_relative) in
         axes.into_iter().zip(<[bool; 3]>::from(relative_position))
@@ -48,7 +48,7 @@ pub fn relative_move(
         to_position - from_position,
         to_position,
     );
-    let mut angle = |to: f32, from: f32, is_relative: bool, flag: Relative| {
+    let mut angle = |to: f32, from: f32, is_relative: bool, flag: RelativeFlags| {
         if is_relative {
             relative.insert(flag);
             wrap_degrees(to - from)
@@ -56,18 +56,17 @@ pub fn relative_move(
             wrap_degrees(to)
         }
     };
-    let yaw = angle(to.yaw, from.yaw, relative_rotation.yaw, Relative::YAW);
+    let yaw = angle(to.yaw, from.yaw, relative_rotation.yaw, RelativeFlags::YAW);
     let pitch = angle(
         to.pitch,
         from.pitch,
         relative_rotation.pitch,
-        Relative::PITCH,
+        RelativeFlags::PITCH,
     );
     Teleport {
         position,
         velocity: DVec3::ZERO,
-        yaw,
-        pitch,
+        look: Look { yaw, pitch },
         relative,
     }
 }
@@ -77,9 +76,13 @@ mod tests {
     use super::*;
     use crate::player_state::PlayerState;
     use crate::teleport::apply_teleport;
+    use mcrs_minecraft_motion_state::OrientationState;
 
     const AT: DVec3 = DVec3::new(0.5, 64.0, 0.5);
-    const LOOK: OrientationState = OrientationState::facing(30.0, 10.0);
+    const LOOK: Look = Look {
+        yaw: 30.0,
+        pitch: 10.0,
+    };
     const ABSOLUTE: RelativeRotation = RelativeRotation {
         yaw: false,
         pitch: false,
@@ -91,7 +94,7 @@ mod tests {
 
     fn final_look(step: &Teleport) -> (f32, f32) {
         let mut state = PlayerState::new(AT);
-        let mut rotation = LOOK;
+        let mut rotation = OrientationState::facing(LOOK.yaw, LOOK.pitch);
         apply_teleport(&mut state.body, &mut rotation, step);
         (rotation.yaw, rotation.pitch)
     }
@@ -106,7 +109,7 @@ mod tests {
             ((20.0, 95.0), RELATIVE, (-10.0, 85.0), (20.0, 90.0)),
         ];
         for ((yaw, pitch), relative, look, applied) in cases {
-            let to = OrientationState::facing(yaw, pitch);
+            let to = Look { yaw, pitch };
             let step = relative_move(
                 AT,
                 LOOK,
@@ -116,7 +119,7 @@ mod tests {
                 relative,
                 DimensionChange::Stays,
             );
-            assert_eq!((step.yaw, step.pitch), look, "{to:?}");
+            assert_eq!((step.look.yaw, step.look.pitch), look, "{to:?}");
             assert_eq!(final_look(&step), applied, "{to:?}");
         }
     }
@@ -129,11 +132,17 @@ mod tests {
         assert_eq!(step.position, DVec3::new(1.0, 0.0, 3.5));
         assert_eq!(
             step.relative,
-            Relative::X | Relative::VELOCITY_X | Relative::Y | Relative::VELOCITY_Y
+            RelativeFlags::X
+                | RelativeFlags::VELOCITY_X
+                | RelativeFlags::Y
+                | RelativeFlags::VELOCITY_Y
         );
 
         let step = relative_move(AT, LOOK, to, LOOK, axes, ABSOLUTE, DimensionChange::Changes);
         assert_eq!(step.position, to);
-        assert_eq!(step.relative, Relative::VELOCITY_X | Relative::VELOCITY_Y);
+        assert_eq!(
+            step.relative,
+            RelativeFlags::VELOCITY_X | RelativeFlags::VELOCITY_Y
+        );
     }
 }

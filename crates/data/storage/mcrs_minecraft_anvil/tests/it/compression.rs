@@ -1,6 +1,6 @@
 use crate::fixture::{
     Fixture, GZIP, LZ4, NONE, STONE, TestRegistry, ZLIB, block, chunk_nbt, chunk_parser, container,
-    read_one, section,
+    read_one, read_region_record, section,
 };
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -33,13 +33,12 @@ fn every_compression_id_round_trips() {
 fn custom_compression_is_a_loud_error() {
     let fixture = Fixture::new("custom");
     let path = fixture.region(0, 0, &[(0, 0, 127, b"whatever".to_vec())]);
-    let err = RegionFile::open(&path)
-        .unwrap()
-        .read_record(
-            ColumnPos::new(0, 0),
-            chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
-        )
-        .unwrap_err();
+    let err = read_region_record(
+        &RegionFile::open(&path).unwrap(),
+        ColumnPos::new(0, 0),
+        chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
+    )
+    .unwrap_err();
     assert!(
         matches!(err.kind, RegionErrorKind::CustomCompression { .. }),
         "{err}"

@@ -27,7 +27,8 @@ reached the players. The order is:
    player in the tick (CMDP-SUG-003).
 
 A line ends, with all its effects in this world, before the next line starts. This is the
-ordering policy.
+ordering policy. A line that waits for a load is the exception: it holds only the later lines of
+its player (RFD 74).
 
 The host keeps the command graph that it froze, `CommandTree`. Each dimension world holds a
 copy of the graph, the handlers and the `commands` packets of each command level.
@@ -47,7 +48,7 @@ Each handler has a world (`HandlerWorld`):
 
 - `Any`: the handler reads only the targets, the registries and the copies of global state
   that every world holds. It runs in the world of the run. A node gets it with
-  `NodeRef::in_any_world`.
+  `Node::in_any_world`.
 - `SourceDimension`: the handler reads the blocks, the chunks or the type of the source
   dimension. This is the default.
 
@@ -103,6 +104,16 @@ see the change. Then:
   departure of the tick. That world applies the order at its sync point, after the arrivals of
   the tick.
 
+`Worlds::teleport` and the order of another world run the command `EntityTeleportRequest` in the
+world of the player. The command triggers `EntityTeleportChange` before the move. An observer can
+cancel the teleport or change its destination. A player of another world gets that event after the
+run, so the later effects and lines of the tick see the requested place.
+
+`EntityTeleported` follows each accepted move. A teleport in this dimension triggers it after the
+writes and the position packet. If the player still waits for its level entry, that entry makes the
+move and triggers the event. A teleport to another dimension triggers it in the new world, after
+the placement of the player. A departure that finds no dimension has no such event.
+
 `Worlds::edit_clock` changes the copy of the clocks in this world at once, so the rest of the
 tick reads the new time. The world sends the change in its output. The coordinator applies it to
 the clocks that it owns, sends `set_time` to every player, and sends the clocks to every world
@@ -124,16 +135,17 @@ dimension, the arrival and the carried state of the player (`CarriedPlayer`). Th
 is a plain struct of the components that go with the player. A component that is not in it stays
 in the old world and is despawned with the old entity.
 
-A portal writes `ChangeDimensionRequest`, and a command writes a departure request. At the end
-of tick T, the old world takes the carried state of each player that a request names. Then it
-despawns the player and puts the departure in its output, after its packets. A game mode that
-changed in tick T reaches the viewers before the despawn.
+`EntityTeleportRequest` with another dimension writes a departure request. A command, a plugin
+and a later portal use it. A respawn in another dimension writes one too, and a later
+teleport takes it over. At the end of tick T, the old world takes the carried state of each player that a request names. Then it despawns the
+player and puts the departure in its output, after its packets. A game mode that changed in
+tick T reaches the viewers before the despawn.
 
 The host reads the departures when it takes the outputs, in the dimension order. For each
 departure, the steps are:
 
-1. The host runs its outbound flush. The packets that already have the old epoch leave first.
-2. The host places the session in the new dimension, which changes its epoch.
+1. The host runs its outbound flush. The packets of the old dimension leave first.
+2. The host places the session in the new dimension.
 3. The host claims the teleport id of the arrival from the carried state.
 4. The host sends `respawn`, the packets that a join sends after `login`
    (`enter_level_packets`), in the order of DIM-CHG-003, and then the `player_look_at` of the
@@ -178,9 +190,9 @@ dimension before the run stage can therefore run more than the sequence limit in
 ## Network ids
 
 A player takes its network id from its session (`player_network_id`). Thus it keeps the id in
-every dimension (DIM-CHG-001). Every other entity takes a `GlobalEntityId` from a range of
-even ids that the coordinator grants its world (`entity_ids`). Players take the odd ids, so the
-two kinds of id never meet.
+every dimension (DIM-CHG-001). Every other entity takes an even id from the `EntityIdCounter` of
+its world. Players take the odd ids, so the two kinds of id never meet. An even id names an
+entity only inside its world, because two worlds can give the same id.
 
 ## Stored values
 
@@ -194,7 +206,7 @@ two kinds of id never meet.
 | `PlayerRoster` | materialized derived state: the players that each world reported | the coordinator; replaced by each report |
 | `ForeignPlayers` | copy of the rows of `PlayerRoster` for the other worlds | each dimension world; replaced by each input |
 | `RunningDimensions` | truth: the dimensions that run | the coordinator; each world holds a copy |
-| `DepartureRequests` | temporal fact: the players that the commands of a tick send away | each dimension world; emptied after the tick |
+| `DepartureRequests` | temporal fact: the players that the teleports and the respawns of a tick send away | each dimension world; emptied after the tick |
 | `Whitelist` | truth: the whitelist and its two settings | the host; each dimension world holds a copy |
 | `DimMail` | temporal fact: the orders, clock changes, whitelist changes and handoffs of a tick | each dimension world; emptied into the output of the tick |
 | `CommandOutbox` | temporal fact: the order of the effects and the messages of one call | each dimension world; emptied after each call |

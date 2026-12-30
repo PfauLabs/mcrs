@@ -4,12 +4,14 @@ use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow, WindowFocused};
 use core::time::Duration;
-use mcrs_minecraft_client_connection::{ClientConnection, LeaveRequest};
+use mcrs_minecraft_client_connection::LeaveRequest;
+use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_local_world::LocalServer;
 use mcrs_minecraft_client_options::ClientOptions;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_value::UsingItem;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
@@ -43,8 +45,7 @@ impl Plugin for PausePlugin {
         if !app.is_plugin_added::<DebugChordPlugin>() {
             app.add_plugins(DebugChordPlugin);
         }
-        app.add_message::<LeaveRequest>()
-            .add_message::<WindowFocused>()
+        app.add_message::<WindowFocused>()
             .init_resource::<FocusLossSince>()
             .add_observer(despawn_without_entry::<PauseScreen>)
             .add_observer(despawn_without_entry::<PauseOverlay>)
@@ -155,8 +156,8 @@ fn open_pause_screen(
     stack: Res<ScreenStack>,
     mut chord: DebugChord,
     local_server: Option<Res<LocalServer>>,
-    player: Query<&SyncedData, With<LocalPlayer>>,
-    connection: Option<Single<&mut ClientConnection>>,
+    player: Query<&UsingItem, With<LocalPlayer>>,
+    connection: Option<Single<PlayConnection, With<JoinedGame>>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     focus_loss: Res<FocusLossSince>,
     time: Res<Time<Real>>,
@@ -179,8 +180,9 @@ fn open_pause_screen(
     } else {
         return;
     }
-    if player.iter().any(SyncedData::is_using_item)
-        && let Some(mut connection) = connection
+    if player.iter().any(|using| using.0)
+        && let Some(mut connection) =
+            connection.and_then(|connection| connection.into_inner().writer())
     {
         connection.write_packet(&ServerboundPlayerAction {
             action: PlayerAction::CancelUseItem,
@@ -192,7 +194,6 @@ fn open_pause_screen(
     grab(&mut cursor, CursorGrab::Free);
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn focus_or_options_changed(
     mut focused: MessageReader<WindowFocused>,
     options: Option<Res<ClientOptions>>,

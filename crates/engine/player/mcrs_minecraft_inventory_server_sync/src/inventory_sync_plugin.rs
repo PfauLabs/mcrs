@@ -46,7 +46,7 @@ impl Plugin for InventorySyncPlugin {
                 FixedUpdate,
                 InventoryServerSet::Sync
                     .after(TickSet::Project)
-                    .after(InventorySet::Drops)
+                    .after_ignore_deferred(InventorySet::Drops)
                     .before(TickSet::Output),
             )
             .add_systems(
@@ -58,7 +58,7 @@ impl Plugin for InventorySyncPlugin {
                     sync_held_slot.run_if(any_with_component::<SentSelected>),
                     sync_menus.run_if(on_message::<SyncWork>.or_eager(on_message::<SlotChanged>)),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(InventoryServerSet::Sync),
             )
             .add_observer(open_menu_sync)

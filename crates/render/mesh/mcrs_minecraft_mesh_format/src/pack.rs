@@ -55,14 +55,15 @@ const _: () = assert!(
     "a section can hold more faces than a quad can name a place among"
 );
 
-pub const FACE_FLUID: Field = Field::new(0, 2, 1);
 pub const FACE_FLUID_SHADE: Field = Field::new(0, 0, 1);
-pub const FACE_AO: Field = Field::new(0, 3, 4 * FACE_AO_CORNER_BITS);
-pub const FACE_SPRITE: Field = Field::new(0, 15, 16);
+pub const FACE_FLUID: Field = Field::new(0, 1, 1);
+pub const FACE_TINT: Field = Field::new(0, 2, 14);
+pub const FACE_SPRITE: Field = Field::new(0, 16, 16);
 pub const FACE_BLOCK_LIGHT: Field = Field::new(1, 0, 4 * FACE_LIGHT_CORNER_BITS);
+pub const FACE_AO: Field = Field::new(1, 24, 8);
 pub const FACE_SKY_LIGHT: Field = Field::new(2, 0, 4 * FACE_LIGHT_CORNER_BITS);
-pub const FACE_TINT: Field = Field::new(1, 24, 6);
-pub const FACE_UV: Field = Field::new(2, 24, 3);
+pub const FACE_AO_HIGH: Field = Field::new(2, 24, 4 * FACE_AO_CORNER_BITS - FACE_AO.bits);
+pub const FACE_UV: Field = Field::new(2, 28, 3);
 
 pub const FACE_AO_CORNER_BITS: u32 = 3;
 
@@ -120,6 +121,7 @@ const FACE_FIELDS: &[(&str, Field)] = &[
     ("FACE_BLOCK_LIGHT", FACE_BLOCK_LIGHT),
     ("FACE_SKY_LIGHT", FACE_SKY_LIGHT),
     ("FACE_AO", FACE_AO),
+    ("FACE_AO_HIGH", FACE_AO_HIGH),
     ("FACE_FLUID", FACE_FLUID),
     ("FACE_FLUID_SHADE", FACE_FLUID_SHADE),
     ("FACE_SPRITE", FACE_SPRITE),
@@ -230,18 +232,6 @@ fn wgsl_fields() -> String {
     for (name, value) in FLOATS {
         out.push_str(&format!("const {name}: f32 = {value:?};\n"));
     }
-    out.push('\n');
-    out.push_str(&format!(
-        "const BIOME_TINTS: u32 = {}u;\n",
-        crate::tint::BIOME_TINTS.len()
-    ));
-    let fixed = crate::tint::fixed_colors();
-    let colors: Vec<String> = fixed.iter().map(|c| format!("0x{c:06x}u")).collect();
-    out.push_str(&format!(
-        "const FIXED_TINTS = array<u32, {}>({});\n",
-        fixed.len(),
-        colors.join(", ")
-    ));
     out.push_str("\nstruct Group {\n");
     for field in GROUP_FIELDS {
         out.push_str(&format!("    {}: {},\n", field.name, field.ty));

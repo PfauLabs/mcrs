@@ -72,7 +72,7 @@ impl Run {
         let (newer, older) = (Schema::of(NEWER).unwrap(), Schema::of(OLDER).unwrap());
         Self {
             hop: HopContext::new(newer, older).unwrap(),
-            session: SessionState::new(Settings::default(), newer, older).unwrap(),
+            session: SessionState::new(Settings::default()),
         }
     }
 
@@ -160,7 +160,7 @@ fn modifiers_and_equippable_lose_the_new_fields_on_the_way_down() {
         var(1),
         modifier(OLDER, "armor", None),
         component(OLDER, "equippable"),
-        equippable(OLDER, "entity.horse.saddle", &["cow"]),
+        equippable(OLDER, "entity.horse.saddle", &["ghast", "cow"]),
     ]
     .concat();
 
@@ -319,7 +319,11 @@ fn a_click_on_a_page_of_a_book_in_a_hover_is_removed() {
     };
     let book = |[bare, raw, filtered]: [NbtTag; 3]| {
         let pages = vec![bare, compound(vec![("raw", raw), ("filtered", filtered)])];
-        let content = compound(vec![("pages", NbtTag::List(pages))]);
+        let content = compound(vec![
+            ("title", NbtTag::String("t".into())),
+            ("author", NbtTag::String("a".into())),
+            ("pages", NbtTag::List(pages)),
+        ]);
         let components = compound(vec![("minecraft:written_book_content", content)]);
         let hover = compound(vec![
             ("action", NbtTag::String("show_item".into())),

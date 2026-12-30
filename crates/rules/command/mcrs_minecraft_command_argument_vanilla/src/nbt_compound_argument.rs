@@ -1,4 +1,4 @@
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_snbt::{SnbtError, check_compound, read_compound};
@@ -18,10 +18,12 @@ impl NbtCompoundText<'_> {
     }
 }
 
-impl<S> Argument<S> for NbtCompoundArgument {
+impl ArgumentType for NbtCompoundArgument {
     type Value<'a> = NbtCompoundText<'a>;
     type Error = SnbtError;
+}
 
+impl<S> Argument<S> for NbtCompoundArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

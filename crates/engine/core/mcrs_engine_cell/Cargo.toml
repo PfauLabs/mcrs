@@ -12,13 +12,9 @@ workspace = true
 
 [dependencies]
 mcrs_engine_link.workspace = true
-bevy_app = { workspace = true, optional = true }
-bevy_ecs = { workspace = true, optional = true }
-tracing = { workspace = true, optional = true }
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 bevy_tasks.workspace = true
-
-[features]
-default = []
-bevy = ["dep:bevy_app", "dep:bevy_ecs", "dep:tracing"]

@@ -6,9 +6,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_visual::MIN_FOLLOW_DISTANCE_SQUARED;
 use mcrs_minecraft_entity_visual::ORB_STEPS;
-use mcrs_minecraft_motion_state::Age;
-
-use crate::Body;
+use mcrs_minecraft_motion_state::{Age, Transform};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub struct OrbTarget {
@@ -55,13 +53,14 @@ impl OrbTarget {
     }
 }
 
-pub(crate) fn step_orb_targets(mut orbs: Populated<(Ref<Age>, &mut Body, &mut OrbTarget)>) {
-    for (age, body, mut orb) in &mut orbs {
+pub(crate) fn step_orb_targets(mut orbs: Populated<(Ref<Age>, &mut Transform, &mut OrbTarget)>) {
+    for (age, transform, mut orb) in &mut orbs {
         if !ticked(&age) || !orb.is_active() {
             continue;
         }
-        let next = orb.step(body.state().position);
-        body.map_unchanged(|body| &mut body.step().position)
+        let next = orb.step(transform.translation);
+        transform
+            .map_unchanged(|transform| &mut transform.translation)
             .set_if_neq(next);
     }
 }

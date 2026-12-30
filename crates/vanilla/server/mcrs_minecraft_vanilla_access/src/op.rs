@@ -1,49 +1,48 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_command_reader::StringValue;
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets};
-use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Input, Worlds};
 use mcrs_minecraft_engine_channel::edit_ops;
 use mcrs_minecraft_engine_shared::{EditOps, OpList, OpListEntry};
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_text::{IntoText, Text};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::VanillaNodesExt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
+struct OpChange<'a> {
+    action: Action,
+    name: StringValue<'a>,
+}
+
+#[derive(Clone, Copy)]
+enum Action {
     Op,
     Deop,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct OpCommand {
-    op: ArgumentHandle<PlayerNameArgument>,
-    deop: ArgumentHandle<PlayerNameArgument>,
+impl Input for OpChange<'_> {
+    type At<'a> = OpChange<'a>;
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<OpCommand, BuildError> {
-    let op = registrar
-        .literal(NodeId::ROOT, "op")
-        .requires(PermissionCheck::Require(CommandLevel::Admins))
-        .id()?;
-    let op = registrar
-        .arg(op, "targets", PlayerNameArgument::Online)
-        .runs(Branch::Op)
-        .id()?;
-    let deop = registrar
-        .literal(NodeId::ROOT, "deop")
-        .requires(PermissionCheck::Require(CommandLevel::Admins))
-        .id()?;
-    let deop = registrar
-        .arg(deop, "targets", PlayerNameArgument::Online)
-        .runs(Branch::Deop)
-        .id()?;
-    Ok(OpCommand { op, deop })
+pub(crate) fn add(app: &mut App) {
+    app.add_command("op", |op| {
+        op.requires(CommandLevel::Admins)
+            .arg("targets", PlayerNameArgument::Online)
+            .runs_with(run, |(name,), _| OpChange {
+                action: Action::Op,
+                name,
+            });
+    });
+    app.add_command("deop", |deop| {
+        deop.requires(CommandLevel::Admins)
+            .arg("targets", PlayerNameArgument::Online)
+            .runs_with(run, |(name,), _| OpChange {
+                action: Action::Deop,
+                name,
+            });
+    });
 }
 
 pub(crate) fn apply(worlds: &mut Worlds, edit: EditOps) {
@@ -61,9 +60,8 @@ fn profile(targets: &CommandTargets, ops: &OpList, name: &str) -> OpListEntry {
     }
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, OpCommand>>,
-    context: VanillaContext,
+fn run(
+    call: Call<OpChange>,
     ops: Option<Res<OpList>>,
     targets: Res<CommandTargets>,
     mut output: CommandOutput,
@@ -71,26 +69,22 @@ pub(crate) fn run(
 ) -> CommandResult {
     let none = OpList::default();
     let ops = ops.as_deref().unwrap_or(&none);
-    let handle = match call.branch {
-        Branch::Op => call.command.op,
-        Branch::Deop => call.command.deop,
-    };
-    let name = context.arg(&call.invocation, handle)?;
-    let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
-    let entry = profile(&targets, ops, name);
+    let OpChange { action, name } = call.input;
+    let name = name.to_str();
+    let entry = profile(&targets, ops, &name);
     let listed = ops.get(&entry.uuid).is_some();
-    let (success, edit) = match call.branch {
-        Branch::Op if listed => {
+    let (success, edit) = match action {
+        Action::Op if listed => {
             return Err(CommandFailure::translate("commands.op.failed", vec![]));
         }
-        Branch::Op => ("commands.op.success", EditOps::Add(entry.clone())),
-        Branch::Deop if !listed => {
+        Action::Op => ("commands.op.success", EditOps::Add(entry.clone())),
+        Action::Deop if !listed => {
             return Err(CommandFailure::translate("commands.deop.failed", vec![]));
         }
-        Branch::Deop => ("commands.deop.success", EditOps::Remove(entry.uuid)),
+        Action::Deop => ("commands.deop.success", EditOps::Remove(entry.uuid)),
     };
     output.success(
-        &call.invocation,
+        call.invocation,
         Text::translate(success, vec![entry.name.into_text()]),
         Feedback::SourceAndOperators,
     );

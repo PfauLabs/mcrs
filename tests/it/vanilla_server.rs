@@ -1,9 +1,9 @@
 use mcrs_minecraft_client_column_cache::ColumnStore;
-use mcrs_minecraft_client_session::{JoinedGame, PendingTeleports};
+use mcrs_minecraft_client_session::JoinedGame;
 use std::net::SocketAddr;
 
 use crate::support::{
-    JOIN_TIMEOUT, assert_session_registries, drive_client_until_joined, joining_client,
+    JOIN_TIMEOUT, Teleported, assert_session_registries, drive_client_until_joined, joining_client,
 };
 
 #[test]
@@ -22,9 +22,7 @@ fn the_client_logs_in_configures_and_joins_a_vanilla_server() {
     let world = client.world();
     assert!(world.get::<JoinedGame>(connection).is_some());
     assert!(
-        world
-            .get::<PendingTeleports>(connection)
-            .is_some_and(|teleports| !teleports.0.is_empty()),
+        world.get::<Teleported>(connection).is_some(),
         "no teleport arrived for the client to confirm"
     );
     let store = world.resource::<ColumnStore>();

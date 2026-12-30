@@ -1,7 +1,7 @@
 use crate::fixture::{
     Fixture, TestRegistry, ZLIB, block, block_with, chunk_nbt, chunk_nbt_versioned,
-    chunk_nbt_without_status, chunk_parser, container, nbt_bytes, read_one, retrogen_record,
-    section, single_slot,
+    chunk_nbt_without_status, chunk_parser, container, nbt_bytes, read_one, read_region_record,
+    retrogen_record, section, single_slot,
 };
 use crate::write;
 use mcrs_minecraft_anvil::{
@@ -11,6 +11,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_region_file::{RegionErrorKind, RegionFile};
+use mcrs_minecraft_registry_fixtures::sorted;
 use mcrs_voxel::ColumnPos;
 
 #[test]
@@ -61,13 +62,12 @@ fn a_chunk_without_a_status_reads_as_missing() {
     let root = chunk_nbt_without_status(0, 0, Vec::new(), VERSION.world_version);
     let path = fixture.region(0, 0, &single_slot(ZLIB, &root));
     let registry = TestRegistry::default();
-    let read = RegionFile::open(&path)
-        .unwrap()
-        .read_record(
-            ColumnPos::new(0, 0),
-            chunk_parser(ColumnPos::new(0, 0), &registry),
-        )
-        .unwrap();
+    let read = read_region_record(
+        &RegionFile::open(&path).unwrap(),
+        ColumnPos::new(0, 0),
+        chunk_parser(ColumnPos::new(0, 0), &registry),
+    )
+    .unwrap();
     assert!(read.is_none());
 }
 
@@ -80,26 +80,6 @@ fn tick_compound(id: &str, x: i32) -> NbtTag {
     tick.put_int("t", 5);
     tick.put_int("p", -1);
     NbtTag::Compound(tick)
-}
-
-fn sorted(tag: &NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(compound) => NbtTag::Compound(sorted_compound(compound)),
-        NbtTag::List(items) => NbtTag::List(items.iter().map(sorted).collect()),
-        other => other.clone(),
-    }
-}
-
-fn sorted_compound(compound: &NbtCompound) -> NbtCompound {
-    let mut entries: Vec<(String, NbtTag)> = compound
-        .child_tags
-        .iter()
-        .map(|(key, value)| (key.clone(), sorted(value)))
-        .collect();
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
-    NbtCompound {
-        child_tags: entries,
-    }
 }
 
 #[expect(
@@ -232,7 +212,10 @@ fn a_column_record_with_every_key_loads_and_writes_the_same_compound() {
     assert!(chunk.decode_report.is_clean());
     let written = write_chunk(&chunk, -4, &blocks, &biomes).unwrap();
     let written = write::root(&written);
-    assert_eq!(sorted_compound(&written), sorted_compound(&root));
+    assert_eq!(
+        sorted(NbtTag::Compound(written)),
+        sorted(NbtTag::Compound(root))
+    );
 }
 
 fn parse_error(root: &NbtCompound) -> String {

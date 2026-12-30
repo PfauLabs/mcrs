@@ -1,5 +1,6 @@
 use std::fmt;
 use std::mem;
+use std::task::Poll;
 use std::time::Duration;
 
 use bevy_ecs::change_detection::Mut;
@@ -11,11 +12,13 @@ use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
-use bevy_tasks::{AsyncComputeTaskPool, Task};
 use mcrs_engine_link::{Link, Placement};
-use mcrs_minecraft_engine_connection::{ConnectionBuffers, ServerSideConnection, TickWake};
+use mcrs_minecraft_engine_connection::{
+    ConnectionBuffers, ServerSideConnection, TickWake, WakingTask,
+};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{GameProfile, WorldHost};
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_key_exchange::{
     EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, StreamKeyPair, X25519_SERVER_ID,
     X25519Exchange, X25519LoginError,
@@ -28,8 +31,6 @@ use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket}
 use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
 
 use mcrs_minecraft_text::Text;
-use tokio::sync::oneshot;
-use tokio::sync::oneshot::error::TryRecvError;
 
 use crate::admission_request::request_auth;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
@@ -103,10 +104,7 @@ pub(crate) struct KeyTask {
     name: String,
 }
 
-struct KeyWork {
-    outcome: oneshot::Receiver<Result<EstablishedKeys, KeyFailure>>,
-    _task: Task<()>,
-}
+type KeyWork = WakingTask<Result<EstablishedKeys, KeyFailure>>;
 
 #[derive(EntityEvent)]
 pub(crate) struct KeyTaskFinished {
@@ -216,23 +214,6 @@ impl OnlineStart<'_> {
     }
 }
 
-fn spawn_key_task(
-    wake: &TickWake,
-    work: impl FnOnce() -> Result<EstablishedKeys, KeyFailure> + Send + 'static,
-) -> Option<KeyWork> {
-    let pool = AsyncComputeTaskPool::try_get()?;
-    let wake = wake.pre_game_waker();
-    let (sender, outcome) = oneshot::channel();
-    let task = pool.spawn(async move {
-        let _ = sender.send(work());
-        let _ = wake.try_send(());
-    });
-    Some(KeyWork {
-        outcome,
-        _task: task,
-    })
-}
-
 fn take_exchange(awaiting: Option<&mut AwaitingKey>) -> Option<(KeyExchange, String)> {
     let awaiting = awaiting?;
     let exchange = awaiting.exchange.take()?;
@@ -251,7 +232,8 @@ fn start_key_task(
         con.kick(
             commands.entity(connection),
             DisconnectCause::Internal,
-            reason,
+            &reason,
+            &NoNames,
         );
         return;
     };
@@ -272,7 +254,8 @@ fn unexpected_packet(
     con.kick(
         commands.entity(connection),
         DisconnectCause::UnexpectedPacket,
-        reason,
+        &reason,
+        &NoNames,
     );
 }
 
@@ -294,11 +277,12 @@ pub(crate) fn handle_key_packet(
     };
     let client_key = packet.client_key.0.to_vec();
     let signature = packet.signature;
-    let work = spawn_key_task(&wake, move || {
+    let work = WakingTask::spawn(wake.pre_game_waker(), move || {
         exchange
             .finish(&client_key, &signature)
             .map_err(KeyFailure::X25519)
-    });
+    })
+    .ok();
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
@@ -325,20 +309,19 @@ pub(crate) fn handle_key_packet_26_3(
         secret: packet.shared_secret.to_vec(),
         challenge: packet.verify_token.to_vec(),
     };
-    let work = spawn_key_task(&wake, move || {
+    let work = WakingTask::spawn(wake.pre_game_waker(), move || {
         exchange
             .finish(&rsa, &mut rand::rng(), &encrypted)
             .map_err(KeyFailure::Rsa)
-    });
+    })
+    .ok();
     start_key_task(commands.reborrow(), connection, &mut con, name, work);
 }
 
 pub(crate) fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut commands: Commands) {
     for (connection, mut key_task) in &mut logins {
-        let outcome = match key_task.work.outcome.try_recv() {
-            Ok(outcome) => Some(outcome),
-            Err(TryRecvError::Empty) => continue,
-            Err(TryRecvError::Closed) => None,
+        let Poll::Ready(outcome) = key_task.work.poll() else {
+            continue;
         };
         let name = mem::take(&mut key_task.name);
         commands.entity(connection).try_remove::<KeyTask>();
@@ -376,7 +359,8 @@ pub(crate) fn complete_key_exchange(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::KeyExchange,
-                internal_exception(KEY_EXCHANGE_FAILED),
+                &internal_exception(KEY_EXCHANGE_FAILED),
+                &NoNames,
             );
             return;
         }
@@ -457,7 +441,8 @@ pub(crate) fn complete_has_joined_call(
                 con.kick(
                     commands.entity(connection),
                     DisconnectCause::NotVerified,
-                    reason,
+                    &reason,
+                    &NoNames,
                 );
                 return;
             }
@@ -467,7 +452,8 @@ pub(crate) fn complete_has_joined_call(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::SessionServerUnavailable,
-                authservers_down_reason(),
+                &authservers_down_reason(),
+                &NoNames,
             );
             return;
         }
@@ -476,7 +462,8 @@ pub(crate) fn complete_has_joined_call(
             con.kick(
                 commands.entity(connection),
                 DisconnectCause::NotVerified,
-                unverified_reason(),
+                &unverified_reason(),
+                &NoNames,
             );
             return;
         }
@@ -490,9 +477,9 @@ pub(crate) fn complete_has_joined_call(
         .write_packet(&ClientboundApplyOptions {
             options: OptionFlags::new().with_cipher(true),
         });
-    con.raw.send_written();
     con.raw
         .switch_cipher_inbound_after(ServerboundOptionsApplied::ID, keys.inbound.clone());
+    con.raw.send_written();
     commands
         .entity(connection)
         .try_insert(AwaitingOptionsApplied(Some(Release { profile, keys })));
@@ -536,6 +523,7 @@ mod tests {
     use super::*;
     use crate::has_joined_stage::HasJoinedCall;
     use mcrs_minecraft_engine_connection::server_side_connection_event::Auth;
+    use mcrs_minecraft_profile::ProfileProperties;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);
@@ -553,7 +541,7 @@ mod tests {
     fn verified() -> HasJoinedClass {
         HasJoinedClass::Verified(VerifiedProfile {
             id: Uuid::nil(),
-            properties: Vec::new(),
+            properties: ProfileProperties::default(),
         })
     }
 

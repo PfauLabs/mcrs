@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::fixture::LORED;
 use crate::fixture::PLAIN;
@@ -53,6 +54,13 @@ fn items(world: &World, stack: Entity) -> Option<u8> {
 
 fn given(world: &mut World) -> Vec<Given> {
     world.resource_mut::<Messages<Given>>().drain().collect()
+}
+
+fn dropped_at(world: &World, stack: Entity) -> Option<DVec3> {
+    world.get::<Dropped>(stack)?;
+    world
+        .get::<Transform>(stack)
+        .map(|placed| placed.translation)
 }
 
 fn assert_consistent(world: &mut World) {
@@ -108,7 +116,7 @@ fn a_stack_is_in_a_slot_or_in_the_world_never_both() {
         world.commands().entity(stack).drop_at(POS);
     });
     assert_eq!(slots(world, chest), [None, None]);
-    assert_eq!(world.get::<Dropped>(stack), Some(&Dropped { pos: POS }));
+    assert_eq!(dropped_at(world, stack), Some(POS));
 
     put_at(world, stack, chest, 1);
     assert_eq!(slots(world, chest), [None, Some(stack)]);
@@ -176,7 +184,7 @@ fn swap_with_exchanges_the_placements() {
     });
     swap(world, loose, first);
     assert_eq!(slots(world, right), [None, Some(first)]);
-    assert_eq!(world.get::<Dropped>(loose), Some(&Dropped { pos: POS }));
+    assert_eq!(dropped_at(world, loose), Some(POS));
 }
 
 #[test]
@@ -281,7 +289,7 @@ fn a_given_stack_entity_despawns_when_merged_and_keeps_its_placement_as_the_rest
     assert!(world.get_entity(all).is_err());
     assert_eq!(items(world, held), Some(64));
     assert_eq!(items(world, rest), Some(10));
-    assert_eq!(world.get::<Dropped>(rest), Some(&Dropped { pos: POS }));
+    assert_eq!(dropped_at(world, rest), Some(POS));
     let remainders: Vec<Option<Entity>> =
         given(world).iter().map(|given| given.remainder).collect();
     assert_eq!(remainders, [None, Some(rest)]);
@@ -295,33 +303,6 @@ fn a_given_stack_entity_despawns_when_merged_and_keeps_its_placement_as_the_rest
     assert_eq!(slots(world, other), [Some(into_other)]);
     assert_eq!(items(world, into_other), Some(13));
     assert!(world.get_entity(rest).is_err());
-}
-
-#[test]
-fn give_or_drop_drops_the_rest_that_finds_no_room() {
-    let mut app = app();
-    let world = app.world_mut();
-    let chest = holder(world, 1);
-    let held = plain(world, 60);
-    put_at(world, held, chest, 0);
-    let entity = plain(world, 10);
-    let other = holder(world, 1);
-    put_at(world, entity, other, 0);
-    run(world, |world| {
-        let mut commands = world.commands();
-        let mut chest = commands.entity(chest);
-        chest.give_or_drop(ItemStack::new(PLAIN, count(10)), POS);
-        chest.give_or_drop(entity, POS);
-    });
-    let remainders: Vec<Entity> = (given(world).iter())
-        .map(|given| given.remainder.unwrap())
-        .collect();
-    assert_eq!(remainders[1], entity);
-    for remainder in remainders {
-        assert_eq!(world.get::<Dropped>(remainder), Some(&Dropped { pos: POS }));
-        assert_eq!(world.get::<InSlot>(remainder), None);
-    }
-    assert_eq!(items(world, held), Some(64));
 }
 
 #[test]

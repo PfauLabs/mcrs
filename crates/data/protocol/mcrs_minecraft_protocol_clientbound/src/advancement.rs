@@ -40,7 +40,6 @@ impl Decode<'_> for AdvancementType {
 
 #[registry_value]
 #[derive(FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct DisplayInfo<M: Refs = Resolved> {
     pub icon: ItemValue<M>,
     pub title: Text<M::Nbt>,

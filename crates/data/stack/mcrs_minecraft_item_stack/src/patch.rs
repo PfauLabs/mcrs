@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 use core::ops::Deref;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
@@ -59,7 +59,7 @@ impl Patch {
         !unchanged
     }
 
-    pub fn set_typed<'a, T: TypedWrite<'a>, L: NameLookup>(
+    pub fn set_typed<'a, T: TypedWrite<'a>, L: NameIds>(
         &mut self,
         value: &T,
         names: &L,

@@ -2,7 +2,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
-bot="$here/../translation-776/bot.py"
+bot="$here/../bot.py"
 [ -n "${1:-}" ] || { echo "usage: run.sh <output directory>" >&2; exit 2; }
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 [ "${MINECRAFT_EULA:-}" = true ] || { echo "set MINECRAFT_EULA=true" >&2; exit 3; }

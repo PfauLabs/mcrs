@@ -31,6 +31,15 @@ impl AttributeEdit {
         }
     }
 
+    #[must_use]
+    pub fn reaches(&self, value: Attribute) -> bool {
+        match &self.kind {
+            AttributeEditKind::Instance { attribute, .. } => *attribute == value,
+            AttributeEditKind::Replace(received) => received.attribute() == value,
+            AttributeEditKind::ClearModifiers | AttributeEditKind::Reset => true,
+        }
+    }
+
     pub fn replacements(
         target: Entity,
         snapshots: &[AttributeSnapshot<'_>],

@@ -20,7 +20,7 @@ import mcrs_minecraft_render_layout::shaders::include::quad::{
 };
 @if(SOLID) import mcrs_minecraft_render_layout::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
 import mcrs_minecraft_render_layout::shaders::include::section::section_origin;
-import mcrs_minecraft_render_layout::shaders::include::surface::{Surface, shade_surface};
+import mcrs_minecraft_render_layout::shaders::include::surface::{Surface, shade_surface, tint_color};
 import mcrs_minecraft_render_layout::shaders::include::terrain_bindings::{
     TerrainVertex, model_field, model_word, quad_ref, section_desc,
 };
@@ -32,7 +32,7 @@ struct ModelOut {
     @location(1) world: vec3<f32>,
     @location(2) block_light: f32,
     @location(3) @interpolate(flat) sprite: u32,
-    @location(4) @interpolate(flat) tint_kind: u32,
+    @location(4) @interpolate(flat) tint: u32,
     @location(5) quad_uv: vec2<f32>,
     @location(6) sky_light: f32,
     @location(7) shade: f32,
@@ -142,11 +142,22 @@ fn vertex_model(in: TerrainVertex) -> ModelOut {
     let raw_normal = select(tri1, tri0, dot(tri0, tri0) > 0.0);
     out.normal = normalize(select(vec3<f32>(0.0, 1.0, 0.0), raw_normal, dot(raw_normal, raw_normal) > 0.0));
     out.world = world;
-    out.tint_kind = model_field(base, MODEL_TINT_WORD, MODEL_TINT_SHIFT, MODEL_TINT_BITS)
-        | (model_field(base, MODEL_TINT_HIGH_WORD, MODEL_TINT_HIGH_SHIFT, MODEL_TINT_HIGH_BITS)
-            << MODEL_TINT_BITS);
+    out.tint = model_tint(at.quad);
     out.quad_uv = quad_uv;
     return out;
+}
+
+fn model_tint(quad: u32) -> u32 {
+    let corner_bits = MODEL_TINT_BITS + MODEL_TINT_HIGH_BITS;
+    var tint = 0u;
+    for (var corner = 0u; corner < CORNERS_PER_QUAD; corner++) {
+        let base = (quad * CORNERS_PER_QUAD + corner) * MODEL_WORDS_PER_VERTEX;
+        let part = model_field(base, MODEL_TINT_WORD, MODEL_TINT_SHIFT, MODEL_TINT_BITS)
+            | (model_field(base, MODEL_TINT_HIGH_WORD, MODEL_TINT_HIGH_SHIFT, MODEL_TINT_HIGH_BITS)
+                << MODEL_TINT_BITS);
+        tint |= part << (corner * corner_bits);
+    }
+    return tint;
 }
 
 fn model_corner(quad: u32, corner: u32) -> vec3<f32> {
@@ -157,9 +168,8 @@ fn model_corner(quad: u32, corner: u32) -> vec3<f32> {
 fn model_surface(in: ModelOut) -> Surface {
     var s: Surface;
     s.sprite = in.sprite;
-    s.tint_kind = in.tint_kind;
+    s.tint = tint_color(in.tint);
     s.shade = vec3<f32>(1.0);
-    s.world_xz = in.world.xz;
     @if(SOLID) {
         if (any(in.projection_w != vec3<f32>(0.0))) {
             let clamped = clamp(in.quad_uv, vec2<f32>(0.0), vec2<f32>(1.0));

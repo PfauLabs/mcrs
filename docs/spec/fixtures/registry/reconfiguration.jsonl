@@ -1,0 +1,16 @@
+{"scene": "joined", "joined": true, "use_item_on": 1, "highest_y": -58.74779665974627}
+{"scene": "features-none", "joined": true, "use_item_on": 0, "highest_y": -58.74779665974627}
+{"scene": "features-kept", "joined": true, "use_item_on": 0, "highest_y": -58.74779665974627}
+{"scene": "features-last", "joined": true, "use_item_on": 1, "highest_y": -58.74779665974627}
+{"scene": "features-last-none", "joined": true, "use_item_on": 0, "highest_y": -58.74779665974627}
+{"scene": "features-repeated", "joined": true, "use_item_on": 1, "highest_y": -58.74779665974627}
+{"scene": "tags", "joined": true, "use_item_on": 1, "highest_y": -57.191151964376466}
+{"scene": "tags-kept", "joined": true, "use_item_on": 1, "highest_y": -57.191151964376466}
+{"scene": "tags-other-registry", "joined": true, "use_item_on": 1, "highest_y": -57.191151964376466}
+{"scene": "tags-first", "joined": true, "use_item_on": 1, "highest_y": -58.74779665974627}
+{"scene": "tags-play", "joined": true, "use_item_on": 1, "highest_y": -57.191151964376466}
+{"scene": "tags-zero", "joined": false, "use_item_on": 0, "highest_y": null}
+{"scene": "tags-one", "joined": false, "use_item_on": 0, "highest_y": null}
+{"scene": "tags-missing", "joined": false, "use_item_on": 0, "highest_y": null}
+{"scene": "joined-axe", "joined": true, "use_item_on": 1, "highest_y": -58.74779665974627, "dig_ticks": 2}
+{"scene": "tags-in-play", "joined": true, "use_item_on": 1, "highest_y": -57.191151964376466, "dig_ticks": 24}

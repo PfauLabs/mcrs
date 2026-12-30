@@ -37,13 +37,18 @@ impl ActiveEffects {
     }
 
     #[must_use]
+    pub fn contains(&self, kind: MobEffect) -> bool {
+        self.position(kind).is_ok()
+    }
+
+    #[must_use]
     pub fn breathes_water(&self) -> bool {
-        self.get(MobEffect::WaterBreathing).is_some() || self.get(MobEffect::ConduitPower).is_some()
+        self.contains(MobEffect::WaterBreathing) || self.contains(MobEffect::ConduitPower)
     }
 
     #[must_use]
     pub fn holds_breath(&self) -> bool {
-        self.get(MobEffect::BreathOfTheNautilus).is_some()
+        self.contains(MobEffect::BreathOfTheNautilus)
     }
 
     fn position(&self, kind: MobEffect) -> Result<usize, usize> {

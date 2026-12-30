@@ -1,20 +1,28 @@
 use crate::mock_connection::{bring_client_to, make_mock_raw_connection};
+use crate::world::world_server::tick_until;
+use mcrs_minecraft_engine_block::BlockBreakPlugin;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::server_side_connection_event::Join;
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
     OpList, OpListEntry, PersistedSnapshot, PlayerOpLevel,
 };
 use mcrs_minecraft_network::OutboundReceiver;
+use mcrs_minecraft_player_file_fixtures::test_profile;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant as WallInstant};
 
-use bevy_app::{App, SubApp, TaskPoolPlugin};
+use bevy_app::{App, Last, PluginsState, SubApp, TaskPoolPlugin};
 use bevy_asset::AssetPlugin;
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::schedule::Schedule;
+use bevy_ecs::system::Command;
 use bevy_ecs::world::World;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::app::{AppExtStates, StatesPlugin};
@@ -26,40 +34,54 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_damage::{HealthState, HurtTimersState};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, DimInputsPlugin, HostAnchorRef, OutboundFlush, SessionBundle, SessionConnection,
+    BridgeFrames, DimInputs, DimInputsPlugin, DisconnectProtocolPlugin, HostAnchorRef, Latency,
+    OutboundFlush, OutboundQueue, PendingConnections, SessionBundle, SessionConnection,
+    run_pending_flush,
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPose, PrepareJoin, ToDim};
-use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
-use mcrs_minecraft_engine_dimension::{
-    DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_dimension::LevelEntropy;
+use mcrs_minecraft_engine_dimensions::{
+    DimensionAction, DimensionOrder, DimensionOrders, StartList,
 };
-use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
-use mcrs_minecraft_engine_entity::{Player, Rotation};
+use mcrs_minecraft_engine_edge::{Answers, TabListPlugin, deliver_answers};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_generation::ColumnRequests;
+use mcrs_minecraft_engine_health::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_login::ConfigurationStep;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, Received};
+use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_player_state::TeleportSync;
-use mcrs_minecraft_engine_registries::EnabledFeatures;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
+use mcrs_minecraft_engine_player_state::{EntityTeleportRequest, TeleportSync};
+use mcrs_minecraft_engine_section::ColumnIndex;
+use mcrs_minecraft_engine_server::open_dimensions;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
     Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_mob_effect::{ActiveEffects, Effect, EffectDuration, EffectFlags};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_network::Instant;
+use mcrs_minecraft_profile::ProfileProperties;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt, record_packets};
+use mcrs_minecraft_protocol::{
+    CompressionThreshold, Decode, Encode, Packet, VarInt, record_packets,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
+use mcrs_minecraft_save::StartDimension;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
+use mcrs_voxel::ColumnPos;
 
 pub fn add_assets(app: &mut App) {
     let roots = mcrs_minecraft_assets::packs::PackRoots {
@@ -68,18 +90,15 @@ pub fn add_assets(app: &mut App) {
             .join("assets")
             .display()
             .to_string(),
-        vanilla: mcrs_minecraft_client_jar::vanilla_dir()
+        vanilla: mcrs_minecraft_client_jar::installed_vanilla()
             .expect("the vanilla data pack is installed")
-            .to_owned(),
+            .clone(),
     };
-    mcrs_minecraft_assets::packs::register_pack_sources(
-        app,
-        &roots,
-        mcrs_minecraft_assets::packs::PackLayering {
-            local_packs: vec!["mcrs".to_owned(), "beta".to_owned()],
-            builtin: mcrs_minecraft_worldgen_builtin::asset,
-        },
-    );
+    let layering = mcrs_minecraft_assets::packs::PackLayering {
+        local_packs: vec!["mcrs".to_owned(), "beta".to_owned()],
+        builtin: mcrs_minecraft_worldgen_builtin::asset,
+    };
+    mcrs_minecraft_assets::packs::register_pack_sources(app, &roots, &layering);
     app.add_plugins(AssetPlugin {
         watch_for_changes_override: Some(false),
         file_path: roots.assets,
@@ -88,6 +107,12 @@ pub fn add_assets(app: &mut App) {
 }
 
 pub fn make_host_app() -> App {
+    let mut app = make_bare_host_app();
+    app.add_plugins((LiveColumnsPlugin, BlockBreakPlugin, INERT_BLOCK_TABLES));
+    app
+}
+
+pub fn make_bare_host_app() -> App {
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin {
         task_pool_options: bevy_app::TaskPoolOptions::with_num_threads(2),
@@ -103,50 +128,111 @@ pub fn make_host_app() -> App {
     app.add_message::<InboundPlayerDespawn>();
     app.init_resource::<SessionAnchors>();
     app.add_schedule(Schedule::new(OutboundFlush));
+    app.register_required_components::<ServerSideConnection, OutboundQueue>();
+    app.init_resource::<BridgeTelemetry>();
+    app.init_resource::<BridgeFrames>();
+    app.init_resource::<mcrs_minecraft_engine_connection::TickWake>();
+    app.init_resource::<PendingConnections>();
 
     app.add_plugins(DimCellsPlugin);
+    app.add_plugins(FlatWorldgenPlugin);
     app.add_plugins(DimInputsPlugin);
-    app.init_resource::<DimSpawnQueue>();
-    app.init_resource::<DimDespawnQueue>();
+    app.add_plugins(TabListPlugin);
+    app.add_plugins(DisconnectProtocolPlugin);
+    app.insert_resource(CompressionThreshold(-1));
     app.insert_resource(LevelEntropy(0));
     app.insert_resource(mcrs_minecraft_random::WorldSeed(0));
-    app.insert_resource(crate::support::known_packs());
-    app.init_resource::<EnabledFeatures>();
+    app.insert_resource(crate::support::selected_packs());
     crate::support::insert_registries(&mut app);
 
     app
 }
 
 pub fn enable_lighting(app: &mut App) {
-    app.add_plugins(LightingPlugin::default());
+    app.add_plugins(LightingPlugin);
     let blocks = app.world().resource::<Blocks>().clone();
     app.insert_resource(BlockLightRegistry(block_light_registry(&blocks)));
 }
 
+pub fn finish(app: &mut App) {
+    if matches!(
+        app.plugins_state(),
+        PluginsState::Adding | PluginsState::Ready
+    ) {
+        app.finish();
+        app.cleanup();
+    }
+}
+
 pub fn drive_to_playing(app: &mut App) {
+    finish(app);
     app.world_mut()
         .resource_mut::<NextState<AppState>>()
         .set(AppState::Playing);
     app.update();
 }
 
-pub fn enqueue_spawn(app: &mut App, id: &str, dimension_type: &str) {
-    app.world_mut()
-        .resource_mut::<DimSpawnQueue>()
+#[derive(Component)]
+struct Unanswered;
+
+pub fn order_dimension(app: &mut App, id: &str, action: DimensionAction) {
+    let world = app.world_mut();
+    let request = world.spawn(Unanswered).id();
+    world
+        .resource_mut::<DimensionOrders>()
         .0
-        .push(DimSpawnRequest {
-            dimension: id
+        .push(DimensionOrder {
+            request,
+            key: id
                 .parse()
                 .expect("a test dimension id is a valid identifier"),
-            dimension_type: crate::support::dimension_type(dimension_type),
+            action,
         });
 }
 
+pub fn orders_are_answered(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let mut unanswered = world.query_filtered::<(), With<Unanswered>>();
+    unanswered.iter(world).next().is_none()
+}
+
+pub fn enqueue_spawn(app: &mut App, id: &str, dimension_type: &str) {
+    let template = crate::support::flat_template(dimension_type);
+    order_dimension(app, id, DimensionAction::Create(Box::new(template)));
+}
+
+pub fn carry_out_orders_until(app: &mut App, done: impl Fn(&mut App) -> bool) {
+    let deadline = WallInstant::now() + Duration::from_secs(60);
+    while !done(app) {
+        assert!(
+            WallInstant::now() < deadline,
+            "the orders of the dimensions never ended"
+        );
+        app.world_mut().run_schedule(Last);
+        open_dimensions(app);
+        std::thread::yield_now();
+    }
+}
+
 pub fn materialise_sub_apps(app: &mut App, dimensions: &[(&str, &str)]) {
+    if !app.world().contains_resource::<StartList>() {
+        let listed = dimensions.iter().map(|(id, _)| {
+            let key = id
+                .parse()
+                .expect("a test dimension id is a valid identifier");
+            (key, StartDimension::default())
+        });
+        app.insert_resource(StartList::new([], listed.collect()));
+    }
     for (id, dimension_type) in dimensions {
         enqueue_spawn(app, id, dimension_type);
     }
-    drain_dim_spawn_queue(app);
+    spawn_enqueued(app);
+}
+
+pub fn spawn_enqueued(app: &mut App) {
+    finish(app);
+    carry_out_orders_until(app, orders_are_answered);
 }
 
 pub fn sub_app(app: &mut App, label: Entity) -> &mut SubApp {
@@ -154,12 +240,25 @@ pub fn sub_app(app: &mut App, label: Entity) -> &mut SubApp {
         .resource_mut::<DimCells>()
         .into_inner()
         .cell_sub_apps_mut(label)
-        .next()
         .expect("the dimension is running")
 }
 
 pub fn world(app: &mut App, label: Entity) -> &mut World {
     sub_app(app, label).world_mut()
+}
+
+fn has_heightmaps(world: &mut World, column: ColumnPos) -> bool {
+    let slot = world
+        .query::<&ColumnIndex>()
+        .single(world)
+        .ok()
+        .and_then(|index| index.get(&column))
+        .map(|slot| slot.entity);
+    slot.is_some_and(|entity| world.get::<SurfaceHeightmap>(entity).is_some())
+}
+
+pub fn leave_missing_columns_unanswered(app: &mut App, label: Entity) {
+    app.world_mut().entity_mut(label).remove::<ColumnRequests>();
 }
 
 pub fn sub_apps(app: &mut App) -> Vec<&mut SubApp> {
@@ -191,20 +290,22 @@ pub fn join(
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     app.world_mut()
         .entity_mut(host_anchor)
         .insert(SessionBundle::placed(
             session,
-            SessionPlacement::new(Place::Joining(label), 0),
+            SessionPlacement::new(Place::Joining(label)),
         ));
     let sent = app.world_mut().resource_mut::<DimInputs>().send_control(
         label,
         ToDim::Spawn(InboundPlayerSpawn {
             session: PlayerSession(session.0),
+            profile: GameProfile {
+                id: Uuid::new_v4(),
+                ..test_profile()
+            },
             snapshot: PersistedSnapshot::joining_player(
-                Uuid::new_v4(),
-                "joining".into(),
                 DVec3::new(0.0, 64.0, 0.0),
                 Vec2::ZERO,
                 Some(crate::support::client_info_with_view_distance(12)),
@@ -222,7 +323,7 @@ pub fn join(
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .drain()
         .find_map(|packet| match packet.data {
-            PacketPayload::PlayerLogin(login) => Some(login),
+            PacketPayload::PlayerLogin(login) => Some(*login),
             _ => None,
         })
         .expect("a login is sent")
@@ -253,7 +354,6 @@ impl PlayServer {
         ops: &[(Uuid, u8)],
         default_level: u8,
     ) -> Self {
-        app.finish();
         app.init_resource::<PlayerSessionCounter>();
         app.add_message::<InboundPlayerSpawn>();
         app.insert_resource(OpList::new(ops.iter().map(|&(uuid, level)| OpListEntry {
@@ -267,6 +367,21 @@ impl PlayServer {
         materialise_sub_apps(&mut app, dimensions);
         let dim = label_of(&app, dimensions[0].0);
         Self { app, dim }
+    }
+
+    pub fn leave_missing_columns_unanswered(&mut self, dim: Entity) {
+        leave_missing_columns_unanswered(&mut self.app, dim);
+    }
+
+    pub fn land_stored_columns(&mut self, columns: impl IntoIterator<Item = ColumnPos>) {
+        for column in columns {
+            tick_until(
+                &mut self.app,
+                self.dim,
+                "the landing of a column",
+                |world| has_heightmaps(world, column),
+            );
+        }
     }
 
     pub fn connect(&mut self, anchor: Entity) -> (Entity, OutboundReceiver) {
@@ -326,6 +441,12 @@ impl PlayServer {
         admit(&mut self.app, dim, &arrival)
     }
 
+    pub fn measure(&mut self, anchor: Entity, latency: i32) {
+        let world = self.app.world_mut();
+        let connection = world.get::<SessionConnection>(anchor).unwrap().entity();
+        world.entity_mut(connection).insert(Latency(latency));
+    }
+
     pub fn load(&mut self, anchor: Entity) {
         self.queue(anchor, &ServerboundPlayerLoaded);
     }
@@ -371,7 +492,6 @@ impl PlayServer {
                     id: P::ID,
                     trigger,
                     data,
-                    acknowledged_tick: 0,
                     arrival,
                 },
             );
@@ -426,11 +546,33 @@ impl PlayServer {
 pub fn tick(app: &mut App) -> Vec<OutboundPlayerPacket> {
     app.update();
     mcrs_minecraft_engine_server::runner::between_ticks(app);
-    deliver_answers(app.world_mut(), Answers::All);
-    app.world_mut()
-        .resource_mut::<Messages<OutboundPlayerPacket>>()
-        .drain()
-        .collect()
+    let world = app.world_mut();
+    deliver_answers(world, Answers::All);
+    let mut messages = world.resource_mut::<Messages<OutboundPlayerPacket>>();
+    let sent: Vec<OutboundPlayerPacket> = messages.drain().collect();
+    messages.write_batch(sent.iter().cloned());
+    let read = with_crowd_bytes(world, sent);
+    run_pending_flush(world);
+    read
+}
+
+pub fn with_crowd_bytes(
+    world: &World,
+    mut sent: Vec<OutboundPlayerPacket>,
+) -> Vec<OutboundPlayerPacket> {
+    let pending = world.resource::<PendingConnections>();
+    for packet in &mut sent {
+        if let PacketPayload::Crowd(crowd) = &packet.data {
+            let batch = pending.batches.get(crowd.batch).expect("the batch is held");
+            let rows = batch.picks(&crowd.picks).iter();
+            let bytes: Vec<u8> = rows
+                .flat_map(|&row| batch.table.row(row))
+                .copied()
+                .collect();
+            packet.data = PacketPayload::Replication(vec![bytes.into()]);
+        }
+    }
+    sent
 }
 
 pub fn submit_to(app: &mut App, dim: Entity, message: ToDim) {
@@ -509,8 +651,6 @@ pub fn acknowledge_configuration(app: &mut App, connection: Entity) {
 
 fn joining_snapshot(arrival: &Arrival<'_>) -> PersistedSnapshot {
     PersistedSnapshot::joining_player(
-        arrival.uuid,
-        arrival.name.into(),
         arrival.position,
         Vec2::ZERO,
         Some(crate::support::client_info_with_view_distance(
@@ -534,16 +674,16 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
     let session = app
         .world_mut()
         .resource_mut::<PlayerSessionCounter>()
-        .next();
+        .next(|_| false);
     let anchor = app
         .world_mut()
         .spawn((
             GameProfile {
                 id: arrival.uuid,
                 username: arrival.name.into(),
-                properties: Vec::new(),
+                properties: ProfileProperties::default(),
             },
-            SessionBundle::placed(session, SessionPlacement::new(place, 0)),
+            SessionBundle::placed(session, SessionPlacement::new(place)),
         ))
         .id();
     app.world_mut().spawn(HostAnchorRef(anchor));
@@ -551,15 +691,30 @@ fn open_session(app: &mut App, arrival: &Arrival<'_>, place: Place) -> (Entity, 
 }
 
 fn submit_spawn(app: &mut App, dim: Entity, session: PlayerSession, snapshot: PersistedSnapshot) {
+    let world = app.world();
+    let anchor = world
+        .resource::<SessionAnchors>()
+        .get(session)
+        .expect("the session has an anchor");
+    let connection = world
+        .get::<SessionConnection>(anchor)
+        .expect("the session has a connection")
+        .entity();
+    let profile = world
+        .get::<GameProfile>(anchor)
+        .expect("the session has a profile")
+        .clone();
     submit_to(
         app,
         dim,
         ToDim::Spawn(InboundPlayerSpawn {
             session,
+            profile,
             snapshot,
             dimensions: Vec::new().into(),
         }),
     );
+    app.world_mut().trigger(Join { entity: connection });
 }
 
 pub fn replicated(packets: &[PacketPayload]) -> Vec<(i32, Vec<u8>)> {
@@ -598,8 +753,13 @@ pub fn own_body<P: Packet>(packet: &PacketPayload) -> Option<&[u8]> {
     (id.0 == P::ID).then_some(rest)
 }
 
-pub fn own_bodies<P: Packet>(packets: &[PacketPayload]) -> impl Iterator<Item = &[u8]> {
-    packets.iter().filter_map(own_body::<P>)
+pub fn own_decoded<'a, P: Packet + Decode<'a>>(
+    packets: &'a [PacketPayload],
+) -> impl Iterator<Item = P> {
+    packets
+        .iter()
+        .filter_map(own_body::<P>)
+        .map(|mut body| P::decode(&mut body).unwrap())
 }
 
 pub fn health_updates(packets: &[PacketPayload]) -> Vec<f32> {
@@ -622,10 +782,26 @@ pub fn kills(packets: &[PacketPayload]) -> Vec<Kill> {
     packets
         .iter()
         .filter_map(|payload| match payload {
-            PacketPayload::PlayerCombatKill(packet) => Some(Kill {
-                id: packet.player_id.0,
-                message: packet.message.to_text().unwrap(),
+            PacketPayload::PlayerCombatKill { player_id, message } => Some(Kill {
+                id: player_id.0,
+                message: message.clone(),
             }),
+            _ => None,
+        })
+        .collect()
+}
+
+pub fn player_info(packets: &[PacketPayload]) -> Vec<(i32, Vec<u8>)> {
+    packets
+        .iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::PlayerInfo(bytes) => {
+                let mut body: &[u8] = bytes;
+                let id = VarInt::decode(&mut body)
+                    .expect("a packet starts with its id")
+                    .0;
+                Some((id, body.to_vec()))
+            }
             _ => None,
         })
         .collect()
@@ -673,6 +849,14 @@ pub fn health_view(world: &World, entity: Entity) -> Option<HealthView> {
 
 pub fn set_health(world: &mut World, entity: Entity, health: f32) {
     world.write_message(HealthRequest::set(entity, health));
+}
+
+pub fn travel(world: &mut World, player: Entity, dimension: &str, transform: Transform) {
+    let request = EntityTeleportRequest {
+        dimension: Some(dimension.parse().unwrap()),
+        ..EntityTeleportRequest::to(player, transform)
+    };
+    request.apply(world).expect("the teleport is accepted");
 }
 
 pub fn pending_teleport(world: &World, player: Entity) -> Option<(i32, DVec3)> {

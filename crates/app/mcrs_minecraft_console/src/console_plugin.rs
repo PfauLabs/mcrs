@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
+use bevy_ecs::schedule::common_conditions::run_once;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
@@ -11,7 +12,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 
 use mcrs_minecraft_game_registries::chat_type::decorate;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
-use mcrs_minecraft_text::{RawText, Text};
+use mcrs_minecraft_text::Text;
 
 use crate::answer_log::{AnswerSink, ConsoleAnswers};
 use crate::console_lines::{ConsoleLines, spawn_console_thread};
@@ -50,7 +51,13 @@ impl Plugin for ConsolePlugin {
             pending: VecDeque::new(),
             log,
         });
-        app.add_systems(Update, send_console_lines.run_if(console_has_lines));
+        app.add_systems(
+            Update,
+            (
+                log_open_console.run_if(overworld_runs.and_then(run_once)),
+                send_console_lines.run_if(console_has_lines),
+            ),
+        );
     }
 }
 
@@ -61,9 +68,23 @@ struct Console {
     log: AnswerSink,
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn console_has_lines(console: Res<Console>) -> bool {
     !console.pending.is_empty() || !console.receive.is_empty()
+}
+
+fn overworld(running: &RunningDimensions) -> Option<Entity> {
+    running
+        .iter()
+        .find(|dimension| dimension.key == OVERWORLD)
+        .map(|dimension| dimension.label)
+}
+
+fn overworld_runs(running: Option<Res<RunningDimensions>>) -> bool {
+    running.is_some_and(|running| overworld(&running).is_some())
+}
+
+fn log_open_console() {
+    tracing::info!("the console takes commands");
 }
 
 fn send_console_lines(
@@ -76,11 +97,7 @@ fn send_console_lines(
     if console.pending.is_empty() {
         return;
     }
-    let Some(overworld) = running
-        .as_deref()
-        .and_then(|running| running.iter().find(|dimension| dimension.key == OVERWORLD))
-        .map(|dimension| dimension.label)
-    else {
+    let Some(overworld) = running.as_deref().and_then(overworld) else {
         return;
     };
     let count = console.pending.len().min(MAX_LINES_PER_TICK);
@@ -121,38 +138,35 @@ fn log_answers(
             _ => continue,
         };
         let (content, decoration) = match &packet.data {
-            PacketPayload::SystemChat(chat) if !chat.overlay => (chat.content.to_text().ok(), None),
+            PacketPayload::SystemChat {
+                content,
+                overlay: false,
+            } => (content.clone(), None),
             PacketPayload::PlayerChat(chat) => (
                 match &chat.unsigned_content {
-                    Some(content) => content.to_text().ok(),
-                    None => Some(Text::text(chat.content.clone())),
+                    Some(content) => content.clone(),
+                    None => Text::text(chat.content.clone()),
                 },
                 Some((chat.chat_type.0, &chat.sender_name, &chat.target_name)),
             ),
             PacketPayload::DisguisedChat(chat) => (
-                chat.message.to_text().ok(),
+                chat.message.clone(),
                 Some((chat.chat_type.0, &chat.sender_name, &chat.target_name)),
             ),
             _ => continue,
         };
         let line = match decoration {
-            Some((chat_type, sender, target)) => content.and_then(|content| {
-                chat_line(
-                    registries,
-                    chat_type,
-                    mark,
-                    sender,
-                    target.as_ref(),
-                    content,
-                )
-            }),
+            Some((chat_type, sender, target)) => chat_line(
+                registries,
+                chat_type,
+                mark,
+                sender,
+                target.as_ref(),
+                content,
+            ),
             None => content,
         };
-        if let Some(line) = line {
-            console.log.push(line);
-        } else {
-            tracing::error!("a chat message for the console does not decode");
-        }
+        console.log.push(line);
     }
     console.log.flush();
 }
@@ -161,15 +175,13 @@ fn chat_line(
     registries: Option<&Registries>,
     chat_type: u32,
     mark: Option<&'static str>,
-    sender: &RawText<'_>,
-    target: Option<&RawText<'_>>,
+    sender: &Text,
+    target: Option<&Text>,
     content: Text,
-) -> Option<Text> {
-    let sender = sender.to_text().ok()?;
-    let target = target.map(RawText::to_text).transpose().ok()?;
-    let decorated = decorate(registries, chat_type, &sender, target.as_ref(), content);
-    Some(match mark {
+) -> Text {
+    let decorated = decorate(registries, chat_type, sender, target, content);
+    match mark {
         Some(mark) => Text::text(mark) + decorated,
         None => decorated,
-    })
+    }
 }

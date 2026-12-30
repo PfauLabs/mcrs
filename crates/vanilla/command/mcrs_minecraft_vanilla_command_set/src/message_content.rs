@@ -1,4 +1,4 @@
-use crate::{DeadPlayers, SelectionBuffers, VanillaContext, select_parsed};
+use crate::{DeadPlayers, SelectionBuffers, VanillaContext, select};
 use mcrs_minecraft_command_argument_vanilla::{MessagePart, MessageText, PartError, Selector};
 use mcrs_minecraft_command_context::{CommandFailure, Invocation};
 use mcrs_minecraft_engine_channel::SourceState;
@@ -27,7 +27,7 @@ fn selected_names(
     found: &mut SelectionBuffers,
 ) -> Result<Text, CommandFailure> {
     found.with(|selection| {
-        select_parsed(context, state, selector, DeadPlayers::Select, selection)?;
+        select(context, state, selector, DeadPlayers::Select, selection)?;
         Ok(join_names(
             selection.iter().map(|entity| entity.display_name()),
         ))

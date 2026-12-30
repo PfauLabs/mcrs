@@ -1,4 +1,5 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_local_world::{ReadWorldList, WorldList};
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_session::LocalPlayer;
@@ -48,6 +49,7 @@ pub(crate) fn game_app() -> App {
             singleplayer: true,
         },
     ))
+    .add_message::<LeaveRequest>()
     .init_resource::<ClientOptions>();
     app.world_mut().spawn(LocalPlayer);
     app.update();

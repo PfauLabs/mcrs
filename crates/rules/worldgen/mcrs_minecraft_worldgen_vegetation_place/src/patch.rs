@@ -1,9 +1,10 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{
-    DecoratorBuffers, Site, StateMask, TreeBuffers, WorldGenVolume,
+    DecoratorBuffers, Site, TreeBuffers, WorldGenVolume,
 };
 use mcrs_voxel::BlockPos;
 

@@ -1,15 +1,15 @@
-use std::path::{Path, PathBuf};
-
+use mcrs_minecraft_client_jar::{vanilla_file, vanilla_files};
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::shapes::{ITEM_PREDICATE_ROOT, SHAPES};
-use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed};
+use mcrs_minecraft_item_shape_codec::{ItemPredicateFile, Saved, SavedSeed};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, read_saved_template, write_saved};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
+use serde::Deserialize;
 use serde::de::DeserializeSeed;
 
 #[derive(Clone, Copy)]
@@ -78,7 +78,9 @@ fn patch_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String
 
 fn predicate_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, String> {
     let names = names(items);
-    BakedItemPredicate::read(source, &names, test_registries())
+    let file = ItemPredicateFile::deserialize(TagDeserializer(source))
+        .map_err(|error| error.to_string())?;
+    BakedItemPredicate::read(&file, &names, test_registries())
         .map_err(|error| format!("{error:?}"))?;
     let mut bytes = Vec::new();
     SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, &names, &mut bytes)
@@ -99,15 +101,8 @@ fn template_round_trip(source: &NbtTag, items: &ItemTable) -> Result<NbtTag, Str
 }
 
 impl Family {
-    fn check(&mut self, form: Form, file: &Path, at: &str, source: &NbtTag) {
+    fn check(&mut self, form: Form, file: &str, at: &str, source: &NbtTag) {
         self.values += 1;
-        let file = file
-            .strip_prefix(
-                mcrs_minecraft_client_jar::vanilla_dir()
-                    .expect("the vanilla data pack is installed"),
-            )
-            .unwrap_or(file)
-            .display();
         let items = test_item_table();
         let back = match form {
             Form::Patch => patch_round_trip(source, &items),
@@ -119,7 +114,7 @@ impl Family {
             Form::Patch | Form::ItemPredicate => source.clone(),
         };
         match back.and_then(|back| Ok((as_json(&back)?, as_json(&expected)?))) {
-            Ok((back, expected)) if mcrs_minecraft_item_stack_fixtures::same(&back, &expected) => {}
+            Ok((back, expected)) if back.eq_unordered(&expected) => {}
             Ok((back, expected)) => self.failures.push(format!(
                 "{file} {at}: re-serialised as {back:?} but the asset has {expected:?}"
             )),
@@ -142,34 +137,13 @@ impl Family {
     }
 }
 
-fn json_files(dir: &Path) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    let mut pending = vec![dir.to_path_buf()];
-    while let Some(dir) = pending.pop() {
-        for entry in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                pending.push(path);
-            } else if path.extension().is_some_and(|ext| ext == "json") {
-                files.push(path);
-            }
-        }
-    }
-    files.sort();
-    files
-}
-
-fn run(name: &str, visit: impl Fn(&mut Family, &Path, &NbtCompound)) -> Vec<String> {
+fn run(name: &str, visit: impl Fn(&mut Family, &str, &NbtCompound)) -> Vec<String> {
     let mut family = Family::default();
-    for file in json_files(
-        &mcrs_minecraft_client_jar::vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join(name),
-    ) {
-        let text = std::fs::read_to_string(&file).unwrap();
-        let root = json_tree(&text).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+    for file in vanilla_files(name, ".json").unwrap() {
+        let text = String::from_utf8(vanilla_file(&file).unwrap()).unwrap();
+        let root = json_tree(&text).unwrap_or_else(|e| panic!("{file}: {e}"));
         let NbtTag::Compound(root) = root else {
-            panic!("{}: the root is not an object", file.display());
+            panic!("{file}: the root is not an object");
         };
         family.files += 1;
         visit(&mut family, &file, &root);
@@ -184,7 +158,7 @@ fn string<'a>(map: &'a NbtCompound, key: &str) -> Option<&'a str> {
     }
 }
 
-fn walk(family: &mut Family, file: &Path, at: &str, value: &NbtTag) {
+fn walk(family: &mut Family, file: &str, at: &str, value: &NbtTag) {
     let map = match value {
         NbtTag::Compound(map) => map,
         NbtTag::List(items) => {

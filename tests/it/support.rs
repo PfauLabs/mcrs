@@ -2,6 +2,7 @@ use bevy_app::{App, TaskPoolPlugin};
 use bevy_asset::io::AssetSourceId;
 use bevy_asset::{AssetApp, AssetPlugin};
 use bevy_ecs::entity::Entity;
+use bevy_ecs::prelude::{Commands, Component, On};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_column::Columns;
@@ -10,10 +11,12 @@ use mcrs_minecraft_client_connection::{ClientNetworkPlugin, JoinRequest};
 use mcrs_minecraft_client_player::ClientPlayerPlugin;
 use mcrs_minecraft_client_session::{
     ChunkCacheCenter, ChunkCacheRadius, ClientRegistriesPlugin, CurrentDimension, GAME_CLIENTBOUND,
-    JoinedGame, PendingTeleports, PlayerViewPlugin,
+    JoinedGame,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::RegistryValue;
 use mcrs_minecraft_resource_id::Id;
@@ -22,6 +25,15 @@ use std::time::{Duration, Instant};
 
 pub const JOIN_TIMEOUT: Duration = Duration::from_secs(120);
 
+#[derive(Component)]
+pub struct Teleported;
+
+fn on_player_position(event: On<Received<ClientboundPlayerPosition>>, mut commands: Commands) {
+    if event.packet().is_some() {
+        commands.entity(event.entity).insert(Teleported);
+    }
+}
+
 pub fn joining_client(server: SocketAddr, view_distance: u8) -> App {
     let mut client = App::new();
     client.add_plugins(ClientNetworkPlugin {
@@ -29,11 +41,8 @@ pub fn joining_client(server: SocketAddr, view_distance: u8) -> App {
         play: Some(GAME_CLIENTBOUND),
         account: None,
     });
-    client.add_plugins((
-        ColumnCachePlugin::default(),
-        PlayerViewPlugin,
-        ClientPlayerPlugin,
-    ));
+    client.add_plugins((ColumnCachePlugin::default(), ClientPlayerPlugin));
+    client.add_observer(on_player_position);
     add_client_registries(&mut client);
     client.finish();
     client.cleanup();
@@ -54,9 +63,9 @@ fn add_client_registries(client: &mut App) {
             AssetSourceId::Default,
             mcrs_minecraft_client_session::asset_source(&mcrs_minecraft_assets::packs::PackRoots {
                 assets: assets.clone(),
-                vanilla: mcrs_minecraft_client_jar::vanilla_dir()
+                vanilla: mcrs_minecraft_client_jar::installed_vanilla()
                     .expect("the vanilla data pack is installed")
-                    .to_owned(),
+                    .clone(),
             }),
         )
         .add_plugins(AssetPlugin {
@@ -91,9 +100,7 @@ pub fn drive_client_until_joined(
         }
 
         let joined = world.get::<JoinedGame>(entity).is_some();
-        let positioned = world
-            .get::<PendingTeleports>(entity)
-            .is_some_and(|teleports| !teleports.0.is_empty());
+        let positioned = world.get::<Teleported>(entity).is_some();
         let centred = world.get::<ChunkCacheCenter>(entity).is_some();
         let radius = world.get::<ChunkCacheRadius>(entity).is_some();
         let chunks = !awaits_columns || !world.resource::<ColumnStore>().is_empty();

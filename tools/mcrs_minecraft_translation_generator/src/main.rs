@@ -7,6 +7,7 @@ use crate::error::TranslationError;
 mod default_wire;
 mod error;
 mod hidden_default;
+mod kept_tags;
 mod remap;
 mod rust_tables;
 

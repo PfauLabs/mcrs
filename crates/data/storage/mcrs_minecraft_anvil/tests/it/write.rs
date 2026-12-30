@@ -5,7 +5,8 @@ use std::path::Path;
 use crate::fixture::{
     EXTERNAL, Fixture, GZIP, LZ4, NONE, ZLIB, block, block_with, chunk_at, chunk_nbt,
     chunk_nbt_versioned, chunk_with_retrogen, compress, container, deflated, nbt_bytes, pack,
-    quart_biomes, retrogen_record, section, section_with_noise_biomes, single_slot,
+    quart_biomes, read_region_record, retrogen_record, section, section_with_noise_biomes,
+    single_slot,
 };
 use mcrs_minecraft_anvil::{
     Chunk, ChunkError, PaletteId, PaletteNames, Section, parse_chunk_in_slot, write_chunk,
@@ -29,19 +30,18 @@ pub(crate) struct Named {
 }
 
 fn read_named(region: &RegionFile, pos: ColumnPos) -> Named {
-    region
-        .read_record(pos, |nbt| {
-            let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
-            let chunk = parse_chunk_in_slot(pos, nbt, &mut blocks, &mut biomes, |_| true)?;
-            Ok::<_, ChunkError>(chunk.map(|chunk| Named {
-                chunk,
-                blocks,
-                biomes,
-            }))
-        })
-        .unwrap()
-        .unwrap()
-        .value
+    read_region_record(region, pos, |nbt| {
+        let (mut blocks, mut biomes) = (PaletteNames::new(), PaletteNames::new());
+        let chunk = parse_chunk_in_slot(pos, nbt, &mut blocks, &mut biomes, |_| true)?;
+        Ok::<_, ChunkError>(chunk.map(|chunk| Named {
+            chunk,
+            blocks,
+            biomes,
+        }))
+    })
+    .unwrap()
+    .unwrap()
+    .value
 }
 
 fn fixture_region(fixture: &Fixture, chunks: usize) -> RegionFile {

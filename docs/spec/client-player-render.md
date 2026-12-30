@@ -582,6 +582,7 @@ keeps after an exit with no button down has the kind unspecified (WID-PTR-005, i
 | second layer | shows (CPR-MODEL-001, item 5) |
 | crouch | shows (CPR-POSE-003), with the box height and the eye height of the pose `crouching` (CPR-FIG-002) |
 | walk | shows (CPR-POSE-002), with the walk position and the walk speed of the local player in the current frame (CPR-DEV-007) |
+| time | the figure has no clock of its own: it uses the entity clock and the partial tick of the local player (CPR-DEV-007). When the local player is a stopped entity (`client-entities.md`, CENTS-TIME-005), the animations of the figure stand still |
 | body yaw, head yaw, pitch | CPR-FIG-003 replaces them |
 | hurt | the red overlay of CEREN-SURF-004 shows |
 | on fire | no flames show (CPR-DEV-005); the light does not change (CPR-FIG-005) |
@@ -590,7 +591,8 @@ keeps after an exit with no button down has the kind unspecified (WID-PTR-005, i
 | shadow | none |
 
 - **Postconditions:** an invisible local player with no team sees no model in the figure. In a
-  team that can see friendly invisible members, the figure is translucent.
+  team that can see friendly invisible members, the figure is translucent. The arms of the figure have
+  the same phase as the arms of the model of the local player in third person.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
@@ -670,13 +672,18 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ### CPR-DEV-007: The figure moves in each frame
 
-- **Rule:** CPR-FIG-004, the row "walk", also through `client-creative-inventory.md`,
+- **Rule:** CPR-FIG-004, the rows "walk" and "time", also through `client-creative-inventory.md`,
   CCI-LAY-007.
-- **Reference:** the reference draws the figure with the values at the end of the current tick.
-  The arms and the legs of the figure move only 20 times each second.
-- **Visible to the client:** yes, while the local player walks and a screen shows the figure, at
-  more than 20 frames each second.
-- **Test:** a screenshot test against the reference uses a local player that stands still.
+- **Reference:** the reference draws the figure from the state of the local player with the partial
+  tick 1 in each frame. These are the values at the end of the current tick. The arms and the legs of
+  the figure move only 20 times each second.
+- **Reason:** the model of the local player in the world moves in each frame, and the figure shows the
+  same player.
+- **Visible to the client:** yes, while a screen shows the figure at more than 20 frames each second.
+  The walk and the slow movement of the arms of a player that stands still show it.
+- **Bug reference:** none.
+- **Test:** a screenshot test against the reference uses a local player that stands still. It compares
+  the arms only in a frame with the partial tick 1.
 
 ### CPR-DEV-008: The player looks and moves as in Bedrock
 

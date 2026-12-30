@@ -1,0 +1,29 @@
+auto 1000
+chat 0 short-join
+160 use
+164 none
+170 jump
+190 none
+230 attack
+236 none
+240 inventory
+260 close
+chat 280 short-play
+440 use
+444 none
+450 jump
+470 none
+510 attack
+516 none
+520 inventory
+540 close
+chat 560 short-later
+760 use
+764 none
+770 jump
+790 none
+830 attack
+836 none
+840 inventory
+860 close
+920 leave

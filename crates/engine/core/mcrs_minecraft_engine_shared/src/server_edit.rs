@@ -58,9 +58,7 @@ fn strength(on: bool) -> f32 {
 pub fn apply_edit(mut world: DeferredWorld, edit: ServerEdit) {
     match edit {
         ServerEdit::GameRule { rule, value } => {
-            if let Some(mut rules) = world.get_resource_mut::<GameRules>() {
-                rules.set(rule, value);
-            }
+            world.resource_mut::<GameRules>().set(rule, value);
         }
         ServerEdit::ClearWeather { ticks } => {
             if let Some(mut weather) = world.get_resource_mut::<Weather>() {

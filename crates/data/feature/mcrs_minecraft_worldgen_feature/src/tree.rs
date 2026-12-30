@@ -1,6 +1,7 @@
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::provider::{BlockStateProvider, UnitFloat};
-use mcrs_minecraft_registries::{KeySet, Named, dispatch};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_registries::{KeySet, Named};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -10,7 +11,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, remote = "Self")]
+#[serde(remote = "Self")]
 pub struct UniformIntRange {
     pub min_inclusive: i32,
     pub max_inclusive: i32,
@@ -61,11 +62,10 @@ impl Default for TrunkWidth {
     }
 }
 
-#[dispatch(registry = crate::trunk_placer_type_keys::TrunkPlacerType)]
+#[data_value(registry = crate::trunk_placer_type_keys::TrunkPlacerType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum TrunkPlacer {
-    #[dispatch(StraightTrunkPlacer)]
+    #[data_value(StraightTrunkPlacer)]
     Straight {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
@@ -73,37 +73,37 @@ pub enum TrunkPlacer {
         #[serde(default, skip_serializing_if = "is_default")]
         trunk_width: TrunkWidth,
     },
-    #[dispatch(ForkingTrunkPlacer)]
+    #[data_value(ForkingTrunkPlacer)]
     Forking {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
         height_rand_b: HeightRand,
     },
-    #[dispatch(GiantTrunkPlacer)]
+    #[data_value(GiantTrunkPlacer)]
     Giant {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
         height_rand_b: HeightRand,
     },
-    #[dispatch(MegaJungleTrunkPlacer)]
+    #[data_value(MegaJungleTrunkPlacer)]
     MegaJungle {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
         height_rand_b: HeightRand,
     },
-    #[dispatch(DarkOakTrunkPlacer)]
+    #[data_value(DarkOakTrunkPlacer)]
     DarkOak {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
         height_rand_b: HeightRand,
     },
-    #[dispatch(FancyTrunkPlacer)]
+    #[data_value(FancyTrunkPlacer)]
     Fancy {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
         height_rand_b: HeightRand,
     },
-    #[dispatch(BendingTrunkPlacer)]
+    #[data_value(BendingTrunkPlacer)]
     Bending {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
@@ -112,7 +112,7 @@ pub enum TrunkPlacer {
         min_height_for_leaves: Bounded<1, { i32::MAX }, 1>,
         bend_length: IntProvider,
     },
-    #[dispatch(UpwardsBranchingTrunkPlacer)]
+    #[data_value(UpwardsBranchingTrunkPlacer)]
     UpwardsBranching {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
@@ -122,7 +122,7 @@ pub enum TrunkPlacer {
         extra_branch_length: IntProvider,
         can_grow_through: KeySet<Block>,
     },
-    #[dispatch(CherryTrunkPlacer)]
+    #[data_value(CherryTrunkPlacer)]
     Cherry {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
@@ -133,7 +133,7 @@ pub enum TrunkPlacer {
         branch_start_offset_from_top: UniformIntRange,
         branch_end_offset_from_top: IntProvider,
     },
-    #[dispatch(PoplarTrunkPlacer)]
+    #[data_value(PoplarTrunkPlacer)]
     Poplar {
         base_height: BaseHeight,
         height_rand_a: HeightRand,
@@ -143,70 +143,69 @@ pub enum TrunkPlacer {
     },
 }
 
-#[dispatch(registry = crate::foliage_placer_type_keys::FoliagePlacerType)]
+#[data_value(registry = crate::foliage_placer_type_keys::FoliagePlacerType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum FoliagePlacer {
-    #[dispatch(BlobFoliagePlacer)]
+    #[data_value(BlobFoliagePlacer)]
     Blob {
         radius: IntProvider,
         offset: IntProvider,
         height: Bounded<0, 16>,
     },
-    #[dispatch(BushFoliagePlacer)]
+    #[data_value(BushFoliagePlacer)]
     Bush {
         radius: IntProvider,
         offset: IntProvider,
         height: Bounded<0, 16>,
     },
-    #[dispatch(FancyFoliagePlacer)]
+    #[data_value(FancyFoliagePlacer)]
     Fancy {
         radius: IntProvider,
         offset: IntProvider,
         height: Bounded<0, 16>,
     },
-    #[dispatch(SpruceFoliagePlacer)]
+    #[data_value(SpruceFoliagePlacer)]
     Spruce {
         radius: IntProvider,
         offset: IntProvider,
         trunk_height: IntProvider,
     },
-    #[dispatch(PineFoliagePlacer)]
+    #[data_value(PineFoliagePlacer)]
     Pine {
         radius: IntProvider,
         offset: IntProvider,
         height: IntProvider,
     },
-    #[dispatch(AcaciaFoliagePlacer)]
+    #[data_value(AcaciaFoliagePlacer)]
     Acacia {
         radius: IntProvider,
         offset: IntProvider,
     },
-    #[dispatch(DarkOakFoliagePlacer)]
+    #[data_value(DarkOakFoliagePlacer)]
     DarkOak {
         radius: IntProvider,
         offset: IntProvider,
     },
-    #[dispatch(JungleFoliagePlacer)]
+    #[data_value(JungleFoliagePlacer)]
     MegaJungle {
         radius: IntProvider,
         offset: IntProvider,
         height: Bounded<0, 16>,
     },
-    #[dispatch(MegaPineFoliagePlacer)]
+    #[data_value(MegaPineFoliagePlacer)]
     MegaPine {
         radius: IntProvider,
         offset: IntProvider,
         crown_height: IntProvider,
     },
-    #[dispatch(RandomSpreadFoliagePlacer)]
+    #[data_value(RandomSpreadFoliagePlacer)]
     RandomSpread {
         radius: IntProvider,
         offset: IntProvider,
         foliage_height: IntProvider,
         leaf_placement_attempts: Bounded<0, 256>,
     },
-    #[dispatch(CherryFoliagePlacer)]
+    #[data_value(CherryFoliagePlacer)]
     Cherry {
         radius: IntProvider,
         offset: IntProvider,
@@ -216,7 +215,7 @@ pub enum FoliagePlacer {
         hanging_leaves_chance: UnitFloat,
         hanging_leaves_extension_chance: UnitFloat,
     },
-    #[dispatch(PoplarFoliagePlacer)]
+    #[data_value(PoplarFoliagePlacer)]
     Poplar {
         radius: IntProvider,
         offset: IntProvider,
@@ -225,9 +224,8 @@ pub enum FoliagePlacer {
     },
 }
 
-#[dispatch(registry = crate::tree_decorator_type_keys::TreeDecoratorType)]
+#[data_value(registry = crate::tree_decorator_type_keys::TreeDecoratorType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum TreeDecorator<P = BlockStateProvider<Named>> {
     TrunkVine {},
     LeaveVine {
@@ -354,11 +352,10 @@ impl<P> TreeDecorator<P> {
     }
 }
 
-#[dispatch(registry = crate::feature_size_type_keys::FeatureSizeType)]
+#[data_value(registry = crate::feature_size_type_keys::FeatureSizeType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum FeatureSize {
-    #[dispatch(TwoLayersFeatureSize)]
+    #[data_value(TwoLayersFeatureSize)]
     TwoLayers {
         #[serde(default, skip_serializing_if = "is_default")]
         limit: Bounded<0, 81, 1>,
@@ -369,7 +366,7 @@ pub enum FeatureSize {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         min_clipped_height: Option<Bounded<0, 80>>,
     },
-    #[dispatch(ThreeLayersFeatureSize)]
+    #[data_value(ThreeLayersFeatureSize)]
     ThreeLayers {
         #[serde(default, skip_serializing_if = "is_default")]
         limit: Bounded<0, 80, 1>,
@@ -386,11 +383,10 @@ pub enum FeatureSize {
     },
 }
 
-#[dispatch(registry = crate::root_placer_type_keys::RootPlacerType)]
+#[data_value(registry = crate::root_placer_type_keys::RootPlacerType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum RootPlacer {
-    #[dispatch(MangroveRootPlacer)]
+    #[data_value(MangroveRootPlacer)]
     Mangrove {
         trunk_offset_y: IntProvider,
         root_provider: BlockStateProvider<Named>,
@@ -401,14 +397,12 @@ pub enum RootPlacer {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AboveRootPlacement {
     pub above_root_provider: BlockStateProvider<Named>,
     pub above_root_placement_chance: UnitFloat,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct MangroveRootPlacement {
     pub can_grow_through: KeySet<Block>,
     pub muddy_roots_in: KeySet<Block>,
@@ -419,7 +413,6 @@ pub struct MangroveRootPlacement {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TreeConfig {
     pub trunk_provider: BlockStateProvider<Named>,
     pub trunk_placer: TrunkPlacer,

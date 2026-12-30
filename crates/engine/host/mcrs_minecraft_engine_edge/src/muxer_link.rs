@@ -1,25 +1,28 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Query, ResMut, Resource};
 use bevy_ecs::world::{FromWorld, Mut, World};
 use bevy_tasks::block_on;
 use mcrs_engine_link::{Link, Placement};
-use mcrs_engine_tile_delta::{EntityEvent, TileDeltas, ViewerBytes};
+use mcrs_engine_tile_delta::{TileDeltas, ViewerOutput, ViewerPart, WorldOutput};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChunkBatchReceived;
-use mcrs_minecraft_replication::{PlayerData, ReplicationData};
+use mcrs_minecraft_network::PoolWork;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChunkBatchReceived, ServerboundPong,
+};
+use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, Latency, SessionConnection};
-use mcrs_minecraft_engine_bus::{PacketPayload, to};
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, PendingConnections};
+use mcrs_minecraft_engine_bus::{CrowdPicks, OutboundPlayerPacket, PacketPayload, to};
 
-use crate::column_views::{DimColumns, DimRequests};
+use crate::column_views::{DimColumns, DimRequests, is_scenery_ping};
 use crate::entity_replication::EntityReplication;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
-use crate::packet_delivery;
-use mcrs_minecraft_engine_connection::TickWake;
+use mcrs_minecraft_engine_connection::{TickWake, compression_threshold};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MuxerPlacement(pub Placement);
@@ -46,6 +49,7 @@ pub struct MuxerLink {
     link: Link<MuxerStage>,
     view_dims: FxHashMap<PlayerSession, Entity>,
     entities: EntityReplication,
+    lag_ticks: u32,
 }
 
 impl FromWorld for MuxerLink {
@@ -53,11 +57,13 @@ impl FromWorld for MuxerLink {
         let placement = world
             .get_resource::<MuxerPlacement>()
             .map_or(Placement::Inline, |placement| placement.0);
-        let wake = world.get_resource_or_init::<TickWake>().muxer_waker();
+        let threshold = compression_threshold(world);
+        let wake = world.get_resource_or_init::<TickWake>();
         Self {
-            link: Link::new_with_wake(MuxerStage::default(), placement, wake),
+            link: MuxerStage::link(threshold, placement, &wake),
             view_dims: FxHashMap::default(),
             entities: EntityReplication::default(),
+            lag_ticks: 0,
         }
     }
 }
@@ -69,15 +75,16 @@ impl MuxerLink {
         self.link.inline_stage()
     }
 
+    #[must_use]
+    pub fn lag_ticks(&self) -> u32 {
+        self.lag_ticks
+    }
+
     pub fn acknowledge_batch(&mut self, session: PlayerSession, desired_columns_per_tick: f32) {
         self.link.send(MuxerCall::Acknowledge {
             session,
             desired_columns_per_tick,
         });
-    }
-
-    pub fn send_latency(&mut self, session: PlayerSession, latency: i32) {
-        self.entities.send_latency(&mut self.link, session, latency);
     }
 
     pub fn send_backlog(&mut self, session: PlayerSession, backlog: Backlog) {
@@ -86,6 +93,11 @@ impl MuxerLink {
 
     pub fn measure(&mut self) {
         self.link.send(MuxerCall::Measure);
+    }
+
+    fn send_tick(&mut self, blocked: FxHashSet<PlayerSession>) {
+        self.lag_ticks = self.lag_ticks.saturating_add(1);
+        self.link.send(MuxerCall::Send { blocked });
     }
 
     fn take_dim(&mut self, dim: Entity, columns: DimColumns) {
@@ -121,6 +133,13 @@ pub(crate) fn receive(world: &mut World, dim: Entity, columns: DimColumns) {
 }
 
 pub(crate) fn send(world: &mut World) {
+    let reports = world
+        .get_resource_mut::<PendingConnections>()
+        .and_then(|mut pending| pending.take_scenery());
+    if let Some(reports) = reports {
+        let mut muxer = world.get_resource_or_init::<MuxerLink>();
+        muxer.link.send(MuxerCall::Scenery(reports));
+    }
     let mut blocked = FxHashSet::default();
     if let Some(link) = world.get_resource::<MuxerLink>()
         && let Some(anchors) = world.get_resource::<SessionAnchors>()
@@ -137,10 +156,7 @@ pub(crate) fn send(world: &mut World) {
                 .map(|(session, _)| *session),
         );
     }
-    world
-        .get_resource_or_init::<MuxerLink>()
-        .link
-        .send(MuxerCall::Send { blocked });
+    world.get_resource_or_init::<MuxerLink>().send_tick(blocked);
 }
 
 pub(crate) fn flush(world: &mut World) {
@@ -158,7 +174,10 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
             block_on(link.link.answered());
         }
         let mut packets = Vec::new();
-        for output in link.link.outputs() {
+        let MuxerLink {
+            link, lag_ticks, ..
+        } = &mut *link;
+        for output in link.outputs() {
             match output {
                 MuxerOutput::Packets(sent) => packets.extend(sent),
                 MuxerOutput::Requests(DimRequests { dim, requests }) => {
@@ -166,17 +185,42 @@ pub fn deliver_answers(world: &mut World, answers: Answers) {
                         inputs.send_column_requests(dim, requests);
                     }
                 }
-                MuxerOutput::Entities(ViewerBytes { viewer, chunks }) => packets.push(to(
-                    PlayerSession(viewer.0),
-                    PacketPayload::Replication(chunks),
-                )),
+                MuxerOutput::Entities(output) => hold_output(world, output, &mut packets),
+                MuxerOutput::Scenery(releases) => {
+                    world.write_message_batch(releases);
+                }
                 MuxerOutput::Stats(stats) => world.insert_resource(stats),
+                MuxerOutput::Packs(works) => {
+                    if let Some(mut messages) = world.get_resource_mut::<Messages<PoolWork>>() {
+                        messages.write_batch(works);
+                    }
+                }
+                MuxerOutput::TicksSent(sent) => *lag_ticks = lag_ticks.saturating_sub(sent),
             }
         }
         if !packets.is_empty() {
-            packet_delivery::deliver_all(world, packets);
+            world.write_message_batch(packets);
         }
     });
+}
+
+fn hold_output(
+    world: &mut World,
+    WorldOutput { batch, viewers }: WorldOutput,
+    packets: &mut Vec<OutboundPlayerPacket>,
+) {
+    let batch = world
+        .get_resource_or_init::<PendingConnections>()
+        .batches
+        .hold(batch);
+    let outputs = viewers.into_iter();
+    packets.extend(outputs.map(|ViewerOutput { viewer, part }| {
+        let payload = match part {
+            ViewerPart::Picks(picks) => PacketPayload::Crowd(CrowdPicks { batch, picks }),
+            ViewerPart::Chunks(chunks) => PacketPayload::Replication(chunks),
+        };
+        to(PlayerSession(viewer.0), payload)
+    }));
 }
 
 pub fn acknowledge_batch(
@@ -196,6 +240,27 @@ pub fn acknowledge_batch(
     }
 }
 
+pub fn acknowledge_scenery(
+    on: On<Received<ServerboundPong>>,
+    connections: Query<&HostAnchorRef>,
+    sessions: Query<&Session>,
+    link: Option<ResMut<MuxerLink>>,
+) {
+    let (Some(ServerboundPong(pong)), Some(mut link)) = (on.packet(), link) else {
+        return;
+    };
+    let ping = pong.payload;
+    if !is_scenery_ping(ping) {
+        return;
+    }
+    if let Ok(&HostAnchorRef(anchor)) = connections.get(on.entity)
+        && let Ok(&Session(session)) = sessions.get(anchor)
+    {
+        link.link
+            .send(MuxerCall::AcknowledgeScenery { session, ping });
+    }
+}
+
 pub fn publish(world: &mut World, label: Entity, deltas: TileDeltas<ReplicationData>) {
     #[cfg(feature = "world-access")]
     if let Some(mut log) = world.get_resource_mut::<TileDeltaLog>() {
@@ -204,24 +269,9 @@ pub fn publish(world: &mut World, label: Entity, deltas: TileDeltas<ReplicationD
             deltas: deltas.clone(),
         });
     }
-    let latencies: Vec<(PlayerSession, i32)> = deltas
-        .tiles
-        .iter()
-        .flat_map(|delta| &delta.events)
-        .filter_map(|event| match &event.event {
-            EntityEvent::Spawn(ReplicationData::Player(PlayerData::Spawn(spawn))) => {
-                let session = PlayerSession(spawn.viewer.0);
-                Some((session, latency_of(world, session)?))
-            }
-            _ => None,
-        })
-        .collect();
     let mut muxer = world.get_resource_or_init::<MuxerLink>();
     let MuxerLink { link, entities, .. } = &mut *muxer;
     entities.publish(link, label, deltas);
-    for (session, latency) in latencies {
-        entities.send_latency(link, session, latency);
-    }
 }
 
 pub fn leave(world: &mut World, session: PlayerSession) {
@@ -229,10 +279,4 @@ pub fn leave(world: &mut World, session: PlayerSession) {
         let MuxerLink { link, entities, .. } = &mut *muxer;
         entities.leave(link, session);
     }
-}
-
-fn latency_of(world: &World, session: PlayerSession) -> Option<i32> {
-    let anchor = world.get_resource::<SessionAnchors>()?.get(session)?;
-    let connection = world.get::<SessionConnection>(anchor)?.entity();
-    world.get::<Latency>(connection).map(|latency| latency.0)
 }

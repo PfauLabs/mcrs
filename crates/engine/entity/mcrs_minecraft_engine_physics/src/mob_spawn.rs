@@ -1,160 +1,57 @@
-use crate::first_looks::first_looks;
-use bevy_ecs::message::MessageReader;
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::resource::Resource;
+use bevy_ecs::lifecycle::Add;
+use bevy_ecs::observer::On;
+use bevy_ecs::query::Has;
 use bevy_ecs::system::Commands;
+use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use core::mem;
-use glam::DVec3;
-use mcrs_minecraft_engine_dimension::CellEntityIds;
-use mcrs_minecraft_engine_entity_data::CustomName;
-use mcrs_minecraft_engine_entity_motion::BodyStart;
-use mcrs_minecraft_engine_entity_motion::spawn_server_body;
+use mcrs_minecraft_engine_dimension::EntityIdCounter;
+use mcrs_minecraft_engine_entity_data::insert_kind;
+use mcrs_minecraft_engine_entity_motion::insert_missing_motion;
+use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobIndex;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::MobSpawned;
-use mcrs_minecraft_engine_mob::SpawnSetup;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
-use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
-use mcrs_minecraft_item::Text;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_registries::CurrentRegistries;
-use std::collections::VecDeque;
+use mcrs_minecraft_entity_kind::has_kind;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::Transform;
 
-#[derive(Resource, Debug, Default)]
-pub(crate) struct WaitingSpawns(VecDeque<MobSpawnRequest>);
-
-pub(crate) fn has_waiting_spawns(waiting: Res<WaitingSpawns>) -> bool {
-    !waiting.0.is_empty()
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the metadata entries move into the `Mob` component of each spawned mob"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
-pub(crate) fn spawn_mob_entities(
+pub(crate) fn complete_mob(
+    add: On<Add<Mob>>,
+    mobs: Query<(
+        Option<&EntityType>,
+        &Transform,
+        Has<EntityUuid>,
+        Has<MotionId>,
+        Has<Attributes>,
+    )>,
+    network_ids: Option<Res<NetworkIds>>,
+    mut ids: ResMut<EntityIdCounter>,
     mut commands: Commands,
-    mut requests: MessageReader<MobSpawnRequest>,
-    clock: Res<BirthClock>,
-    registries: Option<Res<CurrentRegistries>>,
-    mut ids: ResMut<CellEntityIds>,
-    index: Res<MobIndex>,
-    mut spawned_mobs: MessageWriter<MobSpawned>,
-    mut waiting: ResMut<WaitingSpawns>,
 ) {
-    let waiting = &mut waiting.0;
-    let start = waiting.len();
-    waiting.extend(requests.read().cloned());
-    let queued = waiting.make_contiguous();
-    if let Some(new) = queued.get_mut(start..) {
-        new.sort_by_key(|request| request.uuid);
+    let mob = add.event().entity;
+    let Ok((entity_type, transform, has_uuid, has_id, has_attributes)) = mobs.get(mob) else {
+        return;
+    };
+    let Some(&entity_type) = entity_type else {
+        tracing::warn!(entity = ?mob, "a mob has no entity type; it does not move and no client sees it");
+        return;
+    };
+    if !has_uuid || !has_kind(entity_type) {
+        tracing::warn!(entity = ?mob, ?entity_type, has_uuid, "a mob has no UUID or no kind; no client sees it");
     }
-    let kept = drop_repeated_uuids(queued, start);
-    waiting.truncate(kept);
-    let registries = registries.as_deref().map(|registries| &**registries);
-    while let Some(front) = waiting.front() {
-        let key = EntityUuid::from_u128(front.uuid);
-        if index.get(key).is_some() {
-            tracing::warn!(
-                uuid = front.uuid,
-                "a mob with this UUID exists; the spawn is refused"
-            );
-            waiting.pop_front();
-            continue;
-        }
-        let entity_type = front.entity_type;
-        if !has_kind(entity_type) {
-            tracing::warn!(
-                ?entity_type,
-                "this mob type has no type data; the spawn is refused"
-            );
-            waiting.pop_front();
-            continue;
-        }
-        if HeadLimits::of(entity_type).is_none() {
-            tracing::warn!(?entity_type, "this type is not a mob; the spawn is refused");
-            waiting.pop_front();
-            continue;
-        }
-        let Some(id) = ids.allocate() else {
-            break;
-        };
-        let Some(request) = waiting.pop_front() else {
-            break;
-        };
-        let mut start = mob_body(request.position);
-        start.body.flags.on_ground = request.extras.on_ground;
-        if request.extras.no_ai {
-            start.travel = TravelState::Closed;
-        }
-        let instances = attribute_bases(entity_type).map(AttributeInstances::new);
-        let mut looks = match request.setup {
-            SpawnSetup::First => {
-                first_looks(entity_type, &KeyedStream::new(&key, clock.0), registries)
-            }
-            SpawnSetup::None => MobLooks::default(),
-        };
-        looks.no_ai = request.extras.no_ai;
-        let mob = Mob {
-            looks,
-            tags: request.extras.tags,
-        };
-        let mut spawned = commands.spawn_empty();
-        if let Some(instances) = instances {
-            spawn_attributes(spawned.reborrow(), instances);
-        }
+    let mut spawned = commands.entity(mob);
+    if !has_attributes && let Some(bases) = attribute_bases(entity_type) {
+        spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
+    }
+    if !has_id {
+        let id = ids.allocate(|id| network_ids.as_ref().is_some_and(|live| live.is_live(id)));
         spawned.insert(MotionId(id));
-        spawn_server_body(spawned.reborrow(), key, entity_type, start);
-        spawned.insert((mob, CustomName(request.extras.custom_name.map(Text::text))));
-        spawned_mobs.write(MobSpawned {
-            entity: spawned.id(),
-        });
     }
-}
-
-fn drop_repeated_uuids(queued: &mut [MobSpawnRequest], start: usize) -> usize {
-    let mut kept = start;
-    for next in start..queued.len() {
-        let Some(uuid) = queued.get(next).map(|request| request.uuid) else {
-            break;
-        };
-        let earlier = queued.get(..kept).unwrap_or_default();
-        let repeated = earlier.last().is_some_and(|last| last.uuid == uuid)
-            || earlier
-                .get(..start)
-                .unwrap_or_default()
-                .iter()
-                .any(|request| request.uuid == uuid);
-        if repeated {
-            tracing::warn!(uuid, "a mob with this UUID exists; the spawn is refused");
-            continue;
-        }
-        if let Some([first, .., last]) = queued.get_mut(kept..=next) {
-            mem::swap(first, last);
-        }
-        kept += 1;
-    }
-    kept
-}
-
-#[must_use]
-pub fn mob_body(position: DVec3) -> BodyStart {
-    BodyStart::new(BodyState {
-        position,
-        ..BodyState::default()
-    })
+    insert_missing_motion(spawned.reborrow(), entity_type, transform);
+    insert_kind(spawned, entity_type);
 }

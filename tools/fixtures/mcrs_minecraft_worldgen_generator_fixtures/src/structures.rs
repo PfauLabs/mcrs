@@ -2,10 +2,9 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_worldgen_fixtures::registry;
 
-use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet};
 
-use std::collections::BTreeMap;
-
+use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
@@ -14,7 +13,7 @@ use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 
-use mcrs_minecraft_worldgen_fixtures::{json_files, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::{vanilla_file, vanilla_files};
 
 use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
 
@@ -22,23 +21,29 @@ use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
-use mcrs_minecraft_worldgen_generator::structures::{StructureInputs, VariantInputs};
+use mcrs_minecraft_worldgen_generator::structures::{StructureInputs, Templates, VariantInputs};
 
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::test_registries;
 
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 
-pub fn template_file<'a>(id: &ResourceLocationBuf) -> Option<Cow<'a, Template>> {
+pub(crate) fn template_file(id: &ResourceLocationBuf) -> Option<Template> {
     let bytes = mcrs_minecraft_worldgen_fixtures::template(id)?;
-    let template = from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}"));
-    Some(Cow::Owned(template))
+    Some(from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}")))
+}
+
+pub fn template_files(names: &BTreeSet<ResourceLocationBuf>) -> Templates {
+    names
+        .iter()
+        .filter_map(|id| Some((id.clone(), template_file(id)?)))
+        .collect()
 }
 
 pub struct Corpus {
-    sets: BTreeMap<ResourceLocationBuf, StructureSet>,
+    pub sets: BTreeMap<ResourceLocationBuf, StructureSet>,
     pub structures: BTreeMap<ResourceLocationBuf, Structure>,
-    pools: BTreeMap<ResourceLocationBuf, TemplatePool>,
+    pub pools: BTreeMap<ResourceLocationBuf, TemplatePool>,
 }
 
 pub fn corpus_registries() -> Corpus {
@@ -57,14 +62,15 @@ fn variant_selectors(
         #[serde(default)]
         spawn_conditions: Vec<SpawnSelector<mcrs_minecraft_registries::Named>>,
     }
-    let base = vanilla_dir().join(registry);
-    json_files(&base)
+    vanilla_files(registry, ".json")
         .into_iter()
         .map(|path| {
-            let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            let variant: Variant = (serde_json::from_slice(&bytes))
-                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            let name = path.file_stem().expect("a file").to_string_lossy();
+            let variant: Variant = serde_json::from_slice(&vanilla_file(&path))
+                .unwrap_or_else(|e| panic!("{path}: {e}"));
+            let name = Path::new(&path)
+                .file_stem()
+                .expect("a file")
+                .to_string_lossy();
             (
                 ResourceLocationBuf::minecraft(&name).unwrap(),
                 variant.spawn_conditions,
@@ -101,20 +107,29 @@ pub(crate) fn variant_inputs() -> VariantInputs<'static> {
 
 pub fn frozen_shared() -> &'static Arc<FrozenStructures> {
     static FROZEN: LazyLock<Arc<FrozenStructures>> = LazyLock::new(|| {
-        let corpus_registries = corpus_registries();
-        mcrs_minecraft_worldgen_generator::structures::freeze(&StructureInputs {
-            sets: &corpus_registries.sets,
-            structures: &corpus_registries.structures,
-            pools: &corpus_registries.pools,
-            template: &template_file,
-            resolve: &|state: &PaletteState| resolve_palette_state(corpus(), state),
-            registries: test_registries(),
-            variants: &variant_inputs(),
-        })
-        .unwrap_or_else(|e| panic!("{e}"))
-        .into()
+        let corpus = corpus_registries();
+        let placed = corpus.structures.keys().cloned().collect();
+        Arc::new(freeze_placed(&corpus, &placed, &template_files))
     });
     &FROZEN
+}
+
+pub fn freeze_placed(
+    corpus_registries: &Corpus,
+    placed: &BTreeSet<ResourceLocationBuf>,
+    templates: &impl Fn(&BTreeSet<ResourceLocationBuf>) -> Templates,
+) -> FrozenStructures {
+    mcrs_minecraft_worldgen_generator::structures::freeze(&StructureInputs {
+        sets: &corpus_registries.sets,
+        structures: &corpus_registries.structures,
+        pools: &corpus_registries.pools,
+        placed,
+        templates,
+        blocks: corpus(),
+        registries: test_registries(),
+        variants: &variant_inputs(),
+    })
+    .unwrap_or_else(|e| panic!("{e}"))
 }
 
 pub fn parse_state(text: &str) -> PaletteState {
@@ -159,7 +174,7 @@ pub fn freeze(
     let template: Template =
         from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}"));
     let (frozen, manifest) = template
-        .freeze(&id, &|state| resolve_palette_state(corpus(), state))
+        .freeze(&id, corpus())
         .unwrap_or_else(|e| panic!("{e}"));
     (template, frozen, manifest)
 }

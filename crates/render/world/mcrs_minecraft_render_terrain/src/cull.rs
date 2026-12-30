@@ -566,13 +566,6 @@ impl Cull {
         );
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one layer group"
-        )
-    )]
     fn cull_indirect<'pass>(
         &'pass self,
         pass: &mut ComputePass<'pass>,

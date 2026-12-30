@@ -13,15 +13,19 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
+bevy_tasks.workspace = true
 flume = { workspace = true, features = ["select"] }
 mcrs_metrics.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_network_readers.workspace = true
 mcrs_minecraft_network_server = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_translation.workspace = true
 mcrs_minecraft_text.workspace = true
 serde_json.workspace = true

@@ -151,19 +151,40 @@ fn a_holder_id_below_zero_is_an_error_not_a_panic() {
 
 #[test]
 fn color_channels_floor_and_mask_as_argb_does() {
-    use mcrs_minecraft_codec::{ArgbInt, RgbInt};
+    use mcrs_minecraft_codec::{ArgbInt, HexRgb, RgbInt};
     for (json, expected) in [
-        ("[2.0,0.5,-0.5,1.0]", -98432),
-        ("[0.0,0.0,1.5,0.5]", 2130706558),
-        ("[0.0,2.0,0.0,0.5]", 2130771456),
-        ("[0.5,0.5,0.5,0.5]", 2139062143),
-        ("4294967295", -1),
-        ("1e10", 1410065408),
-        ("1.9", 1),
+        ("[2.0,0.5,-0.5,1.0]", Some(-98432)),
+        ("[0.0,0.0,1.5,0.5]", Some(2130706558)),
+        ("[0.0,2.0,0.0,0.5]", Some(2130771456)),
+        ("[0.5,0.5,0.5,0.5]", Some(2139062143)),
+        ("4294967295", Some(-1)),
+        ("-2147483648", Some(i32::MIN)),
+        ("1.0", Some(1)),
+        ("4294967296", None),
+        ("-2147483649", None),
+        ("1e10", None),
+        ("1.9", None),
     ] {
         assert_eq!(
-            serde_json::from_str::<ArgbInt>(json).unwrap(),
-            ArgbInt(expected),
+            serde_json::from_str::<ArgbInt>(json).ok(),
+            expected.map(ArgbInt),
+            "{json}"
+        );
+    }
+    for (json, rgb, hex) in [
+        ("4294967295", Some(-1), Some(0x00FF_FFFF)),
+        ("1.0", Some(1), Some(1)),
+        ("1.9", None, None),
+        ("4294967296", None, None),
+    ] {
+        assert_eq!(
+            serde_json::from_str::<RgbInt>(json).ok(),
+            rgb.map(RgbInt),
+            "{json}"
+        );
+        assert_eq!(
+            serde_json::from_str::<HexRgb>(json).ok(),
+            hex.map(HexRgb),
             "{json}"
         );
     }
@@ -171,9 +192,4 @@ fn color_channels_floor_and_mask_as_argb_does() {
         serde_json::from_str::<RgbInt>("[1.0,-0.5,0.5]").unwrap(),
         RgbInt(-32641)
     );
-    assert_eq!(
-        serde_json::from_str::<RgbInt>("4294967295").unwrap(),
-        RgbInt(-1)
-    );
-    assert_eq!(serde_json::from_str::<RgbInt>("1.9").unwrap(), RgbInt(1));
 }

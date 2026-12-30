@@ -1,6 +1,7 @@
 #![cfg(test)]
 mod root;
 mod stack;
+mod zip_pack;
 
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

@@ -9,7 +9,10 @@ mod location_view;
 mod smoke_table;
 
 pub use baked_block_predicate::BakedBlockPredicate;
-pub use baked_block_predicate::BlockForm;
+pub use baked_block_predicate::CanBreak;
+pub use baked_block_predicate::CanPlaceOn;
+pub use baked_block_predicate::any_predicate_matches;
+pub use baked_block_predicate::bake_held_predicates;
 pub use baked_location_predicate::BakedLocationPredicate;
 pub use block_host::BlockHost;
 pub use fluid_predicate::FluidPredicate;

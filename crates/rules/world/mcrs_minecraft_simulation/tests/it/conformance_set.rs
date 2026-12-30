@@ -1,11 +1,11 @@
 use crate::probe::*;
 use mcrs_minecraft_block::block_schema::PropertySet;
-use mcrs_minecraft_block_behaviour::{WriteIdSequence, WriteKind, WriteRefusal, WriteResult};
-use mcrs_minecraft_collision_shape::Aabb as BodyBox;
+use mcrs_minecraft_block_behaviour::{PlacedCell, Placement, WriteKind, WriteRefusal};
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
-use mcrs_minecraft_simulation::{MessageBody, Phase, PlaceWrite, StepOutput, WriteOutcome};
-use mcrs_minecraft_volume::Access;
+use mcrs_minecraft_simulation::{BlockWrite, MessageBody, Phase, PlaceWrite, StepOutput};
+use mcrs_minecraft_volume::{Access, Denied};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 fn run_set(host: Host, rules: Vec<Rule>, pos: BlockPos, state: BlockStateId, flags: u32) -> Runner {
@@ -68,7 +68,6 @@ fn observe_set(flags: u32) -> Observed {
     let message = inbound(
         stamp(1, 0),
         MessageBody::Set {
-            id: None,
             kind: WriteKind::Set,
             pos: p,
             state: B,
@@ -494,17 +493,17 @@ fn run_removal_then_place(
     host.put(p, AIR);
     host.put(neighbour, beside);
     host.put(below, beside);
-    let mut messages = Vec::new();
-    if remove_first {
-        messages.push(set_message(0, neighbour, AIR, 3));
-        messages.push(set_message(1, below, AIR, 3));
-    }
-    messages.push(place_message(2, p, 0));
     let mut runner = Runner::new(host, Vec::new());
-    runner.places = vec![place_write(p, placed)];
-    let out = runner
-        .step(100, Phase::Ingress, &messages)
-        .expect("owned messages");
+    if remove_first {
+        let removals = [
+            set_message(0, neighbour, AIR, 3),
+            set_message(1, below, AIR, 3),
+        ];
+        runner
+            .step(100, Phase::Ingress, &removals)
+            .expect("owned messages");
+    }
+    let out = runner.place(100, &place_write(p, placed));
     (runner.host.state(p), out.destroyed)
 }
 
@@ -531,72 +530,113 @@ fn sim_plc_out_a_place_reports_the_state_that_it_wrote_or_the_reason_of_its_refu
     let p = at(8, 8, 8);
     let east = offset(p, Direction::East);
     let below = offset(p, Direction::Down);
-    let inside = BodyBox::new(p.as_dvec3() + 0.25, p.as_dvec3() + 0.75);
+    let inside = Aabb::new(p.as_dvec3() + 0.25, p.as_dvec3() + 0.75);
     let far = place_write(p, A).bounds;
     let rows = [
-        (
-            B,
-            A,
-            Vec::new(),
-            far,
-            WriteResult::Written {
-                state: C,
-                changed: true,
-            },
-            C,
-        ),
+        (B, A, Vec::new(), far, None, C),
         (
             NEEDS_SUPPORT,
             AIR,
             Vec::new(),
             far,
-            WriteResult::Refused(WriteRefusal::Unsupported),
+            Some(WriteRefusal::Unsupported),
             AIR,
         ),
-        (
-            A,
-            A,
-            vec![inside],
-            far,
-            WriteResult::Refused(WriteRefusal::Obstructed),
-            AIR,
-        ),
+        (A, A, vec![inside], far, Some(WriteRefusal::Obstructed), AIR),
         (
             A,
             A,
             Vec::new(),
             inside,
-            WriteResult::Refused(WriteRefusal::Obstructed),
+            Some(WriteRefusal::Obstructed),
             AIR,
         ),
     ];
-    for (placed, under, bodies, placer, result, after) in rows {
+    for (placed, under, entities, placer, refusal, after) in rows {
         let mut host = filled(&[(0, 0, 0)]);
         host.put(p, AIR);
         host.put(east, A);
         host.put(below, under);
         let mut runner = Runner::new(host, Vec::new());
-        runner.bodies = ProbeBodies(bodies);
-        runner.places = vec![PlaceWrite {
-            bounds: placer,
-            ..place_write(p, placed)
-        }];
-        let out = runner
-            .step(100, Phase::Ingress, &[place_message(7, p, 0)])
-            .expect("owned message");
+        runner.entities = ProbeOccupants(entities);
+        let out = runner.place(
+            100,
+            &PlaceWrite {
+                bounds: placer,
+                ..place_write(p, placed)
+            },
+        );
+        assert_eq!(out.report.first_refusal, refusal, "{placed:?}");
         assert_eq!(
-            out.outcomes,
-            [WriteOutcome {
-                id: WriteIdSequence::starting_at(7).allocate(),
-                pos: p,
-                result
-            }],
+            out.report.changed_writes,
+            u32::from(refusal.is_none()),
             "{placed:?}"
         );
         assert_eq!(runner.host.state(p), after, "{placed:?}");
         assert!(out.destroyed.is_empty(), "{placed:?}");
-        let refused = u32::from(matches!(result, WriteResult::Refused(_)));
-        assert_eq!(out.report.refused_placements, refused, "{placed:?}");
+    }
+}
+
+#[test]
+fn paired_placement_publishes_only_changed_cells_and_restores_on_refusal() {
+    let target = at(8, 8, 8);
+    let other = offset(target, Direction::Up);
+    let write = |pos| BlockWrite {
+        pos,
+        old: A,
+        new: B,
+        flags: BlockUpdateFlags::ALL,
+    };
+    let denied = Err(Denied::ReadOnly);
+    let refused = Some(WriteRefusal::NotWritable);
+    let first = write(target);
+    let last = write(other);
+
+    let one_write = vec![Ok(()), denied];
+    let restored = vec![Ok(()), denied, Ok(())];
+    for (before, access, expected, result, after) in [
+        ([B, B], vec![denied], vec![], None, [B, B]),
+        ([A, B], one_write.clone(), vec![first], None, [B, B]),
+        ([B, A], one_write, vec![last], None, [B, B]),
+        ([A, A], vec![], vec![first, last], None, [B, B]),
+        ([A, A], restored, vec![], refused, [A, A]),
+    ] {
+        let mut host = filled(&[(0, 0, 0)]);
+        let [lower, upper] = before;
+        host.put(target, lower);
+        host.put(other, upper);
+        host.write_access = access.into();
+        let mut runner = Runner::new(host, Vec::new());
+        runner.behaviour.placement = Some(Placement {
+            target,
+            state: B,
+            additional: Some(PlacedCell {
+                pos: other,
+                state: B,
+            }),
+        });
+        let out = runner.place(100, &place_write(target, B));
+        assert_eq!(out.report.first_refusal, result);
+        assert_eq!(out.report.changed_writes as usize, expected.len());
+        assert_eq!(out.writes, expected);
+        assert_eq!([target, other].map(|pos| runner.host.state(pos)), after);
+        let placed = runner
+            .behaviour
+            .log()
+            .into_iter()
+            .filter(|entry| matches!(entry, Entry::Placed { .. }))
+            .collect::<Vec<_>>();
+        let callbacks = expected
+            .iter()
+            .map(|write| Entry::Placed {
+                now: 100,
+                pos: write.pos,
+                new: B,
+                old: A,
+                moved_by_piston: false,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(placed, callbacks);
     }
 }
 
@@ -608,20 +648,15 @@ fn sim_plc_tck_a_place_that_clicks_the_block_of_an_earlier_place_targets_the_nex
     host.put(p, AIR);
     host.put(above, AIR);
     let mut runner = Runner::new(host, Vec::new());
-    runner.places = vec![place_write(p, A), place_write(p, NEEDS_SUPPORT)];
-    let out = runner
-        .step(
-            100,
-            Phase::Ingress,
-            &[place_message(0, p, 0), place_message(1, p, 1)],
-        )
-        .expect("owned messages");
+    for (placed, target) in [(A, p), (NEEDS_SUPPORT, above)] {
+        let out = runner.place(100, &place_write(p, placed));
+        let written: Vec<BlockPos> = out.writes.iter().map(|write| write.pos).collect();
+        assert_eq!(written, [target]);
+    }
     assert_eq!(
         (runner.host.state(p), runner.host.state(above)),
         (A, NEEDS_SUPPORT)
     );
-    let targets: Vec<BlockPos> = out.outcomes.iter().map(|outcome| outcome.pos).collect();
-    assert_eq!(targets, [p, above]);
 }
 
 #[test]
@@ -635,10 +670,7 @@ fn sim_plc_003_a_place_beside_a_section_it_cannot_read_is_refused() {
         host.put(p, AIR);
         let before = host.state(p);
         let mut runner = Runner::new(host, Vec::new());
-        runner.places = vec![place_write(p, A_OTHER)];
-        let out = runner
-            .step(100, Phase::Ingress, &[place_message(0, p, 0)])
-            .expect("owned messages");
+        let out = runner.place(100, &place_write(p, A_OTHER));
         assert_eq!(runner.host.state(p), before, "{access:?}");
         assert_ne!(before, A_OTHER, "{access:?}");
         assert!(out.writes.is_empty(), "{access:?}");
@@ -654,14 +686,15 @@ fn sim_plc_lod_a_place_whose_support_is_unreadable_is_refused_without_effect() {
         host.put(p, AIR);
         let before = host.state(p);
         let mut runner = Runner::new(host, Vec::new());
-        runner.places = vec![place_write(p, NEEDS_SUPPORT)];
-        let out = runner
-            .step(100, Phase::Ingress, &[place_message(0, p, 0)])
-            .expect("owned messages");
+        let out = runner.place(100, &place_write(p, NEEDS_SUPPORT));
         assert_eq!(runner.host.state(p), before, "{access:?}");
         assert!(out.writes.is_empty(), "{access:?}");
         assert!(out.destroyed.is_empty(), "{access:?}");
-        assert_eq!(out.report.refused_placements, 1, "{access:?}");
+        assert_eq!(
+            out.report.first_refusal,
+            Some(WriteRefusal::Unloaded),
+            "{access:?}"
+        );
     }
 }
 
@@ -684,10 +717,7 @@ fn sim_plc_tck_a_placed_callback_that_replaces_the_block_keeps_the_replacement()
     let mut host = filled(&[(0, 0, 0)]);
     host.put(p, AIR);
     let mut runner = Runner::new(host, rules);
-    runner.places = vec![place_write(p, NEEDS_SUPPORT)];
-    let out = runner
-        .step(100, Phase::Ingress, &[place_message(0, p, 0)])
-        .expect("owned messages");
+    let out = runner.place(100, &place_write(p, NEEDS_SUPPORT));
     assert_eq!(runner.host.state(p), B);
     assert!(out.destroyed.is_empty());
 }
@@ -725,5 +755,90 @@ fn cmd_fill_008_an_adapt_reads_a_section_it_cannot_load_as_air() {
         .expect("owned messages");
     assert_ne!(runner.host.state(p), before);
     assert_eq!(out.report.refused_sets, 0);
-    assert_eq!(out.report.refused_placements, 0);
+    assert_eq!(out.report.first_refusal, None);
+}
+
+#[test]
+fn paired_placement_skips_a_state_replaced_by_the_first_hook() {
+    let target = at(8, 8, 8);
+    let other = offset(target, Direction::Up);
+    let replace = Action::Set {
+        pos: other,
+        state: A_OTHER,
+        flags: 3,
+        limit: 512,
+    };
+    let rules = vec![Rule::on(Hook::Placed, target, vec![replace]).once()];
+    let mut host = filled(&[(0, 0, 0)]);
+    host.put(target, AIR);
+    host.put(other, C);
+    let mut runner = Runner::new(host, rules);
+    runner.behaviour.placement = Some(Placement {
+        target,
+        state: B,
+        additional: Some(PlacedCell {
+            pos: other,
+            state: A,
+        }),
+    });
+    let out = runner.place(100, &place_write(target, B));
+    assert_eq!(out.report.changed_writes, 2);
+    assert_eq!(runner.host.state(other), A_OTHER);
+    let removed = runner
+        .behaviour
+        .log()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Removed { pos, old, .. } if pos == other => Some(old),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(removed, [C]);
+    let callbacks = runner
+        .behaviour
+        .log()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Placed { pos, new, .. } => Some((pos, new)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(callbacks, [(target, B), (other, A_OTHER)]);
+}
+
+#[test]
+fn paired_placement_continues_after_its_own_removal_hook_changes_the_state() {
+    let target = at(8, 8, 8);
+    let other = offset(target, Direction::Up);
+    let replace = Action::Set {
+        pos: target,
+        state: A_OTHER,
+        flags: 3,
+        limit: 512,
+    };
+    let rules = vec![Rule::on(Hook::Removed, target, vec![replace]).once()];
+    let mut host = filled(&[(0, 0, 0)]);
+    host.put(target, C);
+    let mut runner = Runner::new(host, rules);
+    runner.behaviour.placement = Some(Placement {
+        target,
+        state: A,
+        additional: Some(PlacedCell {
+            pos: other,
+            state: B,
+        }),
+    });
+    let out = runner.place(100, &place_write(target, A));
+    assert_eq!(out.report.changed_writes, 2);
+    assert_eq!(runner.host.state(target), A_OTHER);
+    let callbacks = runner
+        .behaviour
+        .log()
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Placed { pos, new, .. } => Some((pos, new)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(callbacks, [(target, A_OTHER), (target, A), (other, B)]);
 }

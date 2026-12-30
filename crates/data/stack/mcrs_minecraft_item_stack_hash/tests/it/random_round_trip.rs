@@ -3,7 +3,7 @@ use std::io::Cursor;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::Saved;
@@ -12,7 +12,6 @@ use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_saved::read_saved_template;
@@ -268,13 +267,13 @@ fn template_round_trips(template: &ItemTemplate) {
     let tag =
         |json: &str| serde_json::from_str::<NbtTag>(json).expect("the written JSON reads back");
     assert!(
-        same(&tag(&json_of(&once)), &tag(&json)),
+        tag(&json_of(&once)).eq_unordered(&tag(&json)),
         "template JSON round trip of {json}"
     );
     assert_eq!(from_json(&json_of(&once)), once, "template JSON is stable");
 
     let mut nbt = Vec::new();
-    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&NbtTag::Compound(saved.clone()), &mut nbt)
+    mcrs_minecraft_nbt_serde::encode_wire(&NbtTag::Compound(saved.clone()), &mut nbt)
         .expect("the saved form is NBT");
     let tag: NbtTag = mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(&nbt))
         .unwrap_or_else(|error| panic!("NBT {nbt:02x?} of {template:?}: {error}"));

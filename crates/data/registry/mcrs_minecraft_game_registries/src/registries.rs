@@ -16,7 +16,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::{
     DimensionTypeFile, NetworkDimensionType,
 };
 use mcrs_minecraft_dimension_key::registry_keys::DIMENSION;
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_file::EnchantmentFile;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_entity::variant::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
@@ -25,7 +25,7 @@ use mcrs_minecraft_entity::variant::{
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_environment::{NetworkTimeline, Timeline};
 use mcrs_minecraft_instrument::InstrumentValue;
-use mcrs_minecraft_item::dialog::Dialog;
+use mcrs_minecraft_item::dialog::ResolvedDialog;
 use mcrs_minecraft_item::{DispenseBehaviorValue, PaintingVariantValue};
 use mcrs_minecraft_registries::{Declaration, DeclarationSources, Stage};
 use mcrs_minecraft_sound::BlockSoundSet;
@@ -94,7 +94,7 @@ fn typed_declarations() -> Vec<Declaration> {
         Declaration::data::<InstrumentValue>().synced().into(),
         Declaration::data::<TestEnvironment>().synced().into(),
         Declaration::data::<TestInstance>().synced().into(),
-        Declaration::data::<Dialog>().synced().into(),
+        Declaration::data::<ResolvedDialog>().synced().into(),
         Declaration::data::<WorldClock>().synced().into(),
         Timeline::declaration()
             .synced_via::<NetworkTimeline>()

@@ -6,13 +6,12 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::Sound;
-use mcrs_minecraft_value_provider::{DispatchedFloatProvider, FloatProvider};
+use mcrs_minecraft_value_provider::FloatProvider;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SulfurCubeArchetype<M: Refs = Resolved> {
     pub items: M::Set<Item>,
     pub attribute_modifiers: Vec<AttributeEntry<M>>,
@@ -34,7 +33,6 @@ impl mcrs_minecraft_resource::RegistryValue for SulfurCubeArchetype {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct AttributeEntry<M: Refs = Resolved> {
     pub attribute: M::Id<Attribute>,
     pub id: ResourceLocationBuf,
@@ -44,7 +42,6 @@ pub struct AttributeEntry<M: Refs = Resolved> {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ContactDamage<M: Refs = Resolved> {
     pub damage_type: M::Id<mcrs_minecraft_entity_data_key::registry_keys::DamageType>,
     #[serde(deserialize_with = "non_negative_float_provider")]
@@ -53,7 +50,6 @@ pub struct ContactDamage<M: Refs = Resolved> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ExplosionData {
     pub power: NonNegativeInt,
     pub causes_fire: bool,
@@ -61,7 +57,6 @@ pub struct ExplosionData {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct KnockbackModifiers {
     pub horizontal_power: f32,
     pub vertical_power: f32,
@@ -69,7 +64,6 @@ pub struct KnockbackModifiers {
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SoundSettings<M: Refs = Resolved> {
     pub hit_sound: Sound<M>,
     pub push_sound: Sound<M>,
@@ -81,17 +75,7 @@ fn non_negative_float_provider<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<FloatProvider, D::Error> {
     let provider = FloatProvider::deserialize(deserializer)?;
-    let lowest = match provider {
-        FloatProvider::Constant(value)
-        | FloatProvider::Dispatched(DispatchedFloatProvider::Constant { value }) => value,
-        FloatProvider::Dispatched(DispatchedFloatProvider::Uniform { min_inclusive, .. }) => {
-            min_inclusive
-        }
-        FloatProvider::Dispatched(
-            DispatchedFloatProvider::ClampedNormal { min, .. }
-            | DispatchedFloatProvider::Trapezoid { min, .. },
-        ) => min,
-    };
+    let (lowest, _) = provider.bounds();
     if lowest < 0.0 {
         return Err(D::Error::custom(format_args!(
             "Value provider too low: 0.0 [{lowest}]"

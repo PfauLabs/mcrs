@@ -29,7 +29,6 @@ pub const FINAL_DENSITY: usize = 7;
 pub const CLIMATE_ROOTS: [usize; 6] = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct RouterFunctions {
     pub temperature: DensityFunctionHolder,
     pub vegetation: DensityFunctionHolder,
@@ -71,7 +70,6 @@ impl RouterFunctions {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Aquifers {
     pub barrier: DensityFunctionHolder,
     pub exclusion: DensityFunctionHolder,
@@ -82,7 +80,6 @@ pub struct Aquifers {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct DebugFunction {
     pub label: String,
     pub function: DensityFunctionHolder,
@@ -100,7 +97,6 @@ impl DebugFunction {
 pub type SpawnTargetPoint = BTreeMap<ResourceLocationBuf, ValueRange>;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 #[cfg_attr(feature = "bevy", derive(bevy_asset::Asset, bevy_reflect::TypePath))]
 pub struct NoiseGeneratorSettings {
     pub noise: NoiseSettings,

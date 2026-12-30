@@ -1,13 +1,10 @@
-use std::collections::BTreeSet;
-use std::fs;
-
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{
     AvailablePack, Features, KnownPack, Level, PackDiagnostic, PackFiles, PackSelection, PackType,
     SelectedStack, StackMode, pack_stack,
 };
 
-use mcrs_minecraft_client_jar::vanilla_dir;
+use mcrs_minecraft_client_jar::vanilla_file;
 
 use crate::{META, rl};
 
@@ -201,12 +198,7 @@ fn world_features_gate_which_packs_join_the_stack() {
 
 #[test]
 fn feature_packs_join_only_for_a_world_feature_no_pack_provides() {
-    let trade = fs::read(
-        vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("datapacks/trade_rebalance/pack.mcmeta"),
-    )
-    .unwrap();
+    let trade = vanilla_file("datapacks/trade_rebalance/pack.mcmeta").unwrap();
     assert_stacks(vec![
         Case {
             name: "a world feature no selected pack provides appends its feature pack",
@@ -293,9 +285,8 @@ fn enabled_features_are_the_union_of_the_stack_and_the_world() {
             StackMode::Normal,
         );
         assert_eq!(stack.packs()[1].features(), [rl("t:extra")]);
-        let enabled: BTreeSet<_> = stack.enabled_features().iter().cloned().collect();
-        let expected: BTreeSet<_> = expected.iter().map(|f| rl(f)).collect();
-        assert_eq!(enabled, expected, "{world:?}");
+        let expected = expected.iter().map(|f| rl(f)).collect();
+        assert_eq!(stack.enabled_features(), &expected, "{world:?}");
     }
 }
 
@@ -386,10 +377,13 @@ fn pack_metadata_shape_decides_availability() {
                 Outcome::Available,
             ),
             (
-                "a repeated key fails to parse",
-                Some(
-                    r#"{"pack":{"description":"x","min_format":122,"max_format":122},"pack":{"description":"y"}}"#,
-                ),
+                "the last value of a repeated key counts",
+                Some(r#"{"pack":3,"pack":{"description":"x","min_format":122,"max_format":122}}"#),
+                Outcome::Available,
+            ),
+            (
+                "an earlier value of a repeated key does not count",
+                Some(r#"{"pack":{"description":"x","min_format":122,"max_format":122},"pack":3}"#),
                 Outcome::Unavailable,
             ),
             (
@@ -844,12 +838,7 @@ fn format_rules_decide_the_outcome_for_both_pack_types() {
 
 #[test]
 fn known_packs_are_offered_in_stack_order_for_built_in_packs_only() {
-    let trade = fs::read(
-        vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("datapacks/trade_rebalance/pack.mcmeta"),
-    )
-    .unwrap();
+    let trade = vanilla_file("datapacks/trade_rebalance/pack.mcmeta").unwrap();
     let SelectedStack { stack, .. } = pack_stack(
         PackType::Data,
         &selection(&["vanilla", "file/x", "trade_rebalance"], &[]),

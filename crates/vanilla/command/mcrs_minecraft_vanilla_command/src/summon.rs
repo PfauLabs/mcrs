@@ -1,321 +1,412 @@
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use bevy_ecs::system::SystemParam;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use bevy_ecs::system::EntityCommands;
+use bevy_math::{DVec3, IVec3};
+use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_predicate::block_state::{BlockState, try_resolve_state};
+use mcrs_minecraft_command::{CommandLevel, Source};
 use mcrs_minecraft_command_argument::ResourceArgument;
-use mcrs_minecraft_command_argument_vanilla::NbtCompoundArgument;
+use mcrs_minecraft_command_argument_vanilla::{NbtCompoundArgument, NbtCompoundText};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_coordinate::Vec3Argument;
-use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
-};
+use mcrs_minecraft_command_coordinate::{Coordinates, Vec3Argument};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_entity_data::NoAi;
+use mcrs_minecraft_engine_item::{StackCommandsExt, spawn_stack};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::within_world_bounds;
-use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
+use mcrs_minecraft_entity_kind::{HeadLimits, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
+use mcrs_minecraft_entity_value::{CustomName, Tags};
+use mcrs_minecraft_falling_block::{AtLanding, Fall, ItemDrop};
+use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_tooltip::default_name;
+use mcrs_minecraft_loot::registry_keys::LootTable;
+use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_path::Number;
+use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
+use mcrs_minecraft_registries::{Named, Registries};
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_vanilla_command_set::display_name;
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
-use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
+use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt, display_name};
+use mcrs_minecraft_vanilla_falling_block::Falling;
+use mcrs_minecraft_vanilla_item_entity::Owner;
+use mcrs_minecraft_vanilla_item_launch::Thrower;
+use mcrs_minecraft_vanilla_mob_loot::{DeathLootTable, DeathTable};
+use mcrs_minecraft_vanilla_mobs::insert_first_looks;
 use mcrs_voxel::BlockPos;
-use std::collections::HashSet;
+use std::num::NonZeroI64;
 use uuid::Uuid;
 
-#[derive(Clone, Copy)]
-pub(crate) struct SummonCommand {
-    entity: ArgumentHandle<ResourceArgument>,
-    pos: ArgumentHandle<Vec3Argument>,
-    nbt: ArgumentHandle<NbtCompoundArgument>,
+use crate::summoned_looks::{LookKeys, boolean};
+
+struct Summoning<'a> {
+    entity: ResourceLocation<'a>,
+    pos: Option<Coordinates>,
+    nbt: Option<NbtCompoundText<'a>>,
 }
 
-#[derive(Default)]
-pub(crate) struct SummonOrder {
-    tick: u64,
-    sequences: BirthSequences,
-    uuids: HashSet<u128>,
+impl Input for Summoning<'_> {
+    type At<'a> = Summoning<'a>;
 }
 
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, ()>,
-) -> Result<SummonCommand, BuildError> {
-    let summon = registrar
-        .literal(NodeId::ROOT, "summon")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let entity = registrar
-        .arg(
-            summon,
-            "entity",
-            ResourceArgument {
-                registry: ENTITY_TYPE.location(),
-            },
-        )
-        .runs(())
-        .id()?;
-    let pos = registrar
-        .arg(entity.node(), "pos", Vec3Argument::CENTERED)
-        .runs(())
-        .id()?;
-    let nbt = registrar
-        .arg(pos.node(), "nbt", NbtCompoundArgument)
-        .runs(())
-        .id()?;
-    Ok(SummonCommand { entity, pos, nbt })
-}
-
-#[derive(SystemParam)]
-pub(crate) struct Spawns<'w> {
-    mobs: ResMut<'w, EffectQueue<MobSpawnRequest>>,
-    items: ResMut<'w, EffectQueue<ItemSpawnRequest>>,
-    table: Option<Res<'w, ItemTable>>,
-}
-
-enum Summon {
-    Mob {
-        setup: SpawnSetup,
-        extras: MobExtras,
-    },
-    Item(SummonedItem),
-}
-
-fn is_server_mob(entity_type: EntityType) -> bool {
-    matches!(
-        entity_type,
-        EntityType::Pig
-            | EntityType::Cow
-            | EntityType::Sheep
-            | EntityType::Chicken
-            | EntityType::ZombifiedPiglin
-            | EntityType::Warden
-    )
-}
-
-fn read_summon(
-    entity_type: EntityType,
-    nbt: Option<NbtCompound>,
-    table: Option<&ItemTable>,
-) -> Option<(Summon, Option<u128>)> {
-    if entity_type == EntityType::Item {
-        let item = read_item_keys(nbt?, table?)?;
-        let uuid = item.uuid;
-        return Some((Summon::Item(item), uuid));
-    }
-    if !is_server_mob(entity_type) {
-        return None;
-    }
-    Some(match nbt {
-        None => (
-            Summon::Mob {
-                setup: SpawnSetup::First,
-                extras: MobExtras::default(),
-            },
-            None,
-        ),
-        Some(compound) => {
-            let Summoned { extras, uuid } = read_keys(compound)?;
-            (
-                Summon::Mob {
-                    setup: SpawnSetup::None,
-                    extras,
-                },
-                uuid,
-            )
+impl<'a> Summoning<'a> {
+    fn new(entity: ResourceLocation<'a>) -> Self {
+        Self {
+            entity,
+            pos: None,
+            nbt: None,
         }
-    })
+    }
 }
 
-pub(crate) fn run(
-    In(call): In<Call<(), SummonCommand>>,
+pub(crate) fn add(app: &mut App) {
+    app.add_command("summon", |summon| {
+        let mut summon = summon.requires(CommandLevel::Gamemasters);
+        summon
+            .arg(
+                "entity",
+                ResourceArgument {
+                    registry: ENTITY_TYPE.location(),
+                },
+            )
+            .runs_with(summon_entity, |(entity,), _| Summoning::new(entity))
+            .arg("pos", Vec3Argument::CENTERED)
+            .runs_with(summon_entity, |(entity, pos), _| Summoning {
+                pos: Some(pos),
+                ..Summoning::new(entity)
+            })
+            .arg("nbt", NbtCompoundArgument)
+            .runs_with(summon_entity, |(entity, pos, nbt), _| Summoning {
+                entity,
+                pos: Some(pos),
+                nbt: Some(nbt),
+            });
+    });
+}
+
+const fn is_mob(entity_type: EntityType) -> bool {
+    has_kind(entity_type) && HeadLimits::of(entity_type).is_some()
+}
+
+fn summon_entity(
+    call: Call<Summoning>,
     context: VanillaContext,
-    births: EntityBirths,
+    mut births: EntityBirths,
     mut output: CommandOutput,
-    mut spawns: Spawns,
-    mut order: Local<SummonOrder>,
+    mut commands: Commands,
+    blocks: Option<Res<Blocks>>,
+    items: Option<Res<ItemTable>>,
 ) -> CommandResult {
-    let command = call.command;
-    let name = context.arg(&call.invocation, command.entity)?;
+    let Summoning {
+        entity: name,
+        pos,
+        nbt,
+    } = call.input;
     let entity_type = EntityType::get(name).ok_or_else(CommandFailure::failed)?;
-    if entity_type == EntityType::Player {
+    if matches!(entity_type, EntityType::Player | EntityType::FishingBobber) {
         return Err(CommandFailure::translate(
             "entity.not_summonable",
             vec![name.to_string().into()],
         ));
     }
     let source = context.source(&call.invocation.source)?;
-    let position = match context.opt(&call.invocation, command.pos)? {
-        Some(coordinates) => {
-            coordinates.position(source.position, source.anchor_position(), source.look())
-        }
-        None => source.position,
-    };
-    if !within_world_bounds(position) {
-        return Err(CommandFailure::translate(
-            "commands.summon.invalidPosition",
-            vec![],
-        ));
-    }
+    let position = spawn_position(pos, &source)?;
     let failed = || CommandFailure::translate("commands.summon.failed", vec![]);
-    let nbt = context
-        .opt(&call.invocation, command.nbt)?
+    let nbt = nbt
         .map(|text| text.read())
         .transpose()
         .map_err(|_| failed())?;
-    let (summon, uuid) =
-        read_summon(entity_type, nbt, spawns.table.as_deref()).ok_or_else(failed)?;
-    if order.tick != births.tick() {
-        *order = SummonOrder {
-            tick: births.tick(),
-            ..SummonOrder::default()
-        };
-    }
-    if let Some(uuid) = uuid
-        && taken(&mut order, &context, uuid)
-    {
+    let registries = context.lookup().registry_lookup().registries;
+    let stated = nbt
+        .as_ref()
+        .and_then(|nbt| uuid_of(nbt.get_int_array("UUID")?));
+    if stated.is_some_and(|uuid| context.lookup().is_uuid_taken(uuid)) {
         return Err(CommandFailure::translate(
             "commands.summon.failed.uuid",
             vec![],
         ));
     }
-    let birth = BirthSource::Command {
+    let born = births.born(&BirthSource::Command {
         spawn: BlockPos::from(position),
         source: BlockPos::from(source.position),
+    });
+    let uuid = stated.map_or(born, EntityUuid::from_u128);
+    let mut summoned = Summoned::new(commands.spawn(uuid), position);
+    let read = match entity_type {
+        EntityType::FallingBlock => {
+            blocks.and_then(|blocks| summoned.read_falling_block(nbt.unwrap_or_default(), &blocks))
+        }
+        EntityType::Item => nbt
+            .zip(items)
+            .and_then(|(nbt, table)| summoned.read_item(nbt, &table, registries?)),
+        _ if is_mob(entity_type) => {
+            if nbt.is_none() {
+                let entity = summoned.entity.reborrow();
+                insert_first_looks(entity, entity_type, &uuid, births.tick(), registries);
+            }
+            summoned.read_mob(nbt.unwrap_or_default(), entity_type, registries)
+        }
+        _ => None,
     };
-    let sequence = order.sequences.next(births.tick(), &birth);
-    let uuid = uuid.unwrap_or_else(|| births.born(&birth, sequence).as_u128());
-    order.uuids.insert(uuid);
-    let custom_name = match &summon {
-        Summon::Mob { extras, .. } => extras.custom_name.clone().map(Text::text),
-        Summon::Item(_) => None,
-    };
-    let name = display_name(entity_type, Uuid::from_u128(uuid), custom_name);
-    match summon {
-        Summon::Item(item) => output.effect(
-            &mut spawns.items,
-            ItemSpawnRequest {
-                stack: item.stack,
-                position,
-                key: EntityUuid::from_u128(uuid),
-                values: item.values,
-                owner: item.owner,
-                thrower: item.thrower,
-            },
-        ),
-        Summon::Mob { setup, extras } => output.effect(
-            &mut spawns.mobs,
-            MobSpawnRequest {
-                entity_type,
-                position,
-                uuid,
-                setup,
-                extras,
-            },
-        ),
+    if read.is_none() {
+        summoned.entity.despawn();
+        return Err(failed());
     }
+    let name = display_name(entity_type, Uuid::from_u128(uuid.as_u128()), summoned.name);
     output.success(
-        &call.invocation,
+        call.invocation,
         Text::translate("commands.summon.success", vec![name]),
         Feedback::SourceAndOperators,
     );
     Ok(1)
 }
 
-fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool {
-    if context.lookup().body_by_uuid(uuid).is_some() {
-        order.uuids.remove(&uuid);
-        return true;
+fn spawn_position<L>(
+    pos: Option<Coordinates>,
+    source: &Source<'_, L>,
+) -> Result<DVec3, CommandFailure> {
+    let position = pos.map_or(source.position, |pos| {
+        pos.position(source.position, source.anchor_position(), source.look)
+    });
+    if within_world_bounds(position) {
+        Ok(position)
+    } else {
+        Err(CommandFailure::translate(
+            "commands.summon.invalidPosition",
+            vec![],
+        ))
     }
-    order.uuids.contains(&uuid)
 }
 
-#[derive(Default)]
-struct Summoned {
-    extras: MobExtras,
-    uuid: Option<u128>,
+struct Summoned<'a> {
+    entity: EntityCommands<'a>,
+    transform: Transform,
+    name: Option<Text>,
 }
 
-fn read_keys(compound: NbtCompound) -> Option<Summoned> {
-    let mut summoned = Summoned::default();
-    let extras = &mut summoned.extras;
-    for (key, tag) in compound {
-        match (key.as_str(), tag) {
-            ("UUID", NbtTag::IntArray(words)) => {
-                if let [a, b, c, d] = words[..] {
-                    let word = |value: i32| u128::from(value.cast_unsigned());
-                    summoned.uuid = Some(word(a) << 96 | word(b) << 64 | word(c) << 32 | word(d));
+impl<'a> Summoned<'a> {
+    fn new(entity: EntityCommands<'a>, position: DVec3) -> Self {
+        Self {
+            entity,
+            transform: Transform {
+                translation: position,
+                ..Transform::IDENTITY
+            },
+            name: None,
+        }
+    }
+
+    fn read_key(&mut self, key: &str, tag: NbtTag) -> Option<()> {
+        match (key, tag) {
+            ("Rotation", tag) => self.transform.rotation = rotation(&tag),
+            ("Motion", tag) => {
+                self.entity.insert(Velocity(velocity(&tag)));
+            }
+            ("OnGround", tag) => {
+                self.entity.insert(OnGround(boolean(&tag)));
+            }
+            ("CustomName", tag) => {
+                if let Ok(name) = from_tag::<mcrs_minecraft_item::Text<Named>>(tag) {
+                    self.name = name.map(&ItemHoverMap).ok();
+                    self.entity.insert(CustomName(Some(name)));
                 }
             }
-            ("NoAI", NbtTag::Byte(value)) => extras.no_ai = value != 0,
-            ("OnGround", NbtTag::Byte(value)) => extras.on_ground = value != 0,
-            ("CustomName", NbtTag::String(name)) => extras.custom_name = Some(name),
             ("Tags", NbtTag::List(tags)) => {
-                extras.tags = tags
+                let tags = tags
                     .into_iter()
                     .filter_map(|tag| match tag {
                         NbtTag::String(tag) => Some(tag),
                         _ => None,
                     })
                     .collect();
+                self.entity.insert(Tags(tags));
             }
-            ("NoAI" | "OnGround" | "CustomName" | "Tags" | "UUID" | "PersistenceRequired", _) => {}
+            ("UUID" | "Tags", _) => {}
             _ => return None,
         }
+        Some(())
     }
-    Some(summoned)
-}
 
-pub(crate) fn apply(worlds: &mut Worlds, request: MobSpawnRequest) {
-    worlds.world_mut().write_message(request);
-}
-
-pub(crate) fn apply_item(worlds: &mut Worlds, request: ItemSpawnRequest) {
-    let world = worlds.world_mut();
-    if world.contains_resource::<Messages<ItemSpawnRequest>>() {
-        world.write_message(request);
-    }
-}
-
-struct SummonedItem {
-    stack: ItemStack,
-    values: ItemEntity,
-    owner: Option<u128>,
-    thrower: Option<u128>,
-    uuid: Option<u128>,
-}
-
-fn read_item_keys(compound: NbtCompound, table: &ItemTable) -> Option<SummonedItem> {
-    let mut stack = None;
-    let mut values = ItemEntity::default();
-    let (mut owner, mut thrower, mut uuid) = (None, None, None);
-    for (key, tag) in compound {
-        match (key.as_str(), tag) {
-            ("Item", NbtTag::Compound(saved)) => {
-                stack = Some(ItemStack::normalize(read_saved(&saved, table).ok()?, table));
+    fn read_mob(
+        &mut self,
+        compound: NbtCompound,
+        entity_type: EntityType,
+        registries: Option<&Registries>,
+    ) -> Option<()> {
+        let mut looks = LookKeys::default();
+        let mut loot = DeathLootTable::default();
+        for (key, tag) in compound {
+            match (key.as_str(), tag) {
+                ("NoAI", tag) => {
+                    self.entity.insert(NoAi(boolean(&tag)));
+                }
+                ("DeathLootTable", NbtTag::String(table)) => {
+                    if let Some(table) = ResourceLocation::parse(&table) {
+                        let tables = registries?.entries::<LootTable>()?;
+                        loot.table = tables
+                            .by_name(table)
+                            .map_or(DeathTable::Nothing, DeathTable::Table);
+                    }
+                }
+                ("DeathLootTableSeed", seed) => {
+                    loot.seed = Number::of(&seed).and_then(|seed| NonZeroI64::new(seed.to_i64()));
+                }
+                ("PersistenceRequired" | "DeathLootTable", _) => {}
+                (key, tag) => looks
+                    .read(key, &tag, entity_type, registries)
+                    .or_else(|| self.read_key(key, tag))?,
             }
-            ("Age", NbtTag::Short(age)) => values.age = age,
-            ("PickupDelay", NbtTag::Short(delay)) => values.pickup_delay = delay,
-            ("Health", NbtTag::Short(health)) => values.health = health,
-            ("Owner", NbtTag::IntArray(words)) => owner = uuid_of(&words),
-            ("Thrower", NbtTag::IntArray(words)) => thrower = uuid_of(&words),
-            ("UUID", NbtTag::IntArray(words)) => uuid = uuid_of(&words),
-            ("Item" | "Age" | "PickupDelay" | "Health" | "Owner" | "Thrower" | "UUID", _) => {}
-            _ => return None,
         }
+        let looks = MobLooks::from(looks);
+        if looks != MobLooks::default() {
+            self.entity.insert(looks);
+        }
+        if loot != DeathLootTable::default() {
+            self.entity.insert(loot);
+        }
+        self.entity.insert((entity_type, self.transform, Mob));
+        Some(())
     }
-    Some(SummonedItem {
-        stack: stack?,
-        values,
-        owner,
-        thrower,
-        uuid,
-    })
+
+    fn read_item(
+        &mut self,
+        compound: NbtCompound,
+        table: &ItemTable,
+        registries: &Registries,
+    ) -> Option<()> {
+        let names = RegistryNames::new(registries, table);
+        let mut stack = None;
+        let mut values = ItemEntity::default();
+        for (key, tag) in compound {
+            match (key.as_str(), tag) {
+                ("Item", NbtTag::Compound(saved)) => {
+                    stack = Some(ItemStack::normalize(
+                        read_saved(&saved, &names).ok()?,
+                        table,
+                    ));
+                }
+                ("Age", tag) => set_short(&mut values.age, &tag),
+                ("PickupDelay", tag) => set_short(&mut values.pickup_delay, &tag),
+                ("Health", tag) => set_short(&mut values.health, &tag),
+                ("Owner", NbtTag::IntArray(words)) => {
+                    if let Some(owner) = uuid_of(&words) {
+                        self.entity.insert(Owner(owner));
+                    }
+                }
+                ("Thrower", NbtTag::IntArray(words)) => {
+                    if let Some(thrower) = uuid_of(&words) {
+                        self.entity.insert(Thrower(thrower));
+                    }
+                }
+                ("Item" | "Owner" | "Thrower", _) => {}
+                (key, tag) => self.read_key(key, tag)?,
+            }
+        }
+        let stack = stack?;
+        self.name = self.name.take().or_else(|| default_name(&stack, table));
+        self.entity
+            .queue_silenced(move |entity: EntityWorldMut| spawn_stack(entity, stack))
+            .drop_at(self.transform.translation)
+            .insert((self.transform, values));
+        Some(())
+    }
+
+    fn read_falling_block(
+        &mut self,
+        compound: NbtCompound,
+        blocks: &BlockDefinitions,
+    ) -> Option<()> {
+        let mut fall = Fall {
+            carried: blocks.default_state_of(Block::Sand.id()),
+            item_drop: ItemDrop::Allowed,
+            at_landing: AtLanding::Settle,
+            start: IVec3::ZERO,
+        };
+        let mut start_age = 0;
+        for (key, tag) in compound {
+            match (key.as_str(), tag) {
+                ("BlockState", tag) => {
+                    let state = from_tag::<BlockState>(tag).ok();
+                    if let Some(state) = state.and_then(|state| try_resolve_state(blocks, &state)) {
+                        fall.carried = state;
+                    }
+                }
+                ("Time", tag) => start_age = Number::of(&tag).map_or(0, Number::to_i32),
+                ("DropItem", tag) => {
+                    if Number::of(&tag).is_some_and(|drop| !drop.to_bool()) {
+                        fall.item_drop = ItemDrop::Cancelled;
+                    }
+                }
+                ("CancelDrop", tag) => {
+                    if boolean(&tag) {
+                        fall.at_landing = AtLanding::Break;
+                    }
+                }
+                (key, tag) => self.read_key(key, tag)?,
+            }
+        }
+        if self.name.is_none() {
+            let block = Block::from_id(blocks.block_index(fall.carried)?)?.location();
+            let block = format!("block.{}.{}", block.namespace(), block.path());
+            self.name = Some(Text::translate(
+                "entity.minecraft.falling_block_type",
+                vec![Text::translate(block, vec![])],
+            ));
+        }
+        self.entity
+            .insert((self.transform, Falling { fall, start_age }));
+        Some(())
+    }
+}
+
+fn set_short(value: &mut i16, tag: &NbtTag) {
+    if let Some(number) = Number::of(tag) {
+        *value = number.to_i16();
+    }
+}
+
+const MAX_SAVED_SPEED: f64 = 10.0;
+
+fn velocity(tag: &NbtTag) -> DVec3 {
+    let mut axes = numbers(tag).map(Number::to_f64);
+    let (Some(x), Some(y), Some(z)) = (axes.next(), axes.next(), axes.next()) else {
+        return DVec3::ZERO;
+    };
+    let velocity = DVec3::new(x, y, z);
+    if velocity.is_nan() {
+        return DVec3::ZERO;
+    }
+    let kept = velocity.abs().cmple(DVec3::splat(MAX_SAVED_SPEED));
+    DVec3::select(kept, velocity, DVec3::ZERO)
+}
+
+fn numbers(tag: &NbtTag) -> impl Iterator<Item = Number> {
+    let entries = match tag {
+        NbtTag::List(entries) => entries.as_slice(),
+        _ => &[],
+    };
+    entries.iter().filter_map(Number::of)
+}
+
+fn rotation(tag: &NbtTag) -> Rotation {
+    let mut angles = numbers(tag).map(Number::to_f32);
+    match (angles.next(), angles.next()) {
+        (Some(yaw), Some(pitch)) => Rotation::default().store(Look { yaw, pitch }.remainder_yaw()),
+        _ => Rotation::default(),
+    }
 }
 
 fn uuid_of(words: &[i32]) -> Option<u128> {

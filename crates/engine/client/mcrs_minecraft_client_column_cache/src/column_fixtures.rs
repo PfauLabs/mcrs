@@ -1,13 +1,14 @@
-use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol_clientbound::chunk::{ChunkSection, LightChunk, encode_section};
+use mcrs_minecraft_protocol_clientbound::chunk::{
+    CellKind, ChunkSection, LightChunk, SectionDirectBits, encode_section,
+};
 use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_change::ColumnChange;
 use crate::column_store::ColumnStore;
-use mcrs_minecraft_client_column::{AIR, Column};
+use mcrs_minecraft_client_column::{AIR, Column, Section};
 use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) fn state(number: u16) -> BlockStateId {
@@ -52,12 +53,10 @@ pub(crate) const BIOME_REGISTRY_LEN: usize = 16;
 pub(crate) fn written(section: &ChunkSection) -> Vec<u8> {
     let mut bytes = Vec::new();
     encode_section(
-        section.non_empty_block_count,
-        section.fluid_count,
         &section.blocks,
         &section.biomes,
-        direct_bits(BLOCK_STATE_COUNT),
-        direct_bits(BIOME_REGISTRY_LEN),
+        SectionDirectBits::of_block_states_and_biomes(BLOCK_STATE_COUNT, BIOME_REGISTRY_LEN),
+        |_| CellKind::Block,
         &mut bytes,
     )
     .expect("write section");
@@ -66,18 +65,21 @@ pub(crate) fn written(section: &ChunkSection) -> Vec<u8> {
 
 pub(crate) fn air_section() -> ChunkSection {
     ChunkSection {
-        non_empty_block_count: 0,
-        fluid_count: 0,
         blocks: PalettedContainer::Homogeneous(VoxelId(0)),
         biomes: PalettedContainer::Homogeneous(3),
+    }
+}
+
+pub(crate) fn air_column_section(biome: u8) -> Section {
+    Section {
+        biomes: PalettedContainer::Homogeneous(biome),
+        blocks: None,
     }
 }
 
 pub(crate) fn section_of_states(ids: &[u32]) -> ChunkSection {
     let cells: Vec<VoxelId> = ids.iter().map(|&id| VoxelId(id as u16)).collect();
     ChunkSection {
-        non_empty_block_count: ids.iter().filter(|&&id| id != 0).count() as u16,
-        fluid_count: 0,
         blocks: PalettedContainer::from_cells(&cells).unwrap(),
         biomes: PalettedContainer::Homogeneous(3),
     }
@@ -99,6 +101,7 @@ pub(crate) fn observed(change: &ColumnChange) -> (&'static str, ColumnPos, Vec<i
     match change {
         ColumnChange::Arrived(pos, _) => ("arrived", *pos, Vec::new()),
         ColumnChange::Departed(pos, _) => ("departed", *pos, Vec::new()),
+        ColumnChange::Rebiomed(pos) => ("rebiomed", *pos, Vec::new()),
         ColumnChange::Relit(pos, rows) => ("relit", *pos, rows.clone()),
         ColumnChange::Filled(at) => ("filled", ColumnPos::from(*at), Vec::new()),
         ColumnChange::Reblocked(at, _) => ("reblocked", ColumnPos::from(*at), Vec::new()),

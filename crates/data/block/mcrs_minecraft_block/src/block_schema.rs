@@ -1,9 +1,12 @@
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_wire::Hex;
 use std::fmt;
 use std::marker::PhantomData;
 
-use serde::de::{self, MapAccess, Visitor};
+use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
+use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -129,6 +132,7 @@ impl<'de> Deserialize<'de> for BlockProperties {
     }
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum PropertyValue {
@@ -179,8 +183,7 @@ impl ModelBox {
     };
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
-#[serde(from = "BoxListRepr")]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct BoxList(pub Vec<ModelBox>);
 
 impl Serialize for BoxList {
@@ -189,22 +192,35 @@ impl Serialize for BoxList {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum BoxListRepr {
-    Bool(bool),
-    One(ModelBox),
-    Many(Vec<ModelBox>),
+impl<'de> Deserialize<'de> for BoxList {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(BoxListVisitor)
+    }
 }
 
-impl From<BoxListRepr> for BoxList {
-    fn from(repr: BoxListRepr) -> Self {
-        BoxList(match repr {
-            BoxListRepr::Bool(true) => vec![ModelBox::FULL_CUBE],
-            BoxListRepr::Bool(false) => Vec::new(),
-            BoxListRepr::One(single) => vec![single],
-            BoxListRepr::Many(boxes) => boxes,
-        })
+struct BoxListVisitor;
+
+impl<'de> Visitor<'de> for BoxListVisitor {
+    type Value = BoxList;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a boolean, a box or a list of boxes")
+    }
+
+    fn visit_bool<E: de::Error>(self, full: bool) -> Result<BoxList, E> {
+        Ok(BoxList(if full {
+            vec![ModelBox::FULL_CUBE]
+        } else {
+            Vec::new()
+        }))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<BoxList, A::Error> {
+        ModelBox::deserialize(MapAccessDeserializer::new(map)).map(|single| BoxList(vec![single]))
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<BoxList, A::Error> {
+        Vec::deserialize(SeqAccessDeserializer::new(seq)).map(BoxList)
     }
 }
 
@@ -241,6 +257,7 @@ pub struct ItemSpeed {
     pub destroy_speed: f32,
 }
 
+#[data_value]
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(untagged, deny_unknown_fields)]
 pub enum ItemSelector {
@@ -322,6 +339,8 @@ pub struct Replaceable {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlockEntityDef {
+    #[serde(rename = "type")]
+    pub kind: BlockEntityType,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container: Option<ContainerDef>,
 }
@@ -587,6 +606,7 @@ components! {
     "mcrs:emissive_rendering" => emissive_rendering: bool,
     "mcrs:occlusion_shade" => occlusion_shade: f32,
     "mcrs:block_sound_set" => block_sound_set: ResourceKeyBuf<BlockSoundSet>,
+    "mcrs:opens_menu" => opens_menu: bool,
 }
 
 pub const OPTIONAL_COMPONENTS: &[&str] = &[
@@ -602,6 +622,7 @@ pub const OPTIONAL_COMPONENTS: &[&str] = &[
     "minecraft:redstone_producer",
     "mcrs:block_sound_set",
     "mcrs:occlusion_shade",
+    "mcrs:opens_menu",
 ];
 
 #[cfg(test)]

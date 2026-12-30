@@ -11,7 +11,7 @@ use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf, ResourceLocation, Res
 #[cfg(feature = "resource")]
 use mcrs_minecraft_resource_id::Id;
 #[cfg(feature = "voxel")]
-use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 #[cfg(feature = "uuid")]
 use uuid::Uuid;
 
@@ -198,7 +198,9 @@ impl<'a, T: Decode<'a>, const N: usize> Decode<'a> for [T; N] {
 
 impl<'a, const N: usize> Decode<'a> for &'a [u8; N] {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        let (arr, remaining) = r.split_first_chunk::<N>().ok_or(ErrorKind::UnexpectedEnd)?;
+        let Some((arr, remaining)) = r.split_first_chunk::<N>() else {
+            return Err(ErrorKind::UnexpectedEnd.into());
+        };
         *r = remaining;
         Ok(arr)
     }
@@ -214,7 +216,9 @@ impl<T: Encode> Encode for [T] {
 impl<'a> Decode<'a> for &'a [u8] {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         let len = decode_len(r)?;
-        let (res, remaining) = r.split_at_checked(len).ok_or(ErrorKind::UnexpectedEnd)?;
+        let Some((res, remaining)) = r.split_at_checked(len) else {
+            return Err(ErrorKind::UnexpectedEnd.into());
+        };
         *r = remaining;
         Ok(res)
     }
@@ -259,7 +263,9 @@ pub(crate) fn encode_str(s: &str, max_chars: usize, mut w: impl Write) -> Result
 
 pub(crate) fn decode_str<'a>(r: &mut &'a [u8], max_chars: usize) -> Result<&'a str> {
     let len = decode_len(r)?;
-    let (res, remaining) = r.split_at_checked(len).ok_or(ErrorKind::UnexpectedEnd)?;
+    let Some((res, remaining)) = r.split_at_checked(len) else {
+        return Err(ErrorKind::UnexpectedEnd.into());
+    };
     let res = std::str::from_utf8(res)?;
     if res.len() > max_chars {
         check_len(res.encode_utf16().count(), max_chars)?;
@@ -628,6 +634,35 @@ impl Decode<'_> for ColumnPos {
             x: i32::decode(r)?,
             z: i32::decode(r)?,
         })
+    }
+}
+
+#[cfg(feature = "voxel")]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct BlockStateNumber(pub u16);
+
+#[cfg(feature = "voxel")]
+impl From<BlockStateId> for BlockStateNumber {
+    fn from(id: BlockStateId) -> Self {
+        Self(id.number())
+    }
+}
+
+#[cfg(feature = "voxel")]
+impl Encode for BlockStateNumber {
+    fn encode(&self, w: impl Write) -> Result<()> {
+        VarInt(i32::from(self.0)).encode(w)
+    }
+}
+
+#[cfg(feature = "voxel")]
+impl Decode<'_> for BlockStateNumber {
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        let VarInt(raw) = VarInt::decode(r)?;
+        u16::try_from(raw)
+            .map(BlockStateNumber)
+            .ok()
+            .with_context(|| format!("block state {raw} is outside 0..=65535"))
     }
 }
 

@@ -3,14 +3,17 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_codec::{ArgbInt, Int, PositiveInt, RgbInt};
-use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_codec::{
+    ArgbInt, Int, NonNegativeFloat, PositiveInt, RgbInt, is_default, is_one, one, text_entries,
+};
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_registries::{
-    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames, dispatch,
+    FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
     registry_value,
 };
+use mcrs_minecraft_wire::BlockStateNumber;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, VarInt};
 use mcrs_voxel::BlockPos;
 use serde::de::Error as _;
@@ -19,8 +22,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 macro_rules! particle_types {
     ($($variant:ident $(($payload:ty))?),* $(,)?) => {
         #[registry_value]
+        #[data_value(registry = mcrs_minecraft_particle_key::particle_type_keys::ParticleType)]
         #[derive(mcrs_minecraft_registries::FromWire)]
-        #[dispatch(registry = mcrs_minecraft_particle_key::particle_type_keys::ParticleType)]
         #[derive(Clone, Debug, PartialEq)]
         pub enum ParticleOptions<M: Refs = Resolved> {
             $($variant $(($payload))?),*
@@ -115,8 +118,8 @@ macro_rules! for_each_particle_type {
         Splash,
         Witch,
         BubblePop,
-        CurrentDown,
-        BubbleColumnUp,
+        CurrentDown(CurrentDownParticle),
+        BubbleColumnUp(BubbleColumnUpParticle),
         Nautilus,
         Dolphin,
         CampfireCosySmoke,
@@ -172,14 +175,19 @@ pub struct BlockStateValue {
     pub properties: BTreeMap<String, String>,
 }
 
+#[data_value]
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum BlockStateRepr {
     Id(ResourceKeyBuf<Block>),
     State {
         id: ResourceKeyBuf<Block>,
-        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-        properties: BTreeMap<String, String>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "text_entries"
+        )]
+        properties: Option<BTreeMap<String, String>>,
     },
 }
 
@@ -190,7 +198,7 @@ impl Serialize for BlockStateValue {
         }
         BlockStateRepr::State {
             id: self.block.clone(),
-            properties: self.properties.clone(),
+            properties: Some(self.properties.clone()),
         }
         .serialize(s)
     }
@@ -205,7 +213,7 @@ impl<'de> Deserialize<'de> for BlockStateValue {
             },
             BlockStateRepr::State { id, properties } => BlockStateValue {
                 block: id,
-                properties,
+                properties: properties.unwrap_or_default(),
             },
         })
     }
@@ -218,7 +226,7 @@ impl Resolve for BlockStateValue {
         Ok(named)
     }
 
-    fn name<C: Namer>(&self, _: &C) -> Result<Self, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, _: &C) -> Result<Self, ResolveError> {
         Ok(self.clone())
     }
 }
@@ -256,30 +264,22 @@ impl FromWire for BlockStateValue {
     Encode,
     Decode,
 )]
-#[serde(deny_unknown_fields)]
 pub struct BlockParticle<M: Refs = Resolved> {
     pub block_state: M::Value<BlockStateValue>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeyserParticle {
     pub water_blocks: PositiveInt,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeyserBaseParticle {
     pub water_blocks: PositiveInt,
     pub burst_impulse_base: f32,
 }
 
-fn one() -> f32 {
-    1.0
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct PowerParticle {
     #[serde(default = "one")]
     pub power: f32,
@@ -312,14 +312,12 @@ impl<'de> Deserialize<'de> for ParticleScale {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct DustParticle {
     pub color: RgbInt,
     pub scale: ParticleScale,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct DustColorTransitionParticle {
     pub from_color: RgbInt,
     pub to_color: RgbInt,
@@ -334,12 +332,7 @@ fn is_white(color: &RgbInt) -> bool {
     *color == white()
 }
 
-fn is_one(power: &f32) -> bool {
-    *power == 1.0
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct SpellParticle {
     #[serde(default = "white", skip_serializing_if = "is_white")]
     pub color: RgbInt,
@@ -348,19 +341,41 @@ pub struct SpellParticle {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct ColorParticle {
     pub color: ArgbInt,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
-#[serde(deny_unknown_fields)]
 pub struct SculkChargeParticle {
     pub roll: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+pub struct CurrentDownParticle {
+    pub radius: NonNegativeFloat,
+}
+
+fn probability<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    let chance = f32::deserialize(d)?;
+    if !(chance.is_sign_positive() && chance <= 1.0) {
+        return Err(D::Error::custom(format_args!(
+            "Value must be within range [0.0;1.0]: {chance:?}"
+        )));
+    }
+    Ok(chance)
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct BubbleColumnUpParticle {
+    #[serde(
+        default,
+        deserialize_with = "probability",
+        skip_serializing_if = "is_default"
+    )]
+    pub pop_chance: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ShriekParticle {
     pub delay: Int,
 }
@@ -376,7 +391,6 @@ pub struct ShriekParticle {
     Encode,
     Decode,
 )]
-#[serde(deny_unknown_fields)]
 pub struct ItemParticle<M: Refs = Resolved> {
     pub item: ItemValue<M>,
 }
@@ -387,7 +401,7 @@ pub enum PositionSource {
     Entity { entity_id: i32, y_offset: f32 },
 }
 
-#[dispatch(registry = mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType, key_last)]
+#[data_value(registry = mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType, key_last)]
 enum PositionSourceRepr {
     Block { pos: [i32; 3] },
     Entity {},
@@ -421,14 +435,12 @@ impl<'de> Deserialize<'de> for PositionSource {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct VibrationParticle {
     pub destination: PositionSource,
     pub arrival_in_ticks: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TrailParticle {
     pub target: [f64; 3],
     pub color: RgbInt,
@@ -522,6 +534,20 @@ impl Decode<'_> for GeyserBaseParticle {
         Ok(GeyserBaseParticle {
             water_blocks: mcrs_minecraft_codec::Bounded(i32::decode(r)?),
             burst_impulse_base: f32::decode(r)?,
+        })
+    }
+}
+
+impl Encode for CurrentDownParticle {
+    fn encode(&self, w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        self.radius.0.encode(w)
+    }
+}
+
+impl Decode<'_> for CurrentDownParticle {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        Ok(CurrentDownParticle {
+            radius: NonNegativeFloat(f32::decode(r)?),
         })
     }
 }

@@ -1,5 +1,4 @@
 use std::net::{SocketAddr, ToSocketAddrs};
-use std::num::NonZero;
 use std::path::{Path, PathBuf};
 
 use bevy::app::ScheduleRunnerPlugin;
@@ -19,20 +18,22 @@ use bevy::window::{
 };
 use bevy::winit::WinitPlugin;
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_client_terrain::block_outline::{BlockOutlinePlugin, VanillaOutlineRulePlugin};
+use mcrs_minecraft_datapack::{DirectoryPacks, PackStorage};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_gui_in_world::PauseScreen;
+use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_render::block_outline::OutlineRenderPlugin;
 use mcrs_minecraft_render::texture_side;
 
 use mcrs_minecraft_assets::packs::PackRoots;
-use mcrs_minecraft_client::config::{Knobs, MAX_VIEW_DISTANCE, TerrainLimits};
+use mcrs_minecraft_client::config::{Knobs, TerrainLimits};
 use mcrs_minecraft_client::{
     ClientPlugins, ClientTerrainPlugin, CullKeys, config,
     game_directory::{GameDirectory, Platform},
@@ -58,7 +59,6 @@ use mcrs_minecraft_gui_options::OptionsPlugin;
 use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_gui_session::{SessionScreensPlugin, TitlePlugin};
 use mcrs_minecraft_gui_worlds::WorldsPlugin;
-use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_resource_set::active_resource_set::ActiveResourceSet;
 
 #[cfg(feature = "telemetry-tracy")]
@@ -116,12 +116,11 @@ pub fn run() -> AppExit {
     let windowless = scene.is_some() || offscreen.is_some();
     let view_distance = knobs.view_distance();
     let assets = AssetPlugin::default().file_path;
-    let data_pack = match mcrs_minecraft_client_jar::vanilla_data(
+    let data_pack = match mcrs_minecraft_client_jar::vanilla_pack(
         &mcrs_minecraft_client_jar::ClientJar::InstalledOrDownloaded,
-        None,
         &mcrs_minecraft_client_jar::Progress::default(),
     ) {
-        Ok(dir) => dir,
+        Ok(pack) => pack,
         Err(error) => {
             eprintln!("error: the vanilla data pack: {error}");
             return AppExit::error();
@@ -365,9 +364,14 @@ pub fn run() -> AppExit {
     ));
 
     app.add_plugins(ClientTerrainPlugin {
-        limits: terrain_limits(MAX_VIEW_DISTANCE),
+        limits: TerrainLimits::NATIVE,
         cull_keys: CullKeys::Bound,
     });
+    app.add_plugins((
+        OutlineRenderPlugin,
+        VanillaOutlineRulePlugin,
+        BlockOutlinePlugin,
+    ));
     #[cfg(feature = "dev")]
     {
         app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
@@ -379,8 +383,8 @@ pub fn run() -> AppExit {
     #[cfg(feature = "telemetry-tracy")]
     app.add_systems(Last, frame_mark);
 
-    if let Some((yaw, pitch)) = knobs.look_override() {
-        app.insert_resource(LookOverride { yaw, pitch });
+    if let Some(rotation) = knobs.look_override() {
+        app.insert_resource(LookOverride(rotation));
     }
     if let Some(position) = knobs.position_override() {
         app.insert_resource(PositionOverride(position));
@@ -391,7 +395,7 @@ pub fn run() -> AppExit {
     if !add_control(&mut app, control) {
         return AppExit::error();
     }
-    #[cfg(all(feature = "control", unix))]
+    #[cfg(all(feature = "control", not(target_family = "wasm")))]
     if control.is_some() {
         app.add_plugins(mcrs_minecraft_client::control::ControlStatePlugin);
     }
@@ -403,7 +407,7 @@ fn run_headless(
     knobs: &Knobs,
     control: Option<String>,
     assets: String,
-    data_pack: PathBuf,
+    data_pack: PackStorage,
 ) -> AppExit {
     let Some(server) = server_address(knobs) else {
         eprintln!("--headless needs MCRS_SERVER=<host>:<port>");
@@ -433,7 +437,7 @@ fn add_control(app: &mut App, address: Option<&str>) -> bool {
     let Some(address) = address else {
         return true;
     };
-    #[cfg(all(feature = "control", unix))]
+    #[cfg(all(feature = "control", not(target_family = "wasm")))]
     match mcrs_minecraft_client_control::Control::bind(address) {
         Ok(control) => {
             app.insert_resource(control)
@@ -445,7 +449,7 @@ fn add_control(app: &mut App, address: Option<&str>) -> bool {
             false
         }
     }
-    #[cfg(not(all(feature = "control", unix)))]
+    #[cfg(not(all(feature = "control", not(target_family = "wasm"))))]
     {
         let _ = app;
         eprintln!("--control {address}: this client is built without the feature control");
@@ -493,19 +497,6 @@ fn log_monitors(monitors: Query<(&Monitor, Has<PrimaryMonitor>)>) {
             primary,
             "monitor"
         );
-    }
-}
-
-const SECTION_SPAN: NonZero<u32> = NonZero::new(SECTION_SIZE as u32).unwrap();
-
-fn terrain_limits(view_distance: u8) -> TerrainLimits {
-    TerrainLimits {
-        arena_scale: 4,
-        groups: 1 << 23,
-        sections: 1 << 19,
-        tint_span: NonZero::<u32>::MIN
-            .saturating_add(2 * (u32::from(view_distance) + 2))
-            .saturating_mul(SECTION_SPAN),
     }
 }
 
@@ -582,7 +573,7 @@ fn load_gui_atlas(
     commands: Commands,
 ) {
     let limit = texture_side(device.as_deref());
-    mcrs_minecraft_gui_atlas::load_gui_atlas(pack.files(), &font, &requests, limit, commands);
+    mcrs_minecraft_gui_atlas::load_gui_atlas(&pack, &font, &requests, limit, commands);
 }
 
 fn log_registry_counts(registries: Res<CurrentRegistries>) {

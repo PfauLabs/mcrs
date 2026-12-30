@@ -33,5 +33,6 @@ impl Plugin for RenderLayoutPlugin {
         load_shader_library!(app, "shaders/include/present_layout.wesl");
         load_shader_library!(app, "shaders/include/show_layout.wesl");
         load_shader_library!(app, "shaders/include/world_text_layout.wesl");
+        load_shader_library!(app, "shaders/include/block_outline_layout.wesl");
     }
 }

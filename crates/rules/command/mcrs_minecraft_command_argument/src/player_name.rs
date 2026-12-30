@@ -1,5 +1,5 @@
 use core::convert::Infallible;
-use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
+use mcrs_command_reader::{Argument, ArgumentType, Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError, starts_with_ignore_case};
 use mcrs_minecraft_command::{Lookup, Source};
 
@@ -26,10 +26,12 @@ impl PlayerNameArgument {
     }
 }
 
-impl<S> Argument<S> for PlayerNameArgument {
+impl ArgumentType for PlayerNameArgument {
     type Value<'a> = StringValue<'a>;
     type Error = Infallible;
+}
 
+impl<S> Argument<S> for PlayerNameArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

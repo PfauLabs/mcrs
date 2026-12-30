@@ -12,7 +12,6 @@ use mcrs_minecraft_client_ticks::Event;
 use mcrs_minecraft_client_ticks::Keys;
 use mcrs_minecraft_client_ticks::Modifier;
 use mcrs_minecraft_client_ticks::Move;
-use mcrs_minecraft_client_ticks::Rotation;
 use mcrs_minecraft_client_ticks::SlotChange;
 use mcrs_minecraft_client_ticks::Teleport;
 use mcrs_minecraft_container_click::ClickKind;
@@ -82,10 +81,7 @@ pub(crate) fn decode_clientbound(
             id: VarInt::decode(r)?.0,
             position: vec3(r)?,
             velocity: vec3(r)?,
-            rotation: Rotation {
-                yaw: f32::decode(r)?,
-                pitch: f32::decode(r)?,
-            },
+            rotation: Look::decode(r)?,
             relative: u32::from_be_bytes(i32::decode(r)?.to_be_bytes()),
         }),
         "set_entity_motion" if is_player(r, player)? => {
@@ -251,12 +247,12 @@ pub(crate) fn decode_serverbound(id: i32, mut body: &[u8]) -> anyhow::Result<Pla
         }
         "move_player_pos_rot" => {
             let packet = ServerboundMovePlayerPosRot::decode(r)?;
-            let look = rotation(packet.look);
+            let look = packet.look;
             step(Some(coordinates(packet.position)), Some(look), packet.flags)
         }
         "move_player_rot" => {
             let packet = ServerboundMovePlayerRot::decode(r)?;
-            step(None, Some(rotation(packet.look)), packet.flags)
+            step(None, Some(packet.look), packet.flags)
         }
         "move_player_status_only" => step(
             None,
@@ -273,20 +269,13 @@ fn is_player(r: &mut &[u8], player: Option<i32>) -> anyhow::Result<bool> {
     Ok(Some(VarInt::decode(r)?.0) == player)
 }
 
-fn step(position: Option<[f64; 3]>, rotation: Option<Rotation>, flags: MoveFlags) -> Event {
+fn step(position: Option<[f64; 3]>, rotation: Option<Look>, flags: MoveFlags) -> Event {
     Event::Move(Move {
         position,
         rotation,
         on_ground: flags.on_ground(),
         horizontal_collision: flags.horizontal_collision(),
     })
-}
-
-fn rotation(look: Look) -> Rotation {
-    Rotation {
-        yaw: look.yaw,
-        pitch: look.pitch,
-    }
 }
 
 fn coordinates(position: Position) -> [f64; 3] {
@@ -346,18 +335,11 @@ fn entity_data(entity: DataEntity, r: &mut &[u8]) -> Vec<Event> {
                 return events;
             }
         };
-        let undecoded = matches!(
-            value,
-            MetaDataValue::Particle | MetaDataValue::Particles | MetaDataValue::ResolvableProfile
-        );
         events.push(Event::EntityData(EntityData {
             entity,
             index,
             value: data_text(serializer, &value),
         }));
-        if undecoded {
-            return events;
-        }
     }
 }
 

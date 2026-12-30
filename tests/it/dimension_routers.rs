@@ -1,74 +1,120 @@
-use bevy_app::App;
+use bevy_app::{App, PluginGroup};
 use bevy_ecs::query::With;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::DimCells;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
+use mcrs_minecraft_engine_dimension::RunningDimensions;
+use mcrs_minecraft_engine_dimensions::StartList;
+use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, WorldFolder, runner};
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_vanilla_worldgen_noise::{DimensionPlans, WorldGeneration};
+use mcrs_minecraft_vanilla_worldgen::StructuresPlugin;
+use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
+use mcrs_minecraft_world_preset::dimension::StructureGeneration;
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
+use mcrs_minecraft_worldgen_seed_map::SeedMap;
 use std::time::Duration;
 
-#[test]
-fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
+fn start_list_is_open(app: &App) -> bool {
+    let running = app.world().resource::<RunningDimensions>();
+    let mut listed = app.world().resource::<StartList>().iter();
+    listed.all(|row| running.find(&row.key).is_some())
+}
+
+fn playing(plugins: impl PluginGroup) -> App {
     let mut app = App::new();
-    app.add_plugins(MinecraftServerPlugins::embedded());
+    app.add_plugins(plugins);
     app.finish();
     app.cleanup();
 
     let mut reached_playing = false;
     for _ in 0..20_000 {
         app.update();
-        if **app.world().resource::<State<AppState>>() == AppState::Playing {
+        runner::between_ticks(&mut app);
+        let plays = **app.world().resource::<State<AppState>>() == AppState::Playing;
+        if plays && start_list_is_open(&app) {
             reached_playing = true;
             break;
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert!(reached_playing, "the server never reached Playing");
+    assert!(reached_playing, "the server never opened its start list");
+    app
+}
 
-    let plans = &app.world().resource::<DimensionPlans>().0;
-    for dimension in [
-        "minecraft:overworld",
-        "minecraft:the_nether",
-        "minecraft:the_end",
-    ] {
-        let id = ResourceLocationBuf::read(dimension).unwrap();
-        assert!(
-            plans.contains_key(&id),
-            "no router compiled for {dimension}; have {:?}",
-            plans.keys().collect::<Vec<_>>()
-        );
-    }
-    let block_of = |name: &str| {
-        let id = ResourceLocationBuf::read(name).unwrap();
-        let router = &plans[&id].terrain.terrain.router;
-        (router.default_block_state, router.default_fluid_state)
+fn assert_plans_without_structures(mut app: App) {
+    let mut cells = app.world_mut().resource_mut::<DimCells>();
+    let live: Vec<bool> = cells
+        .sub_apps_mut()
+        .map(|dimension| {
+            let seed_map = dimension.world().resource::<SeedMap>();
+            seed_map.index().has_live_sets()
+        })
+        .collect();
+    assert_eq!(live, [false; 3]);
+}
+
+#[test]
+fn a_saved_world_without_structures_plans_none() {
+    let world = std::env::temp_dir().join(format!("mcrs-no-structures-{}", std::process::id()));
+    std::fs::create_dir_all(&world).unwrap();
+    let presets = test_registries().registry::<WorldPreset>().unwrap();
+    let normal = presets
+        .by_name(&ResourceLocationBuf::read("minecraft:normal").unwrap())
+        .and_then(|id| presets.get(id))
+        .unwrap();
+    write_world_gen_settings(
+        &world,
+        &WorldGenSettings {
+            seed: 0,
+            dimensions: normal.dimensions.clone(),
+            bonus_chest: false,
+            generate_structures: false,
+            legacy_custom_options: None,
+        },
+        test_registries(),
+    )
+    .unwrap();
+    let mut plugins = MinecraftServerPlugins::embedded();
+    plugins.worlds = DimensionWorldsPlugin {
+        world: Some(WorldFolder::Save(world.clone())),
+        structures: StructureGeneration::On,
+        ..Default::default()
     };
-    assert_ne!(
-        block_of("minecraft:overworld"),
-        block_of("minecraft:the_nether"),
-        "the overworld and the nether were given the same terrain block and fluid"
-    );
+    assert_plans_without_structures(playing(plugins));
+    std::fs::remove_dir_all(world).unwrap();
+}
 
-    let expected = plans.len();
-    drain_dim_spawn_queue(&mut app);
+#[test]
+fn a_server_without_the_structures_plugin_plans_none() {
+    let plugins = MinecraftServerPlugins::embedded().build();
+    assert_plans_without_structures(playing(plugins.disable::<StructuresPlugin>()));
+}
+
+#[test]
+fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
+    let mut app = playing(MinecraftServerPlugins::embedded());
 
     assert!(
         app.world().resource::<DimCells>().labels().next().is_some(),
         "the preset spawned no dimension"
     );
-    let generated: Vec<ResourceLocationBuf> = app
+    let mut generated: Vec<String> = app
         .world_mut()
         .query_filtered::<&ResourceKeyBuf<Dimension>, With<WorldGeneration>>()
         .iter(app.world())
-        .map(|key| key.location().clone())
+        .map(|key| key.location().to_string())
         .collect();
+    generated.sort();
     assert_eq!(
-        generated.len(),
-        expected,
-        "{} of {expected} noise dimensions got a generation link",
-        generated.len()
+        generated,
+        [
+            "minecraft:overworld",
+            "minecraft:the_end",
+            "minecraft:the_nether"
+        ]
     );
 }

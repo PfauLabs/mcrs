@@ -15,6 +15,7 @@ pub struct SubAppWorld<I, O> {
     apply: fn(&mut World, Tick, I),
     take: fn(&mut World, Option<Instant>) -> O,
     is_idle: Option<fn(&mut World) -> bool>,
+    open: Option<fn(&mut World)>,
     phase: Phase,
 }
 
@@ -36,6 +37,7 @@ impl<I, O> SubAppWorld<I, O> {
             apply,
             take,
             is_idle: None,
+            open: None,
             phase: Phase::Starting,
         }
     }
@@ -43,6 +45,12 @@ impl<I, O> SubAppWorld<I, O> {
     #[must_use]
     pub fn with_idle_check(mut self, is_idle: fn(&mut World) -> bool) -> Self {
         self.is_idle = Some(is_idle);
+        self
+    }
+
+    #[must_use]
+    pub fn with_opening(mut self, open: fn(&mut World)) -> Self {
+        self.open = Some(open);
         self
     }
 
@@ -69,6 +77,9 @@ impl<I: Send + 'static, O: Send + 'static> CellWorld for SubAppWorld<I, O> {
         (self.apply)(world, tick, input);
         let idle = !starting && self.is_idle.is_some_and(|is_idle| is_idle(world));
         if !idle {
+            if let Some(open) = self.open {
+                open(world);
+            }
             run(
                 world,
                 [
@@ -108,6 +119,8 @@ fn run<const N: usize>(world: &mut World, labels: [InternedScheduleLabel; N]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::collections::BTreeSet;
 
     use bevy_ecs::resource::Resource;
     use bevy_ecs::system::ResMut;
@@ -149,11 +162,15 @@ mod tests {
         sub_app.add_systems(FixedUpdate, fixed);
         let world = SubAppWorld::new(sub_app, apply, take).with_idle_check(idle_after_three);
         let mut cells = Cells::new();
-        cells.add(world, Placement::Inline);
+        let cell = World::new().spawn_empty().id();
+        cells
+            .add(cell, world, Placement::Inline)
+            .expect("a new label");
 
         let mut last = Vec::new();
         for tick in 1..=5 {
-            let outputs = block_on(cells.tick(Tick(tick), |_| 0)).expect("no world is lent");
+            let outputs = block_on(cells.tick(Tick(tick), &BTreeSet::from([cell]), |_| 0))
+                .expect("no world is lent");
             last = outputs
                 .into_iter()
                 .flat_map(|output| output.output)
@@ -170,11 +187,21 @@ mod tests {
         sub_app.add_systems(Startup, started);
         sub_app.add_systems(FixedUpdate, fixed);
         let mut cells = Cells::new();
-        let cell = cells.add(SubAppWorld::new(sub_app, apply, take), Placement::Thread);
+        let cell = World::new().spawn_empty().id();
+        cells
+            .add(
+                cell,
+                SubAppWorld::new(sub_app, apply, take),
+                Placement::Thread,
+            )
+            .expect("a new label");
 
         let mut outputs = Vec::new();
         for tick in 1..=2 {
-            outputs.extend(block_on(cells.tick(Tick(tick), |_| 7)).expect("no world is lent"));
+            outputs.extend(
+                block_on(cells.tick(Tick(tick), &BTreeSet::from([cell]), |_| 7))
+                    .expect("no world is lent"),
+            );
         }
 
         assert_eq!(

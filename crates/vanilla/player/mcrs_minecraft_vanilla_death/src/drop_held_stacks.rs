@@ -5,15 +5,16 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_engine_damage::{Dying, RespawnRequest};
-use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_player_state::PlayerBody;
-use mcrs_minecraft_engine_player_state::PlayerBodyItem;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::{Dying, RespawnRequest};
+use mcrs_minecraft_engine_player_state::PlayerShape;
+use mcrs_minecraft_engine_player_state::PlayerShapeItem;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::Cause;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::hand_launch;
@@ -22,7 +23,7 @@ type DeadPlayer<'a> = (
     &'a Dying,
     &'a PlayerHolders,
     &'a Transform,
-    PlayerBody,
+    PlayerShape,
     Option<&'a EntityUuid>,
 );
 
@@ -31,12 +32,12 @@ pub(crate) fn drop_held_at_removal(
     holder_slots: Query<&Slots>,
     mut commands: Commands,
 ) {
-    for (dying, holders, transform, body, uuid) in &players {
+    for (dying, holders, transform, shape, uuid) in &players {
         if dying.state().removes_corpse_now() {
             drop_held(
                 holders,
                 transform,
-                &body,
+                &shape,
                 uuid,
                 &holder_slots,
                 commands.reborrow(),
@@ -80,22 +81,22 @@ fn drop_held_of_dead(
     holder_slots: &Query<&Slots>,
     commands: Commands<'_, '_>,
 ) {
-    if let Ok((_, holders, transform, body, uuid)) = players.get(player) {
-        drop_held(holders, transform, &body, uuid, holder_slots, commands);
+    if let Ok((_, holders, transform, shape, uuid)) = players.get(player) {
+        drop_held(holders, transform, &shape, uuid, holder_slots, commands);
     }
 }
 
 fn drop_held(
     holders: &PlayerHolders,
     transform: &Transform,
-    body: &PlayerBodyItem,
+    shape: &PlayerShapeItem,
     uuid: Option<&EntityUuid>,
     holder_slots: &Query<&Slots>,
     mut commands: Commands<'_, '_>,
 ) {
     let launch = hand_launch(
         *transform,
-        body.dimensions().eye_height,
+        shape.dimensions().eye_height,
         uuid.map_or(0, EntityUuid::as_u128),
         Cause::MenuRest,
     );

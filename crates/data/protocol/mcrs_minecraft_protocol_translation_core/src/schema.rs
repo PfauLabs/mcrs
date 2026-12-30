@@ -63,6 +63,16 @@ impl Schema {
     }
 
     #[must_use]
+    pub fn releases(self) -> &'static [&'static str] {
+        self.0.releases
+    }
+
+    #[must_use]
+    pub fn adds_core_entry(self, registry: &str, name: &str) -> bool {
+        self.0.added_entries.contains(&(registry, name))
+    }
+
+    #[must_use]
     pub fn empty_sound(self) -> Option<u32> {
         EMPTY_SOUND.get(self.index()).copied().flatten()
     }

@@ -3,21 +3,24 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Component, Res, ResMut, Resource, With};
 use bevy_ecs::world::World;
+use bevy_tasks::{ComputeTaskPool, ParallelSlice};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_core::{MaxViewDistance, VERSION};
 use mcrs_minecraft_damage::Air;
-use mcrs_minecraft_engine_damage::{
+use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::{
     Dying, DyingCause, Health, HurtTimers, InitialHealth, player_max_health, spawn_health,
 };
-use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
-use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeEdit, Attributes, CarriedPlayerAttributes, SavedPlayerAttributes,
 };
-use mcrs_minecraft_engine_session::{PlayerSession, PlayerViewDistance};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_value::{FrozenTicks, PlayerSprinting, ShiftKey};
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_mob_effect::ActiveEffects;
+use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -26,6 +29,9 @@ use mcrs_minecraft_save::{
 };
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+use std::collections::hash_map::Entry;
+use std::ops::Range;
 use std::path::PathBuf;
 use tracing::error;
 
@@ -33,13 +39,14 @@ use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
-    ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
-    SavedTransform, SentAbilities, ShiftKey, TeleportSync, player_state_keys,
+    CarriedFileState, ClientChatMode, ClientInfo, ClientLocale, ClientViewDistance, FireTicks,
+    Ints, ListedGameMode, NanPos, PlayerAppearance, PlayerFood, PortalCooldown, SavedTransform,
+    SentAbilities, TeleportSync, state_keys,
 };
 use mcrs_minecraft_engine_shared::{
-    BackgroundWriter, CaptureCause, GameProfile, HiddenPlayer, OutboundPlayerReleased,
+    BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerLeft, OutboundPlayerReleased,
     PersistScope, PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry,
-    PersistedSnapshot, PlayerFlying, UnlistedPlayer, WriteJob,
+    PersistedSnapshot, PlayerFlying, WriteJob, decode_persisted, encode_persisted,
 };
 
 const POSE_KEYS: &[&str] = &["Pos", "Rotation"];
@@ -49,18 +56,23 @@ const ABILITIES_KEYS: &[&str] = &[ABILITIES_KEY];
 const DIMENSION_KEYS: &[&str] = &["Dimension"];
 const LISTED_GAME_MODE_KEYS: &[&str] = &["mcrs:listed_game_mode"];
 const ANNOUNCED_OP_LEVEL_KEYS: &[&str] = &["mcrs:announced_op_level"];
-const PROFILE_KEYS: &[&str] = &["mcrs:profile"];
-const CLIENT_INFO_KEYS: &[&str] = &["mcrs:client_info"];
 const VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:view_distance"];
+const APPEARANCE_KEYS: &[&str] = &["mcrs:appearance"];
+const CHAT_MODE_KEYS: &[&str] = &["mcrs:chat_mode"];
+const LOCALE_KEYS: &[&str] = &["mcrs:locale"];
+const MAX_VIEW_DISTANCE_KEYS: &[&str] = &["mcrs:max_view_distance"];
 const TELEPORT_KEYS: &[&str] = &["mcrs:teleport"];
 const SAVED_ATTRIBUTES_KEYS: &[&str] = &["attributes"];
 const CARRIED_ATTRIBUTES_KEYS: &[&str] = &["mcrs:attributes"];
 const SPRINTING_KEYS: &[&str] = &["mcrs:sprinting"];
 const SHIFT_KEY_KEYS: &[&str] = &["mcrs:shift_key"];
-const HIDDEN_KEYS: &[&str] = &["mcrs:hidden"];
-const UNLISTED_KEYS: &[&str] = &["mcrs:unlisted"];
+const FIRE_KEYS: &[&str] = &["Fire"];
+const FROZEN_KEY: &str = "TicksFrozen";
+const FROZEN_KEYS: &[&str] = &[FROZEN_KEY];
+const PORTAL_COOLDOWN_KEYS: &[&str] = &["PortalCooldown"];
 const UUID_KEYS: &[&str] = &["UUID"];
 const ON_GROUND_KEYS: &[&str] = &["OnGround"];
+const FALL_DISTANCE_KEYS: &[&str] = &["fall_distance"];
 const ACTIVE_EFFECTS_KEYS: &[&str] = &["active_effects"];
 const AIR_KEYS: &[&str] = &["Air"];
 const HEALTH_KEY: &str = "Health";
@@ -83,8 +95,26 @@ impl Plugin for PlayerPersistencePlugin {
                 capture_uuid,
                 apply_uuid,
             ),
-            app.register_persisted::<PlayerFileState>(player_state_keys(), PersistScope::Persisted),
-            app.register_persisted::<ClientOnGround>(ON_GROUND_KEYS, PersistScope::Persisted),
+            app.register_persisted::<PlayerFood>(
+                state_keys::<PlayerFood>(),
+                PersistScope::Persisted,
+            ),
+            app.register_persisted::<FireTicks>(FIRE_KEYS, PersistScope::Persisted),
+            app.register_persisted_codec(
+                FROZEN_KEYS,
+                PersistScope::Persisted,
+                capture_frozen,
+                apply_frozen,
+            ),
+            app.register_persisted::<PortalCooldown>(PORTAL_COOLDOWN_KEYS, PersistScope::Persisted),
+            app.register_persisted_codec(
+                state_keys::<CarriedFileState>(),
+                PersistScope::Persisted,
+                capture_carried_state,
+                apply_carried_state,
+            ),
+            app.register_persisted::<OnGround>(ON_GROUND_KEYS, PersistScope::Persisted),
+            app.register_persisted::<FallDistance>(FALL_DISTANCE_KEYS, PersistScope::Persisted),
             app.register_persisted_as::<PlayerGameMode, GameType>(
                 GAME_TYPE_KEYS,
                 PersistScope::Persisted,
@@ -109,10 +139,15 @@ impl Plugin for PlayerPersistencePlugin {
                 ANNOUNCED_OP_LEVEL_KEYS,
                 PersistScope::TravelOnly,
             ),
-            app.register_persisted::<GameProfile>(PROFILE_KEYS, PersistScope::TravelOnly),
-            app.register_persisted::<ClientInfo>(CLIENT_INFO_KEYS, PersistScope::TravelOnly),
-            app.register_persisted_as::<PlayerViewDistance, ViewDistance>(
+            app.register_persisted::<ClientViewDistance>(
                 VIEW_DISTANCE_KEYS,
+                PersistScope::TravelOnly,
+            ),
+            app.register_persisted::<PlayerAppearance>(APPEARANCE_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientChatMode>(CHAT_MODE_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<ClientLocale>(LOCALE_KEYS, PersistScope::TravelOnly),
+            app.register_persisted::<MaxViewDistance>(
+                MAX_VIEW_DISTANCE_KEYS,
                 PersistScope::TravelOnly,
             ),
             app.register_persisted::<TeleportSync>(TELEPORT_KEYS, PersistScope::TravelOnly),
@@ -134,22 +169,12 @@ impl Plugin for PlayerPersistencePlugin {
             app.register_persisted::<PlayerSprinting>(SPRINTING_KEYS, PersistScope::TravelOnly),
             app.register_persisted::<ActiveEffects>(ACTIVE_EFFECTS_KEYS, PersistScope::Persisted),
             app.register_persisted::<ShiftKey>(SHIFT_KEY_KEYS, PersistScope::TravelOnly),
-            app.register_persisted::<HiddenPlayer>(HIDDEN_KEYS, PersistScope::TravelOnly),
-            app.register_persisted::<UnlistedPlayer>(UNLISTED_KEYS, PersistScope::TravelOnly),
         ] {
             if let Err(err) = registered {
                 error!("player codec not registered: {err}");
             }
         }
     }
-}
-
-fn decode<T: serde::de::DeserializeOwned>(
-    key: &'static str,
-    tag: &NbtTag,
-) -> Result<T, PersistedError> {
-    mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
-        .map_err(|source| PersistedError::Decode { key, source })
 }
 
 fn capture_pose(
@@ -160,34 +185,81 @@ fn capture_pose(
     let Some(transform) = world.get::<Transform>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedTransform::from_value(transform))
-        .map(Some)
-        .map_err(|source| PersistedError::Encode { key: "Pos", source })
+    encode_persisted("Pos", &SavedTransform::from_value(transform)).map(Some)
+}
+
+fn invalid_pose(error: NanPos) -> PersistedError {
+    PersistedError::Decode {
+        key: "Pos",
+        source: mcrs_minecraft_nbt::Error::SerdeError(error.to_string()),
+    }
 }
 
 fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let invalid = |message: String| PersistedError::Decode {
-        key: "Pos",
-        source: mcrs_minecraft_nbt::Error::SerdeError(message),
-    };
-    let pose: SavedTransform = decode("Pos", tag)?;
+    let pose: SavedTransform = decode_persisted("Pos", tag.clone())?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
-    if let Some(pos) = pose.pos {
-        if pos.iter().any(|v| !v.is_finite()) {
-            return Err(invalid(format!("Pos {pos:?} is not finite")));
-        }
-        transform.translation = bevy_math::DVec3::from_array(pos);
+    if let Some(translation) = pose.translation().map_err(invalid_pose)? {
+        transform.translation = translation;
     }
     if let Some([yaw, pitch]) = pose.rotation {
-        if !yaw.is_finite() || !pitch.is_finite() {
-            return Err(invalid(format!("Rotation [{yaw}, {pitch}] is not finite")));
-        }
         transform.rotation = Rotation::new(yaw, pitch);
     }
     world
         .get_entity_mut(player)
         .map_err(|_| PersistedError::NoEntity(player))?
         .insert(transform);
+    Ok(())
+}
+
+fn capture_frozen(
+    world: &World,
+    player: Entity,
+    _: CaptureCause,
+) -> Result<Option<NbtTag>, PersistedError> {
+    world
+        .get::<FrozenTicks>(player)
+        .filter(|frozen| **frozen != FrozenTicks::default())
+        .map(|frozen| encode_persisted(FROZEN_KEY, frozen))
+        .transpose()
+}
+
+fn apply_frozen(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
+    let frozen: FrozenTicks = decode_persisted(FROZEN_KEY, tag.clone())?;
+    world
+        .get_entity_mut(player)
+        .map_err(|_| PersistedError::NoEntity(player))?
+        .insert(frozen);
+    Ok(())
+}
+
+fn capture_carried_state(
+    world: &World,
+    player: Entity,
+    _: CaptureCause,
+) -> Result<Option<NbtTag>, PersistedError> {
+    if world.get::<PlayerFood>(player).is_none() {
+        return Ok(None);
+    }
+    let absent = CarriedFileState::default();
+    let carried = world.get::<CarriedFileState>(player).unwrap_or(&absent);
+    encode_persisted(std::any::type_name::<CarriedFileState>(), carried).map(Some)
+}
+
+fn apply_carried_state(
+    world: &mut World,
+    player: Entity,
+    tag: &NbtTag,
+) -> Result<(), PersistedError> {
+    let carried: CarriedFileState =
+        decode_persisted(std::any::type_name::<CarriedFileState>(), tag.clone())?;
+    let mut entity = world
+        .get_entity_mut(player)
+        .map_err(|_| PersistedError::NoEntity(player))?;
+    if carried == CarriedFileState::default() {
+        entity.remove::<CarriedFileState>();
+    } else {
+        entity.insert(carried);
+    }
     Ok(())
 }
 
@@ -199,16 +271,11 @@ fn capture_uuid(
     let Some(profile) = world.get::<GameProfile>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&Ints(uuid_to_int_array(profile.id)))
-        .map(Some)
-        .map_err(|source| PersistedError::Encode {
-            key: "UUID",
-            source,
-        })
+    encode_persisted("UUID", &Ints(uuid_to_int_array(profile.id))).map(Some)
 }
 
 fn apply_uuid(_: &mut World, _: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    decode::<Ints<4>>("UUID", tag).map(drop)
+    decode_persisted::<Ints<4>>("UUID", tag.clone()).map(drop)
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -238,21 +305,20 @@ fn capture_health(
     };
     let timers = world.get::<HurtTimers>(player).map(HurtTimers::state);
     let dying = world.get::<Dying>(player).map(Dying::state);
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedHealth {
-        health: Some(health.health),
-        absorption: health.absorption,
-        hurt_time: timers.map_or(0, |timers| i16::from(timers.hurt_time)),
-        death_time: dying.map_or(0, |dying| i16::from(dying.death_time)),
-    })
+    encode_persisted(
+        HEALTH_KEY,
+        &SavedHealth {
+            health: Some(health.health),
+            absorption: health.absorption,
+            hurt_time: timers.map_or(0, |timers| i16::from(timers.hurt_time)),
+            death_time: dying.map_or(0, |dying| i16::from(dying.death_time)),
+        },
+    )
     .map(Some)
-    .map_err(|source| PersistedError::Encode {
-        key: HEALTH_KEY,
-        source,
-    })
 }
 
 fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedHealth = decode(HEALTH_KEY, tag)?;
+    let saved: SavedHealth = decode_persisted(HEALTH_KEY, tag.clone())?;
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }
@@ -304,28 +370,6 @@ impl PersistedForm<PlayerGameMode> for GameType {
             .and_then(|index| GameMode::ALL.get(index))
             .map(|mode| PlayerGameMode(*mode))
             .ok_or_else(|| format!("no game type {}", self.0))
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-struct ViewDistance {
-    distance: u8,
-    vert_distance: u8,
-}
-
-impl PersistedForm<PlayerViewDistance> for ViewDistance {
-    fn from_value(view: &PlayerViewDistance) -> Self {
-        Self {
-            distance: view.distance,
-            vert_distance: view.vert_distance,
-        }
-    }
-
-    fn into_value(self) -> Result<PlayerViewDistance, String> {
-        Ok(PlayerViewDistance {
-            distance: self.distance,
-            vert_distance: self.vert_distance,
-        })
     }
 }
 
@@ -386,24 +430,23 @@ fn capture_abilities(
         .get::<AbilitySpeeds>(player)
         .copied()
         .unwrap_or_default();
-    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedAbilities {
-        invulnerable: abilities.invulnerable,
-        flying: mode.flying_after_change(flying.0),
-        mayfly: abilities.may_fly,
-        instabuild: abilities.instant_build,
-        may_build: abilities.may_build,
-        fly_speed: speeds.flying,
-        walk_speed: speeds.walking,
-    })
+    encode_persisted(
+        ABILITIES_KEY,
+        &SavedAbilities {
+            invulnerable: abilities.invulnerable,
+            flying: mode.flying_after_change(flying.0),
+            mayfly: abilities.may_fly,
+            instabuild: abilities.instant_build,
+            may_build: abilities.may_build,
+            fly_speed: speeds.flying,
+            walk_speed: speeds.walking,
+        },
+    )
     .map(Some)
-    .map_err(|source| PersistedError::Encode {
-        key: ABILITIES_KEY,
-        source,
-    })
 }
 
 fn apply_abilities(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedAbilities = decode(ABILITIES_KEY, tag)?;
+    let saved: SavedAbilities = decode_persisted(ABILITIES_KEY, tag.clone())?;
     let speeds = saved.speeds();
     let flying = PlayerFlying(saved.flying);
     world
@@ -426,19 +469,27 @@ fn capture_dimension(
 
 #[derive(Resource, Default)]
 pub struct PlayerSaveQueue {
-    writers: FxHashMap<Uuid, BackgroundWriter<PlayerBatch>>,
+    writers: FxHashMap<Uuid, PlayerWriter>,
     released: Vec<PlayerSession>,
-    failed: bool,
+    failed: Vec<u64>,
+    next: u64,
+    requested: Range<u64>,
+}
+
+#[derive(Default)]
+struct PlayerWriter {
+    writer: BackgroundWriter<PlayerBatch>,
+    numbers: VecDeque<u64>,
 }
 
 pub(crate) struct HandedPlayerWrite {
     uuid: Uuid,
-    writer: Option<BackgroundWriter<PlayerBatch>>,
+    writer: Option<PlayerWriter>,
 }
 
 impl Drop for HandedPlayerWrite {
     fn drop(&mut self) {
-        if let Some(writer) = self.writer.take() {
+        if let Some(PlayerWriter { writer, .. }) = self.writer.take() {
             writer.detach();
         }
     }
@@ -454,9 +505,7 @@ impl std::fmt::Debug for HandedPlayerWrite {
 }
 
 struct PendingPlayerSave {
-    world: PathBuf,
-    uuid: Uuid,
-    dat: PlayerDat,
+    file: Option<PlayerFile>,
     release: Option<PlayerSession>,
 }
 
@@ -478,44 +527,37 @@ impl WriteJob for PlayerBatch {
     fn run(self) -> Vec<SavedPlayer> {
         self.0
             .into_iter()
-            .map(|write| {
-                let saved = match write_player_dat(&write.world, write.uuid, &write.dat) {
-                    Ok(()) => true,
-                    Err(err) => {
-                        error!(uuid = %write.uuid, "player data not saved: {err}");
-                        false
-                    }
-                };
-                SavedPlayer {
-                    release: write.release,
-                    saved,
-                }
+            .map(|PendingPlayerSave { file, release }| {
+                let saved = file.is_none_or(|PlayerFile { dir, uuid, dat }| {
+                    write_player_dat(&dir, uuid, &dat)
+                        .inspect_err(|err| error!(%uuid, "player data not saved: {err}"))
+                        .is_ok()
+                });
+                SavedPlayer { release, saved }
             })
             .collect()
     }
 }
 
 impl PlayerSaveQueue {
-    fn queue(
-        &mut self,
-        world: PathBuf,
-        uuid: Uuid,
-        dat: PlayerDat,
-        release: Option<PlayerSession>,
-    ) {
+    fn queue(&mut self, uuid: Uuid, file: Option<PlayerFile>, release: Option<PlayerSession>) {
         let Self {
             writers,
             released,
             failed,
+            next,
+            ..
         } = self;
-        writers.entry(uuid).or_default().submit(
-            PlayerBatch(vec![PendingPlayerSave {
-                world,
-                uuid,
-                dat,
-                release,
-            }]),
-            |done| Self::finish(released, failed, done),
+        if file.is_none() && !writers.contains_key(&uuid) {
+            released.extend(release);
+            return;
+        }
+        let PlayerWriter { writer, numbers } = writers.entry(uuid).or_default();
+        numbers.push_back(*next);
+        *next += 1;
+        writer.submit(
+            PlayerBatch(vec![PendingPlayerSave { file, release }]),
+            |done| Self::finish(numbers, released, failed, done),
         );
     }
 
@@ -524,9 +566,10 @@ impl PlayerSaveQueue {
             writers,
             released,
             failed,
+            ..
         } = self;
-        writers.retain(|_, writer| {
-            writer.reap(|done| Self::finish(released, failed, done));
+        writers.retain(|_, PlayerWriter { writer, numbers }| {
+            writer.reap(|done| Self::finish(numbers, released, failed, done));
             !writer.is_idle()
         });
     }
@@ -536,17 +579,26 @@ impl PlayerSaveQueue {
             writers,
             released,
             failed,
+            ..
         } = self;
-        for writer in writers.values_mut() {
-            writer.flush(|done| Self::finish(released, failed, done));
+        for PlayerWriter { writer, numbers } in writers.values_mut() {
+            writer.flush(|done| Self::finish(numbers, released, failed, done));
         }
         writers.clear();
     }
 
-    fn finish(released: &mut Vec<PlayerSession>, failed: &mut bool, done: Vec<SavedPlayer>) {
+    fn finish(
+        numbers: &mut VecDeque<u64>,
+        released: &mut Vec<PlayerSession>,
+        failed: &mut Vec<u64>,
+        done: Vec<SavedPlayer>,
+    ) {
         for player in done {
-            *failed |= !player.saved;
+            let number = numbers.pop_front();
             released.extend(player.release);
+            if !player.saved {
+                failed.extend(number);
+            }
         }
     }
 
@@ -558,9 +610,13 @@ impl PlayerSaveQueue {
     }
 
     pub(crate) fn take_over(&mut self, mut handed: HandedPlayerWrite) {
-        if let std::collections::hash_map::Entry::Vacant(entry) = self.writers.entry(handed.uuid)
-            && let Some(writer) = handed.writer.take()
+        if let Entry::Vacant(entry) = self.writers.entry(handed.uuid)
+            && let Some(mut writer) = handed.writer.take()
         {
+            for number in &mut writer.numbers {
+                *number = self.next;
+                self.next += 1;
+            }
             entry.insert(writer);
         }
     }
@@ -569,7 +625,16 @@ impl PlayerSaveQueue {
         self.writers.is_empty() && self.released.is_empty()
     }
 
-    pub fn take_failed(&mut self) -> bool {
+    pub fn requested(&self) -> Range<u64> {
+        self.requested.clone()
+    }
+
+    pub fn oldest(&self) -> Option<u64> {
+        let oldest = |writer: &PlayerWriter| writer.numbers.front().copied();
+        self.writers.values().filter_map(oldest).min()
+    }
+
+    pub fn take_failed(&mut self) -> Vec<u64> {
         std::mem::take(&mut self.failed)
     }
 }
@@ -580,20 +645,14 @@ pub struct UnreadablePlayerDat;
 pub trait PersistedSnapshotExt {
     #[doc(hidden)]
     fn joining_player(
-        uuid: Uuid,
-        username: String,
         position: bevy_math::DVec3,
         rotation: bevy_math::Vec2,
         client_info: Option<ClientInfo>,
     ) -> Self;
-    fn insert_profile(&mut self, profile: &GameProfile);
     fn insert_client_info(&mut self, info: &ClientInfo);
-    fn insert_view_distance(&mut self, view: PlayerViewDistance);
     fn insert_transform(&mut self, transform: Transform);
     fn insert_rotation(&mut self, rotation: Rotation);
-    fn profile(&self) -> Option<GameProfile>;
     fn client_info(&self) -> Option<ClientInfo>;
-    fn view_distance(&self) -> Option<PlayerViewDistance>;
     fn transform(&self) -> Option<Transform>;
     fn pos(&self) -> Result<Option<bevy_math::DVec3>, PersistedError>;
     fn rotation(&self) -> Result<Option<[f32; 2]>, PersistedError>;
@@ -601,42 +660,26 @@ pub trait PersistedSnapshotExt {
 
 impl PersistedSnapshotExt for PersistedSnapshot {
     fn joining_player(
-        uuid: Uuid,
-        username: String,
         position: bevy_math::DVec3,
         rotation: bevy_math::Vec2,
         client_info: Option<ClientInfo>,
     ) -> Self {
         let mut snapshot = PersistedSnapshot::default();
-        snapshot.insert_profile(&GameProfile {
-            id: uuid,
-            username,
-            properties: Vec::new(),
-        });
         snapshot.insert_transform(Transform {
             translation: position,
             rotation: Rotation::new(rotation.x, rotation.y),
         });
         if let Some(info) = client_info {
-            snapshot.insert_view_distance(PlayerViewDistance {
-                distance: info.view_distance,
-                vert_distance: PlayerViewDistance::default().vert_distance,
-            });
             snapshot.insert_client_info(&info);
         }
         snapshot
     }
 
-    fn insert_profile(&mut self, profile: &GameProfile) {
-        put_logged(self, PROFILE_KEYS, profile);
-    }
-
     fn insert_client_info(&mut self, info: &ClientInfo) {
-        put_logged(self, CLIENT_INFO_KEYS, info);
-    }
-
-    fn insert_view_distance(&mut self, view: PlayerViewDistance) {
-        put_logged(self, VIEW_DISTANCE_KEYS, &ViewDistance::from_value(&view));
+        put_logged(self, VIEW_DISTANCE_KEYS, &info.view_distance);
+        put_logged(self, APPEARANCE_KEYS, &info.appearance);
+        put_logged(self, CHAT_MODE_KEYS, &info.chat_mode);
+        put_logged(self, LOCALE_KEYS, &info.locale);
     }
 
     fn insert_transform(&mut self, transform: Transform) {
@@ -654,16 +697,13 @@ impl PersistedSnapshotExt for PersistedSnapshot {
         );
     }
 
-    fn profile(&self) -> Option<GameProfile> {
-        get_logged(self, PROFILE_KEYS)
-    }
-
     fn client_info(&self) -> Option<ClientInfo> {
-        get_logged(self, CLIENT_INFO_KEYS)
-    }
-
-    fn view_distance(&self) -> Option<PlayerViewDistance> {
-        get_logged::<ViewDistance>(self, VIEW_DISTANCE_KEYS).and_then(|form| form.into_value().ok())
+        Some(ClientInfo {
+            view_distance: get_logged(self, VIEW_DISTANCE_KEYS)?,
+            appearance: get_logged(self, APPEARANCE_KEYS)?,
+            chat_mode: get_logged(self, CHAT_MODE_KEYS)?,
+            locale: get_logged(self, LOCALE_KEYS)?,
+        })
     }
 
     fn transform(&self) -> Option<Transform> {
@@ -673,10 +713,10 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn pos(&self) -> Result<Option<bevy_math::DVec3>, PersistedError> {
-        Ok(self
-            .get_as::<SavedTransform>(POSE_KEYS)?
-            .and_then(|pose| pose.pos)
-            .map(bevy_math::DVec3::from_array))
+        match self.get_as::<SavedTransform>(POSE_KEYS)? {
+            Some(pose) => pose.translation().map_err(invalid_pose),
+            None => Ok(None),
+        }
     }
 
     fn rotation(&self) -> Result<Option<[f32; 2]>, PersistedError> {
@@ -791,19 +831,16 @@ pub fn save_player(
     Ok(PlayerDat::new(VERSION.world_version, root))
 }
 
-fn player_file(
-    world: &World,
-    player: Entity,
-    cause: CaptureCause,
-) -> Option<(PathBuf, Uuid, PlayerDat)> {
-    let target = file_target(world, player);
-    if target.is_none() && cause != CaptureCause::Leave {
-        return None;
-    }
-    let dat = save_player(world, player, cause);
-    let (save, uuid) = target?;
-    match dat {
-        Ok(dat) => Some((save, uuid, dat)),
+struct PlayerFile {
+    dir: PathBuf,
+    uuid: Uuid,
+    dat: PlayerDat,
+}
+
+fn player_file(world: &World, player: Entity, cause: CaptureCause) -> Option<PlayerFile> {
+    let (dir, uuid) = file_target(world, player)?;
+    match save_player(world, player, cause) {
+        Ok(dat) => Some(PlayerFile { dir, uuid, dat }),
         Err(err) => {
             error!(%uuid, "player data not encoded: {err}");
             None
@@ -820,21 +857,59 @@ fn file_target(world: &World, player: Entity) -> Option<(PathBuf, Uuid)> {
     Some((save, uuid))
 }
 
-pub fn queue_player_save(
+fn queue_player_file(
     world: &mut World,
     player: Entity,
+    file: Option<PlayerFile>,
     release: Option<PlayerSession>,
-    cause: CaptureCause,
 ) {
-    let Some((dir, uuid, dat)) = player_file(world, player, cause) else {
-        if let Some(session) = release {
-            world.write_message(OutboundPlayerReleased { session });
-        }
-        return;
-    };
+    let uuid = world.get::<GameProfile>(player).map(|profile| profile.id);
     let mut queue = world.get_resource_or_init::<PlayerSaveQueue>();
-    queue.queue(dir, uuid, dat, release);
+    match uuid {
+        Some(uuid) => queue.queue(uuid, file, release),
+        None => queue.released.extend(release),
+    }
     report_released(world);
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Leaver {
+    pub session: PlayerSession,
+    pub player: Option<Entity>,
+}
+
+pub fn despawn_leavers(world: &mut World, leavers: &[Leaver]) {
+    let files = capture_leavers(world, leavers);
+    for (&Leaver { session, player }, file) in leavers.iter().zip(files) {
+        let Some(player) = player else {
+            world.write_message(OutboundPlayerReleased { session });
+            continue;
+        };
+        queue_player_file(world, player, file, Some(session));
+        world.despawn(player);
+        world.write_message(OutboundPlayerLeft { session });
+    }
+    if world
+        .get_resource::<SaveRequest>()
+        .is_some_and(|request| request.writes_all())
+    {
+        flush_player_saves(world);
+    }
+}
+
+fn capture_leavers(world: &World, leavers: &[Leaver]) -> Vec<Option<PlayerFile>> {
+    let capture = |leaver: &Leaver| player_file(world, leaver.player?, CaptureCause::Leave);
+    let pool = ComputeTaskPool::try_get()
+        .filter(|_| leavers.len() > 1 && world.contains_resource::<WorldSave>());
+    match pool {
+        Some(pool) => {
+            let chunks = leavers.par_splat_map(pool, None, |_, chunk| {
+                chunk.iter().map(capture).collect::<Vec<_>>()
+            });
+            chunks.into_iter().flatten().collect()
+        }
+        None => leavers.iter().map(capture).collect(),
+    }
 }
 
 fn report_released(world: &mut World) {
@@ -848,56 +923,38 @@ fn report_released(world: &mut World) {
 }
 
 pub fn write_player(world: &mut World, player: Entity, cause: CaptureCause) {
-    queue_player_save(world, player, None, cause);
+    let file = player_file(world, player, cause);
+    queue_player_file(world, player, file, None);
     flush_player_saves(world);
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "captures every persisted component of each player through the persisted registry, which needs the whole world"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only on a save request: the list of player entities, the captured player file with its NBT root and the pending save batch, and each player file moves into the save queue"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 pub fn autosave_players(world: &mut World) {
     let players: Vec<Entity> = world
         .query_filtered::<Entity, With<Player>>()
         .iter(world)
         .collect();
+    let first = world.get_resource_or_init::<PlayerSaveQueue>().next;
     for player in players {
-        if let Some((dir, uuid, dat)) = player_file(world, player, CaptureCause::Autosave) {
+        if let Some(file) = player_file(world, player, CaptureCause::Autosave) {
             world
                 .get_resource_or_init::<PlayerSaveQueue>()
-                .queue(dir, uuid, dat, None);
+                .queue(file.uuid, Some(file), None);
         }
     }
+    let mut queue = world.get_resource_or_init::<PlayerSaveQueue>();
+    queue.requested = first..queue.next;
 }
 
 pub(crate) fn player_saves_pending(queue: Res<PlayerSaveQueue>) -> bool {
     !queue.is_idle()
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "waits for the player files only on a save-all request, which must finish every write before the server stops"
-    )
-)]
 pub fn finish_player_saves(
     mut queue: ResMut<PlayerSaveQueue>,
     request: Option<Res<SaveRequest>>,
     mut released: MessageWriter<OutboundPlayerReleased>,
 ) {
-    if request.is_some_and(|request| *request == SaveRequest::All) {
+    if request.is_some_and(|request| request.writes_all()) {
         queue.flush();
     } else {
         queue.reap();
@@ -918,13 +975,15 @@ pub(crate) fn flush_player_saves(world: &mut World) {
 mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
+    use mcrs_minecraft_core::MainArm;
     use mcrs_minecraft_engine_bus::GameTime;
     use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_engine_player_state::PlayerFileState;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
     use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
-    use mcrs_minecraft_protocol::client_information::ChatMode;
+    use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts};
 
     #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
     struct Marker(u32);
@@ -938,11 +997,15 @@ mod tests {
         app
     }
 
-    fn client_info(locale: &str) -> ClientInfo {
+    fn client_info(view_distance: u8) -> ClientInfo {
         ClientInfo {
-            locale: locale.to_owned(),
-            view_distance: 8,
-            chat_mode: ChatMode::Enabled,
+            view_distance: ClientViewDistance(view_distance),
+            appearance: PlayerAppearance {
+                skin_parts: DisplayedSkinParts::new().with_hat(true),
+                main_arm: MainArm::Left,
+            },
+            chat_mode: ClientChatMode(ChatMode::Enabled),
+            locale: ClientLocale("en_us".into()),
         }
     }
 
@@ -990,8 +1053,8 @@ mod tests {
                 PlayerGameMode(GameMode::Adventure),
                 PlayerFlying(false),
                 PlayerOpLevel(2),
-                client_info("en_us"),
-                PlayerViewDistance::default(),
+                client_info(8),
+                MaxViewDistance::default(),
                 TeleportSync::default(),
             ))
             .id();
@@ -1034,7 +1097,7 @@ mod tests {
                 test_profile(),
                 Transform::default(),
                 PlayerFileState::default(),
-                ClientOnGround(true),
+                OnGround(true),
             ))
             .id();
 
@@ -1111,7 +1174,7 @@ mod tests {
         let mut saving = persistence_test_app(&dir);
         let player = saving
             .world_mut()
-            .spawn((test_profile(), Transform::default(), client_info("de_de")))
+            .spawn((test_profile(), Transform::default(), client_info(8)))
             .id();
         write_player(saving.world_mut(), player, CaptureCause::Autosave);
 
@@ -1120,12 +1183,15 @@ mod tests {
         let login_id = live.sent(Transform::default(), GameTime(5));
         let player = loading
             .world_mut()
-            .spawn((test_profile(), client_info("fr_fr"), live))
+            .spawn((test_profile(), client_info(9), live))
             .id();
         load_player(loading.world_mut(), player);
 
         let world = loading.world();
-        assert_eq!(world.get::<ClientInfo>(player), Some(&client_info("fr_fr")));
+        assert_eq!(
+            world.get::<ClientViewDistance>(player),
+            Some(&ClientViewDistance(9))
+        );
         assert_eq!(
             world
                 .get::<TeleportSync>(player)
@@ -1196,8 +1262,8 @@ mod tests {
         assert!(world.get::<UnreadablePlayerDat>(player).is_none());
         assert_eq!(world.get::<Transform>(player), Some(&arrival));
         assert_eq!(
-            world.get::<PlayerFileState>(player),
-            Some(&PlayerFileState::default())
+            world.get::<PlayerFood>(player),
+            Some(&PlayerFood::default())
         );
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -1217,7 +1283,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    fn saved(release: Option<u64>, ok: bool) -> SavedPlayer {
+    fn saved(release: Option<u32>, ok: bool) -> SavedPlayer {
         SavedPlayer {
             release: release.map(PlayerSession),
             saved: ok,
@@ -1233,7 +1299,13 @@ mod tests {
         let mut app = App::new();
         app.add_message::<OutboundPlayerReleased>();
         app.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
+            writers: FxHashMap::from_iter([(
+                test_profile().id,
+                PlayerWriter {
+                    writer: BackgroundWriter::running(task),
+                    numbers: VecDeque::from([0, 1]),
+                },
+            )]),
             ..Default::default()
         });
         app.add_systems(
@@ -1243,10 +1315,9 @@ mod tests {
         app
     }
 
-    fn released(app: &mut App) -> Vec<u64> {
-        let mut messages = app
-            .world_mut()
-            .resource_mut::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();
+    fn released(world: &mut World) -> Vec<u32> {
+        let mut messages =
+            world.resource_mut::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();
         messages
             .drain()
             .map(|released| released.session.0)
@@ -1259,7 +1330,10 @@ mod tests {
         let mut app = app_with_running_writes(gate);
 
         app.update();
-        assert!(released(&mut app).is_empty(), "the write has not finished");
+        assert!(
+            released(app.world_mut()).is_empty(),
+            "the write has not finished"
+        );
         assert!(!app.world().resource::<PlayerSaveQueue>().is_idle());
 
         open.send(()).unwrap();
@@ -1272,10 +1346,10 @@ mod tests {
         }
         let mut queue = app.world_mut().resource_mut::<PlayerSaveQueue>();
         assert!(queue.is_idle());
-        assert!(queue.take_failed(), "a failed write is reported once");
-        assert!(!queue.take_failed());
+        assert_eq!(queue.take_failed(), [1], "a failed write is reported once");
+        assert!(queue.take_failed().is_empty());
         assert_eq!(
-            released(&mut app),
+            released(app.world_mut()),
             [7, 8],
             "a failed write still releases the player"
         );
@@ -1290,7 +1364,7 @@ mod tests {
 
         app.update();
         assert!(app.world().resource::<PlayerSaveQueue>().is_idle());
-        assert_eq!(released(&mut app), [7, 8]);
+        assert_eq!(released(app.world_mut()), [7, 8]);
     }
 
     fn spawn_carriable_player(world: &mut World) -> Entity {
@@ -1333,10 +1407,19 @@ mod tests {
                 bevy_tasks::futures_lite::future::yield_now().await;
             }
             finished.store(true, Ordering::SeqCst);
-            Vec::new()
+            vec![SavedPlayer {
+                release: None,
+                saved: false,
+            }]
         });
         world.insert_resource(PlayerSaveQueue {
-            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
+            writers: FxHashMap::from_iter([(
+                test_profile().id,
+                PlayerWriter {
+                    writer: BackgroundWriter::running(task),
+                    numbers: VecDeque::from([3]),
+                },
+            )]),
             ..Default::default()
         });
         RunningWrite { open, done }
@@ -1355,22 +1438,32 @@ mod tests {
 
     #[test]
     fn a_departing_player_hands_the_running_write_of_its_file_to_the_destination() {
-        use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause};
+        use bevy_ecs::system::Command;
+        use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
+        use mcrs_minecraft_engine_dimension::{Dimension, RunningDimension, RunningDimensions};
+        use mcrs_minecraft_engine_player_state::EntityTeleportRequest;
 
         let dir = temp_world_dir().unwrap();
         let mut app = persistence_test_app(&dir);
-        app.add_message::<ChangeDimensionRequest>();
         let world = app.world_mut();
-        let player = spawn_carriable_player(world);
-        world.write_message(ChangeDimensionRequest {
-            player,
-            to: ResourceKeyBuf::from_location(
-                mcrs_minecraft_resource::ResourceLocationBuf::new("minecraft", "the_nether")
-                    .unwrap(),
-            ),
-            transform: Transform::default(),
-            cause: DimensionChangeCause::Travel,
+        world.spawn((Dimension, OVERWORLD.to_buf()));
+        let mut running = RunningDimensions::default();
+        running.insert(RunningDimension {
+            label: Entity::PLACEHOLDER,
+            key: THE_NETHER.to_buf(),
+            dimension_type: mcrs_minecraft_resource_id::Id::checked(0, 1).unwrap(),
+            has_weather: false,
+            holds_world_spawn: false,
         });
+        world.insert_resource(running);
+        let player = spawn_carriable_player(world);
+        world.entity_mut(player).insert(OnGround(true));
+        EntityTeleportRequest {
+            dimension: Some(THE_NETHER.to_buf()),
+            ..EntityTeleportRequest::to(player, Transform::default())
+        }
+        .apply(world)
+        .unwrap();
         let write = hold_a_running_write(world);
 
         let mut departures = Vec::new();
@@ -1387,13 +1480,19 @@ mod tests {
         for departure in departures {
             world.write_message(crate::PlayerTransfer::Arrive(departure));
         }
+        world.insert_resource(PlayerSaveQueue {
+            next: 5,
+            ..Default::default()
+        });
         crate::player_dimension_change::receive_transfers(world);
+        assert_eq!(world.resource::<PlayerSaveQueue>().oldest(), Some(5));
         let arrived = world
             .query_filtered::<Entity, With<Player>>()
             .single(world)
             .unwrap();
 
-        queue_player_save(world, arrived, None, CaptureCause::Autosave);
+        let file = player_file(world, arrived, CaptureCause::Autosave);
+        queue_player_file(world, arrived, file, None);
         let mut queue = world.resource_mut::<PlayerSaveQueue>();
         queue.reap();
         assert!(
@@ -1401,7 +1500,7 @@ mod tests {
                 && queue
                     .writers
                     .get(&test_profile().id)
-                    .is_some_and(BackgroundWriter::has_pending),
+                    .is_some_and(|player| player.writer.has_pending()),
             "the new write waits for the running one"
         );
 
@@ -1412,8 +1511,32 @@ mod tests {
             queue.is_idle()
         }));
         assert!(write.is_done());
+        assert_eq!(world.resource_mut::<PlayerSaveQueue>().take_failed(), [5]);
         assert!(read_player_dat(&dir, test_profile().id).unwrap().is_some());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_player_without_a_file_is_released_behind_the_running_write_of_its_file() {
+        let mut world = World::new();
+        world.init_resource::<bevy_ecs::message::Messages<OutboundPlayerReleased>>();
+        world.init_resource::<bevy_ecs::message::Messages<OutboundPlayerLeft>>();
+        let player = spawn_carriable_player(&mut world);
+        let write = hold_a_running_write(&mut world);
+        let leaver = Leaver {
+            session: PlayerSession(1),
+            player: Some(player),
+        };
+
+        despawn_leavers(&mut world, &[leaver]);
+        assert!(
+            released(&mut world).is_empty(),
+            "the earlier write still runs"
+        );
+
+        write.open.send(()).unwrap();
+        flush_player_saves(&mut world);
+        assert_eq!(released(&mut world), [1]);
     }
 
     #[test]
@@ -1445,10 +1568,102 @@ mod tests {
     }
 
     #[test]
+    fn a_joining_player_gets_the_limited_pose_of_its_file() {
+        use bevy_math::DVec3;
+
+        fn doubles(values: &[f64]) -> NbtTag {
+            NbtTag::List(values.iter().copied().map(NbtTag::Double).collect())
+        }
+        fn floats(values: &[f32]) -> NbtTag {
+            NbtTag::List(values.iter().copied().map(NbtTag::Float).collect())
+        }
+
+        let at = |x, y, z| Some(DVec3::new(x, y, z));
+        let here = DVec3::new(5.0, 6.0, 7.0);
+        let still = [0.0, 0.0];
+        let pos_cases = [
+            (
+                doubles(&[4e7, 100.0, -4e7]),
+                Ok(at(30_000_512.0, 100.0, -30_000_512.0)),
+            ),
+            (doubles(&[0.0, 3e7, 0.0]), Ok(at(0.0, 20_000_000.0, 0.0))),
+            (
+                doubles(&[f64::INFINITY, f64::NEG_INFINITY, 1.0]),
+                Ok(at(30_000_512.0, -20_000_000.0, 1.0)),
+            ),
+            (doubles(&[1.0, 2.0, 3.0, 4.0]), Ok(at(1.0, 2.0, 3.0))),
+            (doubles(&[1.0, 2.0]), Ok(None)),
+            (NbtTag::String("here".to_owned()), Ok(None)),
+            (
+                NbtTag::List(vec![
+                    NbtTag::String("a".to_owned()),
+                    NbtTag::Int(1),
+                    NbtTag::Byte(2),
+                    NbtTag::Long(3),
+                ]),
+                Ok(at(1.0, 2.0, 3.0)),
+            ),
+            (doubles(&[f64::NAN, 100.0, 0.0]), Err(())),
+        ]
+        .map(|(pos, expected)| ("Pos", pos, expected.map(|pos| (pos, still))));
+        let rotation_cases = [
+            (floats(&[400.0, 300.0]), [400.0, 90.0]),
+            (floats(&[-400.0, -300.0]), [-400.0, -90.0]),
+            (floats(&[0.0, 200.0]), [0.0, 90.0]),
+            (floats(&[720.5, 400.0]), [720.5, 40.0]),
+            (floats(&[180.0, 90.0]), [180.0, 90.0]),
+            (floats(&[f32::NAN, 20.0]), [0.0, 20.0]),
+            (floats(&[30.0, f32::INFINITY]), [30.0, 0.0]),
+            (doubles(&[1e300, 20.0]), [0.0, 20.0]),
+            (floats(&[10.0]), still),
+        ]
+        .map(|(rotation, expected)| ("Rotation", rotation, Ok((None, expected))));
+
+        let dir = temp_world_dir().unwrap();
+        let mut app = persistence_test_app(&dir);
+        for (key, tag, expected) in pos_cases.into_iter().chain(rotation_cases) {
+            let case = format!("SAVE-PLAYER-002: {key} {tag:?}");
+            let mut dat = PlayerDat::default();
+            dat.root.child_tags.clear();
+            dat.root.put(key, tag);
+            let registry = app.world().resource::<PersistedRegistry>();
+            let path = player_dat_path(&dir, test_profile().id);
+            let snapshot = PersistedSnapshot::from_dat(&dat, registry, &path).unwrap();
+            let player = app
+                .world_mut()
+                .spawn((test_profile(), Transform::default().with_translation(here)))
+                .id();
+            apply_join_snapshot(app.world_mut(), player, &snapshot);
+
+            let unreadable = app.world().get::<UnreadablePlayerDat>(player).is_some();
+            assert_eq!(unreadable, expected.is_err(), "{case}");
+            assert_eq!(snapshot.pos().is_err(), expected.is_err(), "{case}");
+            if let Ok((pos, [yaw, pitch])) = expected {
+                assert_eq!(snapshot.pos().unwrap(), pos, "{case}");
+                let loaded = Transform {
+                    translation: pos.unwrap_or(here),
+                    rotation: Rotation::new(yaw, pitch),
+                };
+                assert_eq!(
+                    app.world().get::<Transform>(player),
+                    Some(&loaded),
+                    "{case}"
+                );
+                assert_eq!(
+                    [loaded.rotation.yaw(), loaded.rotation.pitch()],
+                    [yaw, pitch],
+                    "{case}"
+                );
+            }
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn a_dimension_change_keeps_a_health_above_the_base_maximum_from_a_transient_modifier() {
         use mcrs_minecraft_attribute_key::ModifierOperation;
         use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-        use mcrs_minecraft_engine_damage::spawn_health;
+        use mcrs_minecraft_engine_health::spawn_health;
         use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
         use mcrs_minecraft_resource::ResourceLocationBuf;
 

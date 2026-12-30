@@ -1,35 +1,38 @@
+use crate::support::test_registries;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_dimension::{
-    DimensionList, DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
+    DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
-use mcrs_minecraft_engine_host::enqueue_dim_spawns;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
+use mcrs_minecraft_engine_dimensions::{ListedRecipe, RecipeSource, StartList};
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
-use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_save::StartDimensions;
+use mcrs_minecraft_vanilla_worldgen_noise::NoiseWorldgenPlugin;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::DimensionEntries;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::support::{row, rows_hold};
 use crate::{host_app, support};
 
-fn host_spawning(dimensions: &Dimensions) -> App {
+fn host_spawning(dimensions: &DimensionEntries) -> App {
     let mut app = host_app::make_host_app();
     app.init_resource::<PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_message::<InboundPlayerSpawn>();
-    app.insert_resource(DimensionList::new(
-        support::baked(dimensions, test_registries())
-            .into_iter()
-            .map(|(key, entry)| (key, entry.dimension_type)),
-    ));
-    app.world_mut()
-        .run_system_once(enqueue_dim_spawns)
-        .expect("the spawn requests are enqueued");
-    drain_dim_spawn_queue(&mut app);
+    app.add_plugins(NoiseWorldgenPlugin::default());
+    let listed = support::baked(dimensions, test_registries())
+        .into_iter()
+        .map(|(key, entry)| {
+            let source = RecipeSource::ServerList;
+            (key, ListedRecipe { source, entry })
+        });
+    app.insert_resource(StartList::new(listed, StartDimensions::new()));
+    host_app::drive_to_playing(&mut app);
+    host_app::carry_out_orders_until(&mut app, |app| support::start_list_is_open(app));
     app
 }
 
@@ -63,7 +66,7 @@ fn a_dimension_named_unlike_its_type_spawns_with_its_entry_type(app: &mut App) {
 
 fn every_shipped_preset_dimension_spawns_with_its_entry_type(
     name: &str,
-    dimensions: &Dimensions,
+    dimensions: &DimensionEntries,
     app: &mut App,
 ) {
     let types = test_registries()
@@ -92,7 +95,7 @@ fn every_join_into_a_dimension_sends_the_type_of_its_entry(app: &mut App) {
     let overworld = host_app::label_of(app, "minecraft:overworld");
     host_app::enqueue_spawn(app, "test:nether", "minecraft:the_nether");
     host_app::enqueue_spawn(app, "minecraft:the_end", "minecraft:the_end");
-    drain_dim_spawn_queue(app);
+    crate::host_app::spawn_enqueued(app);
     let nether = host_app::label_of(app, "test:nether");
     let end = host_app::label_of(app, "minecraft:the_end");
 
@@ -130,7 +133,12 @@ fn presets_spawn_their_dimensions_with_their_entry_types(
             continue;
         }
         ran = true;
-        let dimensions = support::preset(name);
+        let mut dimensions = support::preset(name);
+        for entry in dimensions.values_mut() {
+            if entry.generator == ChunkGenerator::Debug {
+                entry.generator = support::flat_without_layers();
+            }
+        }
         let mut app = host_spawning(&dimensions);
         row(
             failed,
@@ -202,7 +210,7 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed:
     for (key, dimension_type, _) in weather {
         host_app::enqueue_spawn(&mut app, key, dimension_type);
     }
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
 
     for (index, (dimension_type, height, min_y, sections, min_section)) in
         bounds.into_iter().enumerate()
@@ -233,7 +241,7 @@ fn dimensions_on_a_bare_host_have_the_sections_and_weather_of_their_type(failed:
     for (key, dimension_type, expected) in weather_of_another_type_under_a_used_key {
         let mut apart = host_app::make_host_app();
         host_app::enqueue_spawn(&mut apart, key, dimension_type);
-        drain_dim_spawn_queue(&mut apart);
+        crate::host_app::spawn_enqueued(&mut apart);
         row(
             failed,
             &format!("{key} of type {dimension_type} has weather"),

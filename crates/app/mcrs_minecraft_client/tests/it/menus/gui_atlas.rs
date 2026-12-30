@@ -1,12 +1,15 @@
 use bevy::math::IVec2;
-use mcrs_minecraft_gui_atlas::{BLANK, GUI_TEXTURES, GuiAtlasParts};
-use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_atlas::{BLANK, GuiAtlasParts, StitchRequests};
 
 use mcrs_minecraft_font::Weight;
+use mcrs_minecraft_gui_chat::ChatDrawPlugin;
 use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
 use mcrs_minecraft_gui_fixtures::gui_test_assets::{corpus_font, gui_atlas, stitch_requests_of};
-use mcrs_minecraft_gui_hud::{AirHudPlugin, ExperienceHudPlugin, HealthHudPlugin};
+use mcrs_minecraft_gui_hud::{
+    AirHudPlugin, BossBarHudPlugin, CrosshairPlugin, ExperienceHudPlugin, GameModeSwitcherPlugin,
+    HealthHudPlugin, HotbarPlugin,
+};
 use std::sync::LazyLock;
 
 static ATLAS: LazyLock<GuiAtlasParts> = LazyLock::new(|| gui_atlas(&stitch_requests()));
@@ -18,6 +21,11 @@ fn stitch_requests() -> StitchRequests {
         ExperienceHudPlugin,
         HealthHudPlugin,
         AirHudPlugin,
+        BossBarHudPlugin,
+        HotbarPlugin,
+        CrosshairPlugin,
+        GameModeSwitcherPlugin,
+        ChatDrawPlugin,
     ))
 }
 
@@ -28,37 +36,31 @@ fn the_gui_atlas_holds_every_region_and_the_digit_widths() {
         atlas: image,
         glint,
     } = &*ATLAS;
-    for name in GUI_TEXTURES
-        .iter()
-        .filter(|n| **n != "misc/enchanted_glint_item")
-    {
-        assert!(atlas.find_region(name).is_some(), "{name}");
-    }
+    let missing = atlas.region("missing");
     for request in stitch_requests().iter() {
         let region = request.region();
-        assert!(atlas.find_region(region).is_some(), "{region}");
-        if let StitchRequest::Background { extent, .. } = request {
-            assert_eq!(atlas.region(region).size().as_uvec2(), extent, "{region}");
-        }
+        assert_ne!(atlas.region(region), missing, "{region}");
     }
     assert_eq!(
-        atlas.region("container/generic_54").size(),
-        IVec2::new(176, 222)
+        atlas.region("textures/gui/container/generic_54.png").size(),
+        IVec2::new(256, 256)
     );
     assert_eq!(
         atlas
-            .region("container/creative_inventory/tab_items")
+            .region("textures/gui/container/creative_inventory/tab_items.png")
             .size(),
-        IVec2::new(195, 136)
+        IVec2::new(256, 256)
     );
     assert_eq!(atlas.region("hud/hotbar").size(), IVec2::new(182, 22));
     assert_eq!(
-        atlas.region("container/inventory").size(),
-        IVec2::new(176, 166)
+        atlas.region("textures/gui/container/inventory.png").size(),
+        IVec2::new(256, 256)
     );
     assert_eq!(
-        atlas.region("container/gamemode_switcher").size(),
-        IVec2::new(125, 75)
+        atlas
+            .region("textures/gui/container/gamemode_switcher.png")
+            .size(),
+        IVec2::new(128, 128)
     );
     assert_eq!(
         atlas.region("gamemode_switcher/slot").size(),

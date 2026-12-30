@@ -1,3 +1,4 @@
+use crate::support::test_item_table;
 use bevy_app::{App, FixedUpdate, Last};
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
@@ -5,24 +6,25 @@ use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_damage::{DamageSet, HitRecord, PendingHits};
+use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::Kinematics;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_health::HitRecord;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_value::PlayerSprinting;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_motion_state::{BodyState, FallDistance, OnGround, Transform};
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, Decode, VarInt};
+use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundSetEntityMotion,
 };
@@ -30,7 +32,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundPlayerCommand,
     ServerboundPlayerLoaded,
 };
-use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_replication::wire_id;
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
@@ -41,7 +42,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 use crate::command::commands::load_stone_column;
-use crate::host_app::{self, HealthView, PlayServer, decoded, own_bodies, sent_to};
+use crate::host_app::{self, HealthView, PlayServer, decoded, own_decoded, sent_to};
 use crate::mob::mob_replication::mob_entities;
 use crate::mob::pig_watch::{PigWatch, add_pig_watch};
 
@@ -51,6 +52,13 @@ const DEFAULT_KNOCKBACK: f64 = 0.4000000059604645;
 
 #[derive(Component)]
 struct Cancelled;
+
+fn body_state(world: &World, entity: Entity) -> BodyState {
+    let entity = world.entity(entity);
+    (entity.get_components::<Kinematics>())
+        .expect("a body")
+        .state()
+}
 
 fn cancel_hits(mut pending: ResMut<PendingHits>, cancelled: Query<(), With<Cancelled>>) {
     pending.retain(|request| !cancelled.contains(request.target.entity));
@@ -86,6 +94,13 @@ impl Arena {
     }
 
     fn start_with(add_plugins: fn(&mut App)) -> Self {
+        Self::start_in(
+            &[("minecraft:overworld", "minecraft:overworld")],
+            add_plugins,
+        )
+    }
+
+    fn start_in(dimensions: &[(&str, &str)], add_plugins: fn(&mut App)) -> Self {
         let mut app = host_app::make_host_app();
         app.add_plugins(BirthClockPlugin);
         app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -98,7 +113,7 @@ impl Arena {
         add_plugins(&mut app);
         app.add_dimension_plugin(cancel_plugin);
         app.add_dimension_plugin(capture_plugin);
-        let mut server = PlayServer::start(app, &[(ALICE, 2)], 0);
+        let mut server = PlayServer::start_in(app, dimensions, &[(ALICE, 2)], 0);
         load_stone_column(&mut server);
         let (alice, _) = server.join(ALICE, "Alice");
         let (bob, _) = server.join(BOB, "Bob");
@@ -169,6 +184,15 @@ impl Arena {
             }
             Target::UnknownId => (self.summon_pig(near, Summoned::NoAi).0, i32::MAX),
         }
+    }
+
+    fn move_alice(&mut self, from: Entity, to: Entity, key: &str) {
+        let player = self.server.player_in(from, self.alice).unwrap();
+        let world = self.server.world_in(from);
+        let transform = *world.get::<Transform>(player).unwrap();
+        host_app::travel(world, player, key, transform);
+        let _ = self.server.ticks_all(3);
+        self.alice_player = self.server.player_in(to, self.alice).unwrap();
     }
 
     fn health(&mut self, entity: Entity) -> f32 {
@@ -557,9 +581,8 @@ fn the_server_accepts_or_refuses_an_attack() {
             assert_pushed_away(&mut arena, case.name, id, near, summoned, &to_bob);
         }
         if let Target::Bob { pvp: true, gait } = case.target {
-            let pushed = own_bodies::<ClientboundSetEntityMotion>(&to_bob)
+            let pushed = own_decoded::<ClientboundSetEntityMotion>(&to_bob)
                 .next()
-                .map(|mut body| ClientboundSetEntityMotion::decode(&mut body).unwrap())
                 .expect("bob receives his knockback")
                 .velocity
                 .0
@@ -577,11 +600,102 @@ fn the_server_accepts_or_refuses_an_attack() {
                         .world()
                         .get::<PlayerSprinting>(arena.alice_player)
                         .unwrap()
-                        .is_sprinting();
+                        .0;
                     assert!(!sprinting, "{}: the sprint ends", case.name);
                 }
             }
         }
+    }
+}
+
+#[test]
+fn trk_id_004_an_attack_before_the_accept_of_a_dimension_change_hits_no_mob() {
+    let mut arena = Arena::start_in(
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        |_| {},
+    );
+    let overworld = arena.server.dim;
+    let end = host_app::label_of(&arena.server.app, "minecraft:the_end");
+    let (pig, id) = arena.summon_pig(DVec3::new(6.5, 64.0, 10.5), Summoned::NoAi);
+    arena.move_alice(overworld, end, "minecraft:the_end");
+    arena.move_alice(end, overworld, "minecraft:overworld");
+    arena
+        .server
+        .set_game_mode(arena.alice_player, GameMode::Survival);
+    arena.server.load(arena.alice);
+    let _ = arena.server.ticks_all(10);
+    let before = arena.health(pig);
+    let _ = arena.alice_disconnected();
+
+    let early = arena.attack(pig, id);
+
+    assert!(early.after_hit.is_none(), "the id is of the old dimension");
+    assert!(!arena.alice_disconnected());
+
+    confirm_teleport_and_move(&mut arena, DVec3::ZERO);
+    let _ = arena.attack(pig, id);
+
+    assert_eq!(
+        before - arena.health(pig),
+        1.0,
+        "the id is of this dimension"
+    );
+    assert!(!arena.alice_disconnected());
+}
+
+#[test]
+fn trk_id_004_a_hit_on_a_player_before_the_accept_of_a_dimension_change_sweeps_no_mob() {
+    use mcrs_minecraft_motion_state::OnGround;
+
+    let mut arena = Arena::start_in(
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        add_items,
+    );
+    let overworld = arena.server.dim;
+    let end = host_app::label_of(&arena.server.app, "minecraft:the_end");
+    let (pig, _) = arena.summon_pig(DVec3::new(7.4, 64.0, 10.5), Summoned::NoAi);
+    arena.move_alice(overworld, end, "minecraft:the_end");
+    arena.move_alice(end, overworld, "minecraft:overworld");
+    for player in [arena.alice_player, arena.bob_player] {
+        arena.server.set_game_mode(player, GameMode::Survival);
+    }
+    arena.server.load(arena.alice);
+    equip_iron_sword(&mut arena);
+    let bob = arena.bob_player;
+    let bob_id = player_network_id(arena.server.session_of(arena.bob).unwrap());
+
+    for (accepted, case) in [(false, "before the accept"), (true, "after the accept")] {
+        if accepted {
+            confirm_teleport_and_move(&mut arena, DVec3::ZERO);
+        }
+        let _ = arena.server.ticks_all(30);
+        arena
+            .server
+            .world()
+            .get_mut::<Transform>(bob)
+            .unwrap()
+            .translation = DVec3::new(6.5, 64.0, 10.5);
+        arena
+            .server
+            .world()
+            .get_mut::<OnGround>(arena.alice_player)
+            .unwrap()
+            .0 = true;
+        let before = (arena.health(bob), arena.health(pig));
+
+        let _ = arena.attack(bob, bob_id);
+
+        assert!(
+            arena.health(bob) < before.0,
+            "{case}: the hit on the player"
+        );
+        assert_eq!(arena.health(pig) < before.1, accepted, "{case}: the sweep");
     }
 }
 
@@ -701,13 +815,7 @@ fn velocity_after_two_hits(other_pig: OtherPig) -> DVec3 {
         );
     }
     let _ = arena.server.ticks_all(3);
-    arena
-        .server
-        .world()
-        .get::<Body>(pig)
-        .unwrap()
-        .state()
-        .velocity
+    body_state(arena.server.world(), pig).velocity
 }
 
 fn a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback() {
@@ -729,8 +837,8 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     let (pig, id) = arena.summon_pig(near, Summoned::Ai);
     arena.server.freeze();
     let _ = arena.server.ticks_all(2);
-    let body = |arena: &mut Arena| *arena.server.world().get::<Body>(pig).unwrap().state();
-    let before = body(&mut arena);
+    let state = |arena: &mut Arena| body_state(arena.server.world(), pig);
+    let before = state(&mut arena);
 
     arena.server.queue(
         arena.alice,
@@ -746,7 +854,7 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
         listed |= (arena.server.world().resource::<Movers>().entities()).contains(&pig);
     }
 
-    let after = body(&mut arena);
+    let after = state(&mut arena);
     assert_eq!(
         after.position, before.position,
         "the frozen pig does not step"
@@ -789,13 +897,13 @@ fn a_pig_with_a_full_knockback_resistance_from_an_edit_keeps_its_velocity() {
     ));
     arena.server.freeze();
     let _ = arena.server.ticks_all(2);
-    let body = |arena: &mut Arena| *arena.server.world().get::<Body>(pig).unwrap().state();
-    let before = body(&mut arena);
+    let state = |arena: &mut Arena| body_state(arena.server.world(), pig);
+    let before = state(&mut arena);
 
     let attack = arena.attack(pig, id);
 
     assert!(attack.after_hit.is_some(), "the attack hits the pig");
-    assert_eq!(body(&mut arena).velocity, before.velocity);
+    assert_eq!(state(&mut arena).velocity, before.velocity);
 }
 
 #[test]
@@ -809,7 +917,7 @@ fn strength_and_sweep_follow_the_state_of_the_attacker() {
 }
 
 fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
-    use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerFileState};
+    use mcrs_minecraft_engine_player_state::PlayerFood;
 
     let mut arena = Arena::start();
     arena
@@ -820,22 +928,22 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
     arena
         .server
         .world()
-        .get_mut::<ClientOnGround>(arena.alice_player)
+        .get_mut::<OnGround>(arena.alice_player)
         .unwrap()
         .0 = false;
     arena
         .server
         .world()
-        .get_mut::<PlayerFileState>(arena.alice_player)
+        .get_mut::<FallDistance>(arena.alice_player)
         .unwrap()
-        .fall_distance = 1.5;
+        .0 = 1.5;
     let before_hp = arena.health(pig);
     let before_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
 
     let _ = arena.attack(pig, id);
 
@@ -843,9 +951,9 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
     let after_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
     assert!(
         (before_hp - after_hp - 1.5).abs() < 1.0E-4,
         "critical hit deals 1.5x base damage: {before_hp} -> {after_hp}"
@@ -858,7 +966,8 @@ fn falling_full_strength_attack_deals_critical_damage_and_adds_exhaustion() {
 
 #[test]
 fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
-    use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerFileState};
+    use mcrs_minecraft_engine_player_state::CarriedFileState;
+    use mcrs_minecraft_motion_state::OnGround;
 
     let mut arena = Arena::start();
     arena
@@ -883,16 +992,18 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
     arena
         .server
         .world()
-        .get_mut::<ClientOnGround>(arena.bob_player)
+        .get_mut::<OnGround>(arena.bob_player)
         .unwrap()
         .0 = true;
     let saved_motion = [0.4, 0.2, 0.0];
     arena
         .server
         .world()
-        .get_mut::<PlayerFileState>(arena.bob_player)
-        .unwrap()
-        .motion = saved_motion;
+        .entity_mut(arena.bob_player)
+        .insert(CarriedFileState {
+            motion: saved_motion,
+            ..CarriedFileState::default()
+        });
     let bob_id = mcrs_minecraft_engine_player_state::player_network_id(
         arena.server.session_of(arena.bob).unwrap(),
     );
@@ -904,14 +1015,9 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
     );
     let packets = arena.server.ticks_all(2);
     let bob_packets = host_app::sent_to(arena.server.session_of(arena.bob).unwrap(), packets);
-    let sent_velocity = own_bodies::<ClientboundSetEntityMotion>(&bob_packets)
+    let sent_velocity = own_decoded::<ClientboundSetEntityMotion>(&bob_packets)
         .next()
-        .map(|mut body| {
-            ClientboundSetEntityMotion::decode(&mut body)
-                .unwrap()
-                .velocity
-                .0
-        })
+        .map(|motion| motion.velocity.0)
         .expect("bob must receive knockback velocity");
     let expected = DVec3::new(-DEFAULT_KNOCKBACK, 0.4, 0.0);
     assert!(
@@ -922,15 +1028,13 @@ fn the_saved_motion_of_a_player_does_not_change_the_knockback() {
         arena
             .server
             .world()
-            .get::<PlayerFileState>(arena.bob_player)
+            .get::<CarriedFileState>(arena.bob_player)
             .unwrap()
             .motion,
         saved_motion,
         "the knockback does not write the save"
     );
 }
-
-const PANIC_GOAL: usize = 0;
 
 fn add_watched_ai(app: &mut App) {
     app.add_plugins(WorldClockPlugin);
@@ -986,7 +1090,9 @@ fn summon_watched_pig(server: &mut PlayServer, alice: Entity, near: DVec3) -> (E
 
 fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
     use mcrs_minecraft_engine_mob_ai::MobAiState;
+    use mcrs_minecraft_goals::MobGoals;
     use mcrs_minecraft_mob_view::{DamageCause, DamageRecord};
+    use mcrs_minecraft_vanilla_mob_goals::PANIC;
 
     let Arena {
         mut server,
@@ -1008,7 +1114,7 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
         .0
         .turns
         .len();
-    let before = server.world().get::<Body>(pig).unwrap().state().position;
+    let before = body_state(server.world(), pig).position;
 
     server.queue(
         alice,
@@ -1024,15 +1130,13 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
         .state()
         .last()
         .expect("AI must see the hit record in the same tick");
-    let after = *server.world().get::<Body>(pig).unwrap().state();
-    let (evaluations, last_damage, mut panicked) = {
+    let after = body_state(server.world(), pig);
+    let (evaluations, last_damage) = {
         let ai = &server.world().get::<MobAiState<PigWatch>>(pig).unwrap().0;
-        (
-            ai.turns.len(),
-            ai.turns.last().and_then(|turn| turn.damage),
-            ai.goals.selector().is_running(PANIC_GOAL),
-        )
+        (ai.turns.len(), ai.turns.last().and_then(|turn| turn.damage))
     };
+    let panics = |goals: &MobGoals| goals.is_running(PANIC);
+    let mut panicked = server.world().get::<MobGoals>(pig).is_some_and(panics);
     assert!(
         evaluations > evals_before,
         "ATK-ORD-005: mob AI must evaluate on the attack tick"
@@ -1054,14 +1158,7 @@ fn atk_ord_005_ai_mob_sees_hit_record_and_knockback_in_the_same_tick() {
             break;
         }
         let _ = server.ticks_all(1);
-        panicked = server
-            .world()
-            .get::<MobAiState<PigWatch>>(pig)
-            .unwrap()
-            .0
-            .goals
-            .selector()
-            .is_running(PANIC_GOAL);
+        panicked = server.world().get::<MobGoals>(pig).is_some_and(panics);
     }
     assert!(
         panicked,
@@ -1138,7 +1235,7 @@ fn confirm_teleport_and_move(arena: &mut Arena, delta: DVec3) {
 }
 
 fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
-    use mcrs_minecraft_engine_player_state::{ClientOnGround, LastMove, PlayerFileState};
+    use mcrs_minecraft_engine_player_state::{LastMove, PlayerFood};
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientTickEnd;
 
     let mut arena = Arena::start_with(add_items);
@@ -1153,7 +1250,7 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     arena
         .server
         .world()
-        .get_mut::<ClientOnGround>(arena.alice_player)
+        .get_mut::<OnGround>(arena.alice_player)
         .unwrap()
         .0 = true;
 
@@ -1161,9 +1258,9 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     let before_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
 
     arena.server.queue(
         arena.alice,
@@ -1172,13 +1269,7 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
         },
     );
     let _ = arena.server.ticks_all(1);
-    let sweep_vel = arena
-        .server
-        .world()
-        .get::<Body>(nearby)
-        .unwrap()
-        .state()
-        .velocity;
+    let sweep_vel = body_state(arena.server.world(), nearby).velocity;
     assert!(
         sweep_vel.z > 0.5 && sweep_vel.x < -0.05,
         "ATK-SWP-002: sweep applies default radial push followed by 0.4 push along look yaw=0: {sweep_vel}"
@@ -1195,9 +1286,9 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
     let after_exh = arena
         .server
         .world()
-        .get::<PlayerFileState>(arena.alice_player)
+        .get::<PlayerFood>(arena.alice_player)
         .unwrap()
-        .food_exhaustion_level;
+        .exhaustion;
     assert!(
         (nearby_before_hp - nearby_after_hp - 1.0).abs() < 1.0E-4,
         "sweep hit deals (1 + 0 * A) * 1.0 = 1.0 damage: {nearby_before_hp} -> {nearby_after_hp}"
@@ -1242,7 +1333,7 @@ fn grounded_sword_attack_sweeps_nearby_mob_without_extra_exhaustion() {
 }
 
 fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
-    use mcrs_minecraft_engine_player_state::ClientOnGround;
+    use mcrs_minecraft_motion_state::OnGround;
 
     let mut arena = Arena::start_with(add_items);
     arena
@@ -1259,7 +1350,7 @@ fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
     arena
         .server
         .world()
-        .get_mut::<ClientOnGround>(arena.alice_player)
+        .get_mut::<OnGround>(arena.alice_player)
         .unwrap()
         .0 = true;
     arena
@@ -1312,13 +1403,7 @@ fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
         "sweep follow-up hit stamps the same hit_tick as primary hit"
     );
 
-    let vel = arena
-        .server
-        .world()
-        .get::<Body>(shared)
-        .unwrap()
-        .state()
-        .velocity;
+    let vel = body_state(arena.server.world(), shared).velocity;
     assert!(
         vel.x < -0.1 && vel.x > -0.25 && vel.y > 0.25 && vel.y < 0.45 && vel.z > 0.3,
         "primary + sweep compose from primary-updated velocity instead of stale body velocity: {vel}"
@@ -1326,7 +1411,7 @@ fn primary_and_sweep_compose_knockback_and_stamp_same_hit_tick() {
 }
 
 fn a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep() {
-    use mcrs_minecraft_engine_player_state::ClientOnGround;
+    use mcrs_minecraft_motion_state::OnGround;
 
     for (cancel_primary, cancel_nearby, lost) in
         [(false, false, 1.0), (false, true, 0.0), (true, false, 0.0)]
@@ -1344,9 +1429,7 @@ fn a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep() {
             }
         }
         let alice = arena.alice_player;
-        (arena.server.world().get_mut::<ClientOnGround>(alice))
-            .unwrap()
-            .0 = true;
+        (arena.server.world().get_mut::<OnGround>(alice)).unwrap().0 = true;
         let before = arena.health(nearby);
 
         let _ = arena.attack(primary, id);
@@ -1360,7 +1443,7 @@ fn a_filter_cancels_a_sweep_hit_and_a_cancelled_primary_hit_has_no_sweep() {
 }
 
 fn add_items(app: &mut App) {
-    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.insert_resource(test_item_table());
     app.add_plugins((VanillaItemEntityPlugin, InventoryPersistencePlugin));
 }
 
@@ -1391,7 +1474,6 @@ fn atk_str_002_a_change_of_the_held_item_resets_the_attack_counter() {
 }
 
 fn atk_ord_001_an_attack_reads_the_move_and_the_slot_of_the_packets_before_it() {
-    use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerFileState};
     use mcrs_minecraft_protocol_serverbound::MoveFlags;
     use mcrs_minecraft_protocol_serverbound::serverbound::{
         ServerboundMovePlayerStatusOnly, ServerboundSetCarriedItem,
@@ -1408,11 +1490,8 @@ fn atk_ord_001_an_attack_reads_the_move_and_the_slot_of_the_packets_before_it() 
         let (nearby, _) = arena.summon_pig(DVec3::new(7.4, 64.0, 10.5), Summoned::NoAi);
         let alice = arena.alice_player;
         let world = arena.server.world();
-        world.get_mut::<ClientOnGround>(alice).unwrap().0 = false;
-        world
-            .get_mut::<PlayerFileState>(alice)
-            .unwrap()
-            .fall_distance = 1.5;
+        world.get_mut::<OnGround>(alice).unwrap().0 = false;
+        world.get_mut::<FallDistance>(alice).unwrap().0 = 1.5;
         let before = [arena.health(primary), arena.health(nearby)];
 
         arena

@@ -1,6 +1,5 @@
 use crate::admission_request::request_entry;
 use crate::join_sources::{EntrySnapshot, PreparedJoin, place_joins, request_joins, send_entries};
-use crate::login::NetworkCompressionThreshold;
 use crate::registry_records::RegistryRecords;
 use crate::session_state::{ConfigurationStep, SessionsById, duplicate_login_reason};
 use bevy_app::{App, AppExit, Plugin, Update};
@@ -9,25 +8,28 @@ use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
     Changed, Commands, Entity, Mut, On, Query, ResMut, Resource, With, Without, any_with_component,
-    on_message, resource_exists,
+    on_message,
 };
-use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs, SystemCondition};
 use bevy_ecs::system::ScheduleSystem;
 use bevy_ecs::system::{Local, Res};
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionConnection};
 use mcrs_minecraft_engine_bus::DisconnectCause;
+use mcrs_minecraft_engine_cells::start_dimensions_ended;
 use mcrs_minecraft_engine_channel::JoinPrepared;
 use mcrs_minecraft_engine_connection::{
-    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, add_pre_game_pass,
+    ConnectionBuffers, NetworkSet, PreGame, PreGamePass, ServerSideConnection, TickWake,
+    add_pre_game_pass, compression_threshold,
 };
-use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_registries::{EnabledFeatures, KnownPacks};
+use mcrs_minecraft_engine_registries::SelectedPacks;
 use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_network::identity;
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::ClientboundPayload;
 use mcrs_minecraft_protocol::configuration::KnownPack;
@@ -41,7 +43,8 @@ use mcrs_minecraft_protocol::configuration::{
     ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::{CompressionThreshold, ConnectionState, WritePacket};
+use mcrs_minecraft_protocol::{ConnectionState, WritePacket};
+use mcrs_minecraft_protocol_translation::UpdateTags;
 use mcrs_minecraft_registries::{ClientPacks, CurrentRegistries};
 use mcrs_minecraft_text::Text;
 use tracing::{debug, error};
@@ -50,7 +53,6 @@ pub struct ConfigurationStatePlugin;
 
 impl Plugin for ConfigurationStatePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<ServerBrand>();
         add_pre_game_pass(app);
         app.add_systems(
@@ -68,19 +70,22 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_systems(
             Update,
             send_entries
-                .run_if(resource_exists::<DimensionList>)
                 .run_if(any_with_component::<EntrySnapshot>)
-                .after(crate::shutdown::shutdown_system),
+                .after(crate::login::end_slow_logins),
         );
     }
 
     fn finish(&self, app: &mut App) {
         let world = app.world_mut();
-        let threshold = CompressionThreshold(world.resource::<NetworkCompressionThreshold>().0);
+        let threshold = compression_threshold(world);
+        let update_tags = world
+            .get_resource::<UpdateTags>()
+            .cloned()
+            .unwrap_or_default();
         let records = world
             .get_resource::<CurrentRegistries>()
             .ok_or_else(|| "no plugin that finished before this one loaded them".to_owned())
-            .and_then(|registries| RegistryRecords::new(registries, threshold));
+            .and_then(|registries| RegistryRecords::new(registries, threshold, &update_tags));
         match records {
             Ok(records) => {
                 world.insert_resource(records);
@@ -94,7 +99,7 @@ impl Plugin for ConfigurationStatePlugin {
 }
 
 pub fn start_configuration() -> ScheduleConfigs<ScheduleSystem> {
-    on_configuration_enter.run_if(in_state(AppState::Playing))
+    on_configuration_enter.run_if(in_state(AppState::Playing).and_then(start_dimensions_ended()))
 }
 
 #[derive(Resource)]
@@ -111,9 +116,13 @@ pub struct KnownPackOffer(pub bool);
 
 pub fn known_pack_offer(
     offer: bool,
-    known: &KnownPacks,
+    packs: &SelectedPacks,
 ) -> Vec<mcrs_minecraft_datapack::KnownPack> {
-    if offer { known.0.clone() } else { Vec::new() }
+    if offer {
+        packs.known.clone()
+    } else {
+        Vec::new()
+    }
 }
 
 pub fn offered_pack(pack: &mcrs_minecraft_datapack::KnownPack) -> KnownPack<'_> {
@@ -151,8 +160,7 @@ fn on_configuration_enter(
     >,
     brand: Res<ServerBrand>,
     offer: Option<Res<KnownPackOffer>>,
-    known: Res<KnownPacks>,
-    features: Res<EnabledFeatures>,
+    packs: Res<SelectedPacks>,
     mut buffers: Local<ConnectionBuffers>,
     mut commands: Commands,
 ) {
@@ -166,14 +174,10 @@ fn on_configuration_enter(
             Brand { brand: brand.0 },
         )));
         writer.write_packet(&ClientboundUpdateEnabledFeatures {
-            features: features
-                .0
-                .iter()
-                .map(|feature| feature.as_location())
-                .collect(),
+            features: packs.enabled_features.flags().collect(),
         });
         let offer = offer.as_deref().is_none_or(|offer| offer.0);
-        let offered = known_pack_offer(offer, &known);
+        let offered = known_pack_offer(offer, &packs);
         writer.write_packet(&ClientboundSelectKnownPacks {
             known_packs: offered.iter().map(offered_pack).collect(),
         });
@@ -182,12 +186,12 @@ fn on_configuration_enter(
             .entity(entity)
             .try_insert(ConfigurationStep::KnownPacks(offered));
     }
+    buffers.release_spare(scratch_capacity);
 }
 
 fn on_known_packs_response(
     event: On<Received<ServerboundSelectKnownPacks<'static>>>,
     mut connections: Query<(&mut ServerSideConnection, Option<&mut ConfigurationStep>)>,
-    mut registries: ResMut<RegistryRecords>,
     mut commands: Commands,
 ) {
     let Ok((mut con, step)) = connections.get_mut(event.entity) else {
@@ -211,16 +215,36 @@ fn on_known_packs_response(
     );
 
     let packs = negotiated(offered, &packs_response.known_packs);
-    let sent = con
-        .raw
-        .append_prepared(|transform| registries.install(transform, packs));
-    if let Err(error) = sent {
-        debug!("the registries are not sent: {error}");
-        return;
-    }
-    con.raw.send_written();
+    step.set_if_neq(ConfigurationStep::Registries(packs));
+}
 
-    step.set_if_neq(ConfigurationStep::Preparing);
+fn any_waits_for_registries(steps: Query<&ConfigurationStep>) -> bool {
+    steps
+        .iter()
+        .any(|step| matches!(step, ConfigurationStep::Registries(_)))
+}
+
+fn send_registries(
+    mut registries: ResMut<RegistryRecords>,
+    mut connections: Query<(&mut ServerSideConnection, &mut ConfigurationStep)>,
+    wake: Res<TickWake>,
+) {
+    registries.finish_prepared();
+    for (mut con, mut step) in &mut connections {
+        let ConfigurationStep::Registries(packs) = *step else {
+            continue;
+        };
+        match con.raw.append_prepared(|transform, threshold| {
+            registries.install(transform, threshold, packs, &wake)
+        }) {
+            Ok(true) => {
+                con.raw.send_written();
+                step.set_if_neq(ConfigurationStep::Preparing);
+            }
+            Ok(false) => {}
+            Err(error) => debug!("the registries are not sent: {error}"),
+        }
+    }
 }
 
 fn finish(
@@ -232,7 +256,6 @@ fn finish(
         .writer(buffers)
         .write_packet(&ClientboundFinishConfiguration);
     con.raw.send_written();
-    con.raw.check_play_moves();
     step.set_if_neq(ConfigurationStep::Finishing);
 }
 
@@ -264,13 +287,15 @@ fn finish_prepared_joins(
         }
         commands.trigger(EntryDue { connection });
     }
+    buffers.release_spare(scratch_capacity);
 }
 
 fn refuse_out_of_step(mut commands: Commands, connection: Entity, con: &mut ServerSideConnection) {
     con.kick(
         commands.entity(connection),
         DisconnectCause::UnexpectedPacket,
-        Text::translate("disconnect.packetError", Vec::new()),
+        &Text::translate("disconnect.packetError", Vec::new()),
+        &NoNames,
     );
 }
 
@@ -327,7 +352,8 @@ fn begin_entry(
         con.kick(
             commands.entity(due.connection),
             DisconnectCause::DuplicateLogin,
-            duplicate_login_reason(),
+            &duplicate_login_reason(),
+            &NoNames,
         );
         return;
     }
@@ -346,8 +372,9 @@ fn refuse_configuration_ack(
 
 fn prepare_joins() -> ScheduleConfigs<ScheduleSystem> {
     (
+        send_registries.run_if(any_waits_for_registries),
         request_joins,
-        place_joins.run_if(resource_exists::<DimensionList>),
+        place_joins,
         finish_prepared_joins.run_if(on_message::<JoinPrepared>),
     )
         .chain()

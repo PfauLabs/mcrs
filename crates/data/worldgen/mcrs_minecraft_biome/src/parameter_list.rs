@@ -64,7 +64,6 @@ impl<'de> Deserialize<'de> for Preset {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct MultiNoiseBiomeSourceParameterList {
     pub preset: Preset,
 }
@@ -113,9 +112,11 @@ mod tests {
         }
 
         let extra = r#"{"preset":"minecraft:overworld","extra":1}"#;
-        let error = serde_json::from_str::<MultiNoiseBiomeSourceParameterList>(extra)
-            .expect_err("an extra field is refused")
-            .to_string();
-        assert!(error.contains("unknown field `extra`"), "{error}");
+        assert_eq!(
+            serde_json::from_str::<MultiNoiseBiomeSourceParameterList>(extra).unwrap(),
+            MultiNoiseBiomeSourceParameterList {
+                preset: Preset::Overworld
+            }
+        );
     }
 }

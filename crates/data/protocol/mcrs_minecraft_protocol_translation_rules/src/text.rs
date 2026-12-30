@@ -1,38 +1,145 @@
-use crate::chunk::{child_mut, retain_counted};
+use crate::chunk::BlockRule;
+use crate::chunk::{
+    NAME as STATE_NAME, apply_block_rules, bare_key, block_rule, child_mut, retain_counted,
+};
+use crate::item_rules::{
+    components_down, same_key, source_only_component, source_only_in, source_only_name,
+    source_only_test,
+};
 use alloc::format;
 use alloc::string::{String, ToString};
 use mcrs_minecraft_item::dialog_field::{
     ACTIONS, BODY, CONTENTS, DESCRIPTION, DIALOG, DIALOGS, DISPLAY, EXIT_ACTION, EXTERNAL_TITLE,
     INPUTS, LABEL, NO, OPTIONS, TITLE, TOOLTIP, YES,
 };
-use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
+use mcrs_minecraft_item_shape::{NameTable, NodeId, ShapeError};
+use mcrs_minecraft_item_shape_codec::{
+    SavedSink, TextPlace, walk_components, walk_saved, walk_stack,
+};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
-use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_layout::{KeyTable, LayoutPair, Layouts};
 use mcrs_minecraft_protocol_translation_core::{
     Direction, Editor, Part, Schema, source_only_sound,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_text::field_name::{
     ACTION, ATLAS, CLICK_EVENT, COMPONENTS, EXTRA, HAT, HOVER_EVENT, ID, KEYBIND, NAME, NBT,
     OBJECT, PLAYER, SCORE, SELECTOR, SEPARATOR, SHOW_DIALOG, SHOW_ENTITY, SHOW_ITEM, SHOW_TEXT,
     SPRITE, TEXT, TRANSLATE, TYPE, UUID, VALUE, WITH,
 };
+use mcrs_minecraft_text::parse_hyphenated_uuid;
 use mcrs_minecraft_text::{ItemHover, Text, json_to_text, text_to_json};
 
+const UUID_INTS: usize = 4;
 const SOUND_ID: &str = "sound_id";
+const CUSTOM_DATA: &str = "minecraft:custom_data";
+const COOLDOWN_GROUP: &str = "cooldown_group";
+const PAYLOAD: &str = "payload";
+const ADDITIONS: &str = "additions";
+const LOCK: &str = "minecraft:lock";
+const FALLBACK: &str = "fallback";
+const PREDICATES: &str = "predicates";
+
+#[must_use]
+fn never_changes(name: &str) -> bool {
+    same_key(CUSTOM_DATA, name) || name == PAYLOAD || name == ADDITIONS
+}
 
 const ITEM: &str = "minecraft:item";
 const SIGNATURE_BYTES: usize = 256;
 const FILTER_PARTIAL: i32 = 2;
 const BLOCK: &str = "minecraft:block";
+const MAP_DECORATION_TYPE: &str = "minecraft:map_decoration_type";
+const KEPT_VALUES: [&str; 5] = [
+    "minecraft:custom_data",
+    "minecraft:entity_data",
+    "minecraft:block_entity_data",
+    "minecraft:bucket_entity_data",
+    "minecraft:bees",
+];
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const NAMESPACE: &str = "minecraft:";
 const CHAT_DECORATIONS: usize = 2;
+const COUNT: &str = "count";
+
+pub const BLOCK_STATE_FIELDS: [&str; 6] = [
+    "BlockState",
+    "block_state",
+    "carriedBlockState",
+    "inBlockState",
+    "DisplayState",
+    "blockState",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Position {
+    FullKeys,
+    Entity,
+    SpawnData,
+    Potential,
+    Item,
+    ItemHolder,
+    State,
+    Sherds,
+    Id,
+    Other,
+}
+
+impl Position {
+    pub fn fields(self, compound: &NbtCompound) -> impl Fn(&str, &NbtTag) -> Self + use<> {
+        let id = match self {
+            Self::FullKeys => false,
+            Self::Entity | Self::Item | Self::State => true,
+            _ => is_stack(compound),
+        };
+        move |name, value| {
+            let identifies = id && name == ID || self == Self::State && name == STATE_NAME;
+            if identifies && matches!(value, NbtTag::String(_)) {
+                Self::Id
+            } else {
+                self.of_field(name)
+            }
+        }
+    }
+
+    fn of_field(self, name: &str) -> Self {
+        match (self, name) {
+            (Self::FullKeys, _) => Self::FullKeys,
+            (Self::ItemHolder | Self::Sherds, _) | (_, "Item" | "item" | "FireworksItem") => {
+                Self::Item
+            }
+            (Self::Entity, "Passengers") | (Self::SpawnData, "entity") | (_, "entity_data") => {
+                Self::Entity
+            }
+            (Self::Potential, "data") | (_, "SpawnData" | "spawn_data") => Self::SpawnData,
+            (_, "SpawnPotentials" | "spawn_potentials") => Self::Potential,
+            (_, "equipment") => Self::ItemHolder,
+            (_, "sherds") => Self::Sherds,
+            (_, name) if BLOCK_STATE_FIELDS.contains(&name) => Self::State,
+            _ => Self::Other,
+        }
+    }
+}
+
+fn is_stack(compound: &NbtCompound) -> bool {
+    matches!(
+        compound.get(COUNT),
+        Some(NbtTag::Byte(_) | NbtTag::Short(_) | NbtTag::Int(_) | NbtTag::Long(_))
+    ) || matches!(compound.get(COMPONENTS), Some(NbtTag::Compound(_)))
+}
+
+fn is_short(key: &str) -> bool {
+    !key.contains(':') || key.starts_with(':')
+}
 
 pub struct KeySubstitute {
     pub key: &'static str,
@@ -43,15 +150,42 @@ pub struct KeySubstitute {
 impl KeySubstitute {
     #[must_use]
     pub fn rows<'a>(table: &'a [Self], key: &str) -> &'a [Self] {
-        let start = table.partition_point(|row| row.key < key);
-        let end = table.partition_point(|row| row.key <= key);
+        Self::named(table, bare_key(key.as_bytes()))
+    }
+
+    fn named<'a>(table: &'a [Self], bare: &[u8]) -> &'a [Self] {
+        let order = |row: &Self| {
+            let row = row.key.as_bytes().get(NAMESPACE.len()..);
+            row.unwrap_or_default().cmp(bare)
+        };
+        if table.first().is_none_or(|row| order(row).is_gt())
+            || table.last().is_none_or(|row| order(row).is_lt())
+        {
+            return &[];
+        }
+        let start = table.partition_point(|row| order(row).is_lt());
+        let rows = table.get(start..).unwrap_or_default();
+        let end = start.saturating_add(rows.iter().take_while(|row| order(row).is_eq()).count());
         table.get(start..end).unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn of<'a, R>(table: &'a [Self], key: &str, registry: R) -> Option<&'a Self>
+    where
+        R: PartialEq<&'static str>,
+    {
+        let rows = Self::rows(table, key);
+        rows.iter()
+            .find(|row| registry == row.registry)
+            .or_else(|| {
+                rows.iter()
+                    .find(|row| registry == ITEM && row.registry == BLOCK)
+            })
     }
 }
 
-#[must_use]
-pub fn any_uuid(_uuid: Option<&NbtTag>) -> bool {
-    true
+pub(crate) fn cooldown_group(keys: &[KeySubstitute], group: &str) -> Option<&'static str> {
+    KeySubstitute::of(keys, group, ITEM).map(|row| row.substitute)
 }
 
 #[must_use]
@@ -66,36 +200,81 @@ pub struct AtlasSubstitute {
     pub substitute: &'static str,
 }
 
-pub struct Hovers {
-    pub layouts: Option<LayoutPair>,
-    pub keys: &'static [KeySubstitute],
-    pub item: fn(&Hovers, &mut NbtCompound) -> HoverItem,
-    pub uuid: fn(Option<&NbtTag>) -> bool,
-    pub atlases: &'static [AtlasSubstitute],
-    pub objects: ObjectContent,
-    pub removed_clicks: &'static [&'static str],
-    pub events: Option<fn(&mut NbtCompound, &mut Mapped)>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    Component(DataComponentType),
+    Predicate(DataComponentPredicateType),
+    Sound,
+}
+
+pub struct ValueRule {
+    pub place: Place,
+    pub convert: fn(Direction, &mut NbtTag) -> Result<u64, Refused>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HoverItem {
-    Kept(u64),
-    Removed,
+pub struct Refused;
+
+#[derive(Clone, Copy)]
+pub struct FieldRule {
+    pub holds: fn(&str) -> bool,
+    pub convert: fn(Direction, &mut NbtCompound) -> u64,
 }
 
-impl HoverItem {
-    pub fn components(
-        item: &mut NbtCompound,
-        map: impl FnOnce(&str, &mut NbtCompound) -> u64,
-    ) -> Self {
-        let source = item.get_string(ID).unwrap_or_default().to_string();
-        match child_mut(item, COMPONENTS) {
-            Some(NbtTag::Compound(components)) if !components.is_empty() => {
-                Self::Kept(map(&source, components))
-            }
-            _ => Self::Kept(0),
-        }
-    }
+pub struct NbtRules {
+    pub layouts: Option<LayoutPair>,
+    pub keys: &'static [KeySubstitute],
+    pub texts: TextForm,
+    pub stack: Option<fn(Direction, Option<&str>, &mut NbtCompound) -> u64>,
+    pub conversions: &'static [ValueRule],
+    pub fields: &'static [FieldRule],
+    pub atlases: &'static [AtlasSubstitute],
+    pub objects: ObjectContent,
+    pub removed_clicks: &'static [&'static str],
+    pub events: Option<fn(Direction, &mut NbtCompound) -> u64>,
+    pub blocks: &'static [BlockRule],
+    pub renames: &'static [(DataComponentType, &'static str)],
+    pub key_renames: &'static [KeySubstitute],
+    pub prefer: &'static [KeyPreference],
+    pub sound: Option<SoundRule>,
+    pub typed: TypedData,
+    pub typed_fields: TypedFields,
+}
+
+#[derive(Clone, Copy)]
+pub struct KeyPreference {
+    pub field: Option<&'static str>,
+    pub registry: &'static str,
+    pub reach: Reach,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    Value,
+    ValueAndList,
+}
+
+#[derive(Clone, Copy)]
+pub enum TypedData {
+    Kept,
+    UpForms,
+    Walked,
+    WalkedBy(&'static NbtRules),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TypedFields {
+    Mapped,
+    Kept,
+}
+
+#[derive(Clone, Copy)]
+pub enum TextForm {
+    Nbt,
+    Json {
+        components: &'static [DataComponentType],
+        read_json: fn(&mut NbtTag) -> u64,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -105,18 +284,36 @@ enum Action {
     Text,
 }
 
-struct MappedTag {
-    tag: NbtTag,
-    dropped: u64,
+pub(crate) fn holds_entity_nbt(component: DataComponentType) -> bool {
+    matches!(
+        component,
+        DataComponentType::EntityData
+            | DataComponentType::BlockEntityData
+            | DataComponentType::Bees
+    )
 }
 
-#[derive(Clone, Copy, Default)]
-pub struct Mapped {
-    pub changed: bool,
-    pub dropped: u64,
-}
+impl NbtRules {
+    pub const EMPTY: Self = Self {
+        layouts: None,
+        keys: &[],
+        texts: TextForm::Nbt,
+        stack: None,
+        conversions: &[],
+        fields: &[],
+        atlases: &[],
+        objects: ObjectContent::Keep,
+        removed_clicks: &[],
+        events: None,
+        blocks: &[],
+        renames: &[],
+        key_renames: &[],
+        prefer: &[],
+        sound: None,
+        typed: TypedData::Kept,
+        typed_fields: TypedFields::Mapped,
+    };
 
-impl Hovers {
     pub fn text<'a, T>(
         &self,
         e: &mut Editor<'a, '_>,
@@ -124,22 +321,31 @@ impl Hovers {
     ) -> Result<u64, TranslateError> {
         let mut marked = false;
         let mut rest = text.bytes();
-        split_wire_strings(&mut rest, |string| marked |= self.marks_rewrite(string))
-            .map_err(|_| MALFORMED)?;
+        split_wire_strings(&mut rest, |string| {
+            marked = marked || self.marks_rewrite(string);
+        })
+        .map_err(|_| MALFORMED)?;
         if !marked {
             return Ok(0);
         }
-        let Some(mapped) = self.map_nbt(text.bytes(), Self::walk)? else {
-            return Ok(0);
-        };
-        e.replace_changed(text, &mapped.tag)?;
-        Ok(mapped.dropped)
+        let (mapped, lost) = self.map_nbt(text.bytes(), |nbt_rules, tag, lost| {
+            nbt_rules.walk(tag, TextPlace::Lenient, lost);
+        })?;
+        e.replace_changed(text, &mapped)?;
+        Ok(lost)
     }
 
-    pub fn tree(&self, text: &mut NbtTag) -> u64 {
-        let mut mapped = Mapped::default();
-        self.walk(text, &mut mapped);
-        mapped.dropped
+    pub fn tree(&self, hop: Direction, text: &mut NbtTag) -> u64 {
+        match hop {
+            Direction::Down => self.down(text, TextPlace::Lenient),
+            Direction::Up => self.up_forms(text),
+        }
+    }
+
+    fn down(&self, text: &mut NbtTag, place: TextPlace) -> u64 {
+        let mut lost = 0;
+        self.walk(text, place, &mut lost);
+        lost
     }
 
     pub(crate) fn optional_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
@@ -153,16 +359,13 @@ impl Hovers {
     fn map_nbt(
         &self,
         span: &[u8],
-        map: impl FnOnce(&Self, &mut NbtTag, &mut Mapped),
-    ) -> Result<Option<MappedTag>, TranslateError> {
+        map: impl FnOnce(&Self, &mut NbtTag, &mut u64),
+    ) -> Result<(NbtTag, u64), TranslateError> {
         let mut rest = span;
         let mut tag = without_nbt_budget(|| NbtTag::decode(&mut rest)).map_err(|_| MALFORMED)?;
-        let mut mapped = Mapped::default();
-        map(self, &mut tag, &mut mapped);
-        Ok(mapped.changed.then_some(MappedTag {
-            tag,
-            dropped: mapped.dropped,
-        }))
+        let mut lost = 0;
+        map(self, &mut tag, &mut lost);
+        Ok((tag, lost))
     }
 
     fn next_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
@@ -172,16 +375,13 @@ impl Hovers {
 
     pub(crate) fn dialog_nbt(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
         let dialog = e.read::<WireNbt>()?;
-        let mapped = self.map_nbt(dialog.bytes(), |hovers, tag, mapped| {
+        let (mapped, lost) = self.map_nbt(dialog.bytes(), |nbt_rules, tag, lost| {
             if let NbtTag::Compound(dialog) = tag {
-                hovers.dialog(dialog, mapped);
+                nbt_rules.dialog(dialog, lost);
             }
         })?;
-        let Some(mapped) = mapped else {
-            return Ok(0);
-        };
-        e.replace_changed(&dialog, &mapped.tag)?;
-        Ok(mapped.dropped)
+        e.replace_changed(&dialog, &mapped)?;
+        Ok(lost)
     }
 
     pub(crate) fn json_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
@@ -193,9 +393,9 @@ impl Hovers {
             let text: Text<ItemHover> = json.parse().map_err(|_| MALFORMED)?;
             to_nbt_tag(&text).map_err(|_| TranslateError::Internal)?
         };
-        let mut mapped = Mapped::default();
-        self.walk(&mut tag, &mut mapped);
-        if !mapped.changed {
+        let read = tag.clone();
+        let lost = self.down(&mut tag, TextPlace::Lenient);
+        if tag == read {
             return Ok(0);
         }
         let json = if self.events.is_some() {
@@ -206,7 +406,7 @@ impl Hovers {
                 .to_string()
         };
         e.replace(&field, &json.as_bytes())?;
-        Ok(mapped.dropped)
+        Ok(lost)
     }
 
     pub fn map_item_data<'a>(
@@ -268,45 +468,47 @@ impl Hovers {
             .saturating_add(self.optional_text(e)?))
     }
 
-    fn walk(&self, tag: &mut NbtTag, mapped: &mut Mapped) {
+    fn walk(&self, tag: &mut NbtTag, place: TextPlace, lost: &mut u64) {
         match tag {
-            NbtTag::List(texts) => texts.iter_mut().for_each(|text| self.walk(text, mapped)),
+            NbtTag::List(texts) => texts
+                .iter_mut()
+                .for_each(|text| self.walk(text, place, lost)),
             NbtTag::Compound(text) => {
                 if self.objects == ObjectContent::Literal && literal_object(text) {
-                    mapped.changed = true;
-                    mapped.dropped = mapped.dropped.saturating_add(1);
+                    *lost = lost.saturating_add(1);
                 }
                 let mut removed = false;
                 let mut silenced = false;
                 for (name, child) in &mut text.child_tags {
                     match (name.as_str(), child) {
-                        (EXTRA | WITH | SEPARATOR, child) => self.walk(child, mapped),
+                        (EXTRA | WITH | SEPARATOR, child)
+                        | (FALLBACK, child @ (NbtTag::Compound(_) | NbtTag::List(_))) => {
+                            self.walk(child, place, lost);
+                        }
                         (HOVER_EVENT, NbtTag::Compound(hover)) => {
-                            removed |= self.hover(hover, mapped) == HoverItem::Removed;
+                            removed |= self.hover(hover, place, lost).is_err();
                         }
                         (CLICK_EVENT, NbtTag::Compound(click)) => {
                             if self.removes_click(click) {
                                 silenced = true;
                             } else {
-                                self.click(click, ACTION, mapped);
+                                self.click(click, ACTION, lost);
                             }
                         }
-                        (ATLAS, NbtTag::String(atlas)) => self.atlas(atlas, mapped),
+                        (ATLAS, NbtTag::String(atlas)) => self.atlas(atlas),
                         _ => {}
                     }
                 }
                 if silenced {
                     text.child_tags.retain(|(name, _)| name != CLICK_EVENT);
-                    mapped.changed = true;
-                    mapped.dropped = mapped.dropped.saturating_add(1);
+                    *lost = lost.saturating_add(1);
                 }
                 if removed {
                     text.child_tags.retain(|(name, _)| name != HOVER_EVENT);
-                    mapped.changed = true;
-                    mapped.dropped = mapped.dropped.saturating_add(1);
+                    *lost = lost.saturating_add(1);
                 }
                 if let Some(events) = self.events {
-                    events(text, mapped);
+                    *lost = lost.saturating_add(events(Direction::Down, text));
                 }
             }
             _ => {}
@@ -314,21 +516,18 @@ impl Hovers {
     }
 
     fn removes_click(&self, event: &NbtCompound) -> bool {
-        event
-            .get_string(ACTION)
-            .is_some_and(|action| self.removed_clicks.contains(&bare(action)))
+        event.get_string(ACTION).is_some_and(|action| {
+            self.removed_clicks
+                .iter()
+                .any(|click| same_key(click, action))
+        })
     }
 
-    fn atlas(&self, atlas: &mut String, mapped: &mut Mapped) {
-        let Some(row) = self
-            .atlases
-            .iter()
-            .find(|row| bare(row.atlas) == bare(atlas))
-        else {
+    fn atlas(&self, atlas: &mut String) {
+        let Some(row) = self.atlases.iter().find(|row| same_key(row.atlas, atlas)) else {
             return;
         };
         *atlas = row.substitute.to_string();
-        mapped.changed = true;
     }
 
     fn marks_rewrite(&self, string: WireString<'_>) -> bool {
@@ -340,103 +539,661 @@ impl Hovers {
             WireString::Key(key) if OBJECT_KEYS.iter().any(|object| key == object.as_bytes()) => {
                 self.objects == ObjectContent::Literal
             }
-            string => marks_rewrite(string),
+            WireString::Key(key) => self.events.is_some() && key == HOVER_EVENT.as_bytes(),
+            WireString::Value(value) if value == SHOW_ITEM.as_bytes() => true,
+            WireString::Value(value) => {
+                let bare = bare_key(value);
+                bare == SHOW_DIALOG.as_bytes()
+                    || KeySubstitute::named(self.keys, bare)
+                        .iter()
+                        .any(|row| row.registry == ENTITY_TYPE)
+            }
         }
     }
 
-    fn hover(&self, hover: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
+    fn hover(
+        &self,
+        hover: &mut NbtCompound,
+        place: TextPlace,
+        lost: &mut u64,
+    ) -> Result<(), Refused> {
         let action = match hover.get_string(ACTION) {
             Some(SHOW_ITEM) => Action::Item,
             Some(SHOW_ENTITY) => Action::Entity,
             Some(SHOW_TEXT) => Action::Text,
-            _ => return HoverItem::Kept(0),
+            _ => return Ok(()),
         };
         if action == Action::Item {
-            return self.item(hover, mapped);
+            return self.item(hover, lost);
         }
-        if action == Action::Entity && !(self.uuid)(hover.get(UUID)) {
-            return HoverItem::Removed;
+        if action == Action::Entity && place == TextPlace::Strict && !names_entity(hover) {
+            return Err(Refused);
         }
         for (name, child) in &mut hover.child_tags {
             match (action, name.as_str(), child) {
-                (Action::Entity, ID, NbtTag::String(key)) => self.key(ENTITY_TYPE, key, mapped),
+                (Action::Entity, ID, NbtTag::String(key)) => self.key(ENTITY_TYPE, key),
                 (Action::Entity, NAME, text) | (Action::Text, VALUE, text) => {
-                    self.walk(text, mapped);
+                    self.walk(text, place, lost);
                 }
                 _ => {}
             }
         }
-        HoverItem::Kept(0)
+        Ok(())
     }
 
-    fn item(&self, item: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
-        let listed = matches!(item.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty());
-        let kept = (self.item)(self, item);
-        let HoverItem::Kept(dropped) = kept else {
-            return kept;
+    fn item(&self, item: &mut NbtCompound, lost: &mut u64) -> Result<(), Refused> {
+        let dropped = self.stack(Direction::Down, item)?;
+        *lost = lost.saturating_add(dropped);
+        Ok(())
+    }
+
+    pub fn stack(&self, hop: Direction, stack: &mut NbtCompound) -> Result<u64, Refused> {
+        let Some(mut walker) = Walker::new(self, hop) else {
+            return Ok(0);
         };
-        if listed {
-            mapped.changed = true;
-            mapped.dropped = mapped.dropped.saturating_add(dropped);
+        let source = walker.source;
+        let mut tag = NbtTag::Compound(core::mem::take(stack));
+        let walked = walk_stack(source.stacks, &mut tag, source, &mut walker);
+        if let NbtTag::Compound(walked) = tag {
+            *stack = walked;
         }
-        for (name, child) in &mut item.child_tags {
-            if let (ID, NbtTag::String(key)) = (name.as_str(), child) {
-                self.key(ITEM, key, mapped);
+        walked.map_err(|_| Refused)?;
+        Ok(walker.lost)
+    }
+
+    #[must_use]
+    pub fn json(&self, text: &mut NbtTag) -> Option<u64> {
+        self.json_at(text, TextPlace::Lenient)
+    }
+
+    fn json_at(&self, text: &mut NbtTag, place: TextPlace) -> Option<u64> {
+        remove_hovers(text, HOVER_EVENT);
+        let lost = self.down(text, place);
+        *text = NbtTag::String(text_to_json(text).ok()?);
+        Some(lost)
+    }
+
+    #[must_use]
+    pub(crate) fn components(
+        &self,
+        hop: Direction,
+        item: &str,
+        components: &mut NbtCompound,
+    ) -> u64 {
+        let Some(mut walker) = Walker::new(self, hop) else {
+            return 0;
+        };
+        let source = walker.source;
+        SavedSink::stack(&mut walker, Some(item), components);
+        walk_components(source.stacks, components, source, &mut walker);
+        walker.lost
+    }
+
+    pub(crate) fn saved_nbt(
+        &self,
+        hop: Direction,
+        root: NodeId,
+        tag: &mut NbtTag,
+        converted: Option<Place>,
+    ) -> Result<u64, Refused> {
+        let Some(mut walker) = Walker::new(self, hop) else {
+            return Ok(0);
+        };
+        let source = walker.source;
+        walker.lose(self.convert_component(hop, converted, tag)?);
+        walk_saved(source.stacks, root, tag, source, &mut walker).map_err(|_| Refused)?;
+        Ok(walker.lost)
+    }
+
+    pub fn debug_stick(&self, hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
+        let place = Some(Place::Component(DataComponentType::DebugStickState));
+        let converted = self.convert(hop, place, state)?;
+        let filtered = filter_debug_stick(self.keys, self.blocks, hop, state);
+        Ok(converted.saturating_add(filtered))
+    }
+
+    pub(crate) fn convert(
+        &self,
+        hop: Direction,
+        place: Option<Place>,
+        value: &mut NbtTag,
+    ) -> Result<u64, Refused> {
+        self.conversions
+            .iter()
+            .find(|conversion| Some(conversion.place) == place)
+            .map_or(Ok(0), |conversion| (conversion.convert)(hop, value))
+    }
+
+    pub(crate) fn walks_typed_data(&self, component: DataComponentType) -> bool {
+        !matches!(self.typed, TypedData::Kept) && holds_entity_nbt(component)
+    }
+
+    pub(crate) fn convert_component(
+        &self,
+        hop: Direction,
+        place: Option<Place>,
+        value: &mut NbtTag,
+    ) -> Result<u64, Refused> {
+        let converted = self.convert(hop, place, value)?;
+        let typed = matches!(place, Some(Place::Component(kind)) if self.walks_typed_data(kind));
+        let walked = match (typed, self.typed, hop) {
+            (true, TypedData::Walked, _) => self.saved_data(hop, value),
+            (true, TypedData::WalkedBy(rules), _) => rules.saved_data(hop, value),
+            (true, TypedData::UpForms, Direction::Up) => self.up_forms(value),
+            _ => 0,
+        };
+        Ok(converted.saturating_add(walked))
+    }
+
+    pub fn body(&self, hop: Direction, tag: &mut NbtTag) -> u64 {
+        self.body_at(hop, tag, Position::FullKeys)
+    }
+
+    pub fn saved_data(&self, hop: Direction, tag: &mut NbtTag) -> u64 {
+        self.body_at(hop, tag, Position::Entity)
+    }
+
+    fn body_at(&self, hop: Direction, tag: &mut NbtTag, position: Position) -> u64 {
+        match hop {
+            Direction::Down => self.body_value(
+                tag,
+                self.preference(""),
+                position,
+                &mut |compound, position| self.compound_at(compound, position),
+            ),
+            Direction::Up => self.up_forms(tag),
+        }
+    }
+
+    pub fn body_compound(&self, compound: &mut NbtCompound) -> u64 {
+        self.compound_at(compound, Position::FullKeys)
+    }
+
+    pub fn saved_compound(&self, compound: &mut NbtCompound) -> u64 {
+        self.compound_at(compound, Position::Entity)
+    }
+
+    pub fn apply_blocks(&self, compound: &mut NbtCompound, position: Position) {
+        if position == Position::State || !compound.get_string(STATE_NAME).is_some_and(is_short) {
+            apply_block_rules(compound, self.blocks);
+        }
+    }
+
+    fn compound_at(&self, compound: &mut NbtCompound, position: Position) -> u64 {
+        let converted = self.apply_fields(Direction::Down, compound);
+        let literal = self.objects == ObjectContent::Literal && literal_object(compound);
+        self.apply_blocks(compound, position);
+        let fields = position.fields(compound);
+        let item = compound
+            .get(COMPONENTS)
+            .and(compound.get_string(ID))
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let mut dropped = converted.saturating_add(u64::from(literal));
+        compound.child_tags.retain_mut(|(name, child)| {
+            if same_key(LOCK, name) {
+                return self.keeps_lock(Direction::Down, child, &mut dropped);
+            }
+            if let NbtTag::Compound(components) = child
+                && name == COMPONENTS
+            {
+                dropped =
+                    dropped.saturating_add(self.components(Direction::Down, &item, components));
+                return true;
+            }
+            if let NbtTag::Compound(predicates) = child
+                && name == PREDICATES
+            {
+                dropped = dropped.saturating_add(self.tests_down(predicates));
+            }
+            if let NbtTag::String(atlas) = child
+                && name == ATLAS
+                && !self.atlases.is_empty()
+            {
+                self.atlas(atlas);
+                return true;
+            }
+            if self.keeps_kept_value(name) {
+                return true;
+            }
+            if let Some(lost) = self.body_text(name, child) {
+                dropped = dropped.saturating_add(lost);
+                return true;
+            }
+            let at = if name == PREDICATES {
+                Position::FullKeys
+            } else {
+                fields(name, child)
+            };
+            dropped = dropped.saturating_add(self.body_field(name, child, at, &mut |inner, at| {
+                self.compound_at(inner, at)
+            }));
+            true
+        });
+        dropped
+    }
+
+    fn keeps_kept_value(&self, name: &str) -> bool {
+        self.typed_fields == TypedFields::Kept && holds_text(&KEPT_VALUES, name)
+    }
+
+    fn body_text(&self, name: &str, child: &mut NbtTag) -> Option<u64> {
+        let message = name == DESCRIPTION
+            && matches!(child, NbtTag::Compound(message) if message.get(CONTENTS).is_some());
+        if holds_text(&TEXT_FIELDS, name) && !message {
+            return Some(self.tree(Direction::Down, child));
+        }
+        if !holds_text(&TEXT_LISTS, name) {
+            return None;
+        }
+        let NbtTag::List(texts) = child else {
+            return Some(0);
+        };
+        Some(
+            texts
+                .iter_mut()
+                .map(|text| self.tree(Direction::Down, text))
+                .fold(0, u64::saturating_add),
+        )
+    }
+
+    pub fn body_field(
+        &self,
+        name: &str,
+        child: &mut NbtTag,
+        at: Position,
+        compound: &mut impl FnMut(&mut NbtCompound, Position) -> u64,
+    ) -> u64 {
+        if never_changes(name) {
+            return 0;
+        }
+        let hint = self.preference(name);
+        match child {
+            NbtTag::String(_) if holds_text(&TEXT_FIELDS, name) => return 0,
+            NbtTag::List(list)
+                if name == WITH || name == EXTRA || holds_text(&TEXT_LISTS, name) =>
+            {
+                return list
+                    .iter_mut()
+                    .filter(|child| !matches!(child, NbtTag::String(_)))
+                    .map(|child| self.body_value(child, hint, at, compound))
+                    .fold(0, u64::saturating_add);
+            }
+            _ => {}
+        }
+        let NbtTag::String(key) = child else {
+            return self.body_value(child, hint, at, compound);
+        };
+        if let Some((rule, older)) = self.sounds() {
+            if name == SOUND_ID {
+                if rule.sound_id == SoundIdKey::Substitute {
+                    self.map_key(hint, at, key);
+                }
+                return 0;
+            }
+            if source_only_sound(older, key) {
+                *child = direct_sound(core::mem::take(key));
+                return rule.degraded;
             }
         }
-        kept
+        self.map_key(hint, at, key);
+        0
     }
 
-    fn click(&self, event: &mut NbtCompound, field: &str, mapped: &mut Mapped) {
-        if event.get_string(field).map(bare) != Some(SHOW_DIALOG) {
+    fn body_value(
+        &self,
+        tag: &mut NbtTag,
+        hint: Option<&KeyPreference>,
+        at: Position,
+        compound: &mut impl FnMut(&mut NbtCompound, Position) -> u64,
+    ) -> u64 {
+        match tag {
+            NbtTag::Compound(inner) => compound(inner, at),
+            NbtTag::List(list) => self.body_list(list, hint, at, compound),
+            NbtTag::String(key) => {
+                let degraded = match self.sounds() {
+                    Some((rule, older))
+                        if rule.lists == ListSounds::PerString && source_only_sound(older, key) =>
+                    {
+                        *tag = direct_sound(core::mem::take(key));
+                        return rule.degraded;
+                    }
+                    _ => 0,
+                };
+                self.map_key(hint, at, key);
+                degraded
+            }
+            _ => 0,
+        }
+    }
+
+    fn body_list(
+        &self,
+        list: &mut [NbtTag],
+        hint: Option<&KeyPreference>,
+        at: Position,
+        compound: &mut impl FnMut(&mut NbtCompound, Position) -> u64,
+    ) -> u64 {
+        let hint = hint.filter(|preference| preference.reach == Reach::ValueAndList);
+        let direct = self.sounds().is_some_and(|(rule, older)| {
+            rule.lists == ListSounds::AnyDirectsAll
+                && list.iter().any(
+                    |child| matches!(child, NbtTag::String(key) if source_only_sound(older, key)),
+                )
+        });
+        let mut degraded = 0u64;
+        for child in list {
+            let lost = match child {
+                NbtTag::String(key) if direct => {
+                    self.map_key(hint, at, key);
+                    *child = direct_sound(core::mem::take(key));
+                    0
+                }
+                _ => self.body_value(child, hint, at, compound),
+            };
+            degraded = degraded.saturating_add(lost);
+        }
+        degraded
+    }
+
+    fn sounds(&self) -> Option<(SoundRule, Schema)> {
+        let older = Schema::of(self.layouts?.older.protocol)?;
+        Some((self.sound?, older))
+    }
+
+    pub(crate) fn preference(&self, field: &str) -> Option<&'static KeyPreference> {
+        self.prefer
+            .iter()
+            .find(|row| row.field.is_none_or(|named| named == field))
+    }
+
+    fn map_key(&self, hint: Option<&KeyPreference>, at: Position, key: &mut String) {
+        let id = matches!(at, Position::Id | Position::State | Position::Sherds);
+        if !(key.starts_with(NAMESPACE) || id && is_short(key)) {
+            return;
+        }
+        if let Some(substitute) = self.substitute(hint, key) {
+            *key = substitute.to_string();
+        }
+    }
+
+    pub(crate) fn substitute(
+        &self,
+        hint: Option<&KeyPreference>,
+        key: &str,
+    ) -> Option<&'static str> {
+        let rows = KeySubstitute::rows(self.keys, key);
+        let candidates = || {
+            rows.iter()
+                .filter(|row| row.registry != MAP_DECORATION_TYPE)
+        };
+        hint.and_then(|hint| candidates().find(|row| row.registry == hint.registry))
+            .or_else(|| candidates().next())
+            .map(|row| row.substitute)
+    }
+
+    fn cooldown(&self, value: &mut NbtTag) {
+        let NbtTag::Compound(cooldown) = value else {
+            return;
+        };
+        if let Some(NbtTag::String(group)) = child_mut(cooldown, COOLDOWN_GROUP)
+            && let Some(substitute) = cooldown_group(self.keys, group)
+        {
+            *group = substitute.to_string();
+        }
+    }
+
+    fn rename(&self, hop: Direction, key: &mut String) {
+        if self.renames.is_empty() {
+            return;
+        }
+        let name = key.trim_start_matches('!');
+        let renamed = match hop {
+            Direction::Down => DataComponentType::read(name)
+                .and_then(|component| self.renames.iter().find(|row| row.0 == component))
+                .map(|row| row.1),
+            Direction::Up => self
+                .renames
+                .iter()
+                .find(|row| same_key(row.1, name))
+                .map(|row| row.0.as_static_str()),
+        };
+        let Some(renamed) = renamed else {
+            return;
+        };
+        *key = key
+            .chars()
+            .take_while(|&mark| mark == '!')
+            .chain(renamed.chars())
+            .collect();
+    }
+
+    pub(crate) fn up_text(&self, span: &[u8]) -> bool {
+        !(self.conversions.is_empty() && self.key_renames.is_empty())
+            && self.reacts(Direction::Up, span)
+    }
+
+    #[must_use]
+    pub(crate) fn reacts(&self, hop: Direction, span: &[u8]) -> bool {
+        let mut reacts = false;
+        let mut rest = span;
+        let read = split_wire_strings(&mut rest, |string| {
+            reacts = reacts || self.reacts_to(hop, string);
+        });
+        reacts || read.is_err()
+    }
+
+    fn reacts_to(&self, hop: Direction, string: WireString<'_>) -> bool {
+        let (WireString::Key(bytes) | WireString::Value(bytes)) = string;
+        let Ok(text) = core::str::from_utf8(bytes) else {
+            return false;
+        };
+        same_key(LOCK, text)
+            || text == COMPONENTS
+            || hop == Direction::Up && (text == SHOW_ITEM || text == SHOW_ENTITY)
+            || self.fields.iter().any(|row| (row.holds)(text))
+            || hop == Direction::Down
+                && (self.marks_rewrite(string)
+                    || match string {
+                        WireString::Key(_) => self.reacts_to_key(text),
+                        WireString::Value(_) => self.reacts_to_value(text),
+                    })
+    }
+
+    fn reacts_to_key(&self, key: &str) -> bool {
+        key == PREDICATES
+            || source_only_component(self.layouts, key.strip_prefix('!').unwrap_or(key))
+            || source_only_in(self.layouts, KeyTable::EnvironmentAttribute, key)
+    }
+
+    fn reacts_to_value(&self, value: &str) -> bool {
+        !KeySubstitute::named(self.keys, bare_key(value.as_bytes())).is_empty()
+            || self
+                .layouts
+                .and_then(|pair| Schema::of(pair.older.protocol))
+                .is_some_and(|older| source_only_sound(older, value))
+            || block_rule(self.blocks, bare_key(value.as_bytes())).is_some()
+            || source_only_in(self.layouts, KeyTable::BlockEntityType, value)
+    }
+
+    fn up_forms(&self, tag: &mut NbtTag) -> u64 {
+        let mut lost = 0u64;
+        match tag {
+            NbtTag::List(list) => {
+                for child in list {
+                    lost = lost.saturating_add(self.up_forms(child));
+                }
+            }
+            NbtTag::Compound(compound) => {
+                lost = self
+                    .events
+                    .map_or(0, |events| events(Direction::Up, compound));
+                lost = lost.saturating_add(self.apply_fields(Direction::Up, compound));
+                let item = compound
+                    .get(COMPONENTS)
+                    .and(compound.get_string(ID))
+                    .map(ToString::to_string)
+                    .unwrap_or_default();
+                compound.child_tags.retain_mut(|(name, child)| {
+                    if never_changes(name) {
+                        return true;
+                    }
+                    if name == HOVER_EVENT {
+                        return self.keeps_hover(child, &mut lost);
+                    }
+                    if same_key(LOCK, name) {
+                        return self.keeps_lock(Direction::Up, child, &mut lost);
+                    }
+                    let dropped = if let NbtTag::Compound(components) = child
+                        && name == COMPONENTS
+                    {
+                        self.components(Direction::Up, &item, components)
+                    } else {
+                        self.up_forms(child)
+                    };
+                    lost = lost.saturating_add(dropped);
+                    true
+                });
+            }
+            _ => {}
+        }
+        lost
+    }
+
+    fn keeps_hover(&self, event: &mut NbtTag, lost: &mut u64) -> bool {
+        if let NbtTag::Compound(hover) = event {
+            match hover.get_string(ACTION) {
+                Some(SHOW_ITEM) => {
+                    let dropped = self.stack(Direction::Up, hover);
+                    let Ok(dropped) = dropped else {
+                        *lost = lost.saturating_add(1);
+                        return false;
+                    };
+                    *lost = lost.saturating_add(dropped);
+                    return true;
+                }
+                Some(SHOW_ENTITY) if !names_entity(hover) => {
+                    *lost = lost.saturating_add(1);
+                    return false;
+                }
+                _ => {}
+            }
+        }
+        *lost = lost.saturating_add(self.up_forms(event));
+        true
+    }
+
+    fn apply_fields(&self, hop: Direction, compound: &mut NbtCompound) -> u64 {
+        self.fields.iter().fold(0, |lost, row| {
+            let held = compound.child_tags.iter().any(|(key, value)| {
+                (row.holds)(key) || matches!(value, NbtTag::String(value) if (row.holds)(value))
+            });
+            if !held {
+                return lost;
+            }
+            lost.saturating_add((row.convert)(hop, compound))
+        })
+    }
+
+    pub fn lock(&self, hop: Direction, lock: &mut NbtTag) -> Result<u64, Refused> {
+        let root = Walker::new(self, hop)
+            .and_then(|walker| walker.source.stacks.root_node(ITEM_PREDICATE_ROOT));
+        self.saved_nbt(hop, root.ok_or(Refused)?, lock, None)
+    }
+
+    pub fn keeps_lock(&self, hop: Direction, lock: &mut NbtTag, lost: &mut u64) -> bool {
+        let Ok(more) = self.lock(hop, lock) else {
+            *lost = lost.saturating_add(1);
+            return false;
+        };
+        *lost = lost.saturating_add(more);
+        true
+    }
+
+    fn tests_down(&self, tests: &mut NbtCompound) -> u64 {
+        let mut converted = 0u64;
+        let removed = retain_counted(&mut tests.child_tags, |(key, value)| {
+            if source_only_test(self.layouts, key) {
+                return false;
+            }
+            let kind = DataComponentPredicateType::read(key).map(Place::Predicate);
+            let lost = self.convert(Direction::Down, kind, value);
+            lost.map(|lost| converted = converted.saturating_add(lost))
+                .is_ok()
+        });
+        removed.saturating_add(converted)
+    }
+
+    fn click(&self, event: &mut NbtCompound, field: &str, lost: &mut u64) {
+        if !event
+            .get_string(field)
+            .is_some_and(|action| same_key(SHOW_DIALOG, action))
+        {
             return;
         }
         for (name, child) in &mut event.child_tags {
             if let (DIALOG, NbtTag::Compound(dialog)) = (name.as_str(), child) {
-                self.dialog(dialog, mapped);
+                self.dialog(dialog, lost);
             }
         }
     }
 
-    fn dialog(&self, dialog: &mut NbtCompound, mapped: &mut Mapped) {
-        for (name, child) in &mut dialog.child_tags {
+    fn dialog(&self, dialog: &mut NbtCompound, lost: &mut u64) {
+        dialog.child_tags.retain_mut(|(name, child)| {
             match name.as_str() {
-                TITLE | EXTERNAL_TITLE => self.walk(child, mapped),
-                BODY => each(child, |element| self.element(element, mapped)),
-                INPUTS => each(child, |input| self.input(input, mapped)),
+                TITLE | EXTERNAL_TITLE => self.walk(child, TextPlace::Strict, lost),
+                BODY => return self.dialog_body(child, lost),
+                INPUTS => each(child, |input| self.input(input, lost)),
                 ACTION | YES | NO | EXIT_ACTION | ACTIONS => {
-                    each(child, |button| self.button(button, mapped));
+                    each(child, |button| self.button(button, lost));
                 }
-                DIALOGS => each(child, |inline| self.dialog(inline, mapped)),
+                DIALOGS => each(child, |inline| self.dialog(inline, lost)),
                 _ => {}
             }
+            true
+        });
+    }
+
+    fn dialog_body(&self, body: &mut NbtTag, lost: &mut u64) -> bool {
+        match body {
+            NbtTag::Compound(element) => self.element(element, lost),
+            NbtTag::List(elements) => {
+                elements.retain_mut(|element| self.dialog_body(element, lost));
+                true
+            }
+            _ => true,
         }
     }
 
-    fn element(&self, element: &mut NbtCompound, mapped: &mut Mapped) {
+    fn element(&self, element: &mut NbtCompound, lost: &mut u64) -> bool {
+        let dropped = *lost;
         for (name, child) in &mut element.child_tags {
             match (name.as_str(), child) {
-                (CONTENTS, text) => self.walk(text, mapped),
+                (CONTENTS, text) => self.walk(text, TextPlace::Strict, lost),
                 (mcrs_minecraft_item::dialog_field::ITEM, NbtTag::Compound(item)) => {
-                    self.item(item, mapped);
+                    if self.item(item, lost).is_err() {
+                        *lost = dropped.saturating_add(1);
+                        return false;
+                    }
                 }
                 (DESCRIPTION, NbtTag::Compound(message)) if message.get(CONTENTS).is_some() => {
-                    self.element(message, mapped);
+                    self.element(message, lost);
                 }
-                (DESCRIPTION, text) => self.walk(text, mapped),
+                (DESCRIPTION, text) => self.walk(text, TextPlace::Strict, lost),
                 _ => {}
             }
         }
+        true
     }
 
-    fn input(&self, input: &mut NbtCompound, mapped: &mut Mapped) {
+    fn input(&self, input: &mut NbtCompound, lost: &mut u64) {
         for (name, child) in &mut input.child_tags {
             match name.as_str() {
-                LABEL => self.walk(child, mapped),
+                LABEL => self.walk(child, TextPlace::Strict, lost),
                 OPTIONS => each(child, |option| {
                     for (name, display) in &mut option.child_tags {
                         if name == DISPLAY {
-                            self.walk(display, mapped);
+                            self.walk(display, TextPlace::Strict, lost);
                         }
                     }
                 }),
@@ -445,24 +1202,217 @@ impl Hovers {
         }
     }
 
-    fn button(&self, button: &mut NbtCompound, mapped: &mut Mapped) {
+    fn button(&self, button: &mut NbtCompound, lost: &mut u64) {
         for (name, child) in &mut button.child_tags {
             match (name.as_str(), child) {
-                (LABEL | TOOLTIP, text) => self.walk(text, mapped),
-                (ACTION, NbtTag::Compound(action)) => self.click(action, TYPE, mapped),
+                (LABEL | TOOLTIP, text) => self.walk(text, TextPlace::Strict, lost),
+                (ACTION, NbtTag::Compound(action)) => self.click(action, TYPE, lost),
                 _ => {}
             }
         }
     }
 
-    fn key(&self, registry: &str, key: &mut String, mapped: &mut Mapped) {
-        if let Some(row) = KeySubstitute::rows(self.keys, key)
-            .iter()
-            .find(|row| row.registry == registry)
-        {
+    fn key(&self, registry: &str, key: &mut String) {
+        if let Some(row) = KeySubstitute::of(self.keys, key, registry) {
             *key = row.substitute.to_string();
-            mapped.changed = true;
         }
+    }
+}
+
+struct Walker<'h> {
+    rules: &'h NbtRules,
+    hop: Direction,
+    source: &'static Layouts,
+    older: &'static Layouts,
+    json: bool,
+    lost: u64,
+}
+
+impl<'h> Walker<'h> {
+    fn new(rules: &'h NbtRules, hop: Direction) -> Option<Self> {
+        let pair = rules.layouts?;
+        let source = match hop {
+            Direction::Down => pair.older,
+            Direction::Up => pair.newer,
+        };
+        Some(Self {
+            rules,
+            hop,
+            source,
+            older: pair.older,
+            json: false,
+            lost: 0,
+        })
+    }
+
+    fn lose(&mut self, lost: u64) {
+        self.lost = self.lost.saturating_add(lost);
+    }
+
+    fn drop_unheld_removals(&self, components: &mut NbtCompound) -> u64 {
+        let held = |layouts: &Layouts, key: &str| {
+            let names = layouts.data_component_types.names();
+            names.iter().any(|held| same_key(held, key))
+        };
+        retain_counted(&mut components.child_tags, |(name, _)| {
+            if !name.starts_with('!') {
+                return true;
+            }
+            let mut renamed = name.clone();
+            self.rules.rename(self.hop, &mut renamed);
+            renamed
+                .strip_prefix('!')
+                .is_none_or(|key| !held(self.older, key) || held(self.source, key))
+        })
+    }
+
+    fn converts_predicate(
+        &mut self,
+        kind: Option<DataComponentPredicateType>,
+        value: &mut NbtTag,
+    ) -> bool {
+        let converted = self
+            .rules
+            .convert(self.hop, kind.map(Place::Predicate), value);
+        converted.map(|lost| self.lose(lost)).is_ok()
+    }
+}
+
+impl SavedSink for Walker<'_> {
+    fn entry(&mut self, table: NameTable, name: &mut NbtTag) -> Result<(), ShapeError> {
+        match self.hop {
+            Direction::Down => {
+                if table == NameTable::DataComponentType
+                    && let NbtTag::String(key) = name
+                {
+                    self.rules.rename(Direction::Down, key);
+                }
+                let older = Schema::of(self.older.protocol);
+                substitute_entry(table, name, self.rules.keys, older);
+            }
+            Direction::Up => {
+                if table == NameTable::SoundEvent {
+                    let converted = self.rules.convert(Direction::Up, Some(Place::Sound), name);
+                    self.lose(converted.map_err(|Refused| ShapeError::Malformed)?);
+                }
+                let NbtTag::String(key) = name else {
+                    return Ok(());
+                };
+                let registry = table.registry();
+                if let Some(row) = KeySubstitute::rows(self.rules.key_renames, key)
+                    .iter()
+                    .find(|row| registry == row.registry)
+                {
+                    *key = row.substitute.to_string();
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn keeps(&mut self, table: NameTable, member: &NbtTag) -> bool {
+        let NbtTag::String(key) = member else {
+            return true;
+        };
+        let renamed = |row: &(DataComponentType, &str)| same_key(row.0.as_static_str(), key);
+        let kept = self.hop == Direction::Up
+            || KeySubstitute::of(self.rules.keys, key, table.registry()).is_some()
+            || table == NameTable::DataComponentType && self.rules.renames.iter().any(renamed)
+            || !source_only_name(self.rules.layouts, table, key);
+        if !kept && table != NameTable::DataComponentType {
+            self.lose(1);
+        }
+        kept
+    }
+
+    fn text(&mut self, text: &mut NbtTag, place: TextPlace) -> Result<(), ShapeError> {
+        match (self.hop, self.rules.texts) {
+            (Direction::Down, TextForm::Json { .. }) if self.json => {
+                let lost = self
+                    .rules
+                    .json_at(text, place)
+                    .ok_or(ShapeError::Malformed)?;
+                self.lose(lost);
+            }
+            (Direction::Down, _) => self.rules.walk(text, place, &mut self.lost),
+            (Direction::Up, TextForm::Json { read_json, .. }) if self.json => {
+                let lost = read_json(text);
+                self.lose(lost);
+            }
+            (Direction::Up, _) => {
+                let lost = self.rules.tree(Direction::Up, text);
+                self.lose(lost);
+            }
+        }
+        Ok(())
+    }
+
+    fn component_key(&mut self, name: &mut String) {
+        self.rules.rename(self.hop, name);
+    }
+
+    fn predicate(&mut self, id: u16, value: &mut NbtTag) -> bool {
+        self.json = false;
+        let kind = self
+            .source
+            .data_component_predicate_types
+            .key(u32::from(id));
+        self.converts_predicate(kind, value)
+    }
+
+    fn component_predicate(&mut self, name: &str, value: &mut NbtTag) -> bool {
+        self.json = false;
+        self.converts_predicate(DataComponentPredicateType::read(name), value)
+    }
+
+    fn stack(&mut self, item: Option<&str>, components: &mut NbtCompound) {
+        if let Some(stack) = self.rules.stack {
+            let lost = stack(self.hop, item, components);
+            self.lose(lost);
+        }
+        let Some(item) = item else {
+            return;
+        };
+        if self.hop == Direction::Up {
+            let lost = self.drop_unheld_removals(components);
+            self.lose(lost);
+            return;
+        }
+        for (name, _) in &mut components.child_tags {
+            self.component_key(name);
+        }
+        self.lose(components_down(self.rules.layouts, item, components));
+    }
+
+    fn component(
+        &mut self,
+        component: ComponentType,
+        value: &mut NbtTag,
+    ) -> Result<(), ShapeError> {
+        let component = self.source.component_type(u32::from(component.0));
+        if let TextForm::Json { components, .. } = self.rules.texts {
+            self.json = component.is_some_and(|component| components.contains(&component));
+        }
+        let stick = component == Some(DataComponentType::DebugStickState);
+        let place = component.map(Place::Component);
+        if self.hop == Direction::Down && component == Some(DataComponentType::UseCooldown) {
+            self.rules.cooldown(value);
+        }
+        let converted = if stick {
+            self.rules.debug_stick(self.hop, value)
+        } else {
+            self.rules.convert_component(self.hop, place, value)
+        };
+        self.lose(converted.map_err(|Refused| ShapeError::Malformed)?);
+        Ok(())
+    }
+
+    fn losses(&self) -> u64 {
+        self.lost
+    }
+
+    fn set_losses(&mut self, losses: u64) {
+        self.lost = losses;
     }
 }
 
@@ -480,17 +1430,43 @@ fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {
     }
 }
 
-fn bare(key: &str) -> &str {
-    key.strip_prefix(NAMESPACE).unwrap_or(key)
+fn each_text(tag: &mut NbtTag, visit: &mut impl FnMut(&mut NbtCompound)) {
+    match tag {
+        NbtTag::List(texts) => texts.iter_mut().for_each(|text| each_text(text, visit)),
+        NbtTag::Compound(text) => {
+            for (name, child) in &mut text.child_tags {
+                if matches!(name.as_str(), EXTRA | WITH | SEPARATOR | FALLBACK) {
+                    each_text(child, visit);
+                }
+            }
+            visit(text);
+        }
+        _ => {}
+    }
 }
 
-fn marks_rewrite(string: WireString<'_>) -> bool {
-    match string {
-        WireString::Key(key) => key == HOVER_EVENT.as_bytes(),
-        WireString::Value(value) => {
-            value.strip_prefix(NAMESPACE.as_bytes()).unwrap_or(value) == SHOW_DIALOG.as_bytes()
+fn names_entity(hover: &NbtCompound) -> bool {
+    hover
+        .get_string(ID)
+        .is_some_and(|id| ResourceLocation::parse(id).is_some())
+        && valid_uuid(hover.get(UUID))
+}
+
+fn valid_uuid(value: Option<&NbtTag>) -> bool {
+    match value {
+        Some(NbtTag::IntArray(ints)) => ints.len() == UUID_INTS,
+        Some(NbtTag::List(ints)) => {
+            ints.len() == UUID_INTS && ints.iter().all(|int| matches!(int, NbtTag::Int(_)))
         }
+        Some(NbtTag::String(text)) => parse_hyphenated_uuid(text).is_some(),
+        _ => false,
     }
+}
+
+pub fn remove_hovers(text: &mut NbtTag, hover: &str) {
+    each_text(text, &mut |text| {
+        text.child_tags.retain(|(name, _)| name != hover);
+    });
 }
 
 pub(crate) const OBJECT_KEYS: [&str; 3] = [OBJECT, SPRITE, PLAYER];
@@ -503,7 +1479,7 @@ pub enum ObjectContent {
     Literal,
 }
 
-pub fn literal_object(text: &mut NbtCompound) -> bool {
+fn literal_object(text: &mut NbtCompound) -> bool {
     let has = |key: &str| text.child_tags.iter().any(|(name, _)| name == key);
     let object = match text.get_string(TYPE) {
         Some(kind) => kind == OBJECT,
@@ -543,215 +1519,94 @@ pub enum SoundIdKey {
 
 #[derive(Clone, Copy)]
 pub struct SoundRule {
-    pub older: Schema,
     pub degraded: u64,
     pub lists: ListSounds,
     pub sound_id: SoundIdKey,
 }
 
-impl SoundRule {
-    #[must_use]
-    pub const fn of(
-        older: Option<Schema>,
-        degraded: u64,
-        lists: ListSounds,
-        sound_id: SoundIdKey,
-    ) -> Option<Self> {
-        match older {
-            Some(older) => Some(Self {
-                older,
-                degraded,
-                lists,
-                sound_id,
-            }),
-            None => None,
-        }
-    }
-}
-
-pub struct KeyWalk<H: Copy> {
-    pub keys: fn(H, &mut String),
-    pub hint: fn(&str) -> H,
-    pub list_hint: fn(H) -> H,
-    pub sound: Option<SoundRule>,
-}
-
-impl KeyWalk<()> {
-    #[must_use]
-    pub const fn flat(keys: fn((), &mut String), sound: Option<SoundRule>) -> Self {
-        Self {
-            keys,
-            hint: |_| (),
-            list_hint: |hint| hint,
-            sound,
-        }
-    }
-}
-
-impl<H: Copy> KeyWalk<H> {
-    fn source_only(&self, key: &str) -> bool {
-        self.sound
-            .is_some_and(|rule| source_only_sound(rule.older, key))
-    }
-
-    pub fn tag(
-        &self,
-        tag: &mut NbtTag,
-        hint: H,
-        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
-    ) -> u64 {
-        match tag {
-            NbtTag::Compound(inner) => compound(inner),
-            NbtTag::List(list) => self.list(list, hint, compound),
-            NbtTag::String(key) => {
-                let degraded = match self.sound {
-                    Some(rule)
-                        if rule.lists == ListSounds::PerString
-                            && source_only_sound(rule.older, key) =>
-                    {
-                        *tag = direct_sound(core::mem::take(key));
-                        return rule.degraded;
-                    }
-                    _ => 0,
-                };
-                (self.keys)(hint, key);
-                degraded
-            }
-            _ => 0,
-        }
-    }
-
-    pub fn child(
-        &self,
-        name: &str,
-        child: &mut NbtTag,
-        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
-    ) -> u64 {
-        let hint = (self.hint)(name);
-        let NbtTag::String(key) = child else {
-            return self.tag(child, hint, compound);
-        };
-        let Some(rule) = self.sound else {
-            (self.keys)(hint, key);
-            return 0;
-        };
-        if name == SOUND_ID {
-            if rule.sound_id == SoundIdKey::Substitute {
-                (self.keys)(hint, key);
-            }
-            return 0;
-        }
-        if source_only_sound(rule.older, key) {
-            *child = direct_sound(core::mem::take(key));
-            return rule.degraded;
-        }
-        (self.keys)(hint, key);
-        0
-    }
-
-    fn list(
-        &self,
-        list: &mut [NbtTag],
-        hint: H,
-        compound: &mut impl FnMut(&mut NbtCompound) -> u64,
-    ) -> u64 {
-        let hint = (self.list_hint)(hint);
-        let direct = self.sound.is_some_and(|rule| {
-            rule.lists == ListSounds::AnyDirectsAll
-                && list
-                    .iter()
-                    .any(|child| matches!(child, NbtTag::String(key) if self.source_only(key)))
-        });
-        let mut degraded = 0u64;
-        for child in list {
-            let lost = match child {
-                NbtTag::String(key) if direct => {
-                    (self.keys)(hint, key);
-                    *child = direct_sound(core::mem::take(key));
-                    0
-                }
-                _ => self.tag(child, hint, compound),
-            };
-            degraded = degraded.saturating_add(lost);
-        }
-        degraded
-    }
-}
+const TEXT_FIELDS: [&str; 17] = [
+    "minecraft:custom_name",
+    "minecraft:item_name",
+    "CustomName",
+    "description",
+    "title",
+    "author",
+    "style",
+    "LastOutput",
+    "error_message",
+    TEXT,
+    TRANSLATE,
+    FALLBACK,
+    CONTENTS,
+    EXTERNAL_TITLE,
+    LABEL,
+    TOOLTIP,
+    DISPLAY,
+];
+const TEXT_LISTS: [&str; 2] = ["messages", "filtered_messages"];
 
 #[must_use]
-pub fn same_key(known: &str, key: &str) -> bool {
-    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
+fn holds_text(fields: &[&str], name: &str) -> bool {
+    fields.iter().any(|field| same_key(field, name))
 }
 
-pub fn filter_debug_stick(
+fn filter_debug_stick(
     table: &[KeySubstitute],
+    blocks: &[BlockRule],
     direction: Direction,
     state: &mut NbtTag,
-    mut rename: impl FnMut(&mut String, &mut NbtTag),
 ) -> u64 {
     let NbtTag::Compound(state) = state else {
         return 0;
     };
     retain_counted(&mut state.child_tags, |(block, property)| {
-        rename(block, property);
-        direction == Direction::Up || !source_only_block(table, block)
+        direction == Direction::Up
+            || !source_only_block(table, block) && !source_only_property(blocks, block, property)
     })
 }
 
 fn source_only_block(table: &[KeySubstitute], block: &str) -> bool {
-    KeySubstitute::rows(table, &full_key(block))
+    KeySubstitute::rows(table, block)
         .iter()
         .any(|row| row.registry == BLOCK && row.key != row.substitute)
 }
 
-pub fn substitute_key(table: &[KeySubstitute], key: &mut String) {
-    if let Some(row) = KeySubstitute::rows(table, key).first() {
-        *key = row.substitute.to_string();
-    }
+fn source_only_property(blocks: &[BlockRule], block: &str, property: &NbtTag) -> bool {
+    let NbtTag::String(property) = property else {
+        return false;
+    };
+    let block = full_key(block);
+    blocks
+        .binary_search_by_key(&block.as_str(), |rule| rule.block)
+        .ok()
+        .and_then(|at| blocks.get(at))
+        .is_some_and(|rule| rule.dropped.contains(&property.as_str()))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EntryChange {
-    Kept,
-    Substituted,
-    Direct,
-}
-
-#[must_use]
-pub fn substitute_entry(
+fn substitute_entry(
     table: NameTable,
     name: &mut NbtTag,
     keys: &[KeySubstitute],
     older: Option<Schema>,
-) -> EntryChange {
+) {
     let NbtTag::String(key) = name else {
-        return EntryChange::Kept;
+        return;
     };
-    let full = full_key(key);
-    if table == NameTable::SoundEvent && older.is_some_and(|older| source_only_sound(older, &full))
+    if table == NameTable::SoundEvent
+        && let Some(older) = older
     {
-        *name = direct_sound(full);
-        return EntryChange::Direct;
+        let full = full_key(key);
+        if source_only_sound(older, &full) {
+            *name = direct_sound(full);
+            return;
+        }
     }
-    let registry = table.registry();
-    let row = KeySubstitute::rows(keys, &full)
-        .iter()
-        .find(|row| registry == row.registry);
-    let Some(row) = row else {
-        return EntryChange::Kept;
-    };
-    *key = row.substitute.to_string();
-    EntryChange::Substituted
+    if let Some(row) = KeySubstitute::of(keys, key, table.registry()) {
+        *key = row.substitute.to_string();
+    }
 }
 
 #[must_use]
 pub fn full_key(key: &str) -> String {
     ResourceLocationBuf::read(key).map_or_else(|_| key.to_string(), |name| name.to_string())
-}
-
-#[must_use]
-pub fn substitute_of(table: &[KeySubstitute], key: &str) -> Option<&'static str> {
-    KeySubstitute::rows(table, &full_key(key))
-        .first()
-        .map(|row| row.substitute)
 }

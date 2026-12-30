@@ -9,11 +9,10 @@ Source of these values: `assets/minecraft/version.json`, and `assets/mcrs/report
 for the packet ids.
 
 This document states the pause screen and the options screens of the vanilla client. It
-states each option (section 4), except Sensitivity (`client-controls.md`,
-CTRL-VAL-001), and the packets that Render Distance and
-Simulation Distance cause. It uses the terms of `client-widget.md` and `client-list.md` and cites
-their rules for each widget, layout and background. The document does not prescribe an
-architecture.
+states each option (section 4), except the options of `client-controls.md`, section 3. It
+states the packets that Render Distance and Simulation Distance cause. It uses the terms of
+`client-widget.md` and `client-list.md` and cites their rules for each widget, layout and
+background. The document does not prescribe an architecture.
 
 ## 0. Conventions
 
@@ -180,6 +179,7 @@ Out of scope:
 | Fullscreen: default | OFF | MENU-VAL-011 |
 | Improved Transparency: default | OFF | MENU-VAL-012 |
 | Improved Fog: default | ON | MENU-VAL-014 |
+| High Contrast Block Outlines: default | OFF | MENU-VAL-016 |
 | Menu Background Blur: range, default | [0, 10], 5 | MENU-VAL-013 |
 | Draw test of the client: margin | 1 column | MENU-DIST-001 |
 | Render-distance fog: end, length | `16 · r` blocks, `clamp(16 · r / 10, 4, 64)` blocks | MENU-DIST-001 |
@@ -749,10 +749,10 @@ Confidence: medium.
 | 2 | "GUI Scale", "Fullscreen" | 78 | 25 | (58, 80) and (218, 80) |
 | 3 | "Brightness" | 103 | 25 | (58, 105) |
 | 4 | label "Quality & Performance" | 128 | 36 | label box top 148 |
-| 5 | "Render Distance", "Simulation Distance" | 164 | 25 | (58, 166) and (218, 166) |
-| 6 | "Smooth Lighting", "Clouds" | 189 | 25 | (58, 191) and (218, 191) |
-| 7 | "Menu Background Blur", "Improved Fog" | 214 | 25 | (58, 216) and (218, 216) |
-| 8 | "Improved Transparency" | 239 | 25 | (58, 241) |
+| 5 | "Biome Blend", "Render Distance" | 164 | 25 | (58, 166) and (218, 166) |
+| 6 | "Simulation Distance", "Smooth Lighting" | 189 | 25 | (58, 191) and (218, 191) |
+| 7 | "Clouds", "Menu Background Blur" | 214 | 25 | (58, 216) and (218, 216) |
+| 8 | "Improved Fog", "Improved Transparency" | 239 | 25 | (58, 241) and (218, 241) |
 
   - The content height is 233. The list is 174 high, so it scrolls with `M` = 59
     (`client-list.md`, SCRL-AREA-001).
@@ -763,8 +763,8 @@ Confidence: medium.
   - The scrollbar shows at x = 376 (SCRL-BAR-001). Its thumb is 129 high (SCRL-BAR-002).
 
 Provenance: `design` for the set of rows, as MENU-PAUSE-006 states. `source_suggested` for the
-positions. Kind: layout. Confidence: medium. The rows 7 and 8 follow the order of 26.4: "Improved
-Fog" comes before "Improved Transparency".
+positions. Kind: layout. Confidence: medium. Row 8 follows the order of 26.4: "Improved Fog"
+comes before "Improved Transparency".
 
 ### MENU-ACC-001: Rows of the vanilla "Accessibility Settings" screen
 
@@ -793,17 +793,17 @@ Confidence: medium.
 
 - **Behavior:**
   1. The screen keeps the title, the form and the order of MENU-ACC-001.
-  2. The list holds two rows. Row 0 holds "Controls..." alone, at the index 0. "Narrator" does
+  2. The list holds three rows. Row 0 holds "Controls..." alone, at the index 0. "Narrator" does
      not show. Row 1 holds "Menu Background Blur" at the index 0 and "FOV Effects" at the
-     index 1.
+     index 1. Row 2 holds "High Contrast Block Outlines" alone, at the index 0.
   3. "Controls..." keeps the caption, the size and the action of MENU-ACC-001, step 2.
   4. The row of the footer (WID-LAY-006) holds only "Done". "Done" keeps its vanilla size,
      150 × 20. The footer frame places the row with its one child (WID-LAY-011). Escape and
      "Done" act as MENU-SUB-002 states.
 - **Postconditions:** at W = 427 and H = 240:
   - "Controls..." is at (58, 37). "Menu Background Blur" is at (58, 62). "FOV Effects" is at
-    (218, 62). "Done" is at (138, 214).
-  - The content height is 54, so the list does not scroll.
+    (218, 62). "High Contrast Block Outlines" is at (58, 87). "Done" is at (138, 214).
+  - The content height is 79, so the list does not scroll.
 
 Provenance: `design` for the set of widgets, as MENU-PAUSE-006 states. "Controls..." is in the
 set because mcrs has the "Controls" screen (MENU-DEV-002). `source_suggested` for the
@@ -831,12 +831,14 @@ The options are on these screens:
 | Improved Transparency | "Video Settings", section "Quality & Performance" | MENU-VAL-012 |
 | Menu Background Blur | "Video Settings", section "Quality & Performance", and "Accessibility Settings" | MENU-VAL-013 |
 | Improved Fog | "Video Settings", section "Quality & Performance" | MENU-VAL-014 |
+| Biome Blend | "Video Settings", section "Quality & Performance" | MENU-VAL-015 |
+| High Contrast Block Outlines | "Accessibility Settings" | MENU-VAL-016 |
 
 The rules MENU-DIST-001 to MENU-DIST-005 state the effect of Render Distance and Simulation
 Distance. The rules MENU-DISP-001 to MENU-DISP-005 state the effect of Max Framerate, VSync and
 Fullscreen. `client-fog.md` states the effect of Improved Fog and of Improved Transparency. `client-widget.md`,
 WID-SCR-005, states the effect of Menu Background Blur.
-`client-controls.md`, CTRL-VAL-001, states the option Sensitivity.
+`client-controls.md`, section 3, states the options of "Controls" and of "Mouse Settings".
 
 ### MENU-VAL-001: FOV
 
@@ -1337,8 +1339,8 @@ Confidence: medium.
      U+000A (`client-tooltip.md`, section 0.3).
   3. Each change applies from the next frame. `client-fog.md` states the effect of each value.
      A change does not build the chunk meshes again.
-  4. Each change writes the options file (MENU-SAVE-001). The options file stores the value
-     under the key `improvedFog`.
+  4. Each change writes the options file (MENU-SAVE-001). The vanilla options file stores the
+     value under the key `improvedFog`. mcrs stores it under the key `improved_fog`.
 - **Postconditions:**
   - The captions are "Improved Fog: ON" and "Improved Fog: OFF".
   - In the frame after a change to ON, the terrain at the end of the render distance has the
@@ -1346,6 +1348,38 @@ Confidence: medium.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The sentence about the
 chunk meshes is `source_suggested` with confidence medium.
+
+### MENU-VAL-015: Biome Blend
+
+- **Behavior:**
+  1. The widget is an option slider over the integer range [0, 7] (WID-SLD-005). The value is the
+     radius of `biome-tint.md`, TINT-BLD-002, which states the default and the value texts.
+  2. The caption is `options.generic_value` with `options.biomeBlendRadius`, "Biome Blend", and
+     the value text.
+  3. Each change builds the chunk meshes again (`biome-tint.md`, TINT-CHG-001).
+- **Postconditions:** the caption of the value 0 is "Biome Blend: OFF (Fastest)". The caption of the
+  default is "Biome Blend: 5x5 (Normal)".
+
+Provenance: `source_suggested`; `black_box_confirmed` for the English texts. Kind: semantic.
+Confidence: medium.
+
+### MENU-VAL-016: High Contrast Block Outlines
+
+- **Behavior:**
+  1. The widget is a Boolean cycle button (WID-CYC-001, step 4), with the caption form "name
+     and value". Its name is `options.accessibility.high_contrast_block_outline`. The default is
+     OFF.
+  2. For each value, the tooltip is
+     `options.accessibility.high_contrast_block_outline.tooltip`.
+  3. Each change applies from the next frame. `client-block-visuals.md`, CBV-OUT-004 and
+     CBV-OUT-005, state the look of the outline for each value.
+  4. Each change writes the options file (MENU-SAVE-001). The vanilla options file stores the
+     value under the key `highContrastBlockOutline`. mcrs stores it under the key
+     `high_contrast_block_outline`.
+- **Postconditions:** after a change to ON, the outline of the aimed block is cyan with a black
+  border.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ## 5. GUI scale
 
@@ -1424,10 +1458,11 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 ### MENU-SAVE-001: When the client writes the options file
 
 - **Observer:** the options file, as the client reads it at the next start.
+- **Keys:** the options file of mcrs is `options.json`, and its keys are its own. A rule that
+  gives a key of the vanilla options file says "vanilla options file".
 - **Behavior:** the client writes the options file at these moments:
-  1. after each change of the value of an option cycle button by an activation. Smooth
-     Lighting, Clouds, GUI Scale, VSync, Fullscreen, Improved Fog and Improved Transparency are
-     such buttons;
+  1. after each change of the value of an option cycle button by an activation. An option cycle
+     button is a cycle button that shows an option, for example Smooth Lighting;
   2. each time that the options screen or an option sub-screen is removed: it closes, or
      another screen replaces it. For example, the options screen is removed when a sub-screen
      opens;
@@ -1445,7 +1480,10 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
     write of step 2 includes it.
   - The close of the pause screen writes nothing.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment:
+`client-controls.md`, CTRL-EXP-06, for step 1; CTRL-EXP-01, CTRL-EXP-02 and CTRL-EXP-03 for step 2.
+For steps 3 to 5, join a world with no screen open. Press F11, then F3 + H, then F3 + P. Record the
+time of the last change of `options.txt` before the first key and after each key or chord.
 
 ### MENU-SAVE-002: Stop of the client
 
@@ -1571,10 +1609,13 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Rule:** MENU-PAUSE-006, MENU-OPT-003, MENU-VID-002, MENU-ACC-002.
 - **Reference:** each screen shows all the widgets of MENU-PAUSE-003, MENU-OPT-002,
   MENU-VID-001 and MENU-ACC-001.
+- **Reason:** a screen shows only the widgets whose function mcrs has. A widget with no function
+  has no effect for the player.
 - **Visible to the client:** yes. The screens have fewer widgets, and the layout rules place the
   other widgets at other positions.
-- **Test:** a differential test compares the bounds of each widget of mcrs with the rules of
-  the rules of MENU-PAUSE-006, MENU-OPT-003, MENU-VID-002 and MENU-ACC-002. It does not compare them with a vanilla capture.
+- **Test:** a differential test compares the bounds of each widget of mcrs with
+  MENU-PAUSE-006, MENU-OPT-003, MENU-VID-002 and MENU-ACC-002. It does not compare them with a
+  vanilla capture.
 
 ### MENU-DEV-003: The Clouds button has two values
 
@@ -1674,7 +1715,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ### MENU-DEV-008: The range and the default of Render Distance
 
-- **Rule:** MENU-VAL-007, step 3; MENU-VAL-008, step 3; the edge case of MENU-DIST-004.
+- **Rule:** MENU-VAL-007, step 3; MENU-VAL-008, step 3; MENU-DIST-003, step 8; MENU-DIST-004.
 - **Reference:** the range is [2, 32], or [2, 16] with a small heap of the Java runtime. The
   default is 12. Each vanilla server clamps its server view distance to [2, 32]. The largest
   Simulation Distance is 32, or 16 with a small heap.
@@ -1684,6 +1725,23 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
      of a player can thus reach 96 columns. The load level from player tickets uses the same
      clamp (`block-simulation.md`, B.4, DEV-10).
   3. The largest Simulation Distance is 32 on each client (MENU-VAL-008, step 3).
+  4. The server view distance `V` of MENU-DIST-003 is a limit in the range [2, 96]. A dimension
+     can have a limit, and a player can have a limit.
+     - When the player has a limit, `V` is the limit of the player. This limit can be more or less
+       than the limit of the dimension.
+     - When the player has no limit, `V` is the limit of the dimension.
+     - When neither has a limit, `V` is 16. In a local world, the limit of each dimension is 96.
+  5. When a limit starts, changes or ends, the server computes `d` again at its next tick, as for
+     a `client_information`.
+  6. The limit of a player stays with the player across a respawn and a change of dimension. It
+     ends when the player leaves the server. After a change of dimension, the server computes `d`
+     with the limit of the new dimension when the player has no limit.
+  7. When `d` changes, the server sends `set_chunk_cache_radius` with the new `d` to that player.
+     The `login` carries `d` as its chunk radius. MENU-DIST-003, step 8, does not apply to a
+     server of mcrs.
+  8. MENU-DIST-004 does not apply to the server of a local world of mcrs. That server does not
+     read Render Distance of the host. The host lowers and raises its own view with its
+     `client_information`, as each other player does.
 - **Reason:** mcrs sets the range, the default and the largest Simulation Distance itself. mcrs does not run in a Java runtime, so no condition on a heap applies.
 - **Visible to the client:** yes. The slider of mcrs goes to 96, and a new client starts with
   32. A vanilla server clamps the request of 96 to its own server view distance
@@ -1721,7 +1779,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Rule:** MENU-SAVE-001; steps 2, 3 and 5 and the first two postconditions of MENU-DIST-002;
   the last postcondition of MENU-DIST-004, of MENU-SUB-002 and of MENU-SCALE-003; the
   postconditions of MENU-OPT-001; the moments of MENU-SAVE-003, step 4. `client-controls.md`,
-  CTRL-DEV-002, applies this entry to Sensitivity.
+  CTRL-DEV-002, applies this entry to the options of that document.
 - **Reference:** the rules. The client writes the options file at the moments of MENU-SAVE-001.
   A change of a slider and a change by the Ctrl wheel wait for the removal of the options screen
   or of an option sub-screen. In the play state, the client sends `client_information` at the
@@ -1785,7 +1843,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   - A press of a cycle button sends nothing. No option of a cycle button is in the client
     information.
   - In a local world, when the host raises `o`, the client sends the new value in the frame of
-    the change. The new columns arrive after the next tick of the server (MENU-DIST-004).
+    the change. The new columns arrive after the next tick of the server (MENU-DIST-003 and
+    MENU-DEV-008, steps 5 and 8).
   - After a change of Render Distance while the connection is not in the play state, a larger
     stored value goes in the first frame of the play state. A smaller stored value goes in the
     first frame of the play state at least 600 ms after its last change. When the stored value
@@ -1797,13 +1856,14 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   file and the server follow that state, with work in proportion to the change. A write does not
   wait for the removal of a screen. The reference writes a change of a slider only at the removal
   of a screen. After a crash or a kill of the process, the options file holds the options of the
-  last write that came to its end. A change that still waited (steps 2 and 3) is lost. The wait of
-  a smaller view distance (MENU-DEV-014) and the comparison with the last `client_information`
-  put a limit on the traffic to the server.
+  last write that replaced the file. A write replaces the file in one step, before the write
+  ends. A change that still waited (steps 2 and 3) is lost. The wait of a smaller view distance
+  (MENU-DEV-014) and the comparison with the last `client_information` put a limit on the traffic
+  to the server.
 - **Visible to the client:** yes.
   - The time of the options file differs. A crash or a kill of the process can occur while the
     options screen or an option sub-screen is open. Then mcrs starts with the options of the last
-    write that came to its end. A change that still waited for the release of the left button or
+    write that replaced the file. A change that still waited for the release of the left button or
     for a write that ran is lost. The reference starts with the values of its last write.
   - A server gets a larger view distance in the frame of the change, and a smaller one 600 ms
     after its last change (MENU-DEV-014). The reference sends it at the next moment of
@@ -1946,10 +2006,8 @@ Confidence: high.
     a moment of MENU-SAVE-001.
   - A server gets a value below `s` 600 ms after the last change of `o`, also after the close of
     the screen.
-  - In a local world, the server takes the stored `o` at the end of each tick (MENU-DIST-004).
-    Thus each player of that world gets `set_chunk_cache_radius` for the values that `o` has at
-    the ends of the ticks of a drag. A smaller `o` lowers `V`, and thus the view of the host, at
-    the next tick. Section 10, item 1, asks if this is correct.
+  - In a local world, a drag of the host changes only the view of the host (MENU-DEV-008,
+    step 8). The other players of that world get no packet for it.
 - **Test:** a differential test does not compare the images or the packets during a drag of
   Render Distance, and in the 600 ms after the last change of `o`. It compares the image and the
   view distance of the last `client_information` after that time. A conformance test of mcrs
@@ -1978,6 +2036,15 @@ high.
 - **Bug reference:** none.
 - **Test:** a differential test does not compare the debug screen after a close with the debug
   modifier down.
+
+### MENU-DEV-016: Biome Blend applies at once
+
+- **Rule:** MENU-VAL-015, and the column "Sliders that wait" of the table of screen properties.
+- **Reference:** the slider of Biome Blend waits (WID-SLD-007, step 2).
+- **mcrs:** the slider applies at once (WID-SLD-007, step 1). Each change of the value builds the
+  chunk meshes again. A section keeps its old colours until its new mesh is ready.
+- **Reason:** the player sees the effect during the drag, as with Render Distance (MENU-DEV-014).
+- **Test:** a differential test compares the frames only after the new chunk meshes are ready.
 
 ---
 

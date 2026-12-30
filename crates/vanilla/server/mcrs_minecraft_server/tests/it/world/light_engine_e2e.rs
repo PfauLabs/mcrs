@@ -1,6 +1,7 @@
 use bevy_app::{App, Last};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Entity, ResMut, Resource, World};
+use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SkyLight};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
@@ -8,12 +9,12 @@ use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
 };
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -117,7 +118,7 @@ fn spawn_dimension(id: &str, dimension_type: &str) -> (App, Entity) {
     let mut app = host_app::make_host_app();
     host_app::enable_lighting(&mut app);
     host_app::enqueue_spawn(&mut app, id, dimension_type);
-    drain_dim_spawn_queue(&mut app);
+    crate::host_app::spawn_enqueued(&mut app);
 
     let mut handles = app.world_mut().query::<(Entity, &DimSubAppHandle)>();
     let handle = handles
@@ -125,6 +126,7 @@ fn spawn_dimension(id: &str, dimension_type: &str) -> (App, Entity) {
         .map(|(entity, _)| entity)
         .next()
         .expect("one sub-app handle");
+    host_app::leave_missing_columns_unanswered(&mut app, handle);
     (app, handle)
 }
 
@@ -267,10 +269,10 @@ fn a_torch_sends_one_delta_carrying_only_the_rows_it_changed() {
     assert_eq!(captured.len(), 1, "one change for one column");
     let packet = &captured[0];
     assert_eq!(packet.column, ColumnPos::new(0, 0));
-    let PacketPayload::LightUpdate(ClientboundLightUpdate { x, z, light_data }) = &packet.payload
-    else {
+    let PacketPayload::LightUpdate(update) = &packet.payload else {
         unreachable!("filtered above");
     };
+    let ClientboundLightUpdate { x, z, light_data } = &**update;
     assert_eq!((x.0, z.0), (0, 0));
 
     let rows = unpack_light_data(light_data.clone(), WIRE_ROWS).expect("the delta decodes");
@@ -321,7 +323,6 @@ fn the_column_under_the_player_is_lit_before_the_far_ones() {
     sub_app.insert_resource(LightBudget {
         cells_per_epoch: 1,
         epochs_in_flight: 1,
-        ..LightBudget::default()
     });
     let world = sub_app.world_mut();
     let dimension = world
@@ -332,7 +333,7 @@ fn the_column_under_the_player_is_lit_before_the_far_ones() {
     world.spawn((
         Player,
         Owner(PlayerSession(1)),
-        Transform::from_xyz(8.0, 64.0, 8.0),
+        Transform::from_translation(DVec3::new(8.0, 64.0, 8.0)),
     ));
     app.update();
     let world = host_app::sub_app(&mut app, label).world_mut();

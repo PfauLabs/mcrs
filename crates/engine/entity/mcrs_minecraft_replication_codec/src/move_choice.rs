@@ -11,7 +11,7 @@ pub(crate) const POSITION_REFRESH: u64 = 60;
 
 pub(crate) const UPDATES_PER_SYNC: u32 = 400;
 
-pub(crate) const KEYFRAME_INTERVAL_TICKS: u64 = 100;
+pub(crate) const SYNC_INTERVAL_TICKS: u64 = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Resync {

@@ -1,29 +1,32 @@
 use crate::SimulationVolume;
 use crate::access::SectionProperties;
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
-use crate::message::{Message, MessageBody, PlaceWrite, UpdateRequest};
-use crate::output::WriteOutcome;
-use crate::output::{BlockWrite, Destroyed, StepOutput};
+use crate::message::{CellWrite, Message, MessageBody, PlaceWrite, UpdateRequest};
+use crate::output::{
+    BlockWrite, Broken, BrokenPart, Destroyed, KEPT_POSITIONS, StartedFall, StepOutput,
+};
 use crate::region::Region;
-use crate::shard::{BlockShard, Env, KernelConfig, StepState};
+use crate::shard::{BlockShard, BreakInput, KernelConfig, PlaceInput};
 use core::mem;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, Movement, StepBlocks, StepSchedule, StepUpdates, StepWrites,
-    WriteId, WriteIdRange, WriteKind, WriteRefusal, WriteResult,
+    BlockBehaviour, BlockFacts, FactFlags, Movement, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites, WriteKind, WriteRefusal,
 };
-use mcrs_minecraft_collision_query::BodyView;
-use mcrs_minecraft_collision_shape::Aabb as BodyBox;
+use mcrs_minecraft_collision_query::Occupants;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, Footprints, GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
+use mcrs_minecraft_simulation_queue::ChainOrder;
 use mcrs_minecraft_simulation_queue::{BlockEvent, QueuedEvent};
-use mcrs_minecraft_simulation_queue::{ChainOrder, OrderingPolicy};
 use mcrs_minecraft_simulation_queue::{PositionedTick, TickQueue};
 use mcrs_minecraft_volume::{Access, SectionBlocks, Unavailable};
 use mcrs_minecraft_voxel_shape::Aabb as ShapeBox;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use Direction::{Down, East, North, South, Up, West};
+
+const CASCADE_LIMIT: u16 = 512;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Lane {
@@ -56,13 +59,13 @@ fn due_after(now: GameTick, delay: i32) -> GameTick {
     GameTick(now.0.saturating_add(i64::from(delay)))
 }
 
-pub(crate) struct Cx<'a, K: Kinds, V, F, B> {
+pub(crate) struct Cx<'a, K: Kinds, V, B> {
     pub(crate) shard: &'a mut BlockShard<K>,
     pub(crate) block_ticks: &'a mut TickQueue<K::Block>,
     pub(crate) fluid_ticks: &'a mut TickQueue<K::Fluid>,
     pub(crate) volume: &'a mut V,
     pub(crate) out: &'a mut StepOutput<K>,
-    pub(crate) facts: &'a F,
+    pub(crate) facts: &'a BlockFacts<K>,
     pub(crate) behaviour: &'a B,
     pub(crate) config: &'a KernelConfig,
     pub(crate) now: GameTick,
@@ -78,39 +81,11 @@ pub(crate) struct TileCx<'a, K: Kinds> {
     pub(crate) overflowed: bool,
 }
 
-impl<'a, K, V, F, B> Cx<'a, K, V, F, B>
+impl<K, V, B> Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
 {
-    pub(crate) fn new<P: OrderingPolicy>(
-        state: StepState<'a, K>,
-        volume: &'a mut V,
-        out: &'a mut StepOutput<K>,
-        env: &Env<'a, F, B, P>,
-        now: GameTick,
-    ) -> Self {
-        let StepState {
-            shard,
-            block_ticks,
-            fluid_ticks,
-        } = state;
-        Self {
-            shard,
-            block_ticks,
-            fluid_ticks,
-            volume,
-            out,
-            facts: env.facts,
-            behaviour: env.behaviour,
-            config: env.config,
-            now,
-            chain_order: env.policy.chain_order(),
-            task: None,
-        }
-    }
-
     pub(crate) fn fits(&mut self, at: BlockPos, state: BlockStateId) -> bool {
         let Some(task) = &mut self.task else {
             return true;
@@ -279,11 +254,10 @@ where
     }
 }
 
-impl<K, V, F, B> StepBlocks for Cx<'_, K, V, F, B>
+impl<K, V, B> StepBlocks for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn state(&mut self, pos: BlockPos) -> Result<BlockStateId, Unavailable> {
@@ -291,11 +265,10 @@ where
     }
 }
 
-impl<K, V, F, B> StepWrites for Cx<'_, K, V, F, B>
+impl<K, V, B> StepWrites for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn set(
@@ -307,13 +280,16 @@ where
     ) -> bool {
         self.set(pos, state, flags, limit)
     }
+
+    fn start_fall(&mut self, pos: BlockPos, state: BlockStateId) {
+        self.out.falls.push(StartedFall { pos, state });
+    }
 }
 
-impl<K, V, F, B> StepSchedule<K> for Cx<'_, K, V, F, B>
+impl<K, V, B> StepSchedule<K> for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn now(&self) -> GameTick {
@@ -353,11 +329,10 @@ where
     }
 }
 
-impl<K, V, F, B> StepUpdates<K> for Cx<'_, K, V, F, B>
+impl<K, V, B> StepUpdates<K> for Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     fn update_neighbours(&mut self, pos: BlockPos, source: K::Block, skip: Option<Direction>) {
@@ -391,11 +366,10 @@ where
     }
 }
 
-impl<K, V, F, B> Cx<'_, K, V, F, B>
+impl<K, V, B> Cx<'_, K, V, B>
 where
     K: Kinds,
     V: SimulationVolume,
-    F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
     pub(crate) fn set(
@@ -415,7 +389,6 @@ where
                 self.send(
                     stamp,
                     MessageBody::Set {
-                        id: None,
                         kind: WriteKind::Set,
                         pos,
                         state,
@@ -434,146 +407,204 @@ where
 
     pub(crate) fn write(
         &mut self,
-        id: Option<WriteId>,
         kind: WriteKind,
         pos: BlockPos,
         state: BlockStateId,
         flags: BlockUpdateFlags,
         limit: u16,
     ) {
-        let body = MessageBody::Set {
-            id,
-            kind,
-            pos,
-            state,
-            flags,
-            limit,
-        };
-        if self.task.is_some() && !matches!(kind, WriteKind::Set) {
-            let stamp = self.shard.clock.stamp(self.now);
-            self.defer(stamp, body);
-            return;
-        }
         let result = match self.volume.access(SectionPos::from(pos)) {
-            Access::Write => self.resolve_and_write(id, kind, pos, state, flags, limit),
+            Access::Write => self.resolve_and_write(kind, pos, state, flags, limit),
             Access::Read | Access::Foreign => {
                 let stamp = self.shard.clock.stamp(self.now);
-                self.send(stamp, body);
+                self.send(
+                    stamp,
+                    MessageBody::Set {
+                        kind,
+                        pos,
+                        state,
+                        flags,
+                        limit,
+                    },
+                );
                 return;
             }
-            Access::Unloaded => WriteResult::Refused(WriteRefusal::Unloaded),
-            Access::Outside => WriteResult::Refused(WriteRefusal::OutsideWorld),
+            Access::Unloaded => Err(WriteRefusal::Unloaded),
+            Access::Outside => Err(WriteRefusal::OutsideWorld),
         };
-        if matches!(result, WriteResult::Refused(_)) {
+        if result.is_err() {
             bump(&mut self.out.report.refused_sets);
         }
-        if let Some(id) = id {
-            self.out.outcomes.push(WriteOutcome { id, pos, result });
+        self.report(result);
+    }
+
+    fn report(&mut self, result: Result<bool, WriteRefusal>) {
+        let report = &mut self.out.report;
+        match result {
+            Ok(true) => bump(&mut report.changed_writes),
+            Ok(false) => {}
+            Err(refusal) => report.first_refusal = report.first_refusal.or(Some(refusal)),
         }
     }
 
     fn resolve_and_write(
         &mut self,
-        id: Option<WriteId>,
         kind: WriteKind,
         pos: BlockPos,
         state: BlockStateId,
         flags: BlockUpdateFlags,
         limit: u16,
-    ) -> WriteResult {
-        let behaviour = self.behaviour;
-        let resolved = match kind {
-            WriteKind::Set => Ok(state),
-            WriteKind::Adapt { listed } => behaviour
-                .adapt_state(state, pos, listed, |at| match self.state(at) {
-                    Err(Unavailable::Unloaded) => Ok(BlockStateId::AIR),
-                    read => read,
-                })
-                .map_err(|_| WriteRefusal::Unloaded),
+    ) -> Result<bool, WriteRefusal> {
+        let WriteKind::Adapt { listed } = kind else {
+            return Ok(self.set(pos, state, flags, limit));
         };
-        match resolved {
-            Ok(state) => {
-                let changed = self.set(pos, state, flags, limit);
-                if changed && matches!(kind, WriteKind::Adapt { .. }) {
-                    self.shard.follow_ups.push((id, pos));
-                }
-                self.written(pos, changed)
-            }
-            Err(refusal) => WriteResult::Refused(refusal),
+        let behaviour = self.behaviour;
+        let adapted = behaviour
+            .adapt_state(state, pos, listed, |at| match self.state(at) {
+                Err(Unavailable::Unloaded) => Ok(BlockStateId::AIR),
+                read => read,
+            })
+            .map_err(|_| WriteRefusal::Unloaded)?;
+        let changed = self.set(pos, adapted, flags, limit);
+        if changed {
+            self.shard.follow_ups.push(pos);
         }
+        Ok(changed)
     }
 
-    pub(crate) fn run_follow_ups(&mut self, range: Option<WriteIdRange>) {
+    pub(crate) fn run_follow_ups(&mut self) {
         let mut pending = mem::take(&mut self.shard.follow_ups);
-        pending.retain(|&(id, pos)| {
-            let selected = range.is_none_or(|range| id.is_some_and(|id| range.contains(id)));
-            if !selected {
-                return true;
-            }
+        for pos in pending.drain(..) {
             let Ok(state) = self.state(pos) else {
-                return false;
+                continue;
             };
-            let block = self.facts.block_of(state);
+            let block = self.facts.of(state).block;
             self.update_neighbours(pos, block, None);
-            if self.facts.has_analog_output(state) {
+            if self.facts.is(state, FactFlags::ANALOG_OUTPUT) {
                 self.update_comparators(pos, block);
             }
-            false
-        });
-        pending.append(&mut self.shard.follow_ups);
+        }
+        pending.shrink_to(KEPT_POSITIONS);
         self.shard.follow_ups = pending;
     }
 
-    pub(crate) fn place(
-        &mut self,
-        id: WriteId,
-        clicked: BlockPos,
-        limit: u16,
-        write: Option<&PlaceWrite>,
-        bodies: &impl BodyView,
-    ) {
-        let (pos, result) = match write {
-            Some(write) => self.resolve_place(clicked, limit, write, bodies),
-            None => (clicked, WriteResult::Refused(WriteRefusal::NotPlaceable)),
-        };
-        if matches!(result, WriteResult::Refused(_)) {
-            bump(&mut self.out.report.refused_placements);
+    pub(crate) fn write_cells(&mut self, cells: &[CellWrite]) {
+        for cell in cells {
+            self.write(cell.kind, cell.pos, cell.state, cell.flags, CASCADE_LIMIT);
         }
-        self.out.outcomes.push(WriteOutcome { id, pos, result });
+        self.run_follow_ups();
+    }
+
+    pub(crate) fn break_block(&mut self, BreakInput { pos, expected }: BreakInput) {
+        let state = match self.state(pos) {
+            Ok(state) => state,
+            Err(why) => return self.report(Err(why.into())),
+        };
+        if expected.is_some_and(|expected| expected != state) {
+            return;
+        }
+        let behaviour = self.behaviour;
+        let pair = behaviour.other_part(pos, state, |at| self.state(at));
+        let hit = self.broken_part(pos, state);
+        let other = pair.map(|other| self.broken_part(other.pos, other.state));
+        let hit_is_main = pair.is_none_or(|other| other.hit_is_main);
+        self.out.broken = Some(Broken {
+            hit,
+            other,
+            hit_is_main,
+        });
+        let [first, last] = if hit_is_main {
+            [other, Some(hit)]
+        } else {
+            [Some(hit), other]
+        };
+        for part in [first, last].into_iter().flatten() {
+            if part.left != part.state {
+                let flags = BlockUpdateFlags::ALL;
+                self.write(WriteKind::Set, part.pos, part.left, flags, CASCADE_LIMIT);
+            }
+        }
+    }
+
+    fn broken_part(&self, pos: BlockPos, state: BlockStateId) -> BrokenPart {
+        let left = if self.facts.is(state, FactFlags::AIR) {
+            state
+        } else {
+            self.facts.of(state).block_of_fluid
+        };
+        BrokenPart { pos, state, left }
+    }
+
+    pub(crate) fn place(&mut self, place: PlaceInput<'_, impl Occupants>) {
+        if let Err(reason) = self.resolve_place(place) {
+            self.report(Err(reason));
+        }
     }
 
     fn resolve_place(
         &mut self,
-        clicked: BlockPos,
-        limit: u16,
-        write: &PlaceWrite,
-        bodies: &impl BodyView,
-    ) -> (BlockPos, WriteResult) {
+        PlaceInput { write, entities }: PlaceInput<'_, impl Occupants>,
+    ) -> Result<(), WriteRefusal> {
         let behaviour = self.behaviour;
-        let placement = match behaviour.place(&write.request, |at| self.state(at)) {
-            Ok(placement) => placement,
-            Err(refusal) => return (clicked, WriteResult::Refused(refusal)),
-        };
+        let placement = behaviour.place(&write.request, |at| self.state(at))?;
         let target = placement.target;
-        let access = self.volume.access(SectionPos::from(target));
-        let refusal =
-            if access == Access::Write && self.obstructed(target, placement.state, write, bodies) {
-                Some(WriteRefusal::Obstructed)
-            } else {
-                access.check_write().err().map(WriteRefusal::from)
-            };
-        if let Some(refusal) = refusal {
-            return (target, WriteResult::Refused(refusal));
+        self.volume.access(SectionPos::from(target)).check_write()?;
+        if self.obstructed(target, placement.state, write, entities) {
+            return Err(WriteRefusal::Obstructed);
         }
-        let changed = self.set(target, placement.state, BlockUpdateFlags::ALL, limit);
-        (target, self.written(target, changed))
+        let Some(additional) = placement.additional else {
+            let changed = self.set(
+                target,
+                placement.state,
+                BlockUpdateFlags::ALL,
+                CASCADE_LIMIT,
+            );
+            self.report(Ok(changed));
+            return Ok(());
+        };
+        let other = additional.pos;
+        if target == other {
+            return Err(WriteRefusal::NotPlaceable);
+        }
+        self.volume.access(SectionPos::from(other)).check_write()?;
+        let first = self.stage_part(target, placement.state)?;
+        let last = match self.stage_part(other, additional.state) {
+            Ok(write) => write,
+            Err(reason) => {
+                if let Some(write) = first {
+                    self.volume.set_block(target, write.old)?;
+                }
+                return Err(reason);
+            }
+        };
+        let writes = first.into_iter().chain(last);
+        self.out.writes.extend(writes.clone());
+        for write in writes {
+            let current = self.volume.block(write.pos) == Ok(write.new);
+            self.notify_removal(write);
+            if current && self.holds_block_of(write.pos, write.new) {
+                self.after_removal(write, CASCADE_LIMIT);
+            }
+            self.report(Ok(true));
+        }
+        Ok(())
     }
 
-    fn written(&mut self, pos: BlockPos, changed: bool) -> WriteResult {
-        match self.state(pos) {
-            Ok(state) => WriteResult::Written { state, changed },
-            Err(unavailable) => WriteResult::Refused(unavailable.into()),
+    fn stage_part(
+        &mut self,
+        pos: BlockPos,
+        new: BlockStateId,
+    ) -> Result<Option<BlockWrite>, WriteRefusal> {
+        if self.volume.block(pos)? == new {
+            return Ok(None);
         }
+        let old = self.volume.set_block(pos, new)?;
+        Ok(Some(BlockWrite {
+            pos,
+            old,
+            new,
+            flags: BlockUpdateFlags::ALL,
+        }))
     }
 
     fn obstructed(
@@ -581,34 +612,33 @@ where
         pos: BlockPos,
         state: BlockStateId,
         write: &PlaceWrite,
-        bodies: &impl BodyView,
+        entities: &impl Occupants,
     ) -> bool {
         let shape = self.facts.collision_boxes(state);
         let origin = pos.as_dvec3();
         let placed = |bounds: &ShapeBox| {
-            BodyBox::new(bounds.min.as_dvec3(), bounds.max.as_dvec3()).translate(origin)
+            Aabb::new(bounds.min.as_dvec3(), bounds.max.as_dvec3()).translate(origin)
         };
         let Some(reach) = shape
             .iter()
             .map(placed)
-            .reduce(|all, bounds| BodyBox::new(all.min.min(bounds.min), all.max.max(bounds.max)))
+            .reduce(|all, bounds| Aabb::new(all.min.min(bounds.min), all.max.max(bounds.max)))
         else {
             return false;
         };
-        let occupants = &mut self.shard.occupants;
-        occupants.clear();
-        if write.bounds.intersects(&reach) {
-            occupants.push(write.bounds);
-        }
-        bodies.occupants(reach, write.placer, occupants);
-        let obstructed = occupants.iter().any(|body| {
+        let overlaps = |other: &Aabb| {
             shape
                 .iter()
                 .map(placed)
-                .any(|bounds| bounds.intersects(body))
-        });
+                .any(|bounds| bounds.intersects(other))
+        };
+        if overlaps(&write.bounds) {
+            return true;
+        }
+        let occupants = &mut self.shard.occupants;
         occupants.clear();
-        obstructed
+        entities.occupants(reach, write.placer, occupants);
+        occupants.iter().any(overlaps)
     }
 
     fn section_is_air(&mut self, pos: BlockPos) -> bool {
@@ -619,13 +649,13 @@ where
         section
             .palette(&mut self.shard.palette)
             .iter()
-            .all(|(state, _)| facts.is_air(state))
+            .all(|(state, _)| facts.is(state, FactFlags::AIR))
     }
 
     fn holds_block_of(&self, pos: BlockPos, state: BlockStateId) -> bool {
         self.volume
             .block(pos)
-            .is_ok_and(|now| self.facts.block_of(now) == self.facts.block_of(state))
+            .is_ok_and(|now| self.facts.of(now).block == self.facts.of(state).block)
     }
 
     fn write_block(
@@ -635,7 +665,7 @@ where
         flags: BlockUpdateFlags,
         limit: u16,
     ) -> bool {
-        if self.facts.is_air(state) && self.section_is_air(pos) {
+        if self.facts.is(state, FactFlags::AIR) && self.section_is_air(pos) {
             return false;
         }
         let Ok(old) = self.volume.set_block(pos, state) else {
@@ -644,31 +674,60 @@ where
         if old == state {
             return false;
         }
-        self.out.writes.push(BlockWrite {
+        let write = BlockWrite {
             pos,
             old,
             new: state,
             flags,
-        });
-        let behaviour = self.behaviour;
-        let moved_by_piston = flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
-        let type_changed = self.facts.block_of(old) != self.facts.block_of(state);
-        let removal =
-            flags.intersects(BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::MOVE_BY_PISTON);
-        if (type_changed || self.facts.is_rail(state)) && removal && self.fits(pos, old) {
-            behaviour.removed(self, pos, old, moved_by_piston);
-        }
-        if !self.holds_block_of(pos, state) {
+        };
+        self.out.writes.push(write);
+        self.after_write(write, limit)
+    }
+
+    fn after_write(&mut self, write: BlockWrite, limit: u16) -> bool {
+        self.notify_removal(write);
+        if !self.holds_block_of(write.pos, write.new) {
             return false;
         }
+        self.after_removal(write, limit);
+        true
+    }
+
+    fn notify_removal(&mut self, write: BlockWrite) {
+        let BlockWrite {
+            pos,
+            old,
+            new: state,
+            flags,
+        } = write;
+        let behaviour = self.behaviour;
+        let moved_by_piston = flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
+        let type_changed = self.facts.of(old).block != self.facts.of(state).block;
+        let removal =
+            flags.intersects(BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::MOVE_BY_PISTON);
+        if (type_changed || self.facts.is(state, FactFlags::RAIL)) && removal && self.fits(pos, old)
+        {
+            behaviour.removed(self, pos, old, moved_by_piston);
+        }
+    }
+
+    fn after_removal(&mut self, write: BlockWrite, limit: u16) {
+        let BlockWrite {
+            pos,
+            old,
+            new: state,
+            flags,
+        } = write;
+        let behaviour = self.behaviour;
+        let moved_by_piston = flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
         if !flags.contains(BlockUpdateFlags::SKIP_ON_PLACE) && self.fits(pos, state) {
             behaviour.placed(self, pos, state, old, moved_by_piston);
         }
         if self.volume.block(pos).is_ok_and(|now| now == state) {
             if flags.contains(BlockUpdateFlags::NEIGHBORS) {
-                self.update_neighbours(pos, self.facts.block_of(old), None);
-                if self.facts.has_analog_output(state) {
-                    self.update_comparators(pos, self.facts.block_of(state));
+                self.update_neighbours(pos, self.facts.of(old).block, None);
+                if self.facts.is(state, FactFlags::ANALOG_OUTPUT) {
+                    self.update_comparators(pos, self.facts.of(state).block);
                 }
             }
             if !flags.contains(BlockUpdateFlags::KNOWN_SHAPE) {
@@ -677,14 +736,13 @@ where
                 self.emit_indirect_shape_updates(pos, state, flags, limit);
             }
         }
-        true
     }
 
     pub(crate) fn destroy(&mut self, pos: BlockPos, drops: bool, limit: u16) -> bool {
         let Ok(old) = self.state(pos) else {
             return false;
         };
-        if self.facts.is_air(old) {
+        if self.facts.is(old, FactFlags::AIR) {
             return false;
         }
         self.out.destroyed.push(Destroyed {
@@ -692,7 +750,7 @@ where
             state: old,
             drops,
         });
-        let replacement = self.facts.legacy_block_of_fluid(old);
+        let replacement = self.facts.of(old).block_of_fluid;
         self.set(
             pos,
             replacement,
@@ -739,11 +797,11 @@ where
         let flags =
             flags.difference(BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::SUPPRESS_DROPS);
         let facts = self.facts;
-        if !facts.is_redstone_wire(state) {
+        if !facts.is(state, FactFlags::REDSTONE_WIRE) {
             return;
         }
         for direction in [North, East, South, West] {
-            if !facts.wire_connects(state, direction) {
+            if !facts.of(state).wire.contains(direction) {
                 continue;
             }
             let Some(adjacent) = neighbour(pos, direction) else {
@@ -751,7 +809,7 @@ where
             };
             if self
                 .state(adjacent)
-                .is_ok_and(|state| facts.is_redstone_wire(state))
+                .is_ok_and(|state| facts.is(state, FactFlags::REDSTONE_WIRE))
             {
                 continue;
             }
@@ -761,7 +819,7 @@ where
                 };
                 if !self
                     .state(target)
-                    .is_ok_and(|state| facts.is_redstone_wire(state))
+                    .is_ok_and(|state| facts.is(state, FactFlags::REDSTONE_WIRE))
                 {
                     continue;
                 }
@@ -797,11 +855,11 @@ where
             let Ok(state) = self.state(target) else {
                 continue;
             };
-            if facts.is_comparator(state) {
+            if facts.is(state, FactFlags::COMPARATOR) {
                 self.update_neighbour_with_state(target, state, source, Movement::InPlace);
                 continue;
             }
-            if !facts.is_redstone_conductor(state) {
+            if !facts.is(state, FactFlags::REDSTONE_CONDUCTOR) {
                 continue;
             }
             let Some(far) = neighbour(target, direction) else {
@@ -810,7 +868,7 @@ where
             let Ok(far_state) = self.state(far) else {
                 continue;
             };
-            if facts.is_comparator(far_state) {
+            if facts.is(far_state, FactFlags::COMPARATOR) {
                 self.update_neighbour_with_state(far, far_state, source, Movement::InPlace);
             }
         }
@@ -953,7 +1011,7 @@ where
             return;
         };
         if flags.contains(BlockUpdateFlags::SKIP_SHAPE_UPDATE_ON_WIRE)
-            && self.facts.is_redstone_wire(current)
+            && self.facts.is(current, FactFlags::REDSTONE_WIRE)
         {
             return;
         }
@@ -968,7 +1026,7 @@ where
         if next == current {
             return;
         }
-        if self.facts.is_air(next) {
+        if self.facts.is(next, FactFlags::AIR) {
             self.destroy(
                 target,
                 !flags.contains(BlockUpdateFlags::SUPPRESS_DROPS),

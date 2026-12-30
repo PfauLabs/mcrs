@@ -12,7 +12,6 @@ pub mod packet_ids;
 pub mod player_list;
 pub mod recipe;
 pub mod table;
-mod teleport_flags;
 pub mod trade;
 
 pub use chunk::ChunkData;
@@ -21,4 +20,3 @@ pub use game_event::GameEventKind;
 pub use kept_player_data::KeptPlayerData;
 pub use map_item::{MapArea, MapDecoration, MapRegion, MapRegionError};
 pub use mob_effect_flags::MobEffectFlags;
-pub use teleport_flags::{PositionFlag, PositionFlags};

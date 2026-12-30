@@ -1,14 +1,14 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_codec::RgbInt;
+use mcrs_minecraft_codec::{NonEmpty, RgbInt};
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item_equipment::SlotGroup;
-use mcrs_minecraft_loot_condition_bake::{FloatProviderFile, IntProviderFile};
+use mcrs_minecraft_loot_condition_file::{FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 
-use crate::list_operation;
-
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum LimitFile {
@@ -19,6 +19,7 @@ pub enum LimitFile {
     },
 }
 
+#[data_value]
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(tag = "formula")]
 pub enum BonusFormula {
@@ -54,6 +55,7 @@ pub struct BinomialParameters {
     pub probability: f32,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum ColorFile {
@@ -80,22 +82,12 @@ pub enum AttributeOperation {
     MultipliedTotal,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SlotsFile {
-    Many(#[serde(deserialize_with = "list_operation::not_empty")] Vec<SlotGroup>),
+    Many(NonEmpty<SlotGroup>),
     One(SlotGroup),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EntityTarget {
-    This,
-    Attacker,
-    DirectAttacker,
-    AttackingPlayer,
-    TargetEntity,
-    InteractingEntity,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -151,6 +143,7 @@ pub enum ContentsComponent {
     ChargedProjectiles,
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum NbtSourceFile {
@@ -158,6 +151,7 @@ pub enum NbtSourceFile {
     Typed(NbtSourceKind),
 }
 
+#[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
 pub enum NbtSourceKind {

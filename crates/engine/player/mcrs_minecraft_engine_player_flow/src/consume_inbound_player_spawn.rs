@@ -1,5 +1,4 @@
-use crate::MinecraftEntity;
-use crate::client_view_distance::clamp_view_distance;
+use crate::client_view_distance::view_distance;
 use crate::enter_level_packets::LevelResources;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence;
@@ -11,23 +10,24 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
+use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PlayerInfoEntry, to};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InDimension};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::{
     LevelState, SentAbilities, TeleportSync, level_info_packets, player_network_id,
 };
 use mcrs_minecraft_engine_session::PlayerViewDistance;
 use mcrs_minecraft_engine_shared::{
-    DefaultGameMode, DefaultOpLevel, GameProfile, InboundPlayerSpawn, OpList, PersistedSnapshot,
+    DefaultGameMode, DefaultOpLevel, InboundPlayerSpawn, OnlineMode, OpList, PersistedSnapshot,
     PlayerEnteredWorld, PlayerFlying, PlayerOpLevel, SavedSpawn, SpawnOverride,
 };
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundPlayerAbilities,
@@ -36,19 +36,21 @@ use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, info};
 
-const VIEW_DISTANCE_FALLBACK: u8 = 2;
-
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct InboundPlayerSpawnSet;
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one join writes the entity, its snapshot and its packets in the order the client reads them"
-)]
 pub(crate) fn consume_inbound_player_spawn(
     mut reader: MessageReader<InboundPlayerSpawn>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
-    dims: Query<(Entity, &ResourceKeyBuf<DimensionKey>, &DimensionTypeId), With<Dimension>>,
+    dims: Query<
+        (
+            Entity,
+            &ResourceKeyBuf<DimensionKey>,
+            &DimensionTypeId,
+            Option<&MaxViewDistance>,
+        ),
+        With<Dimension>,
+    >,
     mut commands: Commands,
     simulation_distance: Res<SimulationDistance>,
     default_game_mode: Res<DefaultGameMode>,
@@ -58,46 +60,34 @@ pub(crate) fn consume_inbound_player_spawn(
     mut entered: MessageWriter<PlayerEnteredWorld>,
     level: LevelState,
     entry: LevelResources,
-    game_rules: Option<Res<GameRules>>,
+    game_rules: Res<GameRules>,
     saved_spawn: Option<Res<SavedSpawn>>,
+    online: Option<Res<OnlineMode>>,
 ) {
     for spawn in reader.read() {
-        let Some((dim, dim_key, dimension_type)) = dims.iter().next() else {
+        let Some((dim, dim_key, dimension_type, view_limit)) = dims.iter().next() else {
             continue;
         };
-        let Some(profile) = spawn.snapshot.profile() else {
-            tracing::error!(session = ?spawn.session, "the join snapshot has no profile; the player is not spawned");
-            continue;
-        };
+        let profile = &spawn.profile;
         let transform = join_transform(&spawn.snapshot, saved_spawn.as_deref());
         let client_info = spawn.snapshot.client_info();
-        let view_distance = spawn.snapshot.view_distance().map_or_else(
-            || PlayerViewDistance {
-                distance: clamp_view_distance(
-                    client_info
-                        .as_ref()
-                        .map_or(VIEW_DISTANCE_FALLBACK, |info| info.view_distance),
-                ),
-                ..Default::default()
-            },
-            |view| PlayerViewDistance {
-                distance: clamp_view_distance(view.distance),
-                ..view
-            },
+        let view_distance = view_distance(
+            client_info.as_ref().map(|info| &info.view_distance),
+            None,
+            view_limit,
         );
         let op_level = ops.level_of(&profile.id, *default_op_level);
         let arrival = Arrival::absolute(transform);
         let mut teleport_state = TeleportSync::default();
-        let login_teleport_id = teleport_state.sent(arrival.transform, level.game_time());
+        let login_teleport_id = teleport_state.sent(transform, level.game_time());
         let new_entity = spawn_player_entity(
             commands.reborrow(),
             spawn,
             dim,
-            arrival.transform,
+            transform,
             view_distance,
             op_level,
             default_game_mode.0,
-            profile.clone(),
         );
         commands.entity(new_entity).insert(teleport_state);
         if let Some(info) = client_info {
@@ -105,7 +95,7 @@ pub(crate) fn consume_inbound_player_spawn(
         }
         let session = spawn.session;
         let wire_id = player_network_id(session);
-        let spawn_pos = arrival.transform.translation;
+        let spawn_pos = arrival.transform().translation;
 
         info!(
             "{} logged in with entity id {wire_id} in {dim_key} at ({:.2}, {:.2}, {:.2})",
@@ -123,24 +113,11 @@ pub(crate) fn consume_inbound_player_spawn(
                 spawn,
                 wire_id,
                 PlayerSpawnInfo::new(dimension_type.0, dim_key.clone(), default_game_mode.0),
-                view_distance.distance,
+                view_distance.distance(),
                 simulation_distance.horizontal,
-                game_rules
-                    .as_deref()
-                    .is_none_or(|rules| !rules.is_on(GameRule::ImmediateRespawn)),
+                !game_rules.is_on(GameRule::ImmediateRespawn),
+                online.as_deref().is_some_and(|online| online.0),
             ),
-        ));
-        packet_writer.write(to(
-            session,
-            PacketPayload::PlayerInfoUpdate {
-                entry: PlayerInfoEntry {
-                    player_uuid: profile.id,
-                    username: profile.username,
-                    properties: profile.properties,
-                    game_mode: default_game_mode.0,
-                    listed: true,
-                },
-            },
         ));
         entry.entry_packets(session, op_level, |packet| {
             packet_writer.write(packet);
@@ -178,10 +155,9 @@ fn join_transform(snapshot: &PersistedSnapshot, saved_spawn: Option<&SavedSpawn>
     if let Some(transform) = snapshot.transform() {
         return transform;
     }
-    let [x, y, z] = saved_spawn.map_or([0; 3], |spawn| spawn.0.pos);
     let [yaw, pitch] = snapshot.rotation().ok().flatten().unwrap_or_default();
     Transform {
-        translation: DVec3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5),
+        translation: saved_spawn.map_or(DVec3::new(0.5, 0.0, 0.5), SavedSpawn::bottom_centre),
         rotation: Rotation::new(yaw, pitch),
     }
 }
@@ -208,8 +184,9 @@ fn login_packet(
     view_distance: u8,
     simulation_distance: u8,
     show_death_screen: bool,
+    online_mode: bool,
 ) -> PacketPayload {
-    PacketPayload::PlayerLogin(ClientboundLogin {
+    PacketPayload::PlayerLogin(Box::new(ClientboundLogin {
         player_id: wire_id,
         hardcore: false,
         dimensions: spawn.dimensions.to_vec(),
@@ -220,9 +197,9 @@ fn login_packet(
         show_death_screen,
         do_limited_crafting: false,
         player_spawn_info,
-        online_mode: false,
+        online_mode,
         enforces_secure_chat: false,
-    })
+    }))
 }
 
 fn spawn_player_entity(
@@ -233,24 +210,22 @@ fn spawn_player_entity(
     view_distance: PlayerViewDistance,
     op_level: PlayerOpLevel,
     game_mode: GameMode,
-    profile: GameProfile,
 ) -> Entity {
     commands
         .spawn((
             PlayerBundle::new(
                 EntityBundle {
-                    minecraft_entity: MinecraftEntity,
                     dimension: InDimension(dim),
                     transform,
-                    uuid: EntityUuid(profile.id),
+                    uuid: EntityUuid(spawn.profile.id),
                 },
                 spawn.session,
                 game_mode,
                 op_level,
             ),
-            profile,
+            view_distance,
+            spawn.profile.clone(),
         ))
-        .insert(view_distance)
         .id()
 }
 
@@ -359,11 +334,7 @@ mod tests {
         if case.unreadable_uuid {
             dat.root.put_string("UUID", "not four ints".to_owned());
         }
-        let mut snapshot =
-            PersistedSnapshot::from_dat(&dat, registry, std::path::Path::new("player.dat"))
-                .unwrap();
-        snapshot.insert_profile(&test_profile());
-        snapshot
+        PersistedSnapshot::from_dat(&dat, registry, std::path::Path::new("player.dat")).unwrap()
     }
 
     #[test]
@@ -438,6 +409,7 @@ mod tests {
             let snapshot = snapshot(case, app.world().resource::<PersistedRegistry>());
             app.world_mut().write_message(InboundPlayerSpawn {
                 session: PlayerSession(1),
+                profile: test_profile(),
                 snapshot,
                 dimensions: std::sync::Arc::from([OVERWORLD.to_buf()]),
             });

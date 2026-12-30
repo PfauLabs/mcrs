@@ -6,7 +6,6 @@ pub mod hover;
 pub mod inventory_clicks;
 pub mod item_key_codes;
 pub mod item_tooltip_plugin;
-pub mod menu_background;
 pub mod menu_item_tooltip;
 pub mod menu_label_text;
 pub mod menu_screen;

@@ -12,7 +12,7 @@ impl<T: Resolve> Resolve for NonEmpty<T> {
         Vec::resolve(named.0, ctx).map(NonEmpty)
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         self.0.name(names).map(NonEmpty)
     }
 }

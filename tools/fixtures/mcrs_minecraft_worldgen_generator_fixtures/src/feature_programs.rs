@@ -15,13 +15,13 @@ use mcrs_minecraft_registries::Registries;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_worldgen_feature::compile::CompiledPlacedFeature;
 
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureSteps, LoadedFeatures};
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
 use mcrs_minecraft_worldgen_fixtures::registry;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
-use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
+use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, StructureId};
 
 pub fn for_each_feature(feature: &Feature, f: &mut dyn FnMut(&Feature)) {
     f(feature);
@@ -46,7 +46,6 @@ pub fn corpus_features() -> &'static LoadedFeatures {
                     templates.entry(id.clone()).or_insert_with(|| {
                         crate::structures::template_file(id)
                             .unwrap_or_else(|| panic!("{id}: the template is not shipped"))
-                            .into_owned()
                     });
                 }
             });
@@ -122,6 +121,12 @@ pub fn try_build_program(
     seed: i64,
     structures: Option<&FrozenStructures>,
 ) -> Result<FeatureProgram, mcrs_minecraft_worldgen_feature::compile::FeatureCompileError> {
+    let placed: Vec<StructureId> = structures.map_or_else(Vec::new, |frozen| {
+        (0..=u16::MAX)
+            .take(frozen.structures.len())
+            .map(StructureId)
+            .collect()
+    });
     let mut tables = tables.clone();
     for (_, name, _) in biomes_of(registries).unwrap().iter() {
         tables.climate.entry(name.clone()).or_insert(TEMPERATE);
@@ -132,7 +137,7 @@ pub fn try_build_program(
         &blocks().0,
         registries,
         seed,
-        structures,
+        structures.map(|frozen| (frozen, placed.as_slice())),
         world_states(),
     )
 }

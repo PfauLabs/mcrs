@@ -1,15 +1,16 @@
 use crate::fault::{Checked, Fault, OrFault};
 
+use mcrs_minecraft_worldgen_feature::template::FrozenPalette;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Cursor;
 use std::sync::{Arc, LazyLock};
 
 use bytes::Buf;
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::{TypedBlockEntity, is_loot_container};
 use mcrs_minecraft_block_predicate::block_state::BlockState;
-use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_fixtures::fixture;
@@ -20,6 +21,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::block_pos_seed;
+use mcrs_minecraft_random::fnv1a;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf, rl};
@@ -57,8 +59,6 @@ use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement};
 const MAGIC: &[u8; 8] = b"MCTMPLP2";
 const BIOME: &str = "minecraft:plains";
 const WORLD_SEED: i64 = 0x5EED;
-const FNV_OFFSET: u64 = 0xcbf29ce484222325;
-const FNV_PRIME: u64 = 0x100000001b3;
 
 struct DumpEntity {
     pos: [i32; 3],
@@ -257,7 +257,7 @@ fn block_name(id: VoxelId) -> Option<&'static str> {
     Some(corpus().owner(corpus_state_of(id)?)?.identifier.as_str())
 }
 
-fn id_of(entity: &GeneratedBlockEntity) -> String {
+fn id_of(entity: &TypedBlockEntity) -> String {
     to_nbt_compound(entity)
         .ok()
         .and_then(|compound| compound.get_string("id").map(str::to_owned))
@@ -288,16 +288,12 @@ pub(crate) fn canonical_tag(tag: &NbtTag) -> NbtTag {
 }
 
 pub(crate) fn fnv(entries: &[([i32; 3], u32)]) -> u64 {
-    let mut hash = FNV_OFFSET;
-    for (pos, index) in entries {
-        for word in [pos[0], pos[1], pos[2], *index as i32] {
-            for byte in word.to_le_bytes() {
-                hash ^= u64::from(byte);
-                hash = hash.wrapping_mul(FNV_PRIME);
-            }
-        }
-    }
-    hash
+    let bytes: Vec<u8> = entries
+        .iter()
+        .flat_map(|&([x, y, z], index)| [x, y, z, index as i32])
+        .flat_map(i32::to_le_bytes)
+        .collect();
+    fnv1a(&bytes)
 }
 
 pub(crate) fn written(writes: &[(BlockPos, VoxelId)]) -> Vec<(BlockPos, VoxelId)> {
@@ -372,12 +368,12 @@ pub(crate) fn region(min: BlockPos, max: BlockPos, floor: u8) -> Checked<BoxRegi
 struct Outcome {
     placed: bool,
     writes: Vec<(BlockPos, VoxelId)>,
-    entities: Vec<GeneratedBlockEntity>,
+    entities: Vec<TypedBlockEntity>,
     rng: [i64; 2],
 }
 
 fn entity_fault(label: &str, expected: &DumpPlacement, got: &Outcome) -> Option<String> {
-    let mut ours: Vec<&GeneratedBlockEntity> = got.entities.iter().collect();
+    let mut ours: Vec<&TypedBlockEntity> = got.entities.iter().collect();
     ours.sort_by_key(|entity| entity.position().to_array());
     if ours.len() != expected.entities.len() {
         return Some(format!(
@@ -712,6 +708,38 @@ fn portal_processors(key: &str) -> Checked<Vec<StructureProcessor>> {
     Ok(list)
 }
 
+#[test]
+fn every_state_has_the_block_entity_type_of_its_block() -> Checked {
+    let mut types = block_entity_types()?;
+    types.insert("minecraft:moving_piston", "minecraft:piston");
+    let blocks = &blocks().0;
+    let expected: BTreeSet<(&str, Option<&str>)> = blocks
+        .blocks()
+        .iter()
+        .map(|block| {
+            let name = block.identifier.as_str();
+            (name, types.get(name).copied())
+        })
+        .collect();
+    assert_eq!(
+        expected.iter().filter(|(_, kind)| kind.is_some()).count(),
+        types.len(),
+        "every row of the census names a block"
+    );
+    let actual: BTreeSet<(&str, Option<&str>)> = blocks
+        .states()
+        .filter_map(|id| {
+            let kind = blocks.state(id).block_entity;
+            Some((
+                blocks.owner(id)?.identifier.as_str(),
+                kind.map(BlockEntityType::as_static_str),
+            ))
+        })
+        .collect();
+    assert_eq!(actual, expected);
+    Ok(())
+}
+
 mod exhaustive {
     use super::*;
 
@@ -733,7 +761,7 @@ mod exhaustive {
                 seeded.insert(kind);
             }
         }
-        for id in GeneratedBlockEntity::KINDS
+        for id in TypedBlockEntity::KINDS
             .iter()
             .map(|kind| kind.as_static_str())
         {
@@ -741,16 +769,13 @@ mod exhaustive {
                 dump.types.iter().any(|t| t == id),
                 "{id} is not a registered block entity type"
             );
-            assert_eq!(
-                GeneratedBlockEntity::LOOT_SEEDED_IDS.contains(&id),
-                seeded.contains(id),
-                "{id}: loot-seeded membership"
-            );
         }
         assert_eq!(
             seeded,
-            GeneratedBlockEntity::LOOT_SEEDED_IDS
-                .into_iter()
+            BlockEntityType::ALL
+                .iter()
+                .filter(|kind| is_loot_container(**kind))
+                .map(|kind| kind.as_static_str())
                 .collect::<BTreeSet<_>>(),
             "every loot-seeded kind is listed, described or not"
         );
@@ -758,11 +783,11 @@ mod exhaustive {
         let frozen = frozen_shared();
         let mut checked = 0;
         for template in &frozen.templates {
-            for block in template.palettes.iter().flat_map(|palette| palette.iter()) {
-                let Some(nbt) = &block.nbt else { continue };
+            for (block, nbt) in template.palettes.iter().flat_map(FrozenPalette::iter) {
+                let Some(nbt) = nbt else { continue };
                 let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(
-                    nbt.get_string("id"),
+                    nbt.compound.get_string("id"),
                     type_of.get(block_id).copied(),
                     "{block_id} at {:?}",
                     block.pos
@@ -897,7 +922,10 @@ mod exhaustive {
                     case.clip,
                     liquid,
                 );
-                let entities = std::mem::take(&mut region.block_entities);
+                let entities = std::mem::take(&mut region.block_entities)
+                    .iter()
+                    .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
+                    .collect::<Vec<_>>();
                 let outcome = Outcome {
                     placed,
                     writes: region.writes,
@@ -973,7 +1001,10 @@ mod exhaustive {
                     IVec3::from_array(case.position).into(),
                     &|_| true,
                 );
-                let entities = std::mem::take(&mut region.block_entities);
+                let entities = std::mem::take(&mut region.block_entities)
+                    .iter()
+                    .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
+                    .collect::<Vec<_>>();
                 let outcome = Outcome {
                     placed,
                     writes: region.writes,
@@ -1063,7 +1094,10 @@ mod exhaustive {
                 );
                 let outcome = Outcome {
                     placed,
-                    entities: std::mem::take(&mut region.block_entities),
+                    entities: std::mem::take(&mut region.block_entities)
+                        .iter()
+                        .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
+                        .collect::<Vec<_>>(),
                     writes: region.writes,
                     rng: [rng.next_java_long(), rng.next_java_long()],
                 };

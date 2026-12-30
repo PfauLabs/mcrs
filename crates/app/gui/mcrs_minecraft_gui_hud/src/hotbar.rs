@@ -12,7 +12,9 @@ use mcrs_minecraft_item::slots;
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::hud_visibility::{HudVisibility, hud_blocked};
+use crate::hud_visibility::hud_blocked;
+use mcrs_minecraft_client_session::HudVisibility;
+use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_scene::GuiBand;
@@ -24,6 +26,10 @@ use mcrs_minecraft_gui_scene::sprite;
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::MenuStacks;
 use mcrs_minecraft_gui_slots::redraws_on;
+
+const HOTBAR: &str = "hud/hotbar";
+const SELECTION: &str = "hud/hotbar_selection";
+const OFFHAND_LEFT: &str = "hud/hotbar_offhand_left";
 
 pub fn hotbar(
     layer: &mut GuiLayer,
@@ -37,18 +43,18 @@ pub fn hotbar(
     layer.push(sprite(
         IVec2::new(cx - 91, h - 22),
         IVec2::new(182, 22),
-        "hud/hotbar",
+        HOTBAR,
     ));
     layer.push(sprite(
         IVec2::new(cx - 91 - 1 + i32::from(selected) * 20, h - 22 - 1),
         IVec2::new(24, 23),
-        "hud/hotbar_selection",
+        SELECTION,
     ));
     if offhand.is_some() {
         layer.push(sprite(
             IVec2::new(cx - 91 - 29, h - 23),
             IVec2::new(29, 24),
-            "hud/hotbar_offhand_left",
+            OFFHAND_LEFT,
         ));
     }
     let y = h - 16 - 3;
@@ -112,6 +118,9 @@ pub struct HotbarPlugin;
 impl Plugin for HotbarPlugin {
     fn build(&self, app: &mut App) {
         app.world_mut().spawn(HotbarLayer);
+        app.world_mut()
+            .get_resource_or_init::<StitchRequests>()
+            .extend([HOTBAR, SELECTION, OFFHAND_LEFT]);
         app.add_systems(
             PostUpdate,
             hotbar_draw
@@ -151,7 +160,6 @@ mod tests {
     use mcrs_minecraft_gui_slots::SlotIconPlugin;
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_item_icon::IconSources;
-    use mcrs_minecraft_item_shape::{NameLookup, NameTable};
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_item_table::StackWithTable;
@@ -178,7 +186,7 @@ mod tests {
 
     fn stone(count: u8) -> ItemStack {
         let location = ResourceLocation::read("minecraft:stone").unwrap();
-        let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
+        let kind = Kind(TABLE.id(location).unwrap());
         ItemStack::new(kind, Count::new(count).unwrap())
     }
 

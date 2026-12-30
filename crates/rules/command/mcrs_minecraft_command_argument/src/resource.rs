@@ -1,5 +1,5 @@
 use core::fmt;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::{
     Lookup, ResourceError, Source, SpannedIdentifier, identifier_matches,
@@ -10,10 +10,12 @@ use mcrs_minecraft_resource::ResourceLocation;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ResourceLocationArgument;
 
-impl<S> Argument<S> for ResourceLocationArgument {
+impl ArgumentType for ResourceLocationArgument {
     type Value<'a> = ResourceLocation<'a>;
     type Error = ResourceError;
+}
 
+impl<S> Argument<S> for ResourceLocationArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,
@@ -35,10 +37,12 @@ impl DimensionArgument {
     }
 }
 
-impl<S> Argument<S> for DimensionArgument {
+impl ArgumentType for DimensionArgument {
     type Value<'a> = ResourceLocation<'a>;
     type Error = ResourceError;
+}
 
+impl<S> Argument<S> for DimensionArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,
@@ -80,10 +84,12 @@ impl ResourceOrTagArgument {
     }
 }
 
-impl<L: Lookup> Argument<Source<'_, L>> for ResourceOrTagArgument {
+impl ArgumentType for ResourceOrTagArgument {
     type Value<'a> = ResourceOrTag<'a>;
     type Error = ResourceError;
+}
 
+impl<L: Lookup> Argument<Source<'_, L>> for ResourceOrTagArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,
@@ -133,10 +139,12 @@ impl ResourceArgument {
     }
 }
 
-impl<L: Lookup> Argument<Source<'_, L>> for ResourceArgument {
+impl ArgumentType for ResourceArgument {
     type Value<'a> = ResourceLocation<'a>;
     type Error = ResourceError;
+}
 
+impl<L: Lookup> Argument<Source<'_, L>> for ResourceArgument {
     fn parse<'a>(
         &self,
         reader: &mut Reader<'a>,

@@ -16,6 +16,10 @@ pub enum SpriteError {
     NotInPack {
         path: String,
     },
+    NotInAtlas {
+        id: String,
+        atlas: String,
+    },
     TooManySprites {
         id: String,
         limit: usize,
@@ -35,6 +39,11 @@ pub enum SpriteError {
         frame: (u32, u32),
         frames: usize,
     },
+    RegionTooLarge {
+        id: String,
+        region: (u32, u32),
+        limit: u32,
+    },
     TooManyArrays {
         id: String,
         side: u32,
@@ -43,6 +52,14 @@ pub enum SpriteError {
     PaletteSize {
         base: usize,
         target: usize,
+    },
+    BrokenPalette {
+        id: String,
+    },
+    RegionOutOfBounds {
+        id: String,
+        path: String,
+        image: (u32, u32),
     },
     Location(InvalidResourceLocation),
 }
@@ -57,6 +74,9 @@ impl fmt::Display for SpriteError {
                 message,
             } => write!(f, "cannot parse {path} of the pack {pack}: {message}"),
             SpriteError::NotInPack { path } => write!(f, "{path} is not in the resource pack"),
+            SpriteError::NotInAtlas { id, atlas } => {
+                write!(f, "{id} is not in the atlas {atlas}")
+            }
             SpriteError::TooManySprites { id, limit } => {
                 write!(f, "{id} would be sprite {limit}, past what a face can name")
             }
@@ -81,6 +101,14 @@ impl fmt::Display for SpriteError {
                 f,
                 "{id} has {frames} frames of {width}x{height}, which are too large together"
             ),
+            SpriteError::RegionTooLarge {
+                id,
+                region: (width, height),
+                limit,
+            } => write!(
+                f,
+                "the region of {id} is {width}x{height}, and the limit of a side is {limit}"
+            ),
             SpriteError::TooManyArrays { id, side, limit } => write!(
                 f,
                 "{id} needs layers of {side} pixels, but the {limit} texture arrays have no space"
@@ -88,6 +116,14 @@ impl fmt::Display for SpriteError {
             SpriteError::PaletteSize { base, target } => {
                 write!(f, "PaletteMapping has different sizes: {base} != {target}")
             }
+            SpriteError::BrokenPalette { id } => {
+                write!(f, "the palette of {id} failed to load")
+            }
+            SpriteError::RegionOutOfBounds { id, path, image } => write!(
+                f,
+                "{id} names a region outside {path} of {}x{}",
+                image.0, image.1
+            ),
             SpriteError::Location(error) => write!(
                 f,
                 "the resource location `{}`: {}",

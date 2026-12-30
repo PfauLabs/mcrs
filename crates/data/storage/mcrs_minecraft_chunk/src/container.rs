@@ -339,13 +339,6 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "the lower and upper bound of the box on each axis, then the value to fill it with"
-        )
-    )]
     pub fn fill_box(
         &mut self,
         x0: usize,
@@ -426,6 +419,17 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         }
     }
 
+    pub fn for_each_counted(&self, mut f: impl FnMut(V, u16)) {
+        match self {
+            Self::Homogeneous(value) => f(*value, Self::VOLUME as u16),
+            Self::Heterogeneous(data) => {
+                for entry in data.entries() {
+                    f(entry.value, entry.count.get());
+                }
+            }
+        }
+    }
+
     pub fn map<W: Hash + Eq + Copy, F: Fn(V) -> W>(&self, f: F) -> PalettedContainer<W, DIM> {
         match self {
             Self::Homogeneous(value) => PalettedContainer::Homogeneous(f(*value)),
@@ -443,7 +447,16 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
                     .enumerate()
                     .map(|(i, entry)| (entry.value, i))
                     .collect();
-                let cube = Box::new(data.cube.map(|plane| plane.map(|row| row.map(&f))));
+                let mut last: Option<(V, W)> = None;
+                let mut mapped = |cell: V| match last {
+                    Some((value, mapped)) if value == cell => mapped,
+                    _ => {
+                        let value = f(cell);
+                        last = Some((cell, value));
+                        value
+                    }
+                };
+                let cube = Box::new(data.cube.map(|plane| plane.map(|row| row.map(&mut mapped))));
                 if index.len() != entries.len() {
                     return PalettedContainer::from_cube(cube);
                 }

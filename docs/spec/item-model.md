@@ -73,12 +73,14 @@ section "Semantics, not accidents".
 |--------|---------|
 | `IMD-COND` | the component condition |
 | `IMD-SEL` | the component select |
+| `IMD-VAL` | the values that all item model files share |
 | `IMD-TEST` | experiments |
 | `IMD-DEV` | intentional deviations |
 
 ### 0.5 Scope
 
-This document covers the component condition and the component select. The other item model
+This document covers the component condition, the component select, the JSON values of an item
+model file and the forms of a transformation. The other item model
 types, the tint sources and the draw of an item model are not in its scope. The other properties
 of a condition model and of a select model are also not in its scope.
 
@@ -379,7 +381,53 @@ semantic. Confidence: medium.
 
 ---
 
-## 3. Experiments
+## 3. Values that all item model files share
+
+### IMD-VAL-001: Fields of an item model file
+
+- **Inputs:** an item model file.
+- **Behavior:** RPL-DEF-003 of `resource-pack-layers.md` applies to the file, and to each item
+  model, tint source, case, range entry and special model in it. Thus an unknown field has no effect,
+  and an optional field with the value `null` takes its default.
+- **Exception:** the values of a component have the rules of their type. These are the case values of
+  a component select and the field `value` of a component condition. The client reads them from the
+  JSON value. Thus a boolean component refuses `1`, and an integer component refuses `true`.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: RPL-EXP-09 of
+`resource-pack-layers.md`, and the select cases `"when": 1` for `minecraft:enchantment_glint_override`
+and `"when": true` for `minecraft:max_stack_size`. It has no run.
+
+### IMD-VAL-002: The forms of a transformation
+
+- **Inputs:** the optional field `transformation` of an item model.
+- **Behavior:**
+  1. A transformation has one of two forms. The client tries them in this order:
+     - an object with the four required fields of the table;
+     - a list of exactly 16 numbers: the matrix of 4 × 4 numbers, row by row.
+
+| Field | Type |
+|-------|------|
+| `translation` | list of 3 numbers |
+| `left_rotation` | rotation |
+| `scale` | list of 3 numbers |
+| `right_rotation` | rotation |
+
+  2. A rotation has one of two forms. The client tries them in this order:
+     - a list of exactly 4 numbers `[x, y, z, w]`: a quaternion. The client divides it by its
+       length;
+     - an object with the required fields `angle`, a number in radians, and `axis`, a list of
+       3 numbers.
+  3. Another value is a content error of the file. A list of the four values of the object form is
+     not a transformation, and `[0.5, [0, 1, 0]]` is not a rotation.
+- **Postconditions:** the object form applies `right_rotation` first, then `scale`, then
+  `left_rotation`, then `translation`.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: high for items 1 and 2, medium for item
+3. Experiment: decode one file for each form and for each refused list. It has no run.
+
+---
+
+## 4. Experiments
 
 ### IMD-TEST-001: The load and the result of component conditions
 
@@ -487,13 +535,13 @@ neither a client nor a server. Kind: semantic. Confidence: high.
 
 ---
 
-## 4. Known vanilla quirks
+## 5. Known vanilla quirks
 
 None.
 
 ---
 
-## 5. Intentional deviations
+## 6. Intentional deviations
 
 ### IMD-DEV-001: A tag of a static registry at the load
 
@@ -550,7 +598,7 @@ None.
 
 ---
 
-## 6. Unresolved
+## 7. Unresolved
 
 - **U1: no client run of a component select.** The results of IMD-SEL-004 (items 5 and 6),
   IMD-SEL-005 and IMD-DEV-003 come from the oracle and from the reference. No vanilla client ran

@@ -14,7 +14,7 @@ use crate::provider::StateProvider;
 use crate::tree_tables::TreeTables;
 #[cfg(test)]
 use mcrs_minecraft_block_entity::BEE_MIN_TICKS_IN_HIVE;
-use mcrs_minecraft_block_entity::{BeeOccupant, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::{BeeOccupant, TypedBlockEntity};
 use mcrs_minecraft_random::shuffle;
 
 const HIVE_SIDES: [Direction; 3] = [Direction::East, Direction::South, Direction::West];
@@ -538,7 +538,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         let bees = (0..occupants)
             .map(|_| BeeOccupant::bee(self.site.rng.next_i32_bound(599)))
             .collect();
-        self.site.add_block_entity(GeneratedBlockEntity::Beehive {
+        self.site.add_block_entity(TypedBlockEntity::Beehive {
             x: hive.x,
             y: hive.y,
             z: hive.z,
@@ -714,7 +714,7 @@ mod tests {
 
     struct Placed {
         volume: BoxRegion,
-        block_entities: Vec<GeneratedBlockEntity>,
+        block_entities: Vec<TypedBlockEntity>,
     }
 
     fn decorator(json: &str, provider: Option<StateProvider>) -> CompiledTreeDecorator {
@@ -775,7 +775,10 @@ mod tests {
         let mut replay = rng();
         expected(&mut replay);
         assert_eq!(actual, replay, "draw sequence");
-        let block_entities = std::mem::take(&mut volume.block_entities);
+        let block_entities = std::mem::take(&mut volume.block_entities)
+            .iter()
+            .map(|entity| TypedBlockEntity::from_compound(entity.saved()).unwrap())
+            .collect();
         Placed {
             volume,
             block_entities,
@@ -848,7 +851,7 @@ mod tests {
             },
         );
 
-        let [GeneratedBlockEntity::Beehive { x, y, z, bees }] = &placed.block_entities[..] else {
+        let [TypedBlockEntity::Beehive { x, y, z, bees }] = &placed.block_entities[..] else {
             panic!("one hive, got {:?}", placed.block_entities);
         };
         assert_eq!(bees.len() as i32, expected_bees);
@@ -898,7 +901,7 @@ mod tests {
         let mut volume_writes = 0;
         let placed = place(
             &decorator(
-                r#"{"type":"minecraft:place_on_ground","tries":8,"radius":1,"height":1,"block_state_provider":{"type":"minecraft:simple","state":"minecraft:x"}}"#,
+                r#"{"type":"minecraft:place_on_ground","tries":8,"radius":1,"height":1,"block_state_provider":{"type":"minecraft:simple","state":"minecraft:stone"}}"#,
                 Some(StateProvider::Simple(GRASS)),
             ),
             trunk(64, 66),
@@ -952,7 +955,7 @@ mod tests {
     fn attached_to_logs_draws_a_side_then_a_chance_for_every_log() {
         let placed = place(
             &decorator(
-                r#"{"type":"minecraft:attached_to_logs","probability":1.0,"block_provider":{"type":"minecraft:simple","state":"minecraft:x"},"directions":["north","south"]}"#,
+                r#"{"type":"minecraft:attached_to_logs","probability":1.0,"block_provider":{"type":"minecraft:simple","state":"minecraft:stone"},"directions":["north","south"]}"#,
                 Some(StateProvider::Simple(GRASS)),
             ),
             trunk(64, 66),
@@ -976,7 +979,7 @@ mod tests {
         let leaves: Vec<BlockPos> = (0..3).map(|z| BlockPos::new(0, 70, z)).collect();
         let placed = place(
             &decorator(
-                r#"{"type":"minecraft:attached_to_leaves","probability":1.0,"exclusion_radius_xz":2,"exclusion_radius_y":2,"block_provider":{"type":"minecraft:simple","state":"minecraft:x"},"required_empty_blocks":1,"directions":["down"]}"#,
+                r#"{"type":"minecraft:attached_to_leaves","probability":1.0,"exclusion_radius_xz":2,"exclusion_radius_y":2,"block_provider":{"type":"minecraft:simple","state":"minecraft:stone"},"required_empty_blocks":1,"directions":["down"]}"#,
                 Some(StateProvider::Simple(GRASS)),
             ),
             Vec::new(),
@@ -1067,7 +1070,7 @@ mod tests {
     fn alter_ground_draws_five_placements_after_its_four_circles() {
         let placed = place(
             &decorator(
-                r#"{"type":"minecraft:alter_ground","provider":{"type":"minecraft:simple","state":"minecraft:x"}}"#,
+                r#"{"type":"minecraft:alter_ground","provider":{"type":"minecraft:simple","state":"minecraft:stone"}}"#,
                 Some(StateProvider::Simple(DIRT)),
             ),
             trunk(64, 66),

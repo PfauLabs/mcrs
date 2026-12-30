@@ -15,8 +15,6 @@ pub enum ChunkError {
         x: i32,
         z: i32,
     },
-    #[error("a block entity has no valid `{key}`")]
-    BlockEntityKey { key: &'static str },
     #[error("`{name}` is not a block state this registry knows")]
     UnknownPaletteEntry { name: String },
     #[error("section {y}: `{field}` palette is empty")]

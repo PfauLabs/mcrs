@@ -5,24 +5,29 @@ use std::sync::LazyLock;
 
 use bytes::Buf;
 use glam::IVec3;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::TypedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{BoxVolume, Volume};
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, BoxRegion, WorldStates};
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, StructureKind};
-use mcrs_minecraft_worldgen_structure::piece::Start;
+use mcrs_minecraft_worldgen_structure::orient::world_pos;
+use mcrs_minecraft_worldgen_structure::piece::{Piece, Start};
 use mcrs_minecraft_worldgen_structure::plan::{layout, site};
 use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, SiteWorld};
-use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
+use mcrs_minecraft_worldgen_template_place::{
+    GeneratedEntity, allays, cat, drowned, elder_guardian, evoker, vindicator, witch,
+};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
 use crate::fault::{Checked, Fault, OrFault};
@@ -35,6 +40,7 @@ use super::template_parity::program;
 use super::template_parity::state_named;
 use super::template_parity::written;
 use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
@@ -43,7 +49,9 @@ use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_feature::placer::FeatureBuffers;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
+use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::structure_place::{column_clip, place_start};
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::resolve;
@@ -423,8 +431,8 @@ fn palette_name(index: u32) -> &'static str {
         .map_or("an unknown state", String::as_str)
 }
 
-fn by_position(entities: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
-    let mut settled: Vec<GeneratedBlockEntity> = Vec::new();
+fn by_position(entities: &[TypedBlockEntity]) -> Vec<TypedBlockEntity> {
+    let mut settled: Vec<TypedBlockEntity> = Vec::new();
     for entity in entities {
         match settled
             .iter_mut()
@@ -460,19 +468,37 @@ fn projected(expected: &NbtCompound, ours: &NbtCompound) -> NbtCompound {
     canonical(&out)
 }
 
+fn jigsaw_the_oracle_keeps_after_its_block_is_gone(
+    pos: [i32; 3],
+    type_id: &str,
+    written: &[(BlockPos, VoxelId)],
+) -> bool {
+    type_id == BlockEntityType::Jigsaw.as_static_str()
+        && written.iter().any(|(at, state)| {
+            at.to_array() == pos && world_states().block_entity_of(*state).is_none()
+        })
+}
+
 fn block_entity_fault(
     label: &str,
     expected: &DumpChunk,
-    block_entities: &[GeneratedBlockEntity],
+    written: &[(BlockPos, VoxelId)],
+    block_entities: &[TypedBlockEntity],
 ) -> Option<String> {
+    let wanted: Vec<_> = expected
+        .block_entities
+        .iter()
+        .filter(|(pos, type_id, _)| {
+            !jigsaw_the_oracle_keeps_after_its_block_is_gone(*pos, type_id, written)
+        })
+        .collect();
     let mut ours: Vec<_> = block_entities.iter().collect();
     ours.sort_by_key(|entity| entity.position().to_array());
-    if ours.len() != expected.block_entities.len() {
+    if ours.len() != wanted.len() {
         return Some(format!(
             "block entities: want {} ({}), got {}",
-            expected.block_entities.len(),
-            expected
-                .block_entities
+            wanted.len(),
+            wanted
                 .iter()
                 .map(|(pos, type_id, _)| format!("{type_id} at {pos:?}"))
                 .collect::<Vec<_>>()
@@ -480,7 +506,7 @@ fn block_entity_fault(
             ours.len()
         ));
     }
-    for ((pos, type_id, want), mine) in expected.block_entities.iter().zip(&ours) {
+    for ((pos, type_id, want), mine) in wanted.into_iter().zip(&ours) {
         let got = match to_nbt_compound(mine) {
             Ok(got) => got,
             Err(error) => {
@@ -506,6 +532,46 @@ fn block_entity_fault(
     None
 }
 
+fn keys_the_level_generator_draws(id: &str) -> &'static [&'static str] {
+    match id {
+        "minecraft:shulker" => &[],
+        "minecraft:cat" => &["LeftHanded", "sound_variant"],
+        "minecraft:drowned" => &["LeftHanded", "IsBaby", "equipment"],
+        _ => &["LeftHanded"],
+    }
+}
+
+fn defined_by_the_game(entities: Vec<(String, NbtCompound)>) -> Vec<(String, NbtCompound)> {
+    let mut kept: Vec<(String, NbtCompound)> = Vec::new();
+    for (id, mut nbt) in entities {
+        if matches!(
+            id.as_str(),
+            "minecraft:chicken" | "minecraft:zombie_nautilus"
+        ) {
+            continue;
+        }
+        let drawn = keys_the_level_generator_draws(&id);
+        nbt.child_tags
+            .retain(|(key, _)| key != "id" && !drawn.contains(&key.as_str()));
+        let same_group = id == "minecraft:allay"
+            && kept
+                .last()
+                .is_some_and(|(last, held)| *last == id && held.get("Pos") == nbt.get("Pos"));
+        if !same_group {
+            kept.push((id, nbt));
+        }
+    }
+    kept
+}
+
+fn oversized_allay_group(entities: &[(String, NbtCompound)]) -> Option<String> {
+    entities
+        .chunk_by(|(last, held), (id, nbt)| last == id && held.get("Pos") == nbt.get("Pos"))
+        .filter_map(|group| Some((group.first()?, group.len())))
+        .find(|((id, _), size)| id == "minecraft:allay" && !(1..=3).contains(size))
+        .map(|((_, nbt), size)| format!("a group of {size} allays at {:?}", nbt.get_list("Pos")))
+}
+
 fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<String> {
     let mut ours = Vec::new();
     for spawn in spawns {
@@ -513,50 +579,200 @@ fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<Stri
             return Some(format!("an entity does not serialise: {fault:?}"));
         }
     }
-    if ours.len() != expected.entities.len() {
+    let ours: Vec<_> = ours
+        .into_iter()
+        .map(|nbt| (nbt.get_string("id").unwrap_or_default().to_owned(), nbt))
+        .collect();
+    if let Some(what) = oversized_allay_group(&ours) {
+        return Some(what);
+    }
+    let ours = defined_by_the_game(ours);
+    let wanted = defined_by_the_game(
+        expected
+            .entities
+            .iter()
+            .map(|entity| (entity.type_id.clone(), entity.nbt.clone()))
+            .collect(),
+    );
+    if ours.len() != wanted.len() {
         return Some(format!(
             "entities: want {} ({}), got {} ({})",
-            expected.entities.len(),
-            expected
-                .entities
+            wanted.len(),
+            wanted
                 .iter()
-                .map(|entity| format!("{} at {:?}", entity.type_id, entity.nbt.get_list("Pos")))
+                .map(|(id, nbt)| format!("{id} at {:?}", nbt.get_list("Pos")))
                 .collect::<Vec<_>>()
                 .join(", "),
             ours.len(),
             ours.iter()
-                .map(|entity| format!(
-                    "{:?} at {:?}",
-                    entity.get_string("id"),
-                    entity.get_list("Pos")
-                ))
+                .map(|(id, nbt)| format!("{id} at {:?}", nbt.get_list("Pos")))
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
     }
-    for (want, got) in expected.entities.iter().zip(&ours) {
-        let id = got.get_string("id").map(str::to_owned);
-        let mut got = got.clone();
-        got.child_tags.retain(|(key, _)| key != "id");
-        let got = canonical(&got);
-        let want_nbt = projected(&want.nbt, &got);
-        if id.as_deref() != Some(want.type_id.as_str()) || want_nbt != got {
+    for ((want_id, want), (id, got)) in wanted.iter().zip(&ours) {
+        let got = canonical(got);
+        let want = projected(want, &got);
+        if id != want_id || want != got {
             return Some(format!(
-                "entity {}:\n  want {want_nbt:?}\n  got  {got:?}",
-                want.type_id
+                "entity {want_id}:\n  want {want:?}\n  got  {got:?}"
             ));
         }
     }
     None
 }
 
+fn level_generator(seed: i64, chunk: ColumnPos) -> WorldgenRandom {
+    let packed = u64::from(chunk.x as u32) | u64::from(chunk.z as u32) << 32;
+    WorldgenRandom::over(XoroshiroRandom::from_u128_seed(seed as u64, packed))
+}
+
+fn is_mob(id: &str) -> bool {
+    matches!(
+        id,
+        "minecraft:witch"
+            | "minecraft:cat"
+            | "minecraft:elder_guardian"
+            | "minecraft:evoker"
+            | "minecraft:vindicator"
+            | "minecraft:allay"
+            | "minecraft:drowned"
+            | "minecraft:chicken"
+            | "minecraft:zombie_nautilus"
+    )
+}
+
+struct MobSetup<'a> {
+    tables: &'a VariantTables,
+    ctx: SpawnContext,
+    frequent_drowned: bool,
+}
+
+impl MobSetup<'_> {
+    fn replayed(
+        &self,
+        expected: &[DumpEntity],
+        mut rng: WorldgenRandom,
+    ) -> Checked<Vec<NbtCompound>> {
+        let mut out = Vec::new();
+        let mut group = None;
+        for entity in expected {
+            let pos = entity.nbt.get_list("Pos").or_fault("an entity has a Pos")?;
+            let at = |axis: usize| {
+                pos.get(axis)
+                    .and_then(NbtTag::extract_double)
+                    .map(|value| value.floor() as i32)
+                    .or_fault("a Pos holds three doubles")
+            };
+            let at = BlockPos::new(at(0)?, at(1)?, at(2)?);
+            let allay = entity.type_id == "minecraft:allay";
+            if allay && group == Some(at) {
+                continue;
+            }
+            group = allay.then_some(at);
+            let spawned = match entity.type_id.as_str() {
+                "minecraft:witch" => vec![witch(at, &mut rng)],
+                "minecraft:cat" => vec![cat(at, &self.ctx, self.tables, &mut rng)],
+                "minecraft:elder_guardian" => vec![elder_guardian(at, &mut rng)],
+                "minecraft:evoker" => vec![evoker(at, &mut rng)],
+                "minecraft:vindicator" => vec![vindicator(at, &mut rng)],
+                "minecraft:allay" => allays(at, &mut rng),
+                "minecraft:drowned" => vec![drowned(
+                    at,
+                    &self.ctx,
+                    self.tables,
+                    self.frequent_drowned,
+                    &mut rng,
+                )],
+                _ => continue,
+            };
+            for mob in &spawned {
+                arrivals(mob, &mut out)?;
+            }
+        }
+        Ok(out)
+    }
+
+    fn fault(&self, expected: &[DumpEntity], rng: WorldgenRandom) -> Checked<Option<String>> {
+        let wanted: Vec<_> = expected
+            .iter()
+            .filter(|entity| is_mob(&entity.type_id))
+            .collect();
+        let ours = self.replayed(expected, rng)?;
+        if ours.len() != wanted.len() {
+            return Ok(Some(format!(
+                "replayed mobs: want {}, got {}",
+                wanted.len(),
+                ours.len()
+            )));
+        }
+        for (want, mut got) in wanted.into_iter().zip(ours) {
+            let id = got.get_string("id").unwrap_or_default().to_owned();
+            got.child_tags.retain(|(key, _)| key != "id");
+            let drawn = keys_the_level_generator_draws(&want.type_id);
+            let mut kept = want.nbt.clone();
+            kept.child_tags
+                .retain(|(key, _)| got.get(key).is_some() || drawn.contains(&key.as_str()));
+            let (kept, got) = (canonical(&kept), canonical(&got));
+            if id != want.type_id || kept != got {
+                return Ok(Some(format!(
+                    "replayed {}:\n  want {kept:?}\n  got  {got:?}",
+                    want.type_id
+                )));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn cellar_positions_the_level_generator_fills(
+    start: &Start,
+    expected: &DumpStart,
+) -> Checked<Vec<[i32; 3]>> {
+    let Some(Piece::DesertPyramid(piece)) = start.pieces.first() else {
+        return Ok(Vec::new());
+    };
+    let centre = expected
+        .chunks
+        .iter()
+        .flat_map(|chunk| chunk.full.iter().flatten())
+        .filter(|(_, state)| palette_name(*state) == "minecraft:blue_terracotta")
+        .map(|(pos, _)| IVec3::from_array(*pos))
+        .min_by_key(|pos| pos.y)
+        .or_fault("the cellar holds blue terracotta")?;
+    let at = |local| *world_pos(Some(piece.orientation), piece.bounds, local);
+    let roof = (-2..=2).flat_map(|x| (-2..=2).map(move |z| IVec3::new(x, 4, z)));
+    Ok(roof
+        .chain([IVec3::new(-1, 3, 4), IVec3::new(0, 3, 4)])
+        .map(|local| (centre + at(local) - at(IVec3::ZERO)).to_array())
+        .collect())
+}
+
+fn either_sand(entries: &[([i32; 3], u32)], cellar: &[[i32; 3]]) -> Vec<([i32; 3], u32)> {
+    let sand = dump().ok().and_then(|dump| {
+        dump.palette
+            .iter()
+            .position(|name| name == "minecraft:sand")
+    });
+    entries
+        .iter()
+        .map(|&(pos, state)| match sand {
+            Some(sand) if palette_name(state) == "minecraft:sandstone" && cellar.contains(&pos) => {
+                (pos, sand as u32)
+            }
+            _ => (pos, state),
+        })
+        .collect()
+}
+
 fn compare_chunk(
     label: &str,
     expected: &DumpChunk,
     writes: &[(BlockPos, VoxelId)],
-    block_entities: &[GeneratedBlockEntity],
+    block_entities: &[TypedBlockEntity],
     spawns: &[GeneratedEntity],
     rng: [i64; 2],
+    cellar: &[[i32; 3]],
 ) -> Checked<Vec<String>> {
     let mut faults = Vec::new();
     let fault = |faults: &mut Vec<String>, what: String| faults.push(format!("{label}: {what}"));
@@ -583,9 +799,9 @@ fn compare_chunk(
         );
     }
     if let Some(full) = &expected.full {
-        if let Some((at, (want, got))) = full
+        if let Some((at, (want, got))) = either_sand(full, cellar)
             .iter()
-            .zip(&entries)
+            .zip(&either_sand(&entries, cellar))
             .enumerate()
             .find(|(_, (want, got))| want != got)
         {
@@ -604,7 +820,7 @@ fn compare_chunk(
         fault(&mut faults, "hash differs with the same count".to_owned());
     }
 
-    if let Some(what) = block_entity_fault(label, expected, block_entities) {
+    if let Some(what) = block_entity_fault(label, expected, &written, block_entities) {
         fault(&mut faults, what);
     }
     if let Some(what) = entity_fault(expected, spawns) {
@@ -622,6 +838,92 @@ fn compare_chunk(
     Ok(faults)
 }
 
+fn compare_start(
+    frozen: &FrozenStructures,
+    program: &FeatureProgram,
+    case: &DumpCase,
+    label: &str,
+    start: &Start,
+    expected: &DumpStart,
+    faults: &mut Vec<String>,
+) -> Checked {
+    let id = start.structure;
+    let structure = frozen
+        .structures
+        .get(id.0 as usize)
+        .or_fault(format!("{label} has a structure"))?;
+    assert_eq!(start.bounds, expected.bounds, "{label}: start box");
+    assert_eq!(
+        start.pieces.len() as u32,
+        expected.pieces,
+        "{label}: pieces"
+    );
+    assert_eq!(structure.step as u8, expected.step, "{label}: step");
+    assert_eq!(structure.step_index, expected.index, "{label}: step index");
+    let (min_y, height, _) = dimension(&case.dimension)?;
+    let layout = ColumnLayout::new(min_y >> 4, (height >> 4) as u32)
+        .or_fault("the dimension spans sections")?;
+    let liquid = match &structure.kind {
+        StructureKind::Jigsaw { config, .. } => config.liquid_settings,
+        _ => LiquidSettings::default(),
+    };
+    let cellar = cellar_positions_the_level_generator_fills(start, expected)?;
+    let mut region = region(case, start.bounds)?;
+    let setup = MobSetup {
+        tables: &frozen.variants,
+        ctx: SpawnContext {
+            structure: Some(id.0),
+            biome: region.biome,
+            moon_brightness: 1.0,
+        },
+        frequent_drowned: matches!(
+            &structure.kind,
+            StructureKind::OceanRuin(config)
+                if config.frequent_drowned.contains(usize::from(region.biome))
+        ),
+    };
+    for chunk in &expected.chunks {
+        region.writes.clear();
+        let world = region.world.clone();
+        let mut buffers = FeatureBuffers::default();
+        let mut run = program.run(&mut buffers.nested, &mut buffers.ore, &mut buffers.tree);
+        let mut rng = WorldgenRandom::new(chunk.stream_seed as u64);
+        let mut denied = DeniedAccesses::default();
+        place_start(
+            frozen,
+            program,
+            &mut run,
+            &mut Site {
+                volume: &mut region,
+                states: &world,
+                denied: &mut denied,
+                rng: &mut rng,
+            },
+            start,
+            column_clip(chunk.chunk, layout),
+            liquid,
+        )?;
+        let spawns = run.spawns;
+        let block_entities = std::mem::take(&mut region.block_entities)
+            .iter()
+            .map(|entity| TypedBlockEntity::from_compound(entity.saved()))
+            .collect::<Result<Vec<_>, _>>()?;
+        faults.extend(compare_chunk(
+            &format!("{label} chunk {:?}", chunk.chunk),
+            chunk,
+            &region.writes,
+            &by_position(&block_entities),
+            &spawns,
+            [rng.next_java_long(), rng.next_java_long()],
+            &cellar,
+        )?);
+        if let Some(what) = setup.fault(&chunk.entities, level_generator(case.seed, chunk.chunk))? {
+            faults.push(format!("{label} chunk {:?}: {what}", chunk.chunk));
+        }
+    }
+    Ok(())
+}
+
 mod exhaustive {
     use super::*;
 
@@ -633,9 +935,8 @@ mod exhaustive {
         let mut faults = Vec::new();
         let mut placed = 0;
         let mut chunks = 0;
+        let mut mobs = 0;
         for case in &dump.cases {
-            let id = frozen.structure_ids[&ResourceLocationBuf::read(&case.structure)?];
-            let structure = &frozen.structures[id.0 as usize];
             let label = format!(
                 "{} {} base {} at {:?}",
                 case.structure, case.biome, case.base, case.chunk
@@ -651,55 +952,14 @@ mod exhaustive {
             let Some(start) = ours else {
                 panic!("{label}: no start where the reference has one");
             };
-            assert_eq!(start.bounds, expected.bounds, "{label}: start box");
-            assert_eq!(
-                start.pieces.len() as u32,
-                expected.pieces,
-                "{label}: pieces"
-            );
-            assert_eq!(structure.step as u8, expected.step, "{label}: step");
-            assert_eq!(structure.step_index, expected.index, "{label}: step index");
-            let (min_y, height, _) = dimension(&case.dimension)?;
-            let layout = ColumnLayout::new(min_y >> 4, (height >> 4) as u32)
-                .expect("the dimension spans sections");
-            let liquid = match &structure.kind {
-                StructureKind::Jigsaw { config, .. } => config.liquid_settings,
-                _ => LiquidSettings::default(),
-            };
-            let mut region = region(case, start.bounds)?;
-            for chunk in &expected.chunks {
-                region.writes.clear();
-                let world = region.world.clone();
-                let mut buffers = FeatureBuffers::default();
-                let mut run = program.run(&mut buffers.nested, &mut buffers.ore, &mut buffers.tree);
-                let mut rng = WorldgenRandom::new(chunk.stream_seed as u64);
-                let mut denied = DeniedAccesses::default();
-                place_start(
-                    frozen,
-                    program,
-                    &mut run,
-                    &mut Site {
-                        volume: &mut region,
-                        states: &world,
-                        denied: &mut denied,
-                        rng: &mut rng,
-                    },
-                    &start,
-                    column_clip(chunk.chunk, layout),
-                    liquid,
-                )?;
-                let spawns = run.spawns;
-                let block_entities = std::mem::take(&mut region.block_entities);
-                faults.extend(compare_chunk(
-                    &format!("{label} chunk {:?}", chunk.chunk),
-                    chunk,
-                    &region.writes,
-                    &by_position(&block_entities),
-                    &spawns,
-                    [rng.next_java_long(), rng.next_java_long()],
-                )?);
-                chunks += 1;
-            }
+            compare_start(frozen, program, case, &label, &start, expected, &mut faults)?;
+            chunks += expected.chunks.len();
+            mobs += expected
+                .chunks
+                .iter()
+                .flat_map(|chunk| &chunk.entities)
+                .filter(|entity| is_mob(&entity.type_id))
+                .count();
             placed += 1;
         }
         assert!(
@@ -708,7 +968,7 @@ mod exhaustive {
             faults.len(),
             faults[..faults.len().min(20)].join("\n")
         );
-        assert_eq!((placed, chunks), (75, 1751));
+        assert_eq!((placed, chunks, mobs), (75, 1751, 96));
         Ok(())
     }
 }

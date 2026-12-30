@@ -12,6 +12,10 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/join_announcer.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/leave_announcer.rs
   - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
+  - crates/engine/core/mcrs_minecraft_engine_bus/src/system_message.rs
+  - crates/engine/host/mcrs_minecraft_engine_bridge/src/bridge.rs
+  - docs/rfd/0088-what-a-joining-player-gets-first.md
+  - examples/hologram/src/hologram_plugin.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/player_entered_world.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
@@ -20,13 +24,16 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs
   - crates/engine/player/mcrs_minecraft_engine_player_state/src/network_id.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/teleport.rs
   - crates/engine/world/mcrs_minecraft_engine_dimension/src/entity_ids.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/entity_ids.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/attribute_instances.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/instance_edit.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/saved_modifier.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/mob_attributes_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/attributes.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/attribute_edit.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/apply_attribute_edit.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/sprint_attribute_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/creative_range_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/send_own_attributes.rs
@@ -36,16 +43,20 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/own_attributes.rs
   - issue:158
   - issue:159
-  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/health_state.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_request.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs
+  - crates/engine/entity/mcrs_minecraft_engine_health/src/respawn_request.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/send_health.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_data.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/shift_key.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_data/src/entity_data_app_ext.rs
+  - examples/hologram/src/hologram_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/respawn_players.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/death_message.rs
   - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_set.rs
@@ -61,7 +72,6 @@ sources:
   - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob/src/mobs.rs
-  - crates/engine/entity/mcrs_minecraft_engine_mob/src/mob_messages.rs
   - crates/engine/entity/mcrs_minecraft_replication_codec/src/entity_codec.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/player_attack.rs
@@ -79,9 +89,9 @@ sources:
   - crates/engine/command/mcrs_minecraft_command_engine/src/executor.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
 verified:
-  snapshot: 26.4-snapshot-7
-  commit: 1cf84286c
-  date: 2026-11-30
+  snapshot: "26.4"
+  commit: f8fb518ba
+  date: 2026-12-24
 ---
 
 import Status from '~/components/Status.astro';
@@ -103,7 +113,9 @@ In a plugin you write the query as a system parameter, for example `Query<(&Game
 
 `GameProfile` is the profile that the client logged in with:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component, serde::Serialize, serde::Deserialize)]\npub struct GameProfile"} title="GameProfile" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs" from={"#[derive(Debug, Clone, PartialEq, Eq, Component)]\n#[component(storage = \"SparseSet\")]\npub struct GameProfile"} title="GameProfile" />
+
+`properties` holds the skin and the other profile properties as one immutable buffer. Its `iter()` method gives each property without a copy. To build the value, call `ProfileProperties::encode`.
 
 The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a client use the same component. Its `bevy` feature adds the `Component` derive:
 
@@ -117,6 +129,8 @@ The flight state and the operator level are in the engine:
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn game_mode(" title="Read PlayerGameMode of a player" />
 
+`ClientLocale` in the crate `mcrs_minecraft_engine_player_state` holds the language that the client sent in its settings, such as `en_us`. A plugin reads it in the world of the dimension, and it changes when the player picks another language.
+
 ## One player has three ids
 
 You cannot use one of these ids in place of another.
@@ -124,22 +138,58 @@ You cannot use one of these ids in place of another.
 | Id | Where | What it is |
 |---|---|---|
 | `GameProfile::id` | component of the player | the UUID of the profile, as in Paper |
-| `PlayerSession` | component `Owner` of the player in a dimension world; also on the host | the name of one connection. The host never hands out a value twice, and a change of dimension keeps it |
+| `PlayerSession` | component `Owner` of the player in a dimension world; also on the host | the name of one connection. Two live connections never share a value, and a change of dimension keeps it |
 | `Entity` | the entity of the player inside one dimension world | a Bevy id that exists in one world only. The host also has an anchor entity for the same player, and it is a different entity |
 
 <Example file="crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
 
 Use the session to address a player across worlds and to send packets. Use the UUID for anything that must survive a reconnect.
 
-The client sees one more number, the entity id in packets, and it does not depend on the world. A player gets an odd id made from its `PlayerSession`, so the id stays the same through a change of dimension. Other entities get even ids from ranges that the host hands to each dimension world, and an entity taken into another dimension keeps its id. While the server runs, no two entities share an id.[^158]
+The client sees one more number, the entity id in packets. A player gets an odd id made from its `PlayerSession`, so the id stays the same through a change of dimension. Each dimension world gives its other entities even ids from its own counter, so two entities in two dimensions can have the same id. An id of such an entity names it only inside its world.[^158]
 
 ## Change a player inside its own world
 
 Inside the world of a player you can insert or edit its components. Do not change a player from a system that runs in a different world. A change that crosses worlds is a message or an effect. The vanilla commands `gamemode` and `teleport` do this with command effects, see [Add a command](/docs/en/plugins/commands/).
 
+## Teleport a player
+
+In the world of the player, queue the command `EntityTeleportRequest` of `mcrs_minecraft_engine_player_state`. It takes the player and a `Transform`. Set `dimension` to send the player to another dimension; `None` keeps the player in this one:
+
+```rust
+commands.queue(EntityTeleportRequest {
+    dimension: Some(nether),
+    ..EntityTeleportRequest::to(player, place)
+});
+```
+
+The command ignores `velocity` and `body_yaw` for a player. The same command moves a mob, see [Teleport an entity](/docs/en/plugins/mobs/#teleport-an-entity).
+
+## Cancel or redirect a teleport of a player
+
+The server triggers `EntityTeleportChange` from the same crate before it moves a player or another entity by a teleport. The `/teleport` command, `EntityTeleportRequest`, `Worlds::teleport` and a teleport order from another dimension all take this path. A join, a respawn and a movement correction do not.
+
+Add the observer to the world of each dimension. Set `cancelled` to refuse the teleport. Change `to.dimension` or `to.transform` to send the player to another place:
+
+```rust
+fn keep_low(mut change: On<EntityTeleportChange>, players: Query<(), With<Player>>) {
+    if players.contains(change.entity) {
+        let height = &mut change.to.transform.translation.y;
+        *height = height.min(64.0);
+    }
+}
+```
+
+When you change the destination, the client gets it as an absolute place. The server refuses a destination outside the world, a number that is not finite and a dimension that does not run.
+
+A cancelled player stays where it was, and `/teleport` does not count it. A redirected player is counted, and the answer of the command names the new place. A teleport of a player in another dimension applies later, so the sender does not learn the result: its answer names the requested place even when an observer cancels or redirects the teleport. The later commands of the same tick also see the requested place of that player.
+
+If several teleports of one player run in a tick, the last one wins. It also replaces a placement that still waits for a player who joins or respawns. The player then appears once, at the place of the teleport, and `EntityTeleported` comes at that moment.
+
+After a completed teleport the server triggers `EntityTeleported` with the place that the player left. When the player changes dimension, the event comes in the world of the new dimension, after the player arrives there. `spot` is `ArrivalSpot::WorldSpawn` when the arrival is the world spawn. The server can then still move the player to the ground there, without a second event.
+
 ## Change an attribute
 
-Max health, movement speed and the two interaction ranges that set the reach are attributes of a player. With `VanillaEntityAttributesPlugin` in the server, every player entity has the component `AttributeInstances` from the crate `mcrs_minecraft_entity_attribute`, and it starts with the bases of the player type, because `PlayerAttributesPlugin` registers it as a required component of `Player`. A system or an observer in the world of the player changes an attribute when it triggers `AttributeEdit` from the crate `mcrs_minecraft_engine_mob_attributes`. `AttributeEdit::instance` takes the entity, an `Attribute`, such as `Attribute::MaxHealth`, and an `InstanceEdit`: `SetBase` sets the base value, `Put` adds or replaces a modifier, and `Remove` takes a modifier away by its id. The sprint plugin puts its modifier on movement speed while a player sprints and removes it when the player stops:
+Max health, movement speed and the two interaction ranges that set the reach are attributes of a player. With `VanillaEntityAttributesPlugin` in the server, every player entity has the component `Attributes` from the crate `mcrs_minecraft_engine_mob_attributes`. It wraps the `AttributeInstances` of the crate `mcrs_minecraft_entity_attribute`, which you read with `instances()`, and it starts with the bases of the player type, because `MobAttributesPlugin` registers it as a required component of `Player`. A system or an observer in the world of the player changes an attribute when it triggers `AttributeEdit` from the same crate. `AttributeEdit::instance` takes the entity, an `Attribute`, such as `Attribute::MaxHealth`, and an `InstanceEdit`: `SetBase` sets the base value, `Put` adds or replaces a modifier, and `Remove` takes a modifier away by its id. The sprint plugin puts its modifier on movement speed while a player sprints and removes it when the player stops:
 
 <Example file="crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/sprint_attribute_plugin.rs" from="fn give_sprint_modifier(" title="The sprint modifier on movement speed" />
 
@@ -149,11 +199,25 @@ The server sends each changed attribute to the client of the player and to the o
 
 The sprint modifier and the extra reach in creative mode (0.5 for blocks, 2.0 for entities) come from `VanillaSprintAttributePlugin` and `VanillaCreativeRangePlugin`. Each is a member of the server plugin group, so you can disable one and keep the other, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows.
 
+## Show a value through entity data
+
+Entity data is the set of numbered entries that tells a client how an entity looks: its flags, pose, health, skin parts. A plugin binds a component of its own to one of these entries, and the server sends the value each time the component changes. The hologram example does this for the frozen ticks. First the component gets its wire value:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from={"#[derive(Component, Default)]\n#[component(immutable)]\nstruct FrozenTicks"} to={"VarInt(self.0)))\n    }\n}"} title="A component with an entity data value" />
+
+Then a dimension plugin adds the row while it builds:
+
+<Example file="examples/hologram/src/hologram_plugin.rs" from="app.entity_data(EntityType::ALL)" to=".entry::<FrozenTicks>(entity_data_index::TICKS_FROZEN);" title="Bind the component to its entry" />
+
+`EntityType::ALL` includes players. Pass `&[EntityType::Player]` for a row that only players have. The component must be immutable, so change it with `insert`. One change reaches the client of the player and every client that shows this player, and a client that starts to show the player later gets the current value when it differs from the default. A player without the component sends no such entry.
+
+Several components can share one byte. `ShiftKeyPlugin` binds the sneak bit with `.bit::<ShiftKey>(SHARED_FLAGS)`, and `PlayerSprintingPlugin` binds the sprint bit to the same entry. The server merges the bits before it sends the byte.
+
 ## Send an arm swing
 
-Use `mcrs_minecraft_engine_player_swing::SwingPlayer` in the player's world. `SwingPlayer::new(player, source, hand, animation, duration)` takes the cause of the swing, a `SwingSource`, and `default_main(player, source)` chooses a six-tick main-hand whack. A swing with the cause `Punch`, `Stab`, `Interaction` or `Drop` goes to the current tracking observers, and the server rejects it for spectators and dead players. A swing with the cause `Interaction` or `Drop` also resets the attack cooldown of the player. `VanillaSwingPlugin` supplies punch and piercing-weapon stab inputs, and placement and inventory plugins supply their own triggers.[^pr1064]
+Trigger the event `mcrs_minecraft_engine_player_swing::SwingPlayer` in the player's world, for example with `commands.trigger`. The swing starts at once. `PlayerSwingBroadcastPlugin` of the default group handles the event; without it nothing happens. `SwingPlayer::new(player, source, hand, animation, duration)` takes the cause of the swing, a `SwingSource`, and `default_main(player, source)` chooses a six-tick main-hand whack. A swing with the cause `Punch`, `Stab`, `Interaction` or `Drop` goes to the current tracking observers, and the server rejects it for spectators and dead players. A swing with the cause `Interaction` or `Drop` also resets the attack cooldown of the player. `VanillaSwingPlugin` supplies punch and piercing-weapon stab inputs, and placement and inventory plugins supply their own triggers.[^pr1064]
 
-A swing with the cause `SwingSource::Command` includes the actor exactly once, even with no observers, and accepts spectators and dead players until corpse removal. All causes share one cooldown across both hands, suppress delivery when the player disappears in the same tick and replay nothing to a later viewer. A swing request deals no damage. Mobs have a separate ECS path: a plugin writes the `MobSwung` message from `mcrs_minecraft_engine_mob`, and the server replicates the swing even when the mob stands still. The `/swing` command is not registered yet.[^pr1079]
+A swing with the cause `SwingSource::Command` includes the actor exactly once, even with no observers, and accepts spectators and dead players until corpse removal. All causes share one cooldown across both hands, suppress delivery when the player disappears in the same tick and replay nothing to a later viewer. A swing request deals no damage. Mobs cannot swing yet. The `/swing` command is not registered yet.[^pr1079]
 
 This is server packet delivery. The mcrs client does not consume the swing packet or render its animation yet.
 
@@ -194,24 +258,30 @@ The ban list and the whitelist of `AccessPlugin` are observers of `Auth` and `Lo
 
 mcrs has no `player.sendMessage()`. The low-level way is to write a packet for a session. The chat plugin does this for a player who has chat hidden:
 
-<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Write a system chat packet to the session of a player" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_dimension_plugin.rs" from="chat_mode == Some(&ClientChatMode(ChatMode::Hidden))" title="Write a system chat packet to the session of a player" />
+
+`system_message(session, &text)` builds a chat line, `to(session, payload)` builds any other packet, and `disconnect(session, cause, reason)` ends the connection of the player. All three are functions of `mcrs_minecraft_engine_bus` and return an `OutboundPlayerPacket`. Write it with `writer.write(...)` of a `MessageWriter<OutboundPlayerPacket>`.
+
+A packet about an entity that only your plugin knows, such as an NPC that the plugin encodes itself, goes as `PacketPayload::Scenery { column, packet }` with the column of the entity. While the player joins a dimension, the server holds such a packet until it has sent that column, and for at most 5 seconds. After the join it sends the packet at once. The example `examples/hologram` shows one armor stand this way.[^pr1582]
+
+The three work in a dimension world and in the host app. A packet from the host app reaches only a player who is in the world. When a packet names a player and does not reach them, the server counts it in the metric `mcrs_undeliverable_packets_total` and logs it at the level `debug`. `disconnect` also ends the connection of a player who is still joining. The packets that you wrote to the player before it arrive first, and the packets after it are dropped.
+
+From the host app, send only what does not depend on the world of the player: a chat line, a custom payload or a disconnect. A menu, the inventory, the health and the position belong to a dimension world, so send them from that world. If the host app sends `PacketPayload::OpenScreen`, the client shows a menu that the server does not have. During a change of dimension, a packet from the host app can also arrive before the `respawn` packet of the new world, and the client can then lose the state that it carried.
 
 A friendlier layer for this does not exist yet. We know of no issue for it, so we promise nothing.
 
 ## Set the header and the footer of the player list
 
-The engine sends no header and no footer, as the vanilla server does. A plugin sends its own text in `PacketPayload::TabList` of `mcrs_minecraft_engine_bus`, which holds a `ClientboundTabList` with a `header` and a `footer`. The client shows the last packet that it got, so two plugins that both send one overwrite each other.
+The engine sends no header and no footer, as the vanilla server does. A plugin puts `TabHeader` and `TabFooter` on a list or on a player, as [Control the tab list](/docs/en/plugins/tab-list/) shows.
 
-- To give the text to a player who joins, read the message `PlayerEnteredWorld` of `mcrs_minecraft_engine_shared` in a `FixedUpdate` system of the dimension world, and write `to(session, PacketPayload::TabList(...))` with the session from the component `Owner` of the player. The message also comes after a respawn and a change of dimension, and then the same player gets the text again.
-- To change the text for everyone, write `to_target(PacketTarget::AllPlayers, PacketPayload::TabList(...))` once.
-
-Do not send it from an observer of `Join`: the player is not in the world yet. In the host app, address one player with `PacketTarget::PlayerSet`, because the server drops a packet that a host system writes with `to`.
+## Save data of a player
 
 The server saves player data to the player files of the world folder, as [Worlds and saves](/docs/en/server/worlds/) describes. A component of your plugin goes into the player file only when the plugin registers it with `PersistScope::Persisted`, as the page on [persisted components](/docs/en/plugins/persisted-components/) explains.[^159]
 
 Next: [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/).
 
-[^158]: <Status issue={158} /> Makes the entity ids on the wire independent of the owning world.
+[^158]: <Status issue={158} /> Separates the entity id on the wire from the `Entity` of the world.
 [^159]: <Status issue={159} /> One registry of persisted components for saving, handover and dimension travel.
 [^pr1064]: <Status pr={1064} state="works" /> Replicates player arm swings through a public request and replaceable input plugin.
-[^pr1079]: <Status pr={1079} state="works" /> Adds self-included swing requests and stationary mob swing replication.
+[^pr1079]: <Status pr={1079} state="works" /> Adds swing requests that also reach the player itself.
+[^pr1582]: <Status pr={1582} state="works" /> Sends the columns around each joining player first and adds the scenery payload.

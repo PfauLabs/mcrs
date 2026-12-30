@@ -19,7 +19,6 @@ use mcrs_minecraft_registry_fixtures::{
     load_registries, test_additions, test_item_table, test_packs, test_registries,
 };
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 
 const REPORT: &str = r#"{
   "item_features": { "minecraft:cyan_wool": ["minecraft:vanilla", "minecraft:trade_rebalance"] },
@@ -122,7 +121,7 @@ const HUGE_LEVEL_FILE: &str = r##"{
   "anvil_cost": 1,
   "description": "huge level",
   "max_cost": { "base": 1, "per_level_above_first": 0 },
-  "max_level": 300,
+  "max_level": 255,
   "min_cost": { "base": 1, "per_level_above_first": 0 },
   "slots": ["any"],
   "supported_items": "#minecraft:enchantable/head_armor",
@@ -324,18 +323,21 @@ const ROWS: &[Row] = &[
         ],
     },
     Row {
-        name: "an enchantment above the level 255 has no book in the tab list",
+        name: "an enchantment of the maximum level 255 has one book in the tab list",
         features: VANILLA,
         operator: OperatorCondition::Met,
         session: Session::HugeLevel,
         target: Target::Tab("minecraft:ingredients"),
-        expected: &[Expected::StoredSpan(
-            Group::MaxLevelEnchantedBooks,
-            ListKind::TabList,
-        )],
+        expected: &[
+            Expected::StoredSpan(Group::MaxLevelEnchantedBooks, ListKind::TabList),
+            Expected::Books {
+                enchantment: HUGE_LEVEL,
+                levels: 255..=255,
+            },
+        ],
     },
     Row {
-        name: "an enchantment above the level 255 has the books of the levels 1 to 255 in the search list",
+        name: "an enchantment of the maximum level 255 has the books of the levels 1 to 255 in the search list",
         features: VANILLA,
         operator: OperatorCondition::NotMet,
         session: Session::HugeLevel,
@@ -430,7 +432,7 @@ fn the_tab_lists_and_the_search_list_come_from_the_report_and_the_session() {
             Session::HugeLevel => &HUGE_LEVEL_REGISTRIES,
         };
         let names = RegistryNames::new(registries, &ITEMS);
-        let features: Vec<ResourceLocationBuf> = row
+        let features = row
             .features
             .iter()
             .map(|flag| location(flag).to_buf())

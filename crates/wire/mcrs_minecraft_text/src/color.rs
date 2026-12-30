@@ -249,7 +249,10 @@ impl TryFrom<&str> for RgbColor {
 
 impl Serialize for Color {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        format!("{self}").serialize(serializer)
+        match self {
+            Self::Named(named) => serializer.serialize_str(named.name()),
+            Self::Rgb(rgb) => serializer.collect_str(rgb),
+        }
     }
 }
 

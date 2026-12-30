@@ -2,7 +2,6 @@ use crate::EntityEvent;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt};
-use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundAnimate, ClientboundEntityPositionSync,
     ClientboundRemoveEntities, ClientboundSwingAnimation, ClientboundTeleportEntity, PositionPath,
@@ -123,25 +122,10 @@ impl EntityNames {
     fn record_teleport(&mut self, packet: &ClientboundTeleportEntity) {
         let id = packet.entity_id.0;
         let prev = self.positions.get(&id).copied().unwrap_or_default();
-        let flags = packet.relatives;
-        let next = Position::new(
-            if flags.contains(PositionFlag::X) {
-                prev.x + packet.position.x
-            } else {
-                packet.position.x
-            },
-            if flags.contains(PositionFlag::Y) {
-                prev.y + packet.position.y
-            } else {
-                packet.position.y
-            },
-            if flags.contains(PositionFlag::Z) {
-                prev.z + packet.position.z
-            } else {
-                packet.position.z
-            },
-        );
-        self.positions.insert(id, next);
+        let next = packet
+            .relatives
+            .resolve_position(prev.into(), packet.position);
+        self.positions.insert(id, next.into());
     }
 
     fn record_position_sync(&mut self, packet: &ClientboundEntityPositionSync) {

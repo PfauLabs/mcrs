@@ -16,10 +16,10 @@ pub use light_storage::LightStorage;
 pub use nibbles::SectionNibbles;
 pub use packed_array::{Bits, DataLength, PackedArray, RemapError};
 pub use section::SectionKind;
-pub use voxel_palette::{ChunkBlocks, SharedVoxelPalette, VoxelId, VoxelPalette};
+pub use voxel_palette::{ChunkBlocks, SharedVoxelPalette, VoxelId, VoxelPalette, section_states};
 pub use wire_container::{
     ContainerError, DirectWidth, MapError, PaletteForm, SectionEntry, SectionValue, WireContainer,
-    decode_container, direct_bits, encode_cells, encode_container,
+    WireLayout, WordCount, decode_container, direct_bits, encode_cells, encode_container,
 };
 
 pub use wire_size::{

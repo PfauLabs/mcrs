@@ -2,21 +2,26 @@ use std::borrow::Cow;
 
 use crate::block::block_break::{breaker_at, default_state, part_state, server};
 use crate::support::{Out, saved_block_entities, ticks, write_block};
+use crate::world::world_server::place_block_entity;
 use bevy_app::{App, FixedUpdate};
 use bevy_ecs::prelude::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
-use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
+use mcrs_minecraft_block_entity::{
+    BeeOccupant, EndGatewayData, SavedBlockEntity, TypedBlockEntity,
+};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_bus::{ColumnAudience, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
 use mcrs_minecraft_engine_column_streams::packet_entry;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_section::{
-    BlockEntity, InSection, SectionBlockEntities, SectionIndex, SectionStage, SectionStageChanged,
-    reconcile_block_entities, spawn_block_entities,
+    BlockEntity, BlockEntityInSection, SectionBlockEntities, SectionIndex, SectionStage,
+    SectionStageChanged, spawn_block_entities,
 };
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -29,8 +34,8 @@ fn section_pos() -> SectionPos {
     SectionPos::new(2, 4, -1)
 }
 
-fn generated_nest() -> GeneratedBlockEntity {
-    GeneratedBlockEntity::Beehive {
+fn generated_nest() -> TypedBlockEntity {
+    TypedBlockEntity::Beehive {
         x: 35,
         y: 71,
         z: -14,
@@ -38,11 +43,11 @@ fn generated_nest() -> GeneratedBlockEntity {
     }
 }
 
-fn every_kind() -> Vec<(GeneratedBlockEntity, u16)> {
+fn every_kind() -> Vec<(TypedBlockEntity, u16)> {
     vec![
         (generated_nest(), 33),
         (
-            GeneratedBlockEntity::chest(
+            TypedBlockEntity::chest(
                 mcrs_voxel::BlockPos::new(33, 64, -3),
                 "minecraft:chests/simple_dungeon".to_owned(),
                 -8_123_456_789,
@@ -50,14 +55,14 @@ fn every_kind() -> Vec<(GeneratedBlockEntity, u16)> {
             1,
         ),
         (
-            GeneratedBlockEntity::mob_spawner(
+            TypedBlockEntity::mob_spawner(
                 mcrs_voxel::BlockPos::new(46, 79, -16),
                 "minecraft:skeleton",
             ),
             9,
         ),
         (
-            GeneratedBlockEntity::EndGateway(EndGatewayData {
+            TypedBlockEntity::EndGateway(EndGatewayData {
                 x: 40,
                 y: 70,
                 z: -9,
@@ -78,9 +83,7 @@ impl<V> PaletteLookup<V> for NoPalette {
     }
 }
 
-fn try_saved_column(
-    block_entities: Vec<NbtCompound>,
-) -> Result<mcrs_minecraft_anvil::Chunk, mcrs_minecraft_anvil::ChunkError> {
+fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", VERSION.world_version);
     root.put_int("xPos", 2);
@@ -95,11 +98,7 @@ fn try_saved_column(
             .collect::<Vec<_>>(),
     );
     let bytes = Nbt::new(String::new(), root).write().unwrap();
-    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true)
-}
-
-fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {
-    try_saved_column(block_entities).expect("the saved column parses")
+    parse_chunk(&bytes, &mut NoPalette, &mut NoPalette, |_| true).expect("the saved column parses")
 }
 
 fn positioned(id: &str) -> NbtCompound {
@@ -111,7 +110,7 @@ fn positioned(id: &str) -> NbtCompound {
     compound
 }
 
-fn read_back_through_anvil(entries: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
+fn read_back_through_anvil(entries: &[TypedBlockEntity]) -> Vec<TypedBlockEntity> {
     let compounds = entries
         .iter()
         .map(|entry| {
@@ -123,37 +122,39 @@ fn read_back_through_anvil(entries: &[GeneratedBlockEntity]) -> Vec<GeneratedBlo
 }
 
 #[test]
-fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
-    let jukebox = positioned("minecraft:jukebox");
-    let read = saved_block_entities(&saved_column(vec![jukebox])).expect("a jukebox is skipped");
-    assert!(read.is_empty());
-
+fn a_broken_known_kind_is_an_error() {
     let mut broken = positioned("minecraft:beehive");
     broken.put_string("bees", "not a list".to_string());
     assert!(saved_block_entities(&saved_column(vec![broken])).is_err());
 
     let mut no_coordinates = NbtCompound::new();
     no_coordinates.put_string("id", "minecraft:beehive".to_string());
-    assert!(try_saved_column(vec![no_coordinates]).is_err());
+    assert_eq!(
+        saved_column(vec![no_coordinates.clone()]).block_entities,
+        [no_coordinates]
+    );
 
     for entry in every_kind().iter().map(|(entry, _)| entry) {
         let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
         let id = compound.get_string("id").expect("tagged by its id");
-        assert!(
-            GeneratedBlockEntity::kind_of(id).is_some(),
-            "{id} is not a generated kind"
-        );
+        assert_eq!(BlockEntityType::read(id), Some(entry.kind()), "{id}");
     }
 }
 
-fn wire_form(world: &World, entity: Entity) -> GeneratedBlockEntity {
+fn records(entries: Vec<TypedBlockEntity>) -> Vec<SavedBlockEntity> {
+    entries
+        .into_iter()
+        .map(|entry| SavedBlockEntity::from_typed(entry).expect("serialises"))
+        .collect()
+}
+
+fn wire_form(world: &World, entity: Entity) -> SavedBlockEntity {
     world.get::<BlockEntity>(entity).expect("a kind").0.clone()
 }
 
 fn app_with_section(section_pos: SectionPos) -> (App, Entity, Entity) {
     let mut app = App::new();
     app.add_plugins(TicketPlugin);
-    app.add_systems(FixedUpdate, reconcile_block_entities);
     let dim = app
         .world_mut()
         .spawn((
@@ -180,8 +181,7 @@ fn app_with_section(section_pos: SectionPos) -> (App, Entity, Entity) {
 #[test]
 fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
     let kinds = every_kind();
-    let generated: Vec<GeneratedBlockEntity> =
-        kinds.iter().map(|(entry, _)| entry.clone()).collect();
+    let generated: Vec<TypedBlockEntity> = kinds.iter().map(|(entry, _)| entry.clone()).collect();
 
     let loaded = read_back_through_anvil(&generated);
     assert_eq!(
@@ -189,11 +189,10 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         "the save form the generator wrote is what the anvil reader hands back"
     );
 
-    let (mut app, dim, section) = app_with_section(section_pos());
+    let (mut app, _, section) = app_with_section(section_pos());
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), InDimension(dim), loaded);
+    spawn_block_entities(commands.reborrow(), section, records(loaded));
     app.world_mut().flush();
-    app.world_mut().run_schedule(FixedUpdate);
 
     let held = app
         .world()
@@ -209,7 +208,9 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
     let mut entries: Vec<ChunkDataBlockEntity<'static>> = Vec::new();
     for entity in &held {
         assert_eq!(
-            app.world().get::<InSection>(*entity).map(|link| link.0),
+            app.world()
+                .get::<BlockEntityInSection>(*entity)
+                .map(|link| link.0),
             Some(section),
             "and it links back to that section"
         );
@@ -217,7 +218,8 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
             packet_entry(
                 &wire_form(app.world(), *entity),
                 BlockStateId::AIR,
-                mcrs_minecraft_registry_fixtures::blocks(),
+                &crate::support::standalone_corpus().0,
+                None::<&RegistryNames<'static>>,
             )
             .expect("the wire entry encodes"),
         );
@@ -256,7 +258,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         }
         assert_eq!(
             data.get("Delay").is_some(),
-            matches!(expected, GeneratedBlockEntity::MobSpawner { .. }),
+            matches!(expected, TypedBlockEntity::MobSpawner { .. }),
             "a spawner sends its timers and nothing else sends them"
         );
         assert_eq!(
@@ -271,15 +273,58 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
 }
 
 #[test]
+fn a_kept_entry_reaches_a_client_as_the_type_of_its_block_without_data() {
+    let kept = |id: Option<&str>| {
+        let mut saved = positioned("minecraft:chest");
+        saved.child_tags.retain(|(key, _)| key != "id");
+        if let Some(id) = id {
+            saved.put_string("id", id.to_owned());
+        }
+        saved.put_string("LootTable", "minecraft:chests/simple_dungeon".to_owned());
+        let mut stack = NbtCompound::new();
+        stack.put_string("id", "minecraft:bread".to_owned());
+        saved.put_list("Items", vec![NbtTag::Compound(stack)]);
+        SavedBlockEntity::Kept(saved)
+    };
+
+    let without_data = ChunkDataBlockEntity {
+        packed_xz: 0x32,
+        y: 71,
+        kind: BlockEntityType::Chest,
+        data: Cow::Owned(NbtCompound::new()),
+    };
+    for (id, block, expected) in [
+        (
+            Some("minecraft:chest"),
+            "minecraft:chest",
+            Some(without_data.clone()),
+        ),
+        (None, "minecraft:chest", Some(without_data.clone())),
+        (
+            Some("minecraft:barrel"),
+            "minecraft:chest",
+            Some(without_data),
+        ),
+        (Some("minecraft:chest"), "minecraft:stone", None),
+    ] {
+        let sent = packet_entry(
+            &kept(id),
+            mcrs_minecraft_registry_fixtures::block_state(block, &[]),
+            &crate::support::standalone_corpus().0,
+            None::<&RegistryNames<'static>>,
+        );
+        assert_eq!(sent, expected, "{id:?} in {block}");
+    }
+}
+
+#[test]
 fn despawning_a_section_leaves_no_orphan_block_entity() {
     let (mut app, dim, section) = app_with_section(section_pos());
-    let entries: Vec<GeneratedBlockEntity> =
-        every_kind().into_iter().map(|(entry, _)| entry).collect();
+    let entries: Vec<TypedBlockEntity> = every_kind().into_iter().map(|(entry, _)| entry).collect();
     let count = entries.len();
     let mut commands = app.world_mut().commands();
-    spawn_block_entities(commands.reborrow(), InDimension(dim), entries);
+    spawn_block_entities(commands.reborrow(), section, records(entries));
     app.world_mut().flush();
-    app.world_mut().run_schedule(FixedUpdate);
 
     let held = app
         .world()
@@ -352,7 +397,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
     let chest = default_state(&mut server, CHEST);
     let turned = part_state(&mut server, CHEST, &[("facing", "south")]);
     let stone = default_state(&mut server, "minecraft:stone");
-    let breaker = breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
+    breaker_at(&mut server, GameMode::Creative, BlockStateId::AIR, pos);
 
     let mut spawns = NbtCompound::new();
     spawns.put_long("next_mob_spawns_at", 0);
@@ -382,18 +427,15 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
         (CHEST, chest, turned, clients, everyone, None),
     ];
     for (id, from, to, flags, audience, data) in cases {
-        write_block(&mut server, breaker.dimension, pos, from, clients);
+        write_block(server.world(), pos, from, clients);
         ticks(&mut server, 2);
         let saved = saved_block_entities(&saved_column(vec![positioned(id)])).unwrap();
-        spawn_block_entities(
-            server.world().commands(),
-            InDimension(breaker.dimension),
-            saved,
-        );
-        server.world().flush();
+        for entry in saved {
+            place_block_entity(server.world(), entry);
+        }
         ticks(&mut server, 2);
 
-        write_block(&mut server, breaker.dimension, pos, to, flags);
+        write_block(server.world(), pos, to, flags);
         let sent: Vec<(ColumnAudience, Sent)> = ticks(&mut server, 2)
             .into_iter()
             .filter_map(|out| match out {
@@ -416,13 +458,7 @@ fn sim_set_005_the_data_of_a_block_entity_follows_the_change_of_its_block() {
             .map(|sent| (audience, sent))
             .collect();
         assert_eq!(sent, expected, "{id} {from:?} -> {to:?} {flags:?}");
-        write_block(
-            &mut server,
-            breaker.dimension,
-            pos,
-            BlockStateId::AIR,
-            clients,
-        );
+        write_block(server.world(), pos, BlockStateId::AIR, clients);
         ticks(&mut server, 2);
     }
 }

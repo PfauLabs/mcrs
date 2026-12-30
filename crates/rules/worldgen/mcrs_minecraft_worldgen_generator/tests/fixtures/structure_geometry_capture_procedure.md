@@ -36,12 +36,23 @@ The seed is 0x5EED. The dimension is the first one that places the structure. Th
 the first biome of the structure. The placement set is not consulted.
 
 The start is placed chunk by chunk over its bounding box, x ascending and then z ascending.
-One level holds the whole start, so a chunk sees what earlier chunks wrote. The random of a
-chunk is seeded with the stream seed of the layout below.
+One level holds the whole start, so a chunk sees what earlier chunks wrote.
 
-The fixture holds 75 cases, 75 of them present, 1751 placed chunks, 818388 written positions,
-740 palette states and 36 full lists (every 50th placed chunk). It holds 634 block entities
-and 163 entities.
+Each chunk has two generators. Both are a worldgen random over a Xoroshiro source.
+
+- The placement stream takes the stream seed of the layout below.
+- The generator of the level takes the two seed words (seed, packed chunk position). The packed
+  position holds x in the low 32 bits and z in the high 32 bits.
+
+These seed words are an input of the harness. They are not the start state that the game gives
+the generator of the level (`docs/spec/structure-placement.md`, STP-RND-003).
+
+The test makes the second generator itself. It replays the mobs of each chunk with it, in
+arrival order. The harness does not store its state.
+
+The fixture holds 75 cases, 75 of them present, 1751 placed chunks, 818809 written positions,
+740 palette states and 48 full lists: every 50th placed chunk, and the 12 chunks of the desert
+pyramid. It holds 632 block entities and 152 entities, 96 of them mobs.
 
 ## Binary layout
 
@@ -78,7 +89,8 @@ repeated case_count times:
       hash         u64   FNV-1a 64 over (i32 x, i32 y, i32 z, u32 palette index)
                          of each written entry; the first write fixes the order
                          and the last write fixes the state
-      full         u8    1 when the running placed-chunk index % 50 == 0
+      full         u8    1 when the running placed-chunk index % 50 == 0, and for
+                         each chunk of a desert pyramid
       entries      (i32 x, i32 y, i32 z, u32 palette index) * count, when full
       block_entity_count  u32
       repeated, sorted by (x, y, z):
@@ -106,5 +118,8 @@ The file ends after the last placed chunk of the last case.
 - The neighbour shape pass and the post-processing marks.
 - Entity fields that the capture masks, such as the yaw of a shulker or the attribute rolls
   of a drowned.
+- The sand and sandstone of the pyramid cellar roof and stair wall. The game draws them from
+  the generator of the level. mcrs draws them from its own generator, and the test cannot give
+  that generator to the painter. The test accepts either block at these positions.
 - The nether fossil ghast. The branch that writes it needs an air cell on the fossil floor,
   and the flat base has none.

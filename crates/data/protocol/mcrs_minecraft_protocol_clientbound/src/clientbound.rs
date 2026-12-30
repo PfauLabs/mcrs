@@ -1,4 +1,3 @@
-use crate::PositionFlags;
 use crate::advancement::{AdvancementProgress, PositionedAdvancement};
 use crate::chat::{ChatTypeId, CompletionAction, FilterMask, PackedSignature};
 use crate::chunk::ChunkBlockUpdateEntry;
@@ -12,8 +11,8 @@ use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
-use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_core::{BlockStateNumber, Difficulty, Look};
+use mcrs_minecraft_core::{Difficulty, Look, LookAnchor, RelativeFlags};
+use mcrs_minecraft_debug_value::DebugUpdate;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode};
@@ -31,6 +30,7 @@ use mcrs_minecraft_protocol_field::{ByteAngle, CommandSuggestion, Hand, LpVec3};
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{Sound, SoundCategory};
+use mcrs_minecraft_wire::BlockStateNumber;
 
 use mcrs_minecraft_boss_bar::{BossBarFlags, BossBarLook};
 use mcrs_minecraft_sound::SoundPosition;
@@ -160,6 +160,12 @@ pub struct ClientboundDamageEvent {
     pub source_position: Option<DVec3>,
 }
 
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ClientboundDebugEntityValue {
+    pub entity_id: VarInt,
+    pub update: DebugUpdate,
+}
+
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundEntityEvent {
     pub entity_id: i32,
@@ -231,6 +237,11 @@ pub struct ClientboundForgetLevelChunk {
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundGameEvent {
     pub game_event: GameEventKind,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundChunksBiomes<'a> {
+    pub columns: Vec<crate::chunk::ColumnBiomesData<'a>>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
@@ -496,11 +507,13 @@ pub struct ClientboundMoveEntityRot {
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
-pub struct ClientboundOpenScreen<'a> {
+pub struct OpenScreen<T> {
     pub container_id: VarInt,
     pub menu_type: MenuType,
-    pub title: RawText<'a>,
+    pub title: T,
 }
+
+pub type ClientboundOpenScreen<'a> = OpenScreen<RawText<'a>>;
 
 #[derive(Clone, Debug)]
 pub struct ClientboundPlayerInfoUpdate<'a> {
@@ -514,7 +527,7 @@ pub struct ClientboundPlayerPosition {
     pub position: DVec3,
     pub velocity: DVec3,
     pub look: Look,
-    pub flags: PositionFlags,
+    pub flags: RelativeFlags,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -733,7 +746,7 @@ pub struct ClientboundTeleportEntity {
     pub position: DVec3,
     pub velocity: DVec3,
     pub look: Look,
-    pub relatives: PositionFlags,
+    pub relatives: RelativeFlags,
     pub on_ground: bool,
 }
 
@@ -1064,7 +1077,7 @@ impl mcrs_minecraft_protocol::Encode for ClientboundPlayerInfoUpdate<'_> {
             }
 
             if self.actions.initialize_chat() {
-                entry.chat_data.encode(&mut w)?;
+                entry.chat_session.encode(&mut w)?;
             }
 
             if self.actions.update_game_mode() {
@@ -1114,7 +1127,7 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for ClientboundPlayerInfoUpdate<'a>
             }
 
             if actions.initialize_chat() {
-                entry.chat_data = mcrs_minecraft_protocol::Decode::decode(r)?;
+                entry.chat_session = mcrs_minecraft_protocol::Decode::decode(r)?;
             }
 
             if actions.update_game_mode() {

@@ -10,6 +10,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
 use mcrs_minecraft_container_click::Click;
+use mcrs_minecraft_engine_inventory_click::MenuClick;
 use mcrs_minecraft_engine_inventory_click::MenuClicker;
 use mcrs_minecraft_engine_inventory_click::MenuClicks;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
@@ -31,7 +32,7 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameIds;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -163,14 +164,14 @@ fn plan_click(
             holder: player_holders.cursor,
             index: 0,
         },
-        request: RequestId {
-            source: source.0,
-            serial: ClickPurpose::Click.serial(),
-        },
     };
-    let Ok(request) = clicks.plan(viewer, click, clicker, None) else {
+    let Ok(MenuClick::Operations(operations)) = clicks.plan(viewer, click, clicker, None) else {
         return Some(planned);
     };
+    let request = operations.request(RequestId {
+        source: source.0,
+        serial: ClickPurpose::Click.serial(),
+    });
     for op in request.ops() {
         let (first, second) = match op {
             Op::Split { from, to, .. } | Op::Merge { from, to } => (from, Some(to)),

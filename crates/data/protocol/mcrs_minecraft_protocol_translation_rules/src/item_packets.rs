@@ -20,6 +20,8 @@ use crate::stack::AdvancementPosition;
 use crate::stack::StackRules;
 use crate::stack::Stacks;
 use crate::stack::TrimPattern;
+use crate::text::KeySubstitute;
+use crate::text::cooldown_group;
 
 const ADVANCEMENT_BACKGROUND: i32 = 1;
 const ADVANCEMENT_POSITION: usize = 8;
@@ -31,6 +33,7 @@ type ItemWalk = fn(&StackRules, &mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<
 
 #[derive(Clone, Copy)]
 enum ItemPacket {
+    Cooldown,
     MerchantOffers,
     Walk(ItemWalk),
 }
@@ -46,6 +49,7 @@ pub fn item_route(plans: &Plans, id: i32) -> Result<Option<ItemRoute>, Translate
         return Ok(None);
     };
     let packet = match native {
+        play_clientbound::COOLDOWN => ItemPacket::Cooldown,
         play_clientbound::MERCHANT_OFFERS => ItemPacket::MerchantOffers,
         play_clientbound::SET_CURSOR_ITEM => ItemPacket::Walk(cursor_item),
         play_clientbound::SET_PLAYER_INVENTORY => ItemPacket::Walk(player_inventory),
@@ -71,9 +75,18 @@ pub fn item_packet(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     out.edit(route.target, body, |e| match route.packet {
+        ItemPacket::Cooldown => cooldown(rules.nbt.keys, e),
         ItemPacket::MerchantOffers => merchant_offers(rules, stacks, e, rebuilt),
         ItemPacket::Walk(walk) => walk(rules, stacks, e),
     })
+}
+
+fn cooldown(keys: &[KeySubstitute], e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let field = e.read::<&str>()?;
+    if let Some(substitute) = cooldown_group(keys, field.value()) {
+        e.replace(&field, &substitute)?;
+    }
+    e.read::<VarInt>().map(drop)
 }
 
 pub(crate) fn clears_creative_slot(body: &[u8]) -> Result<bool, TranslateError> {
@@ -182,9 +195,9 @@ pub(crate) fn advancements(
         let displayed = *e.read::<u8>()?.value() != 0;
         if displayed {
             let title = e.span(|e| e.read::<WireNbt>().map(drop))?;
-            let title = (rules.text)(e, &title)?;
+            let title = rules.nbt.text(e, &title)?;
             let description = e.span(|e| e.read::<WireNbt>().map(drop))?;
-            let description = (rules.text)(e, &description)?;
+            let description = rules.nbt.text(e, &description)?;
             stacks.count(title.saturating_add(description));
             rules.displayed_down(stacks, e)?;
             e.read::<VarInt>()?;

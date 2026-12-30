@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_vanilla_mob_goals"
+description = "The vanilla goals of passive mobs without Bevy: panic, random stroll, look at a player and look around, the random position searches and the goal names, for any mind"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["nostd-libm"] }
+libm.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_goals.workspace = true
+mcrs_minecraft_mob_ai.workspace = true
+mcrs_minecraft_mob_view.workspace = true
+mcrs_voxel.workspace = true

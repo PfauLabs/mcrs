@@ -47,7 +47,6 @@ fn monster_spawn_light_level<'de, D: Deserializer<'de>>(d: D) -> Result<IntProvi
 #[derive(Debug, Clone, Serialize, Deserialize, Resolve)]
 #[serde(
     remote = "Self",
-    deny_unknown_fields,
     bound(
         serialize = "M::Set<Block>: Serialize, M::Set<Timeline>: Serialize + Default + PartialEq, \
                      M::Id<WorldClock>: Serialize",
@@ -219,28 +218,20 @@ mod tests {
     use super::*;
     use mcrs_minecraft_environment_attribute::info;
     use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-    use mcrs_minecraft_worldgen_fixtures::{packs, vanilla_dir};
+    use mcrs_minecraft_worldgen_fixtures::{packs, vanilla_file, vanilla_files};
     use serde_json::Value;
-    use std::path::PathBuf;
-
-    fn dimension_type_dirs() -> Vec<PathBuf> {
-        std::iter::once(vanilla_dir().join("dimension_type"))
-            .chain(
-                packs()
-                    .into_iter()
-                    .map(|root| root.join("minecraft/dimension_type")),
-            )
-            .filter(|dir| dir.is_dir())
-            .collect()
-    }
 
     fn read(name: &str) -> DimensionTypeFile<Named> {
-        let path = dimension_type_dirs()
-            .into_iter()
-            .map(|dir| dir.join(name))
-            .find(|path| path.is_file())
-            .unwrap();
-        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+        let path = format!("dimension_type/{name}");
+        let bytes = if vanilla_files("dimension_type", ".json").contains(&path) {
+            vanilla_file(&path)
+        } else {
+            packs()
+                .into_iter()
+                .find_map(|root| std::fs::read(root.join("minecraft").join(&path)).ok())
+                .unwrap()
+        };
+        serde_json::from_slice(&bytes).unwrap()
     }
 
     #[test]
@@ -275,20 +266,26 @@ mod tests {
     #[test]
     fn every_dimension_type_round_trips() {
         let mut count = 0;
-        for entry in dimension_type_dirs().into_iter().flat_map(|dir| {
-            std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
-        }) {
-            let path = entry.unwrap().path();
-            if path.extension().and_then(|s| s.to_str()) != Some("json") {
-                continue;
-            }
-            let bytes = std::fs::read(&path).unwrap();
+        let vanilla = vanilla_files("dimension_type", ".json")
+            .into_iter()
+            .map(|path| (vanilla_file(&path), path));
+        let local = packs()
+            .into_iter()
+            .filter_map(|root| std::fs::read_dir(root.join("minecraft/dimension_type")).ok())
+            .flatten()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.extension()
+                    .is_some_and(|extension| extension == "json")
+            })
+            .map(|path| (std::fs::read(&path).unwrap(), path.display().to_string()));
+        for (bytes, path) in vanilla.chain(local) {
             let raw: Value = serde_json::from_slice(&bytes).unwrap();
-            let parsed: DimensionTypeFile<Named> = serde_json::from_slice(&bytes)
-                .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let parsed: DimensionTypeFile<Named> =
+                serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{path}: {e}"));
 
             let written = mcrs_minecraft_worldgen_fixtures::reencode(&parsed);
-            assert_eq!(written, raw, "{} must round-trip unchanged", path.display());
+            assert_eq!(written, raw, "{path} must round-trip unchanged");
             count += 1;
         }
         assert_eq!(count, 5);

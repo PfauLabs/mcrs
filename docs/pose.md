@@ -12,7 +12,7 @@ Design note for the pose and the eye height of a player. Behaviour comes from
 | shift key state | authoritative truth, from `player_input` and `interact` | the packet ingest |
 | swim state, fall flying, spin attack, sleep | authoritative truth, each in its own domain | fluids, elytra flight, riptide, beds |
 | box, eye height | derived from the position, the pose and the `scale` attribute; never stored | none |
-| entity data entries 0 and 6 | a projection of the pose and the flags | the entity data encoder, on `Changed` |
+| entity data entries 0 and 6 | a projection of the pose and the flags | `publish_player_data`, from the queue of changed components |
 | eye filter of the camera | derived state with history (CCAM-EYE-001) | the camera tick of the client |
 
 ## 2. Crate map
@@ -21,7 +21,7 @@ Design note for the pose and the eye height of a player. Behaviour comes from
 |-------|-------|---------|
 | `mcrs_minecraft_pose` (`no_std`) | 3, data | `Pose` with the wire codec; `Dimensions`, `Scaling`; `Pose::player_dimensions` |
 | `mcrs_minecraft_player_tick` | 3, rules | `select_pose(view, &PoseInputs) -> Pose`; `tick_player` calls it |
-| `mcrs_minecraft_engine` | 4 | the components `Pose` and `ShiftKey` on a player; the ingest of `player_input`; the set `PoseSystems::{Select, Publish}`; the entity data of a player for trackers and for the player |
+| `mcrs_minecraft_engine` | 4 | the components `Pose` and `ShiftKey` on a player; the ingest of `player_input`; the set `PoseSystems::Select` and the set `PublishPlayerEntries`; the entity data of a player for trackers and for the player |
 | `mcrs_minecraft_vanilla_*` (the plugin that holds player movement) | 5 | the system that calls `select_pose` in `PoseSystems::Select` |
 | `mcrs_minecraft_client` | 7 | the eye filter and the reach ray read the pose of the local player |
 | `mcrs_minecraft_entity_visual`, `mcrs_minecraft_entity_render` | 6 | POSE-REN-001 to POSE-REN-009; the eye height of a remote player from its pose |
@@ -44,9 +44,11 @@ They must not take the physics kernel or the entity registries for that.
 1. Ingest: `player_input` sets `ShiftKey` and bit 1 of the shared flags at once (POSE-SRV-002).
 2. Movement.
 3. `PoseSystems::Select`: the vanilla system calls `select_pose` for every player each tick
-   (PHY-BOX-006). It writes `Pose` with `set_if_neq`. User systems run after it.
-4. `PoseSystems::Publish`: on `Changed<Pose>` or a changed flag, encode the entries 0 and 6 once
-   and send them to the trackers and to the player (POSE-NET-003).
+   (PHY-BOX-006). It inserts `Pose` when the pose is different. User systems run after it.
+4. `PublishPlayerEntries`: an observer queues each source component that a system replaces.
+   `publish_player_data` reads the queue and publishes the changed entity data entries of the player
+   for the viewers. It sends the changed entries to the player, but never the pose (POSE-NET-003,
+   CK-SET-003). See RFD 67.
 
 The box and the eye height are functions of the pose (POSE-SRV-010). Each reader computes them.
 Nothing pushes a new box into another state.

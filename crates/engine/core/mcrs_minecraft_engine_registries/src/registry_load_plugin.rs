@@ -1,14 +1,14 @@
 use crate::asset_reader_packs::AssetReaderPacks;
+use crate::install_registries::install_registries;
 use crate::item_definitions::load_items;
-use crate::known_packs::{EnabledFeatures, KnownPacks};
-use crate::registry_snapshot::{install_item_table, install_registries};
+use crate::selected_packs::SelectedPacks;
 use crate::world_clock_plugin::WorldClockPlugin;
-use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
+use bevy_app::{App, AppExit, Plugin, PostStartup};
 use bevy_asset::AssetServer;
 use bevy_ecs::prelude::*;
 use bevy_state::prelude::*;
+use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_assets::packs::PACK_FILES;
-use mcrs_minecraft_assets::{AppState, LoadedRegistryAssets};
 use mcrs_minecraft_datapack::Level;
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_registry_load::{ErrorChain, Loaded, load_stacked};
@@ -18,13 +18,8 @@ pub struct RegistryLoadPlugin;
 impl Plugin for RegistryLoadPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(WorldClockPlugin);
-        app.init_resource::<LoadedRegistryAssets>();
-
         app.add_systems(PostStartup, start_loading_data_pack)
-            .add_systems(
-                Update,
-                check_registry_assets_ready.run_if(in_state(AppState::LoadingDataPack)),
-            )
+            .add_systems(OnEnter(AppState::LoadingDataPack), freeze_worldgen)
             .add_systems(OnEnter(AppState::WorldgenFreeze), transition_to_playing);
     }
 
@@ -64,8 +59,10 @@ fn install(world: &mut World) -> Result<(), String> {
         diagnostics,
         stack,
     } = loaded;
-    world.insert_resource(KnownPacks(stack.known_packs().cloned().collect()));
-    world.insert_resource(EnabledFeatures(stack.enabled_features().to_vec()));
+    world.insert_resource(SelectedPacks {
+        known: stack.known_packs().cloned().collect(),
+        enabled_features: stack.enabled_features().clone(),
+    });
     log_diagnostics(&diagnostics);
     tracing::info!(elapsed = ?started.elapsed(), "loaded registries");
 
@@ -100,8 +97,9 @@ fn install(world: &mut World) -> Result<(), String> {
         registries,
         mcrs_minecraft_block::definition::Blocks(definitions),
         mcrs_minecraft_item::Items(std::sync::Arc::new(items)),
-    );
-    install_item_table(world, item_table).map_err(|error| error.to_string())?;
+    )
+    .map_err(|error| error.to_string())?;
+    world.insert_resource(item_table);
     Ok(())
 }
 
@@ -114,15 +112,8 @@ pub(crate) fn start_loading_data_pack(mut next: ResMut<NextState<AppState>>) {
     next.set(AppState::LoadingDataPack);
 }
 
-pub(crate) fn check_registry_assets_ready(
-    registry_assets: Res<LoadedRegistryAssets>,
-    asset_server: Res<AssetServer>,
-    mut next: ResMut<NextState<AppState>>,
-) {
-    if registry_assets.all_handles_settled(&asset_server) {
-        tracing::info!("all registry assets settled — entering WorldgenFreeze");
-        next.set(AppState::WorldgenFreeze);
-    }
+pub(crate) fn freeze_worldgen(mut next: ResMut<NextState<AppState>>) {
+    next.set(AppState::WorldgenFreeze);
 }
 
 fn log_diagnostics(diagnostics: &Diagnostics) {

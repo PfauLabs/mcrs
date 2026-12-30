@@ -30,6 +30,8 @@ SAVE-COLUMN-003.
   the structure.
 - **Maximum distance**: the values `horizontal` and `vertical` of the field
   `max_distance_from_center` of the structure.
+- **Fixed type**: a structure type that names its templates itself, not through a template pool.
+  Examples: `minecraft:ruined_portal`, `minecraft:igloo` and `minecraft:shipwreck`.
 
 ### 0.2 Provenance and confidence
 
@@ -42,7 +44,7 @@ section "Semantics, not accidents".
 |--------|---------|
 | `JIG-FREE` | the free space of an assembly |
 | `JIG-CNR` | the corner constraint of a pool element |
-| `JIG-GEN` | the jigsaw block that generates a structure |
+| `JIG-GEN` | the jigsaw block that generates a structure, and a jigsaw block in a generated structure |
 
 ---
 
@@ -179,6 +181,82 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   server generates nothing and logs an error. The world does not change.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+### JIG-GEN-002: A jigsaw block in a structure of a fixed type
+
+- **Observer:** a player and a data pack. The block is in the generated world. The shipped templates
+  have only `minecraft:netherrack` and `minecraft:air` as the `final_state` of such a block. Thus
+  only a data pack shows the bullets Rotation and mirror, and Water.
+- **Behavior:** a fixed type places all blocks of a piece. Then each jigsaw block of the template
+  that has a compound becomes the block state of its `final_state`. The table below gives the
+  result.
+- **Processors:** the processors of the structure do not change this block state. The position
+  also gets this block state when a processor removes the jigsaw block.
+- **Rotation and mirror:** the rotation and the mirror of the piece give the position of the block.
+  They do not change the block state. Example: `minecraft:oak_stairs[facing=east]` has `facing=east`
+  in each rotation of the piece.
+- **Water:** the placement does not waterlog this block state, also when the position had water. The
+  property `waterlogged` has the value of the text, or the default value of the block. No other
+  block of the piece takes water from this block state.
+- **Compound:** the compound of the jigsaw block gives no data to the block that replaces it.
+- **Load:** no row of the table fails the template or stops the start of the server.
+
+| Jigsaw block of the template | Result |
+|------------------------------|--------|
+| `final_state` gives a block state | that block state |
+| `final_state` is `minecraft:structure_void` | the block `minecraft:structure_void`; the world does not keep its block |
+| no `final_state`, or a tag that is not a String | `minecraft:air` |
+| `final_state` gives no block state | `minecraft:air` |
+| no compound | the jigsaw block stays; the server places it as each other block of the template |
+
+A `final_state` gives no block state in these cases: the empty string, an invalid name, an unknown
+block, an unknown property and an invalid value of a property. A compound after the block state has
+no effect.
+
+Provenance: `black_box_confirmed` for the first row and the third row of the table, from
+experiments on the vanilla server 26.4. The row `igloo` of
+`tools/vanilla-server/experiments/block-entity-invalid/jigsaw.jsonl` records the first row. The record
+for the third row is not in this repository. `source_suggested` for each other row and for the bullets
+Processors, Rotation and mirror, and Water. Kind: semantic. Confidence: high, medium for the
+`source_suggested` parts. The experiments E1 and E2 test these parts.
+
+---
+
+## Experiments
+
+Each experiment starts the vanilla server with a data pack. These experiments did
+not run.
+
+**E1**, for JIG-GEN-002:
+
+1. Replace each template of `data/minecraft/structure/ruined_portal/` with one row of blocks.
+2. Put `minecraft:oak_stairs[facing=east]` first in the row, as a control block.
+3. Add a jigsaw block with the `final_state` `minecraft:oak_stairs[facing=east]`.
+4. Add one jigsaw block for each other row of the table of JIG-GEN-002.
+5. Put a `minecraft:glass` between each two blocks of the row.
+6. Add a jigsaw block with the `final_state` `minecraft:water` at the end of the row. Add
+   `minecraft:oak_stairs` next to it, with no glass between them.
+7. Send `tick freeze`, so that no water flows.
+8. Send `place structure minecraft:ruined_portal_ocean` at 16 positions of an ocean.
+9. Send `place structure minecraft:ruined_portal` at 16 positions on dry land.
+10. Read each block of each row with `execute if block`.
+
+The rule expects these results:
+
+- In the ocean, the control block turns with the piece and has `waterlogged=true`.
+- The stairs that replace the jigsaw block have `facing=east` and `waterlogged=false`.
+- On dry land, the last `minecraft:oak_stairs` has `waterlogged=false`.
+- Each other jigsaw block has the result of the table.
+
+**E2**, for the bullet Processors of JIG-GEN-002:
+
+1. Replace each template of `data/minecraft/structure/underwater_ruin/` with 64 blocks.
+2. Use 32 blocks `minecraft:iron_block` and 32 jigsaw blocks with the `final_state`
+   `minecraft:gold_block`.
+3. Send `place structure minecraft:ocean_ruin_warm` at 16 positions of an ocean.
+4. Count the blocks of each kind.
+
+The rule expects 32 gold blocks for each piece, and fewer than 32 iron blocks for some pieces.
 
 ---
 

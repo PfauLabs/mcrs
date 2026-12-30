@@ -345,14 +345,12 @@ server. Kind: semantic. Confidence: medium.
 ### TR773-CFG-001: Known packs
 
 - **Observer:** the client of 773.
-- **Behavior:** the version of the core pack of the game is the name of the game version. Thus a
-  client of 1.21.10 never has the core pack of 1.21.11.
-- **Behavior:** the server sends the body of each entry of each synchronized registry. It does not
-  use a known pack for the target version.
+- **Behavior:** as `translation-777.md`, TR777-CFG-001, with 774 and 773 in place of 778 and 777. The
+  version of the core pack of the game is the name of the game version. Protocol 773 has the releases
+  `1.21.9` and `1.21.10`, so the offer has two core packs.
 
 Provenance: `black_box_confirmed` (server capture, client decode) for the pack version, `design`
-for the full bodies. Reason: the down hop changes the bodies of TR773-CFG-004 to TR773-CFG-006.
-Kind: wire. Confidence: high.
+for the rest. Kind: wire. Confidence: high.
 
 ### TR773-CFG-002: Synchronized registries
 
@@ -745,6 +743,10 @@ wire. Confidence: high.
   - `minecraft:plays_underwater_music`: each biome whose `minecraft:audio/background_music` has an
     `underwater` entry.
   - The entries are in the order of the biome ids.
+- **Added item tag:** 774 has no item tag `minecraft:enchantable/sword`, and seven fields of the
+  enchantments of 1.21.10 name it. The down hop adds it with the entries of
+  `minecraft:enchantable/sweeping`. Both tags hold `#minecraft:swords` in the data packs of their
+  versions. A client that reads its own enchantments (TR773-CFG-001) thus finds the tag.
 - **Added tags in PLAY:** the registry data packets come only in CONFIGURATION. The queue copy keeps
   the two added tags of the last CONFIGURATION, and it adds them to each update tags packet of PLAY.
   A change of `#minecraft:is_overworld`, `#minecraft:is_nether` or `#minecraft:is_end` in PLAY
@@ -756,9 +758,8 @@ wire. Confidence: high.
   music. The tag of 773 also has `minecraft:frozen_ocean` and `minecraft:deep_frozen_ocean`, and 774
   gives these two biomes no underwater music.
 - **Other tags of 773 only:** the biome tags `minecraft:increased_fire_burnout`,
-  `minecraft:snow_golem_melts` and `minecraft:without_patrol_spawns` control only the server. Only
-  the bodies of 773 name the item tag `minecraft:enchantable/sword`. The down hop adds none of
-  these tags.
+  `minecraft:snow_golem_melts` and `minecraft:without_patrol_spawns` control only the server. The
+  down hop adds none of these tags.
 
 Provenance: `black_box_confirmed` (server capture, body comparison) for the tags of each version
 and for the attributes. `black_box_confirmed` (client decode) for the kept entries: the client of
@@ -881,6 +882,8 @@ Kind: semantic. Confidence: low.
 
 - **Components:** the client takes the default components from the substitute item. The patch of
   the stack maps by section 8.
+- **Cooldown group:** the group of `cooldown` and of a stack maps by `translation-nbt.md`,
+  TRN-NBT-006.
 - **Spear:** the client of 773 starts a use when the player holds the use key with a trident. It
   sends `player_action` with the action "release use item" when the player releases the key. A
   spear of 774 also charges while the player holds the use key.
@@ -961,7 +964,8 @@ no statistic of 773 counts the same distance, and a substitute does not count th
   versions (TR773-SUB-001, TR773-CFG-002). The layout of the chunk data and of the light data is
   the same. Thus `level_chunk_with_light`, `chunks_biomes` and `light_update` keep their bodies.
 - **Block entity data:** each text, item stack and id in the data of a block entity maps by
-  sections 3, 7 and 8.
+  sections 3, 7 and 8. The item component `minecraft:block_entity_data` holds the same data, and
+  it maps by TR773-ITEM-006.
 - **Beds:** the input of this hop has a bed entry for each block with a bed state
   (`translation-775.md`, TR775-CHK-002). Each entry keeps its place, and its type maps by a join
   by key. This hop adds no bed entry.
@@ -1301,13 +1305,15 @@ only on the screen. Kind: wire. Confidence: medium.
      `minecraft:trident`.
   2. `components` of `show_item` is a patch in the persistent form. It changes by section 8, as the
      patch of an item stack. Each key of a static registry in it maps by section 3, at each depth.
-     An example is the item of a stack in `minecraft:container`.
+     An example is the item of a stack in `minecraft:container` (`translation-nbt.md`,
+     TRN-NBT-001).
   3. The persistent form of the animation of `minecraft:consumable` maps by TR773-ITEM-002, item
      "Persistent form".
   4. `id` of `show_entity` maps by TR773-SUB-002. Thus `minecraft:nautilus` becomes
      `minecraft:squid`. The UUID and the name of the entity do not change.
-- **No removal:** each source-only key of `minecraft:item` and of `minecraft:entity_type` has a
-  substitute, so the down hop never removes a hover.
+- **No removal for a key:** each source-only key of `minecraft:item` and of
+  `minecraft:entity_type` has a substitute, so a source-only key never removes a hover. A component
+  or a hover with no valid value goes away by `translation-nbt.md`, TRN-NBT-004.
 - **Error:** the client of 773 does not decode a hover with a source-only key or a source-only
   component type. Then the text of the packet does not decode.
 - **Count:** a substitute of `id` adds to no counter (TR777-GEN-004, step 5). A change of
@@ -1486,13 +1492,9 @@ result that an observer sees. Kind: wire. Confidence: high.
   The down hop keeps each entry of the list, so the list then holds the same key two times. The
   client of 773 accepts such a list.
 - **No 773 form:** a Compound that is not an item predicate of 774 has no 773 form. The down hop
-  then removes the component `minecraft:lock`. This item is an exception to item "Untranslatable
-  value" of TR773-GEN-004: the hop does not close the session, and it delivers the packet.
+  removes it by `translation-nbt.md`, TRN-NBT-004.
 - **Other places:** the steps apply to each lock in a stack and in a test. The places are those of
-  `translation-772.md`, TR772-ITEM-005, item "Lock in other places". The down hop removes a lock
-  with no 773 form from the list or the compound that holds it directly. The holder stays with its
-  other entries.
-  The down hop removes an inner lock before it checks the lock that holds it.
+  `translation-772.md`, TR772-ITEM-005, item "Lock in other places".
 - **Holder of a removed entry:** steps 2 and 3 remove an entry, not the lock. The lock stays with
   its other keys. Unlike the hop of `translation-772.md`, a valid lock of this hop can lose an
   entry.
@@ -1536,7 +1538,8 @@ in the hop of `translation-772.md`. Kind: wire. Confidence: high.
   - `minecraft:map_decorations`: `type` of a decoration is a key of
     `minecraft:map_decoration_type`. This registry is equal in both versions.
   - `minecraft:debug_stick_state`: each key is a block key, and its value is a property name of
-    that block. The blocks and their properties are equal in both versions (TR773-SUB-001).
+    that block. The blocks and their properties are equal in both versions (TR773-SUB-001). Thus
+    `translation-nbt.md`, TRN-NBT-005, changes no entry in this hop.
   - `minecraft:recipes`: a List of recipe keys.
   - `minecraft:container_loot`: a Compound with the loot table key `loot_table` and the Long
     `seed`.
@@ -1549,6 +1552,44 @@ in the hop of `translation-772.md`. Kind: wire. Confidence: high.
 
 Provenance: `black_box_confirmed` (`registries.json` and `blocks.json` of both versions, lock
 capture, lock injection). Kind: wire. Confidence: high.
+
+### TR773-ITEM-006: Entity data and block entity data of an item
+
+- **Observer:** the client of 773 and a player.
+- **Form:** the value of `minecraft:block_entity_data` is the VarInt id of a block entity type and
+  one network NBT with a Compound. The value of `minecraft:entity_data` is the VarInt id of an
+  entity type and one such NBT. In NBT, each is a Compound with the type in the key `id`. Each form
+  is equal in both versions.
+- **Behavior:** the down hop maps the Compound as the NBT of the packet `block_entity_data`
+  (TR773-CHK-001, item "Block entity data"). The rule applies in a patch, in an exact component
+  list and in a compound `components` in NBT, at each depth.
+- **Entity data:** the down hop maps the Compound of `minecraft:entity_data` in the same way. It does
+  the same for the entity data of each occupant of `minecraft:bees`.
+- **Map by value:** the hop finds each other key of the Compound by its value (`translation-nbt.md`,
+  TRN-NBT-001, item "Map by value"). An example is an entity data with a passenger
+  `minecraft:nautilus`. The passenger becomes `minecraft:squid`.
+- **Type:** the block entity types are equal in both versions, so the type does not change. The type
+  of `minecraft:entity_data` maps by TR773-SUB-002.
+- **Reader:** the client of 773 reads one name of `minecraft:block_entity_data`. The tooltip of the items
+  `minecraft:spawner` and `minecraft:trial_spawner` reads the entity type in
+  `SpawnData.entity.id`.
+  - When the client has the entity type, the tooltip shows the name of that type.
+  - Otherwise, the tooltip shows the general text of a spawner with no entity type.
+- **Result for a player:** the tooltip of a spawner item with `minecraft:nautilus` shows the name of
+  the substitute of TR773-SUB-002, the squid. This is also the entity that the placed spawner shows.
+  With no map, the tooltip shows the general text, and the session stays open.
+- **Up hop:** the Compound keeps its keys, because each key of 773 is also a key of 774. A creative
+  player who moves the item thus puts the substitute on the server. Each component compound in the
+  Compound changes by the up hop of its component.
+- **Count:** a substitute adds to no counter (TR777-GEN-004, step 5). A removal adds to the same
+  counter as the same removal in the block entity data packet.
+- **Hash:** a Compound with a change has another hash in the client, with the result of
+  TRC-CLM-005.
+
+Provenance: `black_box_confirmed` (`registries.json` of both versions) for the types and the
+source-only entity types, `source_suggested` for the reader, because no run shows the tooltip,
+`design` for the map. Reason: the item and the placed block then show the same entity. Kind:
+semantic. Confidence: medium.
 
 ---
 
@@ -1609,8 +1650,8 @@ Provenance: `black_box_confirmed` (stab form, actions). Kind: wire. Confidence: 
 - **Lock:** the keys of `minecraft:lock` change by TR773-ITEM-004, item "Up hop".
 - **Predicates:** in `minecraft:can_place_on` and `minecraft:can_break`, the up hop writes the
   Boolean `true` before each key of a map of partial component predicates (TR773-ITEM-001).
-- **Count:** the up hop removes no value, so these changes add to no counter (TR777-GEN-004,
-  step 7).
+- **Count:** these changes remove no value, so they add to no counter (TR777-GEN-004, step 7). The
+  removal of a value in NBT that is not valid adds 1 to `pruned` (`translation-nbt.md`, TRN-NBT-004).
 - **Error:** a stack that does not decode closes the session as a protocol close
   (TR773-GEN-004).
 
@@ -1630,6 +1671,8 @@ wire. Confidence: medium.
     The type is safe (TRC-HOP-001).
   - The source-only types of TR773-ITEM-001 have no 773 form.
   - `minecraft:lock` with a substitute or with a removed entry (TR773-ITEM-004). The type is safe.
+  - `minecraft:block_entity_data`, `minecraft:entity_data` and `minecraft:bees` with a substitute or
+    with a removed value (TR773-ITEM-006). These types are safe.
   - `minecraft:can_place_on` and `minecraft:can_break` with a check of any value: the down hop
     removes the check (TR773-ITEM-001). The persistent form of the result is that of the 774 value
     with no such check. Each other value has the same persistent form in both versions. The type
@@ -1674,6 +1717,9 @@ Each row is a result that a player of 773 sees, and the rule that states it.
 | a nautilus and a zombie nautilus look like a squid | TR773-SUB-002 |
 | a spear looks like a trident | TR773-SUB-003 |
 | nautilus armour looks like horse armour | TR773-SUB-003 |
+| the tooltip of a spawner item with a new entity type names the substitute entity | TR773-ITEM-006 |
+| a creative player who moves a spawner item with a new entity type puts the substitute on the server | TR773-ITEM-006 |
+| a creative player who moves an item with stacks in its block entity data removes the component types that only 774 has from these stacks | TR773-ITEM-001, TR773-ITEM-006 |
 | some new sounds do not play | TR773-SUB-004 |
 | breath of the nautilus shows as water breathing | TR773-SUB-005 |
 | the distance on a nautilus is not in the statistics | TR773-SUB-006 |

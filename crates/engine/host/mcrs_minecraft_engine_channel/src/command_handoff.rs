@@ -3,12 +3,13 @@ use alloc::vec;
 use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
+use bevy_ecs::resource::Resource;
 use bevy_math::DVec3;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_core::{Look, LookAnchor};
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_motion_state::Transform;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SourceState {
@@ -17,8 +18,7 @@ pub struct SourceState {
     pub mob: Option<SourceMob>,
     pub dimension: Entity,
     pub position: DVec3,
-    pub yaw: f32,
-    pub pitch: f32,
+    pub look: Look,
     pub anchor: LookAnchor,
 }
 
@@ -29,15 +29,13 @@ impl SourceState {
         level: CommandLevel,
         transform: &Transform,
     ) -> Self {
-        let Look { yaw, pitch } = transform.rotation.into();
         Self {
             level,
             player: Some(player),
             mob: None,
             dimension,
             position: transform.translation,
-            yaw,
-            pitch,
+            look: transform.rotation.into(),
             anchor: LookAnchor::Feet,
         }
     }
@@ -49,18 +47,8 @@ impl SourceState {
             mob: None,
             dimension,
             position: DVec3::ZERO,
-            yaw: 0.0,
-            pitch: 0.0,
+            look: Look::default(),
             anchor: LookAnchor::Feet,
-        }
-    }
-
-    #[must_use]
-    pub fn with_look(&self, look: Look) -> Self {
-        Self {
-            yaw: look.yaw,
-            pitch: look.pitch,
-            ..*self
         }
     }
 }
@@ -107,5 +95,25 @@ impl CommandHandoff {
             cost: 0,
             player_run: None,
         }
+    }
+}
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CommandWaits {
+    #[default]
+    Idle,
+    Open,
+    Ready,
+}
+
+impl CommandWaits {
+    #[must_use]
+    pub fn is_idle(&self) -> bool {
+        *self == Self::Idle
+    }
+
+    #[must_use]
+    pub fn is_ready(&self) -> bool {
+        *self == Self::Ready
     }
 }

@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_jar::{ClientJar, Download, Progress, vanilla_data};
+use mcrs_minecraft_client_jar::{ClientJar, Download, Progress, vanilla_pack};
 
 fn main() {
     let mut download = Download::new(|_: &str| false);
@@ -8,15 +8,8 @@ fn main() {
             std::process::exit(1);
         }
     }
-    match vanilla_data(
-        &ClientJar::InstalledOrDownloaded,
-        None,
-        &Progress::default(),
-    ) {
-        Ok(dir) => println!("{}", dir.display()),
-        Err(error) => {
-            eprintln!("error: {error}");
-            std::process::exit(1);
-        }
+    if let Err(error) = vanilla_pack(&ClientJar::InstalledOrDownloaded, &Progress::default()) {
+        eprintln!("error: {error}");
+        std::process::exit(1);
     }
 }

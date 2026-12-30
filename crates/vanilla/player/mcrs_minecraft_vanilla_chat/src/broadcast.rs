@@ -1,55 +1,42 @@
 use crate::chat_event::{ChatEvent, Delivery, PlayerBody};
 use crate::sender::{chat_type, source};
+use bevy_app::App;
 use bevy_ecs::prelude::*;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument_vanilla::{MessageArgument, MessageText};
 use mcrs_minecraft_command_context::{CommandResult, Invocation};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, EffectQueue};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Input};
 use mcrs_minecraft_engine_bus::PacketTarget;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_vanilla_command_set::{
-    SelectionBuffers, VanillaCommands, VanillaContext, message_content,
+    SelectionBuffers, VanillaContext, VanillaNodesExt, message_content,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Broadcast {
-    Say,
-    Me,
+struct Broadcast<'a> {
+    chat_type: ResourceLocation<'static>,
+    message: MessageText<'a>,
 }
 
-impl Broadcast {
-    fn chat_type(self) -> ResourceLocation<'static> {
-        match self {
-            Self::Say => rl!("minecraft:say_command"),
-            Self::Me => rl!("minecraft:emote_command"),
-        }
-    }
+impl Input for Broadcast<'_> {
+    type At<'a> = Broadcast<'a>;
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct BroadcastCommand {
-    say: ArgumentHandle<MessageArgument>,
-    me: ArgumentHandle<MessageArgument>,
-}
-
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Broadcast>,
-) -> Result<BroadcastCommand, BuildError> {
-    let say = registrar
-        .literal(NodeId::ROOT, "say")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let say = registrar
-        .arg(say, "message", MessageArgument)
-        .runs(Broadcast::Say)
-        .id()?;
-    let me = registrar.literal(NodeId::ROOT, "me").id()?;
-    let me = registrar
-        .arg(me, "action", MessageArgument)
-        .runs(Broadcast::Me)
-        .id()?;
-    Ok(BroadcastCommand { say, me })
+pub(crate) fn add(app: &mut App) {
+    app.add_command("say", |say| {
+        say.requires(CommandLevel::Gamemasters)
+            .arg("message", MessageArgument)
+            .runs_with(run, |(message,), _| Broadcast {
+                chat_type: rl!("minecraft:say_command"),
+                message,
+            });
+    });
+    app.add_command("me", |mut me| {
+        me.arg("action", MessageArgument)
+            .runs_with(run, |(message,), _| Broadcast {
+                chat_type: rl!("minecraft:emote_command"),
+                message,
+            });
+    });
 }
 
 pub(crate) fn player_body(call: &Invocation, message: MessageText<'_>) -> Option<PlayerBody> {
@@ -59,20 +46,19 @@ pub(crate) fn player_body(call: &Invocation, message: MessageText<'_>) -> Option
     })
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Broadcast, BroadcastCommand>>,
+fn run(
+    call: Call<Broadcast>,
     context: VanillaContext,
     mut output: CommandOutput,
     mut chat: ResMut<EffectQueue<ChatEvent>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
-    let argument = match call.branch {
-        Broadcast::Say => call.command.say,
-        Broadcast::Me => call.command.me,
-    };
-    let invocation = &call.invocation;
-    let message = context.arg(invocation, argument)?;
-    let chat_type = chat_type(&context, call.branch.chat_type())?;
+    let Broadcast {
+        chat_type: key,
+        message,
+    } = call.input;
+    let invocation = call.invocation;
+    let chat_type = chat_type(&context, key)?;
     let content = message_content(&context, invocation, message, &mut found)?;
     let source = source(&context, &invocation.source)?;
     output.effect(

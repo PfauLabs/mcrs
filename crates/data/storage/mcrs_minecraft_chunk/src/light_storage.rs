@@ -12,13 +12,18 @@ pub enum LightStorage {
 }
 
 impl LightStorage {
+    #[must_use]
+    pub fn uniform(level: u8) -> Self {
+        match level {
+            0 => LightStorage::Empty,
+            level => LightStorage::Uniform(level),
+        }
+    }
+
     pub fn from_field(cells: &[u8; LocalPos::COUNT]) -> Self {
         let first = cells[0] & 0x0F;
         if cells.iter().all(|&c| c & 0x0F == first) {
-            return match first {
-                0 => LightStorage::Empty,
-                value => LightStorage::Uniform(value),
-            };
+            return LightStorage::uniform(first);
         }
         let mut arr = SectionNibbles::zeros();
         for (byte, pair) in arr.0.iter_mut().zip(cells.as_chunks::<2>().0) {
@@ -57,10 +62,7 @@ impl LightStorage {
             .iter()
             .all(|byte| byte & 0x0F == first && byte >> 4 == first)
         {
-            return match first {
-                0 => LightStorage::Empty,
-                value => LightStorage::Uniform(value),
-            };
+            return LightStorage::uniform(first);
         }
         LightStorage::Dense(Arc::new(nibbles.clone()))
     }

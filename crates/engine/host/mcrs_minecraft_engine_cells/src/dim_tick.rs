@@ -1,43 +1,50 @@
-use std::time::Instant;
+use std::{mem, ops::Range, time::Instant};
 
 use bevy_app::SubApp;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::ComponentId;
-use bevy_ecs::message::{Message, Messages};
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::{Message, MessageCursor, Messages};
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
-use bevy_ecs::system::{Res, ResMut};
-use bevy_ecs::world::World;
+use bevy_ecs::system::{Query, Res, ResMut};
+use bevy_ecs::world::{Mut, World};
 use mcrs_engine_cell::{SubAppWorld, Tick};
-use mcrs_minecraft_core::{Versioned, WorldDifficulty};
-use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, HotTicket, LoadCentres, TraceEvent};
+use mcrs_minecraft_core::WorldDifficulty;
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnCoverage, ColumnTraceLog, HotTicket, LoadCentres, TraceEvent,
+};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
+use mcrs_minecraft_profile_key::ServicesKeys;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
+use crate::dimension_door::WorldSpawn;
 use crate::dimension_stats::{DimensionSample, Measure, take_sample};
-use crate::own_players::OwnPlayers;
+use crate::own_players::{OwnPlayers, OwnRow};
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
-    ClientOutput, CommandHandoff, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin, RosterRow,
-    ShutdownRequest, ToDim,
+    ClientOutput, CommandHandoff, CommandWaits, DimMail, ForeignPlayers, JoinPrepared, PrepareJoin,
+    RosterRow, ShutdownRequest, ToDim,
 };
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
-    ColumnProduction, ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput, GenerationAnswer,
-    GenerationWant,
+    ColumnLanding, ColumnProduction, ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput,
+    ColumnWant, GenerationAnswer, LandingPace,
 };
-use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange, GameRules};
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::{DimensionLabel, RunningDimensions};
+use mcrs_minecraft_engine_dimensions::{DimensionAnswer, DimensionOrder, DimensionOrders};
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_player_flow::PlayerSaveQueue;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
+use mcrs_minecraft_engine_player_state::{Arrival, DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_shared::{
     EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
-    OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
+    OutboundPlayerLeft, OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickState, TickTiming};
 
@@ -68,36 +75,42 @@ pub struct DimInput {
     pub(crate) game_rules: Option<GameRules>,
     pub(crate) tick_state: Option<TickState>,
     pub(crate) tick_timing: Option<TickTiming>,
-    pub(crate) registries: Option<Versioned<RegistrySnapshot>>,
     pub(crate) dimensions: Option<RunningDimensions>,
+    pub(crate) services_keys: Option<ServicesKeys>,
     pub(crate) players: Option<Vec<RosterRow>>,
     pub(crate) control: Vec<ToDim>,
     pub(crate) serverbound: Vec<InboundPlayerPacket>,
-    pub(crate) entity_id_grant: Option<EntityIdRange>,
     pub(crate) column_requests: Vec<ColumnRequest>,
     pub(crate) store_answers: Vec<ColumnStoreOutput>,
     pub(crate) generated_answers: Vec<GenerationAnswer>,
+    pub(crate) dimension_answers: Vec<DimensionAnswer>,
+    pub(crate) evict_to: Option<WorldSpawn>,
     pub(crate) measure: Measure,
 }
 
 #[derive(Default)]
 pub struct DimOutput {
+    pub(crate) idle: bool,
     pub(crate) client: ClientOutput,
     pub(crate) traces: Vec<TraceEvent>,
     pub(crate) departures: Vec<Departure>,
     pub(crate) prepared: Vec<JoinPrepared>,
-    pub(crate) wants_entity_ids: bool,
-    pub(crate) roster: Vec<RosterRow>,
+    pub(crate) wants_players: bool,
+    pub(crate) roster: Vec<OwnRow>,
     pub(crate) clock_edits: Vec<EditClock>,
     pub(crate) whitelist_edits: Vec<EditWhitelist>,
     pub(crate) ban_edits: Vec<EditBans>,
     pub(crate) ops_edits: Vec<EditOps>,
     pub(crate) server_edits: Vec<ServerEdit>,
     pub(crate) shutdown_requests: Vec<ShutdownRequest>,
+    pub(crate) dimension_orders: Vec<DimensionOrder>,
     pub(crate) store_inputs: Vec<ColumnStoreInput>,
-    pub(crate) generation_asks: Vec<GenerationWant>,
+    pub(crate) generation_asks: Vec<ColumnWant>,
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
-    pub(crate) player_save_failed: bool,
+    pub(crate) coverage: Vec<ColumnCoverage>,
+    pub(crate) player_save: Range<u64>,
+    pub(crate) oldest_player_write: Option<u64>,
+    pub(crate) failed_player_writes: Vec<u64>,
     pub(crate) sample: Option<DimensionSample>,
 }
 
@@ -112,7 +125,7 @@ impl DimOutput {
         self.ops_edits.extend(other.ops_edits);
         self.server_edits.extend(other.server_edits);
         self.shutdown_requests.extend(other.shutdown_requests);
-        self.player_save_failed |= other.player_save_failed;
+        self.dimension_orders.extend(other.dimension_orders);
     }
 }
 
@@ -129,7 +142,26 @@ impl DimInbox {
 }
 
 pub(crate) fn dim_world(sub_app: SubApp) -> DimWorld {
-    SubAppWorld::new(sub_app, apply_input, take_output).with_idle_check(is_idle)
+    SubAppWorld::new(sub_app, apply_input, take_output)
+        .with_idle_check(is_idle)
+        .with_opening(land_arrived_columns)
+}
+
+fn land_arrived_columns(world: &mut World) {
+    let arrived = world
+        .get_resource::<ColumnStoreLink>()
+        .is_some_and(ColumnStoreLink::has_arrived);
+    if !arrived {
+        return;
+    }
+    let started = Instant::now();
+    if let Err(error) = world.try_run_schedule(ColumnLanding) {
+        tracing::warn!("the arrived columns have no landing schedule: {error}");
+        return;
+    }
+    if let Some(mut pace) = world.get_resource_mut::<LandingPace>() {
+        pace.record(started.elapsed());
+    }
 }
 
 fn is_idle(world: &mut World) -> bool {
@@ -148,6 +180,9 @@ fn is_idle(world: &mut World) -> bool {
         && world
             .get_resource::<PlayerSaveQueue>()
             .is_none_or(PlayerSaveQueue::is_idle)
+        && world
+            .get_resource::<CommandWaits>()
+            .is_none_or(CommandWaits::is_idle)
         && !holds_busy_entity(world)
 }
 
@@ -219,25 +254,20 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     if let Some(tick_timing) = input.tick_timing {
         world.insert_resource(tick_timing);
     }
-    if let Some(registries) = input.registries {
-        mcrs_minecraft_engine_registries::apply_registries(world, registries);
-    }
     if let Some(dimensions) = input.dimensions {
         world.insert_resource(dimensions);
+    }
+    if let Some(services_keys) = input.services_keys {
+        world.insert_resource(services_keys);
     }
     if let Some(foreign) = world.get_resource_mut::<ForeignPlayers>() {
         foreign
             .map_unchanged(|foreign| &mut foreign.0)
             .set_if_neq(input.players.unwrap_or_default());
     }
-    if let Some(range) = input.entity_id_grant
-        && let Some(mut ids) = world.get_resource_mut::<CellEntityIds>()
-    {
-        ids.add(range);
-    }
     if let Some(mut inbox) = world.get_resource_mut::<DimInbox>() {
-        inbox.control.extend(input.control);
-        inbox.serverbound.extend(input.serverbound);
+        queue(&mut inbox.control, input.control);
+        queue(&mut inbox.serverbound, input.serverbound);
     }
     if !input.column_requests.is_empty()
         && let Some(mut requests) = world.get_resource_mut::<ColumnRequests>()
@@ -254,34 +284,78 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     {
         store.receive_generated(input.generated_answers);
     }
+    for answer in input.dimension_answers {
+        answer.deliver(world);
+    }
+    if let Some(spawn) = input.evict_to {
+        world.insert_resource(spawn);
+    }
+}
+
+pub(crate) fn evict_players(
+    spawn: Res<WorldSpawn>,
+    players: Query<Entity, With<Player>>,
+    mut departures: ResMut<DepartureRequests>,
+) {
+    for player in &players {
+        if departures.destination(player).is_none() {
+            departures.order(DepartureRequest {
+                player,
+                to: spawn.dimension.clone(),
+                arrival: Arrival::at_world_spawn(spawn.transform),
+            });
+        }
+    }
+}
+
+fn queue<T>(held: &mut Vec<T>, arrived: Vec<T>) {
+    if held.is_empty() {
+        *held = arrived;
+    } else {
+        held.extend(arrived);
+    }
 }
 
 fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
-    let mut output = DimOutput::default();
+    let mut output = DimOutput {
+        idle: ran_since.is_none(),
+        ..DimOutput::default()
+    };
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
+    world.remove_resource::<WorldSpawn>();
     mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
     drain_into(world, &mut output.prepared);
     drain_into(world, &mut output.client.packets);
+    if let Some(mut left) = world.get_resource_mut::<Messages<OutboundPlayerLeft>>() {
+        output
+            .client
+            .left
+            .extend(left.drain().map(|left| left.session));
+    }
     if let Some(mut released) = world.get_resource_mut::<Messages<OutboundPlayerReleased>>() {
         output
             .client
             .released
             .extend(released.drain().map(|released| released.session));
     }
-    output.player_save_failed = world
-        .get_resource_mut::<PlayerSaveQueue>()
-        .is_some_and(|mut queue| queue.take_failed());
+    drain_into(world, &mut output.client.tab.players);
+    drain_into(world, &mut output.client.tab.nodes);
+    if let Some(mut queue) = world.get_resource_mut::<PlayerSaveQueue>() {
+        output.player_save = queue.requested();
+        output.oldest_player_write = queue.oldest();
+        output.failed_player_writes = queue.take_failed();
+    }
     if let Some(log) = world.get_resource::<ColumnTraceLog>() {
         output.traces.extend(log.drain());
     }
     if let Some(mut events) = world.get_resource_mut::<TileEvents>() {
         output.client.tiles = events.take();
     }
-    output.wants_entity_ids = world
-        .get_resource::<CellEntityIds>()
-        .is_some_and(CellEntityIds::wants_range);
+    output.wants_players = world
+        .get_resource::<CommandWaits>()
+        .is_some_and(CommandWaits::is_ready);
     if let Some(mut own) = world.get_resource_mut::<OwnPlayers>() {
-        output.roster = std::mem::take(&mut own.0);
+        output.roster = mem::take(&mut own.0);
         let departures = &output.departures;
         output.roster.retain(|row| {
             !departures
@@ -290,13 +364,16 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
         });
     }
     if let Some(mut mail) = world.get_resource_mut::<DimMail>() {
-        output.client.orders = std::mem::take(&mut mail.orders);
-        output.clock_edits = std::mem::take(&mut mail.clock_edits);
-        output.whitelist_edits = std::mem::take(&mut mail.whitelist_edits);
-        output.ban_edits = std::mem::take(&mut mail.ban_edits);
-        output.ops_edits = std::mem::take(&mut mail.ops_edits);
-        output.server_edits = std::mem::take(&mut mail.server_edits);
-        output.client.handoffs = std::mem::take(&mut mail.handoffs);
+        output.client.orders = mem::take(&mut mail.orders);
+        output.clock_edits = mem::take(&mut mail.clock_edits);
+        output.whitelist_edits = mem::take(&mut mail.whitelist_edits);
+        output.ban_edits = mem::take(&mut mail.ban_edits);
+        output.ops_edits = mem::take(&mut mail.ops_edits);
+        output.server_edits = mem::take(&mut mail.server_edits);
+        output.client.handoffs = mem::take(&mut mail.handoffs);
+    }
+    if let Some(mut orders) = world.get_resource_mut::<DimensionOrders>() {
+        output.dimension_orders = std::mem::take(&mut orders.0);
     }
     drain_into(world, &mut output.shutdown_requests);
     drain_into(world, &mut output.client.views);
@@ -314,7 +391,20 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
             .map(|centres| centres.columns().to_vec());
     }
     output.sample = take_sample(world, ran_since);
+    read_coverage(world, &mut output.coverage);
     output
+}
+
+#[derive(Resource, Default)]
+struct CoverageCursor(MessageCursor<ColumnCoverage>);
+
+fn read_coverage(world: &mut World, out: &mut Vec<ColumnCoverage>) {
+    world.init_resource::<CoverageCursor>();
+    world.resource_scope(|world, mut cursor: Mut<CoverageCursor>| {
+        if let Some(messages) = world.get_resource::<Messages<ColumnCoverage>>() {
+            out.extend(cursor.0.read(messages).copied());
+        }
+    });
 }
 
 fn drain_into<M: Message>(world: &mut World, out: &mut Vec<M>) {
@@ -336,7 +426,7 @@ pub(crate) fn drain_dim_inbox(
     mut handoffs: ResMut<Messages<CommandHandoff>>,
 ) {
     let inbox = &mut *inbox;
-    for message in inbox.control.drain(..) {
+    for message in mem::take(&mut inbox.control) {
         match message {
             ToDim::Prepare(join) => match prepares.as_deref_mut() {
                 Some(prepares) => {
@@ -367,7 +457,7 @@ pub(crate) fn drain_dim_inbox(
             }
         }
     }
-    serverbound.write_batch(inbox.serverbound.drain(..));
+    serverbound.write_batch(mem::take(&mut inbox.serverbound));
 }
 
 pub(crate) fn inbox_holds_messages(inbox: Res<DimInbox>) -> bool {
@@ -375,9 +465,26 @@ pub(crate) fn inbox_holds_messages(inbox: Res<DimInbox>) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use mcrs_minecraft_engine_columns::SaveRequest;
+    use bevy_ecs::entity::Entity;
+    use mcrs_engine_cell::CellWorld;
+    use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
+    use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+    use mcrs_minecraft_chunk::ChunkBlocks;
+    use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+    use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+    use mcrs_minecraft_engine_block_update::BlockPlaced;
+    use mcrs_minecraft_engine_column_lifecycle::ColumnTicket;
+    use mcrs_minecraft_engine_column_streams::ColumnStreams;
+    use mcrs_minecraft_engine_columns::{ColumnStorePlugin, PendingColumnHeightmaps, SaveRequest};
+    use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+    use mcrs_minecraft_engine_section::{SectionIndex, SectionStage, SectionStates};
+    use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
+    use mcrs_minecraft_engine_world::{DimensionBundle, DimensionPlugin};
+    use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+    use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_voxel::BlockStateId;
 
     fn input(save: Option<SaveRequest>) -> DimInput {
         DimInput {
@@ -396,15 +503,16 @@ mod tests {
             game_rules: None,
             tick_state: None,
             tick_timing: None,
-            registries: None,
             dimensions: None,
+            services_keys: None,
             players: None,
             control: Vec::new(),
             serverbound: Vec::new(),
-            entity_id_grant: None,
             column_requests: Vec::new(),
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
+            dimension_answers: Vec::new(),
+            evict_to: None,
             measure: Measure::Nothing,
         }
     }
@@ -417,5 +525,91 @@ mod tests {
 
         take_output(&mut world, None);
         assert!(!world.contains_resource::<SaveRequest>());
+    }
+
+    pub(crate) fn column_sub_app() -> (SubApp, Entity) {
+        let mut sub_app = SubApp::new();
+        sub_app.init_resource::<PendingColumnHeightmaps>();
+        sub_app.insert_resource(GameTime(0));
+        sub_app.add_message::<BlockPlaced>();
+        sub_app.add_plugins(DimensionPlugin);
+        sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
+        sub_app
+            .world_mut()
+            .resource_mut::<ColumnStoreLink>()
+            .generate_through_world();
+        let dim = sub_app
+            .world_mut()
+            .spawn(DimensionBundle::new(
+                "minecraft:overworld".parse().expect("a dimension key"),
+                DimensionTypeConfig::new(0, 16),
+            ))
+            .id();
+        (sub_app, dim)
+    }
+
+    #[test]
+    fn a_paused_or_frozen_dimension_lands_its_columns() {
+        let mut frozen = TickPace::new(20);
+        frozen.edit(PaceEdit::Freeze);
+        for (pause, pace) in [
+            (GamePause::Running, TickPace::new(20)),
+            (GamePause::Paused, TickPace::new(20)),
+            (GamePause::Running, frozen),
+        ] {
+            let tick_state = pace.state();
+            let column = ColumnPos::new(1, 2);
+            let pos = SectionPos::new(column.x, 0, column.z);
+            let (mut sub_app, dim) = column_sub_app();
+            sub_app
+                .world_mut()
+                .write_message(ColumnTicket::Raise(column));
+            let mut stored = StoredColumn::new(
+                ChunkStatus::Full,
+                0,
+                ColumnHeightmapSet::new(ColumnLayout::new(0, 1).expect("a column extent")),
+            );
+            stored.sections = vec![StoredSection::new(
+                ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                BiomePalette::default(),
+                None,
+                None,
+            )];
+
+            let mut world = dim_world(sub_app);
+            let held = |save| DimInput {
+                pause,
+                tick_state: Some(tick_state),
+                ..input(save)
+            };
+            let asked = world.tick(Tick(1), held(None)).store_inputs;
+            assert!(
+                asked
+                    .iter()
+                    .any(|input| matches!(input, StoreInput::Get { key } if *key == column))
+            );
+            world.tick(
+                Tick(2),
+                DimInput {
+                    store_answers: vec![StoreOutput::Found {
+                        key: column,
+                        chunk: VersionedChunk {
+                            version: ChunkVersion::default(),
+                            chunk: stored,
+                        },
+                    }],
+                    ..held(None)
+                },
+            );
+            let world = world.sub_app_mut().world();
+            let section = world
+                .get::<SectionIndex>(dim)
+                .and_then(|index| index.get(pos));
+            assert_eq!(
+                section.and_then(|section| world.get::<SectionStage>(section)),
+                Some(&SectionStage::Loaded),
+                "{pause:?} {tick_state:?}"
+            );
+        }
     }
 }

@@ -1,5 +1,4 @@
 use bevy_ecs::entity::Entity;
-use mcrs_engine_cell::CellId;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_anvil::StoredColumn;
@@ -17,11 +16,24 @@ pub struct GenerationWant {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GenerationAsk {
-    pub label: Entity,
-    pub cell: CellId,
+pub enum WantKind {
+    IfMissing,
+    PinRaise,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ColumnWant {
     pub column: ColumnPos,
     pub pin: GenerationPin,
+    pub kind: WantKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GenerationAsk {
+    pub label: Entity,
+    pub column: ColumnPos,
+    pub pin: GenerationPin,
+    pub kind: WantKind,
 }
 
 #[derive(Clone, Debug)]
@@ -33,6 +45,6 @@ pub struct GenerationAnswer {
 #[derive(Clone, Debug)]
 pub enum GenerationOutcome {
     Generated(Box<StoredColumn>),
-    Missing,
+    Abandoned,
     Failed,
 }

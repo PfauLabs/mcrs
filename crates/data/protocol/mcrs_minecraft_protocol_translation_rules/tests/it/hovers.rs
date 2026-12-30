@@ -1,7 +1,8 @@
+use mcrs_minecraft_protocol::PROTOCOL_1_21_4;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol_translation_rules::{
-    AtlasSubstitute, HoverItem, Hovers, KeySubstitute, ObjectContent, any_uuid,
-};
+use mcrs_minecraft_protocol_layout::LayoutPair;
+use mcrs_minecraft_protocol_translation_core::Direction;
+use mcrs_minecraft_protocol_translation_rules::{AtlasSubstitute, KeySubstitute, NbtRules};
 
 static KEYS: [KeySubstitute; 2] = [
     KeySubstitute {
@@ -16,30 +17,28 @@ static KEYS: [KeySubstitute; 2] = [
     },
 ];
 
-fn keep(_: &Hovers, _: &mut NbtCompound) -> HoverItem {
-    HoverItem::Kept(0)
+fn keep(_: Direction, _: Option<&str>, _: &mut NbtCompound) -> u64 {
+    0
 }
 
-fn remove_components(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, |_, components| {
-        components.child_tags.clear();
-        2
-    })
+fn remove_components(_: Direction, _: Option<&str>, components: &mut NbtCompound) -> u64 {
+    if components.child_tags.is_empty() {
+        return 0;
+    }
+    components.child_tags.clear();
+    2
 }
 
-fn hovers(item: fn(&Hovers, &mut NbtCompound) -> HoverItem) -> Hovers {
-    Hovers {
-        layouts: None,
+fn hovers(stack: fn(Direction, Option<&str>, &mut NbtCompound) -> u64) -> NbtRules {
+    NbtRules {
+        layouts: LayoutPair::above(PROTOCOL_1_21_4),
         keys: &KEYS,
-        item,
-        uuid: any_uuid,
+        stack: Some(stack),
         atlases: &[AtlasSubstitute {
             atlas: "minecraft:new_atlas",
             substitute: "minecraft:old_atlas",
         }],
-        objects: ObjectContent::Keep,
-        removed_clicks: &[],
-        events: None,
+        ..NbtRules::EMPTY
     }
 }
 
@@ -98,6 +97,19 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
             0,
         ),
         (
+            "a fallback that is a text",
+            hovers(keep),
+            compound(vec![
+                ("sprite", string("minecraft:x")),
+                ("fallback", show_item("minecraft:new_item", &[])),
+            ]),
+            compound(vec![
+                ("sprite", string("minecraft:x")),
+                ("fallback", show_item("minecraft:old_item", &[])),
+            ]),
+            0,
+        ),
+        (
             "an item key in the entity registry stays",
             hovers(keep),
             show_entity("minecraft:new_item"),
@@ -114,7 +126,7 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
         (
             "components that the hook removes",
             hovers(remove_components),
-            show_item("minecraft:stone", &["minecraft:rarity"]),
+            show_item("minecraft:stone", &["minecraft:custom_data"]),
             show_item("minecraft:stone", &[]),
             2,
         ),
@@ -154,7 +166,7 @@ fn a_hover_maps_its_keys_by_registry_and_counts_what_the_item_hook_removes() {
         ),
     ];
     for (name, hovers, mut text, expected, dropped) in table {
-        assert_eq!(hovers.tree(&mut text), dropped, "{name}");
+        assert_eq!(hovers.tree(Direction::Down, &mut text), dropped, "{name}");
         assert_eq!(text, expected, "{name}");
     }
 }
@@ -182,7 +194,7 @@ fn a_text_with_nothing_to_map_stays_as_it_is() {
     ];
     for (name, text) in table {
         let mut mapped = text.clone();
-        assert_eq!(hovers(keep).tree(&mut mapped), 0, "{name}");
+        assert_eq!(hovers(keep).tree(Direction::Down, &mut mapped), 0, "{name}");
         assert_eq!(mapped, text, "{name}");
     }
 }
@@ -206,7 +218,7 @@ fn an_atlas_of_the_table_takes_its_substitute() {
     ];
     for (name, atlas, expected) in table {
         let mut text = sprite(atlas);
-        hovers(keep).tree(&mut text);
+        hovers(keep).tree(Direction::Down, &mut text);
         assert_eq!(text, sprite(expected), "{name}");
     }
 }

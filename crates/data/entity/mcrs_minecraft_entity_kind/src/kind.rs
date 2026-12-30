@@ -3,9 +3,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 use crate::baby_scale::BabyScale;
 use crate::client_motion::ClientMotion;
-use crate::entity_size::EntitySize;
 use crate::fire_immune::FireImmune;
-use crate::life::{HeadLimits, LivingKind, Tame};
+use crate::life::{BlocksPlacement, HeadLimits, LivingKind, Tame};
 use crate::tracking::{TrackingRange, TracksVelocity, UpdateInterval};
 use crate::walk_target_factor::WalkTargetFactor;
 
@@ -17,7 +16,8 @@ macro_rules! kind {
         kind!($name:
             BabyScale = BabyScale::of(EntityType::$name),
             WalkTargetFactor = WalkTargetFactor::of(EntityType::$name),
-            LivingKind
+            LivingKind,
+            BlocksPlacement
             $(, $($require)+)?
         );
     };
@@ -25,7 +25,6 @@ macro_rules! kind {
         #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
         #[require(
             EntityType = EntityType::$name,
-            EntitySize = EntitySize::of(EntityType::$name),
             TrackingRange = TrackingRange::of(EntityType::$name),
             UpdateInterval = UpdateInterval::of(EntityType::$name),
             TracksVelocity = TracksVelocity::of(EntityType::$name),
@@ -48,8 +47,8 @@ kind!(Warden: living, HeadLimits);
 kind!(Frog: living, HeadLimits = HeadLimits::FROG);
 kind!(Player: living);
 kind!(Item);
-kind!(FallingBlock);
-kind!(Tnt);
+kind!(FallingBlock: BlocksPlacement);
+kind!(Tnt: BlocksPlacement);
 kind!(ExperienceOrb);
 kind!(TextDisplay: Display);
 kind!(BlockDisplay: Display);

@@ -1,4 +1,5 @@
 use glam::IVec3;
+use mcrs_minecraft_block::StateMask;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -10,10 +11,10 @@ use mcrs_minecraft_structure_piece::piece::{
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorRule, StructureProcessor};
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
-use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
+use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
 use mcrs_minecraft_worldgen_structure::piece::RuinedPortalPiece;
 use mcrs_minecraft_worldgen_template_place::{
@@ -198,6 +199,7 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
     b: &RuinedPortalBlocks,
     piece: &RuinedPortalPiece,
     template: &FrozenTemplate,
+    manifest: &TemplateManifest,
     target: &mut PieceTarget<'_, W>,
 ) {
     let bounds = piece.bounds;
@@ -221,6 +223,7 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
     place_positional(
         PosedTemplate {
             template,
+            jigsaws: &manifest.jigsaws,
             position: piece.position,
             rotation: piece.rotation,
             mirror: piece.mirror,

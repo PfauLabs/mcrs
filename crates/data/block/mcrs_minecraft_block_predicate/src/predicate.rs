@@ -9,7 +9,8 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_codec::IntArray;
 use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_codec::{Validate, validated};
-use mcrs_minecraft_registries::{Named, Refs, Resolved, dispatch, registry_value};
+use mcrs_minecraft_data_value::data_value;
+use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
 use mcrs_minecraft_value_provider::VerticalAnchor;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
@@ -42,7 +43,7 @@ impl<'de> Deserialize<'de> for Offset {
 use mcrs_minecraft_core::Direction;
 
 #[registry_value]
-#[dispatch(registry = mcrs_minecraft_block_key::block_predicate_type_keys::BlockPredicateType)]
+#[data_value(registry = mcrs_minecraft_block_key::block_predicate_type_keys::BlockPredicateType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum BlockPredicate<M: Refs = Resolved> {
     MatchingBlocks {

@@ -1,10 +1,11 @@
-# Noise terrain: the carving range, the eroded badlands extension and the points of a spline
+# Noise terrain: the carving range, the eroded badlands extension, the points of a spline and the climate parameters
 
 Version: see `assets/minecraft/version.json`.
 
 This document states the vertical range in which carvers mark blocks, and the extension of the
 terrain column in the biome `minecraft:eroded_badlands`. It also states which points a spline of a
-density function can have, and the value of a spline with one point. It does not state the noise of
+density function can have, and the value of a spline with one point. It states the forms of the
+climate parameters of a biome source. It does not state the noise of
 the terrain, the shape of a cave or a canyon, or the surface rules. The steps of world generation
 are in `generation-stages.md`.
 
@@ -47,6 +48,7 @@ section "Semantics, not accidents".
 | `NTR-CAR` | the carving mask |
 | `NTR-SRF` | the extension of the terrain column |
 | `NTR-SPL` | the points of a spline |
+| `NTR-CLI` | the climate parameters of a biome source |
 | `NTR-DEV` | intentional deviations of this document |
 
 ---
@@ -152,6 +154,48 @@ Provenance: `design`. Kind: deviation (NTR-DEV-001). Confidence: high.
 
 Provenance: `source_suggested_black_box_confirmed` by NTR-E1. Kind: semantic. Confidence: high.
 
+### NTR-SPL-004: The fields of a spline object and of a point
+
+- **Observer:** a data pack. A spline that the game refuses stops the load of the data pack.
+- **Behavior:**
+  1. The fields `coordinate` and `points` of a spline object are required. The fields `location`,
+     `value` and `derivative` of a point are required. A spline object or a point without one of
+     them fails to decode, and the load fails (REG-ENTRY-003, REG-ERR-001).
+  2. The decode ignores each other field of a spline object and of a point (REG-ENTRY-003).
+- The rule applies to each spline object, also to a spline object in the field `value` of a point.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+## 4. Climate parameters of a multi-noise biome source
+
+### NTR-CLI-001: The forms of a climate parameter
+
+- **Observer:** a data pack and a saved world. A value that the game refuses stops the load.
+- **Inputs:** the object `parameters` of an element of the list `biomes` of a biome source of the
+  type `minecraft:multi_noise`. The source is JSON of a data pack or NBT of a saved world.
+- **Behavior:**
+  1. The fields `temperature`, `humidity`, `continentalness`, `erosion`, `depth`, `weirdness` and
+     `offset` are required. The decode ignores each other field (REG-ENTRY-003).
+  2. Each field other than `offset` is a range. It has one of three forms, in this order:
+     - a number `v`: the range from `v` to `v`;
+     - a list of exactly 2 numbers `[min, max]`;
+     - an object with the required numbers `min` and `max`.
+  3. Each number of a range is a 32-bit float from −2 to 2. `min` must not be more than `max`.
+  4. `offset` is a number from 0 to 1. It has no other form.
+  5. Another value fails to decode, and the load fails (REG-ERR-001).
+- **Examples:**
+
+| Value of `temperature` | Result |
+|------------------------|--------|
+| `0.5` | the range from 0.5 to 0.5 |
+| `[-1, 0.5]` | the range from −1 to 0.5 |
+| `{"min": -1.0, "max": 0.5}` | the range from −1 to 0.5 |
+| `[0.5, -1]` | the load fails |
+| `[0.5]`, `[0, 0.5, 1]` | the load fails |
+| `2.5` | the load fails |
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: NTR-E3.
+
 ---
 
 ## Experiments
@@ -181,6 +225,7 @@ list `points`.
 |------------|-------|-------|--------|
 | NTR-E1 | NTR-SPL-001, NTR-SPL-003 | Put the pack `spline-points` in the folder `datapacks` of the world. Start the server. Send the lines of `tools/vanilla-server/experiments/spline-points/queries.commands` to the console. Wait 10 seconds after the lines with `forceload`. | The server starts with the three dimensions. At `x = 1000`, `z = 1000`, `t:single` has stone at y 0 and 80, and air at y 90 and 300. NTR-DEV-001 states the results of the two other dimensions. |
 | NTR-E2 | NTR-SPL-001 | Put the packs `spline-points` and `spline-empty` in the folder `datapacks` of a new world. Start the server. | The server does not start. The log names the entry `t:empty` of the registry `minecraft:worldgen/density_function`, and no other entry. |
+| NTR-E3 | NTR-CLI-001 | Make a data pack with one dimension that has a `minecraft:multi_noise` biome source with one biome. Give `temperature` each value of the table of NTR-CLI-001 in turn. Start the server each time. | No run yet. NTR-CLI-001 states the expected result. |
 
 ---
 

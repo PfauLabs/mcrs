@@ -11,12 +11,11 @@ use uuid::Uuid;
 
 use crate::delivery::Delivery;
 use crate::hold_set::HoldSet;
-use crate::mob_bundle::{Entries, LivingEntries};
+use crate::mob_bundle::Entries;
 use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{
     AttributeState, MobSpawn, MobState, ReportedEntry, SpawnLook, record, wire_id,
 };
@@ -37,10 +36,10 @@ pub(crate) struct MobTrackers {
 struct Mob {
     tracking_range: TrackingRange,
     uuid: Uuid,
-    looks: MobLooks,
     spawn_data: VarInt,
     tracker: MobTracker,
     attributes: SubjectAttributes,
+    bounced_at: Option<u64>,
 }
 
 impl MobTrackers {
@@ -49,25 +48,14 @@ impl MobTrackers {
     }
 
     pub(crate) fn spawn(&mut self, subject: EntityId, spawn: &MobSpawn, tick: u64) {
-        let (looks, entries, spawn_data) = match &spawn.look {
-            SpawnLook::Mob(looks) => (
-                looks.clone(),
-                Entries::Living(LivingEntries::of(&spawn.state)),
-                VarInt(0),
-            ),
-            SpawnLook::Item(stack) => {
-                (MobLooks::default(), Entries::Item(stack.clone()), VarInt(0))
-            }
+        let (entries, spawn_data) = match &spawn.look {
+            SpawnLook::Mob(looks) => (Entries::living(looks, &spawn.entries), VarInt(0)),
+            SpawnLook::Item(stack) => (Entries::Item(stack.clone()), VarInt(0)),
             SpawnLook::FallingBlock { state, start } => (
-                MobLooks::default(),
                 Entries::FallingBlock(*start),
-                VarInt(i32::from(state.0)),
+                VarInt(i32::from(state.number())),
             ),
-            SpawnLook::Custom { data } => (
-                MobLooks::default(),
-                Entries::custom(&spawn.entries),
-                VarInt(*data),
-            ),
+            SpawnLook::Custom { data } => (Entries::custom(&spawn.entries), VarInt(*data)),
             _ => {
                 tracing::warn!("a mob spawn has a look that the codec does not know");
                 return;
@@ -78,13 +66,10 @@ impl MobTrackers {
             Mob {
                 tracking_range: spawn.tracking_range,
                 uuid: spawn.uuid,
-                looks,
                 spawn_data,
                 tracker: MobTracker::new(spawn, entries, tick),
-                attributes: SubjectAttributes::with_stored(
-                    attribute_bases(spawn.entity_type),
-                    Vec::new(),
-                ),
+                attributes: SubjectAttributes::new(attribute_bases(spawn.entity_type)),
+                bounced_at: None,
             },
         );
     }
@@ -96,8 +81,16 @@ impl MobTrackers {
         };
     }
 
-    pub(crate) fn record(&mut self, subject: EntityId, state: MobState) {
+    pub(crate) fn is_behind(&self, viewer: ViewerId) -> bool {
+        self.behind.contains(&viewer)
+    }
+
+    pub(crate) fn record(&mut self, subject: EntityId, mut state: MobState, tick: u64) {
         if let Some(mob) = self.mobs.get_mut(&subject) {
+            if state.bounced {
+                mob.bounced_at = Some(tick);
+            }
+            state.bounced = mob.bounced_at == Some(tick);
             mob.tracker.record(state);
         }
     }
@@ -155,7 +148,7 @@ impl MobTrackers {
         }
         let id = wire_id(subject);
         let add = record(&mob.tracker.add_entity(id, mob.uuid, mob.spawn_data))?;
-        let extras = mob.tracker.spawn_extras(id, &mob.looks, &mob.attributes)?;
+        let extras = mob.tracker.spawn_extras(id, &mob.attributes)?;
         chunks.extend([delimiter.clone(), add, extras, delimiter.clone()]);
         holds.insert(viewer, subject);
         if let Some(missed) = self.missed.get_mut(&viewer) {
@@ -164,11 +157,10 @@ impl MobTrackers {
         Ok(())
     }
 
-    pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) -> bool {
+    pub(crate) fn lose(&mut self, viewer: ViewerId, subject: EntityId) {
         if let Some(missed) = self.missed.get_mut(&viewer) {
             missed.remove(&subject);
         }
-        self.mobs.contains_key(&subject)
     }
 
     pub(crate) fn forget(&mut self, viewer: ViewerId) {
@@ -254,7 +246,6 @@ mod tests {
     use mcrs_engine_tile_delta::ViewerBytes;
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_attribute_key::{AttributeModifier, ModifierOperation};
-    use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceModifier, ModifierKind};
@@ -265,9 +256,10 @@ mod tests {
         ClientboundSetEntityData, ClientboundUpdateAttributes, PositionPath, VecDelta,
     };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity_data_index::HEALTH;
     use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
     use mcrs_minecraft_resource::ResourceLocation;
-    use mcrs_voxel::BlockPos;
+    use mcrs_voxel::{BlockPos, BlockStateId};
 
     use super::*;
     use crate::mob_spawn_fixture::mob_spawn;
@@ -280,7 +272,6 @@ mod tests {
         MobState {
             position: DVec3::new(x, -60.0, 0.5),
             on_ground: true,
-            health: 10.0,
             ..MobState::default()
         }
     }
@@ -308,7 +299,18 @@ mod tests {
     impl World {
         fn spawned(state: MobState) -> Self {
             let mut world = Self::default();
-            world.mobs.spawn(MOB, &mob_spawn(EntityType::Pig, state), 0);
+            let spawn = MobSpawn {
+                entries: vec![ReportedEntry {
+                    entry: MetadataEntry {
+                        index: HEALTH,
+                        value: MetaDataValue::Float(10.0),
+                    },
+                    restart: false,
+                    at_default: false,
+                }],
+                ..mob_spawn(EntityType::Pig, state)
+            };
+            world.mobs.spawn(MOB, &spawn, 0);
             world
         }
 
@@ -396,7 +398,7 @@ mod tests {
         let start = BlockPos::new(0, -59, 0);
         let spawn = MobSpawn {
             look: SpawnLook::FallingBlock {
-                state: BlockStateNumber(118),
+                state: BlockStateId::checked(118, 119).unwrap(),
                 start,
             },
             ..mob_spawn(EntityType::FallingBlock, state)
@@ -440,7 +442,11 @@ mod tests {
     }
 
     fn reported(entry: MetadataEntry<'static>, restart: bool) -> ReportedEntry {
-        ReportedEntry { entry, restart }
+        ReportedEntry {
+            entry,
+            restart,
+            at_default: false,
+        }
     }
 
     #[test]
@@ -478,7 +484,7 @@ mod tests {
                     .mobs
                     .record_entries(MOB, &[reported(entry(8, 1), restart)]);
             }
-            world.mobs.record(MOB, at(x));
+            world.mobs.record(MOB, at(x), 1);
 
             let sent = sent.map(|packet| BTreeMap::from([(KEEPS_UP, vec![packet])]));
             assert_eq!(world.tick(1), sent.unwrap_or_default(), "{case}");
@@ -548,7 +554,9 @@ mod tests {
         world.mobs.set_backlog(BEHIND, Backlog::Behind);
         let mut moves = 0;
         for (step, now) in (1..=6).enumerate() {
-            world.mobs.record(MOB, at(0.5 + 0.2 * (step + 1) as f64));
+            world
+                .mobs
+                .record(MOB, at(0.5 + 0.2 * (step + 1) as f64), now);
             let owed = world.tick(now);
             assert!(!owed.contains_key(&BEHIND), "no move while behind");
             moves += owed.get(&KEEPS_UP).map_or(0, Vec::len);
@@ -571,7 +579,7 @@ mod tests {
         world.gain(BEHIND, 0);
         world.tick(0);
         world.mobs.set_backlog(BEHIND, Backlog::Behind);
-        world.mobs.record(MOB, at(2.5));
+        world.mobs.record(MOB, at(2.5), 3);
         world.tick(3);
 
         world.mobs.despawn(MOB);
@@ -591,7 +599,9 @@ mod tests {
         world.holds.remove(KEEPS_UP, MOB);
         world.mobs.lose(KEEPS_UP, MOB);
         for now in 1..10_u32 {
-            world.mobs.record(MOB, at(0.5 + f64::from(now)));
+            world
+                .mobs
+                .record(MOB, at(0.5 + f64::from(now)), u64::from(now));
             world.tick(u64::from(now));
         }
 

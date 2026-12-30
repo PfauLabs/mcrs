@@ -35,7 +35,9 @@
       "minecraft:instrument_sound": {
         "down": "bass"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:hanging_sign"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 1
       },

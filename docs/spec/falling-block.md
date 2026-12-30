@@ -89,14 +89,17 @@ in addition to the values of each entity.
 | Value | Range | Default | Meaning |
 |-------|-------|---------|---------|
 | carried state | a block state | the default state of `sand` | the block that falls |
-| age | a 32-bit signed integer, 0 to 2147483647 | 0 | FBK-TCK-001, FBK-TCK-004, FBK-TCK-005 |
+| age | a 32-bit signed integer | 0 | FBK-TCK-001, FBK-TCK-004, FBK-TCK-005 |
 | drop flag | true or false | true | FBK-TCK-004, FBK-LND-006 |
 | break flag | true or false | false | FBK-LND-005 |
 | start position | a block position | `(0, 0, 0)` | the entity data entry of FBK-DAT-003 |
 
+The age of a new fall starts at 0. Only the key `Time` of FBK-DAT-004 gives a negative age. A
+negative age is an ordinary value: it goes up by 1 in each tick, and it is not more than any limit.
+Thus a falling block with `Time:-100` can live 100 ticks longer than one with `Time:0`.
+
 In normal play, the age of a falling block does not come near 2147483647: FBK-TCK-004 ends it
-after 600 ticks by default. The age after a tick that starts at 2147483647 is unspecified. A
-negative `Time` of `summon` is also unspecified.
+after 600 ticks by default. The age after a tick that starts at 2147483647 is unspecified.
 
 **FBK-DAT-002** (`black_box_confirmed`, wire, confidence high). The type data (TRK-TYPE-001) of
 `minecraft:falling_block` has these values. The registry report and the type artefact give them.
@@ -121,21 +124,64 @@ from the position of `add_entity` itself. Thus the entry has no visible effect f
 client.
 
 **FBK-DAT-004** (`source_suggested`, semantic, confidence medium). The command
-`summon minecraft:falling_block <pos> [<nbt>]` makes a falling block at `<pos>` with the velocity 0
-and the defaults of FBK-DAT-001. The start position keeps its default `(0, 0, 0)`. The compound of
-`<nbt>` can hold these keys, in addition to the keys that `entity-tracking.md` allows for each
-entity:
+`summon minecraft:falling_block <pos> [<nbt>]` makes a falling block at `<pos>` with the defaults of
+the table. The start position keeps its default `(0, 0, 0)`. The compound of `<nbt>` can hold only
+these keys. Each key is optional, and the keys do not depend on each other.
 
-| Key | Tag | Value |
-|-----|-----|-------|
-| `BlockState` | compound with the string `Name` and the optional compound `Properties` | the carried state |
-| `Time` | int | the age |
-| `DropItem` | byte | the drop flag |
-| `CancelDrop` | byte | the break flag |
+| Key | Value | Sets | Without the key, or with a wrong value |
+|-----|-------|------|------------------------------------------|
+| `BlockState` | a block state in one of the two forms of REG-FLD-303 (`registry-fields.md`) | the carried state | the default state of `sand` |
+| `Time` | an i32. Each value is allowed | the age | 0 |
+| `DropItem` | a Boolean | the drop flag | true |
+| `CancelDrop` | a Boolean | the break flag | false |
+| `Motion` | a list of three numbers | the velocity, by SAVE-PLAYER-002 (`persistence.md`) | the velocity 0 |
+| `Rotation` | a list of two numbers: yaw, pitch | the rotation, by SAVE-PLAYER-002 | yaw 0, pitch 0 |
+| `OnGround` | a Boolean | the on-ground flag | false |
+| `CustomName` | a text component | the custom name | no custom name |
+| `Tags` | a list of strings (SAVE-PLAYER-001) | the tags of the entity | no tags |
+| `UUID` | a UUID (SAVE-PLAYER-001) | the UUID | a new UUID |
 
-A summon with no `BlockState` key makes a falling block of `sand`. A summon with the carried state
-`air` makes a falling block that its first tick removes (FBK-TCK-001). TRK-TYPE-005 of
-`entity-tracking.md` has the type row that `summon` of this type uses.
+TRK-SUM-008 of `entity-tracking.md` converts each number and each Boolean. A wrong value of a key
+never makes the command fail. TRK-DEV-002 states the result of a key that is not in the table.
+
+These values of `BlockState` are wrong values, and each gives the default state of `sand`:
+
+- a tag that is not a string and not a compound;
+- a string that is not the identifier of a block, for example `"minecraft:oak_log[axis=x]"`;
+- a compound with no `id`, or with an `id` that is not the identifier of a block. A compound with the
+  keys `Name` and `Properties` has no `id`.
+
+An identifier without a namespace has the namespace `minecraft`. A wrong property does not give
+`sand`: REG-FLD-303 states the state that results. These examples show the difference:
+
+| `BlockState` | Carried state |
+|--------------|---------------|
+| `"stone"` | `stone` |
+| `{id:"oak_log",properties:{axis:"x"}}` | `oak_log` with `axis` = `x` |
+| `{id:"oak_log",properties:{axis:"x",nope:"1"}}` | `oak_log` with `axis` = `x` |
+| `{id:"oak_stairs",properties:{facing:"nope",half:"top"}}` | the default state of `oak_stairs` with `half` = `top` |
+| `{id:"oak_log",Properties:{axis:"x"}}` | the default state of `oak_log` |
+| `{Name:"minecraft:stone"}` | `sand` |
+
+The keys of the entity have these effects:
+
+- The first tick applies the gravity and the move to the velocity of `Motion` (FBK-TCK-001).
+- The first move sets the on-ground flag again. Thus `OnGround:1b` does not start a landing in the
+  air.
+- No tick changes the rotation, and the client draws the block without it.
+
+A summon with the carried state `air` makes a falling block that its first tick removes
+(FBK-TCK-001). TRK-TYPE-005 of `entity-tracking.md` has the type row that `summon` of this type uses.
+
+Experiment: FBK-E1.
+
+**FBK-DAT-005** (`source_suggested`, semantic, confidence medium). The display name of a falling block
+without a custom name is the translatable text `entity.minecraft.falling_block_type`. Its one argument
+is the name of the block of the carried state, for example the translatable text
+`block.minecraft.stone`. In English, the text is "Falling Stone". The success message of `summon`
+(TRK-SUM-004) has this name in its text and in its hover event. The name uses the carried state that
+results from FBK-DAT-004: a wrong `BlockState` gives "Falling Sand". With a custom name, the display
+name is the custom name.
 
 ## 2. Gravity blocks and the trigger
 
@@ -229,8 +275,22 @@ minimum `y` of a dimension falls out of the world (FBK-TCK-005).
    state is `S`, with the property `waterlogged` false when `S` has it. Its start position is
    `(x, y, z)`. Its drop flag is true. Its break flag is the value of FBK-TRG-001.
 
+The start is a part of the scheduled tick of FBK-TRG-004. No other action comes between the test of that
+rule and step 1, so the position still holds `S` at step 1. When an implementation makes the start later,
+it must read the position again. When the position does not hold `S`, the start does not occur: no block
+changes, and no falling block appears.
+
+The start runs at the current game time `g` of the scheduled tick. A tick with the delay `d` that step 1
+causes is due at `g + d` (`block-simulation.md`, SIM-TICK-003).
+
 The shape updates of step 1 schedule the tick of a gravity block above (FBK-TRG-003). Thus a column
-of gravity blocks falls one block after the other, 2 ticks apart.
+of gravity blocks falls one block after the other, 2 ticks apart. This is the case when only the lowest
+block has a pending tick.
+
+A later scheduled tick of the same server tick reads the position after step 1. Thus a full column can
+start to fall in one server tick. This occurs when the ticks of all its blocks are due in that tick and run
+from the lowest block up. An example is a column of sand over air that one `fill` command
+places. D3 states the difference of mcrs.
 
 The new falling block takes its first tick (FBK-TCK-001) in the same server tick, after the block
 ticks (PHY-ORD-010). A viewer observes this:
@@ -271,6 +331,10 @@ these steps for a falling block:
 A falling block has none of the other steps of the tick of an entity. It does not burn, it has no
 air supply, a fluid current does not push it, and the removal below the world does not apply to
 it. FBK-TCK-005 replaces that removal.
+
+A falling block has no fluid test (`entity-fluids.md`, FLD-DET-004). It is never in water, on the
+server and on the client, also while it moves through water. The water contact of step 4 starts a
+landing and has no other effect.
 
 **FBK-TCK-002** (`source_suggested_black_box_confirmed`, semantic, confidence high). A falling block
 that lands in a tick is removed in that tick, except at a target cell that holds `moving_piston`
@@ -344,7 +408,8 @@ this velocity only when the falling block stays, that is, when the target cell h
 - When the target cell holds `moving_piston`, nothing else occurs. The falling block stays, and it
   can land in a later tick.
 - When the break flag is true, FBK-LND-005 applies.
-- When the conditions of FBK-LND-002 are true, the carried state becomes a block (FBK-LND-004).
+- When the conditions of FBK-LND-002 are true, the carried state becomes a block (FBK-LND-004). When the
+  world refuses that block, FBK-LND-006 applies.
 - Otherwise, the falling block breaks into its item (FBK-LND-006).
 
 In each case except the first, the server removes the falling block in this tick.
@@ -409,6 +474,20 @@ block, the server does these steps:
 5. When the block of the carried state is a concrete powder, and the concrete condition is true,
    set the target cell to the default state of its concrete (FBK-TRG-002), with the flags 3.
 6. When the carried state is an anvil, apply FBK-LND-007.
+
+The landing runs at the current game time `g` of its server tick. A tick with the delay `d` that the set
+causes is due at `g + d` (`block-simulation.md`, SIM-TICK-003). Thus a gravity block that lands has its
+own scheduled tick at `g + 2`. In the reference, the landing comes after the scheduled ticks of its server
+tick. The order of the landing and these ticks in one server tick has the kind unspecified.
+
+When the world refuses the set of step 2, the falling block breaks into its item (FBK-LND-006), and no
+packet of FBK-NET-002 goes out. The world refuses the set in these cases:
+
+- The target cell is outside the world height. For example, a falling block lands on a block in the
+  highest layer `min + height - 1` (FBK-TCK-005).
+- The target cell already holds an equal state.
+
+D2 states the difference of the reference for a falling block that makes no drop.
 
 The concrete condition is true when one of these is true:
 
@@ -502,6 +581,18 @@ the break and the drop. The drop of FBK-LND-006 also sends the spawn bundle of t
 - **Prediction risk**: none. The client does not predict the end of a falling block.
 - **Parity list or bug reference**: MC-260073, MCPE-172500.
 
+## 8. Experiments
+
+**FBK-E1** (FBK-DAT-001, FBK-DAT-004, FBK-DAT-005). On a vanilla server, freeze the ticks and run
+`summon minecraft:falling_block` high in the air with one key. Read the success message, and read the
+key with `data get entity`. Step one tick, and read the key again. Do this for each key with:
+
+- a correct value;
+- a tag of a wrong type;
+- for `BlockState`, each form and each wrong value of FBK-DAT-004;
+- for `Time`, a negative value, a fraction and a value out of the range of an i32;
+- for `Motion`, a number that is more than 10.
+
 ## 9. Intentional deviations and unresolved items
 
 ### 9.1 Intentional deviations
@@ -515,6 +606,34 @@ the break and the drop. The drop of FBK-LND-006 also sends the spawn bundle of t
 - **Visible to the client**: yes. The viewer can see the powder for one tick before the concrete.
 - **Test**: a differential test compares the state of the target cell at the end of the tick, not
   the state in the first `block_update`.
+
+**D2.**
+
+- **Rule**: FBK-LND-001 and FBK-LND-004, a set that the world refuses.
+- **Reference**: when the drop flag or the game rule `minecraft:entity_drops` is false, the reference does not
+  remove the falling block. It stays on the ground and tries to land again in each tick. When it can make
+  a drop, the reference agrees with the rule.
+- **Reason**: an accident. Each other landing with no drop removes the falling block.
+- **Visible to the client**: yes. In the reference, the falling block stays at its place until a time
+  limit or a change of the world ends it.
+- **Bug reference**: none.
+- **Test**: a differential test lands no falling block at a refused cell with a drop flag or a game rule
+  that is false.
+
+**D3.**
+
+- **Rule**: FBK-SPN-001.
+- **Reference**: the start occurs inside the scheduled tick, and the falling block takes its first tick in
+  the same server tick.
+- **Reason**: the owner decided that a fall starts just after the block ticks of its server tick. A plugin
+  can then cancel each start before the block leaves its position.
+- **Visible to the client**: yes, in two cases:
+  - A full column with ticks that are due in one server tick falls 2 ticks apart, not in one tick.
+  - The falling block takes its first tick in the next server tick. Thus its age is 0 at the end of the
+    tick of the start, and it lands one tick later.
+- **Bug reference**: none.
+- **Test**: a differential test starts a fall of one block. It counts the ticks from the first move, not from
+  the start.
 
 ### 9.2 Kept by the owner
 
@@ -532,3 +651,4 @@ the deviation D1.
 - **U1**: ED1. The time limit of a falling block in Bedrock Edition.
 - **U3**: FBK-SPN-002 and FBK-NET-002. The order of the packets rests on the code of the game
   of version 26.4. No capture of a client of that version confirms it.
+- **U4**: FBK-DAT-004 and FBK-DAT-005. FBK-E1 has no recording in the repository.

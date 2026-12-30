@@ -1,16 +1,71 @@
 use glam::DVec3;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Intents {
     pub path: Option<PathIntent>,
     pub look: Option<LookIntent>,
     pub panic: Option<Panic>,
+    pub target: Option<TargetIntent>,
+    pub alert: Option<AlertIntent>,
+    pub universal_anger: Option<UniversalAngerIntent>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TargetIntent {
+    pub target: Option<EntityUuid>,
+    pub goal: TargetGoalKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetGoalKind {
+    HurtBy,
+    Nearest,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AlertIntent {
+    pub attacker: EntityUuid,
+    pub range: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct UniversalAngerIntent {
+    pub others_within: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PathIntent {
-    Walk { target: DVec3, speed_modifier: f32 },
-    Clear,
+    Go(PathOrder),
+    Stop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct PathOrder {
+    pub target: PathTarget,
+    pub reach: u32,
+    pub length: Option<u32>,
+    pub speed_modifier: f32,
+}
+
+impl PathOrder {
+    #[must_use]
+    pub const fn to(target: PathTarget) -> Self {
+        Self {
+            target,
+            reach: 1,
+            length: None,
+            speed_modifier: 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PathTarget {
+    Block(BlockPos),
+    Entity(EntityUuid),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

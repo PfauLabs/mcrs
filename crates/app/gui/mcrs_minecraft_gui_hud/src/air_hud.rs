@@ -4,7 +4,7 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_client_world::{EyeInWater, GuiTick};
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::{
     GuiBand, GuiLayer, GuiPhase, GuiSize, QuadSink, layer_stale, sprite,
 };
@@ -12,7 +12,8 @@ use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
 
 use crate::health_hud::{ICON, food_column, shake};
-use crate::hud_visibility::{HudVisibility, has_survival_hud, hud_blocked};
+use crate::hud_visibility::{has_survival_hud, hud_blocked};
+use mcrs_minecraft_client_session::HudVisibility;
 
 const ROW_ABOVE_BOTTOM: i32 = 49;
 const BUBBLES: i32 = 10;
@@ -29,7 +30,7 @@ impl Plugin for AirHudPlugin {
         app.world_mut().spawn(AirLayer);
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
-            .extend([FULL, BURSTING, EMPTY].map(|region| StitchRequest::Sprite { region }));
+            .extend([FULL, BURSTING, EMPTY]);
         app.add_systems(
             PostUpdate,
             (

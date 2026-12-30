@@ -1,16 +1,15 @@
 use bevy_ecs::prelude::*;
-use glam::DVec3;
-use mcrs_minecraft_client_player::LocalMotion;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_entity::{Passengers, Riding, Rotation, Transform, Velocity};
+use mcrs_minecraft_engine_entity::{Passengers, Riding};
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    BodyTicks, ClientEntity, Living, Motion, Seat, SeatBody, SeatSlot, SyncedData,
+    ClientEntity, EntityFormQuery, KindTicks, Living, Seat, SeatSlot, SeatVehicle,
 };
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_player_motion_state::{Relative, Teleport, apply_teleport};
+use mcrs_minecraft_motion_state::{Transform, Velocity};
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundSetPassengers, ClientboundTeleportEntity,
@@ -18,17 +17,17 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 
 use crate::network_entities::NetworkEntities;
 use crate::remembered_vehicle::RememberedVehicle;
-use crate::tracked_velocity::TrackedVelocity;
+use crate::velocity_approach::VelocityApproach;
 
 pub(crate) fn on_set_passengers(
     event: On<Received<ClientboundSetPassengers>>,
     entities: Res<NetworkEntities>,
     connections: Query<&JoinedGame>,
     own_player: Query<Entity, With<LocalPlayer>>,
-    kinds: Query<&ClientEntity>,
+    kinds: Query<&EntityType>,
     vehicles: Query<&Passengers>,
     riding: Query<&Riding>,
-    mut data: Query<&mut SyncedData>,
+    poses: Query<&Pose>,
     mut remembered: ResMut<RememberedVehicle>,
     mut commands: Commands,
 ) {
@@ -54,12 +53,9 @@ pub(crate) fn on_set_passengers(
             commands.entity(passenger).try_remove::<Riding>();
         }
     }
-    let carries_none = kinds.get(vehicle).is_ok_and(|client| {
-        matches!(
-            client.kind,
-            EntityType::Marker | EntityType::OminousItemSpawner
-        )
-    });
+    let carries_none = kinds
+        .get(vehicle)
+        .is_ok_and(|kind| matches!(kind, EntityType::Marker | EntityType::OminousItemSpawner));
     if carries_none {
         return;
     }
@@ -76,10 +72,11 @@ pub(crate) fn on_set_passengers(
             continue;
         }
         commands.entity(passenger).insert(Riding(vehicle));
-        if let Ok(mut data) = data.get_mut(passenger)
-            && data.pose != Pose::Standing
+        if poses
+            .get(passenger)
+            .is_ok_and(|pose| *pose != Pose::Standing)
         {
-            data.pose = Pose::Standing;
+            commands.entity(passenger).insert(Pose::Standing);
         }
         if own_id == Some(id.0) {
             remembered.forget();
@@ -119,72 +116,48 @@ pub(crate) fn teleport_of(packet: &ClientboundTeleportEntity) -> Teleport {
     Teleport {
         position: packet.position,
         velocity: packet.velocity,
-        yaw: packet.look.yaw,
-        pitch: packet.look.pitch,
-        relative: Relative::from_bits_truncate(packet.relatives.bits()),
+        look: packet.look,
+        relative: packet.relatives,
     }
 }
 
-pub(crate) fn teleport_local_player(
-    packet: &ClientboundTeleportEntity,
-    mut player: Query<(&mut Transform, &mut Velocity, &mut LocalMotion), With<LocalPlayer>>,
+pub(crate) fn stop_passengers(
+    mut passengers: Query<
+        (&mut Velocity, Option<&mut VelocityApproach>),
+        (With<Riding>, With<ClientEntity>, Without<Contacts>),
+    >,
 ) {
-    let Ok((mut transform, mut velocity, mut motion)) = player.single_mut() else {
-        return;
-    };
-    let mut rotation =
-        OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch());
-    apply_teleport(&mut motion.0.body, &mut rotation, &teleport_of(packet));
-    transform.set_if_neq(Transform {
-        translation: motion.0.body.position,
-        rotation: Rotation::new(rotation.yaw, rotation.pitch),
-    });
-    if velocity.0 != motion.0.body.velocity {
-        velocity.0 = motion.0.body.velocity;
-    }
-}
-
-pub(crate) fn stop_passengers(mut passengers: Query<&mut TrackedVelocity, With<Riding>>) {
-    for mut velocity in &mut passengers {
-        velocity.set_if_neq(TrackedVelocity::default());
+    for (mut velocity, approach) in &mut passengers {
+        velocity.set_if_neq(Velocity::default());
+        if let Some(mut approach) = approach {
+            approach.set_if_neq(VelocityApproach::default());
+        }
     }
 }
 
 pub(crate) fn stop_local_passenger(
-    player: Single<(&mut LocalMotion, &mut Velocity), (With<LocalPlayer>, With<Riding>)>,
+    mut velocity: Single<&mut Velocity, (With<LocalPlayer>, With<Riding>)>,
 ) {
-    let (mut motion, mut velocity) = player.into_inner();
-    if motion.0.body.velocity != DVec3::ZERO {
-        motion.0.body.velocity = DVec3::ZERO;
-    }
-    if velocity.0 != DVec3::ZERO {
-        velocity.0 = DVec3::ZERO;
-    }
+    velocity.set_if_neq(Velocity::default());
 }
 
 pub(crate) fn seat_local_player(
-    player: Single<
+    player: Single<(Entity, &Riding, EntityFormQuery, &mut Transform), With<LocalPlayer>>,
+    vehicles: Query<
         (
-            Entity,
-            &Riding,
-            &SyncedData,
-            &mut LocalMotion,
-            &mut Transform,
+            &EntityType,
+            EntityFormQuery,
+            &KindTicks,
+            Option<&Living>,
+            &Transform,
+            &Passengers,
         ),
-        With<LocalPlayer>,
+        Without<LocalPlayer>,
     >,
-    vehicles: Query<(
-        &ClientEntity,
-        &SyncedData,
-        &BodyTicks,
-        Option<&Living>,
-        &Motion,
-        &Passengers,
-    )>,
     game_time: Option<Res<GameTime>>,
 ) {
-    let (id, riding, data, mut motion, mut transform) = player.into_inner();
-    let Ok((vehicle, vehicle_data, ticks, living, vehicle_motion, passengers)) =
+    let (id, riding, form, mut transform) = player.into_inner();
+    let Ok((&vehicle_kind, vehicle_form, ticks, living, vehicle_transform, passengers)) =
         vehicles.get(riding.0)
     else {
         return;
@@ -193,29 +166,26 @@ pub(crate) fn seat_local_player(
         return;
     };
     let seat = Seat::of(
-        SeatBody {
-            kind: vehicle.kind,
-            data: vehicle_data,
+        SeatVehicle {
+            kind: vehicle_kind,
+            form: vehicle_form.into(),
             ticks: *ticks,
             walk: living.map(|living| &living.walk),
         },
-        &vehicle_motion.current,
+        vehicle_transform,
         game_time.map_or(0, |time| time.0),
     );
     let slot = SeatSlot {
         index,
         count: passengers.len(),
     };
-    let rider = SeatBody {
+    let rider = SeatVehicle {
         kind: EntityType::Player,
-        data,
-        ticks: BodyTicks::default(),
+        form: form.into(),
+        ticks: KindTicks::default(),
         walk: None,
     };
     let seat = seat.position(rider, slot);
-    if motion.0.body.position != seat {
-        motion.0.body.position = seat;
-    }
     if transform.translation != seat {
         transform.translation = seat;
     }

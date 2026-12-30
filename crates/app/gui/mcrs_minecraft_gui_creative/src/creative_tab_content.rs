@@ -11,15 +11,12 @@ use mcrs_minecraft_creative_geometry::CreativeTabKind;
 use mcrs_minecraft_creative_geometry::VisibleTabs;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocationBuf};
 
 use crate::creative_search_index::CreativeSearchIndex;
 use mcrs_minecraft_font::ClientLanguage;
@@ -32,6 +29,7 @@ pub struct CreativeInputs<'a> {
     pub items: &'a ItemTable,
     pub enchantments: &'a EnchantmentTooltips,
     pub language: Option<&'a ClientLanguage>,
+    pub enabled_features: &'a EnabledFeatures,
     pub operator: OperatorCondition,
 }
 
@@ -59,7 +57,6 @@ impl Default for CreativeTabContent {
 impl CreativeTabContent {
     #[must_use]
     pub fn build(inputs: CreativeInputs<'_>) -> Self {
-        let enabled_features = [rl!("minecraft:vanilla").to_buf()];
         let names = RegistryNames::new(inputs.registries, inputs.items);
         let BuiltCreativeContent {
             content: lists,
@@ -71,7 +68,7 @@ impl CreativeTabContent {
                     names: &names,
                     items: inputs.items,
                     registries: inputs.registries,
-                    enabled_features: &enabled_features,
+                    enabled_features: inputs.enabled_features,
                     operator: inputs.operator,
                 },
             ),
@@ -90,9 +87,7 @@ impl CreativeTabContent {
             })
             .fold(VisibleTabs::always(), VisibleTabs::with);
         let icons = array::from_fn(|index| {
-            let id = inputs
-                .items
-                .id(NameTable::Item, CreativeTab::new(index)?.icon())?;
+            let id = inputs.items.id(CreativeTab::new(index)?.icon())?;
             Some(ItemStack::new(Kind(id), Count::new(1)?))
         });
         Self {

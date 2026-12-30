@@ -1,19 +1,18 @@
-use std::ffi::OsStr;
-use std::fs::{self, File, OpenOptions};
-use std::io::ErrorKind;
-use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::fs::File;
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
-use crate::native::{Download, FIRST_BACKOFF, candidates, download_dir, locate, read_counting};
-use crate::schedule::WORKERS;
-use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, lock, verify};
+use mcrs_minecraft_datapack::{PackStorage, ZipPack};
 use mcrs_minecraft_lang::{DEPRECATED_LANGUAGE, DeprecatedKeys, EN_US, Language};
+use mcrs_zip::{Directory, ZipError, ZipTree};
+
+use crate::assets::{VERSION, data_spans};
+use crate::native::{Download, FIRST_BACKOFF, candidates, download_dir};
+use crate::schedule::WORKERS;
+use crate::{Artifact, Progress, RELEASE, Release, VanillaDataError, lock, verify};
 
 const DATA: &str = "data/minecraft/";
-const VERSION: &str = "version.json";
-const COMPLETE: &str = ".complete";
-const LOCK: &str = ".lock";
-const WRITERS: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClientJar {
@@ -22,353 +21,255 @@ pub enum ClientJar {
     InstalledOrDownloaded,
 }
 
-fn io(path: &Path) -> impl FnOnce(std::io::Error) -> VanillaDataError + '_ {
-    move |source| VanillaDataError::Io {
-        path: path.to_owned(),
-        source,
-    }
-}
-
-pub fn vanilla_data(
-    jar: &ClientJar,
-    cache: Option<&Path>,
-    progress: &Progress,
-) -> Result<PathBuf, VanillaDataError> {
-    let cache = match cache {
-        Some(cache) => cache.to_owned(),
-        None => cache_dir().ok_or(VanillaDataError::NoCacheDir)?,
-    };
-    unpacked(&cache, &RELEASE, progress, || jar_bytes(jar, progress))
-}
-
-#[cfg_attr(
-    not(target_os = "macos"),
-    expect(
-        clippy::disallowed_methods,
-        reason = "the cache directory is an operating-system location, not configuration"
-    )
-)]
-fn cache_dir() -> Option<PathBuf> {
-    #[cfg(target_os = "macos")]
-    return std::env::home_dir().map(|home| home.join("Library/Caches/mcrs"));
-    #[cfg(windows)]
-    return std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("mcrs"));
-    #[cfg(not(any(target_os = "macos", windows)))]
-    return std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .filter(|dir| dir.is_absolute())
-        .or_else(|| std::env::home_dir().map(|home| home.join(".cache")))
-        .map(|dir| dir.join("mcrs"));
+pub fn vanilla_pack(jar: &ClientJar, progress: &Progress) -> Result<PackStorage, VanillaDataError> {
+    find(jar, progress, OpenJar::vanilla).map(PackStorage::Zip)
 }
 
 pub fn english(jar: &ClientJar, progress: &Progress) -> Result<Language, VanillaDataError> {
-    let bytes = jar_bytes(jar, progress)?;
-    let directory = Directory::of(&bytes).map_err(VanillaDataError::MalformedJar)?;
-    let mut language = json_entry(&directory, &bytes, EN_US, Language::from_json)?;
-    let deprecated = json_entry(
-        &directory,
-        &bytes,
-        DEPRECATED_LANGUAGE,
-        DeprecatedKeys::from_json,
-    )?;
-    language.retire(&deprecated);
-    Ok(language)
+    find(jar, progress, OpenJar::english)
 }
 
-fn json_entry<T>(
-    directory: &Directory,
-    jar: &[u8],
-    asset: &str,
-    parse: impl FnOnce(&[u8]) -> Result<T, serde_json::Error>,
+fn find<T>(
+    jar: &ClientJar,
+    progress: &Progress,
+    read: impl Fn(OpenJar) -> Result<T, VanillaDataError>,
 ) -> Result<T, VanillaDataError> {
-    let name = format!("assets/{asset}");
-    let files = directory
-        .read(jar, |entry| entry == name)
-        .map_err(VanillaDataError::MalformedJar)?;
-    let Some((_, json)) = files.into_iter().next() else {
-        return Err(VanillaDataError::NoEntry { name });
-    };
-    parse(&json).map_err(|source| VanillaDataError::MalformedEntry { name, source })
-}
-
-fn jar_bytes(jar: &ClientJar, progress: &Progress) -> Result<Vec<u8>, VanillaDataError> {
-    let installed = || locate(&candidates(), &RELEASE.jar, progress);
+    let installed = || first(&candidates(), &RELEASE, &read);
     match jar {
-        ClientJar::At(path) => verified(path, progress),
+        ClientJar::At(path) => OpenJar::open(path, &RELEASE).and_then(read),
         ClientJar::Installed => {
             installed().ok_or(VanillaDataError::NotInstalled { id: RELEASE.id })
         }
-        ClientJar::InstalledOrDownloaded => {
-            if let Some(bytes) = installed() {
-                Ok(bytes)
-            } else {
-                let dir = download_dir()?;
-                let mut download =
-                    Download::into_dir(&RELEASE, dir.clone(), WORKERS, FIRST_BACKOFF, |_| false);
-                while !download.is_finished() {
-                    let stepped = download.step()?;
-                    progress.done.store(stepped.done, Ordering::Relaxed);
-                    progress.total.store(stepped.total, Ordering::Relaxed);
-                    *lock(&progress.status) = stepped.status;
-                }
-                verified(&dir.join(format!("{}.jar", RELEASE.id)), progress)
-            }
-        }
+        ClientJar::InstalledOrDownloaded => match installed() {
+            Some(found) => Ok(found),
+            None => OpenJar::download(progress).and_then(read),
+        },
     }
 }
 
-fn verified(path: &Path, progress: &Progress) -> Result<Vec<u8>, VanillaDataError> {
-    progress.total.store(RELEASE.jar.size, Ordering::Relaxed);
-    let bytes = read_counting(path, progress).map_err(io(path))?;
-    if verify(&RELEASE.jar, &bytes) {
-        Ok(bytes)
-    } else {
-        Err(VanillaDataError::NotTheRelease {
+fn first<T>(
+    paths: &[PathBuf],
+    release: &Release<'static>,
+    read: impl Fn(OpenJar) -> Result<T, VanillaDataError>,
+) -> Option<T> {
+    paths
+        .iter()
+        .find_map(|path| match OpenJar::open(path, release).and_then(&read) {
+            Ok(found) => Some(found),
+            Err(VanillaDataError::Io { source, .. }) if source.kind() == ErrorKind::NotFound => {
+                None
+            }
+            Err(error) => {
+                tracing::warn!("skipping a client jar: {error}");
+                None
+            }
+        })
+}
+
+fn malformed(error: ZipError) -> VanillaDataError {
+    VanillaDataError::MalformedJar(error.into())
+}
+
+#[derive(Debug)]
+struct OpenJar {
+    path: PathBuf,
+    file: File,
+    directory: Directory,
+    data: Artifact<'static>,
+}
+
+impl OpenJar {
+    fn download(progress: &Progress) -> Result<Self, VanillaDataError> {
+        let dir = download_dir()?;
+        let mut download =
+            Download::into_dir(&RELEASE, dir.clone(), WORKERS, FIRST_BACKOFF, |_| false);
+        while !download.is_finished() {
+            let stepped = download.step()?;
+            progress.done.store(stepped.done, Ordering::Relaxed);
+            progress.total.store(stepped.total, Ordering::Relaxed);
+            *lock(&progress.status) = stepped.status;
+        }
+        Self::open(&dir.join(format!("{}.jar", RELEASE.id)), &RELEASE)
+    }
+
+    fn open(path: &Path, release: &Release<'static>) -> Result<Self, VanillaDataError> {
+        let io = |source| VanillaDataError::Io {
             path: path.to_owned(),
-            id: RELEASE.id,
+            source,
+        };
+        let not_the_release = || VanillaDataError::NotTheRelease {
+            path: path.to_owned(),
+            id: release.id,
+        };
+        let mut file = File::open(path).map_err(io)?;
+        if file.metadata().map_err(io)?.len() != release.jar.size {
+            return Err(not_the_release());
+        }
+        let start = release.jar.size.saturating_sub(release.directory.size);
+        let mut bytes = Vec::new();
+        file.seek(SeekFrom::Start(start)).map_err(io)?;
+        file.read_to_end(&mut bytes).map_err(io)?;
+        if !verify(&release.directory, &bytes) {
+            return Err(not_the_release());
+        }
+        Ok(Self {
+            path: path.to_owned(),
+            file,
+            directory: Directory::parse(&bytes, start).map_err(malformed)?,
+            data: release.data,
         })
     }
-}
 
-fn unpacked(
-    cache: &Path,
-    release: &Release,
-    progress: &Progress,
-    jar: impl FnOnce() -> Result<Vec<u8>, VanillaDataError>,
-) -> Result<PathBuf, VanillaDataError> {
-    let parent = cache.join("vanilla");
-    let dir = parent.join(release.jar.sha1);
-    if dir.join(COMPLETE).is_file() {
-        return Ok(dir);
+    fn english(self) -> Result<Language, VanillaDataError> {
+        let path = self.path.clone();
+        let [english, deprecated] =
+            [EN_US, DEPRECATED_LANGUAGE].map(|asset| format!("assets/{asset}"));
+        let pack = self.pack(|entry| (entry == english || entry == deprecated).then_some(entry))?;
+        let mut language = json_entry(&pack, &path, &english, Language::from_json)?;
+        language.retire(&json_entry(
+            &pack,
+            &path,
+            &deprecated,
+            DeprecatedKeys::from_json,
+        )?);
+        Ok(language)
     }
-    fs::create_dir_all(&parent).map_err(io(&parent))?;
-    let lock = parent.join(LOCK);
-    let lock = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock)
-        .and_then(|file: File| file.lock().map(|()| file))
-        .map_err(io(&lock))?;
-    if dir.join(COMPLETE).is_file() {
-        return Ok(dir);
-    }
-    sweep(&parent, &dir)?;
-    let bytes = jar()?;
-    if let Ok(mut status) = progress.status.lock() {
-        *status = format!("Unpacking the data pack into {}", dir.display());
-    }
-    let staging = parent.join(format!(".{}", release.jar.sha1));
-    let published =
-        write_data(&bytes, &staging).and_then(|()| fs::rename(&staging, &dir).map_err(io(&dir)));
-    if published.is_err()
-        && let Err(error) = fs::remove_dir_all(&staging)
-        && error.kind() != ErrorKind::NotFound
-    {
-        tracing::warn!(path = %staging.display(), %error, "cannot remove the staging directory");
-    }
-    drop(lock);
-    published.map(|()| dir)
-}
 
-fn sweep(parent: &Path, dir: &Path) -> Result<(), VanillaDataError> {
-    if dir.exists() {
-        let aside = parent.join(format!(".stale-{}", std::process::id()));
-        fs::rename(dir, &aside).map_err(io(dir))?;
-    }
-    for entry in fs::read_dir(parent).map_err(io(parent))? {
-        let path = entry.map_err(io(parent))?.path();
-        let name = path.file_name().and_then(OsStr::to_str).unwrap_or_default();
-        if name.starts_with('.') && name != LOCK {
-            fs::remove_dir_all(&path).map_err(io(&path))?;
+    fn vanilla(self) -> Result<ZipPack, VanillaDataError> {
+        if self.directory.entry(VERSION).is_none() {
+            return Err(VanillaDataError::NoVersionFile);
         }
+        if !verify(&self.data, &self.data_bytes()?) {
+            return Err(VanillaDataError::Damaged { path: self.path });
+        }
+        self.pack(|name| match name {
+            VERSION => Some(name),
+            _ => name.strip_prefix(DATA),
+        })
     }
-    Ok(())
+
+    fn data_bytes(&self) -> Result<Vec<u8>, VanillaDataError> {
+        let mut bytes = Vec::new();
+        let mut file = &self.file;
+        for span in data_spans(&self.directory) {
+            file.seek(SeekFrom::Start(span.start))
+                .and_then(|_| {
+                    file.take(span.end.saturating_sub(span.start))
+                        .read_to_end(&mut bytes)
+                })
+                .map_err(|source| VanillaDataError::Io {
+                    path: self.path.clone(),
+                    source,
+                })?;
+        }
+        Ok(bytes)
+    }
+
+    fn pack(self, place: impl Fn(&str) -> Option<&str>) -> Result<ZipPack, VanillaDataError> {
+        let files = ZipTree::new(&self.directory, place).map_err(malformed)?;
+        Ok(ZipPack::new(self.file, files))
+    }
 }
 
-fn write_data(jar: &[u8], staging: &Path) -> Result<(), VanillaDataError> {
-    let directory = Directory::of(jar).map_err(VanillaDataError::MalformedJar)?;
-    let mut version = false;
-    let mut files = Vec::new();
-    for file in directory.inflated(jar, |name| name == VERSION || name.starts_with(DATA)) {
-        let (name, bytes) = file.map_err(VanillaDataError::MalformedJar)?;
-        version |= name == VERSION;
-        let relative = name.strip_prefix(DATA).unwrap_or(name);
-        if !is_plain(relative) {
-            return Err(VanillaDataError::UnsafeEntry {
-                name: name.to_owned(),
-            });
-        }
-        files.push((staging.join(relative), bytes));
-    }
-    if !version {
-        return Err(VanillaDataError::NoVersionFile);
-    }
-    write_all(&files)?;
-    write(&staging.join(COMPLETE), &[])
-}
-
-fn write_all(files: &[(PathBuf, Vec<u8>)]) -> Result<(), VanillaDataError> {
-    let next = AtomicUsize::new(0);
-    let worker = || -> Result<(), VanillaDataError> {
-        while let Some((path, bytes)) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-            if let Err(error) = write(path, bytes) {
-                next.store(files.len(), Ordering::Relaxed);
-                return Err(error);
-            }
-        }
-        Ok(())
-    };
-    std::thread::scope(|scope| {
-        let workers: Vec<_> = (1..WRITERS)
-            .filter_map(|_| std::thread::Builder::new().spawn_scoped(scope, worker).ok())
-            .collect();
-        let here = worker();
-        workers
-            .into_iter()
-            .try_for_each(|worker| {
-                worker
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
-            .and(here)
+fn json_entry<T>(
+    pack: &ZipPack,
+    path: &Path,
+    name: &str,
+    parse: impl FnOnce(&[u8]) -> Result<T, serde_json::Error>,
+) -> Result<T, VanillaDataError> {
+    let json = pack.read(name).map_err(|source| match source.kind() {
+        ErrorKind::NotFound => VanillaDataError::NoEntry {
+            name: name.to_owned(),
+        },
+        _ => VanillaDataError::Io {
+            path: path.to_owned(),
+            source,
+        },
+    })?;
+    parse(&json).map_err(|source| VanillaDataError::MalformedEntry {
+        name: name.to_owned(),
+        source,
     })
-}
-
-fn is_plain(relative: &str) -> bool {
-    !relative.is_empty()
-        && relative.split('/').all(|part| {
-            let mut components = Path::new(part).components();
-            !part.contains(['\\', '\0'])
-                && matches!(
-                    (components.next(), components.next()),
-                    (Some(Component::Normal(name)), None) if name == OsStr::new(part)
-                )
-        })
-}
-
-fn write(path: &Path, bytes: &[u8]) -> Result<(), VanillaDataError> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(io(parent))?;
-    }
-    fs::write(path, bytes).map_err(io(path))
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::tests::sample_jar;
-    use crate::{Artifact, sha1_hex};
+    use crate::{Artifact, data_digest, directory_digest, sha1_hex};
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "mcrs_client_jar_data-{}-{name}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        dir
-    }
+    #[test]
+    fn the_first_genuine_jar_holds_the_data_pack_and_the_version() {
+        let jar = sample_jar();
+        let mut patched = jar.clone();
+        *patched.last_mut().unwrap() ^= 0xff;
+        let candidates = [None, Some(b"short".as_slice()), Some(&patched), Some(&jar)];
 
-    fn release(sha1: &'static str) -> Release<'static> {
-        let artifact = Artifact {
-            url: "",
-            sha1,
-            size: 0,
-        };
-        Release {
-            id: "sample",
-            jar: artifact,
-            directory: artifact,
-            json: artifact,
-            font_hint: "",
+        let (at, pack) = selected("genuine", &jar, &candidates).unwrap();
+
+        assert_eq!(at, 3);
+        for (path, bytes) in [
+            ("version.json", br#"{"id":"sample"}"#.as_slice()),
+            ("textures/fake.png", b"data"),
+            ("tags/block/fake.json", br#"{"values":[]}"#),
+        ] {
+            assert_eq!(pack.read(path).unwrap(), bytes, "{path}");
         }
     }
 
-    fn listing(dir: &Path) -> Vec<String> {
-        let mut found = Vec::new();
-        let mut directories = vec![dir.to_owned()];
-        while let Some(directory) = directories.pop() {
-            for entry in fs::read_dir(&directory).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    directories.push(path);
-                } else {
-                    let relative = path.strip_prefix(dir).unwrap().to_str().unwrap();
-                    found.push(relative.replace('\\', "/"));
-                }
+    #[test]
+    fn a_jar_with_a_damaged_data_pack_entry_gives_way_to_the_next_one() {
+        let jar = sample_jar();
+        let body = br#"{"values":[]}"#;
+        let at = jar.windows(body.len()).position(|held| held == body);
+        let mut damaged = jar.clone();
+        damaged[at.unwrap()] ^= 0xff;
+
+        let found =
+            |candidates: &[Option<&[u8]>]| selected("damaged", &jar, candidates).map(|(at, _)| at);
+
+        assert_eq!(found(&[Some(&damaged), Some(&jar)]), Some(1));
+        assert_eq!(found(&[Some(&damaged)]), None);
+    }
+
+    fn selected(
+        name: &str,
+        genuine: &[u8],
+        candidates: &[Option<&[u8]>],
+    ) -> Option<(usize, ZipPack)> {
+        let (directory, directory_size) = directory_digest(genuine).unwrap();
+        let (data, data_size) = data_digest(genuine).unwrap();
+        let artifact = |sha1: String, size| Artifact {
+            url: "",
+            sha1: sha1.leak(),
+            size,
+        };
+        let release = Release {
+            id: "sample",
+            jar: artifact(sha1_hex(genuine), genuine.len() as u64),
+            directory: artifact(directory, directory_size),
+            data: artifact(data, data_size),
+            json: artifact(String::new(), 0),
+            font_hint: "",
+        };
+        let dir =
+            std::env::temp_dir().join(format!("mcrs_client_jar-{name}-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let paths: Vec<PathBuf> = (0..candidates.len())
+            .map(|at| dir.join(at.to_string()))
+            .collect();
+        for (path, bytes) in paths.iter().zip(candidates) {
+            if let Some(bytes) = bytes {
+                fs::write(path, bytes).unwrap();
             }
         }
-        found.sort();
-        found
-    }
-
-    #[test]
-    fn the_data_pack_and_version_are_unpacked_once_and_reused_without_the_jar() {
-        let cache = scratch("once");
-        let jar = sample_jar();
-        let sha1: &'static str = sha1_hex(&jar).leak();
-        let release = release(sha1);
-        let progress = Progress::default();
-
-        let dir = unpacked(&cache, &release, &progress, || Ok(jar.clone())).unwrap();
-
-        assert_eq!(
-            listing(&dir),
-            [
-                COMPLETE,
-                "tags/block/fake.json",
-                "textures/fake.png",
-                "version.json"
-            ]
-        );
-        assert_eq!(
-            fs::read(dir.join("version.json")).unwrap(),
-            br#"{"id":"sample"}"#
-        );
-        let again = unpacked(&cache, &release, &progress, || {
-            Err(VanillaDataError::MalformedJar(crate::JarError::NoEndRecord))
+        let found = first(&paths, &release, |jar| {
+            let at = paths.iter().position(|path| *path == jar.path).unwrap();
+            Ok((at, jar.vanilla()?))
         });
-        assert_eq!(again.unwrap(), dir);
-        let mut held: Vec<_> = fs::read_dir(cache.join("vanilla"))
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-            .collect();
-        held.sort();
-        assert_eq!(held, [LOCK, sha1]);
-    }
-
-    #[test]
-    fn what_a_killed_unpack_left_is_swept_and_the_tree_unpacked_again() {
-        let cache = scratch("incomplete");
-        let jar = sample_jar();
-        let release = release(sha1_hex(&jar).leak());
-        let parent = cache.join("vanilla");
-        let dir = parent.join(release.jar.sha1);
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("half.json"), b"{").unwrap();
-        fs::create_dir_all(parent.join(".staging-of-a-killed-process")).unwrap();
-
-        let unpacked = unpacked(&cache, &release, &Progress::default(), || Ok(jar)).unwrap();
-
-        assert!(unpacked.join(COMPLETE).is_file());
-        assert!(!unpacked.join("half.json").exists());
-        assert!(!parent.join(".staging-of-a-killed-process").exists());
-    }
-
-    #[test]
-    fn only_plain_relative_entry_paths_are_written() {
-        for (path, plain) in [
-            ("tags/block/logs.json", true),
-            ("version.json", true),
-            ("", false),
-            ("tags//logs.json", false),
-            ("tags/./logs.json", false),
-            ("tags/../../outside.json", false),
-            ("/absolute.json", false),
-            ("tags\\logs.json", false),
-            ("nul\0.json", false),
-        ] {
-            assert_eq!(is_plain(path), plain, "{path:?}");
-        }
+        fs::remove_dir_all(&dir).unwrap();
+        found
     }
 }

@@ -46,6 +46,7 @@
         "down": "harp"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:decorated_pot",
         "container": {
           "slot_count": 1
         }

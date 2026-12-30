@@ -9,9 +9,9 @@ use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::InitialHealth;
+use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
@@ -114,6 +114,14 @@ impl Packet {
         }
     }
 
+    pub(crate) fn of(kind: ClickKind, button: u8, slot: u16) -> Self {
+        Self {
+            kind,
+            button,
+            ..Self::pick_up(1, slot)
+        }
+    }
+
     pub(crate) fn drag_start(state_id: i32) -> Self {
         Self {
             slot: -999,
@@ -122,11 +130,9 @@ impl Packet {
         }
     }
 
-    pub(crate) fn pick_up_all(state_id: i32, slot: u16) -> Self {
-        Self {
-            kind: ClickKind::PickUpAll,
-            ..Self::pick_up(state_id, slot)
-        }
+    pub(crate) fn with_state(mut self, state_id: i32) -> Self {
+        self.state_id = state_id;
+        self
     }
 
     pub(crate) fn claiming(
@@ -207,6 +213,7 @@ pub(crate) fn sent(world: &mut World) -> Vec<String> {
             }
             PacketPayload::OpenScreen(screen) => Some(format!("open {}", screen.container_id.0)),
             PacketPayload::ContainerClose(close) => Some(format!("close {}", close.container_id.0)),
+            PacketPayload::Disconnect { cause, .. } => Some(format!("disconnect {cause:?}")),
             _ => None,
         })
         .collect()

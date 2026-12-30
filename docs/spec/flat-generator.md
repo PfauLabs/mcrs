@@ -173,8 +173,11 @@ layer. Kind: semantic. Confidence: high. FLAT-DEV-001 records the difference fro
   example a key that is not an entry, has the effect of an absent field. The load of the
   dimension file does not fail.
 - **Empty list:** an empty list gives no structure set.
+- **World option:** when the world option `generate_structures` is `false`, no structure set of this
+  list makes a structure (`generation-stages.md`, GEN-STG-011).
 
-Provenance: `source_suggested_black_box_confirmed` by FLAT-E2. Kind: semantic. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` by FLAT-E2, and by GEN-E6 of
+`generation-stages.md` for the world option. Kind: semantic. Confidence: high.
 
 ### FLAT-STR-002: The seed of concentric rings
 

@@ -13,7 +13,7 @@
   Amendments 5 to 12 of this RFD (one engine crate, no runtime completeness gate, a hop as a
   static table, the state of a hop, the scope of the engine, entity data, data versus rule, and
   one description of a packet). Amendment 13 of this RFD (the engine walks the leaves of a
-  layout).
+  layout). Amendment 15 of this RFD (one NBT rule table for each hop). RFD 85 (a plan for a whole route, derived from the rules of its hops).
 
 This RFD moves the mechanisms that the translation hops share out of the hop crates into two
 engine crates. After the work, a hop crate holds only its rules, a thin dispatch and a table of
@@ -126,6 +126,7 @@ the walks over item stacks:
 
 The saved NBT walks of 772 and 773 stay in the hops. They share only two small types, and each
 branch of the walks differs between the hops (section "What would reopen this", point 2).
+(Superseded by Amendment 15.)
 
 - **Reason.** Row "Several crates share a contract" of RFD 51. Five hop crates that exist use
   the walk. The walk keeps its invariants without the code of a hop: the lazy splice, the counts
@@ -147,7 +148,7 @@ of one version takes the table of that version as an argument (Amendment 1).
 - **The NBT key walks stay in the hops.** The walks of 772 to 776 differ in each branch: the
   count of a degraded sound, the walk of a list, the hint of a preferred form and the retained
   lock of 773. A hook table for them needs a hook for nearly each branch (section "What would
-  reopen this", point 2).
+  reopen this", point 2). (Superseded by Amendment 15.)
 - **`award_stats` has two forms.** The form of 773 checks the round trip and remaps the custom
   stats. The form of 775 merges duplicate entries and keeps the custom stats. The rules crate
   holds each form as one function. The form of 776 stays in hop 776.
@@ -618,8 +619,8 @@ points complete them.
    step. A hook that only reads the packet returns `Pass`. Examples are the dimension facts of the login and the
    entity removals.
 8. **A phase hook.** Some rules apply to each packet of a phase. Hop 777 releases its held
-   registry data before each configuration packet. Hop 776 holds a teleport answer until the
-   next play packet. Each set of hooks holds at most one phase hook for each phase. The engine
+   registry data before each configuration packet. Hop 774 forgets the last interaction
+   before each play packet that is not `interact`. Each set of hooks holds at most one phase hook for each phase. The engine
    runs it before the packet hook. When the phase hook wrote records and no later step writes
    the packet, the engine copies the renumbered packet after the records.
 9. **The order for each packet.** The engine runs these steps in this order, and stops at the
@@ -864,6 +865,37 @@ Amendments 1 and 4 stand for the other points. Amendments 12 and 13 stand.
 RFD 51, "Several crates share a contract", and the rule "One way to do one thing". A fact of the
 game has one home, and a version of the fact sits beside it. Then a user of the particle crate or
 the command crate reads the history without the translation layer.
+
+## Amendment 15
+
+One NBT rule table serves each hop. This amendment replaces the paragraph on the saved NBT walks of
+772 and 773, and the bullet "The NBT key walks stay in the hops", both in section "The engine
+crates".
+
+### Problem
+
+Each hop had its own walks over NBT, and a second list said what a walk reacts to. The list went
+out of step with the walk. A walk up and a walk down did not remove a refused value in the same way.
+A value had one path on the wire and another path in NBT.
+
+### Determination
+
+1. **A reaction is data.** The reactions of a hop to NBT are the value rows, the field rows and the
+   settings of its `NbtRules` table. Hop 776 builds a second table with the same constructor for
+   registry bodies.
+2. **The walks are shared.** The walk of a saved value follows its shape. The text walk and the
+   body walk of the rules crate take the table and the direction. A hop gives its differences to
+   these walks as data and `fn` pointers.
+3. **One policy for a refusal.** A value conversion returns its loss or a refusal. The walk removes
+   a refused value with its smallest holder and counts 1, in both directions.
+4. **One source for the filter.** The filter that skips a decode reads the table that the walk
+   reads. No list repeats a row.
+5. **Registry bodies.** A rule for one registry body can stay a plain function of the hop.
+
+### Reason
+
+RFD 2, "One way to do one thing". The rows make the walks of the hops equal in each branch, so the
+condition of section "What would reopen this", point 2, does not apply to these walks.
 
 ## References
 

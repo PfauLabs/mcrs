@@ -58,6 +58,31 @@ pub enum DirectWidth {
     Registry(u32),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum WordCount {
+    #[default]
+    Implied,
+    Written,
+}
+
+impl WordCount {
+    fn write(self, len: usize, w: impl Write) -> Result<(), ContainerError> {
+        match self {
+            Self::Implied => Ok(()),
+            Self::Written => write_var_int(
+                i32::try_from(len).map_err(|_| ContainerError::Truncated)?,
+                w,
+            ),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct WireLayout {
+    pub direct_bits: Option<u32>,
+    pub words: WordCount,
+}
+
 pub trait SectionEntry: Copy + Into<u16> {
     type Section: SectionKind;
 }
@@ -156,7 +181,7 @@ pub enum MapError<E> {
 #[derive(Debug, Clone)]
 pub struct WireContainer<'a> {
     declared: u8,
-    palette: WirePalette,
+    palette: WirePalette<'a>,
     form: Form<'a>,
 }
 
@@ -167,10 +192,10 @@ enum Form<'a> {
     Direct(PackedWords<'a>),
 }
 
-#[derive(Debug, Clone)]
-struct WirePalette {
+#[derive(Debug, Clone, Copy)]
+struct WirePalette<'a> {
     len: usize,
-    ids: [u16; MAX_PALETTE_LEN],
+    bytes: &'a [u8],
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -215,6 +240,14 @@ impl<'a> WireContainer<'a> {
         }
     }
 
+    pub fn holds(&self, mut wanted: impl FnMut(u16) -> bool) -> bool {
+        match self.form {
+            Form::Single { id, .. } => wanted(id),
+            Form::Indirect(_) => self.palette.ids().any(wanted),
+            Form::Direct(words) => words.ids().any(wanted),
+        }
+    }
+
     pub fn unpack(&self, cells: &mut [u16]) -> Result<(), ContainerError> {
         match self.form {
             Form::Single { id, entry_count } => {
@@ -229,7 +262,11 @@ impl<'a> WireContainer<'a> {
             }
             Form::Indirect(words) => {
                 words.unpack(cells)?;
-                let ids = self.palette.ids();
+                let mut ids = [0u16; MAX_PALETTE_LEN];
+                for (slot, id) in ids.iter_mut().zip(self.palette.ids()) {
+                    *slot = id;
+                }
+                let ids = ids.get(..self.palette.len).unwrap_or_default();
                 for cell in cells {
                     *cell = ids.get(usize::from(*cell)).copied().ok_or(
                         ContainerError::PaletteIndex {
@@ -246,40 +283,31 @@ impl<'a> WireContainer<'a> {
 
     pub fn write_mapped<E>(
         &self,
-        w: impl Write,
-        map: impl FnMut(u16) -> Result<u16, E>,
-    ) -> Result<(), MapError<E>> {
-        self.write_mapped_at(w, None, map)
-    }
-
-    pub fn write_mapped_direct<E>(
-        &self,
-        w: impl Write,
-        direct_bits: u32,
-        map: impl FnMut(u16) -> Result<u16, E>,
-    ) -> Result<(), MapError<E>> {
-        self.write_mapped_at(w, Some(direct_bits), map)
-    }
-
-    fn write_mapped_at<E>(
-        &self,
         mut w: impl Write,
-        direct_bits: Option<u32>,
+        WireLayout {
+            direct_bits,
+            words: count,
+        }: WireLayout,
         mut map: impl FnMut(u16) -> Result<u16, E>,
     ) -> Result<(), MapError<E>> {
         match self.form {
             Form::Single { id, .. } => {
                 let id = map(id).map_err(MapError::Map)?;
-                write_single(id, w).map_err(MapError::Container)
+                write_single(id, &mut w).map_err(MapError::Container)?;
+                count.write(0, w).map_err(MapError::Container)
             }
             Form::Indirect(words) => {
                 write_byte(self.declared, &mut w).map_err(MapError::Container)?;
                 write_len(self.palette.len, u32::from(self.declared), &mut w)
                     .map_err(MapError::Container)?;
-                for &id in self.palette.ids() {
+                for id in self.palette.ids() {
                     let id = map(id).map_err(MapError::Map)?;
                     write_var_int(i32::from(id), &mut w).map_err(MapError::Container)?;
                 }
+                let words_len = words.bytes.len() / size_of::<u64>();
+                count
+                    .write(words_len, &mut w)
+                    .map_err(MapError::Container)?;
                 w.write_all(words.bytes)
                     .map_err(|error| MapError::Container(ContainerError::Write(error.kind())))
             }
@@ -292,6 +320,10 @@ impl<'a> WireContainer<'a> {
                     None => (u32::from(self.declared), words.bits),
                 };
                 write_width(declared, &mut w).map_err(MapError::Container)?;
+                let words_len = PackedArray::packed_len(target, words.entry_count);
+                count
+                    .write(words_len, &mut w)
+                    .map_err(MapError::Container)?;
                 words.write_mapped(w, target, map)
             }
         }
@@ -306,8 +338,7 @@ impl<'a> WireContainer<'a> {
                 let entries = self
                     .palette
                     .ids()
-                    .iter()
-                    .map(|&id| value_of(id))
+                    .map(value_of)
                     .collect::<Result<Vec<V>, _>>()?;
                 words.to_container(|index| {
                     entries
@@ -324,28 +355,27 @@ impl<'a> WireContainer<'a> {
     }
 }
 
-impl WirePalette {
-    const EMPTY: Self = Self {
-        len: 0,
-        ids: [0; MAX_PALETTE_LEN],
-    };
+impl<'a> WirePalette<'a> {
+    const EMPTY: Self = Self { len: 0, bytes: &[] };
 
-    fn read(input: &mut &[u8], bits: u32) -> Result<Self, ContainerError> {
+    fn read(input: &mut &'a [u8], bits: u32) -> Result<Self, ContainerError> {
         let raw = read_var_int(input)?;
         let len = usize::try_from(raw).map_err(|_| ContainerError::NegativePaletteLength(raw))?;
-        let too_wide = ContainerError::PaletteWidth { len, bits };
-        if len > 1 << bits {
-            return Err(too_wide);
+        if len > 1 << bits || len > MAX_PALETTE_LEN {
+            return Err(ContainerError::PaletteWidth { len, bits });
         }
-        let mut palette = Self { len, ..Self::EMPTY };
-        for id in palette.ids.get_mut(..len).ok_or(too_wide)? {
-            *id = read_registry_id(input)?;
+        let start = *input;
+        for _ in 0..len {
+            read_registry_id(input)?;
         }
-        Ok(palette)
+        let read = start.len().saturating_sub(input.len());
+        let bytes = start.get(..read).unwrap_or_default();
+        Ok(Self { len, bytes })
     }
 
-    fn ids(&self) -> &[u16] {
-        self.ids.get(..self.len).unwrap_or_default()
+    fn ids(&self) -> impl Iterator<Item = u16> + use<'a> {
+        let mut input = self.bytes;
+        (0..self.len).map_while(move |_| read_registry_id(&mut input).ok())
     }
 }
 
@@ -390,6 +420,19 @@ impl<'a> PackedWords<'a> {
             *cell = value(entry)?;
         }
         Ok(PalettedContainer::from_cube(cube))
+    }
+
+    fn ids(self) -> impl Iterator<Item = u16> + use<'a> {
+        let bits = self.bits.get();
+        let per_long = self.bits.entries_per_long().get();
+        let mask = (1u64 << bits) - 1;
+        let words = self.bytes.as_chunks::<8>().0.iter();
+        words
+            .flat_map(move |word| {
+                let packed = u64::from_be_bytes(*word);
+                (0..per_long).map(move |slot| (packed >> (slot as u32 * bits) & mask) as u16)
+            })
+            .take(self.entry_count)
     }
 
     fn unpack(self, cells: &mut [u16]) -> Result<(), ContainerError> {

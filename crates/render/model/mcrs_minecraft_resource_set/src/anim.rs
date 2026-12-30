@@ -1,4 +1,5 @@
 use core::num::NonZero;
+use mcrs_minecraft_data_value::data_value;
 
 use mcrs_minecraft_codec::ObjectOnly;
 use mcrs_minecraft_resource_pack::gcd;
@@ -8,6 +9,7 @@ use crate::resource_set::ResourceSet;
 use crate::sprite_atlas::ARRAY_LAYERS;
 use crate::sprite_error::SpriteError;
 
+#[data_value(refuse_null)]
 #[derive(Deserialize)]
 struct File {
     animation: Option<ObjectOnly<Animation>>,
@@ -28,11 +30,12 @@ fn one_tick() -> NonZero<u32> {
     NonZero::<u32>::MIN
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Frame {
     Index(u32),
-    Timed(ObjectOnly<TimedFrame>),
+    Timed(TimedFrame),
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -45,9 +48,7 @@ impl Frame {
     fn step(&self, default: NonZero<u32>) -> (u32, u32) {
         match *self {
             Frame::Index(index) => (index, default.get()),
-            Frame::Timed(ObjectOnly(TimedFrame { index, time })) => {
-                (index, time.unwrap_or(default).get())
-            }
+            Frame::Timed(TimedFrame { index, time }) => (index, time.unwrap_or(default).get()),
         }
     }
 }

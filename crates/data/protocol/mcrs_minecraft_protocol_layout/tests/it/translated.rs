@@ -153,12 +153,7 @@ fn records(buf: &[u8]) -> Vec<(i32, &[u8])> {
 #[test]
 fn every_stack_carrying_packet_of_a_26_3_session_decodes_by_the_26_2_layout() {
     let hop = HopContext::new(Schema::of(777).unwrap(), Schema::of(776).unwrap()).unwrap();
-    let mut state = SessionState::new(
-        Settings::default(),
-        Schema::of(777).unwrap(),
-        Schema::of(776).unwrap(),
-    )
-    .unwrap();
+    let mut state = SessionState::new(Settings::default());
     let mut hop_state = State::default();
     let source_names = read_json(777, "packets.json");
     let target_names = read_json(776, "packets.json");

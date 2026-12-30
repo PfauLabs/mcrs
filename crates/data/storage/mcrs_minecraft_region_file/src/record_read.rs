@@ -1,7 +1,6 @@
 use crate::record_method::MethodRecovery;
 
 #[derive(Debug)]
-#[non_exhaustive]
 pub struct RecordRead<T> {
     pub value: T,
     pub recovery: Option<MethodRecovery>,

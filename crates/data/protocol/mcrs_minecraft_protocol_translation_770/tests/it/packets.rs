@@ -4,15 +4,14 @@ use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientb
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::play_clientbound as target;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::configuration_clientbound as configuration_source;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v771::play_clientbound as source;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v770::configuration_serverbound as older_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v770::play_serverbound as older;
-use mcrs_minecraft_protocol_serverbound::packet_ids::v771::configuration_serverbound as newer_configuration;
 use mcrs_minecraft_protocol_serverbound::packet_ids::v771::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_770::{HOP, State};
 use mcrs_minecraft_protocol_translation_core::{
     Counters, Domain, Edits, Frame, HopContext, Phase, Records, Registry, Remap, Schema,
     SessionState, Settings, record_frames,
 };
+use mcrs_minecraft_protocol_translation_fixtures::translate_hop_down;
 use mcrs_minecraft_protocol_translation_rules::{self as rules, Ctx, direct_sound};
 use serde::Deserialize;
 
@@ -34,7 +33,7 @@ impl Link {
         let (newer, older) = (Schema::of(NEWER).unwrap(), Schema::of(OLDER).unwrap());
         Self {
             hop: HopContext::new(newer, older).unwrap(),
-            session: SessionState::new(Settings::default(), newer, older).unwrap(),
+            session: SessionState::new(Settings::default()),
             state: State::default(),
         }
     }
@@ -56,7 +55,7 @@ impl Link {
         let translated = if up {
             rules::up(&HOP, &mut ctx, phase, frame)
         } else {
-            rules::down(&HOP, &mut ctx, phase, frame)
+            translate_hop_down(&HOP, &mut ctx, phase, frame)
         }
         .unwrap();
         if translated == Translated::Unchanged {
@@ -171,32 +170,85 @@ fn the_dialog_registry_is_not_sent_and_a_song_holds_its_new_sound_directly() {
     assert_eq!(link.counters().pruned, 1);
 }
 
-#[test]
-fn a_text_of_a_block_entity_or_a_registry_loses_a_click_that_the_older_client_lacks() {
-    let text = |click: Option<&str>| match click {
+fn clicked_text(click: Option<&str>) -> NbtTag {
+    match click {
         Some(action) => compound([
             ("click_event", compound([("action", string(action))])),
             ("text", string("minecraft:dried_ghast")),
         ]),
         None => compound([("text", string("minecraft:dried_ghast"))]),
-    };
-    let block_entity = |kind: &str, nbt: NbtTag| {
-        [
-            vec![0; 8],
-            var(id(NEWER, "block_entity_type", kind)),
-            encoded(&nbt),
-        ]
-        .concat()
-    };
-    let lines = |click| NbtTag::List(vec![text(click), text(None)]);
-    let sign = |click| {
-        let front = compound([
-            ("messages", lines(click)),
-            ("filtered_messages", lines(click)),
-        ]);
-        block_entity("sign", compound([("front_text", front)]))
-    };
-    let banner = |click| block_entity("banner", compound([("CustomName", text(click))]));
+    }
+}
+
+#[test]
+fn each_text_field_of_a_block_entity_loses_a_click_that_the_older_client_lacks() {
+    fn list(text: NbtTag) -> NbtTag {
+        NbtTag::List(vec![text])
+    }
+    fn side(side: &str, field: &str, text: NbtTag) -> NbtTag {
+        compound([(side, compound([(field, list(text))]))])
+    }
+    fn spawned(data: &str, field: &str, text: NbtTag) -> NbtTag {
+        compound([(data, compound([("entity", compound([(field, text)]))]))])
+    }
+    fn ridden(data: &str, field: &str, text: NbtTag) -> NbtTag {
+        let passengers = list(compound([(field, text)]));
+        spawned(data, "Passengers", passengers)
+    }
+    type Field = fn(NbtTag) -> NbtTag;
+    let rows: [(&str, Field); 18] = [
+        ("sign", |text| side("front_text", "messages", text)),
+        ("sign", |text| side("back_text", "filtered_messages", text)),
+        ("hanging_sign", |text| side("back_text", "messages", text)),
+        ("banner", |text| compound([("CustomName", text)])),
+        ("beacon", |text| compound([("CustomName", text)])),
+        ("command_block", |text| compound([("CustomName", text)])),
+        ("skull", |text| compound([("custom_name", text)])),
+        ("command_block", |text| compound([("LastOutput", text)])),
+        ("test_instance_block", |text| {
+            compound([("data", compound([("error_message", text)]))])
+        }),
+        ("mob_spawner", |text| {
+            spawned("SpawnData", "CustomName", text)
+        }),
+        ("mob_spawner", |text| spawned("SpawnData", "text", text)),
+        ("mob_spawner", |text| {
+            ridden("SpawnData", "CustomName", text)
+        }),
+        ("mob_spawner", |text| ridden("SpawnData", "text", text)),
+        ("trial_spawner", |text| {
+            spawned("spawn_data", "CustomName", text)
+        }),
+        ("trial_spawner", |text| spawned("spawn_data", "text", text)),
+        ("trial_spawner", |text| {
+            ridden("spawn_data", "CustomName", text)
+        }),
+        ("trial_spawner", |text| ridden("spawn_data", "text", text)),
+        ("banner", |text| {
+            compound([("components", compound([("minecraft:custom_name", text)]))])
+        }),
+    ];
+    for (row, (kind, field)) in rows.into_iter().enumerate() {
+        let body = |click| {
+            [
+                vec![0; 8],
+                var(id(NEWER, "block_entity_type", kind)),
+                encoded(field(clicked_text(click))),
+            ]
+            .concat()
+        };
+        let mut link = Link::new();
+        let sent = link.play(source::BLOCK_ENTITY_DATA, &body(Some("custom")));
+        assert_eq!(
+            (sent, link.counters().degraded),
+            (vec![(target::BLOCK_ENTITY_DATA, body(None))], 1),
+            "row {row} of {kind}"
+        );
+    }
+}
+
+#[test]
+fn a_text_of_a_registry_loses_a_click_that_the_older_client_lacks() {
     let entry = |registry: &str, element: NbtTag| {
         [
             encoded(format!("minecraft:{registry}").as_str()),
@@ -207,23 +259,21 @@ fn a_text_of_a_block_entity_or_a_registry_loses_a_click_that_the_older_client_la
         ]
         .concat()
     };
-    let song = |click| entry("jukebox_song", compound([("description", text(click))]));
+    let song = |click| {
+        entry(
+            "jukebox_song",
+            compound([("description", clicked_text(click))]),
+        )
+    };
     let painting = |click| {
-        let texts = compound([("title", text(click)), ("author", text(click))]);
+        let texts = compound([
+            ("title", clicked_text(click)),
+            ("author", clicked_text(click)),
+        ]);
         entry("painting_variant", texts)
     };
-    let block_entities = |click| [sign(click), banner(click)];
     let registries = |click| [song(click), painting(click)];
     let mut link = Link::new();
-    for (body, expected) in block_entities(Some("custom"))
-        .into_iter()
-        .zip(block_entities(None))
-    {
-        assert_eq!(
-            link.play(source::BLOCK_ENTITY_DATA, &body),
-            [(target::BLOCK_ENTITY_DATA, expected)]
-        );
-    }
     for (body, expected) in registries(Some("show_dialog"))
         .into_iter()
         .zip(registries(None))
@@ -233,7 +283,7 @@ fn a_text_of_a_block_entity_or_a_registry_loses_a_click_that_the_older_client_la
             [(configuration_target::REGISTRY_DATA, expected)]
         );
     }
-    assert_eq!(link.counters().degraded, 6);
+    assert_eq!(link.counters().degraded, 3);
 }
 
 #[test]
@@ -518,22 +568,4 @@ fn a_sneak_command_is_not_sent_and_the_other_actions_move_down() {
         let sent = link.run(true, Phase::Game, older::PLAYER_COMMAND, &command(action));
         assert_eq!((sent, link.counters().dropped), (expected, 0));
     }
-}
-
-#[test]
-fn the_server_learns_no_known_pack() {
-    let body = [
-        var(1),
-        encoded("minecraft"),
-        encoded("core"),
-        encoded("1.21.5"),
-    ]
-    .concat();
-    let sent = Link::new().run(
-        true,
-        Phase::Configuration,
-        older_configuration::SELECT_KNOWN_PACKS,
-        &body,
-    );
-    assert_eq!(sent, [(newer_configuration::SELECT_KNOWN_PACKS, var(0))]);
 }

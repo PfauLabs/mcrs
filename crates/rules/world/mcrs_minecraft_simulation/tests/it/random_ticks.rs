@@ -1,4 +1,4 @@
-use crate::probe::{A, AIR, B, C, Host, ProbeFacts, ProbeKinds, STATES, at, draw_hits, section};
+use crate::probe::{A, AIR, B, C, FACTS, Host, ProbeKinds, STATES, at, draw_hits, section};
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
@@ -8,7 +8,7 @@ use mcrs_minecraft_random_tick::{
     ShardId, StreamSeed,
 };
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{BlockVolume, BlockVolumeMut, SectionBlocksMut};
@@ -68,7 +68,7 @@ fn run(
     let config = KernelConfig::default();
     let env = Env {
         partition: ShardId(0),
-        facts: &ProbeFacts,
+        facts: &FACTS,
         behaviour: rules,
         policy: &SemanticOrder,
         config: &config,
@@ -88,7 +88,7 @@ fn run(
             footprints: &Footprints::default(),
             seed: StreamSeed::new(4, "minecraft:overworld"),
         };
-        random_step(
+        env.random_step(
             StepState {
                 shard: &mut shard,
                 block_ticks: &mut block_queue,
@@ -96,7 +96,6 @@ fn run(
             },
             GameTick(now),
             host,
-            &env,
             picks,
             &mut out,
             TileRun {
@@ -280,7 +279,7 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
         let config = KernelConfig::default();
         let env = Env {
             partition: ShardId(0),
-            facts: &ProbeFacts,
+            facts: &FACTS,
             behaviour: &rules,
             policy: &SemanticOrder,
             config: &config,
@@ -300,7 +299,7 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
                 footprints: &Footprints::default(),
                 seed: StreamSeed::new(4, "minecraft:overworld"),
             };
-            random_step(
+            env.random_step(
                 StepState {
                     shard: &mut shard,
                     block_ticks: &mut block_queue,
@@ -308,7 +307,6 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
                 },
                 GameTick(now),
                 &mut host,
-                &env,
                 picks,
                 &mut out,
                 TileRun {

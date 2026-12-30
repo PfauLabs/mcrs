@@ -10,7 +10,6 @@ pub const KNOCKBACK_BYTES: usize = size_of::<DVec3>();
 pub const EXPLOSION_CENTER_BYTES: usize = size_of::<DVec3>();
 pub const EXPLOSION_SIZE_BYTES: usize = size_of::<f32>() + size_of::<i32>();
 pub const EXPLOSION_HEAD_BYTES: usize = EXPLOSION_CENTER_BYTES + EXPLOSION_SIZE_BYTES;
-pub const TELEPORT_MOTION_BYTES: usize = 2 * size_of::<DVec3>();
 
 pub struct EntityHead<'a> {
     pub entity: i32,
@@ -29,6 +28,90 @@ impl<'a> EntityHead<'a> {
             kind: u32::try_from(kind).map_err(|_| MALFORMED)?,
             rest: input,
         })
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrackedEntities(Vec<(i32, u32)>);
+
+impl TrackedEntities {
+    #[must_use]
+    pub fn get(&self, entity: i32) -> Option<u32> {
+        let (_, kind) = self.0.get(self.place(entity).ok()?)?;
+        Some(*kind)
+    }
+
+    #[must_use]
+    pub fn contains(&self, entity: i32) -> bool {
+        self.place(entity).is_ok()
+    }
+
+    pub fn insert(&mut self, entity: i32, kind: u32) {
+        match self.place(entity) {
+            Ok(at) => {
+                if let Some(row) = self.0.get_mut(at) {
+                    row.1 = kind;
+                }
+            }
+            Err(at) => {
+                let mut held = (entity, kind);
+                for row in self.0.iter_mut().skip(at) {
+                    core::mem::swap(row, &mut held);
+                }
+                self.0.push(held);
+            }
+        }
+    }
+
+    pub(crate) fn remove(&mut self, entity: i32) {
+        self.0.retain(|(tracked, _)| *tracked != entity);
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    #[must_use]
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    fn place(&self, entity: i32) -> Result<usize, usize> {
+        self.0.binary_search_by_key(&entity, |(entity, _)| *entity)
+    }
+}
+
+const RECENT_ENTITIES: usize = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Added {
+    entity: i32,
+    kind: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RecentEntities([Option<Added>; RECENT_ENTITIES]);
+
+impl RecentEntities {
+    pub fn add(&mut self, head: &EntityHead<'_>) {
+        self.0.rotate_right(1);
+        self.0[0] = Some(Added {
+            entity: head.entity,
+            kind: head.kind,
+        });
+    }
+
+    #[must_use]
+    pub fn entity_type(&self, entity: i32) -> Option<u32> {
+        let mut added = self.0.iter().flatten();
+        added
+            .find(|added| added.entity == entity)
+            .map(|added| added.kind)
+    }
+
+    #[must_use]
+    pub fn last_type(&self) -> Option<u32> {
+        self.0[0].map(|added| added.kind)
     }
 }
 

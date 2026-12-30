@@ -6,7 +6,7 @@ use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_experience::{Experience, points_for_level};
 use mcrs_minecraft_font::{ClientLanguage, Font, GlyphStyle, Span};
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_gui_atlas::{StitchRequest, StitchRequests};
+use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_primitives::{Shadow, draw_str, draw_text};
 use mcrs_minecraft_gui_scene::{
     GuiBand, GuiLayer, GuiPhase, GuiQuad, GuiSize, QuadSink, layer_stale, sprite,
@@ -14,7 +14,8 @@ use mcrs_minecraft_gui_scene::{
 use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_slots::redraws_on;
 
-use crate::hud_visibility::{HudVisibility, has_survival_hud, hud_blocked};
+use crate::hud_visibility::{has_survival_hud, hud_blocked};
+use mcrs_minecraft_client_session::HudVisibility;
 
 const BAR_WIDTH: i32 = 182;
 const BAR_HEIGHT: i32 = 5;
@@ -42,7 +43,7 @@ impl Plugin for ExperienceHudPlugin {
         app.world_mut().spawn(ExperienceLayer);
         app.world_mut()
             .get_resource_or_init::<StitchRequests>()
-            .extend(experience_stitch_requests());
+            .extend([BACKGROUND_SPRITE, PROGRESS_SPRITE]);
         app.add_systems(
             PostUpdate,
             draw_experience_hud
@@ -72,12 +73,6 @@ const fn bar_visible(level: i32) -> bool {
 
 const fn level_text_visible(level: i32) -> bool {
     level > 0
-}
-
-fn experience_stitch_requests() -> impl Iterator<Item = StitchRequest> {
-    [BACKGROUND_SPRITE, PROGRESS_SPRITE]
-        .into_iter()
-        .map(|region| StitchRequest::Sprite { region })
 }
 
 fn draw_experience_hud(

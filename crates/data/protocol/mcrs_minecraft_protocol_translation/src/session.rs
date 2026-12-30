@@ -1,8 +1,12 @@
 use alloc::vec::Vec;
 
+use crate::route::RouteTable;
+use crate::states::HopStates;
+use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::frame::Subjects;
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, HopContext, Passage, RegistryFacts, SessionState,
+    DownScope, Edits, Passage, Phase, RegistryFacts, SessionState,
 };
 
 #[derive(Debug, Default)]
@@ -10,27 +14,22 @@ pub struct TranslationBuffers {
     pub(crate) hop_output: [Vec<u8>; 2],
     pub(crate) edits: Edits,
     pub(crate) rebuilt: Vec<u8>,
+    #[cfg(feature = "oldest-777")]
+    pub(crate) biomes: Vec<u8>,
     pub(crate) inbound_bodies: BytesMut,
 }
 
 impl TranslationBuffers {
-    #[must_use]
-    pub fn capacity(&self) -> usize {
-        let Self {
-            hop_output: [first, second],
-            edits,
-            rebuilt,
-            inbound_bodies,
-        } = self;
-        [
-            first.capacity(),
-            second.capacity(),
-            edits.capacity(),
-            rebuilt.capacity(),
-            inbound_bodies.capacity(),
-        ]
-        .into_iter()
-        .fold(0, usize::saturating_add)
+    pub(crate) fn release_spare(&mut self, kept: impl Fn(usize) -> usize) {
+        let release = |buffer: &mut Vec<u8>| {
+            buffer.clear();
+            buffer.shrink_to(kept(buffer.capacity()));
+        };
+        self.hop_output.iter_mut().for_each(release);
+        release(&mut self.rebuilt);
+        #[cfg(feature = "oldest-777")]
+        release(&mut self.biomes);
+        self.edits.release_spare(kept);
     }
 }
 
@@ -38,54 +37,33 @@ impl TranslationBuffers {
 pub struct Session {
     pub shared: SessionState,
     pub states: HopStates,
-    pub hops: Vec<HopContext>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct HopStates {
-    #[cfg(feature = "oldest-777")]
-    pub(crate) v777: mcrs_minecraft_protocol_translation_777::State,
-    #[cfg(feature = "oldest-776")]
-    pub(crate) v776: mcrs_minecraft_protocol_translation_776::State,
-    #[cfg(feature = "oldest-774")]
-    pub(crate) v774: mcrs_minecraft_protocol_translation_774::State,
-    #[cfg(feature = "oldest-773")]
-    pub(crate) v773: mcrs_minecraft_protocol_translation_773::State,
-    #[cfg(feature = "oldest-772")]
-    pub(crate) v772: mcrs_minecraft_protocol_translation_772::State,
-    #[cfg(feature = "oldest-770")]
-    pub(crate) v770: mcrs_minecraft_protocol_translation_770::State,
-    #[cfg(feature = "oldest-769")]
-    pub(crate) v769: mcrs_minecraft_protocol_translation_769::State,
-}
-
-impl HopStates {
-    fn leave_game(&mut self) {
-        #[cfg(feature = "oldest-777")]
-        self.v777.leave_game();
-        #[cfg(feature = "oldest-776")]
-        self.v776.leave_game();
-        #[cfg(feature = "oldest-774")]
-        self.v774.leave_game();
-        #[cfg(feature = "oldest-773")]
-        self.v773.leave_game();
-        #[cfg(feature = "oldest-772")]
-        self.v772.leave_game();
-        #[cfg(feature = "oldest-770")]
-        self.v770.forget_entities();
-        #[cfg(feature = "oldest-769")]
-        self.v769.leave_game();
-    }
+    pub table: Baked<RouteTable>,
 }
 
 impl Session {
     #[must_use]
-    pub(crate) fn new(shared: SessionState, hops: Vec<HopContext>) -> Self {
+    pub(crate) fn new(shared: SessionState, table: Baked<RouteTable>) -> Self {
         Self {
             shared,
             states: HopStates::default(),
-            hops,
+            table,
         }
+    }
+
+    pub(crate) fn play_scope(&self, id: i32, subjects: Subjects) -> Option<DownScope> {
+        self.table.play_scope(id, self.known_subjects(subjects))
+    }
+
+    pub(crate) fn known_subjects(&self, subjects: Subjects) -> Subjects {
+        if subjects == Subjects::Introduced && !self.table.shares_introductions {
+            Subjects::Any
+        } else {
+            subjects
+        }
+    }
+
+    pub(crate) fn shares_versions(&self) -> bool {
+        self.shared.phase == Phase::Game && self.shared.registries.writer.is_published()
     }
 
     pub(crate) fn is_unconfigured(&self) -> bool {

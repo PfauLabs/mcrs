@@ -11,7 +11,6 @@ pub type TrimPatternRef<M> =
 
 #[registry_value]
 #[derive(FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TrimPattern<M: Refs = Resolved> {
     pub asset_id: ResourceLocationBuf,
     #[serde(default)]

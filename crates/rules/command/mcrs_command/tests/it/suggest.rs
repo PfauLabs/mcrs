@@ -1,14 +1,22 @@
-use crate::{Builder, OP, OPEN, TestGraph};
+use crate::{Builder, OP, OPEN, TestGraph, suggest_type};
 use mcrs_command::ParseScratch;
 use mcrs_command_graph::NodeId;
 use mcrs_command_reader::BoolArgument;
-use mcrs_command_syntax::{Span, Suggestion, SuggestionList, SuggestionText};
+use mcrs_command_syntax::{
+    Span, Suggestion, SuggestionList, SuggestionText, starts_with_ignore_case,
+};
 
 fn suggestions(graph: &TestGraph, input: &str, level: u8) -> (Span, Vec<String>) {
     let mut scratch = ParseScratch::default();
-    let parse = scratch.parse(graph, input, 0, &level);
+    let parse = scratch.parse(graph, input, 0, &mut { level });
     let mut out = Vec::new();
-    parse.suggest(graph, &level, &mut out);
+    parse.suggest(
+        graph,
+        &level,
+        starts_with_ignore_case,
+        &mut out,
+        suggest_type,
+    );
     let list = SuggestionList::build(input, &mut out);
     let texts = list
         .iter()

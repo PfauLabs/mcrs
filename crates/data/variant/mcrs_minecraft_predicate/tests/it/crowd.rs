@@ -71,7 +71,7 @@ pub fn tables() -> PredicateTables<'static> {
 
 fn subject(stack: Option<&ItemStack>) -> ItemSubject<'_> {
     match stack {
-        Some(stack) => ItemSubject::Stack(stack),
+        Some(stack) => ItemSubject::from(stack),
         None => ItemSubject::Empty,
     }
 }

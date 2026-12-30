@@ -77,8 +77,8 @@ More facts from the source text:
 
 - `Registered` and `RegistryValue` are in `registry_key.rs` of `mcrs_minecraft_resource`. The
   blanket impl is `impl<T: Registered> RegistryValue for T`.
-- `DataValue` of `mcrs_minecraft_registries` needs `RegistryValue` and `Resolve`. It does not need
-  `Registered`. `Registries::registry` needs only `V: RegistryValue`.
+- `DataRegistryValue` of `mcrs_minecraft_registries` needs `RegistryValue` and `Resolve`. It does
+  not need `Registered`. `Registries::registry` needs only `V: RegistryValue`.
 - A key crate names `mcrs_minecraft_registries` only for the path of the macro
   `static_registry!`. The macro is defined in `mcrs_minecraft_static_registry`, and `registries`
   exports it again.
@@ -436,6 +436,8 @@ in a file that the generator did not write. It skips test code. It accepts an im
 that defines the type with `static_registry!`; one such file exists. The triggers `commit`,
 `push` and `lint` run it. The check is not a test,
 because `AGENTS.md` allows no test that reads source text.
+**Superseded** on 2026-12-29: `xtask` is removed, with this check and the crate map. The review
+rejects a registry identity written by hand.
 
 **Caller impact.** The change is one of import paths.
 

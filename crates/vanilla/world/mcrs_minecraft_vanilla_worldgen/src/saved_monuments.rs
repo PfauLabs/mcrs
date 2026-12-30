@@ -2,13 +2,10 @@ use bevy_app::{FixedUpdate, SubApp};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{Query, Res, ResMut, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::ChunkStructures;
-use mcrs_minecraft_engine_columns::{
-    PendingColumnFacts, SectionEdits, StoredColumnLandSet, TakenFromStore,
-};
+use mcrs_minecraft_engine_columns::{PendingColumnFacts, SectionEdits, TakenFromStore};
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::DimensionBuild;
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionSeed, NotInSeed};
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_structure::piece_nbt::rebuild_monument_rooms;
@@ -16,29 +13,21 @@ use mcrs_voxel::{ColumnPos, SectionPos};
 use tracing::warn;
 
 pub(crate) fn build_monument_world(
-    _host: &World,
+    _seed: &DimensionSeed,
     _build: &DimensionBuild<'_>,
     sub_app: &mut SubApp,
-) {
+) -> Result<(), NotInSeed> {
     sub_app.add_systems(
         FixedUpdate,
         rebuild_saved_monument_rooms
             .in_set(TickSet::DomainInput)
-            .after(StoredColumnLandSet)
             .run_if(|landed: Option<Res<PendingColumnFacts>>| {
                 landed.is_some_and(|landed| !landed.0.is_empty())
             }),
     );
+    Ok(())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "rebuilds the rooms of a saved ocean monument only for a column that lands from the store with empty rooms"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
 pub(crate) fn rebuild_saved_monument_rooms(
     seed: Res<WorldSeed>,
     mut landed: ResMut<PendingColumnFacts>,

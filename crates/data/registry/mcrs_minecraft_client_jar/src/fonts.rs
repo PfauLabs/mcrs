@@ -3,8 +3,10 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
+use crate::assets::{DirectoryExt, merge};
 use crate::resource::web_rule;
-use crate::{Directory, Entry, Files, JarError, Release, is_web_resource, merge};
+use crate::{JarError, Release, is_web_resource};
+use mcrs_zip::{Directory, Entry, Files};
 
 pub(crate) fn is_font_definition(name: &str) -> bool {
     name.split_once('/')
@@ -22,13 +24,10 @@ struct FontDefinition {
 }
 
 #[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum Provider {
-    Bitmap {
-        file: String,
-    },
-    #[serde(other)]
-    Other,
+struct Provider {
+    #[serde(rename = "type")]
+    kind: String,
+    file: Option<String>,
 }
 
 pub(crate) fn font_textures(definitions: &Files) -> BTreeSet<String> {
@@ -40,7 +39,9 @@ pub(crate) fn font_textures(definitions: &Files) -> BTreeSet<String> {
         match serde_json::from_slice::<FontDefinition>(bytes) {
             Ok(definition) => {
                 for provider in definition.providers {
-                    if let Provider::Bitmap { file } = provider {
+                    if provider.kind == "bitmap"
+                        && let Some(file) = provider.file
+                    {
                         let (namespace, path) =
                             file.split_once(':').unwrap_or(("minecraft", &file));
                         textures.insert(format!("{namespace}/textures/{path}"));

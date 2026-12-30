@@ -1,17 +1,13 @@
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
-use mcrs_minecraft_protocol_field::entity_data_index::{
-    HEALTH, MOB_FLAG_LEFT_HANDED, MOB_FLAG_NO_AI, MOB_FLAGS, POSE,
-};
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_replication::{MobState, ReportedEntry, record};
+use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_voxel::BlockPos;
 
 const ITEM_STACK: u8 = 8;
@@ -20,35 +16,55 @@ const FALLING_BLOCK_START: u8 = 8;
 
 const NO_START: BlockPos = BlockPos::new(0, 0, 0);
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct LivingEntries {
-    pub(crate) health: f32,
-    pub(crate) dying: bool,
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Listed {
+    entries: SortedVec<MetadataEntry<'static>, ByIndex>,
+    defaults: EntryIndices,
 }
 
-impl LivingEntries {
-    pub(crate) fn of(state: &MobState) -> Self {
-        Self {
-            health: state.health,
-            dying: state.dying,
+impl Listed {
+    fn merge(&mut self, reported: &[ReportedEntry]) {
+        for ReportedEntry {
+            entry,
+            restart,
+            at_default,
+        } in reported
+        {
+            if *at_default && !restart && self.entries.find(&entry.index).is_none() {
+                continue;
+            }
+            if *at_default {
+                self.defaults.insert(entry.index);
+            } else {
+                self.defaults.remove(entry.index);
+            }
+            self.entries.insert(entry.clone(), OnEqual::Replace);
         }
     }
-}
 
-impl PartialEq for LivingEntries {
-    fn eq(&self, other: &Self) -> bool {
-        self.health.to_bits() == other.health.to_bits() && self.dying == other.dying
+    fn assign_from(&mut self, source: &Self) {
+        self.entries.clone_from(&source.entries);
+        self.defaults = source.defaults;
+    }
+
+    fn at_spawn(&self) -> Vec<MetadataEntry<'static>> {
+        self.entries
+            .iter()
+            .filter(|entry| !self.defaults.contains(entry.index))
+            .cloned()
+            .collect()
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Entries {
-    Living(LivingEntries),
+    Living(Listed),
     Item(WireStack),
     FallingBlock(BlockPos),
-    Custom(SortedVec<MetadataEntry<'static>, ByIndex>),
+    Custom(Listed),
 }
 
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct ByIndex;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -92,34 +108,41 @@ impl SortKey<'_, MetadataEntry<'static>> for ByIndex {
 }
 
 impl Entries {
-    pub(crate) fn custom(entries: &[ReportedEntry]) -> Self {
-        let mut custom = Self::Custom(SortedVec::from(Vec::with_capacity(entries.len())));
-        custom.merge(entries);
-        custom
+    pub(crate) fn living(looks: &MobLooks, reported: &[ReportedEntry]) -> Self {
+        let mut listed = Listed::default();
+        for entry in &looks.type_entries {
+            listed.entries.insert(entry.clone(), OnEqual::Replace);
+        }
+        listed.merge(reported);
+        Self::Living(listed)
     }
 
-    pub(crate) fn merge(&mut self, entries: &[ReportedEntry]) {
-        let Self::Custom(custom) = self else {
-            return;
-        };
-        for reported in entries {
-            custom.insert(reported.entry.clone(), OnEqual::Replace);
+    pub(crate) fn custom(reported: &[ReportedEntry]) -> Self {
+        let mut listed = Listed::default();
+        listed.merge(reported);
+        Self::Custom(listed)
+    }
+
+    pub(crate) fn assign_from(&mut self, source: &Self) {
+        match (self, source) {
+            (Self::Living(this), Self::Living(source))
+            | (Self::Custom(this), Self::Custom(source)) => this.assign_from(source),
+            (this, source) => this.clone_from(source),
+        }
+    }
+
+    pub(crate) fn merge(&mut self, reported: &[ReportedEntry]) {
+        match self {
+            Self::Living(listed) | Self::Custom(listed) => listed.merge(reported),
+            Self::Item(_) | Self::FallingBlock(_) => {}
         }
     }
 
     pub(crate) fn all(&self) -> Vec<MetadataEntry<'static>> {
         match self {
-            Self::Living(living) => {
-                let mut entries = Vec::new();
-                if living.dying {
-                    entries.push(pose_entry());
-                }
-                entries.push(health_entry(living.health));
-                entries
-            }
+            Self::Living(listed) | Self::Custom(listed) => listed.entries.to_vec(),
             Self::Item(stack) => vec![item_entry(stack)],
             Self::FallingBlock(start) => vec![start_entry(*start)],
-            Self::Custom(entries) => entries.to_vec(),
         }
     }
 
@@ -129,60 +152,17 @@ impl Entries {
         restarting: EntryIndices,
     ) -> Vec<MetadataEntry<'static>> {
         match (self, sent) {
-            (Self::Living(now), Self::Living(sent)) => {
-                let mut changed = Vec::new();
-                if now.dying != sent.dying {
-                    changed.push(pose_entry());
-                }
-                if now.health.to_bits() != sent.health.to_bits() {
-                    changed.push(health_entry(now.health));
-                }
-                changed
+            (Self::Living(now), Self::Living(sent)) | (Self::Custom(now), Self::Custom(sent)) => {
+                now.entries
+                    .iter()
+                    .filter(|entry| {
+                        restarting.contains(entry.index) || !sent.entries.contains(entry)
+                    })
+                    .cloned()
+                    .collect()
             }
-            (Self::Custom(now), Self::Custom(sent)) => now
-                .iter()
-                .filter(|entry| restarting.contains(entry.index) || !sent.contains(entry))
-                .cloned()
-                .collect(),
             _ => self.all(),
         }
-    }
-}
-
-#[must_use]
-pub(crate) fn spawn_data(looks: &MobLooks, living: LivingEntries) -> Metadata<'static> {
-    let mut entries = Vec::with_capacity(3 + looks.type_entries.len());
-    if living.dying {
-        entries.push(pose_entry());
-    }
-    entries.push(health_entry(living.health));
-    let flags = if looks.no_ai { MOB_FLAG_NO_AI } else { 0 }
-        | if looks.left_handed {
-            MOB_FLAG_LEFT_HANDED
-        } else {
-            0
-        };
-    if flags != 0 {
-        entries.push(MetadataEntry {
-            index: MOB_FLAGS,
-            value: MetaDataValue::Byte(flags),
-        });
-    }
-    entries.extend(looks.type_entries.iter().cloned());
-    Metadata(entries)
-}
-
-pub(crate) fn pose_entry() -> MetadataEntry<'static> {
-    MetadataEntry {
-        index: POSE,
-        value: MetaDataValue::Pose(Pose::Dying),
-    }
-}
-
-pub(crate) fn health_entry(health: f32) -> MetadataEntry<'static> {
-    MetadataEntry {
-        index: HEALTH,
-        value: MetaDataValue::Float(health),
     }
 }
 
@@ -202,41 +182,24 @@ fn start_entry(start: BlockPos) -> MetadataEntry<'static> {
 
 pub(crate) fn spawn_extras(
     id: VarInt,
-    looks: &MobLooks,
     entries: &Entries,
     attributes: &SubjectAttributes,
 ) -> Result<Bytes> {
-    let living = match entries {
-        Entries::Living(living) => *living,
-        Entries::Item(stack) => {
-            return record(&ClientboundSetEntityData {
-                entity_id: id,
-                metadata: Metadata(vec![item_entry(stack)]),
-            });
-        }
-        Entries::FallingBlock(NO_START) => return Ok(Bytes::new()),
-        Entries::FallingBlock(start) => {
-            return record(&ClientboundSetEntityData {
-                entity_id: id,
-                metadata: Metadata(vec![start_entry(*start)]),
-            });
-        }
-        Entries::Custom(entries) if entries.is_empty() => return Ok(Bytes::new()),
-        Entries::Custom(entries) => {
-            return record(&ClientboundSetEntityData {
-                entity_id: id,
-                metadata: Metadata(entries.to_vec()),
-            });
-        }
+    let metadata = match entries {
+        Entries::Living(listed) | Entries::Custom(listed) => listed.at_spawn(),
+        Entries::FallingBlock(NO_START) => Vec::new(),
+        Entries::Item(_) | Entries::FallingBlock(_) => entries.all(),
     };
     let mut bytes = BytesMut::new();
-    write_record(
-        &mut bytes,
-        &ClientboundSetEntityData {
-            entity_id: id,
-            metadata: spawn_data(looks, living),
-        },
-    )?;
+    if !metadata.is_empty() {
+        write_record(
+            &mut bytes,
+            &ClientboundSetEntityData {
+                entity_id: id,
+                metadata: Metadata(metadata),
+            },
+        )?;
+    }
     attributes.write_spawn(id, &mut bytes)?;
     Ok(bytes.freeze())
 }

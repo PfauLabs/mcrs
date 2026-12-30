@@ -1,83 +1,53 @@
-use bevy_app::{App, Plugin, SubApp};
+use bevy_app::{App, Plugin};
+use bevy_ecs::world::World;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::{
-    BlockConnections, BlockPlacing, BlockSupport, SupportAndConnections,
+    BlockConnections, BlockParts, BlockPlacing, BlockSupport, SupportAndConnections,
 };
-use mcrs_minecraft_engine_block::{
-    BakedDrops, BlockBake, BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules,
-};
+use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_block::{BlockBake, BlockTablesPlugin};
+use mcrs_minecraft_engine_loot::LootBakePlugin;
+use mcrs_minecraft_falling_block::GravityStates;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_table::BakedLoot;
-use mcrs_minecraft_loot_table_bake::{add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_load::RegistryAdditions;
-use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
 
-pub const VANILLA_BAKE: BlockSimulationPlugin<SupportAndConnections, VanillaBlockDrops> =
-    BlockSimulationPlugin {
-        bake: BlockBake {
-            rules: bake_rules,
-            drops: bake_drops,
-        },
-    };
-
-pub struct VanillaBlocksPlugin {
-    pub chain_limit: ChainLimit,
-}
-
-impl Default for VanillaBlocksPlugin {
-    fn default() -> Self {
-        Self {
-            chain_limit: KernelConfig::default().chain_limit,
-        }
-    }
-}
+#[derive(Debug, Default)]
+pub struct VanillaBlocksPlugin;
 
 impl Plugin for VanillaBlocksPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(BlockSimulationConfig(KernelConfig {
-            chain_limit: self.chain_limit,
-            ..KernelConfig::default()
-        }));
-        app.insert_resource(DimensionBlockRules(install_simulation));
-        add_loot_tables(&mut app.world_mut().get_resource_or_init::<RegistryAdditions>());
+        if !app.is_plugin_added::<LootBakePlugin>() {
+            app.add_plugins(LootBakePlugin);
+        }
+        app.add_plugins(BlockTablesPlugin {
+            bake: BlockBake {
+                rules: bake_rules,
+                drops: bake_drops,
+            },
+        });
     }
 }
 
-fn install_simulation(sub_app: &mut SubApp) {
-    sub_app.add_plugins(VANILLA_BAKE);
-}
-
-fn bake_drops(
-    blocks: &Blocks,
-    registries: &Registries,
-    items: &ItemTable,
-) -> BakedDrops<VanillaBlockDrops> {
-    let loot = match bake_loot_tables(blocks, registries, items) {
-        Ok((loot, issues)) => {
-            for issue in &issues {
-                tracing::error!("{issue}");
-            }
-            loot
-        }
-        Err(error) => {
-            tracing::error!("{error}; the loot checks are unavailable");
-            BakedLoot::empty(*items)
-        }
-    };
+fn bake_drops(world: &World) -> Result<VanillaBlockDrops, &'static str> {
+    let blocks = world.get_resource::<Blocks>().ok_or("Blocks")?;
+    let registries = world
+        .get_resource::<CurrentRegistries>()
+        .ok_or("CurrentRegistries")?;
+    let loot = world
+        .get_resource::<Baked<BakedLoot>>()
+        .ok_or("the baked loot")?;
     let item_count = registries.entries::<Item>().map_or(0, |items| items.len());
-    BakedDrops {
-        drops: VanillaBlockDrops::new(item_count, blocks.clone()),
-        loot,
-    }
+    Ok(VanillaBlockDrops::new(
+        item_count,
+        blocks.clone(),
+        loot.clone(),
+    ))
 }
 
-fn bake_rules(blocks: &Blocks, registries: Option<&Registries>) -> SupportAndConnections {
-    let Some(registries) = registries else {
-        return SupportAndConnections::inert(blocks);
-    };
+fn bake_rules(blocks: &Blocks, registries: &Registries) -> SupportAndConnections {
     let (support, issues) = BlockSupport::bake(blocks, registries);
     for issue in &issues {
         tracing::warn!("{issue}");
@@ -86,5 +56,15 @@ fn bake_rules(blocks: &Blocks, registries: Option<&Registries>) -> SupportAndCon
         support,
         connections: BlockConnections::bake(blocks, registries),
         placing: BlockPlacing::bake(blocks),
+        parts: BlockParts::bake(blocks),
+        gravity: bake_gravity(blocks, registries),
     }
+}
+
+fn bake_gravity(blocks: &Blocks, registries: &Registries) -> GravityStates {
+    let Some(block_tags) = registries.tags::<Block>() else {
+        tracing::error!("the registries declare no block tags; no gravity block falls");
+        return GravityStates::default();
+    };
+    GravityStates::new(blocks, &block_tags)
 }

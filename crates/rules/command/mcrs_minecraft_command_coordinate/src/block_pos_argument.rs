@@ -1,7 +1,7 @@
 use crate::coordinate_reader::{Completeness, read_block, read_coordinates, suggest_coordinates};
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -22,10 +22,12 @@ impl BlockPosArgument {
     }
 }
 
-impl<S> Argument<S> for BlockPosArgument {
+impl ArgumentType for BlockPosArgument {
     type Value<'a> = Coordinates;
     type Error = CoordinatesError;
+}
 
+impl<S> Argument<S> for BlockPosArgument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

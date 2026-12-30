@@ -591,10 +591,16 @@ whose three candidate cells lie inside it under the ocean floor places the
 spawner, columns nearer than it draw the reference's `nextInt(3)` per
 section and place nothing, and columns farther draw nothing, as the
 reference's chunks do once the flag is set. A reloaded piece carries no
-host, since the reference's tag has no slot for one (the save). The reference's
-unseeded draws — a pyramid's cellar, a
-mansion's allay count — draw from the
-placement stream instead, the same substitution St1 makes for spawning.
+host, since the reference's tag has no slot for one (the save). The draws that
+the reference takes from the generator of the level — a mansion's allay count,
+the setup of a mob that a piece spawns — do not advance the placement stream
+(`docs/spec/structure-placement.md`, STP-RND-001). The reference seeds that
+generator from the world seed and the chunk. Here each such draw comes from a
+generator of its own, a fork of the placement stream at that point, keyed by a
+name and a position. Its values thus depend on the stream seed and on the draws
+that the chunk made before. The cellar of a desert pyramid takes the variant of
+its stair wall and the blocks of its roof from one such generator, at the centre
+of the cellar (STP-DEV-001).
 
 **M5. The step slot, and the stream inside it.** In step `s` a column first
 places the starts of every structure whose `step` is `s`, in the registry
@@ -630,10 +636,18 @@ second list of the same shape, `Vec<GeneratedEntity>` beside the block
 entities, one typed entry per kind (witch, cat, elder guardian, drowned with
 its chicken and nautilus mounts, shulker, item frame with elytra, evoker,
 vindicator, allay, the igloo's villager and zombie villager, chest minecart),
-each with the position, rotation, UUID and equipment its spawn setup draws
-in reference order from the placement stream (St1). Delivery spawns them as
-mobs linked to their section, a tracker pairs them to players in range and
-removes them when the section unloads; nothing ticks them and nothing saves
+each with the position, rotation, UUID and equipment of its spawn setup. No
+entity of this list draws from the placement stream, except the chest
+minecart: its loot seed is a draw of that stream. The witch, cat, elder
+guardian, drowned, evoker, vindicator and allay take their setup, in reference
+order, from a generator of M4 (St1). The witch and the cat of a swamp hut share
+one, as do a drowned and its mount, and the allays of one group. The UUID of
+such a mob comes from a further fork of that generator, keyed by entity type
+and position. The UUID of a shulker, an item frame, a chest minecart or an
+igloo villager, and the yaw of a shulker, come from a fork of the placement
+stream itself, with the same key. No fork advances its source. Delivery spawns
+them as mobs linked to their section, a tracker pairs them to players in range
+and removes them when the section unloads; nothing ticks them and nothing saves
 them. The entities of a jigsaw template (172 templates carry some) are
 frozen and counted but not placed.
 

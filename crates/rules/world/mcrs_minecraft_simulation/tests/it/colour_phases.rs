@@ -1,5 +1,5 @@
 use crate::probe::{
-    A, AIR, B, C, Host, NEEDS_SUPPORT, ProbeFacts, ProbeKinds, STACK, STATES, at, section,
+    A, AIR, B, C, FACTS, Host, NEEDS_SUPPORT, ProbeKinds, STACK, STATES, at, section,
 };
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
@@ -11,7 +11,6 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_simulation::{
     BlockShard, BlockWrite, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch,
-    random_step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::BlockVolume;
@@ -155,7 +154,7 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
     let config = KernelConfig::default();
     let env = Env {
         partition: ShardId(0),
-        facts: &ProbeFacts,
+        facts: &FACTS,
         behaviour: &rules,
         policy: &SemanticOrder,
         config: &config,
@@ -175,7 +174,7 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
                 footprints: &footprints,
                 seed: StreamSeed::new(4, "minecraft:overworld"),
             };
-            random_step(
+            env.random_step(
                 StepState {
                     shard: &mut shard,
                     block_ticks: &mut block_queue,
@@ -183,7 +182,6 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
                 },
                 GameTick(now),
                 &mut host,
-                &env,
                 picks,
                 &mut out,
                 TileRun {

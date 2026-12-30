@@ -1,0 +1,4 @@
+auto 200
+chat 200 /scoreboard objectives add listed dummy
+chat 210 /scoreboard objectives setdisplay list listed
+chat 400 /scoreboard objectives setdisplay list

@@ -1,3 +1,4 @@
+use alloc::borrow::Cow;
 use mcrs_command_syntax::{LibraryError, Span, StringSpan, SyntaxError};
 
 pub const fn is_whitespace(c: char) -> bool {
@@ -89,6 +90,11 @@ impl<'a> StringValue<'a> {
 
     pub fn as_unescaped(&self) -> Option<&'a str> {
         (!self.quoted || !self.raw.contains('\\')).then_some(self.raw)
+    }
+
+    pub fn to_str(&self) -> Cow<'a, str> {
+        self.as_unescaped()
+            .map_or_else(|| Cow::Owned(self.chars().collect()), Cow::Borrowed)
     }
 
     pub fn chars(&self) -> impl Iterator<Item = char> + 'a {

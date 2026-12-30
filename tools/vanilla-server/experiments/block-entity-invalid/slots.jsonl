@@ -1,0 +1,214 @@
+{"from": "console", "block": "campfire", "case": "Byte", "Slot": ["1b"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Short", "Slot": ["1s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Int", "Slot": ["1"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Long", "Slot": ["1L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Float", "Slot": ["1.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Double", "Slot": ["1.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Float with a fraction", "Slot": ["1.75f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Double with a fraction", "Slot": ["1.75d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "negative Double above -1", "Slot": ["-0.5d"], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "console", "block": "campfire", "case": "Int 257", "Slot": ["257"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Short 257", "Slot": ["257s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Long 257", "Slot": ["257L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Long 4294967297", "Slot": ["4294967297L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Float 257", "Slot": ["257.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Double 257", "Slot": ["257.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Double 4294967297", "Slot": ["4294967297.0d"], "client": [], "save": []}
+{"from": "console", "block": "campfire", "case": "Int -255", "Slot": ["-255"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Double -255", "Slot": ["-255.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "campfire", "case": "Byte -1", "Slot": ["-1b"], "client": [], "save": []}
+{"from": "console", "block": "campfire", "case": "Int -1", "Slot": ["-1"], "client": [], "save": []}
+{"from": "console", "block": "campfire", "case": "Int 200", "Slot": ["200"], "client": [], "save": []}
+{"from": "console", "block": "campfire", "case": "last slot of a shelf", "Slot": ["2b"], "client": [[2, 1]], "save": [[2, 1]]}
+{"from": "console", "block": "campfire", "case": "last slot of a campfire", "Slot": ["3b"], "client": [[3, 1]], "save": [[3, 1]]}
+{"from": "console", "block": "campfire", "case": "slot 4", "Slot": ["4b"], "client": [], "save": []}
+{"from": "console", "block": "campfire", "case": "last slot of a chest", "Slot": ["26b"], "client": [], "save": []}
+{"from": "console", "block": "campfire", "case": "slot 27", "Slot": ["27b"], "client": [], "save": []}
+{"from": "console", "block": "campfire", "case": "past the last slot, then a valid entry", "Slot": ["100", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "console", "block": "campfire", "case": "two entries with one slot", "Slot": ["1b", "1b"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "console", "block": "campfire", "case": "Byte and Int with one slot", "Slot": ["1b", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "console", "block": "campfire", "case": "no Slot", "Slot": [null], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "console", "block": "campfire", "case": "no Slot, two entries", "Slot": [null, null], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "console", "block": "campfire", "case": "no Slot, then slot 0", "Slot": [null, "0b"], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "console", "block": "campfire", "case": "String", "Slot": ["\"1\""], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "console", "block": "campfire", "case": "String, then a valid entry", "Slot": ["\"1\"", "1b"], "client": [[0, 1], [1, 2]], "save": [[0, 1], [1, 2]]}
+{"from": "console", "block": "campfire", "case": "descending slots", "Slot": ["2b", "0b"], "client": [[0, 2], [2, 1]], "save": [[0, 2], [2, 1]]}
+{"from": "console", "block": "shelf", "case": "Byte", "Slot": ["1b"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Short", "Slot": ["1s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Int", "Slot": ["1"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Long", "Slot": ["1L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Float", "Slot": ["1.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Double", "Slot": ["1.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Float with a fraction", "Slot": ["1.75f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Double with a fraction", "Slot": ["1.75d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "negative Double above -1", "Slot": ["-0.5d"], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "console", "block": "shelf", "case": "Int 257", "Slot": ["257"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Short 257", "Slot": ["257s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Long 257", "Slot": ["257L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Long 4294967297", "Slot": ["4294967297L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Float 257", "Slot": ["257.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Double 257", "Slot": ["257.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Double 4294967297", "Slot": ["4294967297.0d"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "Int -255", "Slot": ["-255"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Double -255", "Slot": ["-255.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "console", "block": "shelf", "case": "Byte -1", "Slot": ["-1b"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "Int -1", "Slot": ["-1"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "Int 200", "Slot": ["200"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "last slot of a shelf", "Slot": ["2b"], "client": [[2, 1]], "save": [[2, 1]]}
+{"from": "console", "block": "shelf", "case": "last slot of a campfire", "Slot": ["3b"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "slot 4", "Slot": ["4b"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "last slot of a chest", "Slot": ["26b"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "slot 27", "Slot": ["27b"], "client": [], "save": []}
+{"from": "console", "block": "shelf", "case": "past the last slot, then a valid entry", "Slot": ["100", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "console", "block": "shelf", "case": "two entries with one slot", "Slot": ["1b", "1b"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "console", "block": "shelf", "case": "Byte and Int with one slot", "Slot": ["1b", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "console", "block": "shelf", "case": "no Slot", "Slot": [null], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "console", "block": "shelf", "case": "no Slot, two entries", "Slot": [null, null], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "console", "block": "shelf", "case": "no Slot, then slot 0", "Slot": [null, "0b"], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "console", "block": "shelf", "case": "String", "Slot": ["\"1\""], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "console", "block": "shelf", "case": "String, then a valid entry", "Slot": ["\"1\"", "1b"], "client": [[0, 1], [1, 2]], "save": [[0, 1], [1, 2]]}
+{"from": "console", "block": "shelf", "case": "descending slots", "Slot": ["2b", "0b"], "client": [[0, 2], [2, 1]], "save": [[0, 2], [2, 1]]}
+{"from": "console", "block": "chest", "case": "Byte", "Slot": ["1b"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Short", "Slot": ["1s"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Int", "Slot": ["1"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Long", "Slot": ["1L"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Float", "Slot": ["1.0f"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Double", "Slot": ["1.0d"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Float with a fraction", "Slot": ["1.75f"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Double with a fraction", "Slot": ["1.75d"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "negative Double above -1", "Slot": ["-0.5d"], "client": null, "save": [[0, 1]]}
+{"from": "console", "block": "chest", "case": "Int 257", "Slot": ["257"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Short 257", "Slot": ["257s"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Long 257", "Slot": ["257L"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Long 4294967297", "Slot": ["4294967297L"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Float 257", "Slot": ["257.0f"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Double 257", "Slot": ["257.0d"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Double 4294967297", "Slot": ["4294967297.0d"], "client": null, "save": []}
+{"from": "console", "block": "chest", "case": "Int -255", "Slot": ["-255"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Double -255", "Slot": ["-255.0d"], "client": null, "save": [[1, 1]]}
+{"from": "console", "block": "chest", "case": "Byte -1", "Slot": ["-1b"], "client": null, "save": []}
+{"from": "console", "block": "chest", "case": "Int -1", "Slot": ["-1"], "client": null, "save": []}
+{"from": "console", "block": "chest", "case": "Int 200", "Slot": ["200"], "client": null, "save": []}
+{"from": "console", "block": "chest", "case": "last slot of a shelf", "Slot": ["2b"], "client": null, "save": [[2, 1]]}
+{"from": "console", "block": "chest", "case": "last slot of a campfire", "Slot": ["3b"], "client": null, "save": [[3, 1]]}
+{"from": "console", "block": "chest", "case": "slot 4", "Slot": ["4b"], "client": null, "save": [[4, 1]]}
+{"from": "console", "block": "chest", "case": "last slot of a chest", "Slot": ["26b"], "client": null, "save": [[26, 1]]}
+{"from": "console", "block": "chest", "case": "slot 27", "Slot": ["27b"], "client": null, "save": []}
+{"from": "console", "block": "chest", "case": "past the last slot, then a valid entry", "Slot": ["100", "1"], "client": null, "save": [[1, 2]]}
+{"from": "console", "block": "chest", "case": "two entries with one slot", "Slot": ["1b", "1b"], "client": null, "save": [[1, 2]]}
+{"from": "console", "block": "chest", "case": "Byte and Int with one slot", "Slot": ["1b", "1"], "client": null, "save": [[1, 2]]}
+{"from": "console", "block": "chest", "case": "no Slot", "Slot": [null], "client": null, "save": [[0, 1]]}
+{"from": "console", "block": "chest", "case": "no Slot, two entries", "Slot": [null, null], "client": null, "save": [[0, 2]]}
+{"from": "console", "block": "chest", "case": "no Slot, then slot 0", "Slot": [null, "0b"], "client": null, "save": [[0, 2]]}
+{"from": "console", "block": "chest", "case": "String", "Slot": ["\"1\""], "client": null, "save": [[0, 1]]}
+{"from": "console", "block": "chest", "case": "String, then a valid entry", "Slot": ["\"1\"", "1b"], "client": null, "save": [[0, 1], [1, 2]]}
+{"from": "console", "block": "chest", "case": "descending slots", "Slot": ["2b", "0b"], "client": null, "save": [[0, 2], [2, 1]]}
+{"step": "load of the changed column", "log": ["WARN Serialization errors:", "minecraft:campfire{x=0, y=100, z=4}: [Warning] Failed to decode value '{Slot:\"1\",count:1,id:\"minecraft:apple\"}' from field 'Items' at index 0': Not a number", "WARN Serialization errors:", "minecraft:campfire{x=1, y=100, z=4}: [Warning] Failed to decode value '{Slot:\"1\",count:1,id:\"minecraft:apple\"}' from field 'Items' at index 0': Not a number", "WARN Serialization errors:", "minecraft:shelf{x=0, y=102, z=4}: [Warning] Failed to decode value '{Slot:\"1\",count:1,id:\"minecraft:apple\"}' from field 'Items' at index 0': Not a number", "WARN Serialization errors:", "minecraft:shelf{x=1, y=102, z=4}: [Warning] Failed to decode value '{Slot:\"1\",count:1,id:\"minecraft:apple\"}' from field 'Items' at index 0': Not a number", "WARN Serialization errors:", "minecraft:chest{x=0, y=104, z=4}: [Warning] Failed to decode value '{Slot:\"1\",count:1,id:\"minecraft:apple\"}' from field 'Items' at index 0': Not a number", "WARN Serialization errors:", "minecraft:chest{x=1, y=104, z=4}: [Warning] Failed to decode value '{Slot:\"1\",count:1,id:\"minecraft:apple\"}' from field 'Items' at index 0': Not a number"]}
+{"from": "save file", "block": "campfire", "case": "Byte", "Slot": ["1b"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Short", "Slot": ["1s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Int", "Slot": ["1"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Long", "Slot": ["1L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Float", "Slot": ["1.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Double", "Slot": ["1.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Float with a fraction", "Slot": ["1.75f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Double with a fraction", "Slot": ["1.75d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "negative Double above -1", "Slot": ["-0.5d"], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "campfire", "case": "Int 257", "Slot": ["257"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Short 257", "Slot": ["257s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Long 257", "Slot": ["257L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Long 4294967297", "Slot": ["4294967297L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Float 257", "Slot": ["257.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Double 257", "Slot": ["257.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Double 4294967297", "Slot": ["4294967297.0d"], "client": [], "save": []}
+{"from": "save file", "block": "campfire", "case": "Int -255", "Slot": ["-255"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Double -255", "Slot": ["-255.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "campfire", "case": "Byte -1", "Slot": ["-1b"], "client": [], "save": []}
+{"from": "save file", "block": "campfire", "case": "Int -1", "Slot": ["-1"], "client": [], "save": []}
+{"from": "save file", "block": "campfire", "case": "Int 200", "Slot": ["200"], "client": [], "save": []}
+{"from": "save file", "block": "campfire", "case": "last slot of a shelf", "Slot": ["2b"], "client": [[2, 1]], "save": [[2, 1]]}
+{"from": "save file", "block": "campfire", "case": "last slot of a campfire", "Slot": ["3b"], "client": [[3, 1]], "save": [[3, 1]]}
+{"from": "save file", "block": "campfire", "case": "slot 4", "Slot": ["4b"], "client": [], "save": []}
+{"from": "save file", "block": "campfire", "case": "last slot of a chest", "Slot": ["26b"], "client": [], "save": []}
+{"from": "save file", "block": "campfire", "case": "slot 27", "Slot": ["27b"], "client": [], "save": []}
+{"from": "save file", "block": "campfire", "case": "past the last slot, then a valid entry", "Slot": ["100", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "save file", "block": "campfire", "case": "two entries with one slot", "Slot": ["1b", "1b"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "save file", "block": "campfire", "case": "Byte and Int with one slot", "Slot": ["1b", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "save file", "block": "campfire", "case": "no Slot", "Slot": [null], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "campfire", "case": "no Slot, two entries", "Slot": [null, null], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "save file", "block": "campfire", "case": "no Slot, then slot 0", "Slot": [null, "0b"], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "save file", "block": "campfire", "case": "String", "Slot": ["\"1\""], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "campfire", "case": "String, then a valid entry", "Slot": ["\"1\"", "1b"], "client": [[0, 1], [1, 2]], "save": [[0, 1], [1, 2]]}
+{"from": "save file", "block": "campfire", "case": "descending slots", "Slot": ["2b", "0b"], "client": [[0, 2], [2, 1]], "save": [[0, 2], [2, 1]]}
+{"from": "save file", "block": "campfire", "case": "not a number", "Slot": ["nand"], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "shelf", "case": "Byte", "Slot": ["1b"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Short", "Slot": ["1s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Int", "Slot": ["1"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Long", "Slot": ["1L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Float", "Slot": ["1.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Double", "Slot": ["1.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Float with a fraction", "Slot": ["1.75f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Double with a fraction", "Slot": ["1.75d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "negative Double above -1", "Slot": ["-0.5d"], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "shelf", "case": "Int 257", "Slot": ["257"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Short 257", "Slot": ["257s"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Long 257", "Slot": ["257L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Long 4294967297", "Slot": ["4294967297L"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Float 257", "Slot": ["257.0f"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Double 257", "Slot": ["257.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Double 4294967297", "Slot": ["4294967297.0d"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "Int -255", "Slot": ["-255"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Double -255", "Slot": ["-255.0d"], "client": [[1, 1]], "save": [[1, 1]]}
+{"from": "save file", "block": "shelf", "case": "Byte -1", "Slot": ["-1b"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "Int -1", "Slot": ["-1"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "Int 200", "Slot": ["200"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "last slot of a shelf", "Slot": ["2b"], "client": [[2, 1]], "save": [[2, 1]]}
+{"from": "save file", "block": "shelf", "case": "last slot of a campfire", "Slot": ["3b"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "slot 4", "Slot": ["4b"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "last slot of a chest", "Slot": ["26b"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "slot 27", "Slot": ["27b"], "client": [], "save": []}
+{"from": "save file", "block": "shelf", "case": "past the last slot, then a valid entry", "Slot": ["100", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "save file", "block": "shelf", "case": "two entries with one slot", "Slot": ["1b", "1b"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "save file", "block": "shelf", "case": "Byte and Int with one slot", "Slot": ["1b", "1"], "client": [[1, 2]], "save": [[1, 2]]}
+{"from": "save file", "block": "shelf", "case": "no Slot", "Slot": [null], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "shelf", "case": "no Slot, two entries", "Slot": [null, null], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "save file", "block": "shelf", "case": "no Slot, then slot 0", "Slot": [null, "0b"], "client": [[0, 2]], "save": [[0, 2]]}
+{"from": "save file", "block": "shelf", "case": "String", "Slot": ["\"1\""], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "shelf", "case": "String, then a valid entry", "Slot": ["\"1\"", "1b"], "client": [[0, 1], [1, 2]], "save": [[0, 1], [1, 2]]}
+{"from": "save file", "block": "shelf", "case": "descending slots", "Slot": ["2b", "0b"], "client": [[0, 2], [2, 1]], "save": [[0, 2], [2, 1]]}
+{"from": "save file", "block": "shelf", "case": "not a number", "Slot": ["nand"], "client": [[0, 1]], "save": [[0, 1]]}
+{"from": "save file", "block": "chest", "case": "Byte", "Slot": ["1b"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Short", "Slot": ["1s"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Int", "Slot": ["1"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Long", "Slot": ["1L"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Float", "Slot": ["1.0f"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Double", "Slot": ["1.0d"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Float with a fraction", "Slot": ["1.75f"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Double with a fraction", "Slot": ["1.75d"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "negative Double above -1", "Slot": ["-0.5d"], "client": null, "save": [[0, 1]]}
+{"from": "save file", "block": "chest", "case": "Int 257", "Slot": ["257"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Short 257", "Slot": ["257s"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Long 257", "Slot": ["257L"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Long 4294967297", "Slot": ["4294967297L"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Float 257", "Slot": ["257.0f"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Double 257", "Slot": ["257.0d"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Double 4294967297", "Slot": ["4294967297.0d"], "client": null, "save": []}
+{"from": "save file", "block": "chest", "case": "Int -255", "Slot": ["-255"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Double -255", "Slot": ["-255.0d"], "client": null, "save": [[1, 1]]}
+{"from": "save file", "block": "chest", "case": "Byte -1", "Slot": ["-1b"], "client": null, "save": []}
+{"from": "save file", "block": "chest", "case": "Int -1", "Slot": ["-1"], "client": null, "save": []}
+{"from": "save file", "block": "chest", "case": "Int 200", "Slot": ["200"], "client": null, "save": []}
+{"from": "save file", "block": "chest", "case": "last slot of a shelf", "Slot": ["2b"], "client": null, "save": [[2, 1]]}
+{"from": "save file", "block": "chest", "case": "last slot of a campfire", "Slot": ["3b"], "client": null, "save": [[3, 1]]}
+{"from": "save file", "block": "chest", "case": "slot 4", "Slot": ["4b"], "client": null, "save": [[4, 1]]}
+{"from": "save file", "block": "chest", "case": "last slot of a chest", "Slot": ["26b"], "client": null, "save": [[26, 1]]}
+{"from": "save file", "block": "chest", "case": "slot 27", "Slot": ["27b"], "client": null, "save": []}
+{"from": "save file", "block": "chest", "case": "past the last slot, then a valid entry", "Slot": ["100", "1"], "client": null, "save": [[1, 2]]}
+{"from": "save file", "block": "chest", "case": "two entries with one slot", "Slot": ["1b", "1b"], "client": null, "save": [[1, 2]]}
+{"from": "save file", "block": "chest", "case": "Byte and Int with one slot", "Slot": ["1b", "1"], "client": null, "save": [[1, 2]]}
+{"from": "save file", "block": "chest", "case": "no Slot", "Slot": [null], "client": null, "save": [[0, 1]]}
+{"from": "save file", "block": "chest", "case": "no Slot, two entries", "Slot": [null, null], "client": null, "save": [[0, 2]]}
+{"from": "save file", "block": "chest", "case": "no Slot, then slot 0", "Slot": [null, "0b"], "client": null, "save": [[0, 2]]}
+{"from": "save file", "block": "chest", "case": "String", "Slot": ["\"1\""], "client": null, "save": [[0, 1]]}
+{"from": "save file", "block": "chest", "case": "String, then a valid entry", "Slot": ["\"1\"", "1b"], "client": null, "save": [[0, 1], [1, 2]]}
+{"from": "save file", "block": "chest", "case": "descending slots", "Slot": ["2b", "0b"], "client": null, "save": [[0, 2], [2, 1]]}
+{"from": "save file", "block": "chest", "case": "not a number", "Slot": ["nand"], "client": null, "save": [[0, 1]]}

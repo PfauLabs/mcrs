@@ -1,22 +1,24 @@
+use crate::Framing;
 use crate::JoinError;
+use crate::PacketIoError;
 use crate::RawConnection;
 use crate::identity;
-use crate::packet_io::{ByteStream, Inbound, PacketIo, Peer, decode_body, decode_whole};
+use crate::packet_io::{ByteStream, Inbound, PacketIo, Peer, decode_body, decode_named};
 use bytes::Bytes;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, server_hash};
 use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey, X25519KeyPair};
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::client_information::{
-    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
-};
+use mcrs_minecraft_protocol::client_information::{ChatMode, DisplayedSkinParts, ParticleStatus};
 use mcrs_minecraft_protocol::common::Brand;
 use mcrs_minecraft_protocol::common::{KeepAlive, ModList, PropertyMap, ServerboundPayload};
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::{
-    ClientboundFinishConfiguration, ClientboundKeepAlive, ClientboundRegistryData,
-    ClientboundSelectKnownPacks, ClientboundUpdateTags,
+    ClientboundDisconnect, ClientboundFinishConfiguration, ClientboundKeepAlive,
+    ClientboundRegistryData, ClientboundSelectKnownPacks, ClientboundUpdateEnabledFeatures,
+    ClientboundUpdateTags,
 };
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
@@ -39,6 +41,7 @@ use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, PROTOCOL_26_2, Packet, VarInt, WritePacket,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, KeyForm, SwitchMode};
+use mcrs_minecraft_resource::{EnabledFeatures, ResourceLocationBuf};
 use mcrs_minecraft_session::JoinFailure;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinRequest, SessionCall};
@@ -150,27 +153,15 @@ pub async fn configure<S: ByteStream>(
     join: Join,
 ) -> Result<Joined, JoinError> {
     let LoggedIn { profile, endpoint } = log_in(&mut io, &join).await?;
-    write_first_configuration_packets(&mut io, join.view_distance);
-    io.flush().await?;
-
-    let mut collected = Configuration::default();
-    let configuration = loop {
-        let (id, body) = io.recv_frame().await?;
-        let finished = collected.read(
-            id,
-            &body,
-            if join.holds_vanilla_pack {
-                VanillaPack::Held
-            } else {
-                VanillaPack::Absent
-            },
-            &mut io,
-        )?;
-        io.flush().await?;
-        if let Some(configuration) = finished {
-            break configuration;
-        }
+    let vanilla_pack = if join.holds_vanilla_pack {
+        VanillaPack::Held
+    } else {
+        VanillaPack::Absent
     };
+    let configuration = collect(&mut io, join.view_distance, vanilla_pack)
+        .await
+        .map_err(JoinError::Configuration)?
+        .map_err(JoinError::Kicked)?;
     info!(
         "configured by {}:{} as {}",
         join.server_address, join.server_port, profile.username
@@ -182,11 +173,31 @@ pub async fn configure<S: ByteStream>(
             Inbound::FromServer,
             Identity,
             None,
-            None,
+            Framing::default(),
         ),
         profile,
         configuration,
     })
+}
+
+async fn collect<S: ByteStream>(
+    io: &mut PacketIo<S>,
+    view_distance: u8,
+    vanilla_pack: VanillaPack,
+) -> Result<Result<Configuration, Text>, PacketIoError> {
+    write_first_configuration_packets(io, view_distance);
+    io.flush().await?;
+    let mut collected = Configuration::default();
+    loop {
+        let (id, body) = io.recv_frame().await?;
+        let step = collected.read(id, &body, vanilla_pack, io)?;
+        io.flush().await?;
+        match step {
+            ConfigurationStep::Pending => {}
+            ConfigurationStep::Finished(configuration) => return Ok(Ok(configuration)),
+            ConfigurationStep::Refused(reason) => return Ok(Err(reason)),
+        }
+    }
 }
 
 pub async fn log_in<S: ByteStream>(
@@ -242,7 +253,7 @@ pub async fn log_in<S: ByteStream>(
         } else if id == ClientboundLoginFinished::ID {
             let (profile, options) = match switch_mode {
                 SwitchMode::Immediate if endpoint.protocol() < PROTOCOL_26_2 => {
-                    let profile: GameProfile = decode_whole(&body, ClientboundLoginFinished::NAME)?;
+                    let profile: GameProfile = decode_named(&body, ClientboundLoginFinished::NAME)?;
                     (profile, OptionFlags::new())
                 }
                 SwitchMode::Immediate => (
@@ -433,7 +444,16 @@ pub enum VanillaPack {
 pub struct Configuration {
     pub registry_data: Vec<Bytes>,
     pub tags: Vec<Bytes>,
+    pub enabled_features: Option<EnabledFeatures>,
     pub vanilla_known: bool,
+}
+
+#[must_use]
+#[derive(Clone, Debug, PartialEq)]
+pub enum ConfigurationStep {
+    Pending,
+    Finished(Configuration),
+    Refused(Text),
 }
 
 impl Configuration {
@@ -443,17 +463,13 @@ impl Configuration {
         body: &Bytes,
         vanilla_pack: VanillaPack,
         out: &mut W,
-    ) -> Result<Option<Configuration>, JoinError>
+    ) -> Result<ConfigurationStep, PacketIoError>
     where
-        JoinError: From<W::Error>,
+        PacketIoError: From<W::Error>,
     {
         if id == ClientboundSelectKnownPacks::ID {
             let offer = decode_body::<ClientboundSelectKnownPacks>(body)?;
-            let vanilla = KnownPack {
-                namespace: "minecraft",
-                id: "core",
-                version: VERSION.id,
-            };
+            let vanilla = KnownPack::core(VERSION.id);
             let known_packs =
                 if vanilla_pack == VanillaPack::Held && offer.known_packs.contains(&vanilla) {
                     vec![vanilla]
@@ -464,6 +480,10 @@ impl Configuration {
             out.write_packet_fallible(&ServerboundSelectKnownPacks { known_packs })?;
         } else if id == ClientboundRegistryData::ID {
             self.registry_data.push(body.clone());
+        } else if id == ClientboundUpdateEnabledFeatures::ID {
+            let update = decode_body::<ClientboundUpdateEnabledFeatures>(body)?;
+            let flags = update.features.into_iter().map(ResourceLocationBuf::from);
+            self.enabled_features = Some(flags.collect());
         } else if id == ClientboundUpdateTags::ID {
             self.tags.push(body.clone());
         } else if id == ClientboundKeepAlive::ID {
@@ -473,9 +493,12 @@ impl Configuration {
             }))?;
         } else if id == ClientboundFinishConfiguration::ID {
             decode_body::<ClientboundFinishConfiguration>(body)?;
-            return Ok(Some(std::mem::take(self)));
+            return Ok(ConfigurationStep::Finished(std::mem::take(self)));
+        } else if id == ClientboundDisconnect::ID {
+            let disconnect = decode_body::<ClientboundDisconnect>(body)?;
+            return Ok(ConfigurationStep::Refused(disconnect.reason.to_text()?));
         }
-        Ok(None)
+        Ok(ConfigurationStep::Pending)
     }
 }
 

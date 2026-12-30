@@ -1,25 +1,27 @@
 use crate::GlobalPos;
 use crate::WireLookup;
-use crate::player::HumanoidArm;
 use glam::{Vec3, Vec4};
-use mcrs_minecraft_core::{BlockStateNumber, Direction};
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::MainArm;
 use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
     FrogVariant, PigSoundVariant, PigVariant, WolfSoundVariant, WolfVariant, ZombieNautilusVariant,
 };
 use mcrs_minecraft_item::DyeColor;
-use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
-use mcrs_minecraft_registries::{FromWire, ResolveError, WireId};
-use mcrs_minecraft_registries::{Named, Registries};
+use mcrs_minecraft_registries::{FromWire, ResolveError, Wire, WireId};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_wire::BlockStateNumber;
+use mcrs_minecraft_wire::{BlockStates, Decode, Encode};
 use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use mcrs_voxel::BlockPos;
 use std::io::Write;
@@ -54,9 +56,8 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for MetadataEntry<'a> {
 pub const METADATA_END: u8 = 0xFF;
 
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct MobLooks {
-    pub no_ai: bool,
-    pub left_handed: bool,
     pub type_entries: Vec<MetadataEntry<'static>>,
 }
 
@@ -89,34 +90,73 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for Metadata<'a> {
 }
 
 impl Metadata<'_> {
-    pub fn check<L: NameLookup>(
+    pub fn check<L: NameIds + IdNames>(
         self,
-        registries: &Registries,
+        lookup: &WireLookup<'_>,
         names: &L,
     ) -> Result<(), ResolveError> {
         fn named<R: Registered>(lookup: &WireLookup<'_>, id: Id<R>) -> Result<(), ResolveError> {
             Id::<R>::from_wire(WireId::new(id.number()), lookup).map(drop)
         }
-        let lookup = WireLookup::new(registries);
+        fn state(lookup: &WireLookup<'_>, state: BlockStateNumber) -> Result<(), ResolveError> {
+            lookup.block_state(state.0).map(drop)
+        }
+        fn particle(
+            lookup: &WireLookup<'_>,
+            particle: ParticleOptions<Wire>,
+        ) -> Result<(), ResolveError> {
+            ParticleOptions::from_wire(particle, lookup).map(drop)
+        }
         self.0.into_iter().try_for_each(|entry| match entry.value {
             MetaDataValue::Slot(stack) => stack
                 .read(names)
                 .map(drop)
                 .map_err(|error| ResolveError::new(error.to_string())),
-            MetaDataValue::CatVariant(id) => named(&lookup, id),
-            MetaDataValue::CatSoundVariant(id) => named(&lookup, id),
-            MetaDataValue::CowVariant(id) => named(&lookup, id),
-            MetaDataValue::CowSoundVariant(id) => named(&lookup, id),
-            MetaDataValue::WolfVariant(id) => named(&lookup, id),
-            MetaDataValue::WolfSoundVariant(id) => named(&lookup, id),
-            MetaDataValue::FrogVariant(id) => named(&lookup, id),
-            MetaDataValue::PigVariant(id) => named(&lookup, id),
-            MetaDataValue::PigSoundVariant(id) => named(&lookup, id),
-            MetaDataValue::ChickenVariant(id) => named(&lookup, id),
-            MetaDataValue::ChickenSoundVariant(id) => named(&lookup, id),
-            MetaDataValue::ZombieNautilusVariant(id) => named(&lookup, id),
-            MetaDataValue::PaintingVariant(id) => named(&lookup, id),
-            _ => Ok(()),
+            MetaDataValue::CatVariant(id) => named(lookup, id),
+            MetaDataValue::CatSoundVariant(id) => named(lookup, id),
+            MetaDataValue::CowVariant(id) => named(lookup, id),
+            MetaDataValue::CowSoundVariant(id) => named(lookup, id),
+            MetaDataValue::WolfVariant(id) => named(lookup, id),
+            MetaDataValue::WolfSoundVariant(id) => named(lookup, id),
+            MetaDataValue::FrogVariant(id) => named(lookup, id),
+            MetaDataValue::PigVariant(id) => named(lookup, id),
+            MetaDataValue::PigSoundVariant(id) => named(lookup, id),
+            MetaDataValue::ChickenVariant(id) => named(lookup, id),
+            MetaDataValue::ChickenSoundVariant(id) => named(lookup, id),
+            MetaDataValue::ZombieNautilusVariant(id) => named(lookup, id),
+            MetaDataValue::PaintingVariant(id) => named(lookup, id),
+            MetaDataValue::BlockState(id) => state(lookup, id),
+            MetaDataValue::Particle(options) => particle(lookup, options),
+            MetaDataValue::Particles(all) => all
+                .into_iter()
+                .try_for_each(|options| particle(lookup, options)),
+            MetaDataValue::Byte(_)
+            | MetaDataValue::VarInt(_)
+            | MetaDataValue::VarLong(_)
+            | MetaDataValue::Float(_)
+            | MetaDataValue::String(_)
+            | MetaDataValue::Text(_)
+            | MetaDataValue::OptionalText(_)
+            | MetaDataValue::Boolean(_)
+            | MetaDataValue::Rotations(_)
+            | MetaDataValue::BlockPos(_)
+            | MetaDataValue::OptionalBlockState(_)
+            | MetaDataValue::OptionalBlockPos(_)
+            | MetaDataValue::Direction(_)
+            | MetaDataValue::OptionalLivingEntityReference(_)
+            | MetaDataValue::VillagerData(_)
+            | MetaDataValue::OptionalUnsignedInt(_)
+            | MetaDataValue::Pose(_)
+            | MetaDataValue::OptionalGlobalPos(_)
+            | MetaDataValue::SnifferState(_)
+            | MetaDataValue::ArmadilloState(_)
+            | MetaDataValue::CopperGolemState(_)
+            | MetaDataValue::WeatheringCopperState(_)
+            | MetaDataValue::Vec3(_)
+            | MetaDataValue::Quaternion(_)
+            | MetaDataValue::ResolvableProfile(_)
+            | MetaDataValue::HumanoidArm(_)
+            | MetaDataValue::DyeColor(_) => Ok(()),
         })
     }
 }
@@ -128,8 +168,8 @@ pub enum MetaDataValue<'a> {
     VarLong(VarLong),
     Float(f32),
     String(&'a str),
-    Text(Text<Named>),
-    OptionalText(Option<Text<Named>>),
+    Text(RawText<'a>),
+    OptionalText(Option<RawText<'a>>),
     Slot(WireStack),
     Boolean(bool),
     Rotations(Vec3),
@@ -139,8 +179,8 @@ pub enum MetaDataValue<'a> {
     OptionalLivingEntityReference(Option<Uuid>),
     BlockState(BlockStateNumber),
     OptionalBlockState(OptionalBlockState),
-    Particle,
-    Particles,
+    Particle(ParticleOptions<Wire>),
+    Particles(Vec<ParticleOptions<Wire>>),
     VillagerData(VillagerData),
     OptionalUnsignedInt(OptionalUnsignedInt),
     Pose(Pose),
@@ -164,8 +204,8 @@ pub enum MetaDataValue<'a> {
     WeatheringCopperState(WeatheringCopperState),
     Vec3(Vec3),
     Quaternion(Vec4),
-    ResolvableProfile,
-    HumanoidArm(HumanoidArm),
+    ResolvableProfile(Profile),
+    HumanoidArm(MainArm),
     DyeColor(DyeColor),
 }
 

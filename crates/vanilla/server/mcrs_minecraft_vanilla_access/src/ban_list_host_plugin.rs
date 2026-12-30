@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_access::{BanList, EditBans, EnforceBans};
 use mcrs_minecraft_engine_bus::DisconnectCause;
 use mcrs_minecraft_text::Text;
 
-use crate::check_access_lists::{Connections, kick_where};
+use crate::check_access_lists::OnlinePlayers;
 
 pub(crate) struct BanListHostPlugin;
 
@@ -25,18 +25,9 @@ fn apply_ban_edit(edit: On<EditBans>, mut bans: ResMut<BanList>, mut commands: C
     }
 }
 
-fn enforce_bans(
-    _: On<EnforceBans>,
-    bans: Res<BanList>,
-    mut connections: Connections,
-    mut commands: Commands,
-) {
+fn enforce_bans(_: On<EnforceBans>, bans: Res<BanList>, mut players: OnlinePlayers) {
     let reason = Text::translate("multiplayer.disconnect.banned", Vec::new());
-    kick_where(
-        connections.reborrow(),
-        commands.reborrow(),
-        DisconnectCause::Banned,
-        &reason,
-        |profile| bans.active(&profile.id).is_some(),
-    );
+    players.disconnect_where(DisconnectCause::Banned, &reason, |profile| {
+        bans.active(&profile.id).is_some()
+    });
 }

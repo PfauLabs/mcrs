@@ -23,7 +23,7 @@ use mcrs_minecraft_loot_condition::{
     ClockView, EnvironmentView, LootContext, NbtNumber, ScoreHolder, ScoreView, StorageView, Tool,
     WeatherView,
 };
-use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootTables};
+use mcrs_minecraft_loot_table::{BakedLoot, BlockLootCause, KeyedSeed, LootSource, LootTables};
 use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::EntityView;
@@ -112,9 +112,12 @@ pub fn keyed(table: Id<LootTable>, tick: u64) -> KeyedSeed {
     KeyedSeed {
         world: 7,
         table,
-        origin: BlockPos::new(0, 64, 0),
         tick,
-        cause: 1,
+        source: LootSource::Block {
+            at: BlockPos::new(0, 64, 0),
+            turn: 0,
+            cause: BlockLootCause::Break,
+        },
     }
 }
 
@@ -162,7 +165,7 @@ impl EntityView for Around<'_> {
     fn equipment(&self, (): (), slot: EquipmentSlot) -> Option<ItemSubject<'_>> {
         let stack = self.main_hand?;
         Some(match slot {
-            EquipmentSlot::MainHand => ItemSubject::Stack(stack),
+            EquipmentSlot::MainHand => ItemSubject::from(stack),
             _ => ItemSubject::Empty,
         })
     }

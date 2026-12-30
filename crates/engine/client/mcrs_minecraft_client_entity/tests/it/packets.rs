@@ -1,22 +1,25 @@
 use glam::DVec3;
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_clientbound::PositionFlags;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
-    ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRotateHead,
-    ClientboundSetPassengers, ClientboundSwingAnimation, ClientboundTeleportEntity,
-    ClientboundTickingState, ClientboundTickingStep, PositionPath, VecDelta,
+    ClientboundHurtAnimation, ClientboundMoveEntityPos, ClientboundRemoveEntities,
+    ClientboundRotateHead, ClientboundSetPassengers, ClientboundSwingAnimation,
+    ClientboundTeleportEntity, ClientboundTickingState, ClientboundTickingStep, PositionPath,
+    VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, Hand, SwingAnimationKind};
 
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};
+use mcrs_minecraft_client_player::LocalPlayerAvatar;
 use mcrs_minecraft_client_session::{JoinedGame, LocalPlayer};
-use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData, TickRun};
+use mcrs_minecraft_entity_visual::{ClientEntity, Living, TickRun};
 use mcrs_minecraft_entity_visual_frame::FrameValues;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_server_ticking::ServerTicking;
 
 use crate::{Client, add_entity};
@@ -36,33 +39,39 @@ fn pig_at(z: f64) -> Client {
 }
 
 fn z(client: &mut Client) -> f64 {
-    client.inputs(PIG, |inputs| inputs.motion.current.position.z)
+    client.inputs(PIG, |inputs| inputs.transform.translation.z)
 }
 
 #[test]
-fn a_relative_move_reaches_its_target_over_the_update_interval() {
-    let mut client = pig_at(0.0);
-    client.receive(ClientboundMoveEntityPos {
-        entity_id: VarInt(PIG),
-        delta: VecDelta::Linear([0, 0, 3 * 4096 / 4]),
-        on_ground: true,
-    });
-    let mut seen = Vec::new();
-    for _ in 0..4 {
-        client.tick();
-        seen.push(z(&mut client));
+fn a_relative_move_reaches_its_target_over_the_interpolation_length_of_the_type() {
+    for kind in [EntityType::Pig, EntityType::Player] {
+        let mut client = Client::new();
+        client.receive(add_entity(PIG, kind, DVec3::new(0.5, 64.0, 0.0), 0.0, 0.0));
+        client.receive(ClientboundMoveEntityPos {
+            entity_id: VarInt(PIG),
+            delta: VecDelta::Linear([0, 0, 3 * 4096 / 4]),
+            on_ground: true,
+        });
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            client.tick();
+            seen.push(z(&mut client));
+        }
+        for (seen, expected) in seen.iter().zip([0.25, 0.5, 0.75, 0.75]) {
+            assert!(
+                (seen - expected).abs() < 1e-6,
+                "{kind:?}: {seen} != {expected}"
+            );
+        }
+        let (base, on_ground) = client.inputs(PIG, |inputs| {
+            (inputs.motion.delta_base.z, inputs.on_ground.0)
+        });
+        assert_eq!(
+            base, 0.75,
+            "{kind:?}: the delta base moves to the end of the path at once"
+        );
+        assert!(on_ground);
     }
-    for (seen, expected) in seen.iter().zip([0.25, 0.5, 0.75, 0.75]) {
-        assert!((seen - expected).abs() < 1e-6, "{seen} != {expected}");
-    }
-    let (base, on_ground) = client.inputs(PIG, |inputs| {
-        (inputs.motion.delta_base.z, inputs.motion.on_ground)
-    });
-    assert_eq!(
-        base, 0.75,
-        "the delta base moves to the end of the path at once"
-    );
-    assert!(on_ground);
 }
 
 #[test]
@@ -113,7 +122,7 @@ fn a_snap_during_a_move_carries_the_rest_of_the_path() {
         position: DVec3::new(0.5, 64.0, 101.0),
         velocity: DVec3::ZERO,
         look: Look::default(),
-        relatives: PositionFlags::default(),
+        relatives: RelativeFlags::default(),
         on_ground: true,
     });
     assert_eq!(z(&mut client), 101.0);
@@ -144,21 +153,23 @@ fn a_frozen_world_ticks_only_its_steps() {
 }
 
 #[test]
-fn a_frozen_world_ticks_the_players_and_the_vehicles_they_ride() {
+fn a_frozen_world_ticks_the_players_the_vehicles_they_ride_and_each_passenger_of_them() {
     const PLAYER: i32 = 6;
     const HORSE: i32 = 7;
     const BOAT: i32 = 8;
+    const BESIDE: i32 = 9;
     let mut client = pig_at(0.0);
     for (id, kind) in [
         (PLAYER, EntityType::Player),
         (HORSE, EntityType::Horse),
         (BOAT, EntityType::Pig),
+        (BESIDE, EntityType::Pig),
     ] {
         client.receive(add_entity(id, kind, DVec3::new(0.5, 64.0, 4.0), 0.0, 0.0));
     }
     client.receive(ClientboundSetPassengers {
         vehicle: VarInt(BOAT),
-        passengers: vec![VarInt(HORSE)],
+        passengers: vec![VarInt(BESIDE), VarInt(HORSE)],
     });
     client.receive(ClientboundSetPassengers {
         vehicle: VarInt(HORSE),
@@ -177,9 +188,10 @@ fn a_frozen_world_ticks_the_players_and_the_vehicles_they_ride() {
         )
     };
     assert_eq!(
-        [PIG, PLAYER, HORSE, BOAT].map(|id| state(&mut client, id)),
+        [PIG, PLAYER, HORSE, BOAT, BESIDE].map(|id| state(&mut client, id)),
         [
             (0, TickRun::Stopped),
+            (2, TickRun::Ticks),
             (2, TickRun::Ticks),
             (2, TickRun::Ticks),
             (2, TickRun::Ticks),
@@ -284,12 +296,7 @@ fn a_warden_reads_its_pose_its_events_and_its_swing() {
         for id in [PLAIN_WARDEN, WARDEN] {
             client.receive(add_entity(id, EntityType::Warden, DVec3::ZERO, 0.0, 0.0));
             let entity = client.entity(id).unwrap();
-            client
-                .app
-                .world_mut()
-                .get_mut::<SyncedData>(entity)
-                .unwrap()
-                .pose = pose;
+            client.app.world_mut().entity_mut(entity).insert(pose);
         }
         for event in events {
             client.receive(ClientboundEntityEvent {
@@ -318,10 +325,18 @@ fn a_warden_reads_its_pose_its_events_and_its_swing() {
 }
 
 #[test]
-fn a_damage_event_with_the_own_id_damages_the_local_player() {
+fn a_damage_and_a_hurt_with_the_own_id_reach_the_local_player_and_its_avatar() {
     const OWN_PLAYER: i32 = 7;
     let mut client = Client::new();
+    client
+        .app
+        .insert_resource(CurrentRegistries::new(test_registries().clone()));
     let player = client.app.world_mut().spawn(LocalPlayer).id();
+    let avatar = client
+        .app
+        .world_mut()
+        .spawn((LocalPlayerAvatar, Living::default()))
+        .id();
     client.join(JoinedGame {
         player_id: OWN_PLAYER,
         dimensions: Vec::new(),
@@ -346,6 +361,24 @@ fn a_damage_event_with_the_own_id_damages_the_local_player() {
             .collect::<Vec<_>>(),
         vec![player]
     );
+    let mut hurt = Living::default();
+    hurt.hurt();
+    let mut damaged = hurt.clone();
+    damaged.walk.hurt();
+    let world = client.app.world();
+    assert_eq!(world.get::<Living>(avatar), Some(&damaged));
+
+    client
+        .app
+        .world_mut()
+        .entity_mut(avatar)
+        .insert(Living::default());
+    client.receive(ClientboundHurtAnimation {
+        entity_id: VarInt(OWN_PLAYER),
+        yaw: 0.0,
+    });
+    let world = client.app.world();
+    assert_eq!(world.get::<Living>(avatar), Some(&hurt));
 }
 
 #[test]

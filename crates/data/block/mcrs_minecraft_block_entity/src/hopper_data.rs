@@ -1,7 +1,7 @@
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use crate::{ContainerData, Text};
 
@@ -29,6 +29,8 @@ struct HopperFields {
     #[serde(rename = "CustomName", default)]
     custom_name: Option<Text>,
     #[serde(default)]
+    lock: Option<NbtTag>,
+    #[serde(default)]
     components: Option<NbtCompound>,
     #[serde(rename = "TransferCooldown", default = "minus_one")]
     transfer_cooldown: i32,
@@ -46,6 +48,7 @@ impl<'de> Deserialize<'de> for HopperData {
                 loot_table_seed: fields.loot_table_seed,
                 items: fields.items,
                 custom_name: fields.custom_name,
+                lock: fields.lock,
                 components: fields.components,
             },
             transfer_cooldown: fields.transfer_cooldown,
@@ -55,7 +58,7 @@ impl<'de> Deserialize<'de> for HopperData {
 
 impl Serialize for HopperData {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut out = serializer.serialize_struct("HopperData", 9)?;
+        let mut out = serializer.serialize_struct("HopperData", 10)?;
         self.container.serialize_fields(&mut out)?;
         out.serialize_field("TransferCooldown", &self.transfer_cooldown)?;
         out.end()

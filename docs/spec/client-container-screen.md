@@ -195,6 +195,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   1. Pick up all can take from each entry (ITX-JAV-011).
   2. A drag can go to each entry (ITX-JAV-017).
   3. A double click can gather from each entry (CCS-DBL-002).
+- **Postconditions:** the server can hold button entries, which refuse each take and each place of a
+  click (INV-MNU-012). No packet tells the client which entries they are. Thus the client applies
+  steps 1 to 3 also to a button entry.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
@@ -258,9 +261,9 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Inputs:** the window area of CCS-LAY-001.
 - **Behavior:**
   1. The screen draws the background of an in-game screen (`client-widget.md`, WID-SCR-004).
-  2. It then draws the parts of the table. A part copies the source rectangle of the texture to
-     the same size at the destination. One texel is one GUI unit, and the texture is 256 × 256
-     texels.
+  2. It then draws the parts of the table. A part draws the source rectangle of the texture with
+     the size (w, h) at the destination, in GUI units. The nominal size of each texture is
+     256 × 256 (RPL-TEX-008, item 5, of `resource-pack-layers.md`).
 
 | Menu type | Texture | Source (x, y, w, h) | Destination (x, y) |
 |-----------|---------|---------------------|--------------------|
@@ -275,7 +278,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   unreadable or absent, and a texture of another size.
 
 Provenance: `source_suggested`; `black_box_confirmed` for the size of the three textures in the
-client jar. Kind: layout. Confidence: medium.
+client jar. Kind: layout. Confidence: medium. Experiment: RPL-EXP-10 of `resource-pack-layers.md`
+for the nominal size.
 
 ### CCS-LAY-003: The positions of the slots
 
@@ -520,8 +524,10 @@ Provenance: `source_suggested`. Kind: layout; unspecified for a change of `C` wi
      index. The pick key is the exception: its release gives a clone (CINV-GES-002, row 1).
      Outside the window area, Shift has no effect.
 - **Postconditions:** a player who holds a stack, presses Shift and moves over three slots
-  paints the three slots. The quick move occurs only when the player does not move to a second
-  slot.
+  paints the three slots. The quick move occurs only when the drag set is empty at the release. The
+  set is empty in these cases:
+  - The mouse did not move while the button was down.
+  - No entry that the pointer visited accepts the cursor stack (ITX-JAV-017).
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
@@ -596,9 +602,11 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
     quick move of `S`, and it sets `T` to the stack that `S` then holds. When the first quick move
     emptied `S`, `T` is empty and step 3 applies.
 - **Edge cases:** the conditions of step 4 read the stacks that the client shows before the first
-  click of step 4. Each click then has its result on the server as ITX-JAV-009 states.
+  click of step 4. Each click then has its result on the server as ITX-JAV-009 states. In the
+  inventory menu, the vanilla client reads other stacks (CCS-DEV-001).
 
-Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Step 4 in the inventory
+menu: `design`, kind deviation (CCS-DEV-001).
 
 ---
 
@@ -817,7 +825,29 @@ None.
 
 ## 8. Intentional deviations
 
-None.
+### CCS-DEV-001: The entries of a Shift double click in the inventory menu
+
+- **Rule:** CCS-DBL-003, step 4.
+- **Reference:** the vanilla client reads the conditions of step 4 for each entry after the clicks
+  on the entries before it. In the inventory menu, it examines the entries in the order 5 to 8, 45,
+  1 to 4, 0, and then 9 to 44. Thus a quick move can fill an empty hotbar slot, and the vanilla
+  client then also sends a quick move on that hotbar slot.
+- **Reason:** a stack that one release moves into an empty hotbar slot stays there. The return of
+  that stack at the same release is an accident of the reference.
+- **Visible to the client:** yes, in the inventory menu. In a generic menu, the two results are the
+  same. When the off hand holds such a stack, the slots that the stacks fill can also differ.
+
+  Example: `P[9]` and `P[10]` hold 64 stone each, and each other slot holds the empty stack. The
+  cursor holds 5 stone. The player does a Shift double click on `P[9]` and does not move the mouse.
+  The first release moves the stone of `P[9]` to `P[0]`. This table states the second release:
+
+  | Client | Entries of the quick moves | Slots with 64 stone after the release |
+  |--------|----------------------------|---------------------------------------|
+  | the reference | 10, 36, 37 | `P[9]`, `P[10]` |
+  | mcrs | 10, 36 | `P[1]`, `P[9]` |
+- **Bug reference:** none.
+- **Test:** for a Shift double click in the inventory menu, a differential test does not compare the
+  clicks at the release or the stacks after them.
 
 ---
 

@@ -8,7 +8,6 @@ use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_shape_codec::read_wire;
 use mcrs_minecraft_item_shape_codec::write_wire;
-use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
@@ -41,6 +40,62 @@ const DEVIATING: [Deviating; 1] = [Deviating {
     input: r#"{"loot_table":"minecraft:chests/x","seed":18446744073709551617}"#,
     json: r#"{"loot_table":"minecraft:chests/x","seed":9223372036854775807}"#,
 }];
+
+const NOT_READ_FROM_A_DATA_PACK: [(&str, &str); 16] = [
+    ("max_stack_size", "16.9"),
+    ("map_id", "2.7"),
+    ("profile", r#"{"id":[1.9,2,3,4]}"#),
+    ("container_loot", r#"{"loot_table":"chests/x","seed":1.9}"#),
+    ("container_loot", r#"{"loot_table":"chests/x","seed":1.5}"#),
+    (
+        "firework_explosion",
+        r#"{"shape":"large_ball","colors":[1.9,-2.9],"fade_colors":[],"has_trail":false}"#,
+    ),
+    (
+        "firework_explosion",
+        r#"{"shape":"star","colors":[1.5,-2.7],"fade_colors":[3.9]}"#,
+    ),
+    ("potion_contents", r#"{"custom_color":1.5}"#),
+    (
+        "suspicious_stew_effects",
+        r#"[{"id":"minecraft:speed","duration":1.9}]"#,
+    ),
+    ("lock", r#"{"count":2147483648}"#),
+    ("lock", r#"{"count":1.5}"#),
+    ("lock", r#"{"count":-2.5}"#),
+    ("lock", r#"{"count":{"min":1.9999,"max":2.0001}}"#),
+    (
+        "can_break",
+        r#"{"predicates":{"minecraft:damage":{"durability":1.5}}}"#,
+    ),
+    (
+        "can_break",
+        r#"{"predicates":{"minecraft:damage":{"durability":{"min":5.9,"max":5.1}}}}"#,
+    ),
+    (
+        "container_loot",
+        r#"{"loot_table":"minecraft:chests/x","seed":18446744073709551617}"#,
+    ),
+];
+
+pub(crate) fn read_golden_input(
+    component: ComponentType,
+    kind: &str,
+    input: &str,
+    saved: &NbtTag,
+) -> Result<Vec<u8>, String> {
+    let read = read_json(component, input);
+    if !NOT_READ_FROM_A_DATA_PACK.contains(&(kind, input)) {
+        return read.map_err(|error| format!("{kind} reads {input}: {error}"));
+    }
+    let saved = read_saved_value(component, TagDeserializer(saved))
+        .map_err(|error| format!("{kind} reads the recorded form of {input}: {error}"))?;
+    ensure(
+        !read.is_ok_and(|read| same_value(component, &read, &saved)),
+        || format!("a data pack file reads {kind} {input} as the game does"),
+    )?;
+    Ok(saved)
+}
 
 const LOW_BITS_ON_THE_WIRE: [(&str, &str); 1] = [(
     "lodestone_tracker",
@@ -187,7 +242,7 @@ pub(crate) fn same_value(component: ComponentType, left: &[u8], right: &[u8]) ->
 
 pub(crate) fn wire_matches(kind: &str, ours: &[u8], vanilla: &[u8]) -> bool {
     if NBT_ON_THE_WIRE.contains(&kind) {
-        same(&network_nbt_of(ours), &network_nbt_of(vanilla))
+        network_nbt_of(ours).eq_unordered(&network_nbt_of(vanilla))
     } else {
         ours == vanilla
     }
@@ -202,12 +257,12 @@ fn network_nbt_of(bytes: &[u8]) -> NbtTag {
     )
 }
 
-fn json(text: &str) -> NbtTag {
+pub(crate) fn json(text: &str) -> NbtTag {
     serde_json::from_str(text).expect("the text is JSON")
 }
 
 pub(crate) fn same_json(left: &str, right: &str) -> bool {
-    same(&json(left), &json(right))
+    json(left).eq_unordered(&json(right))
 }
 
 pub(crate) fn hash_of(component: ComponentType, value: Vec<u8>, scratch: &mut HashScratch) -> i32 {
@@ -254,7 +309,7 @@ fn check_saved_form_and_hash(
     let name = format!("minecraft:{kind}");
     let nbt = saved_value(&shaped_stack(component, value.to_vec()), &name);
     let recorded = network_nbt(row.nbt.as_deref().expect("a persistent row has NBT"));
-    ensure(same(&nbt, &recorded), || {
+    ensure(nbt.eq_unordered(&recorded), || {
         format!("{kind} nbt of {input}: {nbt:?} is not {recorded:?}")
     })?;
     let hash = hash_of(component, value.to_vec(), scratch);
@@ -272,12 +327,14 @@ fn check_persistent(
 ) -> Result<(), String> {
     let kind = &row.kind;
     let component = type_of(kind);
-    let value =
-        read_json(component, input).map_err(|error| format!("{kind} reads {input}: {error}"))?;
+    let expected = row.json.as_deref().expect("a persistent row has JSON");
+    let value = read_golden_input(component, kind, input, &json(expected))?;
     if let Some(case) = DEVIATING
         .iter()
         .find(|case| case.kind == kind && case.input == input)
     {
+        let value = read_saved_value(component, TagDeserializer(&json(input)))
+            .map_err(|error| format!("{kind} reads {input}: {error}"))?;
         let written = json_of(component, &value);
         return ensure(same_json(&written, case.json), || {
             format!("{}: {kind} json of {input}: {written}", case.deviation)
@@ -539,10 +596,7 @@ fn non_finite_floats_cross_the_wire() {
         .expect("a float above the largest float reads as infinity");
     let saved = Saved::new(SHAPES, tool, &value, names()).expect("the type is persistent");
     let nbt = to_nbt_tag(&saved).expect("an infinite speed has a saved form");
-    assert!(same(
-        &nbt,
-        &network_nbt(
-            "0a05001464656661756c745f6d696e696e675f73706565647f80000009000572756c6573000000000000"
-        )
-    ));
+    assert!(nbt.eq_unordered(&network_nbt(
+        "0a05001464656661756c745f6d696e696e675f73706565647f80000009000572756c6573000000000000"
+    )));
 }

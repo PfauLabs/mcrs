@@ -1,8 +1,8 @@
 use bitfield_struct::bitfield;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_protocol_field::player::ChatSession;
 use mcrs_minecraft_text::RawText;
-use mcrs_minecraft_wire::{Decode, Encode};
 use std::borrow::Cow;
 use uuid::Uuid;
 
@@ -23,19 +23,11 @@ pub struct PlayerListEntry<'a> {
     pub player_uuid: Uuid,
     pub username: &'a str,
     pub properties: Cow<'a, [Property]>,
-    pub chat_data: Option<ChatData<'a>>,
+    pub chat_session: Option<ChatSession<'a>>,
     pub listed: bool,
     pub ping: i32,
     pub game_mode: GameMode,
     pub display_name: Option<RawText<'a>>,
     pub list_order: i32,
     pub show_hat: bool,
-}
-
-#[derive(Clone, PartialEq, Debug, Encode, Decode)]
-pub struct ChatData<'a> {
-    pub session_id: Uuid,
-    pub key_expiry_time: i64,
-    pub public_key: &'a [u8],
-    pub public_key_signature: &'a [u8],
 }

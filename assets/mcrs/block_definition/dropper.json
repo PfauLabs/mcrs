@@ -45,10 +45,12 @@
         "down": "basedrum"
       },
       "minecraft:block_entity": {
+        "type": "minecraft:dropper",
         "container": {
           "slot_count": 9
         }
       },
+      "mcrs:opens_menu": true,
       "minecraft:destructible_by_mining": {
         "item_specific_speeds": [
           {

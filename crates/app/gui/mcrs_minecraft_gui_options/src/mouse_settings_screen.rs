@@ -8,6 +8,7 @@ use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
 use crate::option_sub_screen::{self, OptionList, option_sub_screen};
+use crate::option_toggle::OptionToggle;
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::option_caption;
@@ -69,6 +70,7 @@ fn sensitivity_caption(language: &ClientLanguage, sensitivity: f32) -> String {
 
 impl OptionScreen for MouseSettingsScreen {
     const DONE: WidgetId = option_sub_screen::DONE;
+    const TOGGLES: &'static [OptionToggle] = &[];
 
     fn menu(layout: OptionLayout, extent: GuiExtent, input: GuiInput) -> Option<Menu> {
         let widgets = mouse_settings_screen(extent, layout.language, layout.font, layout.options)?;

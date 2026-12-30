@@ -4,8 +4,8 @@ use crate::common::*;
 
 fn combined(world: &LightWorld, pos: BlockPos, sky_darken: u8) -> u8 {
     LightLevel::brightness(
-        world.light_at(pos, LightLayer::Block),
-        world.light_at(pos, LightLayer::Sky),
+        light_at(world, pos, LightLayer::Block),
+        light_at(world, pos, LightLayer::Sky),
         sky_darken,
     )
     .get()
@@ -223,9 +223,7 @@ fn loading_a_section_lets_light_in_from_its_neighbour() {
         block: state(GLOWSTONE),
     }]);
     assert_eq!(
-        world
-            .light_at(BlockPos::new(15, 8, 8), LightLayer::Block)
-            .get(),
+        light_at(&world, BlockPos::new(15, 8, 8), LightLayer::Block).get(),
         15
     );
 
@@ -235,16 +233,12 @@ fn loading_a_section_lets_light_in_from_its_neighbour() {
         blocks: Arc::new(filled(AIR)),
     }]);
     assert_eq!(
-        world
-            .light_at(BlockPos::new(16, 8, 8), LightLayer::Block)
-            .get(),
+        light_at(&world, BlockPos::new(16, 8, 8), LightLayer::Block).get(),
         14,
         "a section that has just appeared must be lit by what already surrounds it"
     );
     assert_eq!(
-        world
-            .light_at(BlockPos::new(20, 8, 8), LightLayer::Block)
-            .get(),
+        light_at(&world, BlockPos::new(20, 8, 8), LightLayer::Block).get(),
         10
     );
 }
@@ -265,9 +259,7 @@ fn unloading_a_section_takes_its_light_with_it() {
         block: state(GLOWSTONE),
     }]);
     assert_eq!(
-        world
-            .light_at(BlockPos::new(18, 8, 8), LightLayer::Block)
-            .get(),
+        light_at(&world, BlockPos::new(18, 8, 8), LightLayer::Block).get(),
         12
     );
 
@@ -275,12 +267,51 @@ fn unloading_a_section_takes_its_light_with_it() {
         pos: SectionPos::new(0, 0, 0),
     }]);
     assert_eq!(
-        world
-            .light_at(BlockPos::new(18, 8, 8), LightLayer::Block)
-            .get(),
+        light_at(&world, BlockPos::new(18, 8, 8), LightLayer::Block).get(),
         0,
         "the emitter is gone, and unloaded space is opaque rather than empty"
     );
+}
+
+#[test]
+fn a_column_that_leaves_and_comes_back_in_one_batch_is_lit_like_one_pass() {
+    const TOP: i32 = 2;
+    let slices = |row: i32| (0..=TOP).map(move |y| (y, if y == row { STONE } else { AIR }));
+    let open = -1;
+    for (around, before, after) in [
+        (open, open, TOP),
+        (open, TOP, open),
+        (TOP, open, 0),
+        (TOP, 1, 0),
+    ] {
+        let load = |x: i32, z: i32, row: i32| {
+            slices(row).map(move |(y, block)| Edit::LoadSection {
+                entity: 0,
+                pos: SectionPos::new(x, y, z),
+                blocks: Arc::new(filled(block)),
+            })
+        };
+        let mut world = TestWorld::new(3, TOP + 1, 3);
+        let centre = SectionPos::new(1, 0, 1);
+        world.world.update_now((0..3).flat_map(|z| {
+            (0..3).flat_map(move |x| {
+                let row = if (x, z) == (centre.x, centre.z) {
+                    before
+                } else {
+                    around
+                };
+                load(x, z, row)
+            })
+        }));
+
+        let leave = (0..=TOP).map(|y| Edit::UnloadSection {
+            pos: SectionPos::new(centre.x, y, centre.z),
+        });
+        world
+            .world
+            .update_now(leave.chain(load(centre.x, centre.z, after)));
+        world.check_against_reference();
+    }
 }
 
 #[test]
@@ -450,21 +481,15 @@ fn uniform_sections_agree_with_the_reference_solver() {
     world.update_now(loads);
 
     assert_eq!(
-        world
-            .light_at(BlockPos::new(8, 47, 8), LightLayer::Sky)
-            .get(),
+        light_at(&world, BlockPos::new(8, 47, 8), LightLayer::Sky).get(),
         15
     );
     assert_eq!(
-        world
-            .light_at(BlockPos::new(8, 32, 8), LightLayer::Sky)
-            .get(),
+        light_at(&world, BlockPos::new(8, 32, 8), LightLayer::Sky).get(),
         15
     );
     assert_eq!(
-        world
-            .light_at(BlockPos::new(8, 31, 8), LightLayer::Sky)
-            .get(),
+        light_at(&world, BlockPos::new(8, 31, 8), LightLayer::Sky).get(),
         14
     );
 

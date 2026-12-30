@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use crate::{TICK, Upkeep, announce_loaded, answer_upkeep, connect, unix_now};
+use crate::{TICK, Upkeep, announce_loaded, answer_upkeep, connect};
 use anyhow::Context;
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -18,6 +18,7 @@ use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,
 };
+use mcrs_process_usage::unix_now;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::MissedTickBehavior;
 

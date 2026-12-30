@@ -1,22 +1,24 @@
+#![cfg_attr(windows, feature(windows_unix_domain_sockets))]
+
 mod chord;
-#[cfg(unix)]
+#[cfg(not(target_family = "wasm"))]
 mod control;
-#[cfg(unix)]
+#[cfg(not(target_family = "wasm"))]
 mod control_plugin;
-#[cfg(unix)]
+#[cfg(not(target_family = "wasm"))]
 mod controlled_client;
-#[cfg(unix)]
+#[cfg(not(target_family = "wasm"))]
 mod input_script;
 mod key_name;
 mod reply;
 mod request;
 
 pub use chord::Chord;
-#[cfg(unix)]
+#[cfg(not(target_family = "wasm"))]
 pub use control::Control;
-#[cfg(unix)]
+#[cfg(not(target_family = "wasm"))]
 pub use control_plugin::ControlPlugin;
-#[cfg(unix)]
+#[cfg(not(target_family = "wasm"))]
 pub use controlled_client::{GuiScale, Meshed};
 pub use reply::BlockState;
 pub use reply::CursorGrab;

@@ -1,5 +1,5 @@
 use crate::keyword_error::KeywordError;
-use mcrs_command_reader::{Argument, Reader, StringArgument};
+use mcrs_command_reader::{Argument, ArgumentType, Reader, StringArgument};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::text_matches;
 use mcrs_minecraft_core::LookAnchor;
@@ -15,10 +15,12 @@ impl GameModeArgument {
     }
 }
 
-impl<S> Argument<S> for GameModeArgument {
+impl ArgumentType for GameModeArgument {
     type Value<'a> = GameMode;
     type Error = KeywordError;
+}
 
+impl<S> Argument<S> for GameModeArgument {
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<GameMode, SyntaxError<KeywordError>> {
         let word = StringArgument::Word.read(reader)?.span;
         word.text(reader.input()).parse().map_err(|_| {
@@ -45,10 +47,12 @@ impl EntityAnchorArgument {
     }
 }
 
-impl<S> Argument<S> for EntityAnchorArgument {
+impl ArgumentType for EntityAnchorArgument {
     type Value<'a> = LookAnchor;
     type Error = KeywordError;
+}
 
+impl<S> Argument<S> for EntityAnchorArgument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,
@@ -87,10 +91,12 @@ impl HeightmapArgument {
     }
 }
 
-impl<S> Argument<S> for HeightmapArgument {
+impl ArgumentType for HeightmapArgument {
     type Value<'a> = HeightmapName;
     type Error = KeywordError;
+}
 
+impl<S> Argument<S> for HeightmapArgument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

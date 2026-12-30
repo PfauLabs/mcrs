@@ -1,46 +1,48 @@
-use std::num::NonZeroUsize;
-
+use crate::VanillaItemEntityPlugin;
+#[cfg(feature = "gameplay")]
 use crate::{
-    GeneratorOrderPlugin, VanillaBlocksPlugin, VanillaFallingBlockPlugin, VanillaItemEntityPlugin,
+    VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaDeathDropsPlugin,
+    VanillaDeathMessagesPlugin, VanillaEnvironmentDamagePlugin, VanillaFallingBlockPlugin,
+    VanillaMobLootPlugin, VanillaMobsPlugins, VanillaPlayerAttackPlugin,
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
+#[cfg(feature = "commands")]
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_datapack::REPOSITORY_PACKS;
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_generation::GenerationPlugin;
+#[cfg(feature = "gameplay")]
+use mcrs_minecraft_engine_block::BlockBreakPlugin;
+use mcrs_minecraft_engine_column_streams::LiveColumnsPlugin;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, refuse_start};
 use mcrs_minecraft_engine_mob_effect::MobEffectPlugin;
+use mcrs_minecraft_engine_player::PlayerSwingBroadcastPlugin;
 use mcrs_minecraft_engine_player_death::PlayerDeathPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
-use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
-use mcrs_minecraft_vanilla_chat::{
-    ChatCommandsPlugin, ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin,
-};
+#[cfg(feature = "commands")]
+use mcrs_minecraft_vanilla_chat::ChatCommandsPlugin;
+use mcrs_minecraft_vanilla_chat::{ChatPlugin, JoinAnnouncerPlugin, LeaveAnnouncerPlugin};
+#[cfg(feature = "commands")]
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+#[cfg(feature = "commands")]
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
-use mcrs_minecraft_vanilla_environment_damage::DrowningPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
-use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
-use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
-use mcrs_minecraft_vanilla_server_state::{
-    ServerStateCommandsPlugin, ServerStatePlugin, VanillaDifficultyRequestsPlugin,
-};
+#[cfg(feature = "commands")]
+use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
+use mcrs_minecraft_vanilla_server_state::{ServerStatePlugin, VanillaDifficultyRequestsPlugin};
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
-use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
+#[cfg(feature = "worldgen")]
+use mcrs_minecraft_vanilla_worldgen::{StructuresPlugin, WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
+#[cfg(feature = "worldgen")]
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
-
-const LIGHT_SHARE_OF_BUDGET: usize = 3;
-const LIGHT_STAGES_PER_DIMENSION: usize = 2;
 
 pub struct MinecraftServerPlugins {
     pub core: ServerCorePlugin,
     pub worlds: DimensionWorldsPlugin,
+    #[cfg(feature = "worldgen")]
     pub world_gen: WorldGenPlugin,
     pub lighting: LightingPlugin,
     pub respawn: VanillaRespawnPlugin,
@@ -49,93 +51,92 @@ pub struct MinecraftServerPlugins {
 
 impl Default for MinecraftServerPlugins {
     fn default() -> Self {
-        Self {
-            core: ServerCorePlugin {
-                builtin_assets: mcrs_minecraft_worldgen_builtin::asset,
-                local_packs: REPOSITORY_PACKS.map(str::to_owned).to_vec(),
-                ..Default::default()
-            },
-            worlds: DimensionWorldsPlugin::default(),
-            world_gen: WorldGenPlugin::default(),
-            lighting: LightingPlugin::default(),
-            respawn: VanillaRespawnPlugin::default(),
-            network: ServerNetworkPlugin::default(),
-        }
+        Self::over(ServerNetworkPlugin::default())
     }
 }
 
 impl MinecraftServerPlugins {
+    fn over(network: ServerNetworkPlugin) -> Self {
+        Self {
+            core: ServerCorePlugin {
+                #[cfg(feature = "worldgen")]
+                builtin_assets: mcrs_minecraft_worldgen_builtin::asset,
+                ..Default::default()
+            },
+            worlds: DimensionWorldsPlugin::default(),
+            #[cfg(feature = "worldgen")]
+            world_gen: WorldGenPlugin::default(),
+            lighting: LightingPlugin,
+            respawn: VanillaRespawnPlugin::default(),
+            network,
+        }
+    }
+
     #[must_use]
     pub fn with_local_packs(mut self, extra: impl IntoIterator<Item = String>) -> Self {
         self.core.local_packs.extend(extra);
         self
     }
 
-    #[must_use]
-    pub fn with_thread_budget(mut self, threads: NonZeroUsize) -> Self {
-        let per_stage =
-            NonZeroUsize::new(threads.get() / LIGHT_SHARE_OF_BUDGET / LIGHT_STAGES_PER_DIMENSION)
-                .unwrap_or(NonZeroUsize::MIN);
-        let generation = threads
-            .get()
-            .saturating_sub(per_stage.get().saturating_mul(LIGHT_STAGES_PER_DIMENSION));
-        self.world_gen.threads_per_dimension =
-            NonZeroUsize::new(generation).unwrap_or(NonZeroUsize::MIN);
-        self.lighting.threads_per_stage = per_stage;
-        self
-    }
-
     pub fn embedded() -> Self {
-        let defaults = Self::default();
-        Self {
-            core: ServerCorePlugin {
-                owns_task_pools: false,
-                ..defaults.core
-            },
-            network: ServerNetworkPlugin::embedded(),
-            ..defaults
-        }
+        let mut plugins = Self::over(ServerNetworkPlugin::embedded());
+        plugins.core.owns_task_pools = false;
+        plugins
     }
 }
 
 impl PluginGroup for MinecraftServerPlugins {
     fn build(self) -> PluginGroupBuilder {
-        PluginGroupBuilder::start::<Self>()
-            .add(self.core)
-            .add(WorldgenRegistriesPlugin)
+        let group = PluginGroupBuilder::start::<Self>().add(self.core);
+        #[cfg(feature = "commands")]
+        let group = group
             .add(CommandPlugin::<VanillaCommands>::new())
             .add(VanillaCommandsPlugin)
+            .add(ServerStateCommandsPlugin)
+            .add(ChatCommandsPlugin);
+        #[cfg(feature = "worldgen")]
+        let group = group.add(WorldgenRegistriesPlugin).add(LocateCommandPlugin);
+        let group = group
             .add(ServerStatePlugin)
             .add(VanillaDifficultyRequestsPlugin)
-            .add(ServerStateCommandsPlugin)
-            .add(ChatCommandsPlugin)
             .add(JoinAnnouncerPlugin)
             .add(LeaveAnnouncerPlugin)
-            .add(LocateCommandPlugin)
             .add(self.worlds)
+            .add(LiveColumnsPlugin)
             .add(VanillaChatPlugin)
             .add(VanillaEntityPhysicsPlugin)
             .add(VanillaPlayerPosePlugin)
             .add(VanillaLandedFlightPlugin)
             .add(VanillaEntityAttributesPlugin)
-            .add(self.respawn)
+            .add(self.respawn);
+        #[cfg(feature = "gameplay")]
+        let group = group
             .add(VanillaDeathDropsPlugin)
+            .add(VanillaMobLootPlugin)
             .add(VanillaDeathMessagesPlugin)
-            .add(VanillaEnvironmentDamagePlugin)
+            .add(VanillaEnvironmentDamagePlugin);
+        let group = group
             .add(VanillaSprintAttributePlugin)
             .add(VanillaCreativeRangePlugin)
-            .add(VanillaItemEntityPlugin)
+            .add(VanillaItemEntityPlugin);
+        #[cfg(feature = "gameplay")]
+        let group = group
             .add(VanillaFallingBlockPlugin)
-            .add(VanillaBlocksPlugin::default())
-            .add(VanillaMobAiPlugin)
-            .add(InventoryPersistencePlugin)
-            .add(VanillaBlockPlacePlugin)
-            .add(VanillaSwingPlugin)
-            .add(VanillaPlayerAttackPlugin)
-            .add(GenerationPlugin)
-            .add(self.world_gen)
+            .add(VanillaBlocksPlugin)
+            .add(BlockBreakPlugin)
+            .add_group(VanillaMobsPlugins);
+        let group = group.add(InventoryPersistencePlugin);
+        #[cfg(feature = "gameplay")]
+        let group = group.add(VanillaBlockPlacePlugin);
+        let group = group
+            .add(PlayerSwingBroadcastPlugin)
+            .add(VanillaSwingPlugin);
+        #[cfg(feature = "gameplay")]
+        let group = group.add(VanillaPlayerAttackPlugin);
+        #[cfg(feature = "worldgen")]
+        let group = group.add(self.world_gen).add(StructuresPlugin);
+        group
             .add(FlatWorldgenPlugin)
-            .add(GeneratorOrderPlugin)
             .add(self.lighting)
             .add(self.network)
     }
@@ -192,52 +193,13 @@ impl Plugin for VanillaCreativeRangePlugin {
     }
 }
 
-pub struct VanillaBlockPlacePlugin;
-
-impl Plugin for VanillaBlockPlacePlugin {
-    fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(BlockPlacePlugin);
-    }
-}
-
-pub struct VanillaPlayerAttackPlugin;
-
-impl Plugin for VanillaPlayerAttackPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(PlayerAttackPlugin);
-    }
-}
-
 pub struct VanillaChatPlugin;
 
 impl Plugin for VanillaChatPlugin {
     fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(ChatPlugin);
+        app.add_plugins(ChatPlugin);
+        #[cfg(feature = "commands")]
         app.add_dimension_plugin(crate::operator_broadcast::OperatorBroadcastPlugin);
-    }
-}
-
-pub struct VanillaDeathDropsPlugin;
-
-impl Plugin for VanillaDeathDropsPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(DeathDropsPlugin);
-    }
-}
-
-pub struct VanillaDeathMessagesPlugin;
-
-impl Plugin for VanillaDeathMessagesPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(DeathMessagesPlugin);
-    }
-}
-
-pub struct VanillaEnvironmentDamagePlugin;
-
-impl Plugin for VanillaEnvironmentDamagePlugin {
-    fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(DrowningPlugin);
     }
 }
 
@@ -246,5 +208,15 @@ pub struct VanillaSwingPlugin;
 impl Plugin for VanillaSwingPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(SwingPlugin);
+    }
+
+    fn finish(&self, app: &mut App) {
+        if !app.is_plugin_added::<PlayerSwingBroadcastPlugin>() {
+            refuse_start(
+                app,
+                self.name(),
+                std::any::type_name::<PlayerSwingBroadcastPlugin>(),
+            );
+        }
     }
 }

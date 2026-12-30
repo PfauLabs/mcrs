@@ -1,6 +1,6 @@
 use crate::fixture::{
     DEEPSLATE, EXTERNAL, Fixture, GZIP, LZ4, NONE, TestRegistry, ZLIB, block, chunk_nbt,
-    chunk_parser, compress, container, nbt_bytes, section,
+    chunk_parser, compress, container, nbt_bytes, read_region_record, section,
 };
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -26,14 +26,14 @@ fn external_chunks_come_from_the_mcc_file() {
         region.present().collect::<Vec<_>>(),
         vec![ColumnPos::new(33, 2)]
     );
-    let chunk = region
-        .read_record(
-            ColumnPos::new(33, 2),
-            chunk_parser(ColumnPos::new(33, 2), &TestRegistry::default()),
-        )
-        .unwrap()
-        .unwrap()
-        .value;
+    let chunk = read_region_record(
+        &region,
+        ColumnPos::new(33, 2),
+        chunk_parser(ColumnPos::new(33, 2), &TestRegistry::default()),
+    )
+    .unwrap()
+    .unwrap()
+    .value;
     assert_eq!(chunk.pos.x, 33);
     assert_eq!(chunk.sections[0].block_states, Some(Homogeneous(DEEPSLATE)));
 }
@@ -42,13 +42,12 @@ fn external_chunks_come_from_the_mcc_file() {
 fn a_missing_mcc_file_is_a_loud_error() {
     let fixture = Fixture::new("external_missing");
     let path = fixture.region(0, 0, &[(0, 0, ZLIB | EXTERNAL, Vec::new())]);
-    let err = RegionFile::open(&path)
-        .unwrap()
-        .read_record(
-            ColumnPos::new(0, 0),
-            chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
-        )
-        .unwrap_err();
+    let err = read_region_record(
+        &RegionFile::open(&path).unwrap(),
+        ColumnPos::new(0, 0),
+        chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
+    )
+    .unwrap_err();
     assert!(
         matches!(err.kind, RegionErrorKind::MissingExternal { .. }),
         "{err}"
@@ -84,7 +83,8 @@ fn an_external_record_whose_file_has_another_method_reads_with_the_method_of_its
             Vec::new()
         };
         let path = fixture.region(0, 0, &[(0, 0, stub, record)]);
-        let read = RegionFile::open(&path).unwrap().read_record(
+        let read = read_region_record(
+            &RegionFile::open(&path).unwrap(),
             ColumnPos::new(0, 0),
             chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
         );

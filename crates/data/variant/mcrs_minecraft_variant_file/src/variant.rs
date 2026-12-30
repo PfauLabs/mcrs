@@ -23,7 +23,6 @@ macro_rules! spawning_variant {
     ) => {
         #[registry_value]
         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-        #[serde(deny_unknown_fields)]
         pub struct $file<M: Refs = Resolved> {
             $($(#[$field_meta])* pub $field: $ty,)+
             pub spawn_conditions: Vec<SpawnSelector<M>>,

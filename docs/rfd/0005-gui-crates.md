@@ -9,6 +9,9 @@ It also proposes a retained GUI scene and a screen model that a dialog screen ca
 if you touch a screen of the client, if you plan the dialog screen, or if you wonder why the GUI
 is not one crate.
 
+Superseded: the lint driver of the repository was removed, and `docs/ecs-lint.md` with it. No
+automatic check gives the ECS lint results that this page records.
+
 ## The problem
 
 The crate `mcrs_minecraft_client_gui` has one flat `src/` and its only consumer is
@@ -421,7 +424,9 @@ backgrounds from `menu_geometry`. The new design:
 - `gui_container` registers the container backgrounds. `menu_background` moves to
   `gui_container` and keeps only the containers.
 - `gui_creative` registers the tab sprites, the scroller sprites and the creative backgrounds.
-- The atlas keeps its list of generic GUI sprites, for example the widgets and the glint.
+- The plugin of each HUD element and the plugin of the chat register the sprites that they draw.
+- The atlas keeps only `GuiSpriteId`, `GuiTextureId` and the glint. `StitchRequests` is the only
+  way to add another texture.
 - `gui_atlas` loses its edges to `menu_geometry` and `menu_key`.
 
 **The model crate.** The atlas uses `ResourceSet`, `decode_png`, `missing_pixels` and
@@ -674,7 +679,7 @@ The proposal inverts these edges. The kernel keeps only the pure state machine.
   The kernel does not know creative. `Hover` stays in the client; the kernel has `gesture_hit`.
 - `gui_creative` maps `CreativeHit` to that value. `creative_clicks` holds the map.
 - The kernel takes slot indices, not `Entity`. It reads the menu through the small trait
-  `MenuView` with the one empty host `NoMenu`, as `BodyView` and `NoBodies` in
+  `MenuView` with the one empty host `NoMenu`, as `EntityColliders` and `NoEntities` in
   `mcrs_minecraft_physics` do. `MenuView` gives the presence of the carried stack and of an entry,
   the drag rules of an entry, and `knows_drag_rules`.
 - The double click remembers a stack. The stack type is the associated type `MenuView::Stack`,
@@ -1353,7 +1358,7 @@ The step is done.
   the atlas load. It does not depend on `bevy_render`. `GuiImages` has no extract derive.
   `GuiPlugin` holds the extract of `GuiImages` and adds its `ExtractResourcePlugin`. The texture
   types come from `wgpu-types`. Step 8 gives that extract to `GuiRenderPlugin`.
-- The atlas also makes these names public: `build_gui_atlas`, `BLANK`, `GUI_TEXTURES`, `Border`,
+- The atlas also makes these names public: `build_gui_atlas`, `BLANK`, `Border`,
   `background_region` and the accessors of `GuiAtlasLayout`, `GuiSprite` and `GuiImages`.
 - `mcrs_minecraft_gui_scene` holds the size, the pointer, the layers, the quads, the phases, the
   fade, the generic draw gates and the state of the F3 chord. `GuiScenePlugin` has the field

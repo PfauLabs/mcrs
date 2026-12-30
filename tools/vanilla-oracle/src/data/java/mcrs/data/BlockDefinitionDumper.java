@@ -61,6 +61,7 @@ import net.minecraft.world.level.block.DropExperienceEntityBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -379,6 +380,9 @@ public final class BlockDefinitionDumper {
         if (state.hasBlockEntity()) {
             components.put("minecraft:block_entity", blockEntity(state));
         }
+        if (MenuProbe.opensMenu(state, pos)) {
+            components.put("mcrs:opens_menu", new JsonPrimitive(true));
+        }
         if (state.isSignalSource()) {
             components.put("minecraft:redstone_producer", redstoneProducer(state, level, pos));
         }
@@ -550,12 +554,27 @@ public final class BlockDefinitionDumper {
     private static JsonObject blockEntity(BlockState state) {
         JsonObject blockEntity = new JsonObject();
         BlockEntity entity = state.getBlock() instanceof EntityBlock owner ? owner.newBlockEntity(PROBE_POS, state) : null;
+        blockEntity.addProperty("type", BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntityType(state, entity)).toString());
         if (entity instanceof Container container) {
             JsonObject inventory = new JsonObject();
             inventory.addProperty("slot_count", container.getContainerSize());
             blockEntity.add("container", inventory);
         }
         return blockEntity;
+    }
+
+    private static BlockEntityType<?> blockEntityType(BlockState state, BlockEntity entity) {
+        if (entity != null) {
+            return entity.getType();
+        }
+        List<BlockEntityType<?>> claiming = BuiltInRegistries.BLOCK_ENTITY_TYPE.stream()
+            .filter(type -> type.isValid(state))
+            .<BlockEntityType<?>>map(type -> type)
+            .toList();
+        if (claiming.size() != 1) {
+            throw new IllegalStateException(state + " has a block entity and " + claiming.size() + " block entity types claim it");
+        }
+        return claiming.get(0);
     }
 
     private static void assertDerivable(BlockState state, BlockGetter level, BlockPos pos) {
@@ -684,7 +703,7 @@ public final class BlockDefinitionDumper {
             | `minecraft:instrument_sound` | the instrument of a note block next to the state, under `up` when the instrument sounds from a note block above it and `down` otherwise |
             | `minecraft:replaceable` | present when placing a block can replace the state |
             | `minecraft:flammable` | `catch_chance_modifier` the ignite odds and `destroy_chance_modifier` the burn odds of the state, both always written; `lava_flammable` when lava can set the state on fire; absent when both odds are 0 and lava cannot set the state on fire |
-            | `minecraft:block_entity` | present when the state has a block entity, with `container.slot_count` when the block entity is a container |
+            | `minecraft:block_entity` | present when the state has a block entity, with `type` its block entity type and `container.slot_count` when the block entity is a container |
             | `minecraft:loot` | the loot table of the block, absent when the block has none |
             | `minecraft:placement_filter` | where the neighbours must be for the block to stay, see below |
             | `minecraft:support` | the support shape, when it is not the collision shape, see below |
@@ -808,6 +827,7 @@ public final class BlockDefinitionDumper {
             | `mcrs:use_shape_for_light_occlusion` | whether the occlusion shape blocks light at all | The light engine reads it to decide whether the occlusion shape counts at all, so it is behaviour and not a hint. Bedrock's light model is one integer per block and has no occlusion shape to switch on |
             | `mcrs:emissive_rendering` | the state is drawn at full brightness | The nearest Bedrock field, `material_instances.face_dimming`, turns off directional shading rather than lighting, and lives in a component that must accompany `minecraft:geometry` |
             | `mcrs:occlusion_shade` | the factor by which the state darkens the corners of the faces next to it | Bedrock has no per-state value for the darkening of corners. Written only when the value differs from 0.2 for a full collision box and 1.0 otherwise |
+            | `mcrs:opens_menu` | the block opens a menu for the player | `minecraft:crafting_table` declares only a crafting grid; Bedrock states no menu for any other block. Absent for a state that opens no menu, such as a lectern without a book |
             | `mcrs:fluid_state` | the fluid in the state | `liquid_detection.can_contain_liquid` states that a block *can* be waterlogged. It carries no level, no source flag, and `liquid_type` accepts only water, so lava and flowing water have nowhere to go |
             | `mcrs:experience_drop` | the experience range that breaking the block drops | Bedrock has no experience component at all; its ores drop experience from the loot table's `minecraft:furnace_smelt`-era behaviour rather than a declared range. The value is an int provider, so a constant is a bare integer and anything else is the dispatched object. Absent for a block without a range: the spawner and the creaking heart compute their amount in code |
             | `mcrs:solid` | the solid value, when the collision shape does not give it, see below | Bedrock has no solid flag; the value is the one that the data pack predicate `minecraft:solid` and the placement filters read |

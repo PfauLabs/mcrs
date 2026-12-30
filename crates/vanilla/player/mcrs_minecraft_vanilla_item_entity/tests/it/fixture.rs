@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::Baked;
 use std::sync::LazyLock;
 
 use bevy_app::App;
@@ -5,6 +6,7 @@ use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
+use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
@@ -13,24 +15,22 @@ use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
-use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_dimension::{
-    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
-};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, EntityIdCounter};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
+use mcrs_minecraft_engine_physics_fixtures::load_section;
+use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
+use mcrs_minecraft_engine_world::DimensionPlugin;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::Count;
@@ -40,6 +40,7 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
@@ -79,54 +80,38 @@ pub fn app() -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let blocks = TestBlocks::new();
     let stone = blocks.stone;
-    let mut ids = CellEntityIds::default();
-    ids.add(EntityIdRange::starting_at(2).expect("a small range"));
     let mut app = App::new();
-    app.configure_sets(
-        FixedUpdate,
-        (
-            TickSet::DomainInput,
-            TickSet::ClientInput,
-            TickSet::Simulate,
-            TickSet::WorldWrite,
-            TickSet::Project,
-            TickSet::Output,
-        )
-            .chain(),
-    )
-    .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
-    .insert_resource(ids)
-    .insert_resource(PhysicsTables::new(Tables::new(blocks.table)))
-    .init_resource::<BirthClock>()
-    .insert_resource(*TABLE)
-    .insert_resource(CurrentRegistries::new(test_registries().clone()))
-    .add_plugins((
-        ItemPlugin,
-        EntityMotionPlugin,
-        EntityMotionReplicationPlugin,
-        ItemEntityPlugin,
-    ))
-    .add_systems(FixedUpdate, advance_clock.in_set(TickSet::DomainInput));
+    app.configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
+        .init_resource::<EntityIdCounter>()
+        .insert_resource(Baked::new(Tables::new(blocks.table)))
+        .init_resource::<BirthClock>()
+        .insert_resource(*TABLE)
+        .insert_resource(CurrentRegistries::new(test_registries().clone()))
+        .add_plugins((
+            DimensionPlugin,
+            ItemPlugin,
+            EntityMotionPlugin,
+            EntityMotionReplicationPlugin,
+            ItemEntityPlugin,
+        ))
+        .add_systems(FixedUpdate, advance_clock.in_set(TickSet::DomainInput));
     let world = app.world_mut();
-    let mut index = SectionIndex::new();
+    let dimension = world
+        .spawn((
+            Dimension,
+            DimensionTypeConfig::new(-64, 384),
+            SectionIndex::new(),
+            ColumnIndex::default(),
+        ))
+        .id();
     for x in -1..=1 {
         for z in -1..=1 {
             for y in -4..=3 {
                 let state = if y < 0 { stone } else { BlockStateId::AIR };
-                let pos = SectionPos::new(x, y, z);
-                let section = world.spawn_empty().id();
-                index.insert(pos, section);
-                index.land(
-                    pos,
-                    section,
-                    ChunkBlocks::new(SectionStates::homogeneous(state)),
-                    None,
-                    Ticking::Static,
-                );
+                load_section(world, dimension, SectionPos::new(x, y, z), state);
             }
         }
     }
-    world.spawn((Dimension, DimensionTypeConfig::new(-64, 384), index));
     app.edit_schedule(FixedUpdate, |schedule| {
         schedule.set_build_settings(ScheduleBuildSettings {
             ambiguity_detection: LogLevel::Error,
@@ -166,7 +151,7 @@ pub fn collector(world: &mut World, feet: DVec3, mode: Collect) -> Entity {
             ItemCollector {
                 id: PLAYER_ID,
                 uuid: PLAYER,
-                bounds: Aabb::of_body(feet, 0.6, 1.8),
+                bounds: Aabb::of_entity(feet, 0.6, 1.8),
                 vehicle: None,
                 mode,
             },
@@ -178,14 +163,14 @@ pub fn move_collector(world: &mut World, collector: Entity, feet: DVec3) {
     world
         .get_mut::<ItemCollector>(collector)
         .expect("a collector")
-        .bounds = Aabb::of_body(feet, 0.6, 1.8);
+        .bounds = Aabb::of_entity(feet, 0.6, 1.8);
 }
 
 pub fn items(world: &mut World) -> Vec<(Entity, DVec3, u8, ItemEntity)> {
     let mut items: Vec<(Entity, DVec3, u8, ItemEntity)> = world
-        .query::<(Entity, &Dropped, &Count, &ItemEntity)>()
+        .query_filtered::<(Entity, &Transform, &Count, &ItemEntity), With<Dropped>>()
         .iter(world)
-        .map(|(stack, dropped, count, item)| (stack, dropped.pos, count.get(), *item))
+        .map(|(stack, placed, count, item)| (stack, placed.translation, count.get(), *item))
         .collect();
     items.sort_by(|left, right| left.1.x.total_cmp(&right.1.x));
     items

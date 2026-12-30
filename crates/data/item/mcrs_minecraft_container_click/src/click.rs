@@ -2,6 +2,7 @@ use crate::ButtonBinding;
 use crate::ClickInput;
 use crate::ClickKind;
 use crate::Clicked;
+use crate::EntryPress;
 use crate::Gesture;
 use crate::StackPresence;
 
@@ -72,6 +73,29 @@ impl Click {
                 Self::on_target_stack(clicked, input, ClickKind::Clone, LEFT_BUTTON)
             }
             Gesture::PickKey => None,
+        }
+    }
+
+    #[must_use]
+    pub fn entry_press(self) -> Option<EntryPress> {
+        match (self.kind, self.button) {
+            (ClickKind::PickUp, LEFT_BUTTON) => Some(EntryPress::Primary),
+            (ClickKind::PickUp, RIGHT_BUTTON) => Some(EntryPress::Secondary),
+            (ClickKind::QuickMove, LEFT_BUTTON) => Some(EntryPress::ShiftPrimary),
+            (ClickKind::QuickMove, RIGHT_BUTTON) => Some(EntryPress::ShiftSecondary),
+            (ClickKind::Swap, OFFHAND_SWAP_BUTTON) => Some(EntryPress::OffHandKey),
+            (ClickKind::Swap, slot) if slot < HOTBAR_KEYS => Some(EntryPress::HotbarKey { slot }),
+            (ClickKind::Throw, LEFT_BUTTON) => Some(EntryPress::DropOneKey),
+            (ClickKind::Throw, _) => Some(EntryPress::DropStackKey),
+            (ClickKind::Clone, _) => Some(EntryPress::PickItem),
+            (
+                ClickKind::PickUp
+                | ClickKind::QuickMove
+                | ClickKind::Swap
+                | ClickKind::Drag
+                | ClickKind::PickUpAll,
+                _,
+            ) => None,
         }
     }
 

@@ -54,6 +54,19 @@ where
     let view = View { menu, slots };
     let carried = view.cursor().ok()?.stack?;
     let target = view.entry(index).ok()?;
-    let entry = drag_entry(&view, index, &target, carried)?;
-    view.place(&target, carried).then_some(entry)
+    joins(&view, index, &target, carried)
+}
+
+pub(crate) fn joins<M, S>(
+    view: &View<'_, M, S>,
+    index: u16,
+    target: &Seat<S>,
+    carried: Planned<S::Stack>,
+) -> Option<DragEntry>
+where
+    M: Menu<Slot = S::Slot>,
+    S: Slots,
+{
+    let entry = drag_entry(view, index, target, carried)?;
+    (view.menu.is_button(index) || view.place(target, carried)).then_some(entry)
 }

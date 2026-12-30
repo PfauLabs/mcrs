@@ -1,5 +1,6 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol_translation_core::Direction;
 
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::configuration::{
@@ -10,16 +11,17 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_protocol::record_packets;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v773::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
+use mcrs_minecraft_protocol_translation_core::decode_registry_data;
 use mcrs_minecraft_protocol_translation_core::{Frame, put_raw};
-use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, Outcome, RegistryEntry};
-use mcrs_minecraft_protocol_translation_rules::{decode_registry_data, decode_tags};
+use mcrs_minecraft_protocol_translation_rules::decode_tags;
+use mcrs_minecraft_protocol_translation_rules::{AddedTag, Ctx, Handled, Outcome, RegistryEntry};
 use mcrs_minecraft_protocol_translation_rules::{drop_source_only_effects, translate_registry};
 use mcrs_minecraft_protocol_translation_rules::{insert_packet, map_tags, no_before, no_claim};
 
 use crate::biome;
+use crate::body;
 use crate::climate::Climate;
 use crate::dimension;
-use crate::saved;
 use crate::state::State;
 
 const BIOME: &str = "minecraft:worldgen/biome";
@@ -34,6 +36,11 @@ const DIMENSION_TAGS: [(&str, &str); 3] = [
     (IS_NETHER, "minecraft:the_nether"),
     (IS_END, "minecraft:the_end"),
 ];
+const ADDED_TAGS: [AddedTag; 1] = [AddedTag {
+    registry: "minecraft:item",
+    name: rl!("minecraft:enchantable/sword"),
+    sources: &["minecraft:enchantable/sweeping"],
+}];
 const HAS_CLOSER_WATER_FOG: ResourceLocation<'static> = rl!("minecraft:has_closer_water_fog");
 const PLAYS_UNDERWATER_MUSIC: ResourceLocation<'static> = rl!("minecraft:plays_underwater_music");
 
@@ -120,14 +127,15 @@ fn rewrite(
             pruned
         }
         ENCHANTMENT => {
-            let lost = drop_source_only_effects(saved::HOVERS.layouts, tag);
+            let lost = drop_source_only_effects(body::NBT_RULES.layouts, tag);
             c.session.count_degraded(lost);
             0
         }
         _ => 0,
     };
     c.session.count_pruned(pruned);
-    c.session.count_degraded(saved::keys(&saved::HOVERS, tag));
+    c.session
+        .count_degraded(body::NBT_RULES.body(Direction::Down, tag));
     Ok(())
 }
 
@@ -173,7 +181,7 @@ fn biome_tags(
     c: &mut Ctx<'_, State>,
     packet: ClientboundUpdateTags<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut packet = map_tags(c, packet, &[], no_claim)?;
+    let mut packet = map_tags(c, packet, &ADDED_TAGS, no_claim)?;
     for group in packet
         .registries
         .iter_mut()

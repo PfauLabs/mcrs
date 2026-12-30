@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{EnabledFeatures, ResourceKeyBuf, ResourceLocationBuf};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use mcrs_minecraft_core::{VERSION, WorldDifficulty};
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
-use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
+use mcrs_minecraft_numeric::{ByFirst, OnEqual, SortedVec};
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
 };
@@ -159,9 +159,7 @@ impl Default for LevelDat {
 }
 
 fn default_features() -> Vec<ResourceLocationBuf> {
-    ResourceLocationBuf::read("minecraft:vanilla")
-        .into_iter()
-        .collect()
+    vec![EnabledFeatures::VANILLA.to_buf()]
 }
 
 #[registry_value]
@@ -189,23 +187,12 @@ pub struct WeatherData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct GameRules(SortedVec<(GameRule, i32), ByRule>);
-
-struct ByRule;
-
-impl SortKey<'_, (GameRule, i32)> for ByRule {
-    type Key = GameRule;
-
-    fn key(&(rule, _): &(GameRule, i32)) -> GameRule {
-        rule
-    }
-}
+pub struct GameRules(SortedVec<(GameRule, i32), ByFirst>);
 
 impl GameRules {
     #[must_use]
     pub fn get(&self, rule: GameRule) -> Option<i32> {
-        let index = self.0.binary_search_by_key(&rule, |&(set, _)| set).ok()?;
-        self.0.get(index).map(|&(_, value)| value)
+        self.0.find(&rule).map(|&(_, value)| value)
     }
 
     pub fn set(&mut self, rule: GameRule, value: i32) {
@@ -338,6 +325,11 @@ pub fn read_level_dat(world: &Path) -> Result<LevelDat, SaveError> {
     parse_level_dat(&read_bytes(&path)?, &path)
 }
 
+pub fn read_level_dat_or_backup(world: &Path) -> Result<LevelDat, SaveError> {
+    let path = only_backup(world).unwrap_or_else(|| world.join("level.dat"));
+    parse_level_dat(&read_bytes(&path)?, &path)
+}
+
 pub fn restore_level_dat_backup(world: &Path) -> Result<(), SaveError> {
     let Some(backup) = only_backup(world) else {
         return Ok(());
@@ -406,7 +398,7 @@ pub fn write_world_gen_settings(
     write_saved_data(&path, data)
 }
 
-fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError> {
+pub(crate) fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError> {
     let io = |source| SaveError::Io {
         path: path.to_path_buf(),
         source,
@@ -474,7 +466,7 @@ fn saved_data_path(world: &Path, name: &str) -> PathBuf {
     world.join("data/minecraft").join(format!("{name}.dat"))
 }
 
-fn read_bytes(path: &Path) -> Result<Vec<u8>, SaveError> {
+pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, SaveError> {
     fs::read(path).map_err(|source| match source.kind() {
         std::io::ErrorKind::NotFound => SaveError::Missing {
             path: path.to_path_buf(),
@@ -775,7 +767,10 @@ fn parse_game_rules(bytes: &[u8], path: &Path) -> Result<GameRules, SaveError> {
     parse_saved_data(bytes, path)
 }
 
-fn parse_saved_data<T: DeserializeOwned>(bytes: &[u8], path: &Path) -> Result<T, SaveError> {
+pub(crate) fn parse_saved_data<T: DeserializeOwned>(
+    bytes: &[u8],
+    path: &Path,
+) -> Result<T, SaveError> {
     let file: SavedDataFile<T> = decode(bytes, path)?;
     check_data_version(file.data_version, path)?;
     Ok(file.data)

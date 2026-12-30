@@ -8,63 +8,147 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::any_with_component;
+use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use bevy_ecs::world::EntityWorldMut;
-use core::marker::PhantomData;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity_motion::Orientation;
-use mcrs_minecraft_engine_entity_motion::Travel;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_health::HealthSet;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::PhysicsTables;
-use mcrs_minecraft_engine_tick::GameTickSystems;
+use mcrs_minecraft_engine_mob_navigation::MobNavigationPlugin;
+use mcrs_minecraft_engine_mob_navigation::MobSet;
+use mcrs_minecraft_engine_player_state::PlayerMotionSet;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_tick::tick_runs_normally;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-use mcrs_minecraft_entity_kind::HeadLimits;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::TravelState;
-use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_mob_control::Navigation;
+use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
+use std::any::type_name;
+use std::marker::PhantomData;
 
-use crate::AiDriver;
 use crate::MobAiState;
-use crate::ai_memory::AiMemory;
+use crate::ai_memory::end_orders;
+use crate::ai_memory::forget_orders;
 use crate::ai_panic_causes::AiPanicCauses;
-use crate::think_mobs::decay_steering;
+use crate::alert_mobs::TargetAlert;
+use crate::alert_mobs::alert_mobs;
+use crate::anger_mobs::UniversalAngerSpread;
+use crate::anger_mobs::drop_lost_targets;
+use crate::anger_mobs::spread_universal_anger;
+use crate::anger_mobs::update_anger;
+use crate::mind_commands::MindCommandsExt;
+use crate::mind_commands::RunsMind;
 use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
 pub struct MobAiPlugin<A> {
-    pub ai_for: fn(EntityType) -> Option<A>,
-    pub panic_causes: TagKey<'static, DamageType>,
+    mind: PhantomData<fn() -> A>,
 }
 
-impl<A> MobAiPlugin<A> {
+impl<A> Default for MobAiPlugin<A> {
+    fn default() -> Self {
+        Self { mind: PhantomData }
+    }
+}
+
+#[derive(Debug)]
+pub struct KindMindPlugin<K, A> {
+    mind: fn() -> A,
+    path_costs: fn() -> MalusTable,
+    kind: PhantomData<fn() -> K>,
+}
+
+impl<K, A> KindMindPlugin<K, A> {
     #[must_use]
-    pub fn new(
-        ai_for: fn(EntityType) -> Option<A>,
-        panic_causes: TagKey<'static, DamageType>,
-    ) -> Self {
+    pub fn new(mind: fn() -> A, path_costs: fn() -> MalusTable) -> Self {
         Self {
-            ai_for,
-            panic_causes,
+            mind,
+            path_costs,
+            kind: PhantomData,
         }
     }
 }
 
-#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct MobAiSet;
+impl<K, A> Plugin for KindMindPlugin<K, A>
+where
+    K: Component,
+    A: MobAi + Send + Sync + 'static,
+{
+    fn build(&self, app: &mut App) {
+        app.add_dimension_plugin(KindMindDimensionPlugin::<K, A> {
+            mind: self.mind,
+            path_costs: self.path_costs,
+            kind: PhantomData,
+        });
+    }
+
+    fn name(&self) -> &str {
+        type_name::<KindMindPlugin<K, ()>>()
+    }
+}
+
+pub(crate) struct KindMindDimensionPlugin<K, A> {
+    mind: fn() -> A,
+    path_costs: fn() -> MalusTable,
+    kind: PhantomData<fn() -> K>,
+}
+
+impl<K, A> Clone for KindMindDimensionPlugin<K, A> {
+    fn clone(&self) -> Self {
+        Self {
+            mind: self.mind,
+            path_costs: self.path_costs,
+            kind: PhantomData,
+        }
+    }
+}
+
+impl<K, A> Plugin for KindMindDimensionPlugin<K, A>
+where
+    K: Component,
+    A: MobAi + Send + Sync + 'static,
+{
+    fn build(&self, app: &mut App) {
+        app.add_plugins(MobAiPlugin::<A>::default());
+        app.add_observer(give_kind_mind::<K, A>(self.mind));
+        app.add_observer(give_kind_path_costs::<K>(self.path_costs));
+    }
+}
+
+fn give_kind_mind<K: Component, A: MobAi + Send + Sync + 'static>(
+    mind: fn() -> A,
+) -> impl FnMut(On<Add<(Mob, K)>>, Query<(), (With<Mob>, With<K>)>, Commands) {
+    move |add, mobs, mut commands| {
+        let mob = add.event().entity;
+        if mobs.contains(mob) {
+            commands.entity(mob).set_default_mind(mind());
+        }
+    }
+}
+
+fn give_kind_path_costs<K: Component>(
+    path_costs: fn() -> MalusTable,
+) -> impl FnMut(On<Add<Navigation>>, Query<(), With<K>>, Commands) {
+    move |add, mobs, mut commands| {
+        let mob = add.event().entity;
+        if mobs.contains(mob) {
+            commands.entity(mob).insert_if_new(path_costs());
+        }
+    }
+}
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct ThinkSlot(u32);
@@ -72,49 +156,23 @@ struct ThinkSlot(u32);
 #[derive(Resource, Default, PartialEq)]
 struct AiSlots(u32);
 
-#[derive(Resource)]
-struct AiSlot<A> {
-    slot: u32,
-    ai: PhantomData<fn() -> A>,
-}
-
-#[derive(Component)]
-struct MindSlot {
-    slot: u32,
-    release: fn(&mut EntityWorldMut),
-}
-
-fn release_mind<A: Send + Sync + 'static>(mob: &mut EntityWorldMut) {
-    mob.remove::<(AiMemory, MobAiState<A>, MindSlot)>();
-}
-
-struct MobAiSetPlugin;
-
-impl Plugin for MobAiSetPlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<WorldSeed>();
-        app.configure_sets(
-            FixedUpdate,
-            MobAiSet
-                .after(TickSet::ClientInput)
-                .after(DamageSet::Count)
-                .before(TickSet::Simulate)
-                .run_if(resource_exists::<PhysicsTables>)
-                .run_if(tick_runs_normally)
-                .in_set(GameTickSystems),
-        )
-        .add_systems(FixedUpdate, decay_steering.in_set(MobAiSet));
-    }
-}
-
 impl<A> Plugin for MobAiPlugin<A>
 where
     A: MobAi + Send + Sync + 'static,
 {
+    fn is_unique(&self) -> bool {
+        false
+    }
+
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<MobAiSetPlugin>() {
-            app.add_plugins(MobAiSetPlugin);
+        if app.world().contains_resource::<RunsMind<A>>() {
+            return;
         }
+        if !app.is_plugin_added::<MobNavigationPlugin>() {
+            app.add_plugins(MobNavigationPlugin);
+        }
+        app.init_resource::<WorldSeed>();
+        app.init_resource::<GameRules>();
         let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
         let slot = slots.0;
         let Some(next) = slot.checked_add(1) else {
@@ -122,83 +180,59 @@ where
             return;
         };
         slots.set_if_neq(AiSlots(next));
-        app.insert_resource(AiSlot::<A> {
-            slot,
-            ai: PhantomData,
-        });
+        app.insert_resource(RunsMind::<A>(PhantomData));
         app.init_resource::<AiPanicCauses<A>>();
-        app.add_observer(admit_ai::<A>);
+        if slot == 0 {
+            app.add_observer(forget_orders);
+            app.add_observer(end_orders);
+            app.add_message::<TargetAlert>();
+            app.add_message::<UniversalAngerSpread>();
+            app.add_systems(
+                FixedUpdate,
+                (
+                    (
+                        alert_mobs.run_if(on_message::<TargetAlert>),
+                        spread_universal_anger.run_if(on_message::<UniversalAngerSpread>),
+                    )
+                        .chain_ignore_deferred()
+                        .in_set(MobSet::Alert),
+                    (
+                        update_anger.run_if(
+                            any_with_component::<Anger>.and_then(resource_exists::<GameTime>),
+                        ),
+                        drop_lost_targets,
+                    )
+                        .chain_ignore_deferred()
+                        .after(MotionPass)
+                        .after_ignore_deferred(HealthSet::Requests)
+                        .after_ignore_deferred(PlayerMotionSet::Requests)
+                        .in_set(TickSet::WorldWrite),
+                ),
+            );
+        }
+        if let Some(panic_causes) = A::PANIC_CAUSES {
+            app.add_systems(
+                FixedUpdate,
+                set_panic_causes::<A>(panic_causes)
+                    .run_if(resource_exists_and_changed::<CurrentRegistries>)
+                    .in_set(TickSet::Decide)
+                    .before(MobSet::Think),
+            );
+        }
         app.add_systems(
             FixedUpdate,
-            (
-                set_panic_causes::<A>(self.panic_causes)
-                    .run_if(resource_exists_and_changed::<CurrentRegistries>)
-                    .after(TickSet::ClientInput)
-                    .before(MobAiSet),
-                think_mobs::<A>
-                    .in_set(MobAiSet)
-                    .in_set(ThinkSlot(slot))
-                    .after(decay_steering)
-                    .run_if(resource_exists::<AiDriver<A>>)
-                    .run_if(resource_exists::<GameTime>),
-            ),
+            think_mobs::<A>
+                .in_set(MobSet::Think)
+                .in_set(ThinkSlot(slot))
+                .run_if(any_with_component::<MobAiState<A>>.and_then(resource_exists::<GameTime>)),
         );
         if let Some(previous) = slot.checked_sub(1) {
-            app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
+            app.configure_sets(
+                FixedUpdate,
+                ThinkSlot(slot).after_ignore_deferred(ThinkSlot(previous)),
+            );
         }
     }
-
-    fn finish(&self, app: &mut App) {
-        app.insert_resource(AiDriver::new(self.ai_for));
-    }
-}
-
-fn admit_ai<A>(
-    add: On<Add<Mob>>,
-    mobs: Query<(&Travel, &EntityType), (With<Mob>, With<HeadLimits>)>,
-    ai: Option<Res<AiDriver<A>>>,
-    slot: Option<Res<AiSlot<A>>>,
-    mut commands: Commands,
-) where
-    A: MobAi + Send + Sync + 'static,
-{
-    let entity = add.event().entity;
-    let (Some(ai), Some(slot), Ok((travel, &entity_type))) = (ai, slot, mobs.get(entity)) else {
-        return;
-    };
-    if travel.state() == TravelState::Closed {
-        return;
-    }
-    let Some(mob_ai) = ai.ai_for(entity_type) else {
-        return;
-    };
-    let bundle = (
-        AiMemory::default(),
-        MobAiState(mob_ai),
-        MindSlot {
-            slot: slot.slot,
-            release: release_mind::<A>,
-        },
-    );
-    let slot = slot.slot;
-    commands
-        .entity(entity)
-        .queue(move |mut mob: EntityWorldMut| {
-            let held = mob.get::<MindSlot>().map(|held| (held.slot, held.release));
-            match held {
-                Some((held, _)) if held <= slot => return,
-                Some((_, release)) => release(&mut mob),
-                None => {}
-            }
-            let wanted = mob
-                .get::<Orientation>()
-                .map(|orientation| WantedRotation::from(*orientation.state()))
-                .unwrap_or_default();
-            mob.insert(bundle).insert_if_new(Steering {
-                wanted,
-                ..Steering::default()
-            });
-        });
 }
 
 fn set_panic_causes<A: Send + Sync + 'static>(

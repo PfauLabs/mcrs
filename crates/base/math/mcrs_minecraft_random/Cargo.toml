@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_random"
-description = "The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle, the worldgen random splitters and the biome zoom"
+description = "The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle, the worldgen random splitters, the biome zoom and the FNV-1a hash"
 version.workspace = true
 edition.workspace = true
 

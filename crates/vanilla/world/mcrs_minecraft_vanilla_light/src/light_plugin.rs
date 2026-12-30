@@ -1,20 +1,14 @@
-use std::sync::Arc;
-
 use bevy_app::{App, Last, Plugin};
 use bevy_ecs::{prelude::*, schedule::InternedScheduleLabel};
-use mcrs_engine_link::{Link, Placement};
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLightSettled, SectionRelit};
-use mcrs_minecraft_light_engine::{
-    block::LightRegistry, epoch::PublishedLight, level::LightBounds, world::LightWorld,
-};
+use mcrs_minecraft_light_engine::epoch::PublishedLight;
 use mcrs_voxel::ColumnPos;
 
 use crate::light_budget::LightBudget;
 use crate::light_link::LightLink;
-use crate::light_stage::LightStage;
 use crate::light_stage_io::{LightInput, LightOutput};
 
 #[derive(SystemSet, Hash, Eq, PartialEq, Debug, Clone)]
@@ -24,20 +18,12 @@ pub enum LightSet {
 }
 
 pub struct LightPlugin {
-    pub registry: Arc<LightRegistry>,
-    pub bounds: LightBounds,
-    pub sky: bool,
     pub publish: InternedScheduleLabel,
-    pub placement: Placement,
 }
 
 impl Plugin for LightPlugin {
     fn build(&self, app: &mut App) {
-        let world = LightWorld::new(Arc::clone(&self.registry), self.bounds);
-        let world = if self.sky { world } else { world.without_sky() };
-        let link = Link::new(LightStage::new(world), self.placement);
-        app.insert_resource(LightLink::new(link))
-            .init_resource::<LightBudget>()
+        app.init_resource::<LightBudget>()
             .add_message::<SectionRelit>()
             .add_message::<ColumnLightSettled>()
             .configure_sets(Last, LightSet::Publish.before(LightSet::Intake))

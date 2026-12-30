@@ -90,6 +90,11 @@ the ids). Kind: wire. Confidence: medium.
   and then the fields of the type:
   - `minecraft:block` (id 0): the position, a packed block position;
   - `minecraft:entity` (id 1): the entity id, a VarInt; then the y offset, a Float.
+- **Errors:** a payload that ends before the last field, a block state id out of the registry and a
+  position source type out of its registry are decode errors of the packet.
+- **Range:** the decoder does not check the range of a Float. For example, a radius of −1, a pop
+  chance of 2 and a NaN decode. The ranges of REG-FLD-271 and REG-FLD-272 of `registry-fields.md`
+  apply only to the file form and to the NBT form.
 - **Colour:** an Int holds a colour as `0xAARRGGBB`. PTOQ-02 asks which types use the alpha
   byte.
 

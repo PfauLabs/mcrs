@@ -1,17 +1,19 @@
 use std::collections::BTreeMap;
 
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::prelude::{Component, Local, Query, Res, ResMut};
+use bevy_ecs::prelude::{Component, Local, Query, Res, ResMut, With};
+use bevy_ecs::schedule::{IntoScheduleConfigs, ScheduleConfigs};
+use bevy_ecs::system::ScheduleSystem;
 use mcrs_minecraft_engine_block_update::{BlockChange, BlockPlaced};
 use mcrs_minecraft_engine_bus::PlayerView;
-use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LightGated};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLoading, LightGated};
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, SentChunkView};
 use mcrs_voxel::ColumnPos;
 
-use crate::column_production::{ColumnProduction, Lights};
-use crate::column_snapshot::ColumnSnapshots;
+use crate::column_production::{ColumnProduction, Lights, is_loaded};
+use crate::column_snapshot::ClientColumns;
 use crate::column_store::ColumnStoreLink;
 use crate::column_unproduced::ColumnUnproduced;
 
@@ -33,51 +35,44 @@ pub(crate) fn production_has_work(
     store: Res<ColumnStoreLink>,
     sent_views: Query<&SentChunkView>,
     placed: MessageReader<BlockPlaced>,
+    coverage: MessageReader<ColumnCoverage>,
 ) -> bool {
     let views = sent_views.iter().filter_map(|view| view.0);
-    !production.is_idle()
+    production.has_due_work()
         || !store.is_idle()
         || !placed.is_empty()
+        || !coverage.is_empty()
         || !production.views_match(views)
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the loaded section data moves on to the column store and the light engine"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
-pub(crate) fn advance_production<H: HeldColumns>(
+type ProducingDimension = (
+    With<ColumnLoading>,
+    With<ColumnIndex>,
+    With<DimensionTypeConfig>,
+);
+
+fn screen_viewed_columns(
     mut production: ResMut<ColumnProduction>,
     mut store: ResMut<ColumnStoreLink>,
-    dims: Query<(
-        &ColumnLoading,
-        &ColumnIndex,
-        &DimensionTypeConfig,
-        Option<&H>,
-    )>,
-    snapshots: ColumnSnapshots,
+    dims: Query<&DimensionTypeConfig, ProducingDimension>,
     sent_views: Query<&SentChunkView>,
-    mut placed: MessageReader<BlockPlaced>,
-    light_gated: Option<Res<LightGated>>,
-    mut unproduced: MessageWriter<ColumnUnproduced>,
-    mut pending: Local<Vec<ColumnPos>>,
     mut views: Local<Vec<ChunkTrackingView>>,
 ) {
-    let lights = match light_gated {
-        Some(_) => Lights::Yes,
-        None => Lights::No,
-    };
-    let store = &mut *store;
-    let dim = dims.iter().next();
-    let dim_row = dim.map(|(loading, index, rows, _)| (loading, index, rows));
-    let loading = dim.map(|(loading, ..)| loading);
     views.extend(sent_views.iter().filter_map(|view| view.0));
-    production.screen(&mut views, dim.map(|(_, _, rows, _)| rows), store);
+    production.screen(&mut views, dims.iter().next(), &mut store);
+}
+
+fn note_block_edits<H: HeldColumns>(
+    mut production: ResMut<ColumnProduction>,
+    store: Res<ColumnStoreLink>,
+    dims: Query<(&ColumnLoading, Option<&H>), ProducingDimension>,
+    mut placed: MessageReader<BlockPlaced>,
+    mut coverage: MessageReader<ColumnCoverage>,
+    light_gated: Option<Res<LightGated>>,
+) {
+    let dim = dims.iter().next();
     let lit_by_data_layer = |column: ColumnPos| {
-        dim.is_some_and(|(loading, _, _, streams)| {
+        dim.is_some_and(|(loading, streams)| {
             streams.is_some_and(|streams| streams.holds(column)) && !loading.lights(column)
         })
     };
@@ -85,20 +80,78 @@ pub(crate) fn advance_production<H: HeldColumns>(
         pos: placed.block_pos,
         state: placed.new_state,
     });
-    production.note_block_changes(changes, lit_by_data_layer, store, lights);
-    production.take_store_answers(store, lights);
-    production.take_snapshots(dim_row, &snapshots, store, lights, &mut pending);
-    production.take_light(loading, store);
-    production.move_wanted(loading, store, lights, &mut pending);
+    production.note_block_changes(
+        changes,
+        lit_by_data_layer,
+        &store,
+        Lights::behind(light_gated.as_deref()),
+    );
+    for change in coverage.read() {
+        if let ColumnCoverage::Entered(column) = *change {
+            production.recheck_loaded(column);
+        }
+    }
+}
+
+fn take_store_answers(
+    mut production: ResMut<ColumnProduction>,
+    mut store: ResMut<ColumnStoreLink>,
+    light_gated: Option<Res<LightGated>>,
+) {
+    production.take_store_answers(&mut store, Lights::behind(light_gated.as_deref()));
+}
+
+fn take_dimension_columns(
+    mut production: ResMut<ColumnProduction>,
+    mut store: ResMut<ColumnStoreLink>,
+    dims: Query<(&ColumnLoading, &ColumnIndex), ProducingDimension>,
+    columns: ClientColumns,
+    light_gated: Option<Res<LightGated>>,
+    mut pending: Local<Vec<ColumnPos>>,
+) {
+    production.take_snapshots(
+        dims.iter().next(),
+        &columns,
+        &mut store,
+        Lights::behind(light_gated.as_deref()),
+        &mut pending,
+    );
+}
+
+fn move_wanted_columns(
+    mut production: ResMut<ColumnProduction>,
+    mut store: ResMut<ColumnStoreLink>,
+    dims: Query<&ColumnLoading, ProducingDimension>,
+    light_gated: Option<Res<LightGated>>,
+    mut unproduced: MessageWriter<ColumnUnproduced>,
+    mut pending: Local<Vec<ColumnPos>>,
+) {
+    let loading = dims.iter().next();
+    production.take_light(loading, &mut store);
+    production.move_wanted(
+        loading,
+        &mut store,
+        Lights::behind(light_gated.as_deref()),
+        &mut pending,
+    );
     unproduced.write_batch(production.take_dropped().map(ColumnUnproduced));
     let production = &*production;
-    store.release_written(|column| {
-        loading.is_some_and(|loading| loading.is_column_loaded(column)) || production.holds(column)
-    });
+    store.release_written(|column| is_loaded(loading, column) || production.holds(column));
+}
+
+pub(crate) fn advance_production<H: HeldColumns>() -> ScheduleConfigs<ScheduleSystem> {
+    (
+        screen_viewed_columns,
+        note_block_edits::<H>,
+        take_store_answers,
+        take_dimension_columns,
+        move_wanted_columns,
+    )
+        .chain_ignore_deferred()
 }
 
 #[derive(Debug, Default)]
-pub struct ForeignViews(BTreeMap<u64, ChunkTrackingView>);
+pub struct ForeignViews(BTreeMap<u32, ChunkTrackingView>);
 
 impl ForeignViews {
     pub fn apply(&mut self, view: PlayerView) -> bool {
@@ -117,23 +170,71 @@ impl ForeignViews {
 mod tests {
     use bevy_ecs::entity::Entity;
     use bevy_ecs::message::MessageRegistry;
+    use bevy_ecs::schedule::Schedule;
     use bevy_ecs::system::RunSystemOnce;
-    use bevy_ecs::world::World;
+    use bevy_ecs::world::{Mut, World};
     use mcrs_engine_store::{StoreOutput, VersionedChunk};
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_dimension::Dimension;
     use mcrs_minecraft_engine_section::{SectionIndex, SectionStageChanged};
-    use mcrs_voxel::SectionPos;
 
     use super::*;
     use crate::column_generation::{GenerationAnswer, GenerationOutcome};
     use crate::column_store::ColumnStoreOutput;
     use crate::heightmap::PendingColumnHeightmaps;
-    use crate::stored_columns_landing::tests::empty_column;
-    use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
+    use crate::scheduled_ticks::ScheduledTicks;
+    use crate::stored_columns_landing::tests::{empty_chunk, empty_column};
+    use crate::stored_columns_landing::{LandingPace, PendingColumnFacts, land_stored_columns};
+
+    fn store_world() -> World {
+        let mut world = World::new();
+        MessageRegistry::register_message::<BlockPlaced>(&mut world);
+        MessageRegistry::register_message::<ColumnCoverage>(&mut world);
+        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
+        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
+        world.init_resource::<PendingColumnHeightmaps>();
+        world.init_resource::<PendingColumnFacts>();
+        world.init_resource::<LandingPace>();
+        world.init_resource::<ScheduledTicks>();
+        world
+    }
+
+    fn advance(world: &mut World) {
+        let mut schedule = Schedule::default();
+        schedule.add_systems(advance_production::<NoHeldColumns>());
+        schedule.run(world);
+    }
+
+    fn found(column: ColumnPos) -> ColumnStoreOutput {
+        StoreOutput::Found {
+            key: column,
+            chunk: empty_chunk(),
+        }
+    }
+
+    fn origin_view() -> ChunkTrackingView {
+        ChunkTrackingView::new(ColumnPos::new(0, 0), 4, 1)
+    }
+
+    fn viewed_production(store: &mut ColumnStoreLink) -> ColumnProduction {
+        let mut production = ColumnProduction::default();
+        production.screen(&mut vec![origin_view()], None, store);
+        production
+    }
+
+    fn viewed_world(store: ColumnStoreLink, production: ColumnProduction) -> (World, Entity) {
+        let mut world = store_world();
+        world.insert_resource(LightGated);
+        world.spawn((Dimension, SectionIndex::new()));
+        let viewer = world.spawn(SentChunkView(Some(origin_view()))).id();
+        world.insert_resource(production);
+        world.insert_resource(store);
+        advance(&mut world);
+        (world, viewer)
+    }
 
     #[test]
-    fn a_generating_world_forgets_the_writes_of_columns_that_nothing_uses() {
+    fn a_world_forgets_the_writes_of_columns_that_nothing_uses() {
         let held = ColumnPos::new(0, 0);
         let left: Vec<ColumnPos> = (1..=8).map(|x| ColumnPos::new(x, -x)).collect();
         for generates in [true, false] {
@@ -145,18 +246,11 @@ mod tests {
             for &column in left.iter().chain([&held]) {
                 store.put(column, empty_column());
             }
-            let mut world = World::new();
-            MessageRegistry::register_message::<BlockPlaced>(&mut world);
-            MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-            MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-            world.init_resource::<PendingColumnHeightmaps>();
-            world.init_resource::<PendingColumnFacts>();
+            let mut world = store_world();
             world.spawn((Dimension, SectionIndex::new()));
             world.insert_resource(ColumnProduction::default());
             world.insert_resource(store);
-            world
-                .run_system_once(advance_production::<NoHeldColumns>)
-                .unwrap();
+            advance(&mut world);
 
             let store = world.resource::<ColumnStoreLink>();
             assert!(
@@ -164,10 +258,9 @@ mod tests {
                 "a column with a read keeps its write"
             );
             for &column in &left {
-                assert_eq!(
-                    store.last_written(column).is_some(),
-                    !generates,
-                    "only a world that generates can forget a write, generates {generates}"
+                assert!(
+                    store.last_written(column).is_none(),
+                    "the disk has the column, generates {generates}"
                 );
             }
 
@@ -186,15 +279,12 @@ mod tests {
                 },
             ]);
             world.run_system_once(land_stored_columns).unwrap();
-            world
-                .run_system_once(advance_production::<NoHeldColumns>)
-                .unwrap();
-            assert_eq!(
+            advance(&mut world);
+            assert!(
                 world
                     .resource::<ColumnStoreLink>()
                     .last_written(held)
-                    .is_some(),
-                !generates,
+                    .is_none(),
                 "a write is forgotten once its read lands, generates {generates}"
             );
         }
@@ -205,99 +295,93 @@ mod tests {
         store.receive(stored);
         store.receive_generated(generated);
         world.run_system_once(land_stored_columns).unwrap();
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
+        advance(world);
     }
 
     #[test]
     fn a_column_that_waits_for_a_failed_neighbour_does_not_fetch_it_again() {
         let waiting = ColumnPos::new(0, 0);
         let failed = ColumnPos::new(1, 0);
-        let mut store = ColumnStoreLink::default();
-        store.generate_through_world();
-        let mut production = ColumnProduction::default();
-        production.want(waiting, &store);
-        let mut world = World::new();
-        MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.insert_resource(LightGated);
-        world.spawn((Dimension, SectionIndex::new()));
-        world.spawn(SentChunkView(Some(ChunkTrackingView::new(
-            SectionPos::new(0, 0, 0),
-            4,
-            4,
-        ))));
-        world.insert_resource(production);
-        world.insert_resource(store);
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
-        let answers = [
-            (vec![StoreOutput::Missing { key: waiting }], vec![]),
+        let generated = (
+            waiting,
+            GenerationOutcome::Generated(Box::new(empty_column())),
+        );
+        let refused = (failed, GenerationOutcome::Failed);
+        for (order, wanted, answers) in [
             (
-                vec![],
-                vec![GenerationAnswer {
-                    column: waiting,
-                    outcome: GenerationOutcome::Generated(Box::new(empty_column())),
-                }],
+                "the column arrives first",
+                vec![waiting],
+                [generated.clone(), refused.clone()],
             ),
-            (vec![StoreOutput::Missing { key: failed }], vec![]),
             (
-                vec![],
-                vec![GenerationAnswer {
-                    column: failed,
-                    outcome: GenerationOutcome::Failed,
-                }],
+                "the neighbour fails first",
+                vec![failed, waiting],
+                [refused, generated],
             ),
-        ];
-        for (stored, generated) in answers {
-            step(&mut world, stored, generated);
-        }
+        ] {
+            let mut store = ColumnStoreLink::default();
+            store.generate_through_world();
+            let mut production = viewed_production(&mut store);
+            for column in wanted {
+                assert!(production.want(column, &store));
+            }
+            let (mut world, _) = viewed_world(store, production);
+            for (column, outcome) in answers {
+                step(
+                    &mut world,
+                    vec![StoreOutput::Missing { key: column }],
+                    vec![],
+                );
+                step(
+                    &mut world,
+                    vec![],
+                    vec![GenerationAnswer { column, outcome }],
+                );
+            }
 
-        assert!(
-            !world
-                .resource::<ColumnStoreLink>()
-                .reads
-                .contains_key(&failed),
-            "a neighbour whose generation failed is not fetched again for the same ask"
-        );
-        assert!(
-            !world.resource::<ColumnProduction>().wants(waiting),
-            "the column that waits for the failed neighbour stays unsent until a new ask"
-        );
+            assert!(
+                !world
+                    .resource::<ColumnStoreLink>()
+                    .reads
+                    .contains_key(&failed),
+                "{order}: a neighbour whose generation failed is not fetched again for the same ask"
+            );
+            assert!(
+                world.resource::<ColumnProduction>().wants(waiting),
+                "{order}: the column waits for the failed neighbour"
+            );
+            let others = waiting.square(1).filter(|&column| column != failed);
+            step(&mut world, others.map(found).collect(), vec![]);
+            assert!(
+                !world.resource::<ColumnProduction>().has_due_work(),
+                "{order}: a column that waits is no work for a tick"
+            );
+
+            world.resource_scope(|world, mut production: Mut<ColumnProduction>| {
+                assert!(production.want(failed, world.resource::<ColumnStoreLink>()));
+            });
+            advance(&mut world);
+            step(&mut world, waiting.square(1).map(found).collect(), vec![]);
+            assert!(
+                world
+                    .resource_mut::<ColumnProduction>()
+                    .take_light_awaits()
+                    .any(|column| column == waiting),
+                "{order}: the column goes on when a new ask brings its neighbour"
+            );
+        }
     }
 
     #[test]
-    fn a_written_column_dropped_for_a_failed_neighbour_forgets_its_write() {
+    fn a_written_column_that_waits_for_a_failed_neighbour_keeps_its_write_until_no_view_has_it() {
         let waiting = ColumnPos::new(0, 0);
         let failed = ColumnPos::new(1, 0);
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         store.put(waiting, empty_column());
-        let mut production = ColumnProduction::default();
-        production.want(waiting, &store);
-        let mut world = World::new();
-        MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.insert_resource(LightGated);
-        world.spawn((Dimension, SectionIndex::new()));
-        world.spawn(SentChunkView(Some(ChunkTrackingView::new(
-            SectionPos::new(0, 0, 0),
-            4,
-            4,
-        ))));
-        world.insert_resource(production);
-        world.insert_resource(store);
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
+        let mut production = viewed_production(&mut store);
+        assert!(production.want(waiting, &store));
+        let (mut world, viewer) = viewed_world(store, production);
         let Some(version) = world.resource::<ColumnStoreLink>().last_written(waiting) else {
             panic!("a wanted column keeps its write");
         };
@@ -325,39 +409,71 @@ mod tests {
             step(&mut world, stored, generated);
         }
 
-        assert!(
-            !world.resource::<ColumnProduction>().wants(waiting),
-            "the column that waits for the failed neighbour is dropped"
+        assert_eq!(
+            world.resource::<ColumnStoreLink>().last_written(waiting),
+            Some(version),
+            "the column that waits keeps its write"
         );
+        world.despawn(viewer);
+        advance(&mut world);
+        assert!(!world.resource::<ColumnProduction>().wants(waiting));
         assert!(
             world
                 .resource::<ColumnStoreLink>()
                 .last_written(waiting)
                 .is_none(),
-            "a dropped column keeps no write in a world that generates"
+            "a column that no view has keeps no write"
+        );
+    }
+
+    #[test]
+    fn a_viewed_column_that_the_generator_abandoned_is_read_again() {
+        let column = ColumnPos::new(0, 0);
+        let mut store = ColumnStoreLink::default();
+        store.generate_through_world();
+        let mut production = viewed_production(&mut store);
+        assert!(production.want(column, &store));
+        let (mut world, _) = viewed_world(store, production);
+        step(
+            &mut world,
+            vec![StoreOutput::Missing { key: column }],
+            vec![],
+        );
+        step(
+            &mut world,
+            vec![],
+            vec![GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Abandoned,
+            }],
+        );
+
+        assert!(world.resource::<ColumnProduction>().wants(column));
+        assert!(
+            world
+                .resource::<ColumnStoreLink>()
+                .reads
+                .contains_key(&column)
         );
     }
 
     #[test]
     fn a_refused_column_in_the_loaded_area_leaves_no_production_work() {
         let column = ColumnPos::new(0, 0);
-        let mut world = World::new();
-        MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
+        let mut world = store_world();
         let loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
         world.spawn((
             loading,
             ColumnIndex::default(),
             DimensionTypeConfig::new(0, 16),
         ));
-        let store = ColumnStoreLink::default();
-        let mut production = ColumnProduction::default();
-        production.want(column, &store);
+        world.spawn(SentChunkView(Some(origin_view())));
+        let mut store = ColumnStoreLink::default();
+        let mut production = viewed_production(&mut store);
+        assert!(production.want(column, &store));
         world.insert_resource(store);
         world.insert_resource(production);
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
+        advance(&mut world);
         assert!(
             !world.resource::<ColumnProduction>().is_idle(),
             "a loaded column waits for its sections"
@@ -366,9 +482,7 @@ mod tests {
         world
             .resource_mut::<ColumnStoreLink>()
             .refuse(column, vec![Entity::PLACEHOLDER]);
-        world
-            .run_system_once(advance_production::<NoHeldColumns>)
-            .unwrap();
+        advance(&mut world);
         assert!(
             world.resource::<ColumnProduction>().is_idle(),
             "a column whose generation failed leaves no production work"

@@ -1,12 +1,11 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::lifecycle::Add;
-use bevy_ecs::message::MessageReader;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::Has;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
-use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_health::Dying;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSource};
@@ -49,16 +48,13 @@ pub(crate) fn reset_on_punch(
 }
 
 pub(crate) fn reset_on_swing(
-    mut swings: MessageReader<SwingPlayer>,
+    swing: On<SwingPlayer>,
     clock: Res<BirthClock>,
     mut counters: Query<&mut AttackCounter>,
 ) {
-    for swing in swings.read() {
-        if !matches!(swing.source, SwingSource::Interaction | SwingSource::Drop) {
-            continue;
-        }
-        if let Ok(mut counter) = counters.get_mut(swing.player) {
-            counter.set_if_neq(AttackCounter { reset_at: clock.0 });
-        }
+    if matches!(swing.source, SwingSource::Interaction | SwingSource::Drop)
+        && let Ok(mut counter) = counters.get_mut(swing.player)
+    {
+        counter.set_if_neq(AttackCounter { reset_at: clock.0 });
     }
 }

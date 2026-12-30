@@ -1,9 +1,11 @@
 use crate::gui_sprite_id::GuiSpriteId;
 use crate::gui_texture_id::GuiTextureId;
 use crate::sprite::GuiSprite;
+use crate::stitch_request::background_region;
 use bevy::math::{IRect, IVec2, Rect, Vec2};
 use bevy::prelude::*;
 use mcrs_minecraft_font::{CELL, GlyphCache, ImageSource, cell_origin};
+use mcrs_minecraft_resource::ResourceLocation;
 use std::collections::HashMap;
 
 #[derive(Resource, Clone, Debug)]
@@ -17,7 +19,6 @@ pub struct GuiAtlasLayout {
     pub(crate) page_origins: Vec<(usize, IVec2)>,
     pub(crate) missing_glyph: IRect,
     pub(crate) glyph_origin: IVec2,
-    pub(crate) chat_modified: IRect,
 }
 
 impl GuiAtlasLayout {
@@ -31,6 +32,11 @@ impl GuiAtlasLayout {
     }
 
     #[must_use]
+    pub fn find_background(&self, texture: ResourceLocation<'static>) -> Option<IRect> {
+        self.find_region(background_region(texture)?)
+    }
+
+    #[must_use]
     pub fn sprite(&self, id: GuiSpriteId) -> GuiSprite {
         self.sprites
             .get(id as usize)
@@ -41,11 +47,6 @@ impl GuiAtlasLayout {
     #[must_use]
     pub fn texture(&self, id: GuiTextureId) -> Option<IRect> {
         self.textures.get(id as usize).copied()
-    }
-
-    #[must_use]
-    pub const fn chat_modified(&self) -> IRect {
-        self.chat_modified
     }
 
     pub fn uv(&self, pixel: IRect) -> [[f32; 2]; 4] {

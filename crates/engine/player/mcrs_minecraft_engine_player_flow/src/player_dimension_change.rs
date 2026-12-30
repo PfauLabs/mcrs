@@ -1,28 +1,24 @@
-use crate::MinecraftEntity;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
 use bevy_ecs::world::{EntityRef, World};
-use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, DimensionChangeCause, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_protocol_clientbound::KeptPlayerData;
-use mcrs_minecraft_replication::PlayerData;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
+use crate::client_view_distance::view_distance;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::DimensionChangeError;
-use crate::enter_level_packets::EnterLevel;
 use crate::minecraft_entity::EntityBundle;
 use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_bundle::PlayerBundle;
-use crate::player_order::{DepartureRequest, DepartureRequests};
-use mcrs_minecraft_engine_player_state::Arrival;
-use mcrs_minecraft_engine_player_state::ListedGameMode;
+use mcrs_minecraft_engine_player_state::{
+    Arrival, DepartureRequest, DepartureRequests, EnterLevel, TeleportSync,
+};
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList, Replicated, TileEvents,
+    CaptureCause, DefaultGameMode, DefaultOpLevel, GameProfile, OpList,
 };
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
@@ -30,36 +26,11 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
         .get_resource_mut::<DepartureRequests>()
         .map(|mut requests| requests.take())
         .unwrap_or_default();
-    let requests: Vec<ChangeDimensionRequest> = world
-        .get_resource_mut::<Messages<ChangeDimensionRequest>>()
-        .map(|mut written| written.drain().collect())
-        .unwrap_or_default();
-    if requests.is_empty() && ordered.is_empty() {
-        return;
-    }
-    let written: Vec<DepartureRequest> = requests
-        .into_iter()
-        .filter_map(|request| {
-            if is_own_dimension(world, &request.to) {
-                tracing::error!(to = %request.to, "a dimension change names its own dimension");
-                return None;
-            }
-            let mut arrival = Arrival::absolute(request.transform);
-            if request.cause == DimensionChangeCause::Respawn {
-                arrival.kept = KeptPlayerData::new();
-            }
-            Some(DepartureRequest {
-                player: request.player,
-                to: request.to,
-                arrival,
-            })
-        })
-        .collect();
     for DepartureRequest {
         player,
         to,
         arrival,
-    } in written.into_iter().chain(ordered)
+    } in ordered
     {
         match depart(world, player, to, arrival) {
             Ok(departure) => departures.push(departure),
@@ -78,14 +49,6 @@ pub fn check_departure(player: EntityRef<'_>) -> Result<PlayerSession, Dimension
     Ok(session)
 }
 
-#[must_use]
-pub fn is_own_dimension(world: &World, to: &ResourceKeyBuf<DimensionKey>) -> bool {
-    world
-        .try_query_filtered::<&ResourceKeyBuf<DimensionKey>, With<Dimension>>()
-        .and_then(|mut own| own.single(world).ok().map(|own| own == to))
-        .unwrap_or(false)
-}
-
 fn depart(
     world: &mut World,
     player: Entity,
@@ -96,22 +59,8 @@ fn depart(
         .get_entity_mut(player)
         .map_err(|_| DimensionChangeError::NoPlayer)?;
     let session = check_departure(leaving.as_readonly())?;
-    let listed = leaving
-        .get::<Replicated>()
-        .zip(leaving.get::<ListedGameMode>())
-        .filter(|(replicated, listed)| replicated.game_mode != listed.0)
-        .map(|(replicated, listed)| (replicated.tile, replicated.id, listed.0));
     let file = leaving.get::<GameProfile>().map(|profile| profile.id);
     let carried = CarriedPlayer::take(&mut leaving, CaptureCause::DimensionChange)?;
-    if let Some((tile, id, mode)) = listed
-        && let Some(mut events) = world.get_resource_mut::<TileEvents>()
-    {
-        events.push(
-            tile,
-            id,
-            EntityEvent::Data(PlayerData::GameMode(mode).into()),
-        );
-    }
     world.despawn(player);
     let write = file
         .zip(world.get_resource_mut::<PlayerSaveQueue>())
@@ -125,13 +74,6 @@ fn depart(
     })
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::exclusive_system,
-        reason = "places an arriving player with all its carried components, which needs the whole world"
-    )
-)]
 pub(crate) fn receive_transfers(world: &mut World) {
     let Some(mut messages) = world.get_resource_mut::<Messages<PlayerTransfer>>() else {
         return;
@@ -177,7 +119,10 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         write,
         ..
     } = departure;
-    let arrived = place(world, session, arrival.transform, carried)?;
+    let arrived = place(world, session, arrival.transform(), carried)?;
+    if let Some(mut teleport) = world.get_mut::<TeleportSync>(arrived) {
+        teleport.arrived();
+    }
     take_over_write(world, write);
     world.write_message(EnterLevel {
         player: arrived,
@@ -206,7 +151,6 @@ pub(crate) fn place(
     let player = world
         .spawn(PlayerBundle::new(
             EntityBundle {
-                minecraft_entity: MinecraftEntity,
                 dimension: InDimension(dimension),
                 transform,
                 uuid,
@@ -217,6 +161,8 @@ pub(crate) fn place(
         ))
         .id();
     carried.insert_into(world, player);
+    let view_distance = view_distance(world.get(player), world.get(player), world.get(dimension));
+    world.entity_mut(player).insert(view_distance);
     Ok(player)
 }
 

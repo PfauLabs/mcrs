@@ -172,10 +172,12 @@ broken block (BRK-LOOT-003). BDR-ORD-001 of `block-drops.md` states the full ord
 
 **LOOT-RND-001** (`design`, semantic). Each draw of an evaluation of a block table is a keyed random
 value. The stream is a function of the world seed, the id of the block table and the origin block.
-It is also a function of the game tick of the evaluation and of the cause. The `i`-th draw of one
-evaluation is the `i`-th value of its stream. The draws, their order and their kinds are those of
+It is also a function of the game tick of the evaluation, of the block turn and of the cause. The
+dimension numbers its block turns, and a drop of the block tick has the turn number 0. Thus two
+breaks at one position in one tick have separate streams. The `i`-th draw of one evaluation is the
+`i`-th value of its stream. The draws, their order and their kinds are those of
 `loot.md` (LOOT-RND-006, LOOT-RND-008). This is the keyed mode of LOOT-RND-002. Thus a drop does not
-depend on the order of the breaks in a tick or on the thread count. Reason: the keyed random values
+depend on the thread count. Reason: the keyed random values
 of `entity-ai-timing.md` (AIT-LAG-008) and `entity-physics.md` (PHY-CMP-025). LOOT-DEV-001 records
 the difference from the vanilla server. LOOT-RND-009 of `loot.md` applies the same choice to each
 other source without a saved seed.

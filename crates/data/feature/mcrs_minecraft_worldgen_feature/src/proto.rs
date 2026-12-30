@@ -1,10 +1,9 @@
-use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_registries::{KeySet, Named, dispatch};
+use mcrs_minecraft_codec::Holder;
+use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
+use mcrs_minecraft_registries::{KeySet, Named};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use std::fmt;
 
-use serde::de::Error as _;
-use serde::de::{MapAccess, Visitor, value};
+use serde::de::{Error as _, SeqAccess};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::placement::IntOr;
@@ -49,37 +48,22 @@ impl PlacedFeatureSet {
 
 impl<'de> Deserialize<'de> for PlacedFeatureSet {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SetVisitor;
+        read_held(deserializer)
+    }
+}
 
-        impl<'de> Visitor<'de> for SetVisitor {
-            type Value = PlacedFeatureSet;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                formatter.write_str("a placed feature tag, a placed feature, or a list of them")
-            }
-
-            fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Self::Value, E> {
-                if text.starts_with('#') {
-                    return PlacedFeatureSet::tagged(text);
-                }
-                Holder::deserialize(value::StrDeserializer::new(text))
-                    .map(|only| PlacedFeatureSet::List(vec![only]))
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                Holder::deserialize(value::MapAccessDeserializer::new(map))
-                    .map(|only| PlacedFeatureSet::List(vec![only]))
-            }
-
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                self,
-                seq: A,
-            ) -> Result<Self::Value, A::Error> {
-                Vec::deserialize(value::SeqAccessDeserializer::new(seq)).map(PlacedFeatureSet::List)
+impl<'de> ReadHeld<'de> for PlacedFeatureSet {
+    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
+        if held.kind() == DataKind::List {
+            return held.read().map(PlacedFeatureSet::List);
+        }
+        if held.kind() == DataKind::String {
+            let text = held.read::<String>()?;
+            if text.starts_with('#') {
+                return PlacedFeatureSet::tagged(&text);
             }
         }
-
-        deserializer.deserialize_any(SetVisitor)
+        held.read().map(|only| PlacedFeatureSet::List(vec![only]))
     }
 }
 
@@ -201,7 +185,6 @@ impl Feature {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PlacedFeature {
     pub feature: Holder<Feature>,
     pub placement: Vec<PlacementModifier>,
@@ -219,14 +202,13 @@ impl PlacedFeature {
     }
 }
 
-#[dispatch(registry = crate::feature_type_keys::FeatureType)]
+#[data_value(registry = crate::feature_type_keys::FeatureType)]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum Feature {
     Bamboo {
         probability: UnitFloat,
     },
-    #[dispatch(id = "mcrs:beta_populate")]
+    #[data_value(id = "mcrs:beta_populate")]
     BetaPopulate,
     BlockBlob {
         state: BlockState,
@@ -266,7 +248,7 @@ pub enum Feature {
     CoralTree {
         feature: Holder<PlacedFeature>,
     },
-    #[dispatch(DeltaFeature)]
+    #[data_value(DeltaFeature)]
     Delta {
         contents: BlockState,
         rim: BlockState,
@@ -290,7 +272,7 @@ pub enum Feature {
         #[serde(default, skip_serializing_if = "is_default")]
         active: bool,
     },
-    #[dispatch(EndSpike)]
+    #[data_value(EndSpike)]
     EndSpikes {
         spikes: Vec<EndSpike>,
         #[serde(default, skip_serializing_if = "is_default")]
@@ -530,7 +512,7 @@ pub enum Feature {
         can_place_on: BlockPredicate<Named>,
         can_replace: BlockPredicate<Named>,
     },
-    #[dispatch(SpringFeature)]
+    #[data_value(SpringFeature)]
     Spring {
         state: FluidState,
         #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -608,28 +590,24 @@ pub enum SpeleothemBaseTransformer {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BlockReplacement {
     pub target: RuleTest,
     pub state: BlockState,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct WeightedPlacedFeature {
     pub feature: Holder<PlacedFeature>,
     pub chance: UnitFloat,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BlockColumnLayer {
     pub height: IntProvider,
     pub provider: BlockStateProvider<Named>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct EndSpike {
     #[serde(rename = "centerX", default, skip_serializing_if = "is_default")]
     pub center_x: i32,
@@ -644,7 +622,6 @@ pub struct EndSpike {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct VegetationPatchConfig {
     pub replaceable: KeySet<Block>,
     pub ground_state: BlockStateProvider<Named>,
@@ -659,7 +636,6 @@ pub struct VegetationPatchConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct TemplateEntry {
     pub id: ResourceLocationBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -667,7 +643,6 @@ pub struct TemplateEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeodeBlockSettings {
     pub filling_provider: BlockStateProvider<Named>,
     pub inner_layer_provider: BlockStateProvider<Named>,
@@ -680,7 +655,6 @@ pub struct GeodeBlockSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeodeLayerSettings {
     #[serde(default = "d_layer_1_7", skip_serializing_if = "is_layer_1_7")]
     pub filling: LayerThickness,
@@ -693,7 +667,6 @@ pub struct GeodeLayerSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct GeodeCrackSettings {
     #[serde(default = "d_chance_1_0", skip_serializing_if = "is_chance_1_0")]
     pub generate_crack_chance: UnitDouble,
@@ -712,7 +685,6 @@ impl mcrs_minecraft_resource::RegistryValue for ProcessorList {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct WrappedProcessors {
     pub processors: Vec<StructureProcessor>,
 }
@@ -724,9 +696,8 @@ pub fn processor_list(list: &ProcessorList) -> &[StructureProcessor] {
     }
 }
 
-#[dispatch(registry = crate::structure_processor_keys::StructureProcessorType, key = "processor_type")]
+#[data_value(registry = crate::structure_processor_keys::StructureProcessorType, key = "processor_type")]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum StructureProcessor {
     BlackstoneReplace,
     BlockAge {
@@ -762,7 +733,6 @@ pub enum StructureProcessor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ProcessorRule {
     pub input_predicate: RuleTest,
     pub location_predicate: RuleTest,
@@ -773,9 +743,8 @@ pub struct ProcessorRule {
     pub block_entity_modifier: Option<RuleBlockEntityModifier>,
 }
 
-#[dispatch(registry = crate::pos_rule_test_keys::PosRuleTestType, key = "predicate_type")]
+#[data_value(registry = crate::pos_rule_test_keys::PosRuleTestType, key = "predicate_type")]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum PosRuleTest {
     AlwaysTrue,
     LinearPos(LinearPos),
@@ -799,9 +768,8 @@ pub struct LinearPos {
     pub max_dist: i32,
 }
 
-#[dispatch(registry = crate::rule_block_entity_modifier_keys::RuleBlockEntityModifierType, unsupported(AppendStatic))]
+#[data_value(registry = crate::rule_block_entity_modifier_keys::RuleBlockEntityModifierType, unsupported(AppendStatic))]
 #[derive(Debug, Clone, PartialEq)]
-#[serde(deny_unknown_fields)]
 pub enum RuleBlockEntityModifier {
     Clear,
     Passthrough,

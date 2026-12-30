@@ -11,31 +11,51 @@ use mcrs_minecraft_engine_bus::{
     DisconnectCause, GameTime, OutboundPlayerPacket, PacketPayload, disconnect, to,
 };
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::{HealthSet, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerFlying};
-use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
+use mcrs_minecraft_engine_tick::{TickSet, messages_pending};
+use mcrs_minecraft_motion_state::{FallDistance, OnGround, Rotation, Transform};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
     ServerboundMovePlayerPosRot, ServerboundMovePlayerRot, ServerboundMovePlayerStatusOnly,
     ServerboundMoveVehicle,
 };
-use serde::{Deserialize, Serialize};
 
 use crate::loaded_client::UnloadedClient;
 use crate::player_request::{
     LevelLoadStarts, PlayerMotionSet, PlayerRequest, apply_player_requests, send_level_packets,
 };
-use crate::player_state::PlayerFileState;
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
+use mcrs_minecraft_core::{Look, RelativeFlags};
+use mcrs_minecraft_engine_section::SectionMembershipSet;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_player_motion_state::{Relative, Teleport};
+use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_trig::wrap_degrees;
 
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct ClientOnGround(pub bool);
+pub struct FallDistancePlugin;
+
+impl Plugin for FallDistancePlugin {
+    fn build(&self, app: &mut bevy_app::App) {
+        if let Err(error) = app.try_register_required_components::<Player, FallDistance>() {
+            tracing::error!("a player does not require its fall distance: {error}");
+        }
+    }
+}
+
+pub struct LastMovePlugin;
+
+impl Plugin for LastMovePlugin {
+    fn build(&self, app: &mut bevy_app::App) {
+        if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
+            tracing::error!("a player does not require its last movement: {error}");
+        }
+    }
+}
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct LastMove {
@@ -61,13 +81,11 @@ impl Plugin for MovementPlugin {
         app.add_observer(handle_move_vehicle);
         app.add_observer(handle_client_tick_end);
         app.add_observer(handle_accept_teleportation);
+        app.add_observer(end_revived_fall);
         app.add_message::<PlayerRequest>();
         app.add_message::<LevelLoadStarts>();
-        if let Err(error) = app.try_register_required_components::<Player, ClientOnGround>() {
+        if let Err(error) = app.try_register_required_components::<Player, OnGround>() {
             tracing::error!("a player does not require its on-ground flag: {error}");
-        }
-        if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
-            tracing::error!("a player does not require its last movement: {error}");
         }
         app.configure_sets(
             FixedPreUpdate,
@@ -77,11 +95,12 @@ impl Plugin for MovementPlugin {
             FixedUpdate,
             (
                 PlayerMotionSet::PacketRequests
-                    .after(DamageSet::PacketReport)
-                    .before(DamageSet::Count),
+                    .in_set(TickSet::ClientInput)
+                    .after_ignore_deferred(DamageSet::PacketReport)
+                    .before_ignore_deferred(SectionMembershipSet::AfterPlayerMoves),
                 PlayerMotionSet::Requests
                     .in_set(TickSet::WorldWrite)
-                    .after(DamageSet::Requests),
+                    .after_ignore_deferred(HealthSet::Requests),
             ),
         );
         app.add_systems(
@@ -90,7 +109,7 @@ impl Plugin for MovementPlugin {
                 apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                 send_level_packets.run_if(on_message::<LevelLoadStarts>),
             )
-                .chain()
+                .chain_ignore_deferred()
                 .in_set(PlayerMotionSet::OrderRequests),
         );
         app.add_systems(
@@ -100,24 +119,15 @@ impl Plugin for MovementPlugin {
                     apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                     send_level_packets.run_if(on_message::<LevelLoadStarts>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(PlayerMotionSet::PacketRequests),
                 (
                     apply_player_requests.run_if(messages_pending::<PlayerRequest>),
                     send_level_packets.run_if(on_message::<LevelLoadStarts>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(PlayerMotionSet::Requests),
             ),
-        );
-        app.add_systems(
-            CommandSettle,
-            (
-                apply_player_requests.run_if(messages_pending::<PlayerRequest>),
-                send_level_packets.run_if(on_message::<LevelLoadStarts>),
-            )
-                .chain()
-                .in_set(SettleSet::Player),
         );
         app.add_systems(FixedPostUpdate, teleport.in_set(PlayerMotionSet::Teleport));
     }
@@ -129,7 +139,7 @@ fn handle_move_pos(on: On<Received<ServerboundMovePlayerPos>>, mut players: Movi
             on.entity,
             PlayerMove {
                 position: Some(p.position.into()),
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
         );
@@ -142,8 +152,8 @@ fn handle_move_pos_rot(on: On<Received<ServerboundMovePlayerPosRot>>, mut player
             on.entity,
             PlayerMove {
                 position: Some(p.position.into()),
-                look: Some(Rotation::new(p.look.yaw, p.look.pitch)),
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                look: Some(packet_rotation(p.look)),
+                on_ground: OnGround(p.flags.on_ground()),
             },
         );
     }
@@ -154,8 +164,8 @@ fn handle_move_rot(on: On<Received<ServerboundMovePlayerRot>>, mut players: Movi
         players.accept(
             on.entity,
             PlayerMove {
-                look: Some(Rotation::new(p.look.yaw, p.look.pitch)),
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                look: Some(packet_rotation(p.look)),
+                on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
         );
@@ -170,7 +180,7 @@ fn handle_move_status_only(
         players.accept(
             on.entity,
             PlayerMove {
-                on_ground: ClientOnGround(p.flags.on_ground()),
+                on_ground: OnGround(p.flags.on_ground()),
                 ..PlayerMove::default()
             },
         );
@@ -202,20 +212,26 @@ fn handle_client_tick_end(
     }
 }
 
+fn end_revived_fall(reset: On<LifeReset>, mut players: Query<&mut FallDistance>) {
+    if let Ok(mut fall_distance) = players.get_mut(reset.player) {
+        fall_distance.set_if_neq(FallDistance::default());
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 struct PlayerMove {
     position: Option<DVec3>,
     look: Option<Rotation>,
-    on_ground: ClientOnGround,
+    on_ground: OnGround,
 }
 
 type MovingPlayer = (
     &'static Owner,
     &'static mut TeleportSync,
     &'static mut Transform,
-    &'static mut ClientOnGround,
+    &'static mut OnGround,
     Option<&'static mut LastMove>,
-    Option<&'static mut PlayerFileState>,
+    Option<&'static mut FallDistance>,
     Option<&'static PlayerFlying>,
 );
 
@@ -255,7 +271,7 @@ impl MovingPlayers<'_, '_> {
         if self.answer_pending_teleport(player, movement.look) {
             return;
         }
-        let Ok((_, mut state, mut transform, mut on_ground, last_move, file_state, flying)) =
+        let Ok((_, mut state, mut transform, mut on_ground, last_move, fall_distance, flying)) =
             self.players.get_mut(player)
         else {
             return;
@@ -273,18 +289,21 @@ impl MovingPlayers<'_, '_> {
             transform.set_if_neq(transform.with_rotation(look));
         }
         on_ground.set_if_neq(movement.on_ground);
-        if let Some(file_state) = file_state {
+        if let Some(mut fall_distance) = fall_distance {
             let stops_fall = on_ground.0 || delta.y > 0.0 || flying.is_some_and(|flying| flying.0);
-            let mut fall_distance = file_state.map_unchanged(|state| &mut state.fall_distance);
             let next = if stops_fall {
                 0.0
             } else {
-                *fall_distance - delta.y
+                fall_distance.0 - delta.y
             };
-            fall_distance.set_if_neq(next);
+            fall_distance.set_if_neq(FallDistance(next));
         }
         state.client_moved_to(*transform);
     }
+}
+
+fn packet_rotation(look: Look) -> Rotation {
+    Rotation::new(wrap_degrees(look.yaw), wrap_degrees(look.pitch))
 }
 
 fn reachable(position: DVec3) -> DVec3 {
@@ -301,9 +320,8 @@ fn resend(
     let teleport = Teleport {
         position: destination.translation,
         velocity: DVec3::ZERO,
-        yaw: rotation.yaw(),
-        pitch: rotation.pitch(),
-        relative: Relative::empty(),
+        look: rotation.into(),
+        relative: RelativeFlags::empty(),
     };
     position(owner, teleport_id, &teleport)
 }
@@ -370,13 +388,11 @@ fn handle_accept_teleportation(
     let newest_pending = state
         .pending()
         .is_some_and(|pending| pending.id == accept.teleport_id.0);
-    if newest_pending
-        && (position.is_nan() || !accept.look.yaw.is_finite() || !accept.look.pitch.is_finite())
-    {
+    if newest_pending && (position.is_nan() || !accept.look.is_finite()) {
         packets.write(invalid_movement(owner));
         return;
     }
-    let look = Rotation::new(accept.look.yaw, accept.look.pitch);
+    let look = packet_rotation(accept.look);
     match state.accept(accept.teleport_id.0, position, look) {
         AcceptOutcome::Mismatch { destination } => {
             let id = state.sent(destination, *time);
@@ -492,7 +508,8 @@ mod tests {
                     Owner(PlayerSession(1)),
                     destination,
                     state,
-                    ClientOnGround::default(),
+                    OnGround::default(),
+                    FallDistance::default(),
                 ))
                 .id();
             let look = Rotation::new(90.0, -30.0);
@@ -526,7 +543,8 @@ mod tests {
                 Owner(PlayerSession(1)),
                 Transform::default(),
                 unconfirmed,
-                ClientOnGround::default(),
+                OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
         let confirmed = world
@@ -534,7 +552,8 @@ mod tests {
                 Owner(PlayerSession(2)),
                 Transform::default(),
                 TeleportSync::default(),
-                ClientOnGround::default(),
+                OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
         let to = DVec3::new(5.0, 64.0, 5.0);
@@ -609,7 +628,7 @@ mod tests {
             .collect();
         let transform = *world.get::<Transform>(player).unwrap();
         let state = world.get::<TeleportSync>(player).unwrap();
-        let look = Rotation::new(case.look.yaw, case.look.pitch);
+        let look = packet_rotation(case.look);
         if sent.is_empty() {
             let confirmed = transform == start.with_rotation(look)
                 && state.pending().is_none()
@@ -715,6 +734,85 @@ mod tests {
     }
 
     #[test]
+    fn a_packet_wraps_both_angles_before_the_player_holds_them() {
+        use mcrs_minecraft_protocol::Encode;
+        use mcrs_minecraft_protocol::table::Row;
+        use mcrs_minecraft_protocol_serverbound::MoveFlags;
+
+        fn received<P: Encode + Row>(world: &mut World, player: Entity, packet: &P)
+        where
+            for<'a> <Received<P> as bevy_ecs::event::Event>::Trigger<'a>: Default,
+        {
+            let mut body = Vec::new();
+            packet.encode(&mut body).unwrap();
+            world.trigger(Received::<P>::new(player, body.into()));
+        }
+
+        let cases = [
+            ("MVC-VAN-002", [0.0, 120.0], [0.0, 90.0]),
+            ("MVC-VAN-002", [0.0, 200.0], [0.0, -90.0]),
+            ("MVC-VAN-002", [0.0, 300.0], [0.0, -60.0]),
+            ("MVC-VAN-002", [180.0, 0.0], [-180.0, 0.0]),
+            ("PHY-ROT-005", [400.0, 0.0], [40.0, 0.0]),
+            ("PHY-ROT-005", [-540.0, 0.0], [-180.0, 0.0]),
+            ("PHY-ROT-005", [-400.0, -90.0], [-40.0, -90.0]),
+        ];
+        for (rule, [yaw, pitch], expected) in cases {
+            let look = Look { yaw, pitch };
+            let at = DVec3::new(3.0, 64.0, 0.0);
+            let flags = MoveFlags::new();
+            let mut world = movement_world();
+            world.add_observer(handle_move_rot);
+            world.add_observer(handle_move_pos_rot);
+            world.add_observer(handle_accept_teleportation);
+            let start = Transform::default().with_translation(at);
+            let mut held = [Entity::PLACEHOLDER; 3];
+            let mut teleport_id = 0;
+            for (index, player) in held.iter_mut().enumerate() {
+                let mut state = TeleportSync::default();
+                if index == 2 {
+                    teleport_id = state.sent(start, GameTime(0));
+                }
+                *player = world
+                    .spawn((
+                        Owner(PlayerSession(1)),
+                        start,
+                        state,
+                        OnGround::default(),
+                        FallDistance::default(),
+                    ))
+                    .id();
+            }
+            let [rot, pos_rot, accept] = held;
+            received(&mut world, rot, &ServerboundMovePlayerRot { look, flags });
+            received(
+                &mut world,
+                pos_rot,
+                &ServerboundMovePlayerPosRot {
+                    position: at.into(),
+                    look,
+                    flags,
+                },
+            );
+            received(
+                &mut world,
+                accept,
+                &ServerboundAcceptTeleportation {
+                    teleport_id: teleport_id.into(),
+                    position: at.into(),
+                    look,
+                },
+            );
+
+            let rotations = held.map(|player| {
+                let rotation = world.get::<Transform>(player).unwrap().rotation;
+                [rotation.yaw(), rotation.pitch()]
+            });
+            assert_eq!(rotations, [expected; 3], "{rule}: {look:?}");
+        }
+    }
+
+    #[test]
     fn a_vehicle_move_after_21_ticks_resends_the_pending_teleport() {
         use mcrs_minecraft_protocol::Encode;
 
@@ -728,7 +826,8 @@ mod tests {
                 Owner(PlayerSession(1)),
                 destination,
                 state,
-                ClientOnGround::default(),
+                OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
         let mut body = Vec::new();
@@ -777,7 +876,7 @@ mod tests {
             let mut body = Vec::new();
             packet.encode(&mut body).unwrap();
             world.trigger(Received::<P>::new(player, body.into()));
-            world.get::<ClientOnGround>(player).unwrap().0
+            world.get::<OnGround>(player).unwrap().0
         }
         let flags = |on_ground| MoveFlags::new().with_on_ground(on_ground);
         let vehicle = |on_ground| ServerboundMoveVehicle {
@@ -797,7 +896,8 @@ mod tests {
                 Owner(PlayerSession(1)),
                 Transform::default(),
                 TeleportSync::default(),
-                ClientOnGround::default(),
+                OnGround::default(),
+                FallDistance::default(),
             ))
             .id();
 
@@ -856,9 +956,9 @@ mod tests {
                 Owner(PlayerSession(1)),
                 Transform::default().with_translation(DVec3::new(0.0, 10.0, 0.0)),
                 TeleportSync::default(),
-                ClientOnGround(false),
+                OnGround(false),
                 LastMove::default(),
-                PlayerFileState::default(),
+                FallDistance::default(),
             ))
             .id();
 
@@ -892,7 +992,7 @@ mod tests {
                 .abs()
                 < 1.0e-9
         );
-        assert!((world.get::<PlayerFileState>(player).unwrap().fall_distance - 1.5).abs() < 1.0e-9);
+        assert!((world.get::<FallDistance>(player).unwrap().0 - 1.5).abs() < 1.0e-9);
 
         send_tick_end(&mut world);
         assert!(
@@ -915,8 +1015,7 @@ mod tests {
             "tick end clears movement when no move packet arrived"
         );
 
-        let fall_distance =
-            |world: &World| world.get::<PlayerFileState>(player).unwrap().fall_distance;
+        let fall_distance = |world: &World| world.get::<FallDistance>(player).unwrap().0;
         send_pos(&mut world, DVec3::new(0.3, 8.0, 0.4), true);
         assert_eq!(fall_distance(&world), 0.0, "PHY-FALL-001: the ground");
 

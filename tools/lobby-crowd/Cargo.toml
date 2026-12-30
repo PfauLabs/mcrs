@@ -1,0 +1,30 @@
+[package]
+name = "mcrs_minecraft_lobby_crowd"
+description = "The bots of a lobby load run, which join a server over TCP and keep to a schedule"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_process_usage.workspace = true
+anyhow.workspace = true
+bevy_math.workspace = true
+bytes.workspace = true
+flate2.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_lobby_scenario.workspace = true
+mcrs_minecraft_network.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+rand_core.workspace = true
+rand_xoshiro.workspace = true
+rustc-hash.workspace = true
+tokio.workspace = true

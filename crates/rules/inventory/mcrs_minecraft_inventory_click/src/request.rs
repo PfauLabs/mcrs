@@ -1,6 +1,9 @@
 use crate::pick_up::{MouseButton, drop_cursor};
+use crate::planned_click::press;
 use crate::view::{Ops, Seat, Seen, View};
-use crate::{ClickError, ClickPlayer, Menu, Operations, Slots, drag_click, pick_up, swap};
+use crate::{
+    ClickError, ClickPlayer, Menu, Operations, PlannedClick, Slots, drag_click, pick_up, swap,
+};
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_inventory_drag::Drag;
 use mcrs_minecraft_inventory_player::PlayerMode;
@@ -13,7 +16,7 @@ pub fn request<M, S>(
     slots: &S,
     drag: &mut Drag,
     ops: &mut Operations<S::Slot, S::Stack>,
-) -> Result<(), ClickError>
+) -> Result<PlannedClick, ClickError>
 where
     M: Menu<Slot = S::Slot>,
     S: Slots,
@@ -25,23 +28,32 @@ where
         return Err(ClickError::NoSuchEntry);
     }
     let view = View { menu, slots };
-    let result = match click.kind {
-        ClickKind::Drag => drag_click::drag_click(&view, click, player, drag, ops),
-        _ if drag.kind().is_some() => {
-            drag.reset();
-            Ok(())
-        }
-        ClickKind::PickUp => pick_up::pick_up(&view, click, ops),
-        ClickKind::QuickMove => quick_move(&view, click, ops),
-        ClickKind::Swap => swap::swap(&view, click, player, ops),
-        ClickKind::Clone => clone(&view, click, player, ops),
-        ClickKind::Throw => throw(&view, click, ops),
-        ClickKind::PickUpAll => pick_up_all(&view, click, ops),
-    };
-    if result.is_err() {
+    let planned = plan(&view, click, player, drag, ops);
+    if planned.is_err() {
         ops.clear();
     }
-    result
+    planned
+}
+
+fn plan<M: Menu<Slot = S::Slot>, S: Slots>(
+    view: &View<'_, M, S>,
+    click: Click,
+    player: ClickPlayer,
+    drag: &mut Drag,
+    ops: &mut Ops<S>,
+) -> Result<PlannedClick, ClickError> {
+    match click.kind {
+        ClickKind::Drag => return drag_click::drag_click(view, click, player, drag, ops),
+        _ if drag.kind().is_some() => drag.reset(),
+        _ if let Some(planned) = press(view, click) => return Ok(planned),
+        ClickKind::PickUp => pick_up::pick_up(view, click, ops)?,
+        ClickKind::QuickMove => quick_move(view, click, ops)?,
+        ClickKind::Swap => swap::swap(view, click, player, ops)?,
+        ClickKind::Clone => clone(view, click, player, ops)?,
+        ClickKind::Throw => throw(view, click, ops)?,
+        ClickKind::PickUpAll => pick_up_all(view, click, ops)?,
+    }
+    Ok(PlannedClick::Operations)
 }
 
 fn clone<M: Menu<Slot = S::Slot>, S: Slots>(

@@ -20,7 +20,6 @@ use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack_hash::HashError;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
@@ -34,6 +33,7 @@ use crate::menu_sync::MenuSync;
 use crate::slot_stack::slot_stack;
 use crate::sync_work::Entry;
 use crate::sync_work::SyncWork;
+use crate::unshown_entries::unshown_entries;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_inventory_server::ContainerId;
 use mcrs_minecraft_inventory_server::MenuSlots;
@@ -106,6 +106,7 @@ pub(crate) fn sync_menus(
             continue;
         };
         if viewer_menus.open() != Some(menu) {
+            sync.view_mut().forget();
             continue;
         }
         let content = menu_content(
@@ -121,8 +122,12 @@ pub(crate) fn sync_menus(
             bytes,
         );
         packets.write(to(session, PacketPayload::ContainerSetContent(content)));
+        mark_unshown(viewer, viewer_menus, menu, &menus, dirty);
     }
-    for &Dirty { menu, entry } in dirty.iter() {
+    let mut corrected = None;
+    let mut next = 0;
+    while let Some(&Dirty { menu, entry }) = dirty.get(next) {
+        next += 1;
         if resends.binary_search(&menu).is_ok() {
             continue;
         }
@@ -133,7 +138,11 @@ pub(crate) fn sync_menus(
         let Ok((&Owner(session), viewer_menus, player_holders)) = viewers.get(viewer) else {
             continue;
         };
-        if viewer_menus.open() != Some(menu) {
+        let Some(view) = sync.view().entry(entry.view_slot()) else {
+            continue;
+        };
+        let is_open = viewer_menus.open() == Some(menu);
+        if !is_open && !matches!(view, SlotView::Unknown) {
             continue;
         }
         let slot = match entry {
@@ -141,24 +150,13 @@ pub(crate) fn sync_menus(
             Entry::Cursor => player_holders.map(PlayerHolders::cursor_slot),
         };
         let stack = slot.and_then(|slot| slot_stack(&holders, slot));
-        let Some(view) = sync.view().entry(entry.view_slot()) else {
-            continue;
-        };
         let send = match check(view, stack, &mut stacks, &names, hashes) {
             Check::Matches => continue,
             Check::Confirmed(value) => {
-                if let Some(view) = sync.view_mut().entry_mut(entry.view_slot()) {
-                    *view = SlotView::Stack(value);
-                }
+                sync.know(entry.view_slot(), value);
                 continue;
             }
             Check::Differs(value) => value,
-            Check::Unhashable { value, error } => {
-                tracing::warn!(
-                    "a stack of a player cannot be compared with its hash, so it is sent again: {error}"
-                );
-                value
-            }
         };
         let Some(payload) = slot_payload(
             entry,
@@ -168,13 +166,39 @@ pub(crate) fn sync_menus(
         ) else {
             continue;
         };
-        if let Some(view) = sync.view_mut().entry_mut(entry.view_slot()) {
-            *view = SlotView::Stack(send);
-        }
+        sync.know(entry.view_slot(), send);
         packets.write(to(session, payload));
+        if is_open && corrected != Some(menu) {
+            corrected = Some(menu);
+            mark_unshown(viewer, viewer_menus, menu, &menus, dirty);
+        }
     }
     dirty.clear();
     resends.clear();
+}
+
+fn mark_unshown(
+    viewer: Entity,
+    viewer_menus: &Menus,
+    open: Entity,
+    menus: &Query<MenuItem<'static>>,
+    dirty: &mut Vec<Dirty>,
+) {
+    let Some(first) = viewer_menus.iter().next() else {
+        return;
+    };
+    let slots = |menu| {
+        let (_, layout, parts, ..) = menus.get(menu).ok()?;
+        Some(MenuSlots { layout, parts })
+    };
+    let (Some(first_slots), Some(open_slots)) = (slots(first), slots(open)) else {
+        return;
+    };
+    let entries = unshown_entries(viewer, first_slots, open_slots);
+    dirty.extend(entries.map(|entry| Dirty {
+        menu: first,
+        entry: Entry::Menu(entry),
+    }));
 }
 
 fn slot_payload(
@@ -265,14 +289,10 @@ fn mark_slot(slot: SlotRef, marks: &Marks, dirty: &mut Vec<Dirty>) {
             continue;
         }
         let menu_slots = MenuSlots { layout, parts };
-        dirty.extend(
-            (0..layout.len())
-                .filter(|&entry| menu_slots.slot(entry) == Some(slot))
-                .map(|entry| Dirty {
-                    menu,
-                    entry: Entry::Menu(entry),
-                }),
-        );
+        dirty.extend(menu_slots.entries_of(slot).map(|entry| Dirty {
+            menu,
+            entry: Entry::Menu(entry),
+        }));
     }
     if let Ok(child_of) = parents.get(slot.holder)
         && let Ok((_, viewer_menus, Some(player_holders))) = viewers.get(child_of.parent())
@@ -290,10 +310,6 @@ enum Check {
     Matches,
     Confirmed(Option<ItemStack>),
     Differs(Option<ItemStack>),
-    Unhashable {
-        value: Option<ItemStack>,
-        error: HashError,
-    },
 }
 
 fn check(
@@ -314,7 +330,12 @@ fn check(
             return match view.matches(value.as_ref(), names, hashes) {
                 Ok(true) => Check::Confirmed(value),
                 Ok(false) => Check::Differs(value),
-                Err(error) => Check::Unhashable { value, error },
+                Err(error) => {
+                    tracing::warn!(
+                        "a stack of a player cannot be compared with its hash, so it is sent again: {error}"
+                    );
+                    Check::Differs(value)
+                }
             };
         }
     };

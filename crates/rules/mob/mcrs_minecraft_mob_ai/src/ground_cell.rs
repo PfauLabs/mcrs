@@ -5,15 +5,6 @@ pub struct GroundCell {
     pub walk_value: f32,
 }
 
-impl GroundCell {
-    #[must_use]
-    pub fn is_walkable(&self) -> bool {
-        self.flags.contains(CellFlags::STABLE_FLOOR)
-            && !self.flags.contains(CellFlags::LEGACY_SOLID)
-            && self.malus == 0.0
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CellFlags(u8);
 
@@ -32,18 +23,5 @@ impl CellFlags {
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct BuildHeight {
-    pub min: i32,
-    pub max: i32,
-}
-
-impl BuildHeight {
-    #[must_use]
-    pub const fn contains(&self, y: i32) -> bool {
-        self.min <= y && y <= self.max
     }
 }

@@ -1,15 +1,17 @@
 use crate::coordinates_error::CoordinatesError;
 use glam::BVec3;
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::{SEPARATOR, SyntaxError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SwizzleArgument;
 
-impl<S> Argument<S> for SwizzleArgument {
+impl ArgumentType for SwizzleArgument {
     type Value<'a> = BVec3;
     type Error = CoordinatesError;
+}
 
+impl<S> Argument<S> for SwizzleArgument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

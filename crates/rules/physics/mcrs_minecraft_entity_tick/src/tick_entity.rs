@@ -17,14 +17,14 @@ use crate::RestState;
 use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
-use crate::move_body::body_offset_block;
-use crate::move_body::friction_below;
-use crate::move_body::move_body;
+use crate::move_entity::entity_offset_block;
+use crate::move_entity::friction_below;
+use crate::move_entity::move_entity;
 use crate::open_air;
 use crate::rest::same_bits;
 use crate::travel;
 use crate::travel::TravelInput;
-use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityColliders;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_query::intersects;
@@ -55,7 +55,7 @@ const STABLE_TURN: f32 = 15.0;
 const STABLE_TICKS: u8 = 10;
 const LAST_STABLE_COUNT: u8 = 2 * STABLE_TICKS;
 
-pub fn tick_entity<W: CollisionWorld, B: BodyView>(
+pub fn tick_entity<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     side: Side,
     mut moving: Moving<'_>,
@@ -110,7 +110,7 @@ fn is_idle(living: &LivingMoving<'_>) -> bool {
     living.gait.jump_delay == 0 && living.steering.is_none_or(Steering::is_still)
 }
 
-fn tick_living<W: CollisionWorld, B: BodyView>(
+fn tick_living<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     side: Side,
     moving: &mut Moving<'_>,
@@ -231,7 +231,7 @@ fn living_mover(
     }
 }
 
-pub fn jump<W: CollisionWorld, B: BodyView>(
+pub fn jump<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     body: &mut BodyState,
     jump_strength: f64,
@@ -244,7 +244,7 @@ pub fn jump<W: CollisionWorld, B: BodyView>(
         .motion
         .jump_factor;
     if factor == 1.0 {
-        let below = body_offset_block(view.world, table, body, MOVEMENT_OFFSET);
+        let below = entity_offset_block(view.world, table, body, MOVEMENT_OFFSET);
         factor = table.state(state_at(view.world, below)).motion.jump_factor;
     }
     let boost = jump_boost.map_or(0.0, |level| 0.1_f32 * (f32::from(level) + 1.0));
@@ -263,7 +263,7 @@ pub fn jump<W: CollisionWorld, B: BodyView>(
     }
 }
 
-fn tick_other<W: CollisionWorld, B: BodyView>(
+fn tick_other<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     side: Side,
     moving: &mut Moving<'_>,
@@ -293,7 +293,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
         && !moves;
     let falls = match category {
         Category::ExperienceOrb => {
-            let bounds = Aabb::of_body(body.position, mover.width, mover.height);
+            let bounds = Aabb::of_entity(body.position, mover.width, mover.height);
             !intersects(
                 view,
                 &mover.query_entity(body),
@@ -310,7 +310,8 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
     let mut dy = 0.0;
     if !resting_item {
         if category == Category::Item && side.applies_corrections() {
-            let bounds = Aabb::of_body(body.position, mover.width, mover.height).deflate(COLLISION);
+            let bounds =
+                Aabb::of_entity(body.position, mover.width, mover.height).deflate(COLLISION);
             if intersects(
                 view,
                 &mover.query_entity(body),
@@ -322,7 +323,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
             }
         }
         let velocity = body.velocity;
-        let moved = move_body(view, &mover, body, MoverKind::Own, velocity, scratch);
+        let moved = move_entity(view, &mover, body, MoverKind::Own, velocity, scratch);
         dy = applied_dy(&moved.resolved, start, body.position);
         outcome.bounced = moved.bounce.is_some();
         *moving.last_path = MovePath {
@@ -362,7 +363,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
     outcome
 }
 
-fn drag_and_ground_rule<W: CollisionWorld, B: BodyView>(
+fn drag_and_ground_rule<W: CollisionWorld, B: EntityColliders>(
     view: View<'_, W, B>,
     category: Category,
     body: &mut BodyState,

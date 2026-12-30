@@ -1,5 +1,6 @@
+use crate::AssetObject;
 use crate::asset_object::{BEDROCK, BEDROCK_OBJECTS, INDEX_OBJECTS};
-use crate::{AssetObject, Files};
+use mcrs_zip::Files;
 
 pub(crate) const FONTS: &str = "minecraft/font/";
 const BEDROCK_PACK: &str = include!(concat!(env!("OUT_DIR"), "/bedrock_pack.rs"));

@@ -1,9 +1,11 @@
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_codec::unique_entries;
+use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::io::Write;
 
+#[data_value]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ValueMatcher {

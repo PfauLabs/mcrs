@@ -48,6 +48,7 @@ impl MenuTargets<'_, '_> {
             viewer,
             layout,
             parts,
+            *buttons,
             cursor,
             &self.holders,
             &mut self.stacks,

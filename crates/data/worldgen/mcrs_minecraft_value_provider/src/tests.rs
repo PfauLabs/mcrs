@@ -87,10 +87,11 @@ fn the_explicit_constant_form_loads_and_normalises() {
         r#"{"below_top":1}"#
     );
 
-    assert!(
+    assert_eq!(
         serde_json::from_str::<IntProvider>(r#"{"type":"minecraft:constant","value":7,"x":1}"#)
-            .is_err(),
-        "an unknown sibling field is a load error"
+            .expect("parses"),
+        IntProvider::Constant(7),
+        "an unknown sibling field is ignored"
     );
 }
 
@@ -175,6 +176,8 @@ fn a_vertical_anchor_with_two_keys_or_none_is_a_load_error() {
         r#"{"absolute":1,"above_bottom":2}"#,
         "{}",
         r#"{"below_surface":1}"#,
+        r#"{"absolute":1,"bogus":3}"#,
+        r#"{"absolute":1,"bogus":null}"#,
     ] {
         assert!(
             serde_json::from_str::<VerticalAnchor>(anchor).is_err(),
@@ -260,12 +263,6 @@ fn an_unnamed_form_is_a_load_error() {
     assert!(
         serde_json::from_str::<IntProvider>(
             r#"{"type":"minecraft:weighted_list","distribution":[{"data":1,"weight":0}]}"#
-        )
-        .is_err()
-    );
-    assert!(
-        serde_json::from_str::<FloatProvider>(
-            r#"{"type":"minecraft:uniform","min_inclusive":0.0,"max_exclusive":1.0,"extra":1}"#
         )
         .is_err()
     );

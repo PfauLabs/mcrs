@@ -233,17 +233,7 @@ fn access(policy: Option<&SlotPolicy>, slot: SlotRef) -> SlotAccess {
 }
 
 fn resolve(op: Op<SlotRef, Entity>, stacks: &Stacks) -> Op<SlotRef, Planned<Entity>> {
-    match op {
-        Op::Split { from, to, count } => Op::Split { from, to, count },
-        Op::Merge { from, to } => Op::Merge { from, to },
-        Op::Swap { left, right } => Op::Swap { left, right },
-        Op::Drop { from, count } => Op::Drop { from, count },
-        Op::Set { slot, stack, count } => Op::Set {
-            slot,
-            stack: stack.and_then(|stack| planned(stacks, stack)),
-            count,
-        },
-    }
+    op.and_then_stack(|stack| planned(stacks, stack))
 }
 
 fn planned(stacks: &Stacks, stack: Entity) -> Option<Planned<Entity>> {

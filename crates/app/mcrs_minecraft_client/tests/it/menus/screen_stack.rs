@@ -3,6 +3,7 @@ use bevy::input::keyboard::Key;
 use bevy::input::mouse::MouseButtonInput;
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
+use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_session::LocalPlayer;
 use mcrs_minecraft_game_mode::GameMode;
@@ -45,6 +46,7 @@ fn install_screens(app: &mut App) {
             singleplayer: true,
         },
     ))
+    .add_message::<LeaveRequest>()
     .init_resource::<ClientOptions>();
     app.world_mut().spawn(LocalPlayer);
     app.update();

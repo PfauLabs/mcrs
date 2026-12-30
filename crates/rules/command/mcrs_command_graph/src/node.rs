@@ -1,5 +1,6 @@
 use crate::node_id::NodeId;
 use crate::node_kind::NodeKind;
+use crate::suggests::Suggests;
 use alloc::vec::Vec;
 
 #[derive(Clone, Debug)]
@@ -8,6 +9,7 @@ pub struct Node<A, R, H> {
     pub(crate) parent: Option<NodeId>,
     pub(crate) children: Vec<NodeId>,
     pub(crate) requirement: R,
+    pub(crate) suggests: Suggests<H>,
     pub(crate) command: Option<H>,
     pub(crate) redirect: Option<NodeId>,
     pub(crate) modifier: Option<H>,
@@ -38,6 +40,10 @@ impl<A, R, H> Node<A, R, H> {
         &self.requirement
     }
 
+    pub fn suggests(&self) -> &Suggests<H> {
+        &self.suggests
+    }
+
     pub fn command(&self) -> Option<&H> {
         self.command.as_ref()
     }
@@ -62,6 +68,7 @@ impl<A, R: Default, H> Node<A, R, H> {
             parent: None,
             children: Vec::new(),
             requirement: R::default(),
+            suggests: Suggests::Type,
             command: None,
             redirect: None,
             modifier: None,

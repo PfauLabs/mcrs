@@ -1,6 +1,7 @@
 use glam::DVec3;
-use mcrs_minecraft_collision_query::NoBodies;
+use mcrs_minecraft_collision_query::NoEntities;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
@@ -9,7 +10,6 @@ use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_player_motion_state::Lever;
 use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_player_motion_state::PlayerState;
-use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_minecraft_player_tick::Keys;
@@ -43,7 +43,7 @@ fn tick_with(fixture: &mut TestFixture, state: &PlayerState, input: &PlayerInput
     let mut out = PlayerState::default();
     fixture.actions.clear();
     tick_player(
-        View::new(&fixture.world, &NoBodies, &fixture.tables),
+        View::new(&fixture.world, &NoEntities, &fixture.tables),
         Side::OwnClient,
         state,
         input,
@@ -314,9 +314,11 @@ fn srv_010_a_teleport_rotates_the_velocity_by_the_table() {
     let packet = Teleport {
         position: DVec3::new(1.0, 2.0, 3.0),
         velocity: DVec3::new(0.0, 0.25, 0.0),
-        yaw: 90.0,
-        pitch: 100.0,
-        relative: Relative::X | Relative::ROTATE_VELOCITY | Relative::VELOCITY_Y,
+        look: Look {
+            yaw: 90.0,
+            pitch: 100.0,
+        },
+        relative: RelativeFlags::X | RelativeFlags::ROTATE_VELOCITY | RelativeFlags::VELOCITY_Y,
     };
     apply_teleport(&mut state.body, &mut rotation, &packet);
     assert_eq!(state.body.position, DVec3::new(11.0, 2.0, 3.0));

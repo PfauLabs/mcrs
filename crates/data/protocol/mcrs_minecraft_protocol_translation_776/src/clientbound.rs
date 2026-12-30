@@ -1,11 +1,16 @@
 use mcrs_minecraft_game_mode::OptGameMode;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::wire::decode_whole;
 use mcrs_minecraft_protocol_translation_rules::Handled;
 use mcrs_voxel::BlockPos;
 
+use glam::DVec3;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::Frame;
+use mcrs_minecraft_protocol_translation_core::HolderIds;
+use mcrs_minecraft_protocol_translation_core::Teleport;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, LoginParts, MALFORMED, Records, SessionState, TranslateError, split_login,
 };
@@ -14,7 +19,7 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 use mcrs_minecraft_protocol_translation_rules::{award_stats_merged_with, map_sound};
 
-use crate::body::HOVERS;
+use crate::body::NBT_RULES;
 use crate::chunk::bit_set;
 use crate::particle;
 use crate::renames;
@@ -51,6 +56,21 @@ const ANIMATIONS: [Animation; 3] = [
     },
 ];
 
+pub(crate) fn player_position(
+    c: &mut Ctx<'_, State>,
+    frame: Frame<'_>,
+) -> Result<Handled, TranslateError> {
+    let ((id, position, _), (look, flags)) =
+        decode_whole::<((VarInt, DVec3, DVec3), (Look, RelativeFlags))>(frame.body)?;
+    *c.session.teleport.edit() = Some(Teleport {
+        id,
+        position,
+        look,
+        flags,
+    });
+    Ok(Handled::Pass)
+}
+
 pub(crate) fn login(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, TranslateError> {
     let LoginParts { head, .. } = split_login(frame.body)?;
     c.out
@@ -71,7 +91,11 @@ pub(crate) fn explode(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handle
     let hop = c.hop;
     let (play_sound, body) = frame.body.split_last().ok_or(MALFORMED)?;
     let session = &mut *c.session;
-    let mut stacks = Stacks::new(&hop.down, &[], &mut session.counters.degraded);
+    let mut stacks = Stacks::new(
+        &hop.down,
+        HolderIds::empty(),
+        &mut session.counters.degraded,
+    );
     c.out
         .edit(target::EXPLODE, body, |e| {
             explosion(hop, &mut stacks, *play_sound, e)
@@ -118,12 +142,7 @@ pub(crate) fn animate(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<Handled, TranslateError> {
-    let mut input = body;
-    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let action = u8::decode(&mut input).map_err(|_| MALFORMED)?;
-    if !input.is_empty() {
-        return Err(MALFORMED);
-    }
+    let (VarInt(entity), action) = decode_whole::<(VarInt, u8)>(body)?;
     let Some(row) = ANIMATIONS.iter().find(|row| row.source == action) else {
         session.count_drop();
         return Ok(Handled::Done);
@@ -211,7 +230,7 @@ pub(crate) fn player_chat(
 ) -> Result<Handled, TranslateError> {
     let mut degraded = 0u64;
     out.edit(target::PLAYER_CHAT, body, |e| {
-        degraded = HOVERS.player_chat(e, bit_set)?;
+        degraded = NBT_RULES.player_chat(e, bit_set)?;
         Ok(())
     })?;
     session.count_degraded(degraded);
@@ -223,7 +242,7 @@ pub(crate) fn award_stats(
     frame: Frame<'_>,
 ) -> Result<Handled, TranslateError> {
     let custom = c.hop.down.custom_stat.ok_or(TranslateError::Internal)?;
-    let newer = HOVERS
+    let newer = NBT_RULES
         .layouts
         .and_then(|pair| pair.newer.custom_stats)
         .ok_or(TranslateError::Internal)?;
@@ -249,7 +268,7 @@ pub(crate) fn map_item_data(
         .ok_or(TranslateError::Internal)?;
     let mut degraded = 0u64;
     out.edit(target::MAP_ITEM_DATA, body, |e| {
-        degraded = HOVERS.map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;
+        degraded = NBT_RULES.map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;
         Ok(())
     })?;
     session.count_degraded(degraded);

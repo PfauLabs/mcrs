@@ -351,7 +351,7 @@ Preferred hybrid model:
 |---|---|
 | Static blocks | palette-compressed chunk/section storage |
 | Active blocks | sparse indices / activity structures |
-| Entities: hot motion state (position, velocity, motion flags, rest, steering) | the owned components of the motion plugin (`Body`, `Orientation`, `Rest` and the others) and `EntityType`, from which `motion_row` gives the motion row; the motion pass steps them, and the physics kernel crate reads the other bodies through a body grid |
+| Entities: hot motion state (position, velocity, motion flags, rest, steering) | the owned components of the motion plugin (`Transform`, `Velocity`, `BodyRotation`, `Rest` and the others) and `EntityType`, from which `motion_row` gives the motion row; the motion pass steps them, and the physics kernel crate reads the other bodies through a body grid |
 | Entities: cold state (health, equipment, attributes, team, custom data) | Bevy ECS |
 | Entities: AI state (the AI with its goals, the body with its controls and the idle time) | components of the mob entity, inserted when the mob gets an AI and removed with the entity; a save holds only the persisted memories, and a load or a dimension change gives a new state (AIT-DEC-008 of `docs/spec/entity-ai-timing.md`); the save is not implemented yet (issue #1268) |
 | Players | rows of the body store (position, rotation, pose); cold state in Bevy ECS |
@@ -368,7 +368,7 @@ Entities, mobs included, are Bevy ECS entities with components (issue #1067). A 
 entities (#97) compared a tile-segmented store of rows in spatial order with components and a section
 cache. Rows take 30.6 ms for each tick. Components take 35.3 ms. The difference does not pay for a second
 storage model, for a tile address on each access, or for a second replication path. The hot
-loop skips quiet tiles through `StirredTiles`, and the body grid gives the spatial lookup.
+loop skips the kernel for an entity at rest, and the sections give the spatial lookup.
 Planned: the code still holds rows until the migration of mobs to entities.
 
 ---
@@ -445,6 +445,14 @@ A step can also read only a frozen view and write only its own item. Then the dr
 ## Bevy schedules; no custom scheduler
 
 Inside the tick, the engine's driver is Bevy. There is no task graph, worker scheduler or dependency analyser of our own between systems.
+
+In the server, the tick schedules of the host app always use the single-threaded executor. The dimension worlds tick at the same time. The schedules of a dimension also use the single-threaded executor, which is the default `DimensionExecutor::Single`. With `DimensionExecutor::Multi`, systems with separate data run at the same time. Systems with an explicit order run in that order. A sync point stops all systems of the world.
+
+The default is `Single` because it had the lower median tick in each scene with 0, 200 and 2000 players: 0.44, 1.25 and 4.58 ms against 0.70, 1.60 and 5.13 ms. A scene with 10,000 mobs showed no difference above the noise.
+
+Two schedules of a dimension always use the single-threaded executor: `CommandSettle` and `ColumnLanding`. The setting `DimensionExecutor::Multi` does not change them. In both modes, a system that has much work splits it on the compute pool.
+
+The executor applies the commands of the systems that have ended, in the order of the schedule. Two systems without an order can end on different sides of a sync point. Their commands can then apply in a different order in each run. The ambiguity check does not see this. Two systems whose commands take a number from one counter thus need an explicit order. For example, `drop_mob_loot` runs before `PlayerDropSet`, because the commands of each take network ids from `EntityIdCounter`.
 
 Inside one system, a domain can run its tile tasks with dependency counters: a task starts when the tasks it reads from have ended, and each ending task decrements the counters of its dependents. The counters live for one tick, on the Bevy compute pool. The entity domain uses them to overlap the sequential groups, the movement checks and the main pass, and the block domain to drive its colour phases without global barriers. Bevy stays the scheduler between systems.
 
@@ -681,8 +689,8 @@ Chosen architecture (`physics-architecture.md`):
 
 - a Jacobi tick: a parallel map over a frozen start-of-tick state;
 - components for the hot and the cold fields, with a section cache for the hot loop;
-- one body grid with one owner system, updated for the movers, the spawns and the despawns;
-- rest per tile: a quiet tile costs no work;
+- one spatial index of entities: the links between sections and their entities;
+- rest per entity: a change of blocks wakes only the entities in the near sections;
 - a batched path for entities in air;
 - AI, sensing and pathfinding in one parallel pass over the mobs inside the tick, with a delay of one tick.
 
@@ -793,7 +801,7 @@ This helps detect hidden dependencies that the shard formation failed to represe
 
 Thread timing decides when a step beside the tick ends. A test of the whole tick therefore runs in lockstep: after each tick, it waits until the generation and light steps of the tick end. It applies nothing while it waits. Every run then receives the same writes at the same ticks. The test compares the blocks, light, heightmaps and entities after each tick between `Placement::Inline` and `Placement::Thread` of the worlds (`crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs`). It fails when the tick applies the writes by arrival, or at a moment between ticks.
 
-The AI pass runs inside the tick with a fixed delay of one tick. That test spawns a viewer and no mob, so it does not cover the AI pass. The test `crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/tests/it/engine_determinism.rs` covers it: it hashes the AI state and the position of each mob of a crowd after each tick. At eight threads, it compares three spawn orders after each tick. At one thread, it runs one spawn order. The two thread counts meet only through the final hash. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
+The AI pass runs inside the tick with a fixed delay of one tick. That test spawns a viewer and no mob, so it does not cover the AI pass. The test `crates/vanilla/world/mcrs_minecraft_vanilla_mobs/tests/it/engine_determinism.rs` covers it: it hashes the AI state and the position of each mob of a crowd after each tick. At eight threads, it compares three spawn orders after each tick. At one thread, it runs one spawn order. The two thread counts meet only through the final hash. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
 
 ---
 

@@ -54,12 +54,19 @@ impl<H> Chain<H> {
         &self.stages
     }
 
-    pub fn span(&self, stage: usize, node: NodeId) -> Option<Span> {
-        contexts(&self.entries)
-            .nth(stage)?
-            .nodes()
-            .find(|&(parsed, _)| parsed == node)
-            .map(|(_, span)| span)
+    pub fn last_in_pass(&self, stage: usize, node: NodeId) -> Option<Span> {
+        let mut found = None;
+        for (index, context) in contexts(&self.entries).enumerate() {
+            if index > stage {
+                break;
+            }
+            if context.root() == NodeId::ROOT {
+                found = None;
+            }
+            let here = context.nodes().find(|&(parsed, _)| parsed == node);
+            found = here.map(|(_, span)| span).or(found);
+        }
+        found
     }
 }
 

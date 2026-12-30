@@ -1,4 +1,4 @@
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_nbt_path::{NbtPath, NbtPathError};
 
@@ -11,10 +11,12 @@ pub struct NbtPathValue {
     pub path: NbtPath,
 }
 
-impl<S> Argument<S> for NbtPathArgument {
+impl ArgumentType for NbtPathArgument {
     type Value<'a> = NbtPathValue;
     type Error = NbtPathError;
+}
 
+impl<S> Argument<S> for NbtPathArgument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

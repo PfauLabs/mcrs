@@ -28,15 +28,14 @@ the first hotbar slot, the first two main inventory slots empty and an empty cur
 first hotbar slot, the clicks change nothing.
 
 ```sh
-cargo run -p mcrs_minecraft_inventory_bot_click -- 127.0.0.1:25565 Bot assets <vanilla data pack folder>
+cargo run -p mcrs_minecraft_inventory_bot_click -- 127.0.0.1:25565 Bot assets
 ```
 
-The vanilla data pack folder is the one that `cargo run -p mcrs_minecraft_client_jar --example fetch`
-installs. The integration test runs the bot against our server in the same process. It
+The bot reads the vanilla data pack from the pinned client jar, and it downloads the jar when no
+launcher installed it. The integration test runs the bot against our server in the same process. It
 gives the bot a stack, runs the script, and checks the final slots and that the server
 sent no correction.
 
 ```sh
 cargo nextest run -p mcrs_minecraft_inventory_bot_click --profile full
-cargo run -p xtask -- lint
 ```

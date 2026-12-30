@@ -21,7 +21,6 @@ pub fn gui_clock(time: &Time<Real>) -> u64 {
     u64::try_from(time.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub fn layer_due<Kind: Component>(
     time: Res<Time<Real>>,
     layers: Query<&GuiLayer, With<Kind>>,

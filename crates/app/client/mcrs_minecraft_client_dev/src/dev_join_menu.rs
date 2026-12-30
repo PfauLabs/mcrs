@@ -7,10 +7,8 @@ use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -135,18 +133,24 @@ fn open_on_join<const INDEX: usize>(server: &mut App) {
         return;
     };
     server.insert_resource(*menu);
-    server
+    let mut builders = server
         .world_mut()
-        .get_resource_or_init::<DimensionBuilders>()
-        .add(add_join_menu);
+        .get_resource_or_init::<DimensionBuilders>();
+    builders.seed::<JoinMenu>();
+    builders.add(add_join_menu);
 }
 
-fn add_join_menu(host: &World, _: &DimensionBuild<'_>, dimension: &mut SubApp) {
-    if let Some(menu) = host.get_resource::<JoinMenu>() {
+fn add_join_menu(
+    seed: &DimensionSeed,
+    _: &DimensionBuild<'_>,
+    dimension: &mut SubApp,
+) -> Result<(), NotInSeed> {
+    if let Some(menu) = seed.get::<JoinMenu>()? {
         dimension
             .insert_resource(*menu)
             .add_observer(open_join_menu);
     }
+    Ok(())
 }
 
 fn open_join_menu(
@@ -189,7 +193,7 @@ fn put_sample(mut commands: Commands<'_, '_>, items: &ItemTable, sample: &Sample
     let Ok(location) = ResourceLocation::read(sample.item) else {
         return;
     };
-    let Some(id) = items.id(NameTable::Item, location) else {
+    let Some(id) = items.id(location) else {
         return;
     };
     let Some(count) = Count::new(sample.count) else {

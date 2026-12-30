@@ -4,7 +4,7 @@ use crate::coordinate_reader::{
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
 use glam::{DVec3, Vec2};
-use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_reader::{Argument, ArgumentType, Reader};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
@@ -77,10 +77,12 @@ impl Vec2Argument {
     }
 }
 
-impl<S> Argument<S> for Vec2Argument {
+impl ArgumentType for Vec2Argument {
     type Value<'a> = PlaneCoordinates;
     type Error = CoordinatesError;
+}
 
+impl<S> Argument<S> for Vec2Argument {
     fn parse(
         &self,
         reader: &mut Reader<'_>,

@@ -58,12 +58,16 @@ impl<S: Stage> InlineEnd<S> {
         }
     }
 
-    pub(crate) fn wait_for(
+    pub(crate) fn has_outcome(&self) -> bool {
+        self.tasks.has_outcome()
+    }
+
+    pub(crate) async fn wait_for(
         &mut self,
         stage: &mut S,
         inputs: &Receiver<S::Input>,
     ) -> Option<S::Input> {
-        match self.tasks.select(inputs) {
+        match self.tasks.select(inputs).await {
             Waited::Input(input) => Some(input),
             Waited::Outcome(outcome) => {
                 stage.finish(outcome);

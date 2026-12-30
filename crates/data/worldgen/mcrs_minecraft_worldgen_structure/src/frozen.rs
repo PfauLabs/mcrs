@@ -8,7 +8,7 @@ use std::sync::Arc;
 use super::{JigsawConfig, MineshaftType, RuinedPortalSetup, TerrainAdaptation};
 use crate::placement::FrozenPlacement;
 use crate::spawn_condition::VariantTables;
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_value_provider::HeightProvider;
 use mcrs_minecraft_worldgen_feature::placer::BiomeMask;
 use mcrs_minecraft_worldgen_feature::proto::{PlacedFeature, ProcessorList};
@@ -79,6 +79,7 @@ pub enum StructureKind {
     Stronghold,
     SwampHut,
     WoodlandMansion,
+    Unplaced,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -169,7 +170,7 @@ impl FrozenStructures {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct DimensionStructureTables {
     pub frozen: Arc<FrozenStructures>,
     pub live: Vec<(SetId, Vec<StructureId>)>,

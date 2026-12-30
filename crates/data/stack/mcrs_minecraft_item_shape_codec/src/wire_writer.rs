@@ -5,9 +5,9 @@ use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::saved::Saved;
+use crate::text_writer::listed_tape;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NbtForm;
 use mcrs_minecraft_item_shape::NodeId;
@@ -21,8 +21,9 @@ use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::WireRead;
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
 
-pub fn write_wire<L: NameLookup>(
+pub fn write_wire<L: NameIds + IdNames>(
     table: &ShapeTable<'_>,
     component: ComponentType,
     value: &[u8],
@@ -64,7 +65,7 @@ impl<L> Clone for WireWriter<'_, L> {
 
 impl<L> Copy for WireWriter<'_, L> {}
 
-impl<'t, L: NameLookup> WireWriter<'t, L> {
+impl<'t, L: NameIds + IdNames> WireWriter<'t, L> {
     pub(crate) fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
         Self {
             table,
@@ -122,6 +123,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             | Shape::Double
             | Shape::String { .. }
             | Shape::Name
+            | Shape::TagName
             | Shape::Entry(_)
             | Shape::Word(_)
             | Shape::Text
@@ -149,7 +151,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             }
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
-            Shape::String { .. } | Shape::Name => self.string(input, output),
+            Shape::String { .. } | Shape::Name | Shape::TagName => self.string(input, output),
             Shape::Text => self.text(input, output),
             Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
             Shape::Nbt(_) => self.nbt(input, output),
@@ -364,9 +366,10 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        match self.var_int(input, output)? {
+        match self.splitter().var_int(input)? {
             0 => self.tag(table, input, output),
             size if size > 0 => {
+                self.put_var_int(size, output)?;
                 for _ in 1..size {
                     self.var_int(input, output)?;
                 }
@@ -384,10 +387,17 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     ) -> Result<(), ShapeError> {
         let id = self.splitter().var_int(input)?;
         let unknown = ShapeError::unknown_tag(self.root, table);
-        let name = u16::try_from(id)
-            .ok()
-            .and_then(|id| self.names.tag_name(table, id))
-            .ok_or(unknown)?;
+        let id = u16::try_from(id).map_err(|_| unknown.clone())?;
+        if let Some(members) = self.names.tag_members(table, id) {
+            let size = i32::try_from(members.len()).map_err(|_| self.bad())?;
+            self.put_var_int(size.checked_add(1).ok_or(self.bad())?, output)?;
+            for &member in members {
+                self.put_var_int(i32::from(member), output)?;
+            }
+            return Ok(());
+        }
+        let name = self.names.tag_name(table, id).ok_or(unknown)?;
+        self.put_var_int(0, output)?;
         let length = name
             .namespace()
             .len()
@@ -405,10 +415,14 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
 
     fn var_int(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<i32, ShapeError> {
         let value = self.splitter().var_int(input)?;
+        self.put_var_int(value, output)?;
+        Ok(value)
+    }
+
+    fn put_var_int(self, value: i32, output: &mut Vec<u8>) -> Result<(), ShapeError> {
         VarInt(value)
             .encode(&mut *output)
-            .map_err(|_| ShapeError::Malformed)?;
-        Ok(value)
+            .map_err(|_| ShapeError::Malformed)
     }
 
     fn boolean(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<bool, ShapeError> {
@@ -460,8 +474,14 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     }
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let held = *input;
         let value = TextTape::split(input).ok_or(self.bad())?;
-        mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output).map_err(|_| self.bad())
+        let used = held.len().saturating_sub(input.len());
+        match listed_tape(held.get(..used).ok_or(self.bad())?, self.names) {
+            Some(text) => mcrs_minecraft_nbt_serde::encode_wire_bytes(&text, output),
+            None => mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output),
+        }
+        .map_err(|_| self.bad())
     }
 
     fn saved_nbt(

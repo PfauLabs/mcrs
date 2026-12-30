@@ -34,9 +34,12 @@ const HEADED_OVERHEAD_BYTES: usize = MAX_DATA_LENGTH_BYTES
 const ADLER_MODULUS: u64 = 65_521;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, From, Into)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct CompressionThreshold(pub i32);
 
 impl CompressionThreshold {
+    pub const SERVER_DEFAULT: Self = Self(256);
+
     #[must_use]
     pub fn is_on(self) -> bool {
         self.0 >= 0
@@ -375,8 +378,7 @@ pub fn decompress(
     };
 
     let mut rest = &frame[..];
-    let declared = VarInt::decode(&mut rest).map_err(|_| FrameError::MalformedDataLength)?;
-    let declared = usize::try_from(declared.0).map_err(|_| FrameError::MalformedDataLength)?;
+    let declared = read_data_length(&mut rest)?;
     let width = frame.len() - rest.len();
 
     if declared == 0 {
@@ -398,7 +400,12 @@ pub fn decompress(
     Ok(Bytes::from(out))
 }
 
-fn inflate(
+pub(crate) fn read_data_length(rest: &mut &[u8]) -> Result<usize, FrameError> {
+    let declared = VarInt::decode(rest).map_err(|_| FrameError::MalformedDataLength)?;
+    usize::try_from(declared.0).map_err(|_| FrameError::MalformedDataLength)
+}
+
+pub(crate) fn inflate(
     input: &[u8],
     declared: usize,
     inflater: &mut Decompress,
@@ -501,6 +508,13 @@ pub enum PacketLife {
     Held,
 }
 
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Subjects {
+    Any,
+    Players,
+    Introduced,
+}
+
 #[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum CloseClass {
@@ -533,6 +547,13 @@ pub struct TransformFault {
     pub kind: FaultKind,
 }
 
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum PreparedPart {
+    Frame { frame: Bytes, id: i32 },
+    Records(Bytes),
+    Fact(Bytes),
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
 pub enum Budget {
     #[error("an output packet does not fit in a frame: {0}")]
@@ -548,7 +569,7 @@ pub trait FrameTransform: Clone + 'static {
 
     type Tally: Copy + Default + core::fmt::Debug + Send;
 
-    fn capacity(buffers: &Self::Buffers) -> usize;
+    type InboundFact: Send + 'static;
 
     fn inbound(
         &mut self,
@@ -560,6 +581,7 @@ pub trait FrameTransform: Clone + 'static {
     fn outbound(
         &mut self,
         packet: &[u8],
+        subjects: Subjects,
         records: &mut BytesMut,
         buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
@@ -571,8 +593,34 @@ pub trait FrameTransform: Clone + 'static {
         buffers: &mut Self::Buffers,
     ) -> Result<Translated, TransformFault>;
 
-    fn shared_form(&self, _packet: &[u8]) -> Option<Self::SharedForm> {
+    fn records_form(&self) -> Option<Self::SharedForm> {
         None
+    }
+
+    fn subjects(_records: &[u8]) -> Subjects {
+        Subjects::Any
+    }
+
+    fn shares_records(&self, _records: &[u8], _subjects: Subjects) -> bool {
+        false
+    }
+
+    fn shared_form(&self, _id: i32) -> Option<Self::SharedForm> {
+        None
+    }
+
+    fn run_form(&self, _run: &[u8], _subjects: Subjects) -> Option<Self::SharedForm> {
+        None
+    }
+
+    fn release_spare(_buffers: &mut Self::Buffers, _kept: impl Fn(usize) -> usize) {}
+
+    fn clone_for_frames(&mut self) -> Self {
+        self.clone()
+    }
+
+    fn translates(_form: &Self::SharedForm) -> bool {
+        false
     }
 
     fn tally(&self) -> Self::Tally {
@@ -585,11 +633,19 @@ pub trait FrameTransform: Clone + 'static {
 
     fn add_tally(&mut self, _change: &Self::Tally) {}
 
-    fn take_inbound_fact(&mut self) -> Option<Bytes> {
+    fn set_tally(&mut self, _tally: &Self::Tally) {}
+
+    fn take_inbound_fact(&mut self) -> Option<Self::InboundFact> {
         None
     }
 
-    fn apply_inbound_fact(&mut self, _fact: &[u8]) -> Result<(), TransformFault> {
+    fn apply_inbound_fact(&mut self, _fact: Self::InboundFact) {}
+
+    fn take_outbound_fact(&mut self) -> Option<Bytes> {
+        None
+    }
+
+    fn apply_outbound_fact(&mut self, _fact: Bytes) -> Result<(), TransformFault> {
         Ok(())
     }
 
@@ -611,10 +667,7 @@ impl FrameTransform for Identity {
 
     type Tally = ();
 
-    #[inline]
-    fn capacity((): &()) -> usize {
-        0
-    }
+    type InboundFact = ();
 
     #[inline]
     fn inbound(
@@ -630,6 +683,7 @@ impl FrameTransform for Identity {
     fn outbound(
         &mut self,
         _packet: &[u8],
+        _subjects: Subjects,
         _records: &mut BytesMut,
         (): &mut (),
     ) -> Result<Translated, TransformFault> {
@@ -647,7 +701,12 @@ impl FrameTransform for Identity {
     }
 
     #[inline]
-    fn shared_form(&self, _packet: &[u8]) -> Option<()> {
+    fn shared_form(&self, _id: i32) -> Option<()> {
+        Some(())
+    }
+
+    #[inline]
+    fn run_form(&self, _run: &[u8], _subjects: Subjects) -> Option<()> {
         Some(())
     }
 

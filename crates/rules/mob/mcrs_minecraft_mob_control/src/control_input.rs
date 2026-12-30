@@ -6,8 +6,8 @@ pub struct ControlInput {
     pub tick: u64,
     pub position: DVec3,
     pub rotations: OrientationState,
-    pub body: BodyData,
-    pub flags: BodyFlags,
+    pub shape: MobShape,
+    pub flags: MobStateFlags,
     pub sideways: f32,
     pub speed: f32,
     pub movement_speed: f64,
@@ -15,7 +15,7 @@ pub struct ControlInput {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BodyData {
+pub struct MobShape {
     pub width: f32,
     pub eye_height: f32,
     pub step_height: f32,
@@ -23,14 +23,14 @@ pub struct BodyData {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct BodyFlags(u8);
+pub struct MobStateFlags(u8);
 
-impl BodyFlags {
+impl MobStateFlags {
     pub const NONE: Self = Self(0);
     pub const ON_GROUND: Self = Self(1);
     pub const IN_LIQUID: Self = Self(1 << 1);
-    pub const PASSENGER: Self = Self(1 << 2);
-    pub const CAN_FLOAT: Self = Self(1 << 4);
+    pub(crate) const PASSENGER: Self = Self(1 << 2);
+    pub const FLOATS: Self = Self(1 << 4);
 
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
@@ -38,7 +38,7 @@ impl BodyFlags {
     }
 
     #[must_use]
-    pub const fn contains(self, other: Self) -> bool {
+    pub(crate) const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
     }
 }

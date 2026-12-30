@@ -100,7 +100,7 @@ fn spawner(protocol: i32) -> NbtTag {
             "id": "minecraft:pig",
             "CustomName": "p",
             "equipment": {
-                "mainhand": { "id": "minecraft:blue_egg", "count": 1 },
+                "mainhand": { "id": "blue_egg", "count": 1 },
                 "saddle": { "id": "minecraft:saddle", "count": 1 }
             }
         }"#));

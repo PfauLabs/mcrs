@@ -4,14 +4,17 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
 use mcrs_voxel::BlockPos;
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::location_issue::LocationIssue;
 use crate::location_view::LocationView;
 
-#[derive(Clone, Debug, PartialEq, Resolve)]
+#[derive(Clone, Debug, PartialEq, Resolve, Serialize)]
+#[serde(bound(serialize = "M::Set<Fluid>: Serialize"))]
 pub struct FluidPredicate<M: Refs = Resolved> {
+    #[serde(skip_serializing_if = "Option::is_none")]
     fluids: Option<M::Set<Fluid>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     state: Option<StatePropertiesPredicate>,
 }
 

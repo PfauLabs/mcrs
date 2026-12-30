@@ -12,7 +12,7 @@ fn is_clamp_to_edge(tiling: &Tiling) -> bool {
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct GradientArguments {
     pub axis: Axis,
     #[serde(default, skip_serializing_if = "is_clamp_to_edge")]
@@ -57,7 +57,6 @@ pub const MIN_SMEAR_SCALE_MULTIPLIER: f64 = 1.0;
 pub const MAX_SMEAR_SCALE_MULTIPLIER: f64 = 8.0;
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct BlendedNoiseArguments {
     pub xz_scale: ScaleValue,
     pub y_scale: ScaleValue,
@@ -123,12 +122,7 @@ mod tests {
     #[test]
     fn the_read_of_an_argument_refuses_bad_data() {
         for (json, error) in [
-            (r#"{"type":"minecraft:abs","input":0.0,"bogus":1}"#, "bogus"),
             (r#"{"type":"minecraft:add","left":0.0}"#, "right"),
-            (
-                r#"{"type":"minecraft:pow","base":0.0,"exponent":1.0,"bogus":1}"#,
-                "bogus",
-            ),
             (
                 r#"{"type":"minecraft:clamp","input":0.0,"min":1.0,"max":0.0}"#,
                 "less than or equal",
@@ -169,7 +163,7 @@ pub enum UpscaleMode {
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
+#[serde(remote = "Self")]
 pub struct UpscaleAxis {
     pub cell_size: NonZeroU32,
     pub mode: UpscaleMode,

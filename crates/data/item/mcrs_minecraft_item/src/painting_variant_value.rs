@@ -9,7 +9,6 @@ use crate::Text;
 
 #[registry_value]
 #[derive(mcrs_minecraft_registries::FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PaintingVariantValue<M: Refs = Resolved> {
     pub width: Bounded<1, 16, 1>,
     pub height: Bounded<1, 16, 1>,

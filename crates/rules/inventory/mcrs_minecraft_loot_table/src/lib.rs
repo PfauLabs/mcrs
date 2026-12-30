@@ -10,7 +10,7 @@ mod work_stack;
 
 pub use baked_loot::BakedLoot;
 pub use item_rules::{EnchantmentRule, ItemRules};
-pub use keyed_seed::{KeyedSeed, name_key};
+pub use keyed_seed::{BlockLootCause, KeyedSeed, LootSource, name_key};
 pub use loot_scratch::LootScratch;
 pub use loot_tables::{LootTables, PredicateRef, RollError};
 pub use modifier::{CountIncrease, Modifier, ModifierOp, SetLevel};

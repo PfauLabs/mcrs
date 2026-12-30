@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_access::{EditWhitelist, EnforceWhitelist, Whitelist};
 
 use mcrs_minecraft_engine_bus::DisconnectCause;
 
-use crate::check_access_lists::{Connections, kick_where, not_whitelisted_reason};
+use crate::check_access_lists::{OnlinePlayers, not_whitelisted_reason};
 
 pub(crate) struct WhitelistHostPlugin;
 
@@ -32,12 +32,9 @@ fn apply_whitelist_edit(
 fn enforce_whitelist(
     _: On<EnforceWhitelist>,
     whitelist: Res<Whitelist>,
-    mut connections: Connections,
-    mut commands: Commands,
+    mut players: OnlinePlayers,
 ) {
-    kick_where(
-        connections.reborrow(),
-        commands.reborrow(),
+    players.disconnect_where(
         DisconnectCause::NotWhitelisted,
         &not_whitelisted_reason(),
         |profile| !whitelist.contains(&profile.id),

@@ -1,14 +1,21 @@
-use bevy_app::{App, FixedUpdate, Plugin, Update};
-use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
-use mcrs_minecraft_engine_block::BlockSimulationSet;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
+use mcrs_minecraft_engine_block::{BlockSimulationSet, FallStartSet};
 use mcrs_minecraft_engine_channel::PrepareJoin;
-use mcrs_minecraft_engine_damage::{DamageSet, RespawnRequest};
-use mcrs_minecraft_engine_player_flow::InboundPlayerSpawnSet;
-use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTicketSet;
+use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_health::RespawnRequest;
+use mcrs_minecraft_engine_player_flow::{EnterLevelSet, InboundPlayerSpawnSet};
+use mcrs_minecraft_engine_player_state::EnterLevel;
+use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerDespawn};
 use mcrs_minecraft_engine_tick::TickSet;
 
-use crate::pending_spawn_search::{PendingSpawnSearch, cancel_spawn_search, finish_spawn_searches};
+use crate::pending_spawn_search::{
+    PendingSpawnSearch, SearchedSpawn, cancel_spawn_search, finish_spawn_searches,
+    hold_searched_spawn, search_for_arrivals,
+};
 use crate::prepare_joins::{
     JoinDistance, JoinPreparation, begin_preparations, cancel_preparations, keep_spawn_resident,
     load_preparations, place_preparations, release_entered, spawn_site_changed,
@@ -27,6 +34,7 @@ pub(crate) struct RespawnPlugin {
 
 impl Plugin for RespawnPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<GameRules>();
         if self.residency == SpawnResidency::Resident {
             app.add_systems(
                 Update,
@@ -41,10 +49,18 @@ impl Plugin for RespawnPlugin {
             .add_message::<RespawnRequest>()
             .add_observer(on_client_command)
             .add_observer(cancel_spawn_search)
+            .add_message::<EnterLevel>()
+            .add_systems(
+                FixedPreUpdate,
+                search_for_arrivals
+                    .run_if(on_message::<EnterLevel>)
+                    .in_set(DimInboxDrain::After)
+                    .after(InboundPlayerSpawnSet)
+                    .before(EnterLevelSet),
+            )
             .add_systems(
                 Update,
                 (
-                    release_entered.run_if(any_with_component::<JoinPreparation>),
                     begin_preparations.run_if(on_message::<PrepareJoin>),
                     cancel_preparations.run_if(on_message::<InboundPlayerDespawn>),
                     place_preparations.run_if(any_with_component::<JoinPreparation>),
@@ -55,14 +71,26 @@ impl Plugin for RespawnPlugin {
             )
             .add_systems(
                 FixedUpdate,
+                release_entered
+                    .run_if(any_with_component::<JoinPreparation>)
+                    .in_set(TickSet::Project)
+                    .after(ColumnTicketSet),
+            )
+            .add_systems(
+                FixedUpdate,
                 (
+                    hold_searched_spawn.run_if(
+                        any_with_component::<PendingSpawnSearch>
+                            .or_else(any_with_component::<SearchedSpawn>),
+                    ),
                     finish_spawn_searches.run_if(any_with_component::<PendingSpawnSearch>),
                     request_respawns.run_if(on_message::<RespawnCommand>),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(TickSet::WorldWrite)
-                    .after(BlockSimulationSet)
-                    .before(DamageSet::Collect),
+                    .after_ignore_deferred(BlockSimulationSet)
+                    .before_ignore_deferred(FallStartSet)
+                    .before_ignore_deferred(DamageSet::Collect),
             );
     }
 }

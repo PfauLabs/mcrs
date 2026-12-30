@@ -6,7 +6,7 @@ use crate::sign_text_layout::{
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_column::{Columns, SignEntity};
+use mcrs_minecraft_client_column::SignEntity;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore, SignBlock, sign_block};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
@@ -87,13 +87,13 @@ fn build_sign(
         (Side::Front, &sign.texts.front_text),
         (Side::Back, &sign.texts.back_text),
     ] {
-        watches_range |= text.has_glowing_text && !sign_text_layout::dye_is_black(&text.color);
+        watches_range |= text.has_glowing_text && !sign_text_layout::dye_is_black(text.color);
         let glow = if text.has_glowing_text {
             Glow::Glowing
         } else {
             Glow::Plain
         };
-        let paint: Paint = sign_text_layout::paint(&text.color, glow, in_range, packed);
+        let paint: Paint = sign_text_layout::paint(text.color, glow, in_range, packed);
         let lines =
             sign_text_layout::lines(text, FILTERING, block.family, paint.color, font, language);
         let matrix = sign_text_layout::text_matrix(block.family, block.mount, block.angle, side);
@@ -125,8 +125,10 @@ fn build_column(
     column
         .signs()
         .filter_map(|sign| {
-            let section = store.stored_section(SectionPos::from(sign.pos))?;
-            let state = *section.blocks.get(LocalPos::from(sign.pos).index())?;
+            let state = column.block_state(
+                SectionPos::from(sign.pos).y,
+                LocalPos::from(sign.pos).index(),
+            )?;
             let block = sign_block(blocks, state)?;
             let light = store.light(sign.pos).unwrap_or(0);
             Some(build_sign(sign, block, light, camera, text, page))
@@ -141,14 +143,6 @@ fn holds_signs(store: &ColumnStore, scene: &SignScene, pos: ColumnPos) -> bool {
             .is_some_and(|column| column.signs().next().is_some())
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "a column rebuilds only when its signs change or the camera crosses an outline range, and the built vertices move into `SignScene`"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(31))]
 fn sync_signs(
     (font, language): (Res<Font>, Res<ClientLanguage>),
     store: Res<ColumnStore>,
@@ -176,6 +170,7 @@ fn sync_signs(
             | ColumnChange::Departed(pos, _)
             | ColumnChange::Relit(pos, _) => *pos,
             ColumnChange::Filled(at) => ColumnPos::from(*at),
+            ColumnChange::Rebiomed(_) => continue,
             ColumnChange::Reblocked(at, _) | ColumnChange::Signed(at) => ColumnPos::from(*at),
         };
         if holds_signs(&store, scene, at) {

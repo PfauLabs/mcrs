@@ -1,0 +1,59 @@
+{
+ "values": [
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"stone\", \"components\": {\"break_sound\": \"block.stone.break\", \"damage_type\": \"cactus\"}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"stone\", \"components\": {\"lock\": {\"items\": \"diamond\", \"predicates\": {\"damage\": {\"damage\": 1}}}}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_item\", \"id\": \"mcrs_none\", \"components\": {}}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_entity\", \"id\": \"pig\", \"uuid\": \"00000000-0000-0000-0000-000000000001\"}}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\": \"h\", \"hover_event\": {\"action\": \"show_entity\", \"id\": \"mcrs_none\", \"uuid\": \"00000000-0000-0000-0000-000000000001\"}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"blocks\": \"stone\"}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"blocks\": \"mcrs_none\"}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"items\": [\"diamond\"], \"components\": {\"break_sound\": \"block.stone.break\"}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"items\": [\"mcrs_none\"]}"
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"pig\"}"
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"mcrs_none\"}"
+  },
+  {
+   "kind": "container",
+   "input": "[{\"slot\": 0, \"item\": {\"id\": \"apple\"}}]"
+  },
+  {
+   "kind": "container",
+   "input": "[{\"slot\": 0, \"item\": {\"id\": \"mcrs_none\"}}]"
+  }
+ ],
+ "errors": [],
+ "decodes": [],
+ "decode_errors": []
+}

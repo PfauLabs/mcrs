@@ -161,6 +161,7 @@ Each rule has an ID with the prefix `PHY`. The second part names the section.
 | Prefix | Subject |
 |--------|---------|
 | `PHY-NUM` | numbers and precision |
+| `PHY-ROT` | the rotation of an entity: its limits and its writers |
 | `PHY-BOX` | bounding box and dimensions |
 | `PHY-SHP` | collision shapes and colliders |
 | `PHY-MOV` | the move procedure |
@@ -214,6 +215,9 @@ the prefix `MVC`.
   oracle task `dumpPlayerDimensions` of `tools/vanilla-oracle`. For `minecraft:player` and each
   pose, it gives the width, the height, the eye height and the fixed flag, with the `scale`
   attribute at 1 and at 2.
+- `docs/spec/fixtures/entity-rotation.json`: the results of experiment PHY-E2 (section 9.8). It
+  gives the rotation, the velocity and the state of an entity after a load, after a `tp` and after a
+  `rotate`. It also gives the packet and the two rotations of a player after the same commands.
 
 No artefact in the repository gives the dimensions of each pose of another entity type, the speed
 factor, the jump factor or the bounce restitution of a block. This document states these values as
@@ -310,11 +314,120 @@ model is an f64 operation, except the operations in this list. These are f32 ope
 - the vertical flight impulse factor, the flight speed times `3.0F` (PHY-INP-013);
 - the block bounce restitution of an entity, `f32(restitution × k)` (PHY-RST-003);
 - the speed multiplier of an item use and the `sneaking_speed` factor (PHY-INP-001, PHY-INP-019);
-- the rotation values of a teleport (PHY-SRV-010).
+- the rotation values, their wrap, their remainder and their limits (PHY-ROT-001 to PHY-ROT-005,
+  PHY-SRV-010).
 
 An f32 result enters an f64 operation only after the computation widens it. A comparison between
 an f32 value and an f64 value widens the f32 value. A value in a table of section 9 that ends in
 `F` is an f32 constant.
+
+### 1.1 Rotation
+
+An entity has a yaw and a pitch, in degrees. A living entity also has a head yaw and a body yaw.
+This section states the limits of these values. It also states what each writer does with an angle
+before the entity holds it.
+
+**PHY-ROT-001** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The rules use
+these three f32 functions of a finite angle `a`:
+
+- `rem(a)` is `a − 360 × truncate(a / 360)`, with no rounding of the quotient or of the product. It
+  is the remainder of a truncated division. The result has the sign of `a`, and its absolute value is
+  less than 360. Thus `rem(400)` is 40, `rem(−400)` is −40, `rem(300)` is 300 and `rem(−300)` is
+  −300.
+- `wrap(a)` starts from `r = rem(a)`. It is `r − 360` when `r ≥ 180`, `r + 360` when `r < −180`,
+  else `r`. The result is in `[−180, 180)`. Thus `wrap(180)` and `wrap(−180)` are −180, and
+  `wrap(300)` is −60.
+- `clamp(a)` is the value of the range from −90 to 90 that is nearest to `a`.
+
+**PHY-ROT-002** (`source_suggested_black_box_confirmed`, semantic, confidence: high). Each writer
+keeps these limits:
+
+- The pitch is finite and in the range from −90 to 90. Both ends are allowed.
+- The yaw is finite. It has no other limit, and an entity can hold a yaw of 400. A reader that needs
+  a smaller range applies `wrap` itself.
+- The head yaw and the body yaw are finite and have no other limit.
+
+**PHY-ROT-003** (`source_suggested_black_box_confirmed`, semantic, confidence: high). The basic store
+of a yaw `y` and a pitch `p` is:
+
+1. When `y` is finite, the yaw becomes `y`, with no change. Else the entity keeps its yaw.
+2. When `p` is finite, the pitch becomes `clamp(rem(p))`. The remainder comes first, then the clamp.
+   Else the entity keeps its pitch.
+
+The two steps do not depend on each other. An angle that is not finite is not an error here. The
+remainder removes each full turn. Thus a pitch of 400 gives 40, 300 gives 90 and −300 gives −90. A
+pitch of 300 does not give −60, because the store has no `wrap`.
+
+**PHY-ROT-004** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). A
+teleport applies a yaw `y` and a pitch `p`. Each of the two is absolute or relative. Let `Y` and `P`
+be the yaw and the pitch that the entity holds.
+
+1. The new yaw is `y` when it is absolute, else `Y + y` in f32.
+2. The new pitch is `clamp(p)` when it is absolute, else `clamp(P + p)`. There is no remainder: a
+   pitch of 400 gives 90, not 40.
+
+`P` is a held pitch, so it is already in the range from −90 to 90. The clamp comes after the sum.
+For example, a held pitch of 80 and a relative pitch of −40 give 40. After a teleport with the pitch
+120, the held pitch is 90. A relative pitch of −40 then gives 50, not 80. The client and the server
+do the same computation, each from its own held values.
+
+**PHY-ROT-005** (`source_suggested_black_box_confirmed`, semantic, confidence: high; the kind of each
+packet row is client agreement). The table states each writer. The column "First" is the step before
+the write. The column "Write" is the rule that then applies.
+
+| Writer | First | Write | An angle that is not finite |
+|--------|-------|-------|-----------------------------|
+| a move packet with a rotation, on the server | `wrap` of both angles | PHY-ROT-003 | the server disconnects the client (MVC-VAN-001) |
+| an accept, on the server | `wrap` of both angles | PHY-ROT-003 | the server disconnects the client (MVC-VAN-001) |
+| a serverbound `move_vehicle` | `wrap` of both angles | PHY-ROT-003 | the server disconnects the client (MVC-VEH-003) |
+| a teleport of a player or of another entity, on the server | none | PHY-ROT-004 | cannot occur |
+| the `teleport` command (CMD-TP-005) | `wrap` of both angles that it applies | PHY-ROT-004 | cannot occur |
+| the `rotate` command | none | PHY-ROT-004 | cannot occur |
+| a turn to a facing target (CMD-TP-011) | `wrap` of both angles | PHY-ROT-003 | cannot occur |
+| a load of an entity (SAVE-PLAYER-002) | none | PHY-ROT-003, then the yaw becomes `rem` of the yaw | the angle takes its value for a new entity |
+| the load of a player that joins (SAVE-PLAYER-002) | none | PHY-ROT-003 | the angle takes its value for a new entity |
+| a respawn of a player | none | PHY-ROT-003 | cannot occur |
+| the creation of an entity with a given rotation | none | PHY-ROT-003 | the angle takes its value for a new entity |
+| the tick of an entity on the server, for example the look of a mob | none | PHY-ROT-003 | cannot occur |
+| `player_position`, `teleport_entity` and `player_rotation`, on the client | none | PHY-ROT-004 | the entity keeps the angle that it holds |
+| `add_entity` and each other packet that moves an entity, on the client | none | CENTS-ROT-001 and CENTS-ROT-002 of `client-entities.md` | CENTS-ROT-001 of `client-entities.md` |
+| the mouse of the local player | none | the yaw is the held yaw plus the turn; the pitch is `clamp` of the held pitch plus the turn | cannot occur |
+
+These points follow from the table:
+
+- For a pitch of 200, a move packet, an accept and the `teleport` command give −90, because the wrap
+  comes first. The `rotate` command and a load give 90.
+- For a pitch of 300, a move packet and the `teleport` command give −60. The `rotate` command and a
+  load give 90.
+- For a yaw of 400, a move packet, the `teleport` command and the load of an entity give 40. The
+  `rotate` command and the load of a player that joins give 400. The next move packet of that player
+  makes its yaw 40 on the server.
+- A relative yaw of the `teleport` command can give a yaw out of `[−180, 180)`: a held yaw of 170
+  with a change of 10 gives 180. No later step wraps it.
+
+"Cannot occur" means that the inputs of the writer are finite. An implementation does not check them
+there.
+
+Experiment PHY-E2 shows the rows of the commands, of the loads and of `player_position`. Experiment E8
+of `movement-checks.md` and the recording of MVC-VAN-002 show the rows of the move packet and of the
+accept. The other rows come from the reference alone, with the confidence medium.
+
+**PHY-ROT-006** (`source_suggested`, semantic, confidence: medium). These writers also write the head
+yaw and the body yaw of a living entity:
+
+| Writer | Head yaw | Body yaw |
+|--------|----------|----------|
+| a teleport on the server | the new yaw | no change |
+| the `rotate` command | the new yaw | no change |
+| a turn to a facing target | the new yaw | the new yaw |
+| a load, a join or a respawn | the new yaw | the new yaw |
+| a move packet or an accept | the head yaw follows the yaw of the player | the tick of the player turns the body |
+| `add_entity`, on the client | the head yaw of the packet | the head yaw of the packet |
+
+"The new yaw" allows a difference of a multiple of 360 degrees from the yaw. Such a difference has no
+observer. Experiment: PHY-E2 for the yaw. For the head yaw and the body yaw, let a second client view
+a pig with the yaw 0, and run `tp @e[type=pig] ~ ~ ~ 90 0`. Its `rotate_head` has the angle 90, and
+the client turns the body of the pig only when the pig walks or after the delay of the body turn.
 
 ## 2. Bounding box
 
@@ -336,8 +449,9 @@ attribute. Let `s = f32(scale)`. When the dimensions are scalable and `s ≠ 1`,
 multiplies the width, the height and the eye height by `s` in f32. Fixed dimensions do not scale.
 
 The `sleeping` pose always has fixed dimensions with the width 0.2F, the height 0.2F and the eye
-height 0.2F. A baby of a living type has the dimensions of its type scaled by 0.5F. This scale
-applies before the scale attribute, unless the type states other baby dimensions.
+height 0.2F. `client-entities.md`, CENTS-RIDE-010, gives the dimensions of a baby of each type.
+CENTS-RIDE-012 of that document gives the order of the pose, the baby, the state and the scale. It
+applies to the server and to the client.
 
 The fixture `player_dimensions.json` agrees with this rule for `minecraft:player` at the scale 2. It
 does not show a baby, another type or a scale that is not a power of 2. Thus the label of this rule
@@ -1858,7 +1972,8 @@ moves the entity in the next tick.
 **PHY-ORD-016** A mob with the save field `NoAI` true has a closed travel gate (PHY-ORD-009). On
 the server, it does these steps of PHY-ORD-002 in each tick:
 
-- steps 1 and 2: it keeps the old position, and it does the base entity tick;
+- steps 1 and 2: it keeps the old position, and it does the base entity tick. A current pushes the
+  mob in step 2 as it pushes a mob with AI (FLD-CUR-002);
 - step 3: the jump delay decreases, and the small velocity components change to zero
   (PHY-GRV-008);
 - step 4, the decay only: the sideways and forward input decay (PHY-INP-026). The vertical input
@@ -1870,16 +1985,25 @@ the server, it does these steps of PHY-ORD-002 in each tick:
 
 It does not do these steps:
 
-- step 4, the AI: the AI does not run. No rule sets the input or the jump input, so step 5 gives
-  no jump;
+- step 4, the AI: the AI does not run, so no rule sets the input;
+- step 5: the jump input is false in each such tick, also when the last AI step set it. The jump
+  delay changes to 0, and the mob does not jump from the ground or in a fluid (PHY-DEV-017);
 - step 7: the travel step. Thus there is no input acceleration, no move procedure, no gravity and
   no drag. The input has no effect on the motion.
 
 The mob does not fall, and it does not move by its velocity. The move procedure does not run, so
 the five result flags keep their values (PHY-ORD-017). An external impulse still changes the
 velocity, for example a knockback (`entity-damage.md`, DMG-KB-001) or the push of another entity
-(PHY-PSH-004). The mob keeps that velocity from tick to tick. Only step 3 changes it. The save
-field `Motion` and the `set_entity_motion` packets show that velocity.
+(PHY-PSH-004). A current and a block effect of step 8 also change it. The mob keeps that velocity
+from tick to tick. Without a new impulse, only step 3 changes it. No drag and no gravity reduce it,
+so the impulses of successive ticks add up. The save field `Motion` and the `set_entity_motion`
+packets show that velocity.
+
+A mob that loses its AI in the air stays at its position. It keeps its velocity, its on-ground flag
+and its fall distance. A rule of step 2, 6 or 8 can still change the fall distance. A hit uses the
+kept flag for the vertical part of the knockback (DMG-KB-001). When the AI returns, the fall
+continues with the kept velocity. The fall damage then includes the fall distance from before the
+loss of the AI.
 
 When the field `NoAI` changes to false, the next travel step of the mob starts from the kept
 velocity. In that tick, the kept input decays again, and then the AI can set new values
@@ -1888,9 +2012,23 @@ velocity. In that tick, the kept input decays again, and then the AI can set new
 This rule does not apply to a mob in the dying state. PHY-ORD-019 states its tick, also with
 `NoAI` true.
 
-Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high. Experiment:
-ATK-E9 of `player-attack.md`. The decay of step 4, the push and the last paragraph come from the
-reference alone.
+Experiment: put one pig with `NoAI:1b` in a current, one in a bubble column, and two into each
+other. Their positions stay, and their velocities change. The current adds 0.014 in each tick, and
+the pushes add up. Give the AI to the pig in the current and to one pushed pig. The first tick moves
+each by its kept velocity, plus the current of that tick.
+
+Experiment: remove the AI of a pig in a fall, and give it back after 100 ticks. The pig stays in the
+air, then falls on with the same velocity and fall distance. Its fall damage includes the distance
+from before. A hit of such a pig in the air changes `v.x`, but not `v.y`. A hit of a pig on the
+ground without AI changes both.
+
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic; deviation for step 5
+(PHY-DEV-017). Confidence: high. Experiments: ATK-E9 of `player-attack.md`, and the case `physics`
+of `tools/vanilla-server/experiments/mob-without-ai/recording.json`. These parts
+come from the reference alone:
+
+- the decay of step 4 and the jump delay;
+- the rule that the mob does not jump, which is a deviation (PHY-DEV-017).
 
 **PHY-ORD-017** The on-ground flag of a new entity is the value of the save field `OnGround`. When
 the data has no such field, the flag is false. This applies to each way of birth, for example a
@@ -2777,6 +2915,25 @@ tick is frozen, and each step advances it by the given count of ticks.
     `y = -43.346270382411404`. The allay stays at `y = -40`.
   - The results of the dead allay show the reference. In mcrs, the dead allay falls (PHY-DEV-016).
 
+The experiment PHY-E2 ran on the server jar that `tools/vanilla-server/run.sh fetch` gets, with its
+commands on the standard input of the server and a scripted client. The world is flat, and the tick is
+frozen for the entities that are not players. `docs/spec/fixtures/entity-rotation.json` holds each
+command and each result.
+
+- **PHY-E2** (the rotation, the velocity and the state after each writer):
+  1. For a `pig` and a `marker`, summon the entity with a value of `Rotation` or `Motion`, and read
+     the value again (`load`).
+  2. For each of the two, run `tp` and `rotate` with absolute and relative angles, and read
+     `Rotation`. Do it one time more with a velocity, a fall distance and `OnGround` 0, and read these
+     values (`command`).
+  3. For a player, run the same commands. Record the angles and the flags of `player_position`, the
+     rotation of the client, and the rotation of the server after the accept (`player_command`).
+  4. Write a rotation into the player file and join. Record the same values (`player_load`).
+  5. Summon an animal with one key of TRK-SUM-005 of `entity-tracking.md`, and read the key again
+     (`summon_key`).
+  - In the file, the string `random` is a value that differs between two runs, and `null` is an
+    absent value.
+
 ## 10. Invariants
 
 An implementation and a test can check these properties. Each property holds for one call of the
@@ -3001,7 +3158,7 @@ relative flags. The client applies it between two ticks, when the player is not 
    of `A` is set, else `p_A`.
 2. Find the new yaw `Ya'`. It is `Ya + ya` in f32 when the yaw flag is set, else `ya`.
 3. Find the new pitch `Pi'`. It is `Pi + pi` in f32 when the pitch flag is set, else `pi`. Clamp
-   `Pi'` to the range from -90 to 90.
+   `Pi'` to the range from -90 to 90. Steps 2 and 3 are PHY-ROT-004.
 4. If the flag "rotate velocity" is set, rotate `V` about the `x` axis by `f32(rad(Pi - Pi'))`.
    Then rotate it about the `y` axis by `f32(rad(Ya - Ya'))`. The differences are f32.
 5. For each axis `A`, find the new velocity. It is `V_A + m_A` when the velocity flag of `A` is
@@ -3587,9 +3744,9 @@ entity.
   ticks and block events occur before the entities. A block change by an entity is visible to the
   entities that tick after it.
 - **Visible to the client:** yes, as a delay of one tick at most. Examples:
-  - A player breaks the block under an item at rest. In the reference, the server handles the
-    packet before the tick, and the item starts to fall in the next tick. Under PHY-CMP-009, the
-    copy does not contain the change, and the item starts to fall one tick later.
+  - A player breaks the block under an item at rest with a packet. In the reference, the server
+    handles the packet before the tick, and the item starts to fall in the next tick. The
+    result of mcrs is the same.
   - A scheduled tick removes the block under an item at rest. In the reference, the item starts to
     fall in the same tick. Under PHY-CMP-009, it starts to fall one tick later.
   - A `falling_block` lands and places sand. In the reference, an entity that ticks later in the
@@ -3758,6 +3915,23 @@ entity.
 - **Bug reference:** none.
 - **Test:** a differential test does not compare the position and the velocity of a dying entity
   of the list above.
+
+### PHY-DEV-017: A mob without AI does not jump
+
+- **Rule:** PHY-ORD-016, step 5.
+- **Reference:** a mob that loses its AI keeps the jump input of its last AI step. With a true
+  input, it sets the velocity of a jump again and again on the ground. In a fluid, it adds `0.04F`
+  to `v.y` in each tick, with no limit. A mob that floats in water can have a true jump input when
+  it loses its AI. Such a mob collects a large upward velocity. In the case `physics` of
+  `tools/vanilla-server/experiments/mob-without-ai/recording.json`, one of 8 floating pigs does so.
+  Its `v.y` grows from 0.0072 to 1.2872 in 32 ticks, and its position stays.
+- **Reason:** the input of an AI that does not run must not move the mob. The mob would shoot up
+  when its AI returns.
+- **Visible to the client:** yes. The mob does not fly up after its AI returns. The
+  `set_entity_motion` packets and the save field `Motion` also differ.
+- **Bug reference:** none.
+- **Test:** a differential test removes the AI only from a mob with a false jump input, on dry
+  ground.
 
 ### Known vanilla quirks
 

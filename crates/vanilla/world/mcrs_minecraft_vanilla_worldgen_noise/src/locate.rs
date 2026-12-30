@@ -1,18 +1,16 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_math::IVec3;
-use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
+use mcrs_minecraft_command_context::Invocation;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{
-    AppCommandsExt, Call, CommandOutput, CommandRegistrar, Feedback,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback, Input};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{Color, IntoText, Text};
-use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_command_set::{VanillaContext, VanillaNodesExt};
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
 use mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE;
 use mcrs_minecraft_worldgen_seed_map::{SeedMap, nearest_biome};
@@ -22,71 +20,47 @@ pub struct LocateCommandPlugin;
 
 impl Plugin for LocateCommandPlugin {
     fn build(&self, app: &mut App) {
-        if let Err(error) = app.add_command(build, run) {
-            tracing::error!("locate: {error}");
-        }
+        add(app);
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct LocateCommand {
-    structure: ArgumentHandle<ResourceOrTagArgument>,
-    biome: ArgumentHandle<ResourceOrTagArgument>,
-    poi: ArgumentHandle<ResourceOrTagArgument>,
+struct Wanted<'a>(ResourceOrTag<'a>);
+
+impl Input for Wanted<'_> {
+    type At<'a> = Wanted<'a>;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Branch {
-    Structure,
-    Biome,
-    Poi,
-}
-
-pub(crate) fn build(
-    registrar: &mut CommandRegistrar<'_, VanillaCommands, Branch>,
-) -> Result<LocateCommand, BuildError> {
-    let locate = registrar
-        .literal(NodeId::ROOT, "locate")
-        .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
-        .id()?;
-    let structure = registrar.literal(locate, "structure").id()?;
-    let structure = registrar
-        .arg(
-            structure,
-            "structure",
-            ResourceOrTagArgument {
-                registry: STRUCTURE.location(),
-            },
-        )
-        .runs(Branch::Structure)
-        .id()?;
-    let biome = registrar.literal(locate, "biome").id()?;
-    let biome = registrar
-        .arg(
-            biome,
-            "biome",
-            ResourceOrTagArgument {
-                registry: BIOME.location(),
-            },
-        )
-        .runs(Branch::Biome)
-        .id()?;
-    let poi = registrar.literal(locate, "poi").id()?;
-    let poi = registrar
-        .arg(
-            poi,
-            "poi",
-            ResourceOrTagArgument {
-                registry: POINT_OF_INTEREST_TYPE,
-            },
-        )
-        .runs(Branch::Poi)
-        .id()?;
-    Ok(LocateCommand {
-        structure,
-        biome,
-        poi,
-    })
+pub(crate) fn add(app: &mut App) {
+    app.add_command("locate", |locate| {
+        let mut locate = locate.requires(CommandLevel::Gamemasters);
+        locate
+            .literal("structure")
+            .arg(
+                "structure",
+                ResourceOrTagArgument {
+                    registry: STRUCTURE.location(),
+                },
+            )
+            .runs_with(locate_structure, |(value,), _| Wanted(value));
+        locate
+            .literal("biome")
+            .arg(
+                "biome",
+                ResourceOrTagArgument {
+                    registry: BIOME.location(),
+                },
+            )
+            .runs_with(locate_biome, |(value,), _| Wanted(value));
+        locate
+            .literal("poi")
+            .arg(
+                "poi",
+                ResourceOrTagArgument {
+                    registry: POINT_OF_INTEREST_TYPE,
+                },
+            )
+            .runs_with(locate_poi, |(value,), _| Wanted(value));
+    });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,61 +156,70 @@ fn structure(
     ))
 }
 
-pub(crate) fn run(
-    In(call): In<Call<Branch, LocateCommand>>,
+fn origin(invocation: &Invocation) -> IVec3 {
+    invocation.source.position.floor().as_ivec3()
+}
+
+fn locate_structure(
+    call: Call<Wanted>,
+    context: VanillaContext,
+    seed_map: Option<Res<SeedMap>>,
+    mut feedback: CommandOutput,
+) -> CommandResult {
+    let Wanted(value) = call.input;
+    let origin = origin(call.invocation);
+    let (message, distance) = structure(seed_map.as_deref(), &context, value, origin)?;
+    feedback.success(call.invocation, message, Feedback::Source);
+    Ok(distance)
+}
+
+fn locate_biome(
+    call: Call<Wanted>,
     context: VanillaContext,
     seed_map: Option<Res<SeedMap>>,
     dimension: Query<&DimensionTypeConfig, With<Dimension>>,
     mut feedback: CommandOutput,
 ) -> CommandResult {
-    let command = call.command;
-    let origin = call.invocation.source.position.floor().as_ivec3();
-    let (message, distance) = match call.branch {
-        Branch::Structure => {
-            let value = context.arg(&call.invocation, command.structure)?;
-            structure(seed_map.as_deref(), &context, value, origin)?
-        }
-        Branch::Biome => {
-            let value = context.arg(&call.invocation, command.biome)?;
-            let not_found = || not_found("commands.locate.biome.not_found", value);
-            let wanted = context
-                .lookup()
-                .registry_lookup()
-                .ids(BIOME.location(), value)
-                .ok_or_else(not_found)?;
-            let index = seed_map
-                .as_deref()
-                .map(SeedMap::index)
-                .ok_or_else(not_found)?;
-            let config = dimension.iter().next().ok_or_else(not_found)?;
-            let height = i32::try_from(config.height).unwrap_or(i32::MAX);
-            let (at, biome) = nearest_biome(
-                index.noise_biomes(),
-                wanted.as_slice(),
-                origin,
-                config.min_y,
-                height,
-            )
-            .ok_or_else(not_found)?;
-            let entry = context
-                .lookup()
-                .registry_lookup()
-                .name(BIOME.location(), biome)
-                .map_or_else(String::new, ToString::to_string);
-            found(
-                "commands.locate.biome.success",
-                value,
-                &entry,
-                at,
-                origin,
-                Distance::Spatial,
-            )
-        }
-        Branch::Poi => {
-            let value = context.arg(&call.invocation, command.poi)?;
-            return Err(not_found("commands.locate.poi.not_found", value));
-        }
-    };
-    feedback.success(&call.invocation, message, Feedback::Source);
+    let Wanted(value) = call.input;
+    let origin = origin(call.invocation);
+    let not_found = || not_found("commands.locate.biome.not_found", value);
+    let wanted = context
+        .lookup()
+        .registry_lookup()
+        .ids(BIOME.location(), value)
+        .ok_or_else(not_found)?;
+    let index = seed_map
+        .as_deref()
+        .map(SeedMap::index)
+        .ok_or_else(not_found)?;
+    let config = dimension.iter().next().ok_or_else(not_found)?;
+    let height = i32::try_from(config.height).unwrap_or(i32::MAX);
+    let (at, biome) = nearest_biome(
+        index.noise_biomes(),
+        wanted.as_slice(),
+        origin,
+        config.min_y,
+        height,
+    )
+    .ok_or_else(not_found)?;
+    let entry = context
+        .lookup()
+        .registry_lookup()
+        .name(BIOME.location(), biome)
+        .map_or_else(String::new, ToString::to_string);
+    let (message, distance) = found(
+        "commands.locate.biome.success",
+        value,
+        &entry,
+        at,
+        origin,
+        Distance::Spatial,
+    );
+    feedback.success(call.invocation, message, Feedback::Source);
     Ok(distance)
+}
+
+fn locate_poi(call: Call<Wanted>) -> CommandResult {
+    let Wanted(value) = call.input;
+    Err(not_found("commands.locate.poi.not_found", value))
 }

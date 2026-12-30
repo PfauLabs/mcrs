@@ -52,6 +52,19 @@ impl<P: Copy + Eq + Hash> Coverage<P> {
             }
         }
     }
+
+    pub(crate) fn shift(
+        &mut self,
+        old: Option<P>,
+        new: Option<P>,
+        unheld: impl FnMut(P),
+    ) -> (Option<P>, Option<P>) {
+        let mut emptied = None;
+        self.lower(old, |pos| emptied = Some(pos), unheld);
+        let mut entered = None;
+        self.raise(new, |pos| entered = Some(pos));
+        (emptied, entered)
+    }
 }
 
 #[cfg(test)]

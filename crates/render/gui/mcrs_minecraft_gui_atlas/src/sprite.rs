@@ -1,10 +1,10 @@
+use mcrs_minecraft_data_value::data_value;
 use std::fmt;
+use std::num::NonZero;
 
 use bevy::math::{IRect, IVec2, Rect};
 use mcrs_minecraft_codec::ObjectOnly;
-use serde::de::value::MapAccessDeserializer;
-use serde::de::{self, MapAccess, Visitor};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub struct Border {
@@ -38,6 +38,7 @@ pub enum Scaling {
     },
 }
 
+#[data_value(refuse_null)]
 #[derive(Deserialize)]
 struct Meta {
     gui: Option<ObjectOnly<GuiSection>>,
@@ -48,6 +49,7 @@ struct GuiSection {
     scaling: Option<ObjectOnly<ScalingRepr>>,
 }
 
+#[data_value]
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ScalingRepr {
@@ -59,39 +61,18 @@ enum ScalingRepr {
     NineSlice {
         width: u32,
         height: u32,
-        border: BorderField,
+        border: BorderRepr,
         #[serde(default)]
         stretch_inner: bool,
     },
 }
 
-struct BorderField(Border);
-
-impl<'de> Deserialize<'de> for BorderField {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct BorderVisitor;
-
-        impl<'de> Visitor<'de> for BorderVisitor {
-            type Value = BorderField;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("an integer or an object with left, top, right and bottom")
-            }
-
-            fn visit_u64<E: de::Error>(self, value: u64) -> Result<BorderField, E> {
-                match i32::try_from(value) {
-                    Ok(border) if border > 0 => Ok(BorderField(Border::splat(border))),
-                    _ => Err(E::custom(format_args!("border {value} is out of range"))),
-                }
-            }
-
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<BorderField, A::Error> {
-                Border::deserialize(MapAccessDeserializer::new(map)).map(BorderField)
-            }
-        }
-
-        deserializer.deserialize_any(BorderVisitor)
-    }
+#[data_value]
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum BorderRepr {
+    Uniform(NonZero<u32>),
+    Sides(Border),
 }
 
 #[derive(Debug)]
@@ -117,8 +98,11 @@ impl fmt::Display for ScalingError {
 
 impl std::error::Error for ScalingError {}
 
+fn int(value: u32) -> Result<i32, ScalingError> {
+    i32::try_from(value).map_err(|_| ScalingError::TooLarge(value))
+}
+
 fn size(width: u32, height: u32) -> Result<IVec2, ScalingError> {
-    let int = |value: u32| i32::try_from(value).map_err(|_| ScalingError::TooLarge(value));
     let size = IVec2::new(int(width)?, int(height)?);
     if size.min_element() <= 0 {
         return Err(ScalingError::EmptySize);
@@ -127,12 +111,9 @@ fn size(width: u32, height: u32) -> Result<IVec2, ScalingError> {
 }
 
 impl Scaling {
-    pub fn read(mcmeta: Option<&[u8]>) -> Result<Self, ScalingError> {
-        let Some(bytes) = mcmeta else {
-            return Ok(Self::Stretch);
-        };
+    pub fn read(mcmeta: &[u8]) -> Result<Self, ScalingError> {
         let ObjectOnly(meta): ObjectOnly<Meta> =
-            serde_json::from_slice(bytes).map_err(ScalingError::Json)?;
+            serde_json::from_slice(mcmeta).map_err(ScalingError::Json)?;
         let Some(ObjectOnly(scaling)) = meta.gui.and_then(|ObjectOnly(gui)| gui.scaling) else {
             return Ok(Self::Stretch);
         };
@@ -148,7 +129,10 @@ impl Scaling {
                 stretch_inner,
             } => {
                 let size = size(width, height)?;
-                let BorderField(border) = border;
+                let border = match border {
+                    BorderRepr::Uniform(side) => Border::splat(int(side.get())?),
+                    BorderRepr::Sides(sides) => sides,
+                };
                 let sides = [border.left, border.top, border.right, border.bottom];
                 if sides.iter().any(|&side| side < 0) {
                     return Err(ScalingError::NegativeBorder);
@@ -211,34 +195,25 @@ mod tests {
             stretch_inner,
         };
         for (json, scaling) in [
-            (None, Scaling::Stretch),
-            (Some(r#"{"animation": {}}"#), Scaling::Stretch),
-            (Some(r#"{"gui": {"extra": 1}}"#), Scaling::Stretch),
+            (r#"{"animation": {}}"#, Scaling::Stretch),
+            (r#"{"gui": {"extra": 1}}"#, Scaling::Stretch),
             (
-                Some(r#"{"gui": {"scaling": {"type": "tile", "width": 16, "height": 8}}}"#),
+                r#"{"gui": {"scaling": {"type": "tile", "width": 16, "height": 8}}}"#,
                 Scaling::Tile {
                     size: IVec2::new(16, 8),
                 },
             ),
             (
-                Some(
-                    r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "border": 9}}}"#,
-                ),
+                r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "border": 9}}}"#,
                 nine(Border::splat(9), false),
             ),
             (
-                Some(
-                    r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "stretch_inner": true,
+                r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 20, "stretch_inner": true,
                     "border": {"left": 20, "top": 0, "right": 79, "bottom": 19}}}}"#,
-                ),
                 nine(sides(20, 0, 79, 19), true),
             ),
         ] {
-            assert_eq!(
-                Scaling::read(json.map(str::as_bytes)).ok(),
-                Some(scaling),
-                "{json:?}"
-            );
+            assert_eq!(Scaling::read(json.as_bytes()).ok(), Some(scaling), "{json}");
         }
         for json in [
             "{",
@@ -256,7 +231,7 @@ mod tests {
             r#"{"gui": {"scaling": {"type": "nine_slice", "width": 100, "height": 100,
                 "border": {"left": -1, "top": 1, "right": 1, "bottom": 1}}}}"#,
         ] {
-            assert!(Scaling::read(Some(json.as_bytes())).is_err(), "{json}");
+            assert!(Scaling::read(json.as_bytes()).is_err(), "{json}");
         }
     }
 }

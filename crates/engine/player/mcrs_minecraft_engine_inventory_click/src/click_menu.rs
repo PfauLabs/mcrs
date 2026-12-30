@@ -49,14 +49,18 @@ impl Menu for ClickMenu<'_> {
         route
             .into_iter()
             .flat_map(|route| route.to.iter())
-            .filter(|index| self.shows(*index) && !self.buttons.contains(*index))
+            .filter(|index| self.shows(*index))
     }
 
     fn permits_pick_up_all(&self, index: u16) -> bool {
-        self.shows(index) && self.layout.permits_pick_up_all(index) && !self.buttons.contains(index)
+        self.shows(index) && self.layout.permits_pick_up_all(index)
     }
 
     fn permits_drag(&self, index: u16) -> bool {
-        self.layout.permits_drag(index) && !self.buttons.contains(index)
+        self.layout.permits_drag(index)
+    }
+
+    fn is_button(&self, index: u16) -> bool {
+        self.buttons.contains(index)
     }
 }

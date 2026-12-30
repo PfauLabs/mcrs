@@ -231,7 +231,6 @@ Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: 
   - A later command reads the region after the command. This is also true of a later command of the
     same tick, for example the next line of a function.
   - A later break request or placement request reads the region after the command.
-  - Section 4.2 (DEV-4) states a known defect of mcrs.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment F6.
 
@@ -299,10 +298,11 @@ the next command or request starts. Each entry has the parts of a deviation entr
 - **Rule**: CMD-FILL-005.
 - **Reference**: the result of the command is the count. When no position counts, the command fails
   with `commands.fill.failed`, and it has no result.
-- **Defect**: the command returns before its sets (DEV-4), so the count is not known when it returns.
-  The command is a success with the result 0. The server sends the feedback later in the same tick,
-  after the block simulation of the tick. The feedback is `commands.fill.success` with the count, or
-  `commands.fill.failed`, as CMD-FILL-005 states.
+- **Defect**: the command gives its result before it makes its sets, so the result does not hold the
+  count. The command is a success with the result 0. The sets, their shape updates and the follow-up
+  occur directly after that, before the next command. Then the server sends the feedback. The
+  feedback is `commands.fill.success` with the count, or `commands.fill.failed`, as CMD-FILL-005
+  states.
 - **Cases**:
   - `execute store result` stores 0, not the count.
   - `execute store success` stores 1, also when the feedback is `commands.fill.failed`.
@@ -341,30 +341,6 @@ the next command or request starts. Each entry has the parts of a deviation entr
 - **Test**: a differential test runs no `fill` without `strict` that replaces a block with a removal
   side effect by a block of another type.
 - **Removal**: the follow-up runs part 1 of step 4, as CMD-FILL-004 states.
-
-**DEV-4.**
-
-- **Rule**: CMD-FILL-009.
-- **Reference**: the sets, their shape updates and the follow-up occur before the command returns. A
-  later command of the same tick reads the region after the command.
-- **Defect**: the command gives its sets to the block simulation of the tick, and it returns before
-  them. The sets, their shape updates and the follow-up occur later, in the block simulation of the
-  tick.
-- **Cases**: each case occurs in one tick.
-  - A later command reads a block of the region. For example, a function runs `fill` and then
-    `execute if block` at a position of the region. The reference tests the block that `fill` sets. mcrs
-    tests the block from before the command.
-  - Each other later command that reads a block of the region reads the block from before the command,
-    for example `execute if blocks` or `data get block`.
-  - The result of the command is 0 (DEV-2).
-- **Visible to the client**: yes, rarely. A player sees the result of a later command, for example a
-  message or a block that a command block chain or a function sets. The two commands must run in the
-  same tick.
-- **Bug reference**: none.
-- **Test**: a differential test runs no command that reads the region of a `fill` in the same tick as
-  that `fill`.
-- **Removal**: the command makes its sets, their shape updates and the follow-up before it returns,
-  as CMD-FILL-009 states.
 
 **DEV-5.**
 
