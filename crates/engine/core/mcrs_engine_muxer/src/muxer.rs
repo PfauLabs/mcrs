@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::num::NonZeroU32;
 
@@ -22,6 +22,8 @@ pub struct Muxer<C> {
     tiles: BTreeMap<TileKey, TileStream>,
     homes: BTreeMap<EntityId, Home>,
     viewers: BTreeMap<ViewerId, Box<Viewer>>,
+    subjects: BTreeSet<(EntityId, ViewerId)>,
+    repositioned: Vec<ViewerId>,
     loose: Vec<ViewerOutput>,
     owed: Vec<ViewerBytes>,
     grid: CrowdGrid,
@@ -37,6 +39,7 @@ pub struct Muxer<C> {
     range_bounds: Option<RangeBounds>,
     tracked_bounds: Option<RangeBounds>,
     is_unwritten: bool,
+    was_quiet: bool,
     merged_ticks: u64,
     touches: Vec<TileTouch>,
     spare_touches: Vec<TileTouch>,
@@ -114,6 +117,8 @@ impl<C: ReplicationCodec> Muxer<C> {
             tiles: BTreeMap::new(),
             homes: BTreeMap::new(),
             viewers: BTreeMap::new(),
+            subjects: BTreeSet::new(),
+            repositioned: Vec::new(),
             loose: Vec::new(),
             owed: Vec::new(),
             grid: CrowdGrid::default(),
@@ -129,6 +134,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             range_bounds: None,
             tracked_bounds: None,
             is_unwritten: false,
+            was_quiet: false,
             merged_ticks: 0,
             touches: Vec::new(),
             spare_touches: Vec::new(),
@@ -194,10 +200,20 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     pub fn subscribe(&mut self, viewer: ViewerId, view: View) {
+        let old = self.viewers.get(&viewer).and_then(|state| state.subject());
+        if old != view.subject {
+            if let Some(old) = old {
+                self.subjects.remove(&(old, viewer));
+            }
+            if let Some(subject) = view.subject {
+                self.subjects.insert((subject, viewer));
+            }
+        }
         self.viewers
             .entry(viewer)
             .and_modify(|state| state.retarget(view))
             .or_insert_with(|| Box::new(Viewer::new(view)));
+        self.repositioned.push(viewer);
         if self.is_unwritten {
             return;
         }
@@ -211,6 +227,9 @@ impl<C: ReplicationCodec> Muxer<C> {
         let Some(mut state) = self.viewers.remove(&viewer) else {
             return;
         };
+        if let Some(subject) = state.subject() {
+            self.subjects.remove(&(subject, viewer));
+        }
         self.codec.hold(viewer, Hold::Forget, &mut Vec::new());
         for tile in state.watched_tiles() {
             if let Some(stream) = self.tiles.get_mut(&tile) {
@@ -246,6 +265,12 @@ impl<C: ReplicationCodec> Muxer<C> {
             self.codec.start_entity(subject);
         }
         self.codec.write_news(self.tick, &mut self.table);
+        let is_quiet = self.grid.is_empty()
+            && self.table.is_empty()
+            && self.table.changed_entities().is_empty();
+        if mem::replace(&mut self.was_quiet, is_quiet) && is_quiet {
+            return;
+        }
         let crowd = Crowd {
             grid: &self.grid,
             table: &self.table,
@@ -265,6 +290,7 @@ impl<C: ReplicationCodec> Muxer<C> {
     }
 
     fn send_choice(&mut self, viewer: ViewerId) {
+        self.was_quiet = false;
         let viewers = self.viewers.len();
         let Some(state) = self.viewers.get_mut(&viewer) else {
             return;
@@ -292,6 +318,19 @@ impl<C: ReplicationCodec> Muxer<C> {
         touch.tile = tile;
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
+            if matches!(
+                event,
+                EntityEvent::Spawn(_)
+                    | EntityEvent::Respawn
+                    | EntityEvent::Move(_)
+                    | EntityEvent::Data(_)
+                    | EntityEvent::Enter { .. }
+                    | EntityEvent::Despawn
+            ) {
+                let named = (subject, ViewerId(u32::MIN))..=(subject, ViewerId(u32::MAX));
+                self.repositioned
+                    .extend(self.subjects.range(named).map(|&(_, viewer)| viewer));
+            }
             let passage = passage(&mut self.homes, tile, subject, event);
             let stream = self.tiles.entry(tile).or_default();
             let range = match passage {
@@ -395,7 +434,17 @@ impl<C: ReplicationCodec> Muxer<C> {
         let mut settled = Settled::default();
         let mut viewers = mem::take(&mut self.scratch_viewers);
         viewers.clear();
-        viewers.extend(self.viewers.keys().copied());
+        match retrack {
+            Retrack::All => {
+                self.repositioned.clear();
+                viewers.extend(self.viewers.keys().copied());
+            }
+            Retrack::Moved => {
+                viewers.append(&mut self.repositioned);
+                viewers.sort_unstable();
+                viewers.dedup();
+            }
+        }
         for &viewer in &viewers {
             self.retrack(viewer, retrack, &mut settled);
         }

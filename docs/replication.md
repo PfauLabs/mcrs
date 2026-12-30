@@ -218,6 +218,7 @@ The record table lives for one tick. For each player that is not hidden, it hold
 
 The codec writes each record one time. The Muxer asks for a removal or a spawn bundle only when a
 viewer needs it.
+The position of a subject changes only through an event of that subject.
 
 Rules for the delta base of a player:
 
