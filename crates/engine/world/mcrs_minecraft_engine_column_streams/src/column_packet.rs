@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockStateFlags, Blocks};
@@ -86,26 +87,22 @@ fn chunk_entries(
     blocks: &Blocks,
     names: Option<&RegistryNames<'_>>,
 ) -> Vec<ChunkDataBlockEntity<'static>> {
-    let entries = || stored.block_entities.iter();
-    let valid = entries().filter(|entry| !entry.is_opaque());
-    let kept = entries().filter(|entry| entry.is_opaque());
-    let mut sent: Vec<ChunkDataBlockEntity<'static>> = Vec::new();
-    for entry in valid.chain(kept) {
-        let Some(pos) = entry.position() else {
-            continue;
-        };
-        let Some(packet) = stored
-            .block_state(column, pos)
-            .and_then(|state| packet_entry(entry, state, blocks, names))
-        else {
-            continue;
-        };
-        let given = |other: &ChunkDataBlockEntity| {
-            (other.packed_xz, other.y) == (packet.packed_xz, packet.y)
-        };
-        if !(entry.is_opaque() && sent.iter().any(given)) {
-            sent.push(packet);
-        }
+    let entries = |opaque: bool| {
+        stored
+            .block_entities
+            .iter()
+            .filter(move |entry| entry.is_opaque() == opaque)
+            .filter_map(|entry| {
+                let state = stored.block_state(column, entry.position()?)?;
+                packet_entry(entry, state, blocks, names)
+            })
+    };
+    let mut sent: Vec<_> = entries(false).collect();
+    let mut kept = entries(true).peekable();
+    if kept.peek().is_some() {
+        let at = |entry: &ChunkDataBlockEntity| (entry.packed_xz, entry.y);
+        let mut taken: BTreeSet<_> = sent.iter().map(at).collect();
+        sent.extend(kept.filter(|entry| taken.insert(at(entry))));
     }
     sent
 }
