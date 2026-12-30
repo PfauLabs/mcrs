@@ -7,7 +7,7 @@ pub fn empty_noise() -> GeneratorTypes {
         id: rl!("minecraft:noise"),
         read: |generator| Ok(generator.clone()),
         plan: |_, _, _| Ok(()),
-        attach: |_, _, _| Ok(()),
+        attach: |_, _, _| {},
     });
     types
 }

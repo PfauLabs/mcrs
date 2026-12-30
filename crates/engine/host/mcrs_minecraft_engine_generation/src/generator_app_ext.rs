@@ -119,18 +119,9 @@ fn plan<G: ColumnGenerator>(
     Ok(())
 }
 
-fn attach<G: ColumnGenerator>(
-    host: &mut World,
-    label: Entity,
-    dimension: &mut World,
-) -> Result<(), GeneratorFailure> {
-    let BuiltPlan { plan, tables } = dimension
-        .remove_resource::<BuiltPlan<G>>()
-        .ok_or_else(|| failure::<G>("the plan is not built"))?;
-    let driver = ColumnDriver::<G>::new(plan, tables, StageHosts::of(host).cells);
-    let mut entity = host
-        .get_entity_mut(label)
-        .map_err(|error| GeneratorFailure::new(G::TYPE, error))?;
-    entity.insert((GenerationClaim, driver));
-    Ok(())
+fn attach<G: ColumnGenerator>(host: &mut World, label: Entity, dimension: &mut World) {
+    if let Some(BuiltPlan { plan, tables }) = dimension.remove_resource::<BuiltPlan<G>>() {
+        let driver = ColumnDriver::<G>::new(plan, tables, StageHosts::of(host).cells);
+        host.entity_mut(label).insert((GenerationClaim, driver));
+    }
 }

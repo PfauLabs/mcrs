@@ -172,7 +172,7 @@ impl Opening {
             Ok(sub_app) if host.contains_resource::<FirstStart>() => {
                 OpeningProgress::Opening(Self::Built(landing, Box::new(SyncCell::new(sub_app))))
             }
-            Ok(sub_app) => OpeningProgress::Ended(landing.land(host, sub_app)),
+            Ok(sub_app) => OpeningProgress::Ended(Ok(landing.land(host, sub_app))),
             Err(error) => OpeningProgress::Ended(Err(error.into())),
         }
     }
@@ -206,11 +206,7 @@ fn wait_for<T>(work: impl Future<Output = T>) -> T {
 }
 
 impl Landing {
-    pub(crate) fn land(
-        self,
-        host: &mut World,
-        mut sub_app: SubApp,
-    ) -> Result<Entity, DimensionError> {
+    pub(crate) fn land(self, host: &mut World, mut sub_app: SubApp) -> Entity {
         let Self {
             facts,
             columns,
@@ -227,10 +223,7 @@ impl Landing {
             ))
             .id();
         sub_app.insert_resource(DimensionLabel(label));
-        if let Err(error) = (facts.generator.attach)(host, label, sub_app.world_mut()) {
-            host.despawn(label);
-            return Err(DimSpawnError::from(error).into());
-        }
+        (facts.generator.attach)(host, label, sub_app.world_mut());
         publish_dimension(host, &facts, label);
         copy_landing_state(host, &mut sub_app);
         if host.get::<GenerationClaim>(label).is_some()
@@ -250,7 +243,7 @@ impl Landing {
             );
             cells.add(label, sub_app, hosts.cells, dim);
         });
-        Ok(label)
+        label
     }
 }
 

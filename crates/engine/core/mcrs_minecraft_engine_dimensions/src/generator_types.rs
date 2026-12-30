@@ -30,7 +30,7 @@ pub struct GeneratorType {
     pub id: ResourceLocation<'static>,
     pub read: fn(&ChunkGenerator) -> Result<ChunkGenerator, GeneratorFailure>,
     pub plan: fn(&DimensionRecipe, &DimensionBuild<'_>, &mut World) -> Result<(), GeneratorFailure>,
-    pub attach: fn(&mut World, Entity, &mut World) -> Result<(), GeneratorFailure>,
+    pub attach: fn(&mut World, Entity, &mut World),
 }
 
 #[derive(Resource, Clone, Debug, Default)]

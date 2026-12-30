@@ -5,13 +5,12 @@ use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
 use mcrs_engine_link::Link;
 use mcrs_minecraft_engine_cells::GenerationClaim;
-use mcrs_minecraft_engine_dimensions::GeneratorFailure;
 use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests};
 use mcrs_minecraft_engine_world::StageHosts;
 
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::GenerationStage;
-use crate::plan_dimensions::{NOISE, NoisePlan};
+use crate::plan_dimensions::NoisePlan;
 
 #[derive(Component)]
 pub struct WorldGeneration {
@@ -27,19 +26,16 @@ impl WorldGeneration {
 #[derive(Resource, Clone, Copy)]
 pub(crate) struct ReleasableColumns(pub(crate) usize);
 
-pub(crate) fn attach(
-    host: &mut World,
-    label: Entity,
-    dimension: &mut World,
-) -> Result<(), GeneratorFailure> {
-    let NoisePlan {
+pub(crate) fn attach(host: &mut World, label: Entity, dimension: &mut World) {
+    let Some(NoisePlan {
         pool,
         worldgen,
         rows,
         report_as,
-    } = dimension
-        .remove_resource::<NoisePlan>()
-        .ok_or_else(|| GeneratorFailure::new(NOISE, "the plan is not built"))?;
+    }) = dimension.remove_resource::<NoisePlan>()
+    else {
+        return;
+    };
     let mut stage = GenerationStage::new(pool, rows);
     if let Some(bound) = host.get_resource::<ReleasableColumns>() {
         stage.bound_releasable(bound.0);
@@ -47,10 +43,8 @@ pub(crate) fn attach(
     stage.report_as(report_as);
     let mut link = Link::new(stage, StageHosts::of(host).cells);
     link.send(GenerationInput::Context(Box::new(worldgen)));
-    host.get_entity_mut(label)
-        .map_err(|error| GeneratorFailure::new(NOISE, error))?
+    host.entity_mut(label)
         .insert((GenerationClaim, WorldGeneration { link }));
-    Ok(())
 }
 
 pub(crate) fn request_world_columns(

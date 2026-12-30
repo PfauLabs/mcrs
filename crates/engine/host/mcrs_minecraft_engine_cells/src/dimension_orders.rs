@@ -691,7 +691,7 @@ fn finish_first_start(host: &mut World) -> Result<(), StartError> {
         *step = match mem::replace(step, OrderStep::Waiting) {
             OrderStep::Opening(outcome, Opening::Built(landing, sub_app)) => {
                 let landed = landing.land(host, SyncCell::to_inner(*sub_app));
-                end_opening(host, &called.order.key, outcome, landed)
+                end_opening(host, &called.order.key, outcome, Ok(landed))
             }
             step => step,
         };
