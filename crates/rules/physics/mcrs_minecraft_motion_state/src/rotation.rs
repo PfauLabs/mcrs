@@ -85,7 +85,10 @@ mod tests {
         fn or(&self, held: f32) -> f32 {
             match self {
                 Self::Degrees(degrees) => *degrees,
-                Self::Held(_) => held,
+                Self::Held(source) => {
+                    assert_eq!(source, "random", "the saved angle is not finite");
+                    held
+                }
             }
         }
     }
