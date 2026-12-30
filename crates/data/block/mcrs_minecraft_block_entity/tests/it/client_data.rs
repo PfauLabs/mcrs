@@ -574,7 +574,12 @@ fn normal_data_keeps_no_second_form() {
             input.put_int(axis, 0);
         }
         let entry = loaded(input, text);
-        assert!(format!("{entry:?}").ends_with("client: None })"), "{text}");
+        let before = allocations();
+        let saved = entry.saved().clone();
+        let saved_alone = allocations() - before;
+        let copy = entry.clone();
+        assert_eq!(allocations() - before - saved_alone, saved_alone, "{text}");
+        assert_eq!((copy.saved(), &copy), (&saved, &entry), "{text}");
     }
 }
 
