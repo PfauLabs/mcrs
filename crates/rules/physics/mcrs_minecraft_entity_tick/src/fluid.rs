@@ -170,7 +170,7 @@ fn eye_surface<W: CollisionWorld, B: EntityColliders>(
 ) -> f64 {
     let source =
         cell.fluid_amount == SOURCE_AMOUNT && !cell.flags.contains(BlockFlags::FALLING_FLUID);
-    if source && state(view, at + IVec3::Y).sturdy_below {
+    if source && state(view, at + IVec3::Y).bottom_face_sturdy {
         f64::from(at.y + 1)
     } else {
         surface

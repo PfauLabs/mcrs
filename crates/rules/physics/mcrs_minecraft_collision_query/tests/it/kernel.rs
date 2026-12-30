@@ -171,7 +171,7 @@ fn scan_reads_large_shapes_on_faces_only() {
         context: None,
         flags: BlockFlags::empty(),
         fluid_amount: 0,
-        sturdy_below: false,
+        bottom_face_sturdy: false,
         inside: InsideEffect::None,
         inside_shape: InsideBoxes::FullCube,
         motion: BlockMotion::DEFAULT,

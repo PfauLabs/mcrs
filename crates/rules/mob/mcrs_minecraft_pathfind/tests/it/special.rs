@@ -63,7 +63,7 @@ impl Special {
                 motion: BlockMotion::DEFAULT,
                 path,
                 fluid_amount: 0,
-                sturdy_below: false,
+                bottom_face_sturdy: false,
             })?;
             Some((path, id))
         })

@@ -145,7 +145,7 @@ pub fn collision_table(definitions: &BlockDefinitions, tags: &Tags<Block>) -> Co
             motion,
             path: path_types.of(definitions, id, &boxes),
             fluid_amount: state.fluid.map_or(0, |fluid| fluid.level),
-            sturdy_below: definitions.full_faces(id).contains(Direction::Down),
+            bottom_face_sturdy: definitions.full_faces(id).contains(Direction::Down),
         });
     }
     builder.build()
