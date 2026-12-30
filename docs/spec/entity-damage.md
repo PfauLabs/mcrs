@@ -1177,7 +1177,8 @@ Kind: semantic. Confidence: medium.
 - **Visible to the client:** yes. The stacks of a death can differ.
 - **Bug reference:** none.
 - **Test:** a differential test of loot uses an adult mob that had no
-  earlier hit by a player. It does not compare the wool.
+  earlier hit by a player. It does not compare the wool. Until the roll applies `furnace_smelt`, it
+  does not compare the drops that this function changes on a burning mob.
 
 ## 14. Unresolved
 
