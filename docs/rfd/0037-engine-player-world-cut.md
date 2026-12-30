@@ -165,6 +165,8 @@ What each crate is:
   the remainder.
   **Superseded in part**: `Transform`, `Rotation`, `Velocity`, `FallDistance` and `BodyRotation`
   live in `motion_state`, so that a rules crate reads them without the engine.
+  The dependency list above is superseded too. `engine_entity` now depends on `bevy_ecs`,
+  `dimension_key`, `entity_kind`, `motion_state` and `resource`.
 - **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
 - **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
   components, the list of dimensions, the seed, the game rules, the entity ids and births, and
