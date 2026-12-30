@@ -8,16 +8,16 @@ use bevy_ecs::system::Res;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{BodyStart, Contacts, spawn_server_entity};
+use mcrs_minecraft_engine_entity_motion::{Contacts, insert_missing_motion};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
-use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_kind::kind::insert_kind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
@@ -25,8 +25,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_registries::registry_names::SetForm;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::{Age, Transform, Velocity};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::SpawnLook;
 
@@ -36,19 +35,24 @@ use mcrs_minecraft_vanilla_item_launch::Launching;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Newcomer {
-    sequence: Option<u64>,
-    index: usize,
+    id: EntityId,
     stack: Entity,
 }
 
 pub(crate) fn spawn_motions(
     mut commands: Commands,
     pending: Populated<
-        (Entity, &Transform, Option<&Launching>, Option<&EntityUuid>),
+        (
+            Entity,
+            &MotionId,
+            &Transform,
+            Option<&Velocity>,
+            Option<&Launching>,
+            Option<&EntityUuid>,
+        ),
         (With<Dropped>, With<Kind>, Without<Contacts>),
     >,
-    births: EntityBirths,
-    mut sequences: Local<BirthSequences>,
+    mut births: EntityBirths,
     mut stacks: Stacks,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
@@ -57,18 +61,16 @@ pub(crate) fn spawn_motions(
     mut batch: Local<Vec<Newcomer>>,
 ) {
     batch.clear();
-    for (index, (stack, _, launching, _)) in pending.iter().enumerate() {
-        batch.push(Newcomer {
-            sequence: launching.map(|launching| launching.sequence),
-            index,
-            stack,
-        });
-    }
+    batch.extend(
+        pending
+            .iter()
+            .map(|(stack, id, ..)| Newcomer { id: id.0, stack }),
+    );
     let names = RegistryNames::new(&registries, &table)
         .in_form(form.as_deref().copied().unwrap_or_default());
-    batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
+    batch.sort_unstable_by_key(|newcomer| newcomer.id);
     for newcomer in &batch {
-        let Ok((stack, placed, launching, requested)) = pending.get(newcomer.stack) else {
+        let Ok((stack, _, placed, velocity, launching, given)) = pending.get(newcomer.stack) else {
             continue;
         };
         let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
@@ -81,21 +83,24 @@ pub(crate) fn spawn_motions(
                 BirthSource::Block(block_at(placed.translation)),
                 Form::Fixed(Start {
                     position: placed.translation,
-                    velocity: DVec3::ZERO,
+                    velocity: velocity.map_or(DVec3::ZERO, |velocity| velocity.0),
                 }),
             ),
         };
-        let key = match requested {
+        let key = match given {
             Some(&key) => key,
-            None => births.born(&source, sequences.next(births.tick(), &source)),
+            None => births.born(&source),
         };
         let start = form.start(&KeyedStream::new(&key, births.tick()));
-        let body = BodyState {
-            position: start.position,
-            velocity: start.velocity,
-            ..BodyState::default()
+        let transform = Transform {
+            translation: start.position,
+            ..*placed
         };
         let motion = (
+            key,
+            EntityType::Item,
+            transform,
+            Velocity(start.velocity),
             Age::new(0),
             Appearance {
                 look: SpawnLook::Item(wire),
@@ -103,16 +108,9 @@ pub(crate) fn spawn_motions(
         );
         let mut entity = commands.entity(stack);
         entity.remove::<Launching>();
-        match newcomer.sequence {
-            Some(sequence) => entity.insert((motion, SpawnOrder(sequence))),
-            None => entity.insert(motion),
-        };
-        spawn_server_entity(
-            entity.reborrow(),
-            key,
-            EntityType::Item,
-            BodyStart::new(body),
-        );
+        entity.insert(motion);
+        insert_missing_motion(entity.reborrow(), EntityType::Item, &transform);
         entity.insert_if_new(ItemEntity::default());
+        insert_kind(entity, EntityType::Item);
     }
 }

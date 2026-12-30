@@ -147,12 +147,21 @@ mod tests {
         }
     }
 
+    fn origin_view() -> ChunkTrackingView {
+        ChunkTrackingView::new(ColumnPos::new(0, 0), 4, 1)
+    }
+
+    fn viewed_production(store: &mut ColumnStoreLink) -> ColumnProduction {
+        let mut production = ColumnProduction::default();
+        production.screen(&mut vec![origin_view()], None, store);
+        production
+    }
+
     fn viewed_world(store: ColumnStoreLink, production: ColumnProduction) -> (World, Entity) {
         let mut world = store_world();
         world.insert_resource(LightGated);
         world.spawn((Dimension, SectionIndex::new()));
-        let view = ChunkTrackingView::new(ColumnPos::new(0, 0), 4, 1);
-        let viewer = world.spawn(SentChunkView(Some(view))).id();
+        let viewer = world.spawn(SentChunkView(Some(origin_view()))).id();
         world.insert_resource(production);
         world.insert_resource(store);
         world
@@ -255,9 +264,9 @@ mod tests {
         ] {
             let mut store = ColumnStoreLink::default();
             store.generate_through_world();
-            let mut production = ColumnProduction::default();
+            let mut production = viewed_production(&mut store);
             for column in wanted {
-                production.want(column, &store);
+                assert!(production.want(column, &store));
             }
             let (mut world, _) = viewed_world(store, production);
             for (column, outcome) in answers {
@@ -292,7 +301,7 @@ mod tests {
             );
 
             world.resource_scope(|world, mut production: Mut<ColumnProduction>| {
-                production.want(failed, world.resource::<ColumnStoreLink>());
+                assert!(production.want(failed, world.resource::<ColumnStoreLink>()));
             });
             world
                 .run_system_once(advance_production::<NoHeldColumns>)
@@ -315,8 +324,8 @@ mod tests {
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         store.put(waiting, empty_column());
-        let mut production = ColumnProduction::default();
-        production.want(waiting, &store);
+        let mut production = viewed_production(&mut store);
+        assert!(production.want(waiting, &store));
         let (mut world, viewer) = viewed_world(store, production);
         let Some(version) = world.resource::<ColumnStoreLink>().last_written(waiting) else {
             panic!("a wanted column keeps its write");
@@ -369,8 +378,8 @@ mod tests {
         let column = ColumnPos::new(0, 0);
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
-        let mut production = ColumnProduction::default();
-        production.want(column, &store);
+        let mut production = viewed_production(&mut store);
+        assert!(production.want(column, &store));
         let (mut world, _) = viewed_world(store, production);
         step(
             &mut world,
@@ -405,9 +414,10 @@ mod tests {
             ColumnIndex::default(),
             DimensionTypeConfig::new(0, 16),
         ));
-        let store = ColumnStoreLink::default();
-        let mut production = ColumnProduction::default();
-        production.want(column, &store);
+        world.spawn(SentChunkView(Some(origin_view())));
+        let mut store = ColumnStoreLink::default();
+        let mut production = viewed_production(&mut store);
+        assert!(production.want(column, &store));
         world.insert_resource(store);
         world.insert_resource(production);
         world

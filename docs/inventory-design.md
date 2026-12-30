@@ -111,7 +111,7 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 Notes:
 
 - `inventory_file` cannot be `no_std` now.
-- A crate without Bevy under `crates/{base,wire,network,data,rules}` takes Bevy only as a feature. No check of `xtask` tests this.
+- A crate without Bevy under `crates/{base,wire,network,data,rules}` takes Bevy only as a feature. No check tests this.
 
 Dependency rules:
 
@@ -234,8 +234,8 @@ pub struct PlayerItems {
 }
 pub struct PlayerInventoryFile { pub items: PlayerItems, pub kept_equipment: NbtCompound }
 pub enum FileError { NotACompound, BadShape(&'static str), Stack { key: &'static str, cause: SavedError } }
-pub fn read<L: NameLookup>(player: &NbtCompound, names: &L) -> Result<PlayerInventoryFile, FileError>;
-pub fn write<L: NameLookup>(file: &PlayerInventoryFile, names: &L, player: &mut NbtCompound)
+pub fn read<L: NameIds + Prototypes>(player: &NbtCompound, names: &L) -> Result<PlayerInventoryFile, FileError>;
+pub fn write<L: NameIds + IdNames>(file: &PlayerInventoryFile, names: &L, player: &mut NbtCompound)
     -> Result<(), FileError>;
 ```
 

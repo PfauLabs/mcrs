@@ -226,6 +226,8 @@ pub fn forget_departures(world: &mut World, matches: impl Fn(&Departing) -> bool
 mod tests {
     use super::*;
     use bevy_ecs::message::MessageRegistry;
+    use mcrs_minecraft_engine_channel::DimClosed;
+    use mcrs_minecraft_engine_connection::Woken;
     use mcrs_minecraft_engine_shared::GameProfile;
     use mcrs_minecraft_profile::ProfileProperties;
     use mcrs_minecraft_protocol::uuid::Uuid;
@@ -281,5 +283,24 @@ mod tests {
         release(&mut world, dim, &[2]);
 
         assert_eq!(departing(&mut world), [1, 4, 7, 8]);
+    }
+
+    #[test]
+    fn a_closed_dimension_ends_its_own_departures_and_wakes_the_waiting_logins() {
+        let mut world = World::new();
+        MessageRegistry::register_message::<DimClosed>(&mut world);
+        let [closed, open] = [(); 2].map(|()| world.spawn_empty().id());
+        depart(&mut world, closed, 1);
+        depart(&mut world, open, 2);
+
+        world.write_message(DimClosed { dim: closed });
+        crate::dim_lifecycle::receive_dim_lifecycle(&mut world);
+
+        assert_eq!(departing(&mut world), [2]);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        assert_eq!(
+            world.resource::<TickWake>().wait(deadline),
+            Some(Woken::PreGame)
+        );
     }
 }

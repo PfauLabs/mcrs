@@ -1,25 +1,19 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_mob::MobExtras;
-use mcrs_minecraft_engine_mob::MobSpawnRequest;
-use mcrs_minecraft_engine_mob::SpawnSetup;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
 use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -38,16 +32,20 @@ pub(crate) fn start() -> PlayServer {
     PlayServer::start(app, &[(OPERATOR, 2)], 0)
 }
 
-fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
+pub(crate) fn reply_to(server: &mut PlayServer, operator: Entity, line: &str) -> Text<Named> {
     let replies = server.send(
         operator,
         &ServerboundChatCommand {
             command: Bounded(line),
         },
     );
-    let reply = chats(&replies)
+    chats(&replies)
         .pop()
-        .unwrap_or_else(|| panic!("{line} replies"));
+        .unwrap_or_else(|| panic!("{line} replies"))
+}
+
+pub(crate) fn run(server: &mut PlayServer, operator: Entity, line: &str) -> String {
+    let reply = reply_to(server, operator, line);
     let TextContent::Translate { translate, .. } = &crate::support::unwrapped(&reply).content
     else {
         panic!("a translated reply: {reply:?}");
@@ -128,29 +126,20 @@ fn a_taken_uuid_makes_no_entity() {
         );
     }
 
-    let request = |uuid: u128, count: u8| ItemSpawnRequest {
-        stack: ItemStack::new(
-            Kind(Item::Stone.id().number()),
-            Count::new(count).expect("a count above 0"),
-        ),
-        position: DVec3::new(4.5, 70.0, 4.5),
-        key: EntityUuid::from_u128(uuid),
-        values: ItemEntity::default(),
-        owner: None,
-        thrower: None,
+    let item = |uuid: u8, count: u8| {
+        format!(
+            r#"summon minecraft:item 4 70 4 {{UUID:[I;0,0,0,{uuid}],Item:{{id:"minecraft:stone",count:{count}}}}}"#
+        )
     };
-    let world = server.world();
-    world.write_message(request(OPERATOR.as_u128(), 1));
-    world.write_message(request(2, 2));
-    world.write_message(request(2, 3));
-    world.write_message(MobSpawnRequest {
-        entity_type: EntityType::Pig,
-        position: DVec3::new(4.5, 64.0, 4.5),
-        uuid: 3,
-        setup: SpawnSetup::None,
-        extras: MobExtras::default(),
-    });
-    world.write_message(request(3, 4));
+    let pig = "summon minecraft:pig 4 64 4 {UUID:[I;0,0,0,3]}".to_owned();
+    for line in [item(2, 2), item(2, 3), pig.clone(), pig, item(3, 4)] {
+        server.queue(
+            operator,
+            &ServerboundChatCommand {
+                command: Bounded(&line),
+            },
+        );
+    }
     server.ticks(operator, 2);
 
     assert_eq!(
@@ -167,7 +156,7 @@ fn a_taken_uuid_makes_no_entity() {
     assert_eq!(
         counts,
         [2],
-        "the player holds its UUID, the first of two requests wins, and the mob is first"
+        "the player holds its UUID, the first of two summons wins, and the mob is first"
     );
 }
 

@@ -1,12 +1,9 @@
 use mcrs_minecraft_protocol::PROTOCOL_1_21_6;
-use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_layout::LayoutPair;
-use mcrs_minecraft_protocol_translation_core::{Schema, source_only_sound};
+use mcrs_minecraft_protocol_translation_core::{Direction, Schema, source_only_sound};
 
-use mcrs_minecraft_protocol_translation_rules::{
-    HoverItem, Hovers, KeyWalk, ObjectContent, apply_block_rules, child_mut, direct_sound,
-    substitute_key,
-};
+use mcrs_minecraft_protocol_translation_rules::{NbtRules, child_mut, direct_sound};
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES};
 
@@ -15,18 +12,11 @@ const SOUND_EVENT: &str = "sound_event";
 
 const OLDER: Option<Schema> = Schema::of(PROTOCOL_1_21_6);
 
-static WALK: KeyWalk<()> = KeyWalk::flat(|(), key| substitute_key(&KEY_SUBSTITUTES, key), None);
-
-pub(crate) static HOVERS: Hovers = Hovers {
+pub(crate) static NBT_RULES: NbtRules = NbtRules {
     layouts: LayoutPair::above(PROTOCOL_1_21_6),
     keys: &KEY_SUBSTITUTES,
-    item: hover_item,
-    uuid: None,
-    atlases: &[],
-    objects: ObjectContent::Keep,
-    removed_clicks: &[],
-    saved_forms: None,
-    events: None,
+    blocks: &BLOCK_RULES,
+    ..NbtRules::EMPTY
 };
 
 pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
@@ -38,23 +28,9 @@ pub(crate) fn down(registry: &str, body: &mut NbtTag) -> u64 {
     {
         *sound = direct_sound(key);
     }
-    keys(body)
+    NBT_RULES.body(Direction::Down, body)
 }
 
-pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
-    apply_block_rules(compound, &BLOCK_RULES);
-    compound
-        .child_tags
-        .iter_mut()
-        .fold(0u64, |dropped, (name, child)| {
-            dropped.saturating_add(WALK.child(name, child, &mut compound_keys))
-        })
-}
-
-pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
-    WALK.tag(tag, (), &mut compound_keys)
-}
-
-fn hover_item(_: &Hovers, item: &mut NbtCompound) -> HoverItem {
-    HoverItem::components(item, |_, components| compound_keys(components))
+pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
+    NBT_RULES.saved_data(Direction::Down, tag)
 }

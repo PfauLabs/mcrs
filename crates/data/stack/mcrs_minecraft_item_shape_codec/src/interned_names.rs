@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_data_value::DataValueRef;
-use mcrs_minecraft_item_shape::{NameLookup, NameTable};
+use mcrs_minecraft_item_shape::{IdNames, NameIds, NameTable};
 use mcrs_minecraft_registry_catalog::{Names, STATIC_REGISTRIES};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 
@@ -70,7 +70,7 @@ impl InternedNames {
     }
 }
 
-impl NameLookup for InternedNames {
+impl NameIds for InternedNames {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
         match listed(table) {
             Some(names) => u16::try_from(names.iter().position(|known| *known == name)?).ok(),
@@ -78,15 +78,17 @@ impl NameLookup for InternedNames {
         }
     }
 
+    fn tag_id(&self, _table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.interned_id(name)
+    }
+}
+
+impl IdNames for InternedNames {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         match listed(table) {
             Some(names) => names.get(usize::from(id)).copied(),
             None => self.interned_name(id),
         }
-    }
-
-    fn tag_id(&self, _table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        self.interned_id(name)
     }
 
     fn tag_name(&self, _table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {

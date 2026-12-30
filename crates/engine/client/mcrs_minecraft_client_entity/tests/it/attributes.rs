@@ -19,6 +19,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 
@@ -112,13 +114,13 @@ fn the_scale_of_an_entity_follows_its_entries() {
             )],
         ),
     );
-    assert_eq!(client.inputs(PIG, |inputs| inputs.data.scale), 3.0);
+    assert_eq!(client.inputs(PIG, |inputs| inputs.form.scale.0), 3.0);
 
     deliver(
         &mut client,
         update(PIG, vec![entry(Attribute::Scale, 0.5, Vec::new())]),
     );
-    assert_eq!(client.inputs(PIG, |inputs| inputs.data.scale), 0.5);
+    assert_eq!(client.inputs(PIG, |inputs| inputs.form.scale.0), 0.5);
 }
 
 fn spawn_info() -> PlayerSpawnInfo {
@@ -131,7 +133,10 @@ fn spawn_info() -> PlayerSpawnInfo {
 
 fn logged_in() -> Client {
     let mut client = Client::new();
-    client.app.add_plugins(LocalPlayerPlugin);
+    client
+        .app
+        .add_plugins(LocalPlayerPlugin)
+        .insert_resource(CurrentRegistries::new(test_registries().clone()));
     let world = client.app.world_mut();
     let player = world.spawn(LocalPlayer).id();
     let bases = attribute_bases(EntityType::Player).expect("a player has attribute bases");

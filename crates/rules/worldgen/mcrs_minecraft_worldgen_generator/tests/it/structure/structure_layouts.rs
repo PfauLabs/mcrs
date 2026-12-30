@@ -7,7 +7,7 @@ use super::super::fault::Fault;
 use super::super::fault::OrFault;
 use bytes::Buf;
 use glam::IVec3;
-use mcrs_minecraft_block_predicate::provider::Holder;
+use mcrs_minecraft_codec::Holder;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_worldgen_feature::template::Projection;

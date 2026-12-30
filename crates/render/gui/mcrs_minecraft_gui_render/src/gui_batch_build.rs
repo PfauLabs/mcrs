@@ -426,8 +426,7 @@ mod tests {
     use mcrs_minecraft_item_icon::{IconSources, resolve};
     use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
     use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
-    use mcrs_minecraft_item_shape::NameLookup;
-    use mcrs_minecraft_item_shape::NameTable;
+
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_item_table::StackWithTable;
@@ -552,7 +551,7 @@ mod tests {
     #[test]
     fn a_stack_overlay_draws_the_count_beside_an_icon() {
         let location = ResourceLocation::read("minecraft:stone").unwrap();
-        let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
+        let kind = Kind(TABLE.id(location).unwrap());
         let stack = ItemStack::new(kind, Count::new(17).unwrap());
         let view = StackWithTable::new(&stack, &*TABLE);
         let sources = IconSources {

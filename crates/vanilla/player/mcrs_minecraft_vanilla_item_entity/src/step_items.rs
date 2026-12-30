@@ -10,7 +10,7 @@ use bevy_ecs::system::Single;
 use bevy_ecs::world::Ref;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
@@ -18,7 +18,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
 use mcrs_minecraft_item_entity::merge_due;
-use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::{Age, Transform};
 
 const VOID_DEPTH: f64 = 64.0;
 
@@ -77,11 +77,11 @@ pub(crate) fn step_items(
 
 pub(crate) fn age_items(
     mut commands: Commands,
-    mut items: Populated<(Entity, &mut ItemEntity), With<MotionId>>,
+    mut items: Populated<(Entity, &mut ItemEntity), With<Contacts>>,
 ) {
     for (stack, mut item) in &mut items {
         if item.grow() == Lifetime::Ends {
-            commands.entity(stack).despawn();
+            commands.entity(stack).try_despawn();
         }
     }
 }

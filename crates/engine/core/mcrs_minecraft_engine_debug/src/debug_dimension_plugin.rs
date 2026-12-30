@@ -44,9 +44,7 @@ impl Plugin for DebugDimensionPlugin {
         app.configure_sets(
             FixedUpdate,
             (
-                DebugSet::Listen
-                    .after(TickSet::ClientInput)
-                    .before(TickSet::Simulate),
+                DebugSet::Listen.in_set(TickSet::Decide),
                 DebugSet::Write
                     .after(TickSet::Simulate)
                     .before(DebugSet::Publish),

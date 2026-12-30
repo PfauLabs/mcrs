@@ -12,6 +12,7 @@ use mcrs_minecraft_worldgen_template_place::{
 use mcrs_voxel::BlockPos;
 
 use crate::template_piece::seed_container_loot;
+use mcrs_minecraft_block_entity::is_loot_container;
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -75,6 +76,7 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
                     site,
                     chest,
                     mcrs_minecraft_loot::loot_table_keys::CHESTS_END_CITY_TREASURE,
+                    is_loot_container,
                 );
             }
         } else if clip.is_inside(pos.into()) {

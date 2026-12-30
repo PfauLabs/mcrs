@@ -447,13 +447,7 @@ fn the_parts_of_a_tooltip_follow_the_groups_of_the_stack() {
         inputs.availability = case.availability;
         inputs.maps = &[MAP];
         let mut parts = vec![Text::text("kept")];
-        append_tooltip_parts(
-            &case.stack,
-            &CORPUS.items,
-            CORPUS.names,
-            &inputs,
-            &mut parts,
-        );
+        append_tooltip_parts(&case.stack, &CORPUS.items, &inputs, &mut parts);
         let expected = [vec![Text::text("kept")], case.expected].concat();
         assert_eq!(parts, expected, "{}", case.name);
     }

@@ -70,7 +70,7 @@ where
         >,
     I::EntityKey: Resolve,
     I::Dialog: Resolve,
-    C: Namer,
+    C: Namer + Resolver,
 {
     fn item(&self, item: &I) -> Result<I::Named, ResolveError> {
         item.name(self.0)

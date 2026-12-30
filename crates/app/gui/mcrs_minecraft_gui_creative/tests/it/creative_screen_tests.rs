@@ -19,8 +19,6 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -145,7 +143,7 @@ fn opened(content: &CreativeTabContent) -> CreativeScreenState {
 
 fn item_of(stack: &ItemStack) -> String {
     TABLE
-        .name(NameTable::Item, stack.kind().0)
+        .name(stack.kind().0)
         .map(|name| name.to_string())
         .unwrap_or_default()
 }
@@ -444,7 +442,7 @@ fn the_search_text_filters_the_search_list_by_name_id_and_tag() {
 
 fn the_search_finds_a_player_head_by_the_name_of_its_player() {
     let id = TABLE
-        .id(NameTable::Item, rl!("minecraft:player_head"))
+        .id(rl!("minecraft:player_head"))
         .expect("the player head is an item");
     let head = ItemStack::new(Kind(id), Count::new(1).expect("a count above 0"));
     let mut template = head.clone().into_template();

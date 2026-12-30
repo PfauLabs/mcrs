@@ -2,7 +2,9 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::{NameLookup, NameTable, ShapeError, TextTape, shapes::SHAPES};
+use mcrs_minecraft_item_shape::{
+    IdNames, NameIds, NameTable, ShapeError, TextTape, shapes::SHAPES,
+};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::without_nbt_budget;
 use mcrs_minecraft_nbt_serde::{encode_wire_bytes, from_tag, to_nbt_tag};
@@ -10,7 +12,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{RawText, Text, TextSerde};
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
 
-use crate::saved_walk::{SavedSink, walk_saved};
+use crate::saved_walk::{SavedSink, TextPlace, walk_saved};
 use crate::stack_key::TAG_MARKER;
 
 const TAG: u8 = b'#';
@@ -20,13 +22,13 @@ const ACTION: &str = "action";
 const CUSTOM: &str = "custom";
 const PAYLOAD: &str = "payload";
 
-pub fn list_tag_members<L: NameLookup>(compound: &mut NbtCompound, names: &L) {
+pub fn list_tag_members<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) {
     if names.lists_tags() {
         walk_compound(compound, names);
     }
 }
 
-pub fn write_text<'s, I: TextSerde, L: NameLookup>(
+pub fn write_text<'s, I: TextSerde, L: NameIds + IdNames>(
     text: &Text<I>,
     names: &L,
     scratch: &'s mut Vec<u8>,
@@ -41,7 +43,7 @@ pub fn write_text<'s, I: TextSerde, L: NameLookup>(
     RawText::decode(&mut bytes)
 }
 
-fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
+fn listed_nbt<L: NameIds + IdNames>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
     if !may_list(bytes, names) {
         return None;
     }
@@ -49,7 +51,7 @@ fn listed_nbt<L: NameLookup>(mut bytes: &[u8], names: &L) -> Option<NbtTag> {
     walk_tag(&mut tag, names).then_some(tag)
 }
 
-pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<Text> {
+pub(crate) fn listed_tape<L: NameIds + IdNames>(bytes: &[u8], names: &L) -> Option<Text> {
     if !may_list(bytes, names) {
         return None;
     }
@@ -60,11 +62,11 @@ pub(crate) fn listed_tape<L: NameLookup>(bytes: &[u8], names: &L) -> Option<Text
     from_tag(tag).ok()
 }
 
-fn may_list<L: NameLookup>(bytes: &[u8], names: &L) -> bool {
+fn may_list<L: IdNames>(bytes: &[u8], names: &L) -> bool {
     names.lists_tags() && bytes.contains(&TAG)
 }
 
-fn walk_tag<L: NameLookup>(tag: &mut NbtTag, names: &L) -> bool {
+fn walk_tag<L: NameIds + IdNames>(tag: &mut NbtTag, names: &L) -> bool {
     match tag {
         NbtTag::Compound(compound) => walk_compound(compound, names),
         NbtTag::List(list) => {
@@ -78,7 +80,7 @@ fn walk_tag<L: NameLookup>(tag: &mut NbtTag, names: &L) -> bool {
     }
 }
 
-fn walk_compound<L: NameLookup>(compound: &mut NbtCompound, names: &L) -> bool {
+fn walk_compound<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) -> bool {
     let item = matches!(compound.get(ID), Some(NbtTag::String(_)));
     let custom = matches!(compound.get(ACTION), Some(NbtTag::String(action)) if action == CUSTOM);
     let mut replaced = false;
@@ -94,7 +96,7 @@ fn walk_compound<L: NameLookup>(compound: &mut NbtCompound, names: &L) -> bool {
     replaced
 }
 
-fn list_components<L: NameLookup>(components: &mut NbtCompound, names: &L) -> bool {
+fn list_components<L: NameIds + IdNames>(components: &mut NbtCompound, names: &L) -> bool {
     let mut replaced = false;
     for (name, value) in &mut components.child_tags {
         if holds_tag(value)
@@ -116,7 +118,7 @@ fn holds_tag(tag: &NbtTag) -> bool {
     }
 }
 
-fn listed_component<L: NameLookup>(name: &str, value: &NbtTag, names: &L) -> Option<NbtTag> {
+fn listed_component<L: NameIds + IdNames>(name: &str, value: &NbtTag, names: &L) -> Option<NbtTag> {
     let name = ResourceLocation::parse(name)?;
     let component = ComponentType(names.id(NameTable::DataComponentType, name)?);
     let root = SHAPES.component_root(component)?;
@@ -134,7 +136,31 @@ struct Listing<'a, L> {
     replaced: bool,
 }
 
-impl<L: NameLookup> SavedSink for Listing<'_, L> {
+impl<L: NameIds + IdNames> SavedSink for Listing<'_, L> {
+    fn entry(&mut self, _: NameTable, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
+    fn keeps(&mut self, _: NameTable, _: &NbtTag) -> bool {
+        true
+    }
+
+    fn stack(&mut self, _: Option<&str>, _: &mut NbtCompound) {}
+
+    fn component_key(&mut self, _: &mut alloc::string::String) {}
+
+    fn predicate(&mut self, _: u16, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component_predicate(&mut self, _: &str, _: &mut NbtTag) -> bool {
+        true
+    }
+
+    fn component(&mut self, _: ComponentType, _: &mut NbtTag) -> Result<(), ShapeError> {
+        Ok(())
+    }
+
     fn tag_set(&mut self, table: NameTable, set: &mut NbtTag) -> Result<(), ShapeError> {
         let members = match set {
             NbtTag::String(text) => text
@@ -159,7 +185,7 @@ impl<L: NameLookup> SavedSink for Listing<'_, L> {
         Ok(())
     }
 
-    fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+    fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         self.replaced |= walk_tag(text, self.names);
         Ok(())
     }

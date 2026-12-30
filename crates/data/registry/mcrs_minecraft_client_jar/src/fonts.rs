@@ -3,8 +3,10 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
+use crate::assets::{DirectoryExt, merge};
 use crate::resource::web_rule;
-use crate::{Directory, Entry, Files, JarError, Release, is_web_resource, merge};
+use crate::{JarError, Release, is_web_resource};
+use mcrs_zip::{Directory, Entry, Files};
 
 pub(crate) fn is_font_definition(name: &str) -> bool {
     name.split_once('/')

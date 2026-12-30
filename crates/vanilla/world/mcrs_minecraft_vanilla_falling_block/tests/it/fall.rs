@@ -35,6 +35,8 @@ const FLOOR: BlockPos = BlockPos::new(0, 0, 0);
 #[test]
 fn a_requested_fall_spawns_ticks_and_lands_as_the_rules_say() {
     fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block();
+    the_start_of_a_fall_becomes_the_falling_block();
+    a_start_at_no_finite_position_leaves_the_block();
     fbk_lnd_the_landings_on_the_floor();
     fbk_the_water_of_a_concrete_powder();
     fbk_tck_004_the_maximum_age_drops_the_item_and_0_disables_it();
@@ -54,7 +56,7 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
     let [(entity, falling)] = falling.as_slice() else {
         panic!("one falling block, found {falling:?}");
     };
-    assert_eq!(falling.0.carried, sand);
+    assert_eq!(falling.fall.carried, sand);
     let look = &world.get::<Appearance>(*entity).unwrap().look;
     assert_eq!(
         *look,
@@ -63,6 +65,33 @@ fn fbk_spn_001_a_requested_fall_leaves_the_leftover_and_spawns_the_falling_block
             start: START,
         }
     );
+}
+
+fn the_start_of_a_fall_becomes_the_falling_block() {
+    let mut app = app(Settings::default());
+    let started = start_fall(
+        app.world_mut(),
+        START,
+        state("sand"),
+        DVec3::new(0.5, 5.0, 0.5),
+    );
+    run(&mut app, 1);
+    let world = app.world_mut();
+    assert_eq!(block(world, START), state("air"));
+    let falling: Vec<_> = falling_blocks(world)
+        .into_iter()
+        .map(|(entity, _)| entity)
+        .collect();
+    assert_eq!(falling, [started]);
+}
+
+fn a_start_at_no_finite_position_leaves_the_block() {
+    let mut app = app(Settings::default());
+    start_fall(app.world_mut(), START, state("sand"), DVec3::NAN);
+    run(&mut app, 1);
+    let world = app.world_mut();
+    assert_eq!(block(world, START), state("sand"));
+    assert_eq!(falling_blocks(world), []);
 }
 
 fn fbk_lnd_the_landings_on_the_floor() {

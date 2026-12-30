@@ -1,6 +1,7 @@
 extern crate alloc;
 
 mod block_entity;
+mod body;
 mod chunk;
 mod clientbound;
 mod commands;
@@ -9,7 +10,6 @@ mod configuration;
 mod data;
 mod entity;
 mod hop;
-mod saved;
 mod serverbound;
 mod stack;
 mod state;

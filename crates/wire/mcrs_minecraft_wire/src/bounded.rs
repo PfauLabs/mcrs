@@ -52,7 +52,7 @@ impl<T: Resolve, const MAX: usize> Resolve for Bounded<T, MAX> {
         T::resolve(named.0, ctx).map(Bounded)
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         self.0.name(names).map(Bounded)
     }
 }

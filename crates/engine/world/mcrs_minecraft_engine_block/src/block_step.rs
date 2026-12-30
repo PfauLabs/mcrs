@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_block_update::{
 use mcrs_minecraft_engine_bus::{ColumnAudience, ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
+use mcrs_minecraft_engine_columns::RawBlockEntities;
 use mcrs_minecraft_engine_columns::ScheduledTicks;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_query::NearbyEntities;
@@ -36,7 +37,7 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::block_turn::BlockBreak;
-use crate::block_update::{BroadcastMarks, StepBlockEntities, replaces_block};
+use crate::block_update::{BroadcastMarks, StepBlockEntities};
 use crate::cell_volume::CellVolume;
 
 #[derive(Clone, Debug)]
@@ -292,16 +293,20 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
                 "neighbor update chain limit reached; further updates dropped",
             );
         }
+        let entities = StepBlockEntities {
+            view,
+            block_entities,
+            blocks: self.definitions,
+            writes: &self.out.writes,
+        };
+        outlets
+            .marks
+            .remove_replaced(&entities, &mut outlets.commands, &mut outlets.kept);
         for write in &self.out.writes {
             let chunk_pos = SectionPos::from(write.pos);
             let Some(chunk) = view.section_entity(chunk_pos) else {
                 continue;
             };
-            if replaces_block(self.definitions, write.old, write.new)
-                && let Some((entity, _)) = block_entities.at(chunk, write.pos)
-            {
-                outlets.commands.entity(entity).try_despawn();
-            }
             outlets.placed.write(BlockPlaced {
                 chunk,
                 chunk_pos,
@@ -351,6 +356,7 @@ pub(crate) struct StepOutlets<'w, 's> {
     placed: MessageWriter<'w, BlockPlaced>,
     pub(crate) dropped: MessageWriter<'w, BlockDropsRolled>,
     falls: MessageWriter<'w, FallRequest>,
+    kept: Query<'w, 's, &'static mut RawBlockEntities>,
 }
 
 #[derive(SystemParam)]

@@ -23,18 +23,17 @@ use mcrs_minecraft_client_world::SendChat;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target;
 use mcrs_minecraft_client_world::block_target::Reach;
-use mcrs_minecraft_client_world::frame_target;
-use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
+use mcrs_minecraft_client_world::frame_target::AimTargets;
 use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
-use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
+use mcrs_minecraft_entity_visual::{ClientEntity, entity_box};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::ColumnPos;
@@ -54,6 +53,7 @@ pub(crate) const MAX_ENTITIES: usize = 32;
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct OwnPlayer {
+    entity: Entity,
     transform: &'static mut Transform,
     motion: Option<&'static LocalMotion>,
     attributes: Option<&'static Attributes>,
@@ -68,7 +68,7 @@ pub(crate) struct OwnPlayer {
 pub(crate) struct ControlledClient<'w, 's> {
     joined: Query<'w, 's, (), With<JoinedGame>>,
     player: Query<'w, 's, OwnPlayer, With<LocalPlayer>>,
-    entities: Query<'w, 's, Targets, Pickable>,
+    targets: AimTargets<'w, 's>,
     columns: Option<Res<'w, ColumnStore>>,
     blocks: Option<Res<'w, Blocks>>,
     meshed: Option<Res<'w, Meshed>>,
@@ -182,24 +182,26 @@ impl ControlledClient<'_, '_> {
             self.blocks.as_deref(),
             self.columns.as_deref(),
         ) {
-            (Some(reach), Some(blocks), Some(columns)) => frame_target::pick(
+            (Some(reach), Some(blocks), Some(columns)) => self.targets.pick(
+                player.entity,
                 player.transform,
                 player.motion,
                 reach,
                 blocks,
                 columns,
-                &self.entities,
             ),
             _ => None,
         };
         Ok(match pick {
             None => reply::Target::None,
-            Some(block_target::Target::Entity(hit)) => self.entities.get(hit.entity).map_or(
-                reply::Target::None,
-                |(_, client, motion, _, &kind)| {
-                    reply::Target::Entity(entity_state(client, kind, motion, position))
-                },
-            ),
+            Some(block_target::Target::Entity(hit)) => {
+                self.targets.entities.get(hit.entity).map_or(
+                    reply::Target::None,
+                    |(_, client, transform, _, _, &kind)| {
+                        reply::Target::Entity(entity_state(client, kind, transform, position))
+                    },
+                )
+            }
             Some(block_target::Target::Block(hit)) => reply::Target::Block {
                 block: self.block(hit.pos)?,
                 face: hit.face.name().to_owned(),
@@ -215,9 +217,12 @@ impl ControlledClient<'_, '_> {
             .transform
             .translation;
         let mut entities: Vec<reply::EntityState> = self
+            .targets
             .entities
             .iter()
-            .map(|(_, client, motion, _, &kind)| entity_state(client, kind, motion, position))
+            .map(|(_, client, transform, _, _, &kind)| {
+                entity_state(client, kind, transform, position)
+            })
             .filter(|entity| entity.distance <= radius)
             .collect();
         entities.sort_by(|a, b| a.distance.total_cmp(&b.distance));
@@ -263,12 +268,13 @@ impl ControlledClient<'_, '_> {
 
     pub(crate) fn look_at_entity(&mut self, network_id: i32) -> Result<(), Missing> {
         let center = self
+            .targets
             .entities
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
-            .map(|(_, _, motion, data, &kind)| {
-                let height = data.dimensions(kind).map_or(0.0, |size| size.height);
-                motion.current.position + DVec3::Y * f64::from(height) / 2.0
+            .map(|(_, _, transform, _, (form, ticks), &kind)| {
+                let bounds = entity_box(kind, form.into(), ticks, transform.translation);
+                bounds.min.midpoint(bounds.max)
             })
             .ok_or(Missing::Entity)?;
         self.look_at(center)
@@ -386,10 +392,10 @@ impl ControlledClient<'_, '_> {
 fn entity_state(
     client: &ClientEntity,
     kind: EntityType,
-    motion: &Motion,
+    transform: &Transform,
     from: DVec3,
 ) -> reply::EntityState {
-    let position = motion.current.position;
+    let position = transform.translation;
     reply::EntityState {
         id: client.network_id,
         kind: kind.as_static_str().to_owned(),

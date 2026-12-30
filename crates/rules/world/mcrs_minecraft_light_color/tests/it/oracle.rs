@@ -84,6 +84,19 @@ fn every_brick_matches_the_region_edge_costs() {
     }
 }
 
+fn gap_to_output(at: [i32; 3], towards: SectionPos) -> i32 {
+    let (min, size) = section_output(SectionPos(glam::IVec3::ZERO));
+    let high = min.x + size - 1;
+    [towards.x, towards.y, towards.z]
+        .into_iter()
+        .zip(at)
+        .map(|(towards, at)| {
+            let cell = at - towards * 16;
+            (cell - high).max(min.x - cell).max(0)
+        })
+        .sum()
+}
+
 #[test]
 fn a_packed_brick_holds_the_section_bricks() {
     let worlds = [
@@ -100,7 +113,7 @@ fn a_packed_brick_holds_the_section_bricks() {
         for section in neighbours(CENTRE) {
             let bricks = section_bricks(section, world.bounds, &registry, &colours, world);
             let packed = pack(&bricks);
-            let mut boxes: BTreeMap<(LightType, u8), ([u8; 3], [u8; 3])> = BTreeMap::new();
+            let mut lights: BTreeMap<LightType, u32> = BTreeMap::new();
             for (local, &word) in packed.words.iter().enumerate() {
                 let seed = bricks.seeds[local];
                 assert_eq!(
@@ -127,29 +140,75 @@ fn a_packed_brick_holds_the_section_bricks() {
                 );
                 if seed.emission > 0 {
                     emitting += 1;
-                    let at = [local & 15, local >> 8, local >> 4 & 15].map(|c| c as u8);
-                    let (min, max) = boxes
-                        .entry((seed.light_type, seed.emission))
-                        .or_insert((at, at));
-                    for axis in 0..3 {
-                        min[axis] = min[axis].min(at[axis]);
-                        max[axis] = max[axis].max(at[axis]);
+                    let at = [local & 15, local >> 8, local >> 4 & 15].map(|c| c as i32);
+                    let lit = lights.entry(seed.light_type).or_default();
+                    for (i, towards) in neighbours(SectionPos(glam::IVec3::ZERO)).enumerate() {
+                        let gap = gap_to_output(at, towards);
+                        *lit |= u32::from(gap < i32::from(seed.emission)) << i;
                     }
                 }
             }
-            let want: Vec<Emitter> = boxes
+            let want: Vec<Emitter> = lights
                 .into_iter()
-                .map(|((light_type, level), (min, max))| Emitter {
-                    light_type,
-                    level,
-                    min,
-                    max,
-                })
+                .map(|(light_type, lights)| Emitter { light_type, lights })
                 .collect();
             assert_eq!(packed.emitters, want, "{section:?}");
         }
     }
     assert!(emitting > 0);
+}
+
+fn check_reach_palette(parts: WorldParts) -> Result<(), TestCaseError> {
+    let world = random_world(CENTRE, parts);
+    let (registry, colours) = (registry(), colours());
+    let packed: HashMap<SectionPos, PackedBrick> = neighbours(CENTRE)
+        .map(|s| {
+            (
+                s,
+                pack(&section_bricks(
+                    s,
+                    world.bounds,
+                    &registry,
+                    &colours,
+                    &world,
+                )),
+            )
+        })
+        .collect();
+    let reach = reaching_types(CENTRE, |s| packed.get(&s).map(|b| b.emitters.as_slice()));
+    let (min, size) = section_output(CENTRE);
+    let region = Region::new(min, size, world.bounds, &registry, &world);
+    let present = Palette::of(&region, &registry, &colours).types;
+    for t in &reach {
+        prop_assert!(
+            present.contains(t),
+            "type {} has no emitter in the region",
+            t.0
+        );
+    }
+    for &t in &present {
+        if oracle(&world, t).iter().any(|&level| level > 0) {
+            prop_assert!(reach.contains(&t), "type {} lights the output", t.0);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_reach_palette_follows_the_emitters_of_each_neighbour() -> Result<(), TestCaseError> {
+    let mut two_out_of_reach = vec![0; 26];
+    two_out_of_reach[21] = 4;
+    let cases = [
+        (
+            two_out_of_reach,
+            vec![(32, 47, 16, REDSTONE), (47, 32, 16, REDSTONE)],
+        ),
+        (vec![0; 26], vec![(32, 24, 24, REDSTONE)]),
+    ];
+    for (fills, placements) in cases {
+        check_reach_palette((2, 0, fills, placements))?;
+    }
+    Ok(())
 }
 
 mod exhaustive {
@@ -158,23 +217,7 @@ mod exhaustive {
     proptest! {
         #[test]
         fn the_reach_palette_keeps_every_type_that_reaches_the_output(parts in world_parts()) {
-            let world = random_world(CENTRE, parts);
-            let (registry, colours) = (registry(), colours());
-            let packed: HashMap<SectionPos, PackedBrick> = neighbours(CENTRE)
-                .map(|s| (s, pack(&section_bricks(s, world.bounds, &registry, &colours, &world))))
-                .collect();
-            let reach = reaching_types(CENTRE, |s| packed.get(&s).map(|b| b.emitters.as_slice()));
-            let (min, size) = section_output(CENTRE);
-            let region = Region::new(min, size, world.bounds, &registry, &world);
-            let present = Palette::of(&region, &registry, &colours).types;
-            for t in &reach {
-                prop_assert!(present.contains(t), "type {} has no emitter in the region", t.0);
-            }
-            for &t in &present {
-                if oracle(&world, t).iter().any(|&level| level > 0) {
-                    prop_assert!(reach.contains(&t), "type {} lights the output", t.0);
-                }
-            }
+            check_reach_palette(parts)?;
         }
     }
 }

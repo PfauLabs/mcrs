@@ -1,5 +1,7 @@
 ---
 paths:
+  - "crates/wire/core/mcrs_minecraft_codec/**"
+  - "crates/data/block/mcrs_minecraft_block_entity/**"
   - "crates/**/mcrs_minecraft_*registr*/**"
   - "crates/wire/mcrs_minecraft_nbt/**"
   - "crates/wire/mcrs_minecraft_snbt/**"
@@ -51,5 +53,11 @@ crosses the wire without a second parser.
 - **Raw retention does not buy round-trip fidelity.** Make the codec symmetric and test it; do
   not keep bytes as a substitute. A transport frame with a symmetric typed codec, such as
   `WireStack` of `mcrs_minecraft_item_stack_wire`, is not raw retention.
+- **A typed view of stored data drops the keys that it does not model.** A save and a player can
+  hold such keys. Keep the stored compound as the truth and derive the view from it, as
+  `SavedBlockEntity` does.
+- **A check at the entry of external data proves the whole decode.** A check of the id alone is not
+  sufficient.
+- **A shared type goes to the lowest crate that needs it,** not beside its first user.
 - An unknown field in a data pack file is ignored. A missing or malformed known field is a loud
   error at load. Do not put `deny_unknown_fields` on a type read from a data pack.

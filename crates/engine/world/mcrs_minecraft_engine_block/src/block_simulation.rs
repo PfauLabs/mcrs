@@ -132,6 +132,9 @@ where
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockSimulationSet;
 
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FallStartSet;
+
 impl<B, D> Plugin for BlockSimulationPlugin<B, D>
 where
     B: BlockBehaviour<WorldKinds> + Send + Sync + 'static,
@@ -166,7 +169,7 @@ where
             FixedUpdate,
             BlockSimulationSet
                 .in_set(TickSet::WorldWrite)
-                .before(DamageSet::Collect)
+                .before_ignore_deferred(DamageSet::Collect)
                 .before(ColumnSaveSet),
         );
     }

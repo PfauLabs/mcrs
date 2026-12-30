@@ -536,14 +536,15 @@ where
     }
 
     pub(crate) fn place(&mut self, place: PlaceInput<'_, impl Occupants>) {
-        let result = self.resolve_place(place);
-        self.report(result);
+        if let Err(reason) = self.resolve_place(place) {
+            self.report(Err(reason));
+        }
     }
 
     fn resolve_place(
         &mut self,
         PlaceInput { write, entities }: PlaceInput<'_, impl Occupants>,
-    ) -> Result<bool, WriteRefusal> {
+    ) -> Result<(), WriteRefusal> {
         let behaviour = self.behaviour;
         let placement = behaviour.place(&write.request, |at| self.state(at))?;
         let target = placement.target;
@@ -551,12 +552,59 @@ where
         if self.obstructed(target, placement.state, write, entities) {
             return Err(WriteRefusal::Obstructed);
         }
-        Ok(self.set(
-            target,
-            placement.state,
-            BlockUpdateFlags::ALL,
-            CASCADE_LIMIT,
-        ))
+        let Some(additional) = placement.additional else {
+            let changed = self.set(
+                target,
+                placement.state,
+                BlockUpdateFlags::ALL,
+                CASCADE_LIMIT,
+            );
+            self.report(Ok(changed));
+            return Ok(());
+        };
+        let other = additional.pos;
+        if target == other {
+            return Err(WriteRefusal::NotPlaceable);
+        }
+        self.volume.access(SectionPos::from(other)).check_write()?;
+        let first = self.stage_part(target, placement.state)?;
+        let last = match self.stage_part(other, additional.state) {
+            Ok(write) => write,
+            Err(reason) => {
+                if let Some(write) = first {
+                    self.volume.set_block(target, write.old)?;
+                }
+                return Err(reason);
+            }
+        };
+        let writes = first.into_iter().chain(last);
+        self.out.writes.extend(writes.clone());
+        for write in writes {
+            let current = self.volume.block(write.pos) == Ok(write.new);
+            self.notify_removal(write);
+            if current && self.holds_block_of(write.pos, write.new) {
+                self.after_removal(write, CASCADE_LIMIT);
+            }
+            self.report(Ok(true));
+        }
+        Ok(())
+    }
+
+    fn stage_part(
+        &mut self,
+        pos: BlockPos,
+        new: BlockStateId,
+    ) -> Result<Option<BlockWrite>, WriteRefusal> {
+        if self.volume.block(pos)? == new {
+            return Ok(None);
+        }
+        let old = self.volume.set_block(pos, new)?;
+        Ok(Some(BlockWrite {
+            pos,
+            old,
+            new,
+            flags: BlockUpdateFlags::ALL,
+        }))
     }
 
     fn obstructed(
@@ -626,12 +674,32 @@ where
         if old == state {
             return false;
         }
-        self.out.writes.push(BlockWrite {
+        let write = BlockWrite {
             pos,
             old,
             new: state,
             flags,
-        });
+        };
+        self.out.writes.push(write);
+        self.after_write(write, limit)
+    }
+
+    fn after_write(&mut self, write: BlockWrite, limit: u16) -> bool {
+        self.notify_removal(write);
+        if !self.holds_block_of(write.pos, write.new) {
+            return false;
+        }
+        self.after_removal(write, limit);
+        true
+    }
+
+    fn notify_removal(&mut self, write: BlockWrite) {
+        let BlockWrite {
+            pos,
+            old,
+            new: state,
+            flags,
+        } = write;
         let behaviour = self.behaviour;
         let moved_by_piston = flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
         let type_changed = self.facts.of(old).block != self.facts.of(state).block;
@@ -641,9 +709,17 @@ where
         {
             behaviour.removed(self, pos, old, moved_by_piston);
         }
-        if !self.holds_block_of(pos, state) {
-            return false;
-        }
+    }
+
+    fn after_removal(&mut self, write: BlockWrite, limit: u16) {
+        let BlockWrite {
+            pos,
+            old,
+            new: state,
+            flags,
+        } = write;
+        let behaviour = self.behaviour;
+        let moved_by_piston = flags.contains(BlockUpdateFlags::MOVE_BY_PISTON);
         if !flags.contains(BlockUpdateFlags::SKIP_ON_PLACE) && self.fits(pos, state) {
             behaviour.placed(self, pos, state, old, moved_by_piston);
         }
@@ -660,7 +736,6 @@ where
                 self.emit_indirect_shape_updates(pos, state, flags, limit);
             }
         }
-        true
     }
 
     pub(crate) fn destroy(&mut self, pos: BlockPos, drops: bool, limit: u16) -> bool {

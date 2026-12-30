@@ -15,10 +15,9 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
@@ -43,6 +42,7 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_motion_state::Transform;
 
 use crate::Collect;
 use crate::ItemCollector;
@@ -123,7 +123,9 @@ pub(crate) fn collect_items(
             {
                 let stack = stepped.stack;
                 commands.queue(move |world: &mut World| {
-                    if world.resource::<Claimed>().0.contains(&stack) {
+                    if world.get_entity(stack).is_err()
+                        || world.resource::<Claimed>().0.contains(&stack)
+                    {
                         return;
                     }
                     let offer = Offer {

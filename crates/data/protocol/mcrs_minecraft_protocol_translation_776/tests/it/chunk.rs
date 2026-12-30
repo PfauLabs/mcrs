@@ -284,11 +284,12 @@ fn a_decorated_pot_gets_the_list_of_sherds() {
         NbtTag::Compound(compound(vec![
             ("back", stack("minecraft:angler_pottery_sherd")),
             ("front", stack("minecraft:arms_up_pottery_sherd")),
+            ("left", string("minecraft:blade_pottery_sherd")),
         ])),
     )]);
     let expected = NbtTag::List(vec![
         string("minecraft:angler_pottery_sherd"),
-        string("minecraft:brick"),
+        string("minecraft:blade_pottery_sherd"),
         string("minecraft:brick"),
         string("minecraft:arms_up_pottery_sherd"),
     ]);
@@ -336,6 +337,45 @@ fn a_block_state_of_a_spawn_data_takes_the_26_2_form() {
         ),
     ]));
     assert_eq!(entity.get("DisplayState"), Some(&expected_snow));
+}
+
+#[test]
+fn a_short_key_maps_only_in_an_id_position() {
+    let data = |spawned: &str, passenger: &str, state: NbtTag, item: &str| {
+        let passenger = NbtTag::Compound(compound(vec![("id", string(passenger))]));
+        let entity = compound(vec![
+            ("id", string(spawned)),
+            ("Passengers", NbtTag::List(vec![passenger])),
+            ("BlockState", state),
+        ]);
+        let spawn = compound(vec![("entity", NbtTag::Compound(entity))]);
+        compound(vec![
+            ("SpawnData", NbtTag::Compound(spawn)),
+            (
+                "Item",
+                NbtTag::Compound(compound(vec![("id", string(item))])),
+            ),
+            ("final_state", string("straw_bed")),
+        ])
+    };
+    let state = |fields| NbtTag::Compound(compound(fields));
+    let sent = data(
+        "cushion",
+        ":poplar_boat",
+        state(vec![("Name", string("straw_bed"))]),
+        "shelf_mushroom",
+    );
+    let properties = compound(vec![("layers", string("3"))]);
+    let expected = data(
+        "minecraft:interaction",
+        "minecraft:pale_oak_boat",
+        state(vec![
+            ("Name", string("minecraft:snow")),
+            ("Properties", NbtTag::Compound(properties)),
+        ]),
+        "minecraft:cocoa_beans",
+    );
+    assert_eq!(translated_entity(&sent), expected);
 }
 
 #[test]

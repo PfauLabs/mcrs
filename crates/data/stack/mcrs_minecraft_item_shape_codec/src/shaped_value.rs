@@ -6,9 +6,9 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
-    MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
+    MOB_EFFECTS_PREDICATE_ROOT, SHAPES, WRITTEN_BOOK_PAGE_ROOT,
 };
-use mcrs_minecraft_item_shape::{NameLookup, RootId, TextTape};
+use mcrs_minecraft_item_shape::{NameIds, RootId, TextTape};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use serde::de::{self, DeserializeSeed};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -19,7 +19,7 @@ use crate::saved_seed::SavedSeed;
 
 pub fn read_shaped<'de, D: Deserializer<'de>>(
     root: RootId,
-    names: &impl NameLookup,
+    names: &impl NameIds,
     deserializer: D,
 ) -> Result<Vec<u8>, D::Error> {
     let mut bytes = Vec::new();
@@ -35,7 +35,7 @@ macro_rules! shaped_files {
         pub struct $file(Vec<u8>);
 
         impl $file {
-            pub fn bytes(&self, names: &impl NameLookup) -> Result<Vec<u8>, de::value::Error> {
+            pub fn bytes(&self, names: &impl NameIds) -> Result<Vec<u8>, de::value::Error> {
                 read_shaped($root, names, TextTape::binary(&self.0))
             }
         }
@@ -63,6 +63,7 @@ shaped_files! {
     EntityComponentsFile = ENTITY_COMPONENTS_ROOT;
     EntityPredicatesFile = ENTITY_PREDICATES_ROOT;
     MobEffectsFile = MOB_EFFECTS_PREDICATE_ROOT;
+    WrittenPageFile = WRITTEN_BOOK_PAGE_ROOT;
 }
 
 fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value::Error> {
@@ -77,7 +78,7 @@ fn canonical(root: RootId, file: DataValueRef<'_>) -> Result<Vec<u8>, de::value:
     Ok(tape)
 }
 
-#[derive(Debug, Default, Clone, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct ComponentPatchFile(NbtCompound);
 
 impl ComponentPatchFile {

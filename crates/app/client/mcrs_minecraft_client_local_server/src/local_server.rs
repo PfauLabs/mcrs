@@ -15,7 +15,7 @@ use mcrs_minecraft_client_options::VIEW_DISTANCE_DEFAULT;
 use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_client_world_time::{LocalWorldPause, world_ticks_run};
 use mcrs_minecraft_core::MaxViewDistance;
-use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_datapack::{DirectoryPacks, PackStorage};
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnTraceSender, ColumnTracing, column_trace_channel,
 };
@@ -43,7 +43,7 @@ use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 #[derive(Clone)]
 pub struct LocalServerPlugin {
     pub asset_path: String,
-    pub data_pack: PathBuf,
+    pub data_pack: PackStorage,
     pub ops_file: Option<PathBuf>,
     pub username: String,
     pub open_to_lan: bool,
@@ -212,7 +212,7 @@ fn server_plugins(settings: &LocalServerPlugin) -> MinecraftServerPlugins {
         core: ServerCorePlugin {
             owns_task_pools: false,
             asset_path: Some(settings.asset_path.clone()),
-            data_pack: DataPack::Directory(settings.data_pack.clone()),
+            data_pack: DataPack::Pack(settings.data_pack.clone()),
             ..defaults.core
         },
         ..defaults

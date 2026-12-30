@@ -506,7 +506,12 @@ fn style(entity_id: &str) -> NbtTag {
 fn item(id: &str, components: &[&str]) -> NbtTag {
     let mut compound = NbtCompound::new();
     for key in components {
-        compound.put(key, NbtTag::Compound(NbtCompound::new()));
+        let value = if *key == "minecraft:rarity" {
+            NbtTag::from("rare")
+        } else {
+            NbtTag::Compound(NbtCompound::new())
+        };
+        compound.put(key, value);
     }
     hovered(
         "show_item",

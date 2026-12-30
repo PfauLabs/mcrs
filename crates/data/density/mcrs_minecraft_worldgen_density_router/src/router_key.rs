@@ -18,9 +18,4 @@ impl RouterBuild {
     pub const fn new(id: u64) -> Self {
         Self(id)
     }
-
-    #[must_use]
-    pub const fn next(self) -> Self {
-        Self(self.0.wrapping_add(1))
-    }
 }

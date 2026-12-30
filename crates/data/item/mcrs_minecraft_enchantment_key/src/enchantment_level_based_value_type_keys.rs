@@ -178,3 +178,22 @@ pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_777: KeyOrder<EnchantmentLevelBase
         Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
     ],
 );
+
+#[rustfmt::skip]
+pub static ENCHANTMENT_LEVEL_BASED_VALUE_TYPE_778: KeyOrder<EnchantmentLevelBasedValueType> = KeyOrder::new(
+    &[
+        "minecraft:clamped", "minecraft:fraction", "minecraft:levels_squared", "minecraft:linear",
+        "minecraft:exponent", "minecraft:lookup",
+    ],
+    &[
+        Some(EnchantmentLevelBasedValueType::Clamped),
+        Some(EnchantmentLevelBasedValueType::Fraction),
+        Some(EnchantmentLevelBasedValueType::LevelsSquared),
+        Some(EnchantmentLevelBasedValueType::Linear),
+        Some(EnchantmentLevelBasedValueType::Exponent),
+        Some(EnchantmentLevelBasedValueType::Lookup),
+    ],
+    &[
+        Some(0), Some(1), Some(2), Some(3), Some(4), Some(5),
+    ],
+);

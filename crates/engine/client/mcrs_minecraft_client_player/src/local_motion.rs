@@ -2,26 +2,24 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_attribute_key::{AttributeModifier, HomeSlot, Modifier, fold};
-use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_engine_entity_data::{ReceivedData, ReceivedEntity, ReceivedTarget};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::{MotionAttributes, OrientationState};
+use mcrs_minecraft_motion_state::{MotionAttributes, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_player_motion_state::{
-    PlayerState, SneakingSpeed, SprintSpeed, Teleport, WalkingSpeed, apply_teleport,
+    PlayerState, SneakingSpeed, SprintSpeed, Teleport, WalkingSpeed, teleported,
 };
 use mcrs_minecraft_pose::{Dimensions, Pose};
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::apply_entity_data::apply_entity_data;
 use crate::local_player::{LastSentInput, Sprint};
 use mcrs_minecraft_client_session::{
-    AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned,
+    AcceptedEntityData, JoinedGame, LocalPlayer, LocalPlayerSpawned, initial_entity_data,
 };
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
@@ -41,12 +39,17 @@ pub fn teleport_local_player(
     mut velocity: Mut<Velocity>,
 ) {
     let mut state = motion.0;
-    let mut rotation =
-        OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch());
-    apply_teleport(&mut state.body, &mut rotation, teleport);
+    let landed = teleported(
+        state.body.position,
+        state.body.velocity,
+        transform.rotation.into(),
+        teleport,
+    );
+    state.body.position = landed.position;
+    state.body.velocity = landed.velocity;
     transform.set_if_neq(PhysicsTransform {
         translation: state.body.position,
-        rotation: Rotation::new(rotation.yaw, rotation.pitch),
+        rotation: landed.rotation,
     });
     if velocity.0 != state.body.velocity {
         velocity.0 = state.body.velocity;
@@ -57,7 +60,9 @@ pub fn teleport_local_player(
 pub(crate) fn on_set_entity_data(
     event: On<AcceptedEntityData>,
     connections: Query<&JoinedGame>,
-    mut player: Query<(&mut LocalMotion, &mut SyncedData), With<LocalPlayer>>,
+    received: Res<ReceivedData>,
+    mut player: Query<(Entity, &mut LocalMotion), With<LocalPlayer>>,
+    mut commands: Commands,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -68,19 +73,26 @@ pub(crate) fn on_set_entity_data(
     if !own {
         return;
     }
-    let Ok((motion, mut synced)) = player.single_mut() else {
+    let Ok((id, motion)) = player.single_mut() else {
         return;
     };
-    apply_entity_data(&mut synced, EntityType::Player, &packet.metadata.0);
-    let sends_pose = packet
-        .metadata
-        .0
+    let entries = &packet.metadata.0;
+    received.receive(
+        EntityType::Player,
+        entries,
+        &mut ReceivedEntity::new(ReceivedTarget::Own, commands.entity(id)),
+    );
+    let sent_pose = entries
         .iter()
-        .any(|entry| entry.index == POSE && matches!(entry.value, MetaDataValue::Pose(_)));
-    if sends_pose {
+        .rev()
+        .find_map(|entry| match (entry.index, &entry.value) {
+            (POSE, MetaDataValue::Pose(pose)) => Some(*pose),
+            _ => None,
+        });
+    if let Some(pose) = sent_pose {
         motion
             .map_unchanged(|motion| &mut motion.0.pose)
-            .set_if_neq(synced.pose);
+            .set_if_neq(pose);
     }
 }
 
@@ -102,7 +114,7 @@ pub(crate) fn on_local_player_spawned(
             LastSentInput::default(),
         ));
         if !event.spawn.kept().entity_data() {
-            player.insert(SyncedData::default());
+            player.insert(initial_entity_data());
         }
     }
 }

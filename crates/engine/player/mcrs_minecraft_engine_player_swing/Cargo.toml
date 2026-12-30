@@ -14,7 +14,7 @@ workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }

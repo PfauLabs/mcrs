@@ -6,8 +6,6 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_shape::Leaf;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Record;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
@@ -36,10 +34,9 @@ use crate::tooltip_display::TooltipDisplay;
 use crate::tooltip_inputs::MapId;
 use crate::visible::Visible;
 
-pub fn append_tooltip_parts<N: NameLookup>(
+pub fn append_tooltip_parts(
     stack: &ItemStack,
     items: &ItemTable,
-    _names: &N,
     inputs: &TooltipInputs<'_>,
     parts: &mut Vec<Text>,
 ) {
@@ -112,16 +109,23 @@ fn lore_lines<'a>(view: &'a StackWithTable<'_, ItemTable>) -> impl Iterator<Item
 }
 
 #[must_use]
-pub fn item_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
+fn item_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
     let view = StackWithTable::new(stack, items);
     if let Some(name) = view.value(CUSTOM_NAME).and_then(text_of) {
         return Some(name);
     }
-    head_name(view).or_else(|| view.value(ITEM_NAME).and_then(text_of))
+    head_name(view).or_else(|| default_name(stack, items))
+}
+
+#[must_use]
+pub fn default_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
+    StackWithTable::new(stack, items)
+        .value(ITEM_NAME)
+        .and_then(text_of)
 }
 
 fn head_name(view: StackWithTable<'_, ItemTable>) -> Option<Text> {
-    let item = view.table().name(NameTable::Item, view.kind().0)?;
+    let item = view.table().name(view.kind().0)?;
     if item.namespace() != "minecraft" || item.path() != "player_head" {
         return None;
     }
@@ -213,7 +217,7 @@ fn profile_part(view: &StackWithTable<'_, ItemTable>) -> Option<Text> {
 const PAINTING: ResourceLocation<'static> = rl!("minecraft:painting");
 
 pub(crate) fn random_painting_part(visible: &Visible<'_>) -> Option<Text> {
-    let painting = visible.view.table().id(NameTable::Item, PAINTING)?;
+    let painting = visible.view.table().id(PAINTING)?;
     let random = visible.view.kind().0 == painting
         && !visible.holds(DataComponentType::PaintingVariant)
         && visible.shows(ComponentType(

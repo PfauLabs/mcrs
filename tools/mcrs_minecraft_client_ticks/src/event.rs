@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::Look;
 use std::fmt;
 
 use mcrs_minecraft_attribute_key::AttributeModifier;
@@ -40,17 +41,11 @@ pub enum Event {
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
-pub struct Rotation {
-    pub yaw: f32,
-    pub pitch: f32,
-}
-
-#[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Teleport {
     pub id: i32,
     pub position: [f64; 3],
     pub velocity: [f64; 3],
-    pub rotation: Rotation,
+    pub rotation: Look,
     pub relative: u32,
 }
 
@@ -126,7 +121,7 @@ pub struct Keys {
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub struct Move {
     pub position: Option<[f64; 3]>,
-    pub rotation: Option<Rotation>,
+    pub rotation: Option<Look>,
     pub on_ground: bool,
     pub horizontal_collision: bool,
 }
@@ -304,7 +299,7 @@ impl Event {
                 id: fields.value("id")?,
                 position: fields.array3("position")?,
                 velocity: fields.array3("velocity")?,
-                rotation: Rotation {
+                rotation: Look {
                     yaw: fields.value("yaw")?,
                     pitch: fields.value("pitch")?,
                 },
@@ -394,7 +389,7 @@ fn parse_move(fields: &mut Fields<'_>) -> Result<Event, String> {
         "-" => None,
         word => {
             let (yaw, pitch) = word.split_once(',').ok_or_else(|| bad("rotation", word))?;
-            Some(Rotation {
+            Some(Look {
                 yaw: parse_value("rotation", yaw)?,
                 pitch: parse_value("rotation", pitch)?,
             })

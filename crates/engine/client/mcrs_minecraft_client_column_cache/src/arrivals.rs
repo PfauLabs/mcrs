@@ -27,8 +27,9 @@ use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
+use crate::column_store::KeptSquare;
 use mcrs_minecraft_client_column::{AIR, Column, ColumnDecodeError, Dimension};
-use mcrs_minecraft_client_session::CurrentDimension;
+use mcrs_minecraft_client_session::{ChunkCacheCenter, ChunkCacheRadius, CurrentDimension};
 use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Resource)]
@@ -79,6 +80,7 @@ pub(crate) enum Arrival {
     Sign(BlockPos, SignUpdate),
     Acknowledge(i32),
     Forget(ColumnPos),
+    View(KeptSquare),
     BatchEnd {
         size: u32,
         elapsed: Option<Duration>,
@@ -400,6 +402,16 @@ pub(crate) fn on_forget(
 ) {
     if let Some(forget) = event.packet() {
         arrivals.push(Arrival::Forget(ColumnPos::new(forget.x, forget.z)));
+    }
+}
+
+pub(crate) fn on_view_change(
+    event: On<Insert<(ChunkCacheCenter, ChunkCacheRadius)>>,
+    views: Query<(&ChunkCacheCenter, &ChunkCacheRadius)>,
+    mut arrivals: ResMut<Arrivals>,
+) {
+    if let Ok((center, radius)) = views.get(event.entity) {
+        arrivals.push(Arrival::View(KeptSquare::new(center.0, radius.0)));
     }
 }
 

@@ -8,6 +8,7 @@ use bevy_ecs::prelude::{
 };
 use mcrs_engine_store::{ChunkVersion, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_block_entity::SavedBlockEntity;
 use mcrs_minecraft_engine_bus::WallClock;
 use mcrs_minecraft_engine_column_lifecycle::{LightGated, LoadCentres, SectionSimulation};
 use mcrs_minecraft_engine_dimension::Dimension;
@@ -15,7 +16,6 @@ use mcrs_minecraft_engine_section::{
     ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
     Ticking, spawn_block_entities,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::{ColumnPos, RegionPos, SectionPos};
 use rustc_hash::FxHashMap;
 use tracing::info_span;
@@ -350,16 +350,36 @@ fn ticking(simulation: Option<&SectionSimulation>, pos: SectionPos) -> Ticking {
     }
 }
 
+fn row_of(entry: &SavedBlockEntity) -> Option<i32> {
+    Some(entry.position()?.y >> SectionPos::BITS)
+}
+
+fn take_unplaceable(
+    entries: &mut Vec<SavedBlockEntity>,
+    min_section_y: i32,
+    sections: &[StoredSection],
+) -> Vec<SavedBlockEntity> {
+    entries
+        .extract_if(.., |entry| {
+            row_of(entry)
+                .and_then(|row| row.checked_sub(min_section_y))
+                .and_then(|index| usize::try_from(index).ok())
+                .and_then(|index| sections.get(index))
+                .is_none()
+        })
+        .collect()
+}
+
 fn spawn_raw_block_entities(
     mut commands: Commands<'_, '_>,
     sections: &[Entity],
     positions: &Query<&SectionPos>,
-    unknown: Vec<NbtCompound>,
+    unknown: Vec<SavedBlockEntity>,
 ) {
     let mut by_row: BTreeMap<i32, Vec<_>> = BTreeMap::new();
     for entry in unknown {
-        if let Some(y) = entry.get_int("y") {
-            by_row.entry(y >> SectionPos::BITS).or_default().push(entry);
+        if let Some(row) = row_of(&entry) {
+            by_row.entry(row).or_default().push(entry);
         }
     }
     for &section in sections {
@@ -387,7 +407,6 @@ fn land_column(
         min_section_y,
         sections,
         mut block_entities,
-        unknown_block_entities,
         heightmaps,
         structures,
         inhabited_time,
@@ -399,6 +418,10 @@ fn land_column(
         mut ticks,
         ..
     } = stored;
+    let unplaced_block_entities = take_unplaceable(&mut block_entities, min_section_y, &sections);
+    let (unknown_block_entities, mut block_entities): (Vec<_>, Vec<_>) = block_entities
+        .into_iter()
+        .partition(SavedBlockEntity::is_opaque);
     let mut contents: Vec<Option<StoredSection>> = sections.into_iter().map(Some).collect();
     let mut landed_rows: Vec<i32> = Vec::new();
     for &section in landing.sections {
@@ -427,8 +450,7 @@ fn land_column(
             stages.set(section, SectionStage::Loading);
             continue;
         }
-        let held =
-            block_entities.extract_if(.., |entry| entry.position().y >> SectionPos::BITS == pos.y);
+        let held = block_entities.extract_if(.., |entry| row_of(entry) == Some(pos.y));
         spawn_block_entities(commands.reborrow(), section, held);
         let mut entity = commands.entity(section);
         entity.try_insert((content.biomes, SectionEdits::Saved));
@@ -465,6 +487,7 @@ fn land_column(
                     post_processing,
                     upgrade_data,
                     blending_data,
+                    unplaced_block_entities,
                 },
             ),
         );
@@ -603,6 +626,8 @@ pub(crate) mod tests {
     fn column_facts_live_once_on_the_column_and_survive_the_snapshot() {
         use crate::column_snapshot::ColumnSnapshots;
         use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
+        use mcrs_minecraft_block_entity::TypedBlockEntity;
+        use mcrs_voxel::BlockPos;
 
         let mut stored = three_air_sections();
         stored.inhabited_time = 77;
@@ -621,6 +646,11 @@ pub(crate) mod tests {
             ..Default::default()
         };
         let expected_structures = stored.structures.clone();
+        let outside = [-1, 16 * ROWS].map(|y| {
+            let chest = TypedBlockEntity::chest(BlockPos::new(16, y, 32), "loot".to_owned(), 0);
+            SavedBlockEntity::from_typed(chest).unwrap()
+        });
+        stored.block_entities = outside.to_vec();
 
         let LandedColumn {
             mut world, column, ..
@@ -633,6 +663,7 @@ pub(crate) mod tests {
             .unwrap()
             .expect("the column is whole");
         assert_eq!(snapshot.structures, expected_structures);
+        assert_eq!(snapshot.block_entities, outside);
         assert_eq!(snapshot.inhabited_time, 77);
         assert!(snapshot.retrogen.is_some());
         assert_eq!(snapshot.sections.len(), ROWS as usize);
@@ -1208,14 +1239,20 @@ pub(crate) mod tests {
     fn a_column_read_for_a_view_and_its_sections_lands_once_and_the_view_reads_the_dimension() {
         use crate::column_production::Lights;
         use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+        use mcrs_minecraft_engine_session::ChunkTrackingView;
 
         let column = ColumnPos::new(0, 0);
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         let mut production = ColumnProduction::default();
+        production.screen(
+            &mut vec![ChunkTrackingView::new(column, 2, 1)],
+            None,
+            &mut store,
+        );
         let loading = ColumnLoading::bounded(0..=0);
         let mut pending = Vec::new();
-        production.want(column, &store);
+        assert!(production.want(column, &store));
         production.move_wanted(Some(&loading), &mut store, Lights::No, &mut pending);
         assert!(
             store.reads.contains_key(&column),

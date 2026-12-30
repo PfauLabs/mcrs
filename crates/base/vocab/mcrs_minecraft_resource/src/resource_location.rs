@@ -214,10 +214,11 @@ impl Eq for ResourceLocation<'_> {}
 
 impl PartialEq<str> for ResourceLocation<'_> {
     fn eq(&self, other: &str) -> bool {
-        other
-            .strip_prefix(self.namespace)
-            .and_then(|rest| rest.strip_prefix(':'))
-            == Some(self.path)
+        other.len() == self.len()
+            && other
+                .strip_prefix(self.namespace)
+                .and_then(|rest| rest.strip_prefix(':'))
+                == Some(self.path)
     }
 }
 

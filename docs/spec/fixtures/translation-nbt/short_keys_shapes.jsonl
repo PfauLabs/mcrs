@@ -1,0 +1,39 @@
+{"release": "26.1.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "stone", "components": {"break_sound": "block.stone.break", "damage_type": "cactus"}}}, "read": {"text": "h", "hover_event": {"id": "minecraft:stone", "components": {"minecraft:break_sound": "minecraft:block.stone.break", "minecraft:damage_type": "minecraft:cactus"}, "action": "show_item"}}}
+{"release": "26.1.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "stone", "components": {"lock": {"items": "diamond", "predicates": {"damage": {"damage": 1}}}}}}, "read": {"text": "h", "hover_event": {"id": "minecraft:stone", "components": {"minecraft:lock": {"items": "minecraft:diamond", "predicates": {"minecraft:damage": {"damage": 1}}}}, "action": "show_item"}}}
+{"release": "26.1.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "mcrs_none", "components": {}}}, "read": null}
+{"release": "26.1.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_entity", "id": "pig", "uuid": "00000000-0000-0000-0000-000000000001"}}, "read": {"text": "h", "hover_event": {"id": "minecraft:pig", "uuid": [0, 0, 0, 1], "action": "show_entity"}}}
+{"release": "26.1.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_entity", "id": "mcrs_none", "uuid": "00000000-0000-0000-0000-000000000001"}}, "read": null}
+{"release": "26.1.2", "kind": "can_break", "given": {"blocks": "stone"}, "read": {"blocks": "minecraft:stone"}}
+{"release": "26.1.2", "kind": "can_break", "given": {"blocks": "mcrs_none"}, "read": null}
+{"release": "26.1.2", "kind": "lock", "given": {"items": ["diamond"], "components": {"break_sound": "block.stone.break"}}, "read": {"items": "minecraft:diamond", "components": {"minecraft:break_sound": "minecraft:block.stone.break"}}}
+{"release": "26.1.2", "kind": "lock", "given": {"items": ["mcrs_none"]}, "read": null}
+{"release": "26.1.2", "kind": "entity_data", "given": {"id": "pig"}, "read": {"id": "minecraft:pig"}}
+{"release": "26.1.2", "kind": "entity_data", "given": {"id": "mcrs_none"}, "read": null}
+{"release": "26.1.2", "kind": "container", "given": [{"slot": 0, "item": {"id": "apple"}}], "read": [{"slot": 0, "item": {"id": "minecraft:apple"}}]}
+{"release": "26.1.2", "kind": "container", "given": [{"slot": 0, "item": {"id": "mcrs_none"}}], "read": null}
+{"release": "26.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "stone", "components": {"break_sound": "block.stone.break", "damage_type": "cactus"}}}, "read": {"text": "h", "hover_event": {"id": "minecraft:stone", "components": {"minecraft:break_sound": "minecraft:block.stone.break", "minecraft:damage_type": "minecraft:cactus"}, "action": "show_item"}}}
+{"release": "26.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "stone", "components": {"lock": {"items": "diamond", "predicates": {"damage": {"damage": 1}}}}}}, "read": {"text": "h", "hover_event": {"id": "minecraft:stone", "components": {"minecraft:lock": {"items": "minecraft:diamond", "predicates": {"minecraft:damage": {"damage": 1}}}}, "action": "show_item"}}}
+{"release": "26.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "mcrs_none", "components": {}}}, "read": null}
+{"release": "26.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_entity", "id": "pig", "uuid": "00000000-0000-0000-0000-000000000001"}}, "read": {"text": "h", "hover_event": {"id": "minecraft:pig", "uuid": [0, 0, 0, 1], "action": "show_entity"}}}
+{"release": "26.2", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_entity", "id": "mcrs_none", "uuid": "00000000-0000-0000-0000-000000000001"}}, "read": null}
+{"release": "26.2", "kind": "can_break", "given": {"blocks": "stone"}, "read": {"blocks": "minecraft:stone"}}
+{"release": "26.2", "kind": "can_break", "given": {"blocks": "mcrs_none"}, "read": null}
+{"release": "26.2", "kind": "lock", "given": {"items": ["diamond"], "components": {"break_sound": "block.stone.break"}}, "read": {"items": "minecraft:diamond", "components": {"minecraft:break_sound": "minecraft:block.stone.break"}}}
+{"release": "26.2", "kind": "lock", "given": {"items": ["mcrs_none"]}, "read": null}
+{"release": "26.2", "kind": "entity_data", "given": {"id": "pig"}, "read": {"id": "minecraft:pig"}}
+{"release": "26.2", "kind": "entity_data", "given": {"id": "mcrs_none"}, "read": null}
+{"release": "26.2", "kind": "container", "given": [{"slot": 0, "item": {"id": "apple"}}], "read": [{"slot": 0, "item": {"id": "minecraft:apple"}}]}
+{"release": "26.2", "kind": "container", "given": [{"slot": 0, "item": {"id": "mcrs_none"}}], "read": null}
+{"release": "26.3", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "stone", "components": {"break_sound": "block.stone.break", "damage_type": "cactus"}}}, "read": {"text": "h", "hover_event": {"id": "minecraft:stone", "components": {"minecraft:break_sound": "minecraft:block.stone.break", "minecraft:damage_type": "minecraft:cactus"}, "action": "show_item"}}}
+{"release": "26.3", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "stone", "components": {"lock": {"items": "diamond", "predicates": {"damage": {"damage": 1}}}}}}, "read": {"text": "h", "hover_event": {"id": "minecraft:stone", "components": {"minecraft:lock": {"items": "minecraft:diamond", "predicates": {"minecraft:damage": {"damage": 1}}}}, "action": "show_item"}}}
+{"release": "26.3", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_item", "id": "mcrs_none", "components": {}}}, "read": null}
+{"release": "26.3", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_entity", "id": "pig", "uuid": "00000000-0000-0000-0000-000000000001"}}, "read": {"text": "h", "hover_event": {"id": "minecraft:pig", "uuid": [0, 0, 0, 1], "action": "show_entity"}}}
+{"release": "26.3", "kind": "custom_name", "given": {"text": "h", "hover_event": {"action": "show_entity", "id": "mcrs_none", "uuid": "00000000-0000-0000-0000-000000000001"}}, "read": null}
+{"release": "26.3", "kind": "can_break", "given": {"blocks": "stone"}, "read": {"blocks": "minecraft:stone"}}
+{"release": "26.3", "kind": "can_break", "given": {"blocks": "mcrs_none"}, "read": null}
+{"release": "26.3", "kind": "lock", "given": {"items": ["diamond"], "components": {"break_sound": "block.stone.break"}}, "read": {"items": "minecraft:diamond", "components": {"minecraft:break_sound": "minecraft:block.stone.break"}}}
+{"release": "26.3", "kind": "lock", "given": {"items": ["mcrs_none"]}, "read": null}
+{"release": "26.3", "kind": "entity_data", "given": {"id": "pig"}, "read": {"id": "minecraft:pig"}}
+{"release": "26.3", "kind": "entity_data", "given": {"id": "mcrs_none"}, "read": null}
+{"release": "26.3", "kind": "container", "given": [{"slot": 0, "item": {"id": "apple"}}], "read": [{"slot": 0, "item": {"id": "minecraft:apple"}}]}
+{"release": "26.3", "kind": "container", "given": [{"slot": 0, "item": {"id": "mcrs_none"}}], "read": null}

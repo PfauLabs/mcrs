@@ -1,5 +1,6 @@
 mod add_entity_data;
 mod fuse;
+mod in_water;
 mod item_entity_stack;
 mod network_entities;
 mod orb_interpolation;
@@ -14,6 +15,7 @@ mod velocity_approach;
 
 pub use add_entity_data::*;
 pub use fuse::Fuse;
+pub use in_water::InWaterPlugin;
 pub use item_entity_stack::ItemEntityStack;
 pub use network_entities::*;
 pub use plugin::*;

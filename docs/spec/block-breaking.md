@@ -83,7 +83,7 @@ Actions 4 to 9 do not act on a block. The actions are 0 start_destroy_block, 1 c
 actions 6 to 8. This document does not state the actions 4 to 9 otherwise.
 
 **BRK-REQ-003** (`source_suggested`, wire). An action of 10 closes the connection, because the
-packet does not decode. The block does not change.
+packet does not decode (`compression.md`, FRAME-009). The block does not change.
 
 **BRK-REQ-004** (`black_box_confirmed`, semantic). The face has no effect on a break. The values 0, 1,
 2, 5 and 9 all break the block.

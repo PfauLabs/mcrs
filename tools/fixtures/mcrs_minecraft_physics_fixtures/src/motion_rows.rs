@@ -1,6 +1,6 @@
 use mcrs_minecraft_entity_kind::EntitySize;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::{Category, MotionRow};
+use mcrs_minecraft_motion_row::{Category, MotionRow};
 use mcrs_minecraft_pose::Dimensions;
 
 fn dimensions(entity_type: EntityType) -> Dimensions {

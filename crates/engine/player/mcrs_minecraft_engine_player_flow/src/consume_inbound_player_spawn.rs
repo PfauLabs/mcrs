@@ -15,7 +15,6 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InDimension};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::{
     LevelState, SentAbilities, TeleportSync, level_info_packets, player_network_id,
@@ -28,6 +27,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{AbilitySpeeds, GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundPlayerAbilities,
@@ -71,16 +71,20 @@ pub(crate) fn consume_inbound_player_spawn(
         let profile = &spawn.profile;
         let transform = join_transform(&spawn.snapshot, saved_spawn.as_deref());
         let client_info = spawn.snapshot.client_info();
-        let view_distance = view_distance(client_info.as_ref(), None, view_limit);
+        let view_distance = view_distance(
+            client_info.as_ref().map(|info| &info.view_distance),
+            None,
+            view_limit,
+        );
         let op_level = ops.level_of(&profile.id, *default_op_level);
         let arrival = Arrival::absolute(transform);
         let mut teleport_state = TeleportSync::default();
-        let login_teleport_id = teleport_state.sent(arrival.transform, level.game_time());
+        let login_teleport_id = teleport_state.sent(transform, level.game_time());
         let new_entity = spawn_player_entity(
             commands.reborrow(),
             spawn,
             dim,
-            arrival.transform,
+            transform,
             view_distance,
             op_level,
             default_game_mode.0,
@@ -91,7 +95,7 @@ pub(crate) fn consume_inbound_player_spawn(
         }
         let session = spawn.session;
         let wire_id = player_network_id(session);
-        let spawn_pos = arrival.transform.translation;
+        let spawn_pos = arrival.transform().translation;
 
         info!(
             "{} logged in with entity id {wire_id} in {dim_key} at ({:.2}, {:.2}, {:.2})",
@@ -151,10 +155,9 @@ fn join_transform(snapshot: &PersistedSnapshot, saved_spawn: Option<&SavedSpawn>
     if let Some(transform) = snapshot.transform() {
         return transform;
     }
-    let [x, y, z] = saved_spawn.map_or([0; 3], |spawn| spawn.0.pos);
     let [yaw, pitch] = snapshot.rotation().ok().flatten().unwrap_or_default();
     Transform {
-        translation: DVec3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5),
+        translation: saved_spawn.map_or(DVec3::new(0.5, 0.0, 0.5), SavedSpawn::bottom_centre),
         rotation: Rotation::new(yaw, pitch),
     }
 }

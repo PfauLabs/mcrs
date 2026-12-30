@@ -13,7 +13,6 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_block::block_or_void;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_engine_section::WorldView;
@@ -31,7 +30,7 @@ use mcrs_minecraft_falling_block::Silence;
 use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_motion_state::{Age, OnGround};
+use mcrs_minecraft_motion_state::{Age, OnGround, Transform, Velocity};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -73,18 +72,18 @@ pub(crate) fn decide_falls(
         },
         entity_drops: entity_drops(&game_rules),
     };
-    for (entity, Falling(fall), key, transform, velocity, on_ground, age, outcome) in &falls {
+    for (entity, falling, key, transform, velocity, on_ground, age, outcome) in &falls {
         if ticked(&age)
             && let Some(cell) = tick.after_move(
                 commands.reborrow(),
                 entity,
-                fall,
+                &falling.fall,
                 Fallen {
                     key: *key,
                     position: transform.translation,
                     velocity: velocity.0,
                     on_ground: on_ground.0,
-                    age: age.get(),
+                    age: falling.age(*age),
                 },
                 outcome,
             )
@@ -93,7 +92,7 @@ pub(crate) fn decide_falls(
                 &rules,
                 &definitions,
                 tick.entity_drops,
-                fall,
+                &falling.fall,
                 cell,
             )
             && landing.outcome != LandingOutcome::Wait
@@ -116,7 +115,7 @@ struct Fallen {
     position: DVec3,
     velocity: DVec3,
     on_ground: bool,
-    age: u32,
+    age: i32,
 }
 
 struct Tick<'a, S> {

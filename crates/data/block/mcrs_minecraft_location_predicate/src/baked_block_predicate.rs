@@ -13,7 +13,7 @@ use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_PREDICATES, BLOCK_PREDICATE_ROOT, BLOCK_PREDICATE_STATE, SHAPES,
 };
 use mcrs_minecraft_item_shape::{
-    EntryKey, EntrySet, Leaf, NameLookup, ShapeError, Typed, ValueRef, ValueView,
+    EntryKey, EntrySet, Leaf, NameIds, ShapeError, Typed, ValueRef, ValueView,
 };
 use mcrs_minecraft_item_shape_codec::BlockPredicateFile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -44,7 +44,7 @@ enum ComponentTest {
 }
 
 impl BakedBlockPredicate {
-    pub fn read<L: NameLookup>(
+    pub fn read<L: NameIds>(
         file: &BlockPredicateFile,
         names: &L,
         registries: &Registries,

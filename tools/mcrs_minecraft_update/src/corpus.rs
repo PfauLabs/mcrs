@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use mcrs_minecraft_client_jar::Directory;
+use mcrs_zip::Directory;
 
 use crate::error::UpdateError;
 

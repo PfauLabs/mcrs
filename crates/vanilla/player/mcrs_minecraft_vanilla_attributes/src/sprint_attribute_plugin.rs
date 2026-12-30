@@ -4,9 +4,9 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
+use mcrs_minecraft_entity_value::PlayerSprinting;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SprintAttributePlugin;
@@ -26,7 +26,7 @@ fn give_sprint_modifier(
     let Ok(sprinting) = players.get(player) else {
         return;
     };
-    let edit = if sprinting.is_sprinting() {
+    let edit = if sprinting.0 {
         InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
     } else {
         InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())

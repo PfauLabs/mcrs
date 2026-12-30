@@ -1,14 +1,13 @@
 use mcrs_minecraft_codec::{NonEmpty, PositiveFloat};
-use std::str::FromStr;
 
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_data_value::{DataKind, Held, ReadHeld, data_value, read_held};
+use mcrs_minecraft_data_value::{Held, ReadHeld, data_value, read_held};
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{Named, Ref, Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::{RegistryValue, ResourceKey, ResourceLocationBuf};
+use mcrs_minecraft_resource::RegistryValue;
 use mcrs_minecraft_value_provider::{IntProvider, Weighted};
 use serde::de::{Error as _, SeqAccess};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::block_state::{BlockState, StatedBlockState, of_a_known_block, serialize_stated};
 use crate::predicate::BlockPredicate;
@@ -66,45 +65,6 @@ fn variety_range<'de, D: Deserializer<'de>>(deserializer: D) -> Result<IntRange,
         )));
     }
     Ok(range)
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Holder<T> {
-    Reference(ResourceLocationBuf),
-    Inline(Box<T>),
-}
-
-impl<V: RegistryValue> From<ResourceKey<'static, V::Registry>> for Holder<V> {
-    fn from(key: ResourceKey<'static, V::Registry>) -> Self {
-        Holder::Reference(key.location().into())
-    }
-}
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Holder<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        read_held(deserializer)
-    }
-}
-
-impl<'de, T: Deserialize<'de>> ReadHeld<'de> for Holder<T> {
-    fn read_held<A: SeqAccess<'de>>(mut held: Held<A>) -> Result<Self, A::Error> {
-        match held.kind() {
-            DataKind::String => resource_location(&held.read::<String>()?).map(Holder::Reference),
-            DataKind::Map => held.read().map(Holder::Inline),
-            _ => Err(A::Error::custom(
-                "expected a registry id or an inline entry",
-            )),
-        }
-    }
-}
-
-impl<T: Serialize> Serialize for Holder<T> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            Holder::Reference(id) => id.serialize(serializer),
-            Holder::Inline(entry) => entry.serialize(serializer),
-        }
-    }
 }
 
 pub type BlockStateProvider<M = Resolved> = Ref<
@@ -215,8 +175,4 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
 pub struct StateRule<M: Refs = Resolved> {
     pub if_true: BlockPredicate<M>,
     pub then: BlockStateProvider<M>,
-}
-
-fn resource_location<E: serde::de::Error>(id: &str) -> Result<ResourceLocationBuf, E> {
-    ResourceLocationBuf::from_str(id).map_err(|_| E::custom(format!("Not a valid id: {id}")))
 }

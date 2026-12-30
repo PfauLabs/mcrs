@@ -9,7 +9,7 @@ mod world_open_error;
 mod world_state;
 
 pub use birth_clock::BirthClockPlugin;
-pub use coordinator_plugin::{CoordinatorPlugin, enqueue_dim_spawns};
+pub use coordinator_plugin::CoordinatorPlugin;
 pub use game_pause_host_plugin::GamePauseHostPlugin;
 pub use host_notice_systems::HostNoticeSystems;
 pub use op_list_host_plugin::OpListHostPlugin;

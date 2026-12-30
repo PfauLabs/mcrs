@@ -12,16 +12,15 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 
-use crate::element_file::ElementFile;
 use crate::list_operation::{ListOperation, StandaloneList};
 use crate::modifier_parts::{
     AttributeFile, BonusFormula, ColorFile, ContentsComponent, ContextTarget, CopyOperationFile,
     CopySource, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget, NbtSourceFile,
     StewEffectFile,
 };
-use crate::shaped_value::{
-    BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile, WrittenPageFile,
-};
+use crate::shaped_value::{BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile};
+use mcrs_minecraft_codec::Holder;
+use mcrs_minecraft_item_shape_codec::WrittenPageFile;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct LootTableFile {
@@ -90,7 +89,7 @@ pub enum EntryKind {
     },
     #[serde(rename = "minecraft:loot_table", alias = "loot_table")]
     LootTable {
-        value: SetFile<ElementFile<LootTableFile>>,
+        value: SetFile<Holder<LootTableFile>>,
         #[serde(default)]
         expand: bool,
     },
@@ -131,7 +130,7 @@ pub enum SlotSourceFile {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
-pub struct ModifierFile(pub SetFile<ElementFile<ModifierObject>>);
+pub struct ModifierFile(pub SetFile<Holder<ModifierObject>>);
 
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]

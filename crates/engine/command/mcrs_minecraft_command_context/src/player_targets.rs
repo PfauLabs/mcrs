@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
@@ -75,8 +75,8 @@ impl PlayerTargets {
 mod tests {
     use super::*;
     use bevy_ecs::entity::Entity;
-    use mcrs_minecraft_engine_entity::Transform;
     use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_motion_state::Transform;
     use mcrs_minecraft_pose::Dimensions;
     use mcrs_minecraft_protocol::uuid::Uuid;
 

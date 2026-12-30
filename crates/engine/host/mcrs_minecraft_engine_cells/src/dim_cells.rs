@@ -1,14 +1,14 @@
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
+use std::ops::Range;
 use std::pin::pin;
 
-use bevy_app::{App, Last, MainScheduleOrder, Plugin, SubApp};
+use bevy_app::SubApp;
 use bevy_ecs::change_detection::{DetectChanges, Mut};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
@@ -17,65 +17,40 @@ use bevy_tasks::futures::check_ready;
 use mcrs_engine_cell::{Cells, Tick};
 use mcrs_engine_link::StageHost;
 use mcrs_engine_store::{
-    Backing, ChunkVersion, SharedStore, StoreInput, StoreOutput, VersionedChunk,
+    ChunkVersion, FlushTicket, SharedStore, StoreInput, StoreOutput, VersionedChunk,
 };
 use mcrs_minecraft_core::WorldDifficulty;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_region_disk::RegionDisk;
+use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_save::Autosave;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
 use crate::autosave::AutosaveCadence;
-use crate::dim_opening::Openings;
 use crate::dim_tick;
-use crate::dim_tick::{DimInput, DimOutput, DimWorld, TickDimensions, TickDimensionsSet};
+use crate::dim_tick::{DimInput, DimOutput, DimWorld};
+use crate::dimension_door::{WorldSpawn, evicted_to};
 use crate::dimension_stats::{DimensionStats, Measure};
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
-use mcrs_minecraft_engine_channel::{
-    DimClosed, DimDelivered, DimOpened, JoinPrepared, OnlinePlayers, RosterRow, RoutedInput,
-};
+use mcrs_minecraft_engine_channel::{OnlinePlayers, RosterRow, RoutedInput};
 use mcrs_minecraft_engine_columns::{
-    ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
-    SaveRequest, WantKind,
+    ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome, SaveRequest, WantKind,
 };
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
-use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
+use mcrs_minecraft_engine_dimensions::DimensionAnswer;
 use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 use mcrs_minecraft_profile_key::ServicesKeys;
+use mcrs_minecraft_volume::ColumnLayout;
 
-pub struct DimCellsPlugin;
-
-impl Plugin for DimCellsPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_plugins(PlayerPersistencePlugin);
-        app.init_resource::<DimCells>();
-        app.init_resource::<Openings>();
-        app.init_resource::<PlayerRoster>();
-        app.init_resource::<RunningDimensions>();
-        app.init_resource::<WallClockStart>();
-        app.add_message::<DimOpened>();
-        app.add_message::<DimClosed>();
-        app.add_message::<JoinPrepared>();
-        app.add_message::<DimDelivered>();
-        app.add_message::<RoutedInput>();
-        if let Some(mut order) = app.world_mut().get_resource_mut::<MainScheduleOrder>() {
-            order.insert_after(Last, TickDimensions);
-        }
-        app.configure_sets(
-            TickDimensions,
-            (TickDimensionsSet::Route, TickDimensionsSet::Tick).chain(),
-        );
-        app.add_systems(
-            TickDimensions,
-            tick_dimensions.in_set(TickDimensionsSet::Tick),
-        );
-    }
-}
+#[derive(Resource, Debug, Default)]
+pub(crate) struct ClosingDimensions(pub(crate) Vec<Entity>);
 
 #[derive(Resource)]
 pub struct DimCells {
@@ -87,6 +62,8 @@ pub struct DimCells {
     shared: SharedChanges,
     tick: Tick,
     outputs: Vec<DimTicked>,
+    saving: BTreeMap<Entity, DimSave>,
+    ended_closes: Vec<EndedClose>,
     wants: FxHashMap<(Entity, ColumnPos), GenerationAsk>,
     routed: Vec<GenerationAsk>,
     save: SavePhase,
@@ -102,6 +79,42 @@ enum SavePhase {
     Closed,
 }
 
+struct DimSave {
+    flush: Option<FlushTicket>,
+    players: PlayerFiles,
+}
+
+enum PlayerFiles {
+    Writing(Range<u64>),
+    Written,
+    Failed,
+}
+
+impl DimSave {
+    fn note_player_writes(&mut self, output: &DimOutput) {
+        if self.flush.is_none() {
+            self.players = PlayerFiles::Writing(output.player_save.clone());
+        }
+        let PlayerFiles::Writing(queued) = &self.players else {
+            return;
+        };
+        let mut failed = output.failed_player_writes.iter();
+        if failed.any(|number| queued.contains(number)) {
+            self.players = PlayerFiles::Failed;
+        } else if output
+            .oldest_player_write
+            .is_none_or(|oldest| oldest >= queued.end)
+        {
+            self.players = PlayerFiles::Written;
+        }
+    }
+}
+
+pub(crate) struct EndedClose {
+    pub(crate) label: Entity,
+    pub(crate) written: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReportedView {
     pub label: Entity,
@@ -110,26 +123,8 @@ pub struct ReportedView {
 
 struct ClosingStore {
     label: Entity,
-    store: SharedStore<RegionDisk>,
-    pending: Option<PendingDisk>,
-}
-
-impl ClosingStore {
-    fn install_pending(&mut self) {
-        if let Some(pending) = self.pending.take() {
-            self.store = pending.into_store();
-            self.store.request_flush();
-        }
-    }
-}
-
-impl PendingDisk {
-    fn into_store(mut self) -> SharedStore<RegionDisk> {
-        for input in self.held {
-            self.store.send(input);
-        }
-        self.store
-    }
+    dim: Dim,
+    flush: FlushTicket,
 }
 
 struct Retiring {
@@ -144,17 +139,14 @@ enum RetireStage {
     Saved,
 }
 
-struct Dim {
+pub(crate) struct Dim {
+    key: ResourceKeyBuf<Dimension>,
     unsent_from: Tick,
+    layout: ColumnLayout,
     store_answers: Vec<ColumnStoreOutput>,
     generated: Vec<GenerationAnswer>,
+    dimension_answers: Vec<DimensionAnswer>,
     store: SharedStore<RegionDisk>,
-    pending: Option<PendingDisk>,
-}
-
-struct PendingDisk {
-    store: SharedStore<RegionDisk>,
-    held: Vec<ColumnStoreInput>,
 }
 
 impl Default for DimCells {
@@ -168,6 +160,8 @@ impl Default for DimCells {
             shared: SharedChanges::default(),
             tick: Tick::default(),
             outputs: Vec::new(),
+            saving: BTreeMap::new(),
+            ended_closes: Vec::new(),
             wants: FxHashMap::default(),
             routed: Vec::new(),
             save: SavePhase::Idle,
@@ -177,27 +171,40 @@ impl Default for DimCells {
 }
 
 impl Dim {
-    fn new(store: StageHost<'_>, unsent_from: Tick) -> Self {
+    pub(crate) fn new(
+        key: ResourceKeyBuf<Dimension>,
+        store: SharedStore<RegionDisk>,
+        unsent_from: Tick,
+        layout: ColumnLayout,
+    ) -> Self {
         Self {
+            key,
             unsent_from,
+            layout,
             store_answers: Vec::new(),
             generated: Vec::new(),
-            store: SharedStore::new(Backing::None, store),
-            pending: None,
+            dimension_answers: Vec::new(),
+            store,
         }
     }
 
-    fn send(&mut self, input: ColumnStoreInput) {
-        match &mut self.pending {
-            Some(pending) => pending.held.push(input),
-            None => self.store.send(input),
+    fn admit(&self, column: ColumnPos, outcome: GenerationOutcome) -> GenerationOutcome {
+        let GenerationOutcome::Generated(stored) = &outcome else {
+            return outcome;
+        };
+        let first = self.layout.index_of(stored.min_section_y);
+        let rows = self.layout.section_ys().len();
+        if first.is_some_and(|first| stored.sections.len() <= rows - first) {
+            return outcome;
         }
-    }
-
-    fn install_pending(&mut self) {
-        if let Some(pending) = self.pending.take() {
-            self.store = pending.into_store();
-        }
+        tracing::error!(
+            ?column,
+            min_section_y = stored.min_section_y,
+            sections = stored.sections.len(),
+            layout = ?self.layout,
+            "a generated column has sections outside its dimension"
+        );
+        GenerationOutcome::Failed
     }
 }
 
@@ -218,9 +225,8 @@ impl DimCells {
         &mut self,
         label: Entity,
         sub_app: SubApp,
-        unsent_from: Tick,
         world: impl Into<StageHost<'a>>,
-        store: impl Into<StageHost<'a>>,
+        dim: Dim,
     ) {
         let added = self
             .worlds
@@ -232,7 +238,7 @@ impl DimCells {
             return;
         }
         self.awake.insert(label);
-        self.dims.insert(label, Dim::new(store.into(), unsent_from));
+        self.dims.insert(label, dim);
     }
 
     pub(crate) fn next_tick(&self) -> Tick {
@@ -241,20 +247,6 @@ impl DimCells {
 
     pub(crate) fn saves_last(&self) -> bool {
         matches!(self.save, SavePhase::LastRequested | SavePhase::Closed)
-    }
-
-    pub(crate) fn set_disk<'a>(
-        &mut self,
-        label: Entity,
-        disk: Backing<RegionDisk>,
-        store: impl Into<StageHost<'a>>,
-    ) {
-        if let Some(dim) = self.dims.get_mut(&label) {
-            dim.pending = Some(PendingDisk {
-                store: SharedStore::new(disk, store),
-                held: Vec::new(),
-            });
-        }
     }
 
     pub(crate) fn remove(&mut self, label: Entity) -> bool {
@@ -271,6 +263,16 @@ impl DimCells {
         true
     }
 
+    pub(crate) fn key(&self, label: Entity) -> Option<&ResourceKeyBuf<Dimension>> {
+        let retiring = || self.retiring.get(&label).map(|retiring| &retiring.dim);
+        self.dims.get(&label).or_else(retiring).map(|dim| &dim.key)
+    }
+
+    pub(crate) fn closing_keys(&self) -> impl Iterator<Item = &ResourceKeyBuf<Dimension>> {
+        let retiring = self.retiring.values().map(|retiring| &retiring.dim.key);
+        retiring.chain(self.closing.iter().map(|closing| &closing.dim.key))
+    }
+
     pub(crate) fn retire_saved(&mut self, pool: Option<&AsyncComputeTaskPool>) -> Vec<Entity> {
         let mut retired = Vec::new();
         let saved = self
@@ -278,9 +280,7 @@ impl DimCells {
             .extract_if(.., |_, retiring| retiring.stage == RetireStage::Saved);
         let worlds = self.worlds.get();
         for (label, retiring) in saved {
-            let Dim {
-                mut store, pending, ..
-            } = retiring.dim;
+            let Retiring { mut dim, .. } = retiring;
             self.awake.remove(&label);
             self.wants.retain(|&(held, _), _| held != label);
             #[cfg(feature = "world-access")]
@@ -292,44 +292,41 @@ impl DimCells {
                 Some(pool) => pool.spawn(async move { drop(world.await) }).detach(),
                 None => drop(block_on(world)),
             }
-            store.request_flush();
-            self.closing.push(ClosingStore {
-                label,
-                store,
-                pending,
-            });
+            let flush = dim.store.request_flush();
+            self.closing.push(ClosingStore { label, dim, flush });
             retired.push(label);
         }
         retired
     }
 
     fn settle_closing(&mut self) {
-        let mut earlier_waits = false;
-        self.closing.retain_mut(|closing| {
-            if !earlier_waits {
-                closing.install_pending();
-            }
-            let waits = closing.pending.is_some()
-                || match check_ready(&mut pin!(closing.store.flushed())) {
-                    None => true,
-                    Some(written) => {
-                        if !written {
-                            tracing::error!(
-                                label = ?closing.label,
-                                "the columns of a closed dimension were not all written"
-                            );
-                        }
-                        false
-                    }
-                };
-            earlier_waits |= waits;
-            waits
-        });
-        if self.closing.is_empty() && self.retiring.is_empty() {
-            for dim in self.dims.values_mut() {
-                dim.install_pending();
+        for mut closing in mem::take(&mut self.closing) {
+            let ended = check_ready(&mut pin!(closing.dim.store.flushed(closing.flush)));
+            if let Some(written) = ended {
+                self.end_close(closing.label, written);
+            } else {
+                self.closing.push(closing);
             }
         }
+    }
+
+    fn end_close(&mut self, label: Entity, written: bool) {
+        if !written {
+            tracing::error!(
+                ?label,
+                "the columns of a closed dimension were not all written"
+            );
+            self.save_failed = true;
+        }
+        self.ended_closes.push(EndedClose { label, written });
+    }
+
+    pub(crate) fn any_close_ended(&self) -> bool {
+        !self.ended_closes.is_empty()
+    }
+
+    pub(crate) fn take_ended_closes(&mut self) -> Vec<EndedClose> {
+        mem::take(&mut self.ended_closes)
     }
 
     #[cfg(feature = "world-access")]
@@ -388,7 +385,39 @@ impl DimCells {
 
     pub fn request_save_all(&mut self) {
         self.save = SavePhase::Requested;
-        self.save_failed = false;
+    }
+
+    pub(crate) fn request_save(&mut self, label: Entity) {
+        self.saving.insert(
+            label,
+            DimSave {
+                flush: None,
+                players: PlayerFiles::Writing(0..0),
+            },
+        );
+    }
+
+    pub(crate) fn saved(&mut self, label: Entity) -> Option<bool> {
+        let written = match (self.dims.get_mut(&label), self.saving.get(&label)) {
+            (Some(dim), Some(save)) => match save.players {
+                PlayerFiles::Writing(_) => return None,
+                PlayerFiles::Failed => false,
+                PlayerFiles::Written => check_ready(&mut pin!(dim.store.flushed(save.flush?)))?,
+            },
+            _ => false,
+        };
+        self.saving.remove(&label);
+        Some(written)
+    }
+
+    fn flush_saving(&mut self) {
+        for (label, save) in &mut self.saving {
+            if save.flush.is_none()
+                && let Some(dim) = self.dims.get_mut(label)
+            {
+                save.flush = Some(dim.store.request_flush());
+            }
+        }
     }
 
     pub fn request_last_save(&mut self) {
@@ -465,25 +494,41 @@ impl DimCells {
     }
 
     pub fn deliver_generated(&mut self, label: Entity, answer: GenerationAnswer) {
+        let GenerationAnswer { column, outcome } = answer;
         if let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label) {
-            dim.generated.push(answer);
+            let outcome = dim.admit(column, outcome);
+            dim.generated.push(GenerationAnswer { column, outcome });
+            self.awake.insert(label);
+        }
+    }
+
+    pub(crate) fn deliver_dimension_answer(&mut self, label: Entity, answer: DimensionAnswer) {
+        if let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label) {
+            dim.dimension_answers.push(answer);
             self.awake.insert(label);
         }
     }
 
     pub fn put_generated(&mut self, label: Entity, answer: GenerationAnswer) {
+        let GenerationAnswer { column, outcome } = answer;
         if self.save != SavePhase::Closed
-            && let GenerationOutcome::Generated(stored) = answer.outcome
             && let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label)
+            && let GenerationOutcome::Generated(stored) = dim.admit(column, outcome)
         {
-            dim.send(StoreInput::Put {
-                key: answer.column,
+            dim.store.send(StoreInput::Put {
+                key: column,
                 chunk: VersionedChunk {
                     version: ChunkVersion::default(),
                     chunk: *stored,
                 },
             });
         }
+    }
+
+    pub(crate) fn holds_writes(&self, label: Entity) -> bool {
+        self.dims.contains_key(&label)
+            || self.retiring.contains_key(&label)
+            || self.closing.iter().any(|closing| closing.label == label)
     }
 
     pub(crate) fn take_outputs(&mut self) -> Vec<DimTicked> {
@@ -534,7 +579,7 @@ impl DimCells {
 
     fn tick(
         &mut self,
-        autosave: bool,
+        autosave: impl Fn(Entity) -> Option<SaveRequest>,
         mut input: impl FnMut(Entity, Tick, Option<SaveRequest>) -> DimInput,
     ) {
         self.settle_closing();
@@ -544,16 +589,20 @@ impl DimCells {
             .any(|retiring| retiring.stage == RetireStage::Leaving);
         let save_all =
             matches!(self.save, SavePhase::Requested | SavePhase::LastRequested) && !players_leave;
-        let request = match self.save {
-            SavePhase::LastRequested if save_all => Some(SaveRequest::Last),
-            _ if save_all => Some(SaveRequest::All),
-            _ => autosave.then_some(SaveRequest::Dirty),
-        };
         self.route_store_answers();
-        if request.is_some() {
+        if save_all {
             self.wake_all();
         }
+        let autosaved = self.dims.keys().chain(self.retiring.keys());
+        self.awake
+            .extend(autosaved.filter(|&&label| autosave(label).is_some()));
         self.awake.extend(self.retiring.keys());
+        let requested = self
+            .saving
+            .iter()
+            .filter(|(label, save)| save.flush.is_none() && self.dims.contains_key(*label))
+            .map(|(label, _)| *label);
+        self.awake.extend(requested);
         let worlds = self.worlds.get();
         #[cfg(feature = "world-access")]
         for (label, lent) in mem::take(&mut worlds.lent) {
@@ -562,16 +611,22 @@ impl DimCells {
         }
         let dims = &mut self.dims;
         let retiring = &mut self.retiring;
+        let saving = &self.saving;
+        let phase = self.save;
         let tick = self.tick;
         let next_tick = Tick(tick.0.wrapping_add(1));
         let ticked = block_on(worlds.cells.tick(tick, &self.awake, |label| {
             let saves_last = retiring
                 .get(&label)
                 .is_some_and(|retiring| retiring.stage != RetireStage::Leaving);
-            let save = if saves_last {
+            let save = if saves_last || (save_all && phase == SavePhase::LastRequested) {
                 Some(SaveRequest::Last)
+            } else if save_all {
+                Some(SaveRequest::All)
+            } else if saving.get(&label).is_some_and(|save| save.flush.is_none()) {
+                Some(SaveRequest::Dirty)
             } else {
-                request
+                autosave(label)
             };
             let Some(dim) = dim_mut(dims, retiring, label) else {
                 return input(label, tick, save);
@@ -580,6 +635,7 @@ impl DimCells {
             dim.unsent_from = next_tick;
             input.store_answers = mem::take(&mut dim.store_answers);
             input.generated_answers = mem::take(&mut dim.generated);
+            input.dimension_answers = mem::take(&mut dim.dimension_answers);
             input
         }));
         self.tick = next_tick;
@@ -600,6 +656,9 @@ impl DimCells {
             if ticked.output.idle {
                 self.awake.remove(&ticked.cell);
             }
+            if let Some(save) = self.saving.get_mut(&ticked.cell) {
+                save.note_player_writes(&ticked.output);
+            }
             hold_wants(&mut self.wants, ticked.cell, &mut ticked.output);
             self.outputs.push(DimTicked {
                 label: ticked.cell,
@@ -609,37 +668,35 @@ impl DimCells {
         self.save_failed |= self
             .outputs
             .iter()
-            .any(|ticked| ticked.output.player_save_failed);
+            .any(|ticked| !ticked.output.failed_player_writes.is_empty());
         self.send_to_stores();
+        self.flush_saving();
         if save_all {
             self.flush_stores_and_wait();
         }
     }
 
     fn flush_stores_and_wait(&mut self) {
-        let mut ok = true;
-        for closing in &mut self.closing {
-            closing.install_pending();
-            ok &= block_on(closing.store.flushed());
+        for mut closing in mem::take(&mut self.closing) {
+            let written = block_on(closing.dim.store.flushed(closing.flush));
+            self.end_close(closing.label, written);
         }
-        for retiring in self.retiring.values_mut() {
-            retiring.dim.install_pending();
-            retiring.dim.store.request_flush();
-            ok &= block_on(retiring.dim.store.flushed());
+        for Retiring { dim, .. } in self.retiring.values_mut() {
+            let flush = dim.store.request_flush();
+            self.save_failed |= !block_on(dim.store.flushed(flush));
         }
-        self.closing.clear();
-        for dim in self.dims.values_mut() {
-            dim.install_pending();
-            dim.store.request_flush();
-        }
-        for dim in self.dims.values_mut() {
-            ok &= block_on(dim.store.flushed());
+        let flushes: Vec<_> = self
+            .dims
+            .values_mut()
+            .map(|dim| (dim.store.request_flush(), &mut dim.store))
+            .collect();
+        for (flush, store) in flushes {
+            self.save_failed |= !block_on(store.flushed(flush));
         }
         self.save = match self.save {
             SavePhase::LastRequested => SavePhase::Closed,
             _ => SavePhase::Complete,
         };
-        self.save_failed |= !ok;
     }
 
     fn send_to_stores(&mut self) {
@@ -655,7 +712,7 @@ impl DimCells {
                 .store_inputs
                 .extract_if(.., |input| matches!(input, StoreInput::Put { .. }));
             for input in puts {
-                dim.send(input);
+                dim.store.send(input);
             }
         }
         for ticked in &mut self.outputs {
@@ -663,7 +720,7 @@ impl DimCells {
                 continue;
             };
             for input in mem::take(&mut ticked.output.store_inputs) {
-                dim.send(input);
+                dim.store.send(input);
             }
         }
     }
@@ -801,6 +858,7 @@ impl<'h> Globals<'h> {
         players: Option<Vec<RosterRow>>,
         save: Option<SaveRequest>,
         tick_timing: Option<TickTiming>,
+        evict_to: Option<WorldSpawn>,
     ) -> DimInput {
         let (control, serverbound, column_requests) = match routed {
             Some(RoutedInput {
@@ -836,6 +894,8 @@ impl<'h> Globals<'h> {
             column_requests,
             store_answers: Vec::new(),
             generated_answers: Vec::new(),
+            dimension_answers: Vec::new(),
+            evict_to,
             measure: self.measure,
         }
     }
@@ -880,7 +940,13 @@ pub fn tick_dimensions(world: &mut World) {
         if globals.measure == Measure::TickAndLoad {
             cells.wake_all();
         }
-        cells.tick(autosave, |label, unsent_from, save| {
+        let periodic = |label| {
+            autosave.then(|| match host.get::<Autosave>(label) {
+                Some(Autosave::Off) => SaveRequest::Players,
+                Some(Autosave::On) | None => SaveRequest::Dirty,
+            })
+        };
+        cells.tick(periodic, |label, unsent_from, save| {
             let input = split.remove(&label);
             let commands = input.as_ref().is_some_and(|input| input.commands);
             let players = seeing.and_then(|(roster, online)| {
@@ -893,6 +959,7 @@ pub fn tick_dimensions(world: &mut World) {
                 players,
                 save,
                 timing,
+                evicted_to(host, label),
             )
         });
     });
@@ -906,17 +973,170 @@ struct CellInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy_app::Update;
     use bevy_ecs::message::MessageRegistry;
+    use bevy_ecs::system::Local;
+    use bevy_tasks::{IoTaskPool, TaskPoolBuilder};
     use mcrs_engine_link::Placement;
-    use mcrs_engine_store::{ChunkVersion, StoreOutput};
+    use mcrs_engine_store::Backing;
     use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
     use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-    use mcrs_minecraft_engine_bus::ColumnRequest;
+    use mcrs_minecraft_engine_bus::{ColumnRequest, OutboundPlayerPacket};
     use mcrs_minecraft_engine_columns::{ColumnWant, GenerationPin};
+    use mcrs_minecraft_engine_dimension::WorldSave;
+    use mcrs_minecraft_engine_entity::Player;
+    use mcrs_minecraft_engine_player_flow::{
+        Leaver, PlayerFlowPlugin, PlayerPersistencePlugin, despawn_leavers,
+    };
     use mcrs_minecraft_engine_section::SectionStates;
+    use mcrs_minecraft_engine_session::PlayerSession;
+    use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+    use mcrs_minecraft_motion_state::Transform;
+    use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
+    use mcrs_minecraft_save::player_dat_path;
     use mcrs_voxel::BlockStateId;
+    use std::time::{Duration, Instant};
+
+    fn one_section() -> ColumnLayout {
+        ColumnLayout::new(0, 1).expect("a column extent")
+    }
+
+    fn dim(layout: ColumnLayout, store: SharedStore<RegionDisk>) -> Dim {
+        let key = "test:plot".parse().expect("a dimension key");
+        Dim::new(key, store, Tick(0), layout)
+    }
+
+    #[test]
+    fn a_save_of_one_dimension_asks_it_once_and_answers_once() {
+        let mut host = World::new();
+        let label = host.spawn_empty().id();
+        let mut cells = DimCells::default();
+        let store = SharedStore::new(Backing::None, Placement::Inline);
+        cells.add(
+            label,
+            SubApp::new(),
+            Placement::Inline,
+            dim(one_section(), store),
+        );
+        cells.request_save(label);
+        assert_eq!(cells.saved(label), None, "no tick wrote the player files");
+        let globals = Globals::read(&host, cells.note_changes(&host));
+        let mut asked = Vec::new();
+        for _ in 0..3 {
+            cells.tick(
+                |_| None,
+                |_, unsent_from, save| {
+                    asked.extend(save);
+                    globals.input(unsent_from, None, None, save, None, None)
+                },
+            );
+            cells.take_outputs();
+        }
+        assert_eq!(cells.saved(label), Some(true));
+        assert!(cells.saving.is_empty(), "the answered save waits again");
+        assert_eq!(asked, [SaveRequest::Dirty]);
+    }
+
+    fn hold_the_disk_until(opened: flume::Receiver<()>) {
+        let hold = async move {
+            let _ = opened.recv();
+        };
+        IoTaskPool::get().spawn(hold).detach();
+    }
+
+    #[test]
+    fn a_save_waits_for_and_fails_with_its_own_player_writes_only() {
+        IoTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(1).build());
+        let (early, early_opened) = flume::bounded(1);
+        let (late, late_opened) = flume::bounded(1);
+        let dir = temp_world_dir().expect("a temporary folder");
+        let [failing, waiting] = ["1", "2"].map(|digit| GameProfile {
+            id: digit.repeat(32).parse().expect("a player id"),
+            ..test_profile()
+        });
+        std::fs::create_dir_all(player_dat_path(&dir, failing.id)).expect("a blocked file");
+
+        let mut world = SubApp::new();
+        world.add_message::<InboundPlayerSpawn>();
+        world.add_message::<OutboundPlayerPacket>();
+        world.add_plugins((PlayerFlowPlugin, PlayerPersistencePlugin));
+        world.insert_resource(WorldSave(dir.clone()));
+        world
+            .world_mut()
+            .spawn((Player, test_profile(), Transform::default()));
+        world.add_systems(Update, move |world: &mut World, mut ticks: Local<u32>| {
+            *ticks += 1;
+            let leaver = match *ticks {
+                1 => failing.clone(),
+                2 => {
+                    hold_the_disk_until(late_opened.clone());
+                    waiting.clone()
+                }
+                _ => return,
+            };
+            let player = world.spawn((leaver, Transform::default())).id();
+            let leaver = Leaver {
+                session: PlayerSession(*ticks),
+                player: Some(player),
+            };
+            despawn_leavers(world, &[leaver]);
+        });
+
+        let mut host = World::new();
+        let label = host.spawn_empty().id();
+        let mut cells = DimCells::default();
+        let store = SharedStore::new(Backing::None, Placement::Inline);
+        cells.add(label, world, Placement::Inline, dim(one_section(), store));
+        let globals = Globals::read(&host, cells.note_changes(&host));
+        let tick = |cells: &mut DimCells| {
+            cells.tick(
+                |_| None,
+                |_, unsent_from, save| globals.input(unsent_from, None, None, save, None, None),
+            );
+            cells.take_outputs();
+            cells.saved(label)
+        };
+        let answer = |cells: &mut DimCells| {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            loop {
+                let saved = tick(cells);
+                if saved.is_some() || Instant::now() >= deadline {
+                    return saved;
+                }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+
+        hold_the_disk_until(early_opened);
+        tick(&mut cells);
+        cells.request_save(label);
+        assert_eq!(tick(&mut cells), None, "its own write has not ended");
+        early.send(()).expect("a held disk");
+        assert_eq!(answer(&mut cells), Some(true));
+
+        late.send(()).expect("a held disk");
+        let own = player_dat_path(&dir, test_profile().id);
+        std::fs::remove_file(&own).expect("the written file");
+        std::fs::create_dir(&own).expect("a blocked file");
+        cells.request_save(label);
+        assert_eq!(answer(&mut cells), Some(false));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    fn air_sections(count: u32) -> Vec<StoredSection> {
+        (0..count)
+            .map(|_| {
+                StoredSection::new(
+                    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                    VoxelPalette::default(),
+                    None,
+                    None,
+                )
+            })
+            .collect()
+    }
 
     #[test]
     fn an_idle_dimension_gets_no_input_until_a_routed_input_wakes_it() {
@@ -926,9 +1146,11 @@ mod tests {
         cells.add(
             label,
             SubApp::new(),
-            Tick(0),
             Placement::Inline,
-            Placement::Inline,
+            dim(
+                one_section(),
+                SharedStore::new(Backing::None, Placement::Inline),
+            ),
         );
         host.insert_resource(cells);
         MessageRegistry::register_message::<RoutedInput>(&mut host);
@@ -953,122 +1175,48 @@ mod tests {
     }
 
     #[test]
-    fn a_new_disk_set_before_a_close_in_the_same_frame_waits_for_that_close() {
-        let mut labels = World::new();
-        let closed = labels.spawn_empty().id();
-        let opened = labels.spawn_empty().id();
+    fn a_close_that_failed_before_the_final_save_fails_that_save() {
         let mut cells = DimCells::default();
-        cells.add(
-            closed,
-            SubApp::new(),
-            Tick(0),
-            Placement::Inline,
-            Placement::Thread,
-        );
-        cells.add(
-            opened,
-            SubApp::new(),
-            Tick(0),
-            Placement::Inline,
-            Placement::Thread,
-        );
+        cells.end_close(Entity::PLACEHOLDER, false);
 
-        cells.set_disk(opened, Backing::None, Placement::Thread);
-        assert!(cells.remove(closed), "the closed dimension had an entry");
-        cells.settle_closing();
-        assert!(
-            cells.dims[&opened].pending.is_some(),
-            "the new disk was installed before the closed dimension saved its columns"
-        );
+        cells.request_save_all();
+        cells.request_last_save();
+        cells.flush_stores_and_wait();
+
+        assert!(cells.save_failed());
     }
 
     #[test]
-    fn a_new_disk_waits_for_the_flush_of_a_closed_store_without_blocking() {
+    fn a_removed_dimension_holds_the_writes_of_its_key_until_its_flush_ends() {
         let mut labels = World::new();
-        let closed = labels.spawn_empty().id();
-        let opened = labels.spawn_empty().id();
+        let label = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        cells.add(
-            opened,
-            SubApp::new(),
-            Tick(0),
-            Placement::Inline,
-            Placement::Thread,
-        );
-        let mut store = SharedStore::new(Backing::None, Placement::Inline);
-        store.request_flush();
-        cells.closing.push(ClosingStore {
-            label: closed,
-            store,
-            pending: None,
-        });
+        let store = SharedStore::new(Backing::None, Placement::Thread);
+        let dim = dim(one_section(), store);
+        let key = dim.key.clone();
+        cells.add(label, SubApp::new(), Placement::Inline, dim);
 
-        cells.set_disk(opened, Backing::None, Placement::Thread);
-        assert_eq!(cells.closing.len(), 1, "set_disk waited for the flush");
-        assert!(
-            cells.dims[&opened].pending.is_some(),
-            "the new disk was installed before the old store flushed"
-        );
-
-        cells.settle_closing();
-        assert!(cells.closing.is_empty(), "the old store flushed");
-        assert!(
-            cells.dims[&opened].pending.is_none(),
-            "the new disk was not installed after the old store flushed"
-        );
-    }
-
-    #[test]
-    fn a_dimension_that_closes_before_its_disk_is_installed_keeps_its_writes() {
-        let mut labels = World::new();
-        let closed = labels.spawn_empty().id();
-        let mut cells = DimCells::default();
-        cells.add(
-            closed,
-            SubApp::new(),
-            Tick(0),
-            Placement::Inline,
-            Placement::Thread,
-        );
-        cells.set_disk(closed, Backing::None, Placement::Thread);
-        let key = ColumnPos::new(1, 0);
-        let Some(dim) = cells.dims.get_mut(&closed) else {
-            panic!("the closed dimension has no entry");
-        };
-        dim.send(StoreInput::Put {
-            key,
-            chunk: VersionedChunk {
-                version: ChunkVersion(1),
-                chunk: column(7),
-            },
-        });
-
-        assert!(cells.remove(closed), "the closed dimension had an entry");
+        assert!(cells.remove(label), "the dimension had an entry");
         for retiring in cells.retiring.values_mut() {
             retiring.stage = RetireStage::Saved;
         }
         cells.retire_saved(None);
-        let [closing] = cells.closing.as_mut_slice() else {
-            panic!("the closed dimension has no closing store");
-        };
-        closing.install_pending();
-        closing.store.send(StoreInput::Get { key });
-        block_on(closing.store.answered());
-        let kept: Vec<i64> = closing
-            .store
-            .answers()
-            .filter_map(|answer| match answer {
-                StoreOutput::Found { chunk, .. } => Some(chunk.chunk.inhabited_time),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(kept, [7], "the write held for the pending disk was lost");
+        assert!(
+            cells.closing_keys().eq([&key]) && cells.holds_writes(label),
+            "the flush did not end"
+        );
+
+        cells.flush_stores_and_wait();
+        assert!(
+            cells.closing_keys().next().is_none() && !cells.holds_writes(label),
+            "the flush ended"
+        );
     }
 
     #[test]
     fn the_last_save_of_a_dimension_writes_the_generated_columns_that_wait_for_landing() {
         const COLUMNS: i32 = 4;
-        const SECTIONS_OVER_HALF_A_LANDING: usize = 1_000;
+        const SECTIONS_OVER_HALF_A_LANDING: u32 = 1_000;
         for close in [true, false] {
             let host = World::new();
             let label = Entity::PLACEHOLDER;
@@ -1077,15 +1225,18 @@ mod tests {
             cells.add(
                 label,
                 sub_app,
-                Tick(0),
                 Placement::Inline,
-                Placement::Thread,
+                dim(
+                    ColumnLayout::new(0, SECTIONS_OVER_HALF_A_LANDING).expect("a column extent"),
+                    SharedStore::new(Backing::None, Placement::Thread),
+                ),
             );
             let globals = Globals::read(&host, cells.note_changes(&host));
             let tick = |cells: &mut DimCells| {
-                cells.tick(false, |_, unsent_from, save| {
-                    globals.input(unsent_from, None, None, save, None)
-                });
+                cells.tick(
+                    |_| None,
+                    |_, unsent_from, save| globals.input(unsent_from, None, None, save, None, None),
+                );
                 cells.take_outputs();
             };
             tick(&mut cells);
@@ -1098,15 +1249,7 @@ mod tests {
             let columns: Vec<ColumnPos> = (0..COLUMNS).map(|x| ColumnPos::new(x, 0)).collect();
             for &key in &columns {
                 let mut generated = column(7);
-                generated.sections = vec![
-                    StoredSection::new(
-                        ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
-                        VoxelPalette::default(),
-                        None,
-                        None,
-                    );
-                    SECTIONS_OVER_HALF_A_LANDING
-                ];
+                generated.sections = air_sections(SECTIONS_OVER_HALF_A_LANDING);
                 let answer = GenerationAnswer {
                     column: key,
                     outcome: GenerationOutcome::Generated(Box::new(generated)),
@@ -1120,7 +1263,7 @@ mod tests {
                 let [closing] = cells.closing.as_mut_slice() else {
                     panic!("the closed dimension has no closing store");
                 };
-                &mut closing.store
+                &mut closing.dim.store
             } else {
                 &mut cells.dims.get_mut(&label).expect("the dimension").store
             };
@@ -1138,110 +1281,6 @@ mod tests {
             found.sort_unstable();
             assert_eq!(found, columns, "close: {close}");
         }
-    }
-
-    #[test]
-    fn a_save_of_all_columns_writes_the_held_inputs_of_a_closing_dimension() {
-        let mut labels = World::new();
-        let closed = labels.spawn_empty().id();
-        let mut cells = DimCells::default();
-        cells.add(
-            closed,
-            SubApp::new(),
-            Tick(0),
-            Placement::Inline,
-            Placement::Thread,
-        );
-        cells.set_disk(closed, Backing::None, Placement::Thread);
-        let key = ColumnPos::new(1, 0);
-        let Some(dim) = cells.dims.get_mut(&closed) else {
-            panic!("the closed dimension has no entry");
-        };
-        dim.send(StoreInput::Put {
-            key,
-            chunk: VersionedChunk {
-                version: ChunkVersion(1),
-                chunk: column(7),
-            },
-        });
-        assert!(cells.remove(closed), "the closed dimension had an entry");
-
-        cells.flush_stores_and_wait();
-        assert!(!cells.save_failed(), "the save of all columns failed");
-        let Some(retiring) = cells.retiring.get_mut(&closed) else {
-            panic!("the closed dimension is no longer retiring");
-        };
-        retiring.dim.store.send(StoreInput::Get { key });
-        block_on(retiring.dim.store.answered());
-        let kept: Vec<i64> = retiring
-            .dim
-            .store
-            .answers()
-            .filter_map(|answer| match answer {
-                StoreOutput::Found { chunk, .. } => Some(chunk.chunk.inhabited_time),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(kept, [7], "the save of all columns lost the held write");
-    }
-
-    #[test]
-    fn store_inputs_sent_while_a_disk_is_pending_reach_the_new_store_in_order() {
-        let mut labels = World::new();
-        let closed = labels.spawn_empty().id();
-        let opened = labels.spawn_empty().id();
-        let mut cells = DimCells::default();
-        cells.add(
-            opened,
-            SubApp::new(),
-            Tick(0),
-            Placement::Inline,
-            Placement::Thread,
-        );
-        let mut store = SharedStore::new(Backing::None, Placement::Inline);
-        store.request_flush();
-        cells.closing.push(ClosingStore {
-            label: closed,
-            store,
-            pending: None,
-        });
-        cells.set_disk(opened, Backing::None, Placement::Thread);
-
-        let asked = [
-            ColumnPos::new(1, 0),
-            ColumnPos::new(2, 0),
-            ColumnPos::new(3, 0),
-        ];
-        let Some(dim) = cells.dims.get_mut(&opened) else {
-            panic!("the opened dimension has no entry");
-        };
-        for key in asked {
-            dim.send(StoreInput::Get { key });
-        }
-        block_on(dim.store.answered());
-        assert_eq!(
-            dim.store.answers().count(),
-            0,
-            "an input reached a store before the pending disk was installed"
-        );
-
-        cells.settle_closing();
-        let Some(dim) = cells.dims.get_mut(&opened) else {
-            panic!("the opened dimension has no entry");
-        };
-        block_on(dim.store.answered());
-        let answered: Vec<ColumnPos> = dim
-            .store
-            .answers()
-            .filter_map(|answer| match answer {
-                StoreOutput::Missing { key } => Some(key),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            answered, asked,
-            "the held inputs were not replayed in order to the new store"
-        );
     }
 
     #[test]
@@ -1266,17 +1305,12 @@ mod tests {
             cells.add(
                 label,
                 SubApp::new(),
-                Tick(0),
                 Placement::Inline,
-                Placement::Thread,
+                dim(
+                    one_section(),
+                    SharedStore::new(Backing::None, Placement::Thread),
+                ),
             );
-            let Some(dim) = cells.dims.get_mut(&label) else {
-                panic!("{name}: the dimension has no entry");
-            };
-            dim.pending = Some(PendingDisk {
-                store: SharedStore::new(Backing::None, Placement::Thread),
-                held: Vec::new(),
-            });
             let key = ColumnPos::new(3, 4);
             let answer = GenerationAnswer {
                 column: key,
@@ -1288,11 +1322,13 @@ mod tests {
                 cells.put_generated(label, answer);
             }
 
-            let puts = cells.dims[&label]
-                .pending
-                .iter()
-                .flat_map(|pending| &pending.held)
-                .filter(|held| matches!(held, StoreInput::Put { key: put, .. } if *put == key))
+            let dim = cells.dims.get_mut(&label).expect("the dimension");
+            dim.store.send(StoreInput::Get { key });
+            block_on(dim.store.answered());
+            let puts = dim
+                .store
+                .answers()
+                .filter(|answer| matches!(answer, StoreOutput::Found { .. }))
                 .count();
             assert_eq!(
                 cells.dims[&label].generated.len(),
@@ -1303,14 +1339,64 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_generated_column_with_sections_outside_the_dimension_fails_and_is_not_written() {
+        for (min_section_y, sections, fits) in [
+            (0, 2, true),
+            (1, 1, true),
+            (0, 3, false),
+            (1, 2, false),
+            (-1, 2, false),
+        ] {
+            let label = Entity::PLACEHOLDER;
+            let mut cells = DimCells::default();
+            cells.add(
+                label,
+                SubApp::new(),
+                Placement::Inline,
+                dim(
+                    ColumnLayout::new(0, 2).expect("a column extent"),
+                    SharedStore::new(Backing::None, Placement::Inline),
+                ),
+            );
+            let key = ColumnPos::new(0, 0);
+            let generated = || {
+                let mut generated = column(7);
+                generated.min_section_y = min_section_y;
+                generated.sections = air_sections(sections);
+                GenerationAnswer {
+                    column: key,
+                    outcome: GenerationOutcome::Generated(Box::new(generated)),
+                }
+            };
+            cells.deliver_generated(label, generated());
+            cells.put_generated(label, generated());
+
+            let dim = cells.dims.get_mut(&label).expect("the dimension");
+            let [answer] = dim.generated.as_slice() else {
+                panic!("one answer for {sections} sections from {min_section_y}");
+            };
+            assert!(
+                matches!(
+                    (fits, &answer.outcome),
+                    (true, GenerationOutcome::Generated(_)) | (false, GenerationOutcome::Failed)
+                ),
+                "{sections} sections from {min_section_y}: {:?}",
+                answer.outcome
+            );
+            dim.store.send(StoreInput::Get { key });
+            block_on(dim.store.answered());
+            let written = dim
+                .store
+                .answers()
+                .any(|answer| matches!(answer, StoreOutput::Found { .. }));
+            assert_eq!(written, fits, "{sections} sections from {min_section_y}");
+        }
+    }
+
     fn column(inhabited_time: i64) -> StoredColumn {
-        let mut column = StoredColumn::new(
-            ChunkStatus::Full,
-            0,
-            ColumnHeightmapSet::new(
-                mcrs_minecraft_volume::ColumnLayout::new(0, 1).expect("a column extent"),
-            ),
-        );
+        let mut column =
+            StoredColumn::new(ChunkStatus::Full, 0, ColumnHeightmapSet::new(one_section()));
         column.inhabited_time = inhabited_time;
         column
     }
@@ -1322,9 +1408,11 @@ mod tests {
         cells.add(
             label,
             SubApp::new(),
-            Tick(0),
             Placement::Inline,
-            Placement::Thread,
+            dim(
+                one_section(),
+                SharedStore::new(Backing::None, Placement::Thread),
+            ),
         );
         let missing = ColumnPos::new(0, 0);
         let stored = ColumnPos::new(1, 0);
@@ -1362,7 +1450,7 @@ mod tests {
             panic!("the dimension has no entry");
         };
         for key in [missing, stored] {
-            dim.send(StoreInput::Get { key });
+            dim.store.send(StoreInput::Get { key });
         }
         block_on(dim.store.answered());
         cells.route_store_answers();

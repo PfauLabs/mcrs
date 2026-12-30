@@ -7,8 +7,6 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::Leaf;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
@@ -61,7 +59,7 @@ static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
         .map(|id| {
             baked
                 .table
-                .name(NameTable::Item, id)
+                .name(id)
                 .expect("each item id has a name")
                 .to_string()
         })
@@ -136,11 +134,10 @@ fn the_item_ids_of_the_definitions_are_dense_and_name_each_item() {
     );
     for (id, identifier) in (0..ITEMS).zip(&CORPUS.identifiers) {
         let name = ResourceLocation::read(identifier).expect("an item name is an identifier");
-        assert_eq!(table.id(NameTable::Item, name), Some(id), "{identifier}");
+        assert_eq!(table.id(name), Some(id), "{identifier}");
     }
     let unknown = ResourceLocation::read("minecraft:no_such_item").expect("an identifier");
-    assert_eq!(table.id(NameTable::Item, unknown), None);
-    assert_eq!(table.id(NameTable::Block, unknown), None);
+    assert_eq!(table.id(unknown), None);
 }
 
 #[test]

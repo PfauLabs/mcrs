@@ -32,8 +32,8 @@ Inputs of the experiments of `docs/spec/translation-777.md`.
   on the same line of the second file, its substitute state.
 - The pinned oracle has no golden `block_facts`. For 26.4, copy `tools/vanilla-oracle` to a
   temporary folder, as `older-release/run.sh` does, with `def game = [id: '26.4']`. Copy
-  `older-release/BlockFacts.java` into it, and add the golden `block_facts` to the table of
-  goldens. Then run `dumpGolden` with `-Pgolden=block_facts` on `FACTS_26_4`.
+  `older-release/BlockFacts.java` into it, and add the golden `block_facts` to the map of
+  `src/data/java/mcrs/data/GoldenTable.java`. Then run `dumpGolden` with `-Pgolden=block_facts` on `FACTS_26_4`.
 - Compare the two outputs line by line.
 
 ## Icicle shapes, shape search and offset

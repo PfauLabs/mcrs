@@ -171,7 +171,7 @@ impl<R: Registered> Resolve for IdSet<R> {
         }
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<KeySet<R>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<KeySet<R>, ResolveError> {
         match self {
             IdSet::Tag(tag) => names
                 .tag_name(*tag)
@@ -198,7 +198,7 @@ impl<R: Registered, V: Resolve<Named: Clone>> Resolve for Ref<Resolved, R, V> {
         }
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         match self {
             Ref::Id(id) => id.name(names).map(Ref::Id),
             Ref::Inline(value) => value.name(names).map(|value| Ref::Inline(Arc::new(value))),
@@ -219,7 +219,7 @@ macro_rules! resolve_as_is {
                 ::core::result::Result::Ok(named)
             }
 
-            fn name<C: $crate::Namer>(
+            fn name<C: $crate::Namer + $crate::Resolver>(
                 &self,
                 _: &C,
             ) -> ::core::result::Result<Self, $crate::ResolveError> {

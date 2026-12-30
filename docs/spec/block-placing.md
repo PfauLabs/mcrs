@@ -43,6 +43,13 @@ not a block item.
   requests of all players (PLC-TCK-001).
 - **Refusal**: the server does not change a block.
 - **Replaceable block**: a block that a placement can overwrite (PLC-TGT-002).
+- **Look**: the horizontal direction in which the placer looks (PLC-STA-001).
+- **Full block**: a block state whose collision shape for no entity is the *full cube*
+  (`entity-physics.md`, section 0.1). Stone, glass and leaves are full blocks. Soul sand and a single
+  slab are not full blocks.
+- **Tall plant**: a sunflower, a lilac, a rose bush, a peony, a pitcher plant, a tall grass, a large
+  fern or a small dripleaf. `tall_seagrass` has no item, so it is a tall plant only as the block that a
+  placement replaces.
 - **Operator**: a player in the operator list of the server. Its permission level is 4 by default.
 - **Block predicate**: as `predicates.md`, section 5.1, defines it (REG-FLD-614).
 - **Break request**: a request that breaks a block (`block-breaking.md`).
@@ -80,6 +87,7 @@ and 5 east.
 effect in each tested case. The tested cases are stone on stone, with each pair of values.
 
 **PLC-REQ-004** (`black_box_confirmed`, semantic). A packet that does not decode closes the connection.
+This is the general rule for each packet. `compression.md`, FRAME-009, states it.
 
 The reference implementation also accepts hand and face values that the vanilla client does not send.
 This document leaves their meaning unspecified.
@@ -208,7 +216,8 @@ is a placement.
 
 **PLC-TGT-004** (`black_box_confirmed`, semantic). A placement on one part of a tall plant removes the
 other part. No item drops. The placer and each observer get `level_event` with type 2001 and the old
-state of the other part, before the other packets.
+state of the other part, before the other packets. PLC-PRT-007 states the exception for a new block
+that also covers the other part.
 
 **PLC-TGT-005** (`black_box_confirmed`, semantic). A placement on a fluid removes the fluid, unless the
 placed state holds water (PLC-STA-005).
@@ -421,7 +430,9 @@ Section 10.2 states the known defects of mcrs against these rules: the use of th
 - the clicked position and the target position;
 - each neighbour that the state of the placed block reads, for example the sides of a fence
   (`block-connections.md`, CON-RUN-006);
-- each neighbour that the support test of the placed block reads (PLC-SUP-001).
+- each neighbour that the support test of the placed block reads (PLC-SUP-001);
+- the position of the other part of a block with two parts (PLC-PRT-002);
+- the four side positions of a door (PLC-PRT-005).
 
 When one of these positions is in a section that is not *loaded* (`block-simulation.md`,
 SIM-SET-003), the server refuses the request. The block does not change. The placer gets one
@@ -430,12 +441,18 @@ loaded. The server tests each position when a step reads it, at the turn of the 
 (PLC-ORD-002).
 
 The set of positions does not depend on the result of a read. For example, a gate reads both sides
-across its axis, also when the first side holds a wall. A position outside the vertical extent of the
+across its axis, also when the first side holds a wall. A door always reads its four side
+positions, also when one side decides the hinge. A position outside the vertical extent of the
 dimension is not in this case: it reads as `minecraft:void_air`.
 
 The server never reads a position that is not loaded as air. Such a read can give a state that
 disagrees with the real neighbour. No shape update corrects that state when the section loads later.
 Section 10 (DEV-5) states the difference of the reference.
+
+For example, a door goes to a target position at the edge of a section. Its left side positions are in
+the next section, and that section is not *loaded*. The server refuses the door, although the clicked
+position, the target position and the position above it are *loaded*. The placer gets the packets of
+PLC-REF-001. Stone at the same target position reads no side position, so the server places it.
 
 ### 4.8 Several requests in one tick
 
@@ -712,6 +729,17 @@ is a water source. Water at a level that is not a source, and lava, give `waterl
 with no such property removes the water. A double slab has `waterlogged=false`, also when it comes from a
 slab that holds water.
 
+These blocks have another rule (`source_suggested_black_box_confirmed`, experiment E63):
+
+- Each part of a small dripleaf holds water when the block at its own position contains water. The
+  water can be a source or have any other level. The two parts can thus have different values.
+- A conduit, a coral and a coral fan hold water at a source, and also at `minecraft:water` with a
+  level from 8 to 15. The levels from 1 to 7 give `waterlogged=false`.
+
+`minecraft:seagrass` and `minecraft:bubble_column` contain a water source. A small dripleaf is the only
+block with two parts that an item places and that has the `waterlogged` property. A door, a bed and
+each other tall plant remove the water at both positions.
+
 **PLC-STA-006**. A connected block takes its connections in the placement, and the neighbour updates in
 the same tick. `block-connections.md` states which neighbours give a connection. Its rule CON-RUN-006
 holds the tested cases: a fence, a pane, bars, a wall and a gate. The placer and the observer get
@@ -746,14 +774,100 @@ block. Otherwise the result is a refresh and one acknowledgement.
 | Small dripleaf | Clay passes. Stone and dirt refuse. |
 | Bed | No support is necessary, at the foot or at the head. |
 
-**PLC-PRT-005** (`black_box_confirmed`, semantic). The hinge of a door comes from its neighbours and the
-cursor. Section 11 (U3) states what
-remains unknown.
+**PLC-PRT-005** (`source_suggested_black_box_confirmed`, semantic, confidence high). Four side positions
+and the cursor give the hinge of a door. Both parts get the same `hinge`. Experiment E63.
+
+The left and the right are those of the placer:
+
+| Look | Left | Right | The cursor point is in the right half when |
+|------|------|-------|--------------------------------------------|
+| south | east | west | `x < 0.5` |
+| west | south | north | `z < 0.5` |
+| north | west | east | `x > 0.5` |
+| east | north | south | `z > 0.5` |
+
+Each side has two side positions: the position next to the target position, and the position above it.
+The server reads these values:
+
+- A side has a door when its lower side position holds the lower part of a door. A door is a block with
+  the `hinge` property. It can be another block than the held door. The upper part of a door at the
+  lower side position does not count.
+- The balance is the number of full blocks at the right side positions, minus the number of full blocks
+  at the left side positions.
+- The cursor point is the clicked position plus the cursor, relative to the block corner of the target
+  position. For a click on a side face, it differs from the cursor by one block when the target
+  position is the adjacent position.
+
+The first of these tests that is true gives the hinge:
+
+1. Only the left side has a door, or the balance is more than 0: `hinge=right`.
+2. Only the right side has a door, or the balance is less than 0: `hinge=left`.
+3. The cursor point is in the right half: `hinge=right`.
+4. In each other case: `hinge=left`. A coordinate of exactly 0.5 is thus `hinge=left`.
+
+When both sides have a door, the doors have no effect on the hinge.
+
+Observed with a click on the top face of the block below the target position, and with no other block
+near it:
+
+| Look | Cursor for `hinge=left` | Cursor for `hinge=right` | `x=0.5`, `z=0.5` |
+|------|-------------------------|--------------------------|------------------|
+| south | `x=0.75` | `x=0.25` | `hinge=left` |
+| west | `z=0.75` | `z=0.25` | `hinge=left` |
+| north | `x=0.25` | `x=0.75` | `hinge=left` |
+| east | `z=0.25` | `z=0.75` | `hinge=left` |
+
+Observed with a click on a side face of a bottom slab. The target position is the adjacent position, and
+a slab is not a full block, so the cursor point decides:
+
+| Look | Slab, from the target position | Face | Cursor `x`, `z` | Cursor point `x`, `z` | Result |
+|------|--------------------------------|------|-----------------|-----------------------|--------|
+| south | west (right) | east | 1.0, 0.5 | 0.0, 0.5 | `hinge=right` |
+| south | east (left) | west | 0.0, 0.5 | 1.0, 0.5 | `hinge=left` |
+| west | north (right) | south | 0.5, 1.0 | 0.5, 0.0 | `hinge=right` |
+| west | south (left) | north | 0.5, 0.0 | 0.5, 1.0 | `hinge=left` |
+| north | east (right) | west | 0.0, 0.5 | 1.0, 0.5 | `hinge=right` |
+| north | west (left) | east | 1.0, 0.5 | 0.0, 0.5 | `hinge=left` |
+| east | south (right) | north | 0.5, 0.0 | 0.5, 1.0 | `hinge=right` |
+| east | north (left) | south | 0.5, 1.0 | 0.5, 0.0 | `hinge=left` |
+| south | south (in front) | north | 0.75, 0.0 | 0.75, 1.0 | `hinge=left` |
+| south | south (in front) | north | 0.25, 0.0 | 0.25, 1.0 | `hinge=right` |
+
+Observed with a click on the top face. The first four rows have the same result for each look. The
+other rows have the look south:
+
+| Left side | Right side | Cursor point | Result |
+|-----------|------------|--------------|--------|
+| door | air | left half | `hinge=right` |
+| air | door | right half | `hinge=left` |
+| door | door | left half | `hinge=left` |
+| door | door | right half | `hinge=right` |
+| the upper part of a door at the lower side position | air | left half | `hinge=left` |
+| one full block, lower or upper | air | right half | `hinge=left` |
+| air | one full block, lower or upper | left half | `hinge=right` |
+| one full block | one full block | left half | `hinge=left` |
+| one full block | one full block | right half | `hinge=right` |
+| two full blocks | one full block | right half | `hinge=left` |
+| door | two full blocks | left half | `hinge=right` |
+| two full blocks | door | right half | `hinge=left` |
+| air | glass or leaves, lower | left half | `hinge=right` |
+| air | soul sand, lower | left half | `hinge=left` |
 
 **PLC-PRT-006** (`black_box_confirmed`, semantic). A chest makes a pair with a neighbour chest of the
 same `facing`. Both chests change, in one `section_blocks_update`: the new chest has `type=left` and the
 old chest has `type=right`, for the tested placement. A chest with another `facing` stays `single`. When
 the placer sneaks, the new chest stays `single`, unless the clicked block is the neighbour chest.
+
+**PLC-PRT-007** (`design`, deviation, confidence high). The server writes both parts of a block before
+it sends the first shape update or neighbour update of the placement. Then it sends the updates of the
+part at the target position, and after them the updates of the other part. So no update reads only one
+of the two parts, and an update of a block that the placement replaces does not remove a part.
+
+The new block can cover both parts of a tall plant. Then no `level_event` and no item comes from the
+tall plant. This occurs when a door or a tall plant replaces the lower part of another tall plant. When
+the new block covers only one part, PLC-TGT-004 applies. For example, a bed with its foot or its head
+on the lower part of a tall grass removes the upper part, with one `level_event`. Section 10 (DEV-12)
+states the difference of the reference. Experiment E63.
 
 ## 9. Several requests and the sequence
 
@@ -830,14 +944,41 @@ checks the sequence, so BRK-SEQ-005 breaks the block. Experiment E46.
 - **Rule**: PLC-LOD-001.
 - **Reference**: a read at a position that is not loaded loads or generates its column, and the
   server waits for the result (`block-simulation.md`, SIM-SET-003). Then the placement uses the real
-  neighbours. This is true for the clicked position too.
+  neighbours. This is true for the clicked position, for the position of the other part and for the
+  side positions of a door too.
 - **Reason**: the tick never waits. A read of such a position as air gives a result that depends on
   the time of the load. A refusal keeps the world correct, and the refresh gives the true state back.
 - **Visible to the client**: no, in normal play. Player tickets keep each column at a distance of 2 or
-  less from the column of the player loaded (SIM-TICK-005). A position in reach and each of its
-  neighbours are in these columns. A client that sends another request sees a refused placement.
+  less from the column of the player loaded (SIM-TICK-005). Each position of PLC-LOD-001 is in these
+  columns when the clicked position is in reach. A client that sends another request sees a refused
+  placement.
 - **Bug reference**: none.
 - **Test**: a differential test sends no request whose positions are not loaded.
+
+**DEV-12.**
+
+- **Rule**: PLC-PRT-007.
+- **Reference**: the game writes the part at the target position and sends its updates. Then it writes
+  the other part and sends the updates of that part. An update of the first write can remove a block at
+  the position of the other part. That removal removes the first part, and the game does not write the
+  other part. For a door and for each tall plant except the pitcher plant, the item prevents this. It
+  first sets the position of the other part to air, or to a water source when that position contains
+  water. This set sends no shape updates. The items of a pitcher plant and of a bed do not do this.
+  Experiment E63 shows two cases:
+  - A pitcher plant replaces the lower part of a tall grass or a large fern. Both positions become air.
+    The placer gets a `level_event` with type 2001 for each position. A pitcher plant drops as an item.
+  - A bed replaces `short_grass` at its foot. The position of its head holds a fire that only this
+    `short_grass` keeps. Both positions become air, and nothing drops.
+
+  In each of these cases, the held item is used outside creative mode.
+- **Reason**: a player expects the block that the item places. The removal is an accident of the order
+  of the writes, because a door and a sunflower in the same position stay.
+- **Visible to the client**: yes, in these cases. The reference shows no block, and mcrs shows both
+  parts. In the other tested cases of E63, the blocks, the `level_event` packets and the items are
+  equal.
+- **Bug reference**: none.
+- **Test**: a differential test places no pitcher plant on a tall plant, and no bed with a part in a
+  fire.
 
 ### 10.2 Known defects
 
@@ -892,10 +1033,10 @@ Each item names the experiment that decides it.
 
 - **U2**: the support rule of each block. Experiment E41. Part 1 of `block-support.md` states the support
   test of the blocks of its section 5.
-- **U3**: the state of each block family, the hinge of a door with another `facing`, and the block
-  families that this document does not test. This includes the rows of PLC-STA-004 that no experiment shows. A block that attaches to a neighbour, such as a lantern or a torch, can try other directions
-  in the order of the look when the clicked face does not hold it. So a refusal in PLC-STA-004 can
-  depend on the neighbours. Experiment E42.
+- **U3**: the state of each block family that this document does not test. This includes the rows of
+  PLC-STA-004 that no experiment shows. A block that attaches to a neighbour, such as a lantern or a
+  torch, can try other directions in the order of the look when the clicked face does not hold it. So a
+  refusal in PLC-STA-004 can depend on the neighbours. Experiment E42.
 - **U4**: `pale_hanging_moss`. An experiment replaced it, but the block definition has no
   `minecraft:replaceable` component, and the reference does not replace it. The moss had no support in the
   experiment, and it possibly broke before the request. Experiment E43.
@@ -933,7 +1074,7 @@ A mob that `kill` removes stays a blocker for about one second. Use a new positi
 | Experiment | Steps | Item |
 |------------|-------|------|
 | E41 | Place each block item on stone, dirt, sand, glass and a bottom slab, on each face. | U2 |
-| E42 | Place each block item at yaw 0, 90, 180 and -90, and at pitch -90, -46, -44, 0, 44, 46 and 90, on each face, with each cursor half. Place a door with each `facing`. | U3 |
+| E42 | Place each block item at yaw 0, 90, 180 and -90, and at pitch -90, -46, -44, 0, 44, 46 and 90, on each face, with each cursor half. | U3 |
 | E43 | Attach `pale_hanging_moss` under leaves. Send a request on it with dirt. | U4 |
 | E44 | Set an operator level of 1, 2 and 4 in `ops.json`. Place the blocks of PLC-REF-002 in creative and survival mode. Place a chest with `minecraft:block_entity_data` and an empty `minecraft:container`, and a sign with `minecraft:block_entity_data`, at each level. | PLC-REF-002, PLC-INV-008 |
 | E45 | Send a request above the height limit in the area of spawn protection. Hold a stick on a position with an entity. Place a block with no support on a block that is not replaceable. | PLC-ORD-001 |
@@ -953,4 +1094,5 @@ A mob that `kill` removes stays a blocker for about one second. Use a new positi
 | E60 | Freeze the game. Put the placer so that its box overlaps the target position. Send `use_item_on` with dirt, and then a movement that moves the box out of the target position, with no tick between them. Read the block. Do it again with the movement first. | PLC-TCK-004 |
 | E61 | Freeze the game. Two players click the top face of one `oak_slab[type=bottom]` with `oak_slab`, with no tick between the requests. Read the block at the slab and above it. Then set stone at P. One player places dirt on the top face of the stone, and then dirt on the top face of P + up, with no tick between the requests. Read the blocks at P + up and P + 2up. | PLC-TCK-001 |
 | E62 | Freeze the game. In survival mode, hold a stack of one dirt. Put a pig on the top face of stone at P. Send a request on the top face of P, and then a request on the top face of stone at Q, with no tick between them. Read the blocks at P + up and Q + up, and the held slot. Then give two dirt with the component `minecraft:use_cooldown` and `seconds: 1`. Send two requests on stone at two positions, with no tick between them. Read the blocks. | PLC-TCK-007 |
+| E63 | Run `tools/vanilla-server/experiments/two-part-placing/run.py`. It places each case of `cases.json` in a frozen world, and it reads both positions, the `level_event` packets and the held item. The record of one run is in `recording.json` of the same directory. | PLC-PRT-005, PLC-PRT-007, PLC-STA-005, DEV-12 |
 | E59 | Freeze the game. Send a chat command `setblock` that removes stone at P + E. Without a tick between them, place `oak_fence` at P. Read the fence. Do it again with the placement first. | U15 |

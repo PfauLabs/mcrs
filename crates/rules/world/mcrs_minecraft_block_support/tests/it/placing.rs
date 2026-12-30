@@ -1,5 +1,7 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block_behaviour::{BlockBehaviour, PlaceRequest, WorldKinds, WriteRefusal};
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, PlaceRequest, PlacedCell, Placement, WorldKinds, WriteRefusal,
+};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::{BlockPlacing, Spot};
 use mcrs_minecraft_core::Direction;
@@ -162,12 +164,73 @@ fn plc_sta_005_only_a_water_source_makes_the_placed_state_hold_water() {
     );
 }
 
-fn a_block_of_two_parts_is_not_placed_yet() {
-    for name in ["oak_door", "red_bed", "tall_grass"] {
+fn plc_prt_004_support_and_005_hinge() {
+    assert_eq!(
+        placed("tall_grass", up(0.0)),
+        Err(WriteRefusal::Unsupported)
+    );
+    let target = P + Direction::Up.normal();
+    let request = PlaceRequest {
+        clicked: P,
+        face: Direction::Up,
+        cursor: [0.5, 1.0, 0.2],
+        yaw: 90.0,
+        pitch: 0.0,
+        sneaking: false,
+        held: state("oak_door", &[]),
+    };
+    for wet in [target, target + Direction::Up.normal()] {
+        let plant = PlaceRequest {
+            held: state("small_dripleaf", &[]),
+            ..request
+        };
+        let placement = BlockBehaviour::<WorldKinds>::place(&RULES.1, &plant, |pos| {
+            Ok(if pos == P {
+                state("clay", &[])
+            } else if pos == wet {
+                state("water", &[])
+            } else {
+                BlockStateId::AIR
+            })
+        })
+        .unwrap();
+        let PlacedCell {
+            pos: upper,
+            state: top,
+        } = placement.additional.unwrap();
+        for (pos, part) in [(target, placement.state), (upper, top)] {
+            let entry = blocks().owner(part).unwrap();
+            let water = if pos == wet { "true" } else { "false" };
+            assert_eq!(entry.with_text(part, "waterlogged", water), Some(part));
+        }
+    }
+    for (beside, hinge) in [("air", "right"), ("stone", "left"), ("oak_door", "right")] {
+        let result = BlockBehaviour::<WorldKinds>::place(&RULES.1, &request, |pos| {
+            Ok(if pos == P {
+                state("stone", &[])
+            } else if pos == target + Direction::South.normal() {
+                state(beside, &[])
+            } else {
+                BlockStateId::AIR
+            })
+        });
+        let part = |half| {
+            state(
+                "oak_door",
+                &[("half", half), ("facing", "west"), ("hinge", hinge)],
+            )
+        };
         assert_eq!(
-            placed(name, up(0.0)),
-            Err(WriteRefusal::NotPlaceable),
-            "{name}"
+            result,
+            Ok(Placement {
+                target,
+                state: part("lower"),
+                additional: Some(PlacedCell {
+                    pos: target + Direction::Up.normal(),
+                    state: part("upper")
+                })
+            }),
+            "{beside}"
         );
     }
 }
@@ -208,6 +271,120 @@ fn plc_tgt_002_the_replaceable_blocks_of_result_r13() {
 fn a_click_places_the_state_and_replaces_the_blocks_the_game_does() {
     plc_sta_the_placed_states_of_result_r36();
     plc_sta_005_only_a_water_source_makes_the_placed_state_hold_water();
-    a_block_of_two_parts_is_not_placed_yet();
+    plc_prt_004_support_and_005_hinge();
     plc_tgt_002_the_replaceable_blocks_of_result_r13();
+}
+
+#[test]
+fn plc_prt_005_rotating_the_click_rotates_both_door_halves() {
+    let target = P + Direction::Up.normal();
+    for (yaw, facing, right_x, right_z) in [
+        (0.0, "south", 0.25, 0.5),
+        (90.0, "west", 0.5, 0.25),
+        (180.0, "north", 0.75, 0.5),
+        (-90.0, "east", 0.5, 0.75),
+    ] {
+        for (x, z, hinge) in [
+            (right_x, right_z, "right"),
+            (1.0 - right_x, 1.0 - right_z, "left"),
+        ] {
+            let request = PlaceRequest {
+                clicked: P,
+                face: Direction::Up,
+                cursor: [x, 1.0, z],
+                yaw,
+                pitch: 0.0,
+                sneaking: false,
+                held: state("oak_door", &[]),
+            };
+            let result = BlockBehaviour::<WorldKinds>::place(&RULES.1, &request, |pos| {
+                Ok(if pos == P {
+                    state("stone", &[])
+                } else {
+                    BlockStateId::AIR
+                })
+            });
+            let door = |half| {
+                state(
+                    "oak_door",
+                    &[("facing", facing), ("hinge", hinge), ("half", half)],
+                )
+            };
+            assert_eq!(
+                result,
+                Ok(Placement {
+                    target,
+                    state: door("lower"),
+                    additional: Some(PlacedCell {
+                        pos: target + Direction::Up.normal(),
+                        state: door("upper")
+                    })
+                })
+            );
+        }
+    }
+}
+
+#[test]
+fn plc_prt_005_side_face_cursor_and_door_balance() {
+    let target = P + Direction::Up.normal();
+    let right = target + Direction::East.normal();
+    let left = target + Direction::West.normal();
+    let upper_right = right + Direction::Up.normal();
+    for (clicked, face, cursor, neighbours) in [
+        (
+            right,
+            Direction::West,
+            [0.0, 0.25, 0.5],
+            [(right, state("oak_slab", &[])); 3],
+        ),
+        (
+            P,
+            Direction::Up,
+            [0.25, 1.0, 0.5],
+            [
+                (right, state("oak_door", &[("half", "lower")])),
+                (upper_right, state("stone", &[])),
+                (left, BlockStateId::AIR),
+            ],
+        ),
+    ] {
+        let request = PlaceRequest {
+            clicked,
+            face,
+            cursor,
+            yaw: 180.0,
+            pitch: 0.0,
+            sneaking: false,
+            held: state("oak_door", &[]),
+        };
+        let placement = BlockBehaviour::<WorldKinds>::place(&RULES.1, &request, |pos| {
+            Ok(if pos == P {
+                state("stone", &[])
+            } else {
+                neighbours
+                    .iter()
+                    .find(|(at, _)| *at == pos)
+                    .map_or(BlockStateId::AIR, |(_, state)| *state)
+            })
+        })
+        .unwrap();
+        let door = |half| {
+            state(
+                "oak_door",
+                &[("half", half), ("facing", "north"), ("hinge", "right")],
+            )
+        };
+        assert_eq!(
+            placement,
+            Placement {
+                target,
+                state: door("lower"),
+                additional: Some(PlacedCell {
+                    pos: target + Direction::Up.normal(),
+                    state: door("upper"),
+                })
+            }
+        );
+    }
 }

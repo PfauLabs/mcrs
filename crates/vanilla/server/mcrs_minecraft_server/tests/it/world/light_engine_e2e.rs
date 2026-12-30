@@ -1,6 +1,7 @@
 use bevy_app::{App, Last};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Entity, ResMut, Resource, World};
+use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SkyLight};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
@@ -8,11 +9,12 @@ use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_cells::DimSubAppHandle;
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{
     ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
 };
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -331,7 +333,7 @@ fn the_column_under_the_player_is_lit_before_the_far_ones() {
     world.spawn((
         Player,
         Owner(PlayerSession(1)),
-        Transform::from_xyz(8.0, 64.0, 8.0),
+        Transform::from_translation(DVec3::new(8.0, 64.0, 8.0)),
     ));
     app.update();
     let world = host_app::sub_app(&mut app, label).world_mut();

@@ -1,7 +1,7 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_engine_damage::InitialHealth;
-use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_health::InitialHealth;
+use mcrs_minecraft_engine_health::spawn_health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
@@ -101,8 +101,7 @@ mod tests {
     use crate::{LocalMotion, health_packets, local_motion};
     use mcrs_minecraft_block::definition::Blocks;
     use mcrs_minecraft_client_session::{EntityDataPlugin, JoinedGame};
-    use mcrs_minecraft_engine_damage::HealthRequest;
-    use mcrs_minecraft_entity_visual::SyncedData;
+    use mcrs_minecraft_engine_health::HealthRequest;
     use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
     use mcrs_minecraft_registries::CurrentRegistries;
@@ -274,7 +273,7 @@ mod tests {
                 LocalPlayer,
                 health_packets::HealthPackets::default(),
                 LocalMotion::spawned(GameMode::Survival, DVec3::ZERO),
-                SyncedData::default(),
+                Pose::default(),
             ))
             .id();
 
@@ -298,10 +297,7 @@ mod tests {
 
         assert!(client.dropped());
         let world = client.app.world();
-        assert_eq!(
-            world.get::<SyncedData>(player),
-            Some(&SyncedData::default())
-        );
+        assert_eq!(world.get::<Pose>(player), Some(&Pose::Standing));
         assert!(world.resource::<Messages<HealthRequest>>().is_empty());
     }
 }

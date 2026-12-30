@@ -13,12 +13,13 @@ use crate::trace::{self, ColumnStage, ColumnTraceLog};
 use bevy_app::{App, FixedUpdate, Plugin, PostUpdate};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_section::{
     ChunkSpawnSet, RandomTickIndex, SectionBundle, SectionIndex, SectionStage, SectionStageChanged,
     SectionStages,
 };
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_voxel::SectionPos;
 
 const MAX_DESPAWNS_PER_TICK: usize = MAX_SPAWNS_PER_TICK;
@@ -67,15 +68,15 @@ impl Plugin for TicketPlugin {
             (
                 track_held_simulation_areas
                     .in_set(ChunkSpawnSet)
-                    .before(SectionEntitySet),
+                    .before_ignore_deferred(SectionEntitySet),
                 (
                     release_sections
                         .run_if(release_pending)
-                        .after(ColumnCoolSet),
+                        .after_ignore_deferred(ColumnCoolSet),
                     despawn_chunks.run_if(on_message::<SectionStageChanged>.or_else(any_condemned)),
-                    spawn_chunks,
+                    spawn_chunks.run_if(spawns_pending),
                 )
-                    .chain()
+                    .chain_ignore_deferred()
                     .in_set(SectionEntitySet),
             ),
         );
@@ -128,6 +129,10 @@ fn release_sections(
 
 fn release_pending(dims: Query<&ColumnLoading>) -> bool {
     dims.iter().any(ColumnLoading::has_release_work)
+}
+
+fn spawns_pending(dims: Query<&ColumnLoading>) -> bool {
+    dims.iter().any(ColumnLoading::has_pending_spawns)
 }
 
 #[derive(Resource, Default)]
@@ -237,8 +242,9 @@ mod tests {
     use super::*;
     use crate::simulation::SectionSimulation;
     use bevy_ecs::message::Messages;
-    use mcrs_minecraft_engine_section::Ticking;
-    use mcrs_voxel::ColumnPos;
+    use mcrs_minecraft_chunk::ChunkBlocks;
+    use mcrs_minecraft_engine_section::{SectionStates, Ticking};
+    use mcrs_voxel::{BlockStateId, ColumnPos};
     use std::ops::RangeInclusive;
 
     fn app_with_dimension(section_y: RangeInclusive<i32>) -> (App, Entity) {
@@ -274,7 +280,7 @@ mod tests {
             index.land(
                 pos,
                 section,
-                mcrs_minecraft_engine_section::air_section(),
+                ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
                 None,
                 Ticking::Static,
             );

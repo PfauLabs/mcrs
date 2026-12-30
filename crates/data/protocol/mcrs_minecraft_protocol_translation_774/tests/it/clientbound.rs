@@ -345,7 +345,7 @@ fn hover(action: &str, fields: &str) -> String {
 
 #[test]
 fn a_hover_maps_its_item_by_field() {
-    let cases: [(&str, String, String, u64); 7] = [
+    let cases: [(&str, String, String, u64); 8] = [
         (
             "the item of a hover takes its substitute",
             hover("show_item", r#"id: "minecraft:golden_dandelion""#),
@@ -400,6 +400,18 @@ fn a_hover_maps_its_item_by_field() {
             hover(
                 "show_item",
                 r##"id: "minecraft:stone", components: {"minecraft:provides_banner_patterns": "#minecraft:pattern_item/flower"}"##,
+            ),
+            1,
+        ),
+        (
+            "a villager variant predicate has no 1.21.11 form",
+            hover(
+                "show_item",
+                r#"id: "minecraft:stone", components: {"minecraft:can_break": {predicates: {"minecraft:villager/variant": "minecraft:plains"}}}"#,
+            ),
+            hover(
+                "show_item",
+                r#"id: "minecraft:stone", components: {"minecraft:can_break": {predicates: {}}}"#,
             ),
             1,
         ),

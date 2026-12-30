@@ -16,7 +16,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS;
-use mcrs_minecraft_registries::Tags;
+use mcrs_minecraft_registries::{Registries, Tags};
 
 use crate::registry_lookup::RegistryLookup;
 use crate::test_registries::test_registries;
@@ -35,7 +35,7 @@ pub fn corpus_state_of(voxel: VoxelId) -> Option<BlockStateId> {
 }
 
 pub fn blocks() -> &'static Blocks {
-    &test_corpus().0
+    &TEST_CORPUS.definitions.0
 }
 
 pub fn block_tags() -> Option<&'static Tags<Block>> {
@@ -48,7 +48,7 @@ pub fn block_tags() -> Option<&'static Tags<Block>> {
 }
 
 pub fn test_corpus() -> &'static (Blocks, Items) {
-    &loaded_corpus().0
+    &TEST_CORPUS.definitions
 }
 
 pub fn block_state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
@@ -63,13 +63,16 @@ pub fn block_state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
 }
 
 pub fn test_item_table() -> ItemTable {
-    loaded_corpus().1
+    TEST_CORPUS.item_table
 }
 
-fn loaded_corpus() -> &'static ((Blocks, Items), ItemTable) {
-    static CORPUS: OnceLock<((Blocks, Items), ItemTable)> = OnceLock::new();
-    CORPUS.get_or_init(|| {
-        let registries = test_registries();
+pub struct TestCorpus {
+    pub definitions: (Blocks, Items),
+    pub item_table: ItemTable,
+}
+
+impl TestCorpus {
+    pub fn over(registries: &Registries) -> Self {
         let block_names = Block::ALL
             .iter()
             .map(|entry| entry.as_static_str())
@@ -78,12 +81,14 @@ fn loaded_corpus() -> &'static ((Blocks, Items), ItemTable) {
             .expect("the block corpus loads");
         let items = items_from_files(read_json_directory(ITEM_CORPUS), registries, &blocks)
             .expect("the item corpus loads");
-        (
-            (Blocks(Arc::new(blocks)), Items(Arc::new(items.definitions))),
-            items.table,
-        )
-    })
+        TestCorpus {
+            definitions: (Blocks(Arc::new(blocks)), Items(Arc::new(items.definitions))),
+            item_table: items.table,
+        }
+    }
 }
+
+static TEST_CORPUS: LazyLock<TestCorpus> = LazyLock::new(|| TestCorpus::over(test_registries()));
 
 pub fn read_json_directory(directory: &str) -> Vec<(String, Vec<u8>)> {
     let root = workspace_root()

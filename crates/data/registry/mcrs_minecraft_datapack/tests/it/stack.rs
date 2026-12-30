@@ -1,12 +1,10 @@
-use std::fs;
-
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{
     AvailablePack, Features, KnownPack, Level, PackDiagnostic, PackFiles, PackSelection, PackType,
     SelectedStack, StackMode, pack_stack,
 };
 
-use mcrs_minecraft_client_jar::vanilla_dir;
+use mcrs_minecraft_client_jar::vanilla_file;
 
 use crate::{META, rl};
 
@@ -200,12 +198,7 @@ fn world_features_gate_which_packs_join_the_stack() {
 
 #[test]
 fn feature_packs_join_only_for_a_world_feature_no_pack_provides() {
-    let trade = fs::read(
-        vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("datapacks/trade_rebalance/pack.mcmeta"),
-    )
-    .unwrap();
+    let trade = vanilla_file("datapacks/trade_rebalance/pack.mcmeta").unwrap();
     assert_stacks(vec![
         Case {
             name: "a world feature no selected pack provides appends its feature pack",
@@ -845,12 +838,7 @@ fn format_rules_decide_the_outcome_for_both_pack_types() {
 
 #[test]
 fn known_packs_are_offered_in_stack_order_for_built_in_packs_only() {
-    let trade = fs::read(
-        vanilla_dir()
-            .expect("the vanilla data pack is installed")
-            .join("datapacks/trade_rebalance/pack.mcmeta"),
-    )
-    .unwrap();
+    let trade = vanilla_file("datapacks/trade_rebalance/pack.mcmeta").unwrap();
     let SelectedStack { stack, .. } = pack_stack(
         PackType::Data,
         &selection(&["vanilla", "file/x", "trade_rebalance"], &[]),

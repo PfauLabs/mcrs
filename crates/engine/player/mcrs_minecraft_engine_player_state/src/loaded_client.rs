@@ -6,8 +6,8 @@ use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_health::{Health, HealthSet, LifeReset};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -21,11 +21,13 @@ impl Plugin for LoadedClientPlugin {
             tracing::error!("a player does not require its loaded client state: {error}");
         }
         app.add_observer(on_player_loaded);
+        app.add_observer(unload_revived_client);
         app.add_systems(
             FixedUpdate,
             tick_loaded_clients
                 .run_if(any_with_component::<UnloadedClient>)
-                .in_set(TickSet::ClientInput),
+                .in_set(TickSet::ClientInput)
+                .before_ignore_deferred(HealthSet::PacketRequests),
         );
     }
 }
@@ -56,6 +58,12 @@ fn on_player_loaded(
     {
         commands.entity(received.entity).remove::<UnloadedClient>();
     }
+}
+
+fn unload_revived_client(reset: On<LifeReset>, mut commands: Commands) {
+    commands
+        .entity(reset.player)
+        .try_insert(UnloadedClient::default());
 }
 
 fn tick_loaded_clients(

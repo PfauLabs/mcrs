@@ -1,7 +1,6 @@
 use bevy_app::FixedUpdate;
 use bevy_app::SubApp;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_mob_effect::MobEffectSet;
@@ -38,13 +37,7 @@ pub(crate) fn build_dimension_mobs(
         sub_app.add_plugins(MobNavigationPlugin);
     }
     add_entity_motion(sub_app);
-    sub_app.configure_sets(
-        FixedUpdate,
-        (
-            BlockSimulationSet.before(MobEffectSet::Write),
-            MobEffectSet::Project.before(PublishPlayerEntries),
-        ),
-    );
+    sub_app.configure_sets(FixedUpdate, MobEffectSet.before(PublishPlayerEntries));
     sub_app.configure_sets(
         FixedUpdate,
         (MotionSteps, ItemEntitySet)

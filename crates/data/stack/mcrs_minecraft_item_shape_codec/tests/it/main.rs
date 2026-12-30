@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod absent_fields;
 mod book_and_numbers;
 mod names;
 mod samples;

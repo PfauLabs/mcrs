@@ -1,6 +1,9 @@
+use crate::unknown_names::compound;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::table::row_of;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::packet_ids as clientbound_ids;
@@ -111,6 +114,47 @@ fn chat_with_a_player_hover() -> Vec<u8> {
     packet(clientbound_v778::play_clientbound::SYSTEM_CHAT, &text)
 }
 
+fn cursor_with_nbt() -> Vec<u8> {
+    let string = |value: &str| NbtTag::String(value.to_owned());
+    let item = compound(vec![
+        ("Slot", NbtTag::Byte(0)),
+        ("id", string("minecraft:stone")),
+        ("count", NbtTag::Int(1)),
+    ]);
+    let chest = compound(vec![("Items", NbtTag::List(vec![item]))]);
+    let entity = compound(vec![
+        ("NoAI", NbtTag::Byte(1)),
+        ("Health", NbtTag::Float(10.0)),
+        ("Tags", NbtTag::List(vec![string("a"), string("b")])),
+    ]);
+    let component = |name| var_int(registry_id(778, "minecraft:data_component_type", name));
+    let data = |tag: &NbtTag| {
+        let mut bytes = Vec::new();
+        tag.encode(&mut bytes).unwrap();
+        bytes
+    };
+    packet(
+        clientbound_v778::play_clientbound::SET_CURSOR_ITEM,
+        &[
+            var_int(1),
+            var_int(registry_id(778, "minecraft:item", "minecraft:stick")),
+            var_int(2),
+            var_int(0),
+            component("minecraft:block_entity_data"),
+            var_int(registry_id(
+                778,
+                "minecraft:block_entity_type",
+                "minecraft:chest",
+            )),
+            data(&chest),
+            component("minecraft:entity_data"),
+            var_int(registry_id(778, "minecraft:entity_type", "minecraft:pig")),
+            data(&entity),
+        ]
+        .concat(),
+    )
+}
+
 const HOPS: [Hop; 9] = [
     Hop::V777,
     Hop::V776,
@@ -143,39 +187,10 @@ fn target(hop: Hop, name: &str) -> i32 {
     row_of(play.names, name).unwrap()
 }
 
-fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
-    let common = vec![
-        (
-            "renumber only",
-            packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-            "keep_alive",
-        ),
-        (
-            "block update",
-            packet(
-                clientbound_v778::play_clientbound::BLOCK_UPDATE,
-                &[vec![0; 8], var_int(1)].concat(),
-            ),
-            "block_update",
-        ),
-        (
-            "entity data",
-            packet(
-                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
-                &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
-            ),
-            "set_entity_data",
-        ),
-        (
-            "cooldown of an item that keeps its key",
-            packet(
-                clientbound_v778::play_clientbound::COOLDOWN,
-                &[var_int(15), b"minecraft:stone".to_vec(), var_int(20)].concat(),
-            ),
-            "cooldown",
-        ),
-    ];
-    let specific = match hop {
+type AllocationCase = (&'static str, Vec<u8>, &'static str);
+
+fn specific_cases(hop: Hop) -> Vec<AllocationCase> {
+    match hop {
         Hop::V777 => vec![
             (
                 "player info without a display name",
@@ -234,16 +249,57 @@ fn cases(hop: Hop) -> Vec<(&'static str, Vec<u8>, &'static str)> {
             ),
         ],
         _ => Vec::new(),
-    };
+    }
+}
+
+fn cases(hop: Hop) -> Vec<AllocationCase> {
+    let common = vec![
+        (
+            "renumber only",
+            packet(clientbound_v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
+            "keep_alive",
+        ),
+        (
+            "block update",
+            packet(
+                clientbound_v778::play_clientbound::BLOCK_UPDATE,
+                &[vec![0; 8], var_int(1)].concat(),
+            ),
+            "block_update",
+        ),
+        (
+            "entity data",
+            packet(
+                clientbound_v778::play_clientbound::SET_ENTITY_DATA,
+                &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
+            ),
+            "set_entity_data",
+        ),
+        (
+            "cooldown of an item that keeps its key",
+            packet(
+                clientbound_v778::play_clientbound::COOLDOWN,
+                &[var_int(15), b"minecraft:stone".to_vec(), var_int(20)].concat(),
+            ),
+            "cooldown",
+        ),
+    ];
     let hovers = match hop {
-        Hop::V777 | Hop::V776 | Hop::V775 | Hop::V774 | Hop::V773 => vec![(
-            "chat with a hover that no hop changes",
-            chat_with_a_player_hover(),
-            "system_chat",
-        )],
+        Hop::V777 | Hop::V776 | Hop::V775 | Hop::V774 | Hop::V773 => vec![
+            (
+                "chat with a hover that no hop changes",
+                chat_with_a_player_hover(),
+                "system_chat",
+            ),
+            (
+                "stack with NBT that no hop changes",
+                cursor_with_nbt(),
+                "set_cursor_item",
+            ),
+        ],
         _ => Vec::new(),
     };
-    [common, specific, hovers].concat()
+    [common, specific_cases(hop), hovers].concat()
 }
 
 #[test]

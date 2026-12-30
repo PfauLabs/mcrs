@@ -86,7 +86,6 @@ sources:
   - crates/app/mcrs_minecraft_client/src/lib.rs
   - crates/data/registry/mcrs_minecraft_client_jar/src/bedrock_objects.json
   - .github/workflows/checks.yml
-  - xtask/src/checks.rs
   - pr:1057
   - pr:1062
   - pr:1082
@@ -202,7 +201,7 @@ If the player's creative ability changes while the inventory is open, the client
 
 ## Platforms that have been tried
 
-The author checks the client on an Apple M4 Max with macOS and Metal. On Linux the client builds with both Wayland and X11, and a contributor ran it under Wayland when that support was added.[^826] Contributors also ran the native client on Windows while checking name tags and startup.[^1062][^1057] The hosted Ubuntu test job excludes crates that depend on wgpu, so a green result from that job does not confirm the renderer on Linux.
+The author checks the client on an Apple M4 Max with macOS and Metal. On Linux the client builds with both Wayland and X11, and a contributor ran it under Wayland when that support was added.[^826] Contributors also ran the native client on Windows while checking name tags and startup.[^1062][^1057] The test jobs of CI exclude the crates that depend on wgpu, so a green result does not confirm the renderer on Linux.
 
 ## Health and death
 

@@ -12,12 +12,11 @@ use mcrs_minecraft_protocol_translation_rules::{
 };
 
 use crate::body;
-use crate::body::HOVERS;
 use crate::{configuration, entity, stack};
 
 const CHUNK: ChunkRules = ChunkRules {
     types: BlockEntityTypes::Mapped,
-    saved: Some(body::keys),
+    saved: Some(body::saved),
     ..ChunkRules::KEPT
 };
 
@@ -25,7 +24,6 @@ pub static HOP: Hop<()> = Hop {
     protocol: PROTOCOL_1_21_6,
     session: &[],
     entities: &[],
-    hovers: &HOVERS,
     stacks: &stack::RULES,
     chunk: CHUNK,
     quarts: None,
@@ -59,7 +57,7 @@ const DOWN: &[HookRow<()>] = &[
             c.hop,
             c.session,
             target::BLOCK_ENTITY_DATA,
-            body::keys,
+            body::saved,
             f.body,
             &mut c.out,
         )

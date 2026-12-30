@@ -418,7 +418,8 @@
         {
           "name": "filtered_messages",
           "shape": {"optional": {"repeat": {"item": "text", "count": 4}}},
-          "default": {"field": "messages"}
+          "default": {"field": "messages"},
+          "read": "lenient"
         },
         {"name": "color", "shape": {"use": "dye_color"}, "default": "black", "write": "always"},
         {"name": "has_glowing_text", "shape": "bool", "default": false, "write": "always"}

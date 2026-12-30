@@ -27,12 +27,12 @@ one of the values in it:
 
 The game's data pack is not in the repository. Every consumer reads the
 `data/minecraft` tree and `version.json` of the client jar that
-`crates/data/registry/mcrs_minecraft_client_jar/src/release.json` describes, unpacked once
-into the user's cache directory (`mcrs_minecraft_client_jar::vanilla_data`) and
+`crates/data/registry/mcrs_minecraft_client_jar/src/release.json` describes. They read it
+straight from the jar (`mcrs_minecraft_client_jar::vanilla_pack`), which is
 served as the `minecraft` directory of the pack root. The server takes it
-from `ServerCorePlugin::data_pack`: a directory, or by default the client
+from `ServerCorePlugin::data_pack`: an opened pack, or by default the client
 jar of a launcher's installation or else a download. The tests read the same
-directory: the nextest setup script installs the jar before any test runs. The
+jar: the nextest setup script installs the jar before any test runs. The
 resource pack is read from the same jar.
 
 `assets/minecraft` holds only `version.json`. Local data lives in packs under
@@ -72,7 +72,7 @@ The steps, in order:
 2. Read `version.json` from the jar and stop if its id is not the requested one.
 3. Write `version.json` of the jar to `assets/minecraft/version.json`.
 4. Write `crates/data/registry/mcrs_minecraft_client_jar/src/release.json`, the descriptor of
-   the jar, its central directory and the package descriptor,
+   the jar, its central directory, its data pack entries and the package descriptor,
    `crates/data/registry/mcrs_minecraft_client_jar/src/font_hint.json` and
    `crates/data/registry/mcrs_minecraft_client_jar/src/index_objects.json`, the font and
    title background folders of the asset index the package descriptor names.

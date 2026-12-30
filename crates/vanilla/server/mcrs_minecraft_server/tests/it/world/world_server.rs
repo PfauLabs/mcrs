@@ -9,18 +9,19 @@ use bevy_math::DVec3;
 use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_entity::{SavedBlockEntity, TypedBlockEntity};
 use mcrs_minecraft_core::MaxViewDistance;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
+use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells, DimensionExecutor};
 use mcrs_minecraft_engine_columns::LandingPace;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
-use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_physics_fixtures::INERT_BLOCK_TABLES;
 use mcrs_minecraft_engine_section::{SectionIndex, spawn_block_entities};
-use mcrs_minecraft_engine_server::{WorldFolder, runner};
+use mcrs_minecraft_engine_server::WorldFolder;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_engine_world::WorldPlacement;
+use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaBlocksPlugin};
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
@@ -33,16 +34,30 @@ pub const OVERWORLD: &str = "minecraft:overworld";
 
 const PATIENCE: Duration = Duration::from_secs(120);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BlockRules {
+    Inert,
+    Vanilla,
+}
+
 pub struct WorldServer {
+    pub blocks: BlockRules,
+    pub default_op_level: u8,
     pub worlds: WorldPlacement,
+    pub executor: DimensionExecutor,
     pub world: Option<WorldFolder>,
+    pub extend: fn(&mut App),
 }
 
 impl Default for WorldServer {
     fn default() -> Self {
         Self {
+            blocks: BlockRules::Inert,
+            default_op_level: 0,
             worlds: WorldPlacement::Inline,
+            executor: DimensionExecutor::default(),
             world: None,
+            extend: |_| {},
         }
     }
 }
@@ -55,15 +70,25 @@ impl WorldServer {
         plugins.core.muxer = Placement::Inline;
         plugins.network.announce_on_lan = false;
         plugins.worlds.seed = 4;
+        plugins.worlds.level_entropy = Some(4);
         plugins.worlds.preset = "beta".to_owned();
         plugins.worlds.world = self.world;
+        plugins.worlds.default_op_level = self.default_op_level;
+        plugins.worlds.dimension_executor = self.executor;
         let mut app = App::new();
-        app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
-        app.add_plugins(INERT_BLOCK_TABLES);
+        match self.blocks {
+            BlockRules::Inert => {
+                app.add_plugins(plugins.build().disable::<VanillaBlocksPlugin>());
+                app.add_plugins(INERT_BLOCK_TABLES);
+            }
+            BlockRules::Vanilla => {
+                app.add_plugins(plugins);
+            }
+        }
+        (self.extend)(&mut app);
         app.finish();
         app.cleanup();
-        crate::support::update_until_playing(&mut app);
-        runner::between_ticks(&mut app);
+        crate::support::open_start_list(&mut app);
         app
     }
 }
@@ -144,8 +169,9 @@ pub fn dimension_of(world: &mut World) -> Entity {
         .expect("the dimension entity")
 }
 
-pub fn place_block_entity(world: &mut World, entry: GeneratedBlockEntity) {
+pub fn place_block_entity(world: &mut World, entry: TypedBlockEntity) {
     let pos = entry.position();
+    let entry = SavedBlockEntity::from_typed(entry).expect("serialises");
     let dimension = dimension_of(world);
     let section = world
         .get::<SectionIndex>(dimension)

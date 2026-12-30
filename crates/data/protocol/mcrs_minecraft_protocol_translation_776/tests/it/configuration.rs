@@ -128,6 +128,13 @@ fn plain_body_cases() -> Vec<BodyCase> {
             absent: vec!["palette_id", "override_armor_assets"],
         },
         BodyCase {
+            name: "trim material with a palette that is not a string",
+            registry: "minecraft:trim_material",
+            input: compound(vec![("palette_id", NbtTag::Int(3))]),
+            present: vec![("palette_id", NbtTag::Int(3))],
+            absent: vec!["asset_name"],
+        },
+        BodyCase {
             name: "instrument with a use duration of 0",
             registry: "minecraft:instrument",
             input: compound(vec![
@@ -178,6 +185,37 @@ fn plain_body_cases() -> Vec<BodyCase> {
                 ),
             ],
             absent: vec!["attributes.minecraft:gameplay/straw_bed_rule"],
+        },
+    ]
+}
+
+fn attribute_body_cases() -> Vec<BodyCase> {
+    vec![
+        BodyCase {
+            name: "dimension type with a source-only attribute",
+            registry: "minecraft:dimension_type",
+            input: compound(vec![(
+                "attributes",
+                compound(vec![
+                    ("minecraft:visual/fog_color", string("#112233")),
+                    ("minecraft:gameplay/straw_bed_rule", NbtTag::Byte(1)),
+                ]),
+            )]),
+            present: vec![("attributes.minecraft:visual/fog_color", string("#112233"))],
+            absent: vec!["attributes.minecraft:gameplay/straw_bed_rule"],
+        },
+        BodyCase {
+            name: "timeline with a source-only track",
+            registry: "minecraft:timeline",
+            input: compound(vec![(
+                "tracks",
+                compound(vec![
+                    ("minecraft:visual/fog_color", string("#112233")),
+                    ("minecraft:gameplay/straw_bed_rule", NbtTag::Byte(1)),
+                ]),
+            )]),
+            present: vec![("tracks.minecraft:visual/fog_color", string("#112233"))],
+            absent: vec!["tracks.minecraft:gameplay/straw_bed_rule"],
         },
     ]
 }
@@ -440,6 +478,7 @@ fn substitute_key_body_cases() -> Vec<BodyCase> {
 
 fn body_cases() -> Vec<BodyCase> {
     let mut cases = plain_body_cases();
+    cases.extend(attribute_body_cases());
     cases.push(condition_body_case());
     cases.extend(enchantment_body_cases());
     cases.extend(key_body_cases());
@@ -467,6 +506,53 @@ fn bodies_take_the_form_of_26_2() {
             );
         }
     }
+}
+
+#[test]
+fn a_potion_predicate_of_an_enchantment_has_the_count_of_one_in_a_stack() {
+    let body = |predicates: Vec<NbtTag>| {
+        let tests = predicates.into_iter().map(|potion| {
+            compound(vec![(
+                "predicates",
+                compound(vec![("minecraft:potion_contents", potion)]),
+            )])
+        });
+        compound(vec![("requirements", list(tests.collect()))])
+    };
+    let water = || string("minecraft:water");
+    let effects = || ("effects", compound(vec![]));
+    let mut driver = Driver::configuration();
+    let input = packet(
+        clientbound_v778::configuration_clientbound::REGISTRY_DATA,
+        &ClientboundRegistryData {
+            registry: location("minecraft:enchantment"),
+            entries: vec![Entry {
+                id: location("minecraft:entry"),
+                data: Some(Cow::Owned(body(vec![
+                    compound(vec![("potions", water()), effects()]),
+                    compound(vec![effects()]),
+                    compound(vec![("potions", water())]),
+                ]))),
+            }],
+        },
+    );
+    let (_, sent) = driver.send(&input).unwrap().pop().unwrap();
+    let mut sent = ClientboundRegistryData::decode(&mut sent.as_slice()).unwrap();
+    let emptied = compound(vec![("predicates", compound(vec![]))]);
+    let kept = |value: NbtTag| {
+        compound(vec![(
+            "predicates",
+            compound(vec![("minecraft:potion_contents", value)]),
+        )])
+    };
+    assert_eq!(
+        sent.entries.pop().unwrap().data.unwrap().into_owned(),
+        compound(vec![(
+            "requirements",
+            list(vec![kept(water()), emptied, kept(water())])
+        )])
+    );
+    assert_eq!(driver.degraded(), 2);
 }
 
 #[test]

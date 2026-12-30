@@ -38,7 +38,6 @@ pub(crate) struct MobTracker {
     sent_entries: Entries,
     restart_indices: EntryIndices,
     pending_restarts: EntryIndices,
-    table_indices: EntryIndices,
     sent: Sent,
     since_sync: u32,
     open: u32,
@@ -71,9 +70,7 @@ impl MobTracker {
     pub(crate) fn new(spawn: &MobSpawn, entries: Entries, tick: u64) -> Self {
         let state = spawn.state;
         let mut restart_indices = EntryIndices::default();
-        let mut table_indices = EntryIndices::default();
         for reported in &spawn.entries {
-            table_indices.insert(reported.entry.index);
             if reported.restart {
                 restart_indices.insert(reported.entry.index);
             }
@@ -92,7 +89,6 @@ impl MobTracker {
             entries,
             restart_indices,
             pending_restarts: EntryIndices::default(),
-            table_indices,
             since_sync: 0,
             open: 0,
         }
@@ -108,9 +104,6 @@ impl MobTracker {
 
     pub(crate) fn record(&mut self, state: MobState) {
         self.latest = state;
-        if let Entries::Living(listed) = &mut self.entries {
-            listed.record(&state, self.table_indices);
-        }
     }
 
     pub(crate) fn record_stack(&mut self, stack: WireStack) {
@@ -126,7 +119,6 @@ impl MobTracker {
         self.entries.merge(entries);
         for reported in entries {
             let index = reported.entry.index;
-            self.table_indices.insert(index);
             if reported.restart {
                 self.restart_indices.insert(index);
                 self.pending_restarts.insert(index);
@@ -528,7 +520,7 @@ mod tests {
         let states = fall(70);
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::living(&states[0], &MobLooks::default(), &[]),
+            Entries::living(&MobLooks::default(), &[]),
             0,
         );
         let mut updates: Vec<(u64, Bytes)> = Vec::new();
@@ -613,7 +605,7 @@ mod tests {
         }
         let mut tracker = MobTracker::new(
             &mob_spawn(EntityType::ZombifiedPiglin, states[0]),
-            Entries::living(&states[0], &MobLooks::default(), &[]),
+            Entries::living(&MobLooks::default(), &[]),
             0,
         );
         let mut found = false;

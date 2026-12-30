@@ -11,8 +11,6 @@ use mcrs_minecraft_creative_geometry::CreativeTabKind;
 use mcrs_minecraft_creative_geometry::VisibleTabs;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -89,9 +87,7 @@ impl CreativeTabContent {
             })
             .fold(VisibleTabs::always(), VisibleTabs::with);
         let icons = array::from_fn(|index| {
-            let id = inputs
-                .items
-                .id(NameTable::Item, CreativeTab::new(index)?.icon())?;
+            let id = inputs.items.id(CreativeTab::new(index)?.icon())?;
             Some(ItemStack::new(Kind(id), Count::new(1)?))
         });
         Self {

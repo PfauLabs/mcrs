@@ -14,7 +14,7 @@ mod tooltip_display;
 mod tooltip_inputs;
 mod visible;
 
-pub use append_tooltip_parts::{append_tooltip_parts, item_name};
+pub use append_tooltip_parts::{append_tooltip_parts, default_name};
 pub use attack_bases::AttackBases;
 pub use enchantment_tooltips::EnchantmentTooltips;
 pub use tooltip_display::splits_lines;

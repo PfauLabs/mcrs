@@ -21,8 +21,6 @@ use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -342,7 +340,7 @@ fn open_chest_for_player(
 
 pub(crate) fn server_stack(items: &ItemTable, stack: Stack) -> ItemStack {
     let location = ResourceLocation::read(item_name(stack.item)).unwrap();
-    let kind = Kind(items.id(NameTable::Item, location).unwrap());
+    let kind = Kind(items.id(location).unwrap());
     ItemStack::new(kind, Count::new(stack.count).unwrap())
 }
 

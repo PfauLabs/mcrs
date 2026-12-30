@@ -12,7 +12,6 @@ mod entity;
 mod hop;
 mod npc;
 mod profile;
-mod saved;
 mod serverbound;
 mod stack;
 mod state;

@@ -156,7 +156,7 @@ pub trait Resolve: Sized {
 
     fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError>;
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError>;
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError>;
 }
 
 impl<R: Registered> Resolve for Id<R> {
@@ -166,7 +166,7 @@ impl<R: Registered> Resolve for Id<R> {
         ctx.id(&named)
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<ResourceKeyBuf<R>, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<ResourceKeyBuf<R>, ResolveError> {
         names
             .name(*self)
             .map(|name| ResourceKeyBuf::from_location(name.clone()))
@@ -181,7 +181,7 @@ impl<T: Resolve> Resolve for Option<T> {
         named.map(|value| T::resolve(value, ctx)).transpose()
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         self.as_ref().map(|value| value.name(names)).transpose()
     }
 }
@@ -197,7 +197,7 @@ impl<T: Resolve> Resolve for Vec<T> {
             .collect()
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         self.iter()
             .enumerate()
             .map(|(at, value)| value.name(names).map_err(|e| e.at_index(at)))
@@ -218,7 +218,7 @@ impl<K: Ord + Clone + fmt::Display, V: Resolve> Resolve for BTreeMap<K, V> {
             .collect()
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         self.iter()
             .map(|(key, value)| Ok((key.clone(), value.name(names).map_err(|e| e.at(key))?)))
             .collect()
@@ -235,7 +235,7 @@ impl<T: Resolve, const N: usize> Resolve for [T; N] {
             .map_err(|_| ResolveError::new(format!("expected {N} values")))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         let values: Vec<T::Named> = self
             .iter()
             .enumerate()
@@ -254,7 +254,7 @@ impl<T: Resolve> Resolve for Box<T> {
         T::resolve(*named, ctx).map(Box::new)
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+    fn name<C: Namer + Resolver>(&self, names: &C) -> Result<Self::Named, ResolveError> {
         (**self).name(names).map(Box::new)
     }
 }

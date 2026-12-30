@@ -8,7 +8,7 @@ use bytes::Buf;
 use mcrs_minecraft_block_entity::Joint;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_worldgen_feature::template::PaletteState;
+use mcrs_minecraft_worldgen_feature::template::{FinalState, PaletteState};
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -206,8 +206,11 @@ fn check_manifest(dump: &DumpManifest) -> Checked {
                 !theirs.final_state.is_empty(),
                 "{at}: vanilla failed to parse final_state"
             );
-            let final_state = (!is_structure_void(&theirs.final_state))
-                .then(|| resolve(&parse_state(&theirs.final_state)));
+            let final_state = if is_structure_void(&theirs.final_state) {
+                FinalState::StructureVoid
+            } else {
+                FinalState::State(resolve(&parse_state(&theirs.final_state)))
+            };
             assert_eq!(ours.final_state, final_state, "{at}: final_state");
         }
     }

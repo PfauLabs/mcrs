@@ -1,7 +1,5 @@
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity::Velocity;
-use mcrs_minecraft_motion_state::OnGround;
+use mcrs_minecraft_motion_state::{Age, BodyState, OnGround, Transform, Velocity};
 use std::ops::ControlFlow;
 use std::time::Duration;
 use std::time::Instant;
@@ -29,17 +27,15 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion::Rest;
-use mcrs_minecraft_engine_entity_motion::spawn_server_entity;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
+use mcrs_minecraft_engine_physics_fixtures::spawn_server_entity;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_volume::BlockVolumeMut;
@@ -183,6 +179,7 @@ impl ComponentsSide {
             (
                 TickSet::DomainInput,
                 TickSet::ClientInput,
+                TickSet::Decide,
                 TickSet::Simulate,
                 TickSet::WorldWrite,
                 TickSet::Project,

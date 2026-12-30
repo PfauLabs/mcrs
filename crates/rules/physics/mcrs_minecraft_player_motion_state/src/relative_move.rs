@@ -1,9 +1,8 @@
 use glam::{BVec3, DVec3};
-use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_trig::wrap_degrees;
 
 use crate::teleport::Teleport;
-use mcrs_minecraft_core::RelativeFlags;
+use mcrs_minecraft_core::{Look, RelativeFlags};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RelativeRotation {
@@ -20,9 +19,9 @@ pub enum DimensionChange {
 #[must_use]
 pub fn relative_move(
     from_position: DVec3,
-    from: OrientationState,
+    from: Look,
     to_position: DVec3,
-    to: OrientationState,
+    to: Look,
     relative_position: BVec3,
     relative_rotation: RelativeRotation,
     dimension_change: DimensionChange,
@@ -67,8 +66,7 @@ pub fn relative_move(
     Teleport {
         position,
         velocity: DVec3::ZERO,
-        yaw,
-        pitch,
+        look: Look { yaw, pitch },
         relative,
     }
 }
@@ -78,9 +76,13 @@ mod tests {
     use super::*;
     use crate::player_state::PlayerState;
     use crate::teleport::apply_teleport;
+    use mcrs_minecraft_motion_state::OrientationState;
 
     const AT: DVec3 = DVec3::new(0.5, 64.0, 0.5);
-    const LOOK: OrientationState = OrientationState::facing(30.0, 10.0);
+    const LOOK: Look = Look {
+        yaw: 30.0,
+        pitch: 10.0,
+    };
     const ABSOLUTE: RelativeRotation = RelativeRotation {
         yaw: false,
         pitch: false,
@@ -92,7 +94,7 @@ mod tests {
 
     fn final_look(step: &Teleport) -> (f32, f32) {
         let mut state = PlayerState::new(AT);
-        let mut rotation = LOOK;
+        let mut rotation = OrientationState::facing(LOOK.yaw, LOOK.pitch);
         apply_teleport(&mut state.body, &mut rotation, step);
         (rotation.yaw, rotation.pitch)
     }
@@ -107,7 +109,7 @@ mod tests {
             ((20.0, 95.0), RELATIVE, (-10.0, 85.0), (20.0, 90.0)),
         ];
         for ((yaw, pitch), relative, look, applied) in cases {
-            let to = OrientationState::facing(yaw, pitch);
+            let to = Look { yaw, pitch };
             let step = relative_move(
                 AT,
                 LOOK,
@@ -117,7 +119,7 @@ mod tests {
                 relative,
                 DimensionChange::Stays,
             );
-            assert_eq!((step.yaw, step.pitch), look, "{to:?}");
+            assert_eq!((step.look.yaw, step.look.pitch), look, "{to:?}");
             assert_eq!(final_look(&step), applied, "{to:?}");
         }
     }

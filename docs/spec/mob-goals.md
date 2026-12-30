@@ -607,7 +607,7 @@ Thus the rotation of a command lasts at least one full tick.
 **GOAL-CTL-011** (`source_suggested_black_box_confirmed` for the defaults of the types of TRK-TYPE-006
 and for the head yaw limit of the frog; `source_suggested` for the other values; client agreement,
 confidence: high, fidelity: exact). The table gives the head limits of each type, in degrees. A type
-that the table does not list has the defaults. The experiment is TRK-E9 of `entity-tracking.md`.
+that the table does not list has the defaults. The experiment is TRK-E12 of `entity-tracking.md`.
 
 | Type | Head turn speed | Pitch limit | Head yaw limit |
 |------|-----------------|-------------|----------------|

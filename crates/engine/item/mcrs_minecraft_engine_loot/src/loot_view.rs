@@ -4,17 +4,18 @@ use bevy_ecs::relationship::RelationshipTarget;
 use bevy_ecs::system::{Query, Res, SystemParam};
 use glam::DVec3;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
-use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::{Dimension, HasWeather};
-use mcrs_minecraft_engine_entity::{FallDistance, Passengers, Player, Riding, Transform, Velocity};
+use mcrs_minecraft_engine_entity::EntityIndex;
+use mcrs_minecraft_engine_entity::{Passengers, Player, Riding};
 use mcrs_minecraft_engine_entity_motion::Kinematics;
-use mcrs_minecraft_engine_mob::EntityIndex;
+use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob::{AttackTarget, Mob};
-use mcrs_minecraft_engine_player_state::{CarriedFileState, PlayerSprinting};
+use mcrs_minecraft_engine_player_state::CarriedFileState;
 use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_value::{PlayerSprinting, Tags};
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
@@ -29,7 +30,7 @@ use mcrs_minecraft_loot_condition::{
 };
 use mcrs_minecraft_mob_effect::{ActiveEffects, EffectDuration};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_motion_state::{Age, OnGround};
+use mcrs_minecraft_motion_state::{Age, FallDistance, OnGround, Transform, Velocity};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{ActiveEffect, EntityView};
@@ -51,7 +52,8 @@ pub(crate) struct Facts {
     passengers: Option<&'static Passengers>,
     kinematics: Option<Kinematics>,
     age: Option<&'static Age>,
-    mob: Option<&'static Mob>,
+    mob: Has<Mob>,
+    tags: Option<&'static Tags>,
     attack_target: Option<&'static AttackTarget>,
     carried: Option<&'static CarriedFileState>,
     player: Has<Player>,
@@ -147,14 +149,7 @@ impl EntityView for LootView<'_, '_, '_> {
     }
 
     fn is_sprinting(&self, entity: Entity) -> Option<bool> {
-        Some(
-            self.facts
-                .entities
-                .get(entity)
-                .ok()?
-                .sprinting?
-                .is_sprinting(),
-        )
+        Some(self.facts.entities.get(entity).ok()?.sprinting?.0)
     }
 
     fn is_living(&self, entity: Entity) -> Option<bool> {
@@ -219,7 +214,7 @@ impl EntityView for LootView<'_, '_, '_> {
     }
 
     fn attack_target(&self, entity: Entity) -> Option<Entity> {
-        let target = self.facts.entities.get(entity).ok()?.attack_target?.get()?;
+        let target = self.facts.entities.get(entity).ok()?.attack_target?.get();
         self.facts.index.get(target)
     }
 
@@ -235,10 +230,10 @@ impl EntityView for LootView<'_, '_, '_> {
 
     fn has_scoreboard_tag(&self, entity: Entity, tag: &str) -> Option<bool> {
         let facts = self.facts.entities.get(entity).ok()?;
-        let tags = match (facts.mob, facts.carried) {
-            (Some(mob), _) => mob.tags.as_slice(),
+        let tags = match (facts.tags, facts.carried) {
+            (Some(tags), _) => tags.0.as_slice(),
             (None, Some(carried)) if facts.player => carried.tags.as_slice(),
-            (None, None) if facts.player => &[],
+            (None, _) if facts.player || facts.mob => &[],
             (None, _) => return None,
         };
         Some(tags.iter().any(|held| held == tag))

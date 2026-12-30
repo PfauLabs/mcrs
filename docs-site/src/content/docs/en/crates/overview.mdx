@@ -10,7 +10,6 @@ tracking: [19, 60, 287, 289, 291, 293, 294, 295, 296, 297, 298, 299, 302, 321, 1
 sources:
   - Cargo.toml
   - README.md
-  - xtask/src/layer_dependencies.rs
   - AGENTS.md
   - examples/README.md
   - crates/wire/mcrs_minecraft_data_value/Cargo.toml
@@ -21,7 +20,6 @@ sources:
   - crates/engine/host/mcrs_minecraft_engine_tab_tables/Cargo.toml
   - examples/homes/README.md
   - examples/tab_menu/README.md
-  - examples/dependencies.json
   - docs/inventory-client-design.md
   - issue:321
   - issue:288
@@ -103,6 +101,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/think_mobs.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_navigation/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_damage/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_engine_health/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/Cargo.toml
@@ -187,6 +186,7 @@ sources:
   - crates/rules/physics/mcrs_minecraft_player_tick/Cargo.toml
   - crates/engine/player/mcrs_minecraft_player_holders/Cargo.toml
   - crates/data/entity/mcrs_minecraft_pose/Cargo.toml
+  - crates/data/entity/mcrs_minecraft_entity_value/Cargo.toml
   - crates/data/item/mcrs_minecraft_potion/Cargo.toml
   - crates/data/variant/mcrs_minecraft_predicate/Cargo.toml
   - crates/wire/mcrs_minecraft_profile/Cargo.toml
@@ -239,6 +239,7 @@ sources:
   - crates/data/storage/mcrs_minecraft_volume/Cargo.toml
   - crates/wire/mcrs_minecraft_wire/Cargo.toml
   - crates/wire/mcrs_minecraft_wire_macros/Cargo.toml
+  - crates/wire/mcrs_zip/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_builtin/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_carver/Cargo.toml
@@ -312,7 +313,8 @@ sources:
   - crates/rules/mob/mcrs_minecraft_pathfind/Cargo.toml
   - crates/data/registry/mcrs_minecraft_resource_pack/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/Cargo.toml
-  - docs/crates.md
+  - docs/README.md
+  - tools/mcrs_crate_layers/tests/it/main.rs
   - docs/rfd/0005-gui-crates.md
   - docs/rfd/0036-engine-core-cut.md
   - docs/rfd/0037-engine-player-world-cut.md
@@ -338,7 +340,7 @@ import Status from '~/components/Status.astro';
 mcrs is {fact('crates')} crates under `crates/`, and you can take them one at a time. This page lists all of them by layer. Use it to find the crate you need and to see what it brings with it.
 
 <Aside type="caution" title="WIP">
-The tables below are copied from every crate manifest. The canonical [package map](https://github.com/PfauLabs/mcrs/blob/main/docs/crates.md) is generated from the manifests and checked by xtask. The site tables have their own verification date.
+The tables below are copied from every crate manifest. The `description` of a manifest is canonical, and the tables have their own verification date. The [docs index](https://github.com/PfauLabs/mcrs/blob/main/docs/README.md) has the command that lists the current descriptions.
 </Aside>
 
 ## How to read the tables
@@ -355,7 +357,7 @@ The table below names the crates to start with for five kinds of project. Use a 
 
 | You build | Start with | State |
 |---|---|---|
-| A proxy | `mcrs_minecraft_protocol` and `mcrs_minecraft_network`. In both, Bevy is off by default, and `xtask` checks that neither links a game data crate | The crates exist. The proxy library itself, with routing and forwarding, is tracked in <Status issue={296} />, and online mode in <Status issue={82} /> |
+| A proxy | `mcrs_minecraft_protocol` and `mcrs_minecraft_network`. In both, Bevy is off by default, and the layer test checks that neither links a game data crate | The crates exist. The proxy library itself, with routing and forwarding, is tracked in <Status issue={296} />, and online mode in <Status issue={82} /> |
 | A bot | The same two crates, plus `mcrs_minecraft_client_world`, which keeps the world state of a client without a window or a renderer. It needs Bevy. For the inventory add `mcrs_minecraft_inventory_client`, which applies the inventory packets, `mcrs_minecraft_inventory_input`, which holds the clicks that a bot asks for, `mcrs_minecraft_inventory_predict`, which predicts and sends them, and `mcrs_minecraft_container_click`, which represents the click kind, button and menu entry | The client state is split from rendering (<Status issue={301} />). The walker bot is tracked in <Status issue={302} /> |
 | A map or a world viewer | `mcrs_minecraft_anvil` for regions, `mcrs_minecraft_chunk` and `mcrs_minecraft_block` for the data, `mcrs_minecraft_mesh` for meshes | The crates exist. Top-down tiles without a window are tracked in <Status issue={297} />, and a model viewer in <Status issue={298} /> |
 | A tool for NBT, commands or data packs | `mcrs_minecraft_nbt`, `mcrs_minecraft_snbt`, `mcrs_minecraft_nbt_path`, `mcrs_command`, `mcrs_command_graph`, `mcrs_command_reader`, `mcrs_command_syntax`, `mcrs_minecraft_datapack` | The crates exist. `mcrs_command` and `mcrs_minecraft_snbt` read and write what the game reads and writes. `mcrs_minecraft_nbt_path` parses an NBT path and selects, creates and sets tags, but no test compares it with the game yet |
@@ -412,6 +414,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_voxel_shape` | Voxel shapes of blocks: boxes, face occlusion masks and an interning registry |
 | `mcrs_minecraft_wire` | Encode and decode traits, variable-length integers, hex digits, primitive codecs and the block state number for the Minecraft: Java Edition protocol |
 | `mcrs_minecraft_wire_macros` | Derive macros for the codec traits of mcrs_minecraft_wire |
+| `mcrs_zip` | Reads the central directory of a zip archive, inflates its entries and indexes them as a file tree, over bytes that the caller holds |
 
 ### Layer 3: Network
 
@@ -443,7 +446,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_chunk` | Chunk storage: PalettedContainer, voxel palettes, section light storage and nibbles, column heights, and the chunk status keys |
 | `mcrs_minecraft_chunk_key` | The keys of the chunk status registry |
 | `mcrs_minecraft_client_column` | The column of a Minecraft client: the decode of a chunk packet into sections, light and signs, and the changes that later packets apply |
-| `mcrs_minecraft_client_jar` | Locates, downloads and unpacks the vanilla client jar |
+| `mcrs_minecraft_client_jar` | Locates, downloads and opens the vanilla client jar, and reads its data pack in place |
 | `mcrs_minecraft_command_tree` | The nodes of the command tree that the commands packet carries |
 | `mcrs_minecraft_container_click` | The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec |
 | `mcrs_minecraft_datapack` | The stack of data packs or resource packs: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes |
@@ -460,6 +463,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_entity_key` | The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it |
 | `mcrs_minecraft_entity_kind` | The kinds of the entity types and the values of an entity type |
 | `mcrs_minecraft_entity_type_key` | The keys of the entity type registry and of its tags |
+| `mcrs_minecraft_entity_value` | The values of an entity that the server sends and the client holds: the name and its visibility, the shared, living and tame flags, the sleeping position, the shown health, the freeze time, the age group, the scale and the variant |
 | `mcrs_minecraft_environment` | Environment timelines and world clocks |
 | `mcrs_minecraft_environment_attribute` | Environment attributes, their values and their modifiers |
 | `mcrs_minecraft_environment_key` | The keys of the timeline, world clock, activity and environment attribute registries |
@@ -589,7 +593,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_entity_model` | The baked entity model and the GPU model records |
 | `mcrs_minecraft_entity_tick` | The move procedure, the travel step, the block effects and the tick of an entity that is not a player |
 | `mcrs_minecraft_entity_visual` | The state of an entity that a client tracks: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data, equipment and pose ticks, and the tick that advances them |
-| `mcrs_minecraft_entity_visual_frame` | The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity, arm swing, warden events and name tag |
+| `mcrs_minecraft_entity_visual_frame` | The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity, arm swing and warden events |
 | `mcrs_minecraft_experience` | The experience of a player without Bevy: the level, the progress and the total, and the points that a level needs, shared by the server and the client |
 | `mcrs_minecraft_falling_block` | The rules of a falling block: which blocks fall, the start, the tick and the landing |
 | `mcrs_minecraft_goals` | The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs and keyed random values |
@@ -615,6 +619,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_mob_control` | The per-tick controls of a mob without Bevy: the path follower, the move control, the jump control, the look control and the body rotation |
 | `mcrs_minecraft_mob_effect` | The status effects of a living entity without Bevy: the effect, the set of active effects, the add and merge, the tick, the removal, the saved form and the immunity of an entity type |
 | `mcrs_minecraft_mob_view` | What a mob control reads of a mob: the mob view with its flags, the intents of a goal and the control flags, without Bevy |
+| `mcrs_minecraft_motion_row` | The motion constants of an entity type |
 | `mcrs_minecraft_motion_state` | The motion values of an entity that a host stores |
 | `mcrs_minecraft_move_predict` | The movement checks with a world: the prediction of each client tick of a player from the physics model |
 | `mcrs_minecraft_path` | The node and the path that a mob follows |
@@ -677,13 +682,14 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_engine_column_streams` | The column streams of a dimension world: the column packets, the light codec, held light and hot tickets |
 | `mcrs_minecraft_engine_columns` | The column store of a dimension world: cold and stored columns, column production, column light, the scheduled ticks of the loaded columns and heightmap upkeep |
 | `mcrs_minecraft_engine_connection` | The Bevy edge of a server connection: the network plugin, the connection component, the pre-game event loop and its pass between ticks, the inbound rate, the status publisher, the bridge telemetry, and the events of a login, a join and a leave |
-| `mcrs_minecraft_engine_damage` | The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry |
+| `mcrs_minecraft_engine_damage` | The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the crowd counts, the attackers and the damage type rules from the registry |
+| `mcrs_minecraft_engine_health` | The health of the entities of a world in Bevy: the health, hurt timer and death components, the health requests, the write of one health state, the counters, the death and respawn messages and the synced health values |
 | `mcrs_minecraft_engine_debug` | The debug views of a server: the debug subscription of each player, the check of the operator and the publisher of the debug value components of an entity |
 | `mcrs_minecraft_engine_dimension` | The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the running dimensions in their vanilla order, the entity ids and births, and the labels and queues of the dimension sub-app |
 | `mcrs_minecraft_engine_dimensions` | The chunk generator of each dimension |
 | `mcrs_minecraft_engine_edge` | The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views |
-| `mcrs_minecraft_engine_entity` | The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker, the riding relation and the dimension change request |
-| `mcrs_minecraft_engine_entity_data` | The kind of an entity type, the synced values of an entity as Bevy components and the table that binds each value to its entry on the wire |
+| `mcrs_minecraft_engine_entity` | The player marker and the riding relation, which the server and the client both hold, and the index of the server entities by UUID |
+| `mcrs_minecraft_engine_entity_data` | The kind of an entity type, the synced values of an entity as Bevy components and the tables that write each value to its entry on the wire and read it back |
 | `mcrs_minecraft_engine_entity_motion` | The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel |
 | `mcrs_minecraft_engine_entity_motion_replication` | The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer |
 | `mcrs_minecraft_engine_entity_motion_state` | The motion of a moving entity as other crates read it and write it: the step outcome, the hold and the id of an entity, the movers of a tick and the sets of the motion pass |
@@ -699,17 +705,17 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_engine_login` | The phases of a server session before play and at its end: status, login, configuration, the loopback operators and the shutdown |
 | `mcrs_minecraft_engine_loot` | The loot host of a dimension world: the facts that a loot roll or a predicate check reads from the entities and the world, the bake of the loot tables and the roll of one table |
 | `mcrs_minecraft_engine_metrics` | The metrics of a running server: the endpoint that Prometheus reads, the system set that fills its page, and one removable collector plugin for the tick, the connections, the packets and the dimensions |
-| `mcrs_minecraft_engine_mob` | The mob of a dimension world as other crates read it: the mob components, the entity index, the mob changes and the spawn request |
+| `mcrs_minecraft_engine_mob` | The mob of a dimension world as other crates read it: the mob marker and the attack target with its changes |
 | `mcrs_minecraft_engine_mob_ai` | The minds of the mobs of a dimension world: one system that observes each mob, evaluates its goals and gives its orders, and the commands that choose the mind of one mob |
 | `mcrs_minecraft_engine_mob_attributes` | The attribute instances of the players and the mobs: the component and the apply system of their edits |
 | `mcrs_minecraft_engine_mob_debug` | The debug values of the mobs: the plugin that shows the path and the goals of each mob of a dimension world to the players that subscribe to them |
-| `mcrs_minecraft_engine_mob_effect` | The status effects of the living entities of a dimension world: the edit messages, the effect tick, the effect packets to the owner and the clear of a removed player |
+| `mcrs_minecraft_engine_mob_effect` | The status effects of the living entities of a dimension world: the edit command and its review, the effect tick, the effect packets to the owner and the clear of a removed player |
 | `mcrs_minecraft_engine_mob_navigation` | The navigation of the mobs of a dimension world: the systems that search and follow the paths of each mob with a Navigation, the node budget of a tick and the phases of the mob tick |
 | `mcrs_minecraft_engine_packet_events` | The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame |
 | `mcrs_minecraft_engine_physics` | The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components |
 | `mcrs_minecraft_engine_player` | The player plugin of a dimension world: movement, pose and the replication of a player |
 | `mcrs_minecraft_engine_player_death` | The health state of the players of a dimension world: each player gets its health, hit record and defence when it spawns |
-| `mcrs_minecraft_engine_player_flow` | How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries |
+| `mcrs_minecraft_engine_player_flow` | How a player enters, leaves and changes a dimension world, with the persistence of its file, the saved snapshot that the transfer carries and the request to change the dimension |
 | `mcrs_minecraft_engine_player_state` | The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the shape and the player file state |
 | `mcrs_minecraft_engine_player_swing` | The swing of a player: the request, the cooldown and the plugin that applies it |
 | `mcrs_minecraft_engine_registries` | The RegistryLoadPlugin: loads the registries and items from the pack files, bakes the collision tables, walks the app to playing, and copies all of them to each dimension world |

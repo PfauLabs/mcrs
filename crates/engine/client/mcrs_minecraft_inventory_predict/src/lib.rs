@@ -1,5 +1,6 @@
 mod apply_menu_inputs;
 mod click_request_id;
+mod close_at_respawn;
 mod close_menu;
 mod empty_creative_cursor;
 mod inventory_predict_plugin;

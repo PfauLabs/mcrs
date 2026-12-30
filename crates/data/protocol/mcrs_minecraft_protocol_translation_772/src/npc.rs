@@ -527,7 +527,7 @@ fn move_pose(npcs: &mut Npcs, frame: Frame<'_>) -> Result<(), TranslateError> {
                 yaw: degrees(pose.yaw),
                 pitch: degrees(pose.pitch),
             };
-            let look = relatives.resolve_look(kept, look);
+            let look = relatives.resolve_look(kept, look).limit_pitch();
             pose.position = relatives
                 .resolve_position(pose.position.into(), position)
                 .into();

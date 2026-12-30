@@ -1,14 +1,15 @@
 use bevy_ecs::component::ComponentId;
+use bevy_ecs::query::{QueryBuilder, QueryData, QueryFilter};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::{FilteredEntityRef, World};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_numeric::{Inserted, OnEqual, SortKey, SortedVec};
+use mcrs_minecraft_item_shape::{IdNames, NameIds};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_replication::ReportedEntry;
 
 use crate::entry_changes::{EntryChange, queue_changes};
-use crate::entry_value::{BitsValues, EntryData, EntryValue, byte};
+use crate::entry_value::{BitsValue, EntryData, EntryView, byte};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Arrival {
@@ -16,13 +17,57 @@ pub(crate) enum Arrival {
     Restart,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct EntryRow {
-    index: u8,
+type Read<T> = fn(&FilteredEntityRef<'_, '_>) -> Option<T>;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ValueSource {
+    component: ComponentId,
     arrival: Arrival,
-    components: Vec<ComponentId>,
-    read: fn(&FilteredEntityRef<'_, '_>) -> Option<EntryData>,
+    read: Read<EntryData>,
     default: fn() -> EntryData,
+}
+
+impl ValueSource {
+    pub(crate) fn of<V: EntryView>(world: &mut World, arrival: Arrival) -> Self {
+        Self {
+            component: queue_changes::<V::Source>(world),
+            arrival,
+            read: |entity| entity.get::<V::Source>().map(V::entry),
+            default: V::default_entry,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BitsSource {
+    component: ComponentId,
+    read: Read<u8>,
+    default: u8,
+}
+
+impl BitsSource {
+    pub(crate) fn of<B: BitsValue>(world: &mut World) -> Self {
+        Self {
+            component: queue_changes::<B>(world),
+            read: |entity| entity.get::<B>().map(B::bits),
+            default: B::default().bits(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum RowPart {
+    Value(ValueSource),
+    Over(ValueSource),
+    Bits(BitsSource),
+}
+
+#[derive(Debug)]
+struct EntryRow {
+    index: u8,
+    over: Option<ValueSource>,
+    value: Option<ValueSource>,
+    bits: Vec<BitsSource>,
 }
 
 #[derive(Debug)]
@@ -36,34 +81,86 @@ impl SortKey<'_, EntryRow> for ByIndex {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[must_use]
+enum Joined {
+    Added,
+    Replaced,
+}
+
 impl EntryRow {
-    pub(crate) fn entry<C: EntryValue>(world: &mut World, index: u8, arrival: Arrival) -> Self {
+    const fn new(index: u8) -> Self {
         Self {
             index,
-            arrival,
-            components: vec![queue_changes::<C>(world)],
-            read: |entity| entity.get::<C>().map(C::entry),
-            default: || C::default().entry(),
+            over: None,
+            value: None,
+            bits: Vec::new(),
         }
     }
 
-    pub(crate) fn bits<B: BitsValues>(world: &mut World, index: u8) -> Self {
-        Self {
-            index,
-            arrival: Arrival::Value,
-            components: B::register(world),
-            read: |entity| B::read(entity).map(|bits| EntryData::Value(byte(bits))),
-            default: || EntryData::Value(byte(B::default_bits())),
+    fn join(&mut self, part: RowPart) -> Joined {
+        let replaced = match part {
+            RowPart::Value(source) => {
+                let bits = !self.bits.is_empty();
+                self.bits.clear();
+                self.value.replace(source).is_some() || bits
+            }
+            RowPart::Over(source) => self.over.replace(source).is_some(),
+            RowPart::Bits(source) => {
+                self.bits.retain(|bits| bits.component != source.component);
+                self.bits.push(source);
+                self.value.take().is_some()
+            }
+        };
+        if replaced {
+            Joined::Replaced
+        } else {
+            Joined::Added
         }
     }
 
-    fn report<L: NameLookup>(
+    fn components(&self) -> impl Iterator<Item = ComponentId> {
+        let values = self.over.iter().chain(&self.value);
+        values
+            .map(|source| source.component)
+            .chain(self.bits.iter().map(|source| source.component))
+    }
+
+    fn restarts(&self) -> bool {
+        self.value
+            .is_some_and(|source| source.arrival == Arrival::Restart)
+    }
+
+    fn read(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<EntryData> {
+        let read = |source: ValueSource| (source.read)(entity);
+        self.over
+            .and_then(read)
+            .or_else(|| self.value.and_then(read))
+            .or_else(|| self.read_bits(entity))
+    }
+
+    fn read_bits(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<EntryData> {
+        let held = |source: &BitsSource| (source.read)(entity);
+        self.bits.iter().find_map(held)?;
+        Some(bits_of(&self.bits, |source| {
+            held(source).unwrap_or(source.default)
+        }))
+    }
+
+    fn default_data(&self) -> EntryData {
+        self.value.or(self.over).map_or_else(
+            || bits_of(&self.bits, |source| source.default),
+            |source| (source.default)(),
+        )
+    }
+
+    fn report<L: NameIds + IdNames>(
         &self,
         data: EntryData,
         names: &L,
         scratch: &mut Vec<u8>,
     ) -> Option<ReportedEntry> {
-        let at_default = data == (self.default)();
+        let at_default = data == self.default_data();
         let value = data
             .on_wire(names, scratch)
             .inspect_err(|error| {
@@ -78,22 +175,23 @@ impl EntryRow {
                 index: self.index,
                 value,
             },
-            restart: self.arrival == Arrival::Restart,
+            restart: self.restarts(),
             at_default,
         })
     }
 
-    fn at_spawn(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<EntryData> {
-        (self.read)(entity).filter(|value| *value != (self.default)())
-    }
-
     fn after_change(&self, entity: &FilteredEntityRef<'_, '_>) -> Option<EntryData> {
-        match ((self.read)(entity), self.arrival) {
-            (Some(value), _) => Some(value),
-            (None, Arrival::Value) => Some((self.default)()),
-            (None, Arrival::Restart) => None,
-        }
+        self.read(entity)
+            .or_else(|| (!self.restarts()).then(|| self.default_data()))
     }
+}
+
+fn bits_of(sources: &[BitsSource], bits: impl Fn(&BitsSource) -> u8) -> EntryData {
+    EntryData::Value(byte(
+        sources
+            .iter()
+            .fold(0, |merged, source| merged | bits(source)),
+    ))
 }
 
 fn integer(data: &EntryData) -> Option<i32> {
@@ -126,18 +224,19 @@ pub struct EntryTable {
 }
 
 impl EntryTable {
-    pub(crate) fn bind(&mut self, entity_type: EntityType, row: EntryRow) {
+    pub(crate) fn bind(&mut self, entity_type: EntityType, index: u8, part: RowPart) {
         let Some(KindRows { entries: rows, .. }) = self.kind_mut(entity_type) else {
             return;
         };
-        let index = row.index;
-        if let Inserted::Replaced(_) = rows.insert(row, OnEqual::Replace) {
+        let mut row = rows.remove(&index).unwrap_or_else(|| EntryRow::new(index));
+        if row.join(part) == Joined::Replaced {
             tracing::warn!(
                 ?entity_type,
                 index,
-                "a second row for one entry of a kind replaces the first row"
+                "a second source for one entry of a kind replaces the first source"
             );
         }
+        rows.insert(row, OnEqual::Replace);
     }
 
     pub(crate) fn bind_spawn_data(&mut self, entity_type: EntityType, index: u8) {
@@ -146,7 +245,7 @@ impl EntryTable {
         };
         if kind
             .row(index)
-            .and_then(|row| integer(&(row.default)()))
+            .and_then(|row| integer(&row.default_data()))
             .is_none()
         {
             tracing::warn!(
@@ -163,25 +262,36 @@ impl EntryTable {
         }
     }
 
-    pub fn components(&self) -> impl Iterator<Item = ComponentId> {
+    fn components(&self) -> impl Iterator<Item = ComponentId> {
         self.kinds
             .iter()
             .flat_map(|kind| &kind.entries)
-            .flat_map(|row| row.components.iter().copied())
+            .flat_map(EntryRow::components)
     }
 
     #[must_use]
-    pub fn spawn_entries<L: NameLookup>(
+    pub fn spawn_entries<L: NameIds + IdNames>(
         &self,
         entity_type: EntityType,
         entity: &FilteredEntityRef<'_, '_>,
         names: &L,
         scratch: &mut Vec<u8>,
     ) -> Vec<ReportedEntry> {
+        self.held_entries(entity_type, entity, names, scratch)
+            .filter(|reported| !reported.at_default)
+            .collect()
+    }
+
+    pub fn held_entries<L: NameIds + IdNames>(
+        &self,
+        entity_type: EntityType,
+        entity: &FilteredEntityRef<'_, '_>,
+        names: &L,
+        scratch: &mut Vec<u8>,
+    ) -> impl Iterator<Item = ReportedEntry> {
         self.rows_of(entity_type)
             .iter()
-            .filter_map(|row| row.report(row.at_spawn(entity)?, names, scratch))
-            .collect()
+            .filter_map(|row| row.report(row.read(entity)?, names, scratch))
     }
 
     #[must_use]
@@ -194,28 +304,25 @@ impl EntryTable {
         let index = kind.spawn_data?;
         let value = kind
             .row(index)
-            .and_then(|row| integer(&(row.read)(entity).unwrap_or_else(|| (row.default)())));
+            .and_then(|row| integer(&row.read(entity).unwrap_or_else(|| row.default_data())));
         Some(value.unwrap_or(0))
     }
 
-    #[must_use]
-    pub fn changed_entries<L: NameLookup>(
+    pub fn changed_entries<L: NameIds + IdNames>(
         &self,
         entity_type: EntityType,
         entity: &FilteredEntityRef<'_, '_>,
         changes: &[EntryChange],
         names: &L,
         scratch: &mut Vec<u8>,
-    ) -> Vec<ReportedEntry> {
+    ) -> impl Iterator<Item = ReportedEntry> {
         self.rows_of(entity_type)
             .iter()
             .filter(|row| {
-                changes
-                    .iter()
-                    .any(|change| row.components.contains(&change.component))
+                row.components()
+                    .any(|component| changes.iter().any(|change| change.component == component))
             })
             .filter_map(|row| row.report(row.after_change(entity)?, names, scratch))
-            .collect()
     }
 
     fn kind_mut(&mut self, entity_type: EntityType) -> Option<&mut KindRows> {
@@ -231,4 +338,18 @@ impl EntryTable {
             .get(entity_type.id().index())
             .map_or(&[], |kind| &kind.entries)
     }
+}
+
+pub fn read_entry_components<D: QueryData, F: QueryFilter>(builder: &mut QueryBuilder<'_, D, F>) {
+    let components: Vec<_> = builder
+        .world()
+        .get_resource::<EntryTable>()
+        .into_iter()
+        .flat_map(EntryTable::components)
+        .collect();
+    builder.optional(|builder| {
+        for component in components {
+            builder.ref_id(component);
+        }
+    });
 }

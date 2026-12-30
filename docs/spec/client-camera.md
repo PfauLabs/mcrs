@@ -94,7 +94,7 @@ change at the second tick after the input, not at the first tick.
 
 ### CCAM-TIME-002: Camera in a frame
 
-- **Inputs:** a frame; `pt` of CENTS-TIME-001.
+- **Inputs:** a frame; `pt` of the camera entity (`client-entities.md`, CENTS-TIME-001, items 3 to 5).
 - **Behavior:**
   1. The client applies the look input of the frame to the local player (CCAM-POSE-002) before
      it places the camera.

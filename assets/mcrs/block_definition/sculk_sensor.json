@@ -58,7 +58,9 @@
       "minecraft:instrument_sound": {
         "down": "harp"
       },
-      "minecraft:block_entity": {},
+      "minecraft:block_entity": {
+        "type": "minecraft:sculk_sensor"
+      },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 1.5
       },

@@ -30,13 +30,12 @@ mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity_motion.workspace = true
-mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_entity_motion_replication.workspace = true
 mcrs_minecraft_engine_item.workspace = true
@@ -48,7 +47,6 @@ mcrs_minecraft_engine_mob_navigation.workspace = true
 mcrs_minecraft_engine_player_death.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
-mcrs_minecraft_engine_generation.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_entity_kind = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_type_key = { workspace = true, features = ["bevy"] }
@@ -94,7 +92,7 @@ mcrs_minecraft_vanilla_environment_damage = { workspace = true, optional = true 
 mcrs_minecraft_vanilla_respawn.workspace = true
 mcrs_minecraft_vanilla_swing.workspace = true
 mcrs_minecraft_vanilla_worldgen = { workspace = true, optional = true }
-mcrs_minecraft_vanilla_worldgen_flat = { workspace = true, optional = true }
+mcrs_minecraft_vanilla_worldgen_flat.workspace = true
 mcrs_minecraft_vanilla_worldgen_noise = { workspace = true, optional = true }
 mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
 bevy_app.workspace = true
@@ -105,6 +103,7 @@ smallvec = { workspace = true, optional = true }
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
@@ -117,6 +116,9 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_engine_generation.workspace = true
+mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_health.workspace = true
 mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
@@ -128,6 +130,7 @@ mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_shape_codec.workspace = true
 mcrs_minecraft_datapack.workspace = true
 base64.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_entity_data.workspace = true
 mcrs_minecraft_engine_tab_list.workspace = true
 mcrs_metrics.workspace = true
@@ -153,6 +156,7 @@ mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_worldgen_flat.workspace = true
 mcrs_minecraft_worldgen_staging.workspace = true
 mcrs_minecraft_chunk_key.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
@@ -228,7 +232,6 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 rustc-hash.workspace = true
 serde_json.workspace = true
-flume.workspace = true
 mcrs_minecraft_light_engine = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_command_tree.workspace = true
 mcrs_command.workspace = true
@@ -290,7 +293,6 @@ gameplay = [
 worldgen = [
     "commands",
     "dep:mcrs_minecraft_vanilla_worldgen",
-    "dep:mcrs_minecraft_vanilla_worldgen_flat",
     "dep:mcrs_minecraft_vanilla_worldgen_noise",
     "dep:mcrs_minecraft_worldgen_builtin",
 ]

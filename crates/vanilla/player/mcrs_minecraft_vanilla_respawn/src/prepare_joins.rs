@@ -14,9 +14,9 @@ use mcrs_minecraft_engine_column_lifecycle::{
 use mcrs_minecraft_engine_column_streams::LandedColumns;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::{DimensionLabel, RunningDimensions};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_session::{DimPlayerIndex, PlayerSession};
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, SavedSpawn};
+use mcrs_minecraft_motion_state::{Rotation, Transform};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 

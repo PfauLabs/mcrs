@@ -135,8 +135,8 @@ the walks take the node budget first.
 
 ### The attack target is a component, not a part of the mind
 
-The attack target of a mob is the component `AttackTarget`. Each mob has the component, because
-`Mob` requires it. A mind states how long its mob stays angry. The default states nothing. A mob
+The attack target of a mob is the component `AttackTarget`. Only a mob with a target has the
+component. A mind states how long its mob stays angry. The default states nothing. A mob
 gets the anger state with a mind that states a duration.
 A new mind removes the anger state of the old mind and asks for no target. The first mind keeps both. The target is outside the mind
 because other code reads it and writes it: an attack goal, the navigation, a plugin, an alert of

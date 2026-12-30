@@ -62,9 +62,10 @@ mod connection {
 }
 mod dimension {
     mod dimension_change;
-    mod dimension_list;
+    pub(crate) mod dimension_list;
     mod dimension_plugins;
     mod dimension_type;
+    mod entity_teleport;
 }
 mod mob {
     mod dead_targets;
@@ -72,10 +73,11 @@ mod mob {
     mod item_summon;
     mod mob_ai;
     mod mob_kinds;
-    mod mob_loot;
+    pub(crate) mod mob_loot;
     pub(crate) mod mob_replication;
     pub(crate) mod pets;
     pub(crate) mod pig_watch;
+    pub(crate) mod summon_keys;
 }
 mod player {
     mod death_drops;
@@ -102,6 +104,7 @@ mod runtime {
     mod subapp_lifecycle;
     mod tick_determinism;
     mod tick_freeze;
+    mod tick_record;
 }
 mod world {
     mod column_store;

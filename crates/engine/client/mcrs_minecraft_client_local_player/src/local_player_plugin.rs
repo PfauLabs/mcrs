@@ -2,11 +2,13 @@ use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_connection::{PlayConnection, PlayConnectionItem};
 use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_engine_entity::{Riding, Rotation, Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, AttributeEditPlugin, Attributes};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
+use mcrs_minecraft_entity_visual::ClientEntityTick;
+use mcrs_minecraft_motion_state::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
@@ -24,7 +26,8 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{
     LastSentInput, LastSentMovement, LocalMotion, LocalPlayerTick, LookOverride, MovePacket,
     MovementInput, PlayerLoad, PositionOverride, PreviousPosition, Sprint,
-    capture_previous_position, teleport_local_player, write_motion_inputs,
+    capture_previous_position, local_player_death_ended, teleport_local_player,
+    write_motion_inputs,
 };
 use mcrs_minecraft_client_session::{ClientPhysicsTables, LocalPlayer, PlayerViewPlugin};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
@@ -67,8 +70,16 @@ impl Plugin for LocalPlayerPlugin {
                             .run_if(not(player_loading::player_loading)),
                     )
                         .chain()
-                        .in_set(LocalPlayerTick),
-                    send_movement.after(LocalPlayerTick),
+                        .in_set(LocalPlayerTick)
+                        .run_if(not(local_player_death_ended)),
+                    (
+                        send_movement
+                            .before(ClientEntityTick)
+                            .run_if(not(local_player_death_ended)),
+                        send_tick_end,
+                    )
+                        .chain()
+                        .after(LocalPlayerTick),
                 )
                     .run_if(any_with_component::<JoinedGame>),
             );
@@ -112,7 +123,7 @@ fn on_player_position(
                 commands.remove_resource::<PositionOverride>();
             }
             if let Some(look) = look {
-                transform.rotation = Rotation::new(look.yaw, look.pitch);
+                transform.rotation = look.0;
             }
         }
         previous.set_if_neq(PreviousPosition::new(transform.translation));
@@ -135,8 +146,7 @@ fn teleport_of(packet: &ClientboundPlayerPosition) -> Teleport {
     Teleport {
         position: packet.position,
         velocity: packet.velocity,
-        yaw: packet.look.yaw,
-        pitch: packet.look.pitch,
+        look: packet.look,
         relative: packet.flags,
     }
 }
@@ -150,7 +160,7 @@ fn send_movement(
             &LocalMotion,
             &mut LastSentMovement,
             &mut LastSentInput,
-            &mut PlayerLoad,
+            &PlayerLoad,
         ),
         With<LocalPlayer>,
     >,
@@ -160,7 +170,7 @@ fn send_movement(
         return;
     };
 
-    let (transform, motion, mut last_sent, mut last_input, mut load) = player.into_inner();
+    let (transform, motion, mut last_sent, mut last_input, load) = player.into_inner();
     let input = input.or(scripted.movement);
     if *load == PlayerLoad::Loaded && last_input.set_if_neq(LastSentInput::sent(input)) {
         connection.write_packet(&ServerboundPlayerInput {
@@ -186,8 +196,17 @@ fn send_movement(
             MovePacket::Rot => connection.write_packet(&ServerboundMovePlayerRot { look, flags }),
         }
     }
+}
+
+fn send_tick_end(
+    mut load: Single<&mut PlayerLoad, With<LocalPlayer>>,
+    connection: Single<PlayConnection, With<JoinedGame>>,
+) {
+    let Some(mut connection) = connection.into_inner().writer() else {
+        return;
+    };
     connection.write_packet(&ServerboundClientTickEnd);
-    if let PlayerLoad::Loading(progress) = &mut *load {
+    if let PlayerLoad::Loading(progress) = &mut **load {
         progress.record_tick_end();
     }
 }
@@ -230,6 +249,7 @@ mod tests {
         AttributeInstances, AttributeSnapshot, ReceivedInstance,
     };
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+    use mcrs_minecraft_motion_state::Rotation;
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {

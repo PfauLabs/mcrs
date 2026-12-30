@@ -1,16 +1,15 @@
+#[cfg(not(feature = "client-jar"))]
 use std::path::PathBuf;
 
 #[cfg(feature = "client-jar")]
 use mcrs_minecraft_client_jar::ClientJar;
+use mcrs_minecraft_datapack::PackStorage;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub enum DataPack {
-    Directory(PathBuf),
+    Pack(PackStorage),
     #[cfg(feature = "client-jar")]
-    ClientJar {
-        jar: ClientJar,
-        cache: Option<PathBuf>,
-    },
+    ClientJar(ClientJar),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -22,13 +21,12 @@ pub enum DataPackError {
 }
 
 impl DataPack {
-    pub fn resolve(&self) -> Result<PathBuf, DataPackError> {
+    pub fn resolve(&self) -> Result<PackStorage, DataPackError> {
         match self {
-            DataPack::Directory(dir) => Ok(dir.clone()),
+            DataPack::Pack(pack) => Ok(pack.clone()),
             #[cfg(feature = "client-jar")]
-            DataPack::ClientJar { jar, cache } => Ok(mcrs_minecraft_client_jar::vanilla_data(
+            DataPack::ClientJar(jar) => Ok(mcrs_minecraft_client_jar::vanilla_pack(
                 jar,
-                cache.as_deref(),
                 &mcrs_minecraft_client_jar::Progress::default(),
             )?),
         }
@@ -38,14 +36,11 @@ impl DataPack {
 impl Default for DataPack {
     #[cfg(feature = "client-jar")]
     fn default() -> Self {
-        DataPack::ClientJar {
-            jar: ClientJar::InstalledOrDownloaded,
-            cache: None,
-        }
+        DataPack::ClientJar(ClientJar::InstalledOrDownloaded)
     }
 
     #[cfg(not(feature = "client-jar"))]
     fn default() -> Self {
-        DataPack::Directory(PathBuf::from("assets/minecraft"))
+        DataPack::Pack(PackStorage::Directory(PathBuf::from("assets/minecraft")))
     }
 }

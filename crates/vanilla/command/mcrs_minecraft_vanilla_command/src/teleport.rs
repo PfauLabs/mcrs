@@ -15,18 +15,16 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
-use mcrs_minecraft_engine_entity::{Rotation, Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::{
-    EntityTeleportRequest, TeleportBodyYaw, TeleportRefusal, TeleportVelocity, entity_dimensions,
-};
+use mcrs_minecraft_engine_entity_motion::entity_dimensions;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
-use mcrs_minecraft_engine_player_state::Arrival;
-use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
+use mcrs_minecraft_engine_player_state::{
+    Arrival, EntityTeleportRequest, TeleportBodyYaw, TeleportRefusal, TeleportVelocity, landing,
+    player_network_id, within_world_bounds,
+};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::{Rotation, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::{
     DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
 };
@@ -280,8 +278,7 @@ fn destination(
             Turn::Keep => (location, None, None),
             Turn::Rotate(rotation) => (location, Some(rotation), None),
             Turn::FacePosition(position) => {
-                let at =
-                    position.position(source.position, source.anchor_position(), source.look());
+                let at = position.position(source.position, source.anchor_position(), source.look);
                 (location, None, Some(Facing::Position(at)))
             }
         },
@@ -289,8 +286,8 @@ fn destination(
     Ok(Destination {
         to: Teleport {
             dimension: call.source.dimension,
-            position: location.position(source.position, source.anchor_position(), source.look()),
-            rotation: rotation.map(|rotation| rotation.resolve(source.look())),
+            position: location.position(source.position, source.anchor_position(), source.look),
+            rotation: rotation.map(|rotation| rotation.resolve(source.look)),
             relative_position: location.relative(),
             relative_rotation: rotation.map_or(
                 RelativeRotation {
@@ -457,10 +454,8 @@ fn facing(
 }
 
 fn step_of(current: Transform, to: &Teleport, dimension_change: DimensionChange) -> Step {
-    let from = OrientationState::facing(current.rotation.yaw(), current.rotation.pitch());
-    let look = to
-        .rotation
-        .map_or(from, |look| OrientationState::facing(look.yaw, look.pitch));
+    let from = Look::from(current.rotation);
+    let look = to.rotation.unwrap_or(from);
     relative_move(
         current.translation,
         from,
@@ -475,7 +470,7 @@ fn step_of(current: Transform, to: &Teleport, dimension_change: DimensionChange)
 fn turned_to(from: Transform, anchor: LookAnchor, eye_height: f32, target: DVec3) -> Rotation {
     let eyes = mcrs_minecraft_command::anchored(anchor, from.translation, f64::from(eye_height));
     let look = mcrs_minecraft_command_coordinate::rotation_toward(eyes, target);
-    Rotation::new(look.yaw, look.pitch)
+    from.rotation.store(look)
 }
 
 pub(crate) fn apply(
@@ -545,31 +540,22 @@ fn move_player(worlds: &mut Worlds, player: PlayerSession, to: Teleport) -> Opti
     if let Some((target, _)) = facing {
         transform.rotation = turned_to(transform, to.anchor, eye_height, target);
     }
-    let arrival = Arrival {
-        transform,
-        position: step.position,
-        look: Look {
-            yaw: step.yaw,
-            pitch: step.pitch,
-        },
-        flags: step.relative,
-        look_at: facing.map(|(target, entity)| ClientboundPlayerLookAt {
-            from: to.anchor,
-            target,
-            entity,
-        }),
-        ..Arrival::absolute(transform)
-    };
+    let look_at = facing.map(|(target, entity)| ClientboundPlayerLookAt {
+        from: to.anchor,
+        target,
+        entity,
+    });
+    let arrival = Arrival::stepped(transform, &step).facing(look_at);
     match worlds.teleport(player, destination, arrival) {
         Ok(accepted) => {
             let mut dimensions = worlds.targets().dimensions.iter();
-            let entry = dimensions.find(|entry| entry.key == accepted.to)?;
+            let entry = dimensions.find(|entry| entry.key == accepted.dimension)?;
             Some(Place {
                 dimension: entry.label,
-                position: accepted.arrival.transform.translation,
+                position: accepted.transform.translation,
             })
         }
-        Err(error @ PlayerChangeError::Cancelled) => {
+        Err(error @ PlayerChangeError::Teleport(TeleportRefusal::Cancelled)) => {
             tracing::debug!(?player, "a teleport did not move its victim: {error}");
             None
         }
@@ -600,37 +586,32 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Plac
         current.rotation.into(),
         &step,
     );
-    let mut rotation = Rotation::new(moved.look.yaw, moved.look.pitch);
+    let mut transform = Transform {
+        translation: to.position,
+        rotation: moved.rotation,
+    };
     let mut body_yaw = TeleportBodyYaw::Keep;
     if let Some((target, _)) = facing {
-        let from = Transform {
-            translation: to.position,
-            rotation,
-        };
-        rotation = turned_to(from, to.anchor, eye_height, target);
+        transform.rotation = turned_to(transform, to.anchor, eye_height, target);
         body_yaw = TeleportBodyYaw::FollowRotation;
     }
     let request = EntityTeleportRequest {
-        entity,
-        position: to.position,
-        rotation,
-        body_yaw,
         velocity: TeleportVelocity::Set(moved.velocity.with_y(0.0)),
+        body_yaw,
+        ..EntityTeleportRequest::to(entity, transform)
     };
-    let outcome = request.apply(world);
-    match outcome {
-        Ok(()) => {}
-        Err(TeleportRefusal::Cancelled) => {
-            tracing::debug!(?entity, "an observer cancelled a teleport");
+    match request.apply(world) {
+        Ok(accepted) => Some(Place {
+            dimension: to.dimension,
+            position: accepted.transform.translation,
+        }),
+        Err(refusal @ TeleportRefusal::Cancelled) => {
+            tracing::debug!(?entity, "a teleport did not move its victim: {refusal}");
+            None
         }
         Err(refusal) => {
-            tracing::error!(?entity, ?refusal, "a teleport did not move its victim");
+            tracing::error!(?entity, "a teleport did not move its victim: {refusal}");
+            None
         }
     }
-    outcome.ok()?;
-    let arrived = world.get::<Transform>(entity);
-    Some(Place {
-        dimension: to.dimension,
-        position: arrived.map_or(to.position, |held| held.translation),
-    })
 }

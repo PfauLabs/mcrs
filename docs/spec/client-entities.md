@@ -21,7 +21,8 @@ in each frame.
   tick rate of the server is 20.
 - **Frame**: one image that the client draws. Zero, one or more ticks occur between two frames.
 - **Partial tick** (`pt`): the part of the current tick interval that has passed when the client
-  draws a frame. `pt` is in the range `[0, 1)`.
+  draws a frame. `pt` is in the range `[0, 1)`. The `pt` of a stopped entity is 1 (CENTS-TIME-001,
+  item 4).
 - **Client entity**: the state that the client keeps for one entity id that the server added.
 - **Living entity**: a client entity of a type that has health. Each mob is a living entity.
 - **Mob**: a living entity with an AI on the server. The pig, the cow, the sheep, the chicken, the
@@ -47,27 +48,21 @@ in each frame.
   for an entity type. The value of each type is in
   `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`. It is 3 for the pig and
   the frog, and 2 for a player.
-- **Entity clock** (`C`): `C = age + pt`, in ticks, with the age of CENTS-TIME-002. The age counts
-  only the ticks that the entity ran, so `C` stops when the entity does not tick.
-- **Entity box**: the box of an entity with the width `w · s` on X and Z and the height `h · s`.
-  The box is centred on X and Z at the position, and its bottom is at the position. For an adult,
-  `w` and `h` are the width and the height of the entity type (`entity_types.json`). For a baby,
-  they are the width and the height of CENTS-RIDE-010. A state of the entity can multiply them
-  (CENTS-RIDE-009, item 5). `s` is the value of the attribute `minecraft:scale`, or 1 when the
-  client has no value.
-- **Eye height**: `e · s`, for each pose. For an adult, `e` is the eye height of the entity type
-  (`entity_types.json`). For a baby, `e` is the eye height of CENTS-RIDE-010. The height factor of
-  a state multiplies `e`, as it multiplies the height of the box (CENTS-RIDE-009, item 5). A pose
-  with the fixed flag has the eye height `e` at each scale. `player-pose.md`
-  states the eye height of each pose of a player. `client-mob-warden.md`, MWARD-CONST-001, states the
-  eye height of a warden in the poses `emerging` and `digging`.
+- **Entity clock** (`C`): `C = age + pt`, in ticks, with the age of CENTS-TIME-002 and the `pt` of
+  the entity. The age counts only the ticks that the entity ran. Thus `C` keeps the value `age + 1`
+  while the entity is stopped.
+- **Stopped entity**: a client entity that did not tick in the latest client tick (CENTS-TIME-004).
+  An entity that the client added after the latest client tick is not a stopped entity.
+- **Scale** (`s`): the value of the attribute `minecraft:scale`, or 1 when the client has no value.
+- **Entity box** and **eye height**: the current box and the current eye height of an entity.
+  CENTS-RIDE-012 states both, with the type, the pose, the baby flag, the state and the scale. The
+  box is centred on X and Z at the position, and its bottom is at the position.
 - **Simulation distance**: the value `simulation_distance` of the login packet, in chunks.
 - **Loaded chunk**: a chunk column for which the client received the chunk data, and which the
   client did not unload after that.
-- **Ticking area**: the set of loaded chunks. A client entity is in the ticking area when the
-  chunk that contains its position is in the set and the entity is not a passenger. A client
-  entity ticks when it is in the ticking area and the tick rate of the server does not freeze
-  it. A frozen entity stays in the ticking area.
+- **Ticking area**: a player is in the ticking area at each position. Each other client entity is
+  in the ticking area when the chunk that contains its position is a loaded chunk. A frozen entity
+  stays in the ticking area. CENTS-TIME-004 states which entities tick.
 - **Vehicle** and **passenger**: when a client entity rides another client entity, the other
   entity is its vehicle, and the client entity is a passenger of that vehicle. A client entity has
   zero or one vehicle.
@@ -134,6 +129,7 @@ has only the keys `age`, `position`, `previous_position`, `pitch`, `on_ground`,
 | `CENTS-TIME` | tick, partial tick and age |
 | `CENTS-LIFE` | add and remove |
 | `CENTS-MOVE` | position and rotation packets |
+| `CENTS-ROT` | the limits of the rotation of a client entity |
 | `CENTS-INTERP` | interpolation of position and rotation |
 | `CENTS-HEAD` | head yaw |
 | `CENTS-TICK` | the order of operations in one tick |
@@ -159,18 +155,31 @@ has only the keys `age`, `position`, `previous_position`, `pitch`, `on_ground`,
 - **Behavior:**
   1. The client applies all packets that arrived before a tick, in arrival order, before that
      tick.
-  2. The client then ticks each client entity one time (CENTS-TICK-001).
+  2. The client then ticks each client entity that ticks (CENTS-TIME-004) one time
+     (CENTS-TICK-001).
   3. When the client draws a frame, `pt` is the part of the current tick interval that has
      passed.
-  4. When the world does not run normally (CENTS-TIME-003), the frame uses `pt` = 1 for each
-     entity that does not tick (CENTS-TIME-003, item 3). Thus the frame shows the current values
-     of that entity. During a step, the world runs normally, and this item does not apply.
-- **Postconditions:** each value that a frame reads is a function of the previous value, the
-  current value and `pt` (CENTS-FRAME-001).
+  4. For a stopped entity, the frame uses `pt` = 1 in each value that it reads from the entity: the
+     position, the angles, the walk values, the death time and the entity clock. The cause of the
+     stop does not matter: a frozen world, a chunk that is not loaded, or a vehicle that does not
+     tick.
+  5. The camera uses the `pt` of the camera entity (`client-camera.md`, section 0.1) for each value
+     that it reads from that entity.
+  6. A pause of the local world does not stop an entity. `client-menu.md`, MENU-PAUSE-012, item 4,
+     states the `pt` of a pause.
+- **Postconditions:**
+  - Each value that a frame reads is a function of the previous value, the current value and `pt`
+    (CENTS-FRAME-001).
+  - The image of a stopped entity stands still at its current values. Its age-driven animations
+    stand still also.
+  - No value jumps when an entity stops or ticks again. The frames before the stop approach the
+    current values. The first tick after the stop starts from these values, and `C` continues from
+    `age + 1`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: spawn a pig with
-the tag `NoAI`. Teleport it 1 block east with `/tp`. Record frames at 240 Hz. The pig moves
-over 3 ticks, and its frame position changes in each frame.
+Provenance: `source_suggested`. Kind: semantic; deviation for item 4 when the world runs normally
+(CENTS-DEV-004). Confidence: medium. Experiment: CENTS-E15 for items 4 and 5. For the other items,
+spawn a pig with the tag `NoAI`. Teleport it 1 block east with `/tp`. Record frames at 240 Hz. The
+pig moves over 3 ticks, and its frame position changes in each frame.
 
 ### CENTS-TIME-002: Age
 
@@ -193,8 +202,9 @@ The wing animation of a new bat starts from the same phase each time.
   2. `minecraft:ticking_step` is a `VarInt` count of steps.
   3. The world runs normally in a client tick when it is not frozen, or when a step remains
      (`client-weather-time.md`, CWT-TIM-004). In a tick in which the world does not run
-     normally, an entity ticks only when it is a player, or when a player rides it directly or
-     through other passengers. The same decision gates the level time and the clocks.
+     normally, only these entities tick (`command-tick.md`, CMD-TICK-012): a player, an entity
+     that a player rides directly or through other passengers, and each passenger of such an
+     entity. The same decision gates the level time and the clocks.
   4. A count of steps lets the client run that number of ticks for all entities while the world
      is frozen. A new count replaces the count that remains. Singleplayer pause does not use a
      step.
@@ -207,6 +217,57 @@ Provenance: `source_suggested_black_box_confirmed`, artefacts `pig_walk.packets.
 `pig_walk.entity_ticks.json` (section 0.2). `source_suggested` for the player and passenger
 exception of item 3 and for the pause in item 4. Kind: wire for items 1 and 2, semantic for the
 rest. Confidence: high.
+
+### CENTS-TIME-004: Entities that tick
+
+- **Inputs:** a client tick; each client entity, the local player included; the ticking area
+  (section 0.1).
+- **Behavior:**
+  1. An entity that is not a passenger ticks when it is in the ticking area and CENTS-TIME-003,
+     item 3, lets it tick.
+  2. A passenger ticks only in the tick of its vehicle (CENTS-RIDE-007). When the vehicle does not
+     tick, the passenger does not tick. This applies to each passenger, also to a player.
+  3. Thus a player that is not a passenger ticks in each client tick. This includes a chunk that is
+     not loaded and a frozen world. CENTS-TIME-005 states the exceptions for the local player.
+  4. An entity that does not tick keeps its state: the position, the angles, the path, the velocity,
+     the age, the walk accumulator, the hurt time and the death time. The client still applies each
+     packet for the entity.
+- **Postconditions:** the red overlay of a stopped entity shows until the entity ticks again and its
+  hurt time reaches 0. An entity that stopped because of its chunk ticks again in the first client
+  tick after the chunk arrives.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E15 (section
+21).
+
+### CENTS-TIME-005: Tick of the local player
+
+- **Observer:** a player: the hurt tilt and the death roll of the image (`client-camera.md`,
+  CCAM-LATER-003), and the model of the local player in third person.
+- **Inputs:** a client tick; the local player.
+- **Behavior:**
+  1. The local player has its own age, walk accumulator, body yaw, hurt time and death time. In each
+     tick of the local player, they change as sections 1 and 7 to 10 state.
+  2. While the local player stands in a chunk that is not loaded, it ticks (CENTS-TIME-004, item 3).
+     Its hurt time, its death time and its walk accumulator change as in a loaded chunk. Only its
+     movement is different (`entity-physics.md`, PHY-GRV-020).
+  3. When the local player dies in a chunk that is not loaded, the image rolls and the model falls as
+     in a loaded chunk. The test of the simulation distance in CENTS-DEATH-002 always passes for the
+     local player.
+  4. While the local player rides a vehicle that ticks, it ticks also when its own chunk is not
+     loaded (CENTS-RIDE-007, item 6).
+  5. While the local player rides a vehicle that does not tick, it is a stopped entity. The camera
+     position, the hurt tilt and the death roll then stand still. The look input still turns the
+     camera (`client-camera.md`, CCAM-POSE-002).
+  6. The local player does not tick during a load (`movement-checks.md`, MVC-PKT-012). An
+     implementation can increase its age during a load.
+  7. In the tick in which its death time reaches 20, the client removes the local player from the
+     world. The next frame does not show its model. The local player does not tick again, and the
+     camera keeps its place and its roll until the packet `minecraft:respawn`.
+- **Postconditions:** after `minecraft:respawn`, the hurt time and the death time are 0. The image has
+  no roll.
+
+Provenance: `source_suggested`. Kind: semantic; unspecified for the age in item 6. Confidence: medium.
+Experiment: CENTS-E15 (section 21).
 
 ---
 
@@ -222,8 +283,7 @@ rest. Confidence: high.
   2. The client makes a client entity with the entity id and the UUID.
   3. The position is the position of the packet. The X and Z values are clamped to
      `[−3·10^7, 3·10^7]`.
-  4. The yaw is the yaw of the packet. The pitch is the pitch of the packet, clamped to
-     `[−90, 90]`.
+  4. The yaw and the pitch are those of the packet, with the limits of CENTS-ROT-001, first row.
   5. For a living entity, the head yaw and the body yaw are both the head yaw of the packet.
   6. Each previous value is equal to its current value.
   7. The delta base (CENTS-MOVE-001) is the position of the packet.
@@ -307,7 +367,8 @@ one step of 3 ticks and `start_immediately` `false`. Hit the pig: the next stepp
      delta gives one position. A stepped delta gives a list of steps, each with a position
      and a tick count.
   2. The delta base becomes the end position of the path.
-  3. A packet with a rotation gives a target yaw and a target pitch, each as a byte angle.
+  3. A packet with a rotation gives a target yaw and a target pitch, each as a byte angle. The target
+     has no limit (CENTS-ROT-001).
   4. The client starts an interpolation (CENTS-INTERP-001) with the path and the rotation.
      A packet without a delta gives no path. A packet without a rotation gives no rotation.
      For a simulated entity, CENTS-SIM-003 or CENTS-SIM-004 replaces this item.
@@ -327,7 +388,7 @@ a carrot on a stick. Capture the packets. Each move packet starts a new interpol
   2. Let `D²` be the squared Euclidean distance in three axes from the current position to the
      end position, as an `f64` value.
   3. The client snaps (CENTS-INTERP-003) to the end position and the rotation of the packet
-     when the entity is not in the ticking area (section 0.1), or when `D²` > 4096. A
+     (CENTS-ROT-001) when the entity is not in the ticking area (section 0.1), or when `D²` > 4096. A
      distance of exactly 64 blocks does not snap. A frozen tick rate does not cause a snap: a
      frozen entity in the ticking area starts an interpolation, and the interpolation moves when
      the entity ticks again.
@@ -367,18 +428,72 @@ movement between the two places.
      CENTS-MOVE-003, item 2. When `D²` > 4096, the client sets the position, the yaw and the
      pitch to the new values. On an absolute position axis, the previous position becomes the new
      value. On a relative position axis, the previous position changes by the same amount as the
-     position. The previous yaw and pitch become the new values.
+     position. The previous yaw and pitch follow the same rule, each with its own flag: without the
+     flag, the previous angle becomes the new value. With the flag, the previous angle changes by the
+     yaw or the pitch of the packet. The previous pitch is then clamped to `[−90, 90]`.
   3. Otherwise, the client starts an interpolation with the new position and rotation. For a
      simulated entity, CENTS-SIM-003 or CENTS-SIM-004 replaces this item.
   4. In both cases, the velocity becomes the absolute velocity of item 1.
   5. The on-ground flag becomes the flag of the packet.
 - **Postconditions:** the teleport packet does not change the delta base. A relative axis keeps
   the movement between the previous and the current position, so a frame shows no jump on that
-  axis.
+  axis. CENTS-ROT-002 states the result of a relative yaw or pitch.
 
 Provenance: `source_suggested`; item 2 for absolute axes `source_suggested_black_box_confirmed`
 by CENTS-E2 (section 21), with an item and an orb. Kind: semantic. Confidence:
-medium. Experiment: teleport a pig by 2 blocks. The pig moves over 3 ticks.
+medium. Experiment: teleport a pig by 2 blocks. The pig moves over 3 ticks. CENTS-E16 (section 21)
+for the relative flags of the rotation in item 2.
+
+### CENTS-ROT-001: Limits of the current, the target and the previous rotation
+
+- **Inputs:** a yaw `y` and a pitch `p` that a packet, a snap or an interpolation gives to a client
+  entity that is not the local player. `rem` is the remainder of `entity-physics.md`, PHY-ROT-001.
+- **Behavior:** the table states what the client stores. "Limited" means `clamp(rem(p))`: the
+  remainder comes first, then the clamp to `[−90, 90]`.
+
+| Value | Yaw | Pitch |
+|-------|-----|-------|
+| the current rotation after `add_entity`, or after a snap (CENTS-INTERP-003) | `y` | limited |
+| the current rotation after a step of an interpolation (CENTS-INTERP-002, CENTS-SIM-004) | `rem(y)` | limited |
+| the current rotation after an update with no interpolation (CENTS-SIM-003) | `rem(y)` | limited |
+| the target point `Z`, the end points of the path and the point `A` of an interpolation | `y` | `p`, with no limit |
+| the previous rotation | the value that the current rotation had, thus with the same limits | the same |
+
+- `teleport_entity` is different from the other packets in one point: its absolute pitch has the
+  clamp of PHY-ROT-004 before the client uses it. Thus the pitch of its `Z` is in `[−90, 90]`. A
+  `minecraft:entity_position_sync` and a byte angle have no such clamp, so they can give a `Z` with a
+  pitch of 120.
+- The interpolation computes with the values of `A`, not with the current rotation. For a `Z` with
+  the pitch 120, the end of the interpolation gives the current pitch 90, and `Z` keeps 120.
+- When `y` or `p` is not finite, the entity keeps its current angle. The position of the packet
+  applies.
+- **Postconditions:** each current pitch and each previous pitch is in `[−90, 90]`. A frame draws no
+  other pitch. No limit applies to a head yaw or a body yaw.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E16 (section
+21). No vanilla server sends a pitch out of `[−90, 90]`.
+
+### CENTS-ROT-002: The base of a relative yaw or pitch
+
+- **Inputs:** `minecraft:teleport_entity` with the yaw flag or the pitch flag, and a yaw or a pitch
+  change.
+- **Behavior:**
+  1. When the entity has an active interpolation, the base is the yaw or the pitch of `Z`, with no
+     limit (CENTS-ROT-001). Otherwise, the base is the current yaw or pitch of the entity.
+  2. The new yaw is the base plus the change. The new pitch is the base plus the change, clamped to
+     `[−90, 90]`. The clamp comes after the sum (PHY-ROT-004).
+- **Postconditions:** the table shows a relative pitch of −40 after a packet with the pitch 120.
+
+| State of the entity | Base | New pitch |
+|---------------------|------|-----------|
+| no active interpolation: the current pitch is 90 | 90 | 50 |
+| an active interpolation to a `Z` with the pitch 120 | 120 | 80 |
+
+- A current pitch of 120 does not exist (CENTS-ROT-001). Thus the second row occurs only while the
+  interpolation runs.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: CENTS-E16
+(section 21).
 
 ---
 
@@ -398,7 +513,8 @@ simulated entity does not use this section: section 16 states its movement.
   is more than 0.
 - **Behavior:**
   1. The reference point is `Z` when the interpolation is active. Otherwise, it is the current
-     position, yaw and pitch of the entity. A missing packet path is a linear path to the
+     position, yaw and pitch of the entity. The values `y`, `p`, `Z`, `A` and the end points have no
+     limit (CENTS-ROT-001). A missing packet path is a linear path to the
      position of the reference point. A missing rotation is the yaw and the pitch of the
      reference point.
   2. When `N` is 0, the client snaps (CENTS-INTERP-003) to the end of the packet path, `y` and
@@ -452,7 +568,8 @@ move the pig.
        `lerp(a, pitch of A, pitch of E)`. The weight of the segment becomes `L − d`. Stop.
      - otherwise: `d` becomes `d − L`, `A` becomes `E`, and the client removes the segment.
   5. When no segment remains after step 4, the path becomes empty, with `T` = 0 and `W` = 0.
-  6. The position, the yaw and the pitch of the entity become those of `A`.
+  6. The position of the entity becomes that of `A`. The yaw becomes `rem` of the yaw of `A`, and the
+     pitch becomes the limited pitch of `A` (CENTS-ROT-001). `A` keeps its own yaw and pitch.
 - **Postconditions:** with no other start, and `s` = 1, a linear move from the position `P₀` to
   `P₁` gives the position `lerp(k / N, P₀, P₁)` at the end of tick `k`, for `k` = 1 to `N`. A
   start during an active interpolation adds its segments after the segments that remain. The
@@ -465,7 +582,8 @@ for CENTS-INTERP-001.
 
 - **Inputs:** a position, a yaw and a pitch.
 - **Behavior:**
-  1. The current position, yaw and pitch become the new values.
+  1. The current position, yaw and pitch become the new values. The pitch has the limit of
+     CENTS-ROT-001.
   2. The previous position, yaw and pitch become the same values.
   3. A snap of CENTS-MOVE-003 or CENTS-MOVE-004 does not change the path. When the entity
      ticks with an active path, CENTS-INTERP-004 moves the rest of the path by the change.
@@ -487,7 +605,8 @@ CENTS-MOVE-003.
   1. When `|Δ|²` > `1e-5`, and the bounding box at `Z` moved by `Δ` has no collision, `Z`, all
      end points of the path that remain, and the point `A` move by `Δ`.
   2. The yaw and the pitch of `Z`, of all end points of the path that remain, and of `A` change
-     by the change of the yaw and the pitch. This item has no threshold and no collision test.
+     by the change of the yaw and the pitch. The client measures the change from the limited values of
+     the entity. The sum has no limit. This item has no threshold and no collision test.
 - **Postconditions:** a snap or a teleport during an interpolation moves the rest of the path
   with the entity.
 
@@ -545,14 +664,14 @@ that looks at you. Walk around the pig. Record the head yaw. Each change takes 3
 
 ### CENTS-TICK-001: Order of operations in one tick
 
-- **Inputs:** a living entity that ticks (section 0.1, "Ticking area").
+- **Inputs:** a living entity that ticks (CENTS-TIME-004).
 - **Behavior:** in each tick, the client does these steps in this order:
   1. The previous position, yaw and pitch become the current values.
   2. The client does one step of the interpolation (CENTS-INTERP-002). The step occurs in each
      tick, also when the interpolation is not active: then item 1 of CENTS-INTERP-002 empties
      the path. A path can keep a segment after `T` reaches 0, because `T`, `W` and `d` are
      `f32` values. After the step, the velocity changes as CENTS-VEL-002 states.
-  3. The age increases by 1.
+  3. The age increases by 1. Then the client does the fluid test (CENTS-FLAG-002).
   4. When the hurt time is more than 0, it decreases by 1 (CENTS-HURT-001).
   5. When the entity is dying, the death time changes (CENTS-DEATH-002).
   6. The previous head yaw and the previous body yaw become the current values.
@@ -731,7 +850,8 @@ Record the tilt of the body in each frame. The tilt follows CEREN-PLACE-003 from
   2. The entity event `60` makes 20 poof particles at the entity. The particles are out of
      scope.
   3. The remove packet removes the entity (CENTS-LIFE-002).
-- **Postconditions:** the client does not remove a dying entity without the remove packet.
+- **Postconditions:** the client does not remove a non-local dying entity without the remove packet.
+  CENTS-TIME-005, item 7, states the end of the death of the local player.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: kill a pig with
 the server at tick rate 20. The pig disappears 20 ticks after its health becomes 0.
@@ -847,7 +967,7 @@ baby of each listed type except the ageable mobs, and CENTS-E13 shows the seat o
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire for items 1 and 5; semantic for
 items 2 to 4. Confidence: high. CENTS-E14 shows the value 1 for `Small:1b` and the value 16 for
 `Marker:1b`. CENTS-E13 shows the seats of a small, a marker, and a small marker armor stand.
-CENTS-E15 shows the box and the eye height of a small armor stand.
+CENTS-E19 shows the box and the eye height of a small armor stand.
 
 ### CENTS-DATA-006: Size of an interaction
 
@@ -1007,14 +1127,24 @@ from a block. The flag changes when the frog lands.
 
 ### CENTS-FLAG-002: In water
 
-- **Inputs:** the position and the bounding box of the entity; the fluids of the client world.
-- **Behavior:** in each tick, the client computes the in-water flag from its own world. The flag
-  is true when the entity is in water (`entity-fluids.md`, FLD-DET-002).
-- **Postconditions:** the query `is_in_water` is the in-water flag. The server does not send
-  this flag.
+- **Inputs:** the type, the position and the current box of the entity; the fluids of the client
+  world.
+- **Behavior:** the client computes the in-water flag from its own world. The flag is true when the
+  entity is in water (`entity-fluids.md`, FLD-DET-002). `entity-fluids.md`, FLD-DET-004, states the
+  moment of the test in the tick and the types with no test. The client uses the same rows as the
+  server, with these points:
+  1. For an entity with the path of CENTS-INTERP-001, the test uses the position after the step of
+     the interpolation (CENTS-TICK-001, step 2).
+  2. A falling block and each other type with no fluid test have the flag false in each tick.
+  3. An experience orb has no test in its first tick (CENTS-SIM-002, item 4).
+  4. The box is the current entity box (section 0.1), with the size of a slime and the scale. It is
+     not the box of the frame.
+- **Postconditions:**
+  - The query `is_in_water` is the in-water flag. The server does not send this flag.
+  - The flag is false before the first test. It keeps its value while the entity does not tick
+    (CENTS-TIME-004).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: low. Experiment: put a frog in water
-of depth 1. Record the flag with a test mod. Compare it with the top of the water.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E17.
 
 ---
 
@@ -1142,7 +1272,7 @@ the predicted position after each tick.
 
 ### CENTS-SIM-001: Tick of a simulated entity
 
-- **Inputs:** a simulated entity that ticks (section 0.1, "Ticking area").
+- **Inputs:** a simulated entity that ticks (CENTS-TIME-004).
 - **Behavior:** in each tick, the client does these steps in this order:
   1. The previous position, yaw and pitch become the current values.
   2. For an orb only, the client does one step of the orb interpolation (CENTS-SIM-004).
@@ -1165,9 +1295,9 @@ Confidence: high.
 
 | Type | Steps that the client does | Steps of the server that the client does not do |
 |------|---------------------------|-------------------------------------------------|
-| item | `item-entity.md`, IEN-MOV-006: step 2 (remove the item when its stack is empty), the fluid update of step 3, the removal below the world of step 4 (IEN-MOV-004), and the move of step 6 with the row "item" of `entity-physics.md`, PHY-ORD-005 | the portal, the burn, the pickup delay, the push out of a solid block, the merge, the removal at the age 6000, the pickup, the damage of the block effects |
+| item | `item-entity.md`, IEN-MOV-006: step 2 (remove the item when its stack is empty), the fluid test and the fluid update of step 3, the removal below the world of step 4 (IEN-MOV-004), the move of step 6 with the row "item" of `entity-physics.md`, PHY-ORD-005, and the fluid test of step 9 | the portal, the burn, the pickup delay, the push out of a solid block, the merge, the removal at the age 6000, the pickup, the damage of the block effects |
 | falling block | `falling-block.md`, FBK-TCK-001: step 1 (remove the falling block when its state is `air`), the gravity, the move and the block effects of step 3, and the drag `0.98F` of step 7 | the ground rule of the row "falling block" of PHY-ORD-005, the target cell, the landing, the drop, the time limits |
-| primed TNT | the row "primed TNT" of PHY-ORD-005, the ground rule included; then the fuse of `explosions.md`, EXP-TNT-001: the fuse decreases by 1, and when it is 0 or less the client removes the TNT | the explosion |
+| primed TNT | the row "primed TNT" of PHY-ORD-005, the ground rule included; then the fuse of `explosions.md`, EXP-TNT-001: the fuse decreases by 1, and when it is 0 or less the client removes the TNT; otherwise the fluid test | the explosion |
 | experience orb | `experience.md`, XP-ORB-001, steps 1 to 3 and the move of steps 8 to 10 with the row "experience orb" of PHY-ORD-005; the removal below the world of the base tick of step 1 | step 4 (the lava step, XP-ORB-003) and step 6 (the attraction, XP-ATT-001, XP-ATT-002), which are out of scope (section 0.4); step 5 (the merge), step 7 (the push), the removal at the age 6000 of step 11 (CENTS-DEV-002), the pickup |
 
   Additional rules:
@@ -1212,7 +1342,8 @@ CENTS-E4 (section 21). Kind: semantic. Confidence: medium.
 - **Behavior:**
   1. The position becomes the end position of the path, or the new position of the teleport.
      The client uses only the end position of a stepped path.
-  2. When the packet has a rotation, the yaw and the pitch become the values of the packet.
+  2. When the packet has a rotation, the yaw becomes `rem` of the yaw of the packet, and the pitch
+     becomes its limited pitch (CENTS-ROT-001).
   3. The previous position, yaw and pitch do not change.
   4. The client starts no interpolation.
 - **Postconditions:** the next tick steps from the new position. A frame before that tick
@@ -1244,7 +1375,8 @@ Provenance: `source_suggested_black_box_confirmed` by CENTS-E1, CENTS-E2 and CEN
         The client widens the two `f32` angles to `f64` and computes the yaw and the pitch in
         `f64`, with `a` in `f64`. It then narrows each result to `f32`. The yaw becomes the
         narrowed yaw `% 360`. The pitch becomes the narrowed pitch `% 360`, clamped to
-        `[−90, 90]`. The operator `%` is the `f32` remainder, with the sign of the dividend.
+        `[−90, 90]`. The operator `%` is the `f32` remainder, with the sign of the dividend. These
+        are the limits of CENTS-ROT-001. `Z` has no limit.
      3. `r` decreases by 1. `A` becomes the current position, yaw and pitch.
   6. A snap (CENTS-MOVE-003, CENTS-MOVE-004) does not change `r`, `Z` or `A`. Thus, while
      `r` > 0, item 5.1 of the next step moves `Z` by the change since `A`. That change includes
@@ -1269,7 +1401,7 @@ high.
 - **Inputs:** a simulated entity; the loaded chunks of the client.
 - **Behavior:**
   1. When the chunk that contains the position of the entity is not loaded, the entity does not
-     tick (section 0.1). Its position, velocity and age do not change. The packets of sections 3
+     tick (CENTS-TIME-004). Its position, velocity and age do not change. The packets of sections 3
      and 15 still apply. A position sync snaps (CENTS-MOVE-003, item 3).
   2. When the entity ticks, the step reads each block of a chunk that is not loaded as `air`:
      no collision shape, no fluid, and the friction `0.6`.
@@ -1413,7 +1545,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
      3. The on-ground flag of the local player does not change. The client sends no packet.
   6. The client ignores `minecraft:teleport_entity` for each other id that has no client entity.
 - **Postconditions:** an entity that leaves a vehicle because of a removal ticks as an entity
-  that is not a passenger from the next tick (section 0.1, "Ticking area"). When the server moves
+  that is not a passenger from the next tick (CENTS-TIME-004). When the server moves
   the removed vehicle of the local player with a teleport, the local player moves to that place.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E11
@@ -1445,8 +1577,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 
 ### CENTS-RIDE-007: Tick of a passenger
 
-- **Inputs:** a client tick; a client entity that is not a passenger and that ticks (section 0.1,
-  "Ticking area"; CENTS-TIME-003, item 3); the entities that it carries.
+- **Inputs:** a client tick; a client entity that is not a passenger and that ticks
+  (CENTS-TIME-004); the entities that it carries.
 - **Behavior:**
   1. A passenger does not tick by itself. It ticks in the tick of its vehicle, after the vehicle.
   2. After an entity ticks, each passenger of its passenger list ticks, in the order of the list.
@@ -1463,6 +1595,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   6. Items 4 and 5 apply also to the local player. The local player does its own tick, and then
      its vehicle sets its seat position. Thus the local player is at its seat position at the end
      of its own tick. This occurs also when the chunk of the local player is not loaded (item 3).
+     When the vehicle does not tick, the local player does not tick (CENTS-TIME-005, item 5).
 - **Postconditions:** a frame shows the passenger between its previous position and its seat
   position (CENTS-FRAME-001). An entity move of a passenger does not change its position after
   the next tick of its vehicle. The position that the local player has after its tick is the seat
@@ -1506,8 +1639,8 @@ vehicle point of a zombie and of a mannequin.
 
 ### CENTS-RIDE-009: Points of a type
 
-- **Inputs:** the type of an entity; its pose; its baby flag; its scale `s` (section 0.1, "Entity
-  box"); its entity data.
+- **Inputs:** the type of an entity; its pose; its baby flag; its scale `s` (section 0.1); its
+  entity data.
 - **Behavior:**
   1. Each entity has a list of passenger points and a list of vehicle points. Each point is an
      `f64` triple. The points belong to the box of the entity: a factor that scales the box also
@@ -1520,14 +1653,15 @@ vehicle point of a zombie and of a mannequin.
   4. A baby has the points of CENTS-RIDE-010. A baby is an entity with its baby flag set
      (CENTS-DATA-004). The baby flag of an armor stand is its small flag (CENTS-DATA-005).
   5. The box and the points of a living entity form in this order:
-     1. The base: the adult box of the type, or the baby box of CENTS-RIDE-010.
+     1. The base (CENTS-RIDE-012, item 1): the adult box of the type, the baby box of
+        CENTS-RIDE-010, or the box of the pose or the state.
      2. The factor of the state, from the third table below.
      3. The factor `s`.
   6. A scale multiplies the `x` and `z` of each point by the width factor, and `y` by the height
      factor. Each product is an `f64` product with the widened `f32` factor. A factor of exactly 1
      does not change the points. A fixed box does not scale: its points stay.
-  7. An entity in the pose `sleeping` has a fixed box with the width 0.2 and the height 0.2. Its
-     passenger point is `(0, 0.2f, 0)`. Its vehicle point is `(0, 0, 0)`.
+  7. An entity in the pose `sleeping` has the passenger point `(0, 0.2f, 0)` and the vehicle point
+     `(0, 0, 0)`. Its box is fixed (CENTS-RIDE-012).
   8. An entity that is not a living entity has the box and the points of its type. The
      `minecraft:interaction` has the box and the points of CENTS-DATA-006.
   9. A `player` and a `mannequin` have the box of their pose from `entity-physics.md`,
@@ -1616,17 +1750,13 @@ Factors of the state (item 5, step 2). The entity data indices are those of
 | `shulker` | the attach face (index 16) is down | `f32(1 + q)` on the height, with `q` the peek amount below |
 | `polar_bear` | the stand counter `t` below, when `t` is more than 0 | `1.0f + t / 6.0f` on the height, in `f32` |
 
-Special boxes of a living entity:
+Points of a living entity with a base of CENTS-RIDE-012:
 
-- `sniffer` in the digging state (index 18 has the value 5): the box has the type width and the
-  height `f32(1.75f − 0.4f)`, with the default points. A baby multiplies the width and the height by
-  its age scale, 0.5f. The factor `s` applies after that. A vanilla server does not let a baby dig.
-  Section 20 records the eye height of a sniffer that digs.
-- `warden` in the pose `digging` or `emerging`: a fixed box with the type width and the height 1.
-  The passenger point is `(0, 1, 0)`. The factor `s` does not apply.
-- `armor_stand` with the marker flag (index 15, bit `0x10`): a fixed box with the width 0 and the
-  height 0. Its passenger point is `(0, 0, 0)`. The marker flag has priority over the small flag
-  (CENTS-DATA-005).
+- `sniffer` in the digging state (index 18 has the value 5): the default points of that base.
+- `warden` in the pose `digging` or `emerging`: the passenger point is `(0, 1, 0)`. The factor `s`
+  does not apply.
+- `armor_stand` with the marker flag (index 15, bit `0x10`): the passenger point is `(0, 0, 0)`. The
+  marker flag has priority over the small flag (CENTS-DATA-005).
 
 The peek amount `q` of a shulker is 0 when the client adds the entity. In each tick of the
 shulker, `q` moves toward `r · 0.01f` by at most 0.05f, with `r` the raw peek (index 17). The box
@@ -1669,7 +1799,7 @@ CENTS-E13. It is `source_suggested` for the other rows, and for the initial valu
 of `q` and `t`. Kind: semantic. Confidence: high for the tables; medium
 for the factors of the state.
 
-### CENTS-RIDE-010: Points of a baby
+### CENTS-RIDE-010: Box, eye height and points of a baby
 
 - **Inputs:** a baby (CENTS-RIDE-009, item 4); the age scale `g` of its type.
 - **Behavior:**
@@ -1678,20 +1808,16 @@ for the factors of the state.
      CENTS-RIDE-009, item 2.
   2. A type of the second table scales its adult box and all its adult points by the factor of
      the row, as CENTS-RIDE-009, item 6, states.
-  3. Each other type scales its adult box and all its adult points by `g`.
+  3. Each other type scales its adult box, its adult eye height and all its adult points by `g`. A
+     `sulfur_cube` is an exception: the baby flag does not change its box and its eye height. Only
+     its size (CENTS-RIDE-009, item 5) and `s` change them.
   4. The age scale `g` is 0.5f, except: `turtle` 0.3f, `dolphin` 0.65f, `camel` and
      `camel_husk` 0.6f, `goat` 0.55f, `happy_ghast` 0.2375f, `armadillo` 0.6f.
   5. In items 2 and 3, the width of the baby box is `f32(w · k)` and the height is `f32(h · k)`.
      `w` and `h` are the width and the height of the type (`entity_types.json`). `k` is the
      factor of the row or `g`. The factors of the state and the factor `s` of CENTS-RIDE-009,
-     item 5, apply after that.
-  6. In item 3, the eye height of the baby is `f32(e · g)`, with `e` the eye height of the type
-     (`entity_types.json`). In items 1 and 2, the tables give the eye height. It is not a product
-     of the adult eye height, unless the table says so.
-  7. The height factor of the state and then `s` multiply the eye height of the baby, each as an
-     `f32` product.
-  8. The camel does not use items 3 and 6 for its box and its eye height. CENTS-RIDE-011, item 7,
-     gives them.
+     item 5, apply after that. The eye height is the value of the row, or `f32(e · k)` when the
+     row gives `type · k`. `e` is the eye height of the type (`entity_types.json`).
 - **Notation:** in the column "Box", `a × b` gives the width `a` and the height `b`. The text
   `type · k` is the box `f32(w · k) × f32(h · k)` of item 5, with `w` and `h` of the type of
   the row. In the column "Eye height of the baby", `type · k` is `f32(e · k)`, with `e` of the
@@ -1699,8 +1825,8 @@ for the factors of the state.
 
 Baby boxes:
 
-| Types | Box | Eye height of the baby | Passenger point of the baby | Vehicle point of the baby |
-|-------|-----|------------------------|-----------------------------|---------------------------|
+| Types | Box | Eye height | Passenger point of the baby | Vehicle point of the baby |
+|-------|-----|------------|-----------------------------|---------------------------|
 | `pig` | `0.45f × 0.45f` | `0.40625f` | `0.5f` | default |
 | `nautilus` | `type · 0.5f` | `type · 0.5f` | `0.5f` | default |
 | `squid`, `glow_squid` | `0.5f × 0.5f` | `0.37f` | `0.5f` | default |
@@ -1719,7 +1845,7 @@ Baby boxes:
 | `strider` | `0.45f × 0.85f` | `0.4375f` | `0.65625f` | default |
 | `rabbit` | `0.24f × 0.4f` | `0.39f` | `0.4f` | default |
 | `villager` | `0.49f × 0.98f` | `0.63f` | `0.98f` | default |
-| `zombie`, `drowned`, `frostbite` | `0.49f × 0.98f` | `0.775f` | `0.98f` | `0.1875f` |
+| `zombie`, `frostbite`, `drowned` | `0.49f × 0.98f` | `0.775f` | `0.98f` | `0.1875f` |
 | `husk` | `0.49f × 0.98f` | `0.825f` | `0.98f` | `0.1875f` |
 | `zombified_piglin`, `piglin` | `0.49f × 0.98f` | `0.78f` | `0.98f` | `0.1875f` |
 | `zombie_villager` | `0.49f × 0.98f` | `0.67f` | `0.98f` | `0.125f` |
@@ -1736,11 +1862,13 @@ the box does not multiply it again.
 
 Scaled boxes:
 
-| Types | Factor | Eye height of the baby |
-|-------|--------|------------------------|
+| Types | Factor of the box and of the points | Eye height |
+|-------|-------------------------------------|------------|
 | `happy_ghast` | 0.2375f | `0.46875f` |
 | `armadillo` | 0.6f | `0.21875f` |
 | `armor_stand` | 0.5f | `0.9875f` |
+
+The camels have their boxes and their eye heights in CENTS-RIDE-012.
 
 Thus the vehicle point of a baby `happy_ghast` is `(0, −0.5f · 0.2375f, 0)`, about
 `(0, −0.11875, 0)`. A baby horse has the width `f32(1.3964844f · 0.7f)`, and a baby `bee` has
@@ -1750,11 +1878,10 @@ the width `f32(0.55f · 0.5f)`. The eye height of a baby sheep is more than the 
   (CENTS-RIDE-009, item 5).
 
 Provenance: `source_suggested_black_box_confirmed` for the box and the eye height of each row of the
-two tables, and for items 3 and 6 with `bee` and `sniffer` (CENTS-E15;
+two tables, and for item 3 with `bee` and `sniffer` (CENTS-E19;
 `tools/vanilla-server/experiments/mob-sizes-and-moves/record/mob_sizes_and_moves.json`). It is also
 `source_suggested_black_box_confirmed` for the points of the babies of `pig`, `horse`, `donkey`,
-`zombie` and `camel` (CENTS-E12). It is `source_suggested` for the points of the other rows and for
-items 7 and 8. Kind: semantic. Confidence: high.
+`zombie` and `camel` (CENTS-E12). It is `source_suggested` for the points of the other rows. Kind: semantic. Confidence: high.
 
 ### CENTS-RIDE-011: Vehicles with their own seat rule
 
@@ -1795,12 +1922,7 @@ items 7 and 8. Kind: semantic. Confidence: high.
      `(0, D − 0.015625 · n_s · sc, 0)` in `f64`. `D` is the height of the current box
      (CENTS-RIDE-009, item 5), and `n_s` is the size (index 18).
   7. **Body anchor `b` of a camel:**
-     1. Let `D` be the height of the current box. In the pose `sitting`, the box of an adult is
-        1.7 × `f32(2.375f − 1.43f)`, and the box of a baby is 0.95 × 0.425. In each other pose,
-        the box of an adult is the type box 1.7 × 2.375, and the box of a baby is 0.95 × 1.4.
-        In each pose except `sitting`, the eye height of a baby is 1.38, and the eye height of an
-        adult is that of the type. Then `s` scales the box and the eye height. Section 20 records
-        the eye height of a camel that sits.
+     1. Let `D` be the height of the current box (CENTS-RIDE-012).
      2. The camel sits when the last pose tick (index 20) is less than 0. Let
         `t = T − |last pose tick|`, with `T` the game time of the client
         (`client-weather-time.md`, section 0.1, "Game time"). Before the first `set_time` of a
@@ -1854,9 +1976,75 @@ items 7 and 8. Kind: semantic. Confidence: high.
 
 Provenance: `source_suggested_black_box_confirmed` for the boat, the chest boat, the raft, the
 minecart with a `villager`, the camel that stands, sits, carries two passengers or is a baby, the
-slime and the spider (CENTS-E12); `source_suggested` for the transitions of a camel, the eye heights
-of item 7, the stand value of a horse and the term of the strider. Kind: semantic. Confidence: high
+slime and the spider (CENTS-E12); `source_suggested` for the transitions of a camel, the stand
+value of a horse and the term of the strider. Kind: semantic. Confidence: high
 for the confirmed rows; medium for the others.
+
+### CENTS-RIDE-012: Entity box and eye height
+
+- **Inputs:** the type of an entity; its pose; its baby flag; its entity data; its scale `s`.
+- **Behavior:**
+  1. The dimensions of an entity are its width, its height, its eye height and its fixed flag. One
+     order gives all of them, for each type and for each reader:
+     1. The base. It is the row of the table below that applies. When no row applies, it is the
+        box and the eye height of CENTS-RIDE-010 for a baby, and those of the type
+        (`entity_types.json`) for an adult.
+     2. The factor of the state (CENTS-RIDE-009, third table). The factor of the height also
+        multiplies the eye height.
+     3. The scale `s`. It multiplies the width, the height and the eye height.
+  2. A base with the fixed flag stops after step 1. The factor of the state and `s` do not apply.
+  3. Each product is an `f32` product, in the order of item 1.
+  4. An entity that is not a living entity has the dimensions of its type. The baby flag, the state
+     and `s` do not apply. These types are exceptions:
+     - `area_effect_cloud` has the width `f32(2 · r)`, with `r` its radius (index 8). Its height is
+       0.5, and its eye height is 0.425.
+     - `interaction` has the box and the eye height of CENTS-DATA-006.
+     - An item frame has the box of `still-entity-data.md`, SED-FRM-003.
+
+     A boat, a minecart and an arrow have no exception. Their yaw and their state change nothing.
+  5. The box has the dimensions of item 1. The box of a `shulker` is an exception. It is a cube with
+     the side `s`, which has its bottom centre at the position. The cube is longer by `P · s` on the
+     side opposite to the attach face (index 16). `P` is `0.5 − 0.5 · sin((0.5 + q) · π)`, with `q`
+     the peek amount of CENTS-RIDE-009. `P` is 0 for a closed shulker and 1 for a fully open one.
+     The sine is the table sine of `numeric.md`, NUM-TRIG-003. Its angle is the `f32` product
+     `(0.5 + q) · π`, widened to `f64`. The other steps are `f32` steps.
+  6. The box and the eye height change as soon as the pose, the baby flag, the scale, the size or
+     the attach face changes. The box of a shulker follows `q` in the same tick. The box and the eye
+     height of a `polar_bear` use the `t` of the end of the previous tick. The seat of
+     CENTS-RIDE-007 is not one tick late.
+
+Bases that replace the dimensions of the type and of a baby:
+
+| Entity | Width × height | Eye height | Fixed |
+|--------|----------------|------------|-------|
+| each living entity in the pose `sleeping` | `0.2f × 0.2f` | `0.2f` | yes |
+| `player`, `mannequin` | the row of the pose in `entity-physics.md`, PHY-BOX-004 | the same row | the same row |
+| `armor_stand` with the marker flag | 0 × 0 | 0 | yes |
+| `warden` in the pose `digging` or `emerging` | the type width × 1 | `0.85f` | yes |
+| `sniffer` in the digging state, adult | the type width × `f32(1.75f − 0.4f)` | `0.81f` | no |
+| `sniffer` in the digging state, baby | the row above × 0.5f | `f32(0.81f · 0.5f)` | no |
+| `camel`, `camel_husk` in the pose `sitting`, adult | the type width × `f32(2.375f − 1.43f)` | `0.845f` | no |
+| `camel` in the pose `sitting`, baby | `0.95f × 0.425f` | `0.41f` | no |
+| `camel` in each other pose, baby | `0.95f × 1.4f` | `1.38f` | no |
+
+- **Postconditions:**
+  - One box serves the target of the crosshair (`client-block-breaking.md`, CBK-TGT-009), the
+    in-water flag (CENTS-FLAG-002) and the culling (`client-entity-render.md`, CEREN-VIS-002). The
+    first two use the box at the position of the tick. The culling uses it at the frame position.
+  - A slime of the size 4 has the width and the height 2.08 and the eye height 1.3. Its light comes
+    from the block at that height, not from the block at 0.325.
+  - A slime of the size 1 with `s = 4` has the same dimensions as a slime of the size 4 with
+    `s = 1`.
+  - The eye height of a baby pig is 0.40625. The product of the adult eye height 0.765 and the
+    factor 0.5 is not the eye height.
+  - An open shulker has a longer box. The client can target the part above the closed shell, and the
+    server has the same box.
+  - A polar bear that stands has a box of twice its height on the client. A server keeps no `t`
+    (CENTS-RIDE-009), so the box of the server does not change.
+
+Provenance: `source_suggested`. The fixture `player_dimensions.json` confirms the rows of a player
+(PHY-BOX-004). Kind: semantic. Confidence: high for the eye height; medium for the box of a shulker
+and of a polar bear. Experiment: CENTS-E18.
 
 ---
 
@@ -1903,6 +2091,44 @@ Provenance: `design`. Reason: decision of the owner.
 
 Provenance: `design`. Reason: the default kind for an accident of the reference.
 
+### CENTS-DEV-004: A stopped entity stands still
+
+- **Rule**: CENTS-TIME-001, items 4 and 5.
+- **Reference**: the vanilla client uses `pt` = 1 only for an entity that the frozen world stops.
+  While the world runs normally, it uses the usual `pt` for each entity. An entity that does not tick
+  keeps its previous values and its current values. In each tick interval, its image thus moves from
+  the previous values to the current values, and then jumps back. This repeats 20 times each second.
+  It applies to the position, the angles, the walk values, the death time and the entity clock.
+  The camera of a local player that rides a stopped vehicle jumps in the same way. The amplitude is
+  the movement of the last tick of the entity.
+- **Reference, in a frozen world**: the vanilla client uses `pt` = 1 for a passenger that is not a
+  player and that rides beside a player. That passenger ticks, so it moves in steps of one tick. The
+  client of mcrs shows a smooth movement.
+- **Reason**: an entity that does not tick has no movement. A player expects that it stands still, as
+  in a frozen world.
+- **Visible to the client**: yes. An example is a boat with the local player that moves into a chunk
+  that is not loaded. The view of the vanilla client shakes until the chunk arrives. The view of the
+  client of mcrs stands still.
+- **Bug reference**: none.
+- **Test**: a differential test compares the state after each tick of a stopped entity. It does not
+  compare a frame of that entity between two ticks.
+
+### CENTS-DEV-005: The in-water flag of an arrow in the ground
+
+- **Rule**: CENTS-FLAG-002, with the row of the arrows of `entity-fluids.md`, FLD-DET-004.
+- **Reference**: an `arrow`, a `spectral_arrow` and a `trident` in the in-ground state have no fluid
+  test. They keep the flag of their last test.
+- **This client**: such an entity has a fluid test in each tick, also in the in-ground state.
+- **Reason**: the old flag is an accident of the tick order of the reference. A player expects the
+  flag of the water that is around the arrow.
+- **Visible to the client**: no for the vanilla models, which do not read the flag of an arrow. A
+  resource pack that reads `is_in_water` sees a difference only when the water around the arrow
+  changes.
+- **Bug reference**: none.
+- **Test**: a differential test does not change the water around an arrow in the in-ground state.
+
+Provenance: `design`. Reason: the default kind for an accident of the reference.
+
 ---
 
 ## 19. Known vanilla quirks
@@ -1929,8 +2155,6 @@ Provenance: `design`. Reason: the default kind for an accident of the reference.
   the change of its own yaw and limits the yaw of that passenger. A horse type and a chicken set
   the body yaw of a living passenger (`mob-animals.md`, ANIM-TYPE-002). CENTS-RIDE-008 does not
   need these rotations, because the seat position does not depend on the yaw of the passenger.
-- No rule states the eye height of a camel in the pose `sitting`, for an adult or for a baby.
-- No rule states the eye height of a sniffer in the digging state.
 
 ---
 
@@ -2152,7 +2376,73 @@ Result:
   salmon has `(17, 0)`.
 - No other entity has an entry of the table of CENTS-DATA-007.
 
-### CENTS-E15: Sizes, first spawn setup, climb and water drag of mobs, on a server
+### CENTS-E15: Entities in a chunk that is not loaded
+
+Put a proxy between the vanilla client and the server. The proxy holds back the data of each chunk
+with a chunk `x` of 4 or more. These chunks are the held columns. The client thus has no chunk there,
+but it receives the entities. After each tick, record the age, the position, the hurt time and the
+death time of the local player and of each client entity. Record the frames at 240 Hz.
+
+Steps:
+
+1. Ride an `oak_boat` on ice toward the held columns, with a pig as the second passenger. Continue
+   for 40 ticks after the boat enters a held column.
+2. While the boat stands in the held column, run `damage Capture 1 minecraft:generic`.
+3. Release the held columns.
+4. Hold the columns again. Teleport the local player into a held column, out of a vehicle. Run
+   `damage Capture 1 minecraft:generic`, wait 20 ticks, then run `kill Capture`.
+5. Respawn. Let a second player fly in a held column, above the maximum height of the world.
+
+Expected result:
+
+- In step 1, the boat, the pig and the local player do not tick after the boat enters the held column.
+  Their ages do not change. The view of the vanilla client shakes (CENTS-DEV-004).
+- In step 2, the hurt time of the local player stays 10. It decreases after step 3.
+- In step 4, the hurt time decreases in each tick. The death time increases to 20, and the image rolls.
+- In step 5, the age of the second player increases in each tick, and its movement is smooth.
+
+### CENTS-E16: Rotations out of the range of the pitch
+
+A scripted server or a proxy sends the packets to the vanilla client. A vanilla server does not send
+them. Read the rotation of the entity on the client after each step.
+
+1. Add a pig with `minecraft:add_entity`. Send `minecraft:entity_position_sync` with the same
+   position, the yaw 400 and the pitch 120.
+2. Wait 10 ticks. Expected: the yaw 40 and the pitch 90. Send `minecraft:teleport_entity` with each
+   relative flag, a zero position and the pitch −40. Wait 10 ticks. Expected: the pitch 50.
+3. Send the packet of step 1 again. Then send the teleport of step 2 in the same tick. Wait 10 ticks.
+   Expected: the pitch 80.
+4. Send `minecraft:teleport_entity` 100 blocks away with the relative pitch flag and the pitch 10.
+   Expected: the current pitch is 90, and the previous pitch is 90 in the next frame.
+5. Do steps 1 to 3 with an item and with an experience orb. Expected for the item in step 3: the pitch
+   50, because an item has no interpolation.
+
+### CENTS-E17: In-water flag on the client
+
+Record the in-water flag of each client entity after each client tick. Do the parts 1 to 3 of
+`entity-fluids.md`, E7, with the vanilla client near the pool. Expected:
+
+- the flag of the falling block is false in each tick;
+- the flag of an item, a TNT, a minecart and an arrow changes in the tick in which the client moves
+  the entity into the water;
+- the flag of a pig, a boat and a frog changes in the first tick that starts its test in the water.
+
+### CENTS-E18: Eye height and box by state
+
+Step 1 uses the vanilla server only. The other steps use a vanilla client with the hitboxes on.
+
+1. Freeze the ticks. Summon each baby of CENTS-RIDE-010, each base and each factor of the state,
+   with the tag `NoGravity`. For each entity, run
+   `execute as <entity> at @s anchored eyes positioned ^ ^ ^ run summon marker`. The `y` of the
+   marker less the `y` of the entity is the eye height. For example, it is 1.3 for a slime with
+   `Size:3` (the size 4), 0.40625 for a baby pig and 0.8125 for a baby pig with the scale 2.
+2. Put a light source so that the light level changes at 1 block above the feet of the slime. The
+   slime has the light of the upper block.
+3. Summon a shulker with `Peek:100b` and the tag `NoAI`. Aim above its closed shell.
+   Expected: the shulker is the target.
+4. Make a polar bear stand. Aim above its closed height. Expected: the polar bear is the target.
+
+### CENTS-E19: Sizes, first spawn setup, climb and water drag of mobs, on a server
 
 This experiment uses the vanilla server and a bot, not the vanilla client. Its input is
 `tools/vanilla-server/experiments/mob-sizes-and-moves/`. The README of that directory gives the
@@ -2168,6 +2458,6 @@ Steps:
 4. Do the parts "First spawn setup", "Climb" and "Water" of the README.
 
 Result of steps 1 to 3: each box and each eye height is the value of CENTS-RIDE-010. In step 4, the
-part "First spawn setup" confirms TRK-SUM-008 of `entity-tracking.md`. The part "Climb" records the
+part "First spawn setup" confirms TRK-SUM-011 of `entity-tracking.md`. The part "Climb" records the
 velocity of a mob at a wall and in a climbable block. The part "Water" records the velocity of a mob
 in still water.

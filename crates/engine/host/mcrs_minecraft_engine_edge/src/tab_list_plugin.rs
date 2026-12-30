@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_channel::OnlinePlayers;
 use mcrs_minecraft_engine_connection::server_side_connection_event::Leave;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
-use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
+use mcrs_minecraft_engine_player_state::{ClientInfoPlugin, PlayerAppearance};
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors};
 use mcrs_minecraft_engine_shared::{GameProfile, RowSight};
 use mcrs_minecraft_engine_tab_list::{
@@ -40,7 +40,7 @@ impl Plugin for TabListPlugin {
             (
                 receive_nodes.run_if(on_message::<OutboundTabNode>),
                 receive_views.run_if(views_changed),
-                show_hats.run_if(any_match_filter::<Changed<ClientInfo>>),
+                show_hats.run_if(any_match_filter::<Changed<PlayerAppearance>>),
                 measure_latency.run_if(any_with_component::<Latency>),
                 send_changes.run_if(lists_changed),
             )
@@ -126,8 +126,8 @@ fn new_player(
         dimension,
         session_list: world.get::<ViewsList>(anchor).map(|views| views.0),
         hat: world
-            .get::<ClientInfo>(connection)
-            .is_some_and(|info| info.displayed_skin_parts.hat()),
+            .get::<PlayerAppearance>(connection)
+            .is_some_and(|appearance| appearance.skin_parts.hat()),
         latency: world
             .get::<Latency>(connection)
             .map_or(0, |latency| latency.0),
@@ -229,13 +229,13 @@ fn receive_views(
 }
 
 fn show_hats(
-    changed: Query<(&HostAnchorRef, &ClientInfo), Changed<ClientInfo>>,
+    changed: Query<(&HostAnchorRef, &PlayerAppearance), Changed<PlayerAppearance>>,
     sessions: Query<&Session>,
     mut lists: ResMut<TabLists>,
 ) {
-    for (anchor, info) in &changed {
+    for (anchor, appearance) in &changed {
         if let Ok(session) = sessions.get(anchor.0) {
-            lists.show_hat(session.0, info.displayed_skin_parts.hat());
+            lists.show_hat(session.0, appearance.skin_parts.hat());
         }
     }
 }

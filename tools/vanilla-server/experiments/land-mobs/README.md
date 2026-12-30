@@ -1,6 +1,6 @@
 # land-mobs
 
-The experiment TRK-E9 of `docs/spec/entity-tracking.md`: the spawn bundle and the head limits of the land
+The experiment TRK-E12 of `docs/spec/entity-tracking.md`: the spawn bundle and the head limits of the land
 mobs of TRK-TYPE-006. The script of `../translation-776` runs it. A bot joins; no vanilla client runs.
 
     python3 -I commands.py >COMMANDS

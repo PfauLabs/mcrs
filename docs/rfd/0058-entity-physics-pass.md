@@ -58,8 +58,8 @@ Each statement is a read of the code unless it says otherwise.
   `run_block_simulation` runs the block ticks in `TickSet::WorldWrite`. So the pass and the AI
   read the blocks of the end of the previous tick with the writes of the players of this tick. A
   fall starts just after the block tick, so the pass of the next tick reads the cell that it left.
-- The AI applies a decision in the tick in which it makes it. It runs after `TickSet::ClientInput`
-  and before `TickSet::Simulate` (AIT-LAG-013).
+- The AI applies a decision in the tick in which it makes it. It runs in `TickSet::Decide`,
+  after `TickSet::ClientInput` and before `TickSet::Simulate` (AIT-LAG-013).
 - No crate has a passenger or a vehicle relation.
 - No code stores a velocity of a player on the server. The own client of a player owns that
   velocity.
@@ -116,12 +116,12 @@ request message. This table gives the present writers.
 
 | Component | Crate | Writers on the server | Writers on the client |
 |---|---|---|---|
-| `Transform` | `mcrs_minecraft_engine_entity` | the pass; for a player, the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player; for another entity, `EntityTeleportRequest` | the receive systems, the passengers, the orb move, the local step |
-| `Velocity` | same | the pass; the knockback of a mob; `EntityTeleportRequest`. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
-| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player; `EntityTeleportRequest` | the receive systems; the pass, for a simulated entity |
-| `FallDistance` | `mcrs_minecraft_engine_entity` | the pass; the accepted moves, the respawn and the restore of a player | the pass |
+| `Transform` | `mcrs_minecraft_motion_state` | the pass; `EntityTeleportRequest`; for a player, also the accepted moves, `apply_player_requests`, the restore at the join and each system that moves the player | the receive systems, the passengers, the orb move, the local step |
+| `Velocity` | same | the pass; the knockback of a mob; `EntityTeleportRequest`, for a mob. A server player does not have it | the receive systems, `tick_velocities`, `stop_passengers`, the local step |
+| `OnGround` | `mcrs_minecraft_motion_state` | the pass; the accepted moves of a player; `EntityTeleportRequest`; `apply_player_requests`, for the arrival of a teleport | the receive systems; the pass, for a simulated entity |
+| `FallDistance` | `mcrs_minecraft_motion_state` | the pass; the accepted moves, the respawn and the restore of a player | the pass |
 | `Contacts` | `mcrs_minecraft_engine_entity_motion` | the pass | the pass |
-| `BodyRotation` | `mcrs_minecraft_engine_entity` | the pass, with the body turn; `EntityTeleportRequest` | the pass |
+| `BodyRotation` | `mcrs_minecraft_motion_state` | the pass, with the body turn; `EntityTeleportRequest` | the pass |
 | `NoGravity` | `mcrs_minecraft_engine_entity_motion` | the spawn | the spawn, the receive systems |
 
 - The spawn of a body gives each component its start value.
@@ -141,6 +141,48 @@ request message. This table gives the present writers.
 - The motion replication appends a written body to `Movers`, because only it reads the list. One
   system does this for a `Still` body. A second system does this in a frozen game.
 - A writer of `Velocity` does not write the velocity of a `Still` body.
+
+### One teleport request
+
+A teleport of a player and of a mob is one command, `EntityTeleportRequest` of
+`mcrs_minecraft_engine_player_state`. This supersedes `PlayerTeleportChange` and the teleport
+request that refused a player.
+
+- The request triggers `EntityTeleportChange` before the move. An observer cancels the move or
+  changes its destination.
+- What the observers queued applies before the move. The request then reads the entity again. An
+  entity that is gone gives a refusal and no `EntityTeleported`.
+- An observer can queue a second teleport of the same entity. That teleport completes first and has
+  its own event. The place in the event of the first request is then the place of the second
+  teleport, not the place before the request.
+- Each completed move triggers `EntityTeleported` one time. It carries the place that the entity
+  left, and the `spot` of the arrival. With `ArrivalSpot::WorldSpawn` the place is not final: the
+  search for the ground of the world spawn can follow. A move that is refused, cancelled or lost has no such event.
+- For a mob and for a player that stays, `EntityTeleported` occurs inside the request. The
+  components have their new values, and the position packet is in the queue. When a level entry or a
+  level load waits for the player, the event occurs at the placement that completes it.
+- For a player that changes dimension, `EntityTeleported` occurs only in the new dimension. It
+  occurs after the placement and the position packet. The old place crosses in the arrival.
+- A join, a respawn, a repeat of a position packet and a movement correction trigger neither event.
+- A mob does not change dimension (CMD-TP-023).
+- The request sets the on-ground flag of a player (CMD-TP-024). For a player that changes
+  dimension, the new dimension sets it.
+- One function places a player, for the request and for `apply_player_requests`.
+- The last order for the place of a player wins. The request itself replaces what waits, before it
+  triggers `EntityTeleported`. Thus a placement that an observer of the event writes stays.
+- A teleport discards a plain placement that waits for the player. It takes over a level entry, or a
+  placement that starts a level load. The teleport gives the place. The replaced order gives
+  the kept data and the place that the player left. The player then moves one time, at that entry,
+  with one position packet and one `EntityTeleported`.
+- `engine_player_state` owns the queues of the placements, the level entries and the departures.
+- `DepartureRequests` alone holds the destination of a player that leaves. A respawn in another
+  dimension is an order there. A later teleport takes it over: the client gets one respawn packet
+  with the kept data of the respawn, and the player appears at the place of the teleport. When that
+  place is in the present dimension, the departure becomes a level entry of that dimension.
+- The fields of `Arrival` are private. Its constructors take the resolved transform and the
+  relative step, so that the packet and the server agree.
+- A later portal uses this request. This supersedes `ChangeDimensionRequest` and its cause.
+  It also supersedes `RespawnDepartureRequest`.
 
 ## Design
 
@@ -165,13 +207,17 @@ request message. This table gives the present writers.
   write queue"). The health of a player has no form of its owner yet (open question 11).
 - The plugin of an owner initializes each resource that its systems read. A plugin adds each plugin
   whose components its systems read, when that plugin is not in the app. `EntityPhysicsPlugin`,
-  `DamagePlugin` and `PlayerDeathPlugin` add `MobAttributesPlugin`. `HealthRequestPlugin` adds
-  `HurtTimerCountPlugin`.
+  `HealthPlugin` and `PlayerDeathPlugin` add `MobAttributesPlugin`. `DamagePlugin` adds
+  `HealthPlugin`. `HealthRequestPlugin` adds `HurtTimerCountPlugin`.
 - A host adds only the plugin that it needs, and not the plugins that this plugin adds. Bevy panics
   when a host adds `MobAttributesPlugin` after a plugin that added it.
 - A system whose population always has `Attributes` reads it as a required term of its query. It
   uses no default for an entity without `Attributes`. Open question 13 lists the readers that are
   not checked.
+- Superseded: a spawn does not compare a start with the motion row. An observer of the kind of the
+  entity adds the motion components that the type needs and that the caller did not give. See
+  [RFD 67](0067-plugin-owned-entities.md), "A spawn is a bundle". The old text of this item and of
+  the next one follows.
 - The start of a body has two types. `LivingStart` holds the orientation and the gait, and
   `LifelessStart` does not. `spawn_motion` and `spawn_server_entity` compare the start with the motion
   row of the entity type. On a mismatch they insert nothing and return a `BodyStartError`.
@@ -212,13 +258,13 @@ temporal fact. A command is truth with one source.
 | `InSection`, `SectionEntities` | `mcrs_minecraft_engine_section` | the section membership plugin of `mcrs_minecraft_engine_world` | materialized derived |
 | `LargestEntity` (resource) | same | the section membership plugin | materialized derived, it only grows |
 | `Shoved` | `mcrs_minecraft_engine_entity_motion`, private | the push step writes it; the pass takes it | temporal fact of one step |
-| `Health`, `HurtTimers`, `Dying` | `mcrs_minecraft_engine_damage` | the apply of the hits; `apply_health_requests`; `count_timers`; `cool_players`; `count_player_timers`; `clamp_health` | truth |
+| `Health`, `HurtTimers`, `Dying` | `mcrs_minecraft_engine_health` | the apply of the hits; `apply_health_requests`; `count_timers`; `cool_players`; `count_player_timers`; `clamp_health` | truth |
 | `HitRecord` | same | the apply of the hits | truth |
 | `Air` | `mcrs_minecraft_damage`; the damage plugin gives it to each `Player` | the air step, with its feature; `apply_health_requests` | truth |
 | the timer work list | same | the apply of the hits, `apply_health_requests` and the insert hook of `HurtTimers` add; the count systems remove | materialized |
 | the immunity table by entity type | same | one system, when the registries change | materialized derived |
 | `Attributes` (holds `AttributeInstances`) | `mcrs_minecraft_engine_mob_attributes` | `apply_attribute_edit` | truth |
-| `TeleportSync`, `PlayerSprinting` | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; `teleport` | truth |
+| `TeleportSync`, `PlayerSprinting` | `mcrs_minecraft_engine_player_state` | the packet observers; `apply_player_requests`; for `TeleportSync`, `EntityTeleportRequest` | truth |
 | `EntityUuid`, `EntityType` | the key crates | only the spawner | truth, fixed at the spawn |
 | `Steering` | `mcrs_minecraft_motion_state` | `decay_steering`, then `navigate_mobs` or `search_paths` for a mob with a `Navigation`, or a system in `MobSet::Order` or `MobSet::Override` for a mob without one | command |
 | `Navigation` | `mcrs_minecraft_mob_control` | the orders: the mind in `think_mobs<A>`, then each system in `MobSet::Order` and `MobSet::Override`; the result: `navigate_mobs` and `search_paths` | truth; the order is a command |
@@ -248,7 +294,8 @@ These values are derived at each read, and no component holds them:
 - The step test `ticked` over `Ref<Age>`.
 
 These are temporal facts, which are messages: `Damaged`, `Died`, `AttributeChanged`,
-`EntityDamaged` on the client, `MobSpawned`, `MobSwung`, and `StepFact` with its feature.
+`EntityDamaged` on the client, and `StepFact` with its feature. An observer of `Add<Mob>` sees a new
+mob, so no message reports it.
 
 These are requests: the hit lists `PendingHits` and `CommandHits`, the player request and the
 health request. `BodyRequest` and the local request are superseded. `AttributeEdit` is an event: its
@@ -256,7 +303,9 @@ observer applies it at the trigger, so a later packet of the same tick reads the
 
 ### Tick phases
 
-The phases are those of `TickSet`. The sync points are the ends of the phases.
+The phases are those of `TickSet`. A sync point is a point where the world applies the commands that
+systems queued. Each phase ends with a sync point. The section "What a phase queues" lists the sync
+points inside the phases.
 
 1. **Commands**, in `FixedPreUpdate`, after `DimInboxDrain::After` and the dispatch of the inbound
    packets. After each command with an effect, the executor runs `CommandSettle`.
@@ -265,9 +314,9 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
    of the attack packets apply in packet order (ATK-ORD-002), and then the body and player
    requests. These call points have no gate, so they also act in a frozen or paused game. The body
    requests are superseded.
-4. **Count**: `count_timers` for each entity that is not a player, in `DamageSet::Count`, with the
+4. **`Decide`, count**: `count_timers` for each entity that is not a player, in `HealthSet::Count`, with the
    freeze gate (DMG-ORD-001 step 1).
-5. **AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
+5. **`Decide`, AI**: first, the input of each mob that ticks decays. Then four sets run. `MobSet::Think`
    evaluates the minds, which give their orders to the `Navigation` of their mob. `MobSet::Order`
    holds the other systems that order or stop a mob, and `MobSet::Override` those that must have the
    last word.
@@ -281,23 +330,54 @@ The phases are those of `TickSet`. The sync points are the ends of the phases.
 8. **`Simulate`, drain**: one system moves the outbox to the hit list. It despawns the removed
    bodies in one batch, sorted by key, so the entity ids do not depend on the count of threads.
 9. **`WorldWrite`**: the block phases first. Then `DamageSet::Collect` to `DamageSet::Apply`
-   for the hits of the pass. Then `DamageSet::PlayerTick`, the tick of each player with no freeze
+   for the hits of the pass. Then `HealthSet::PlayerTick`, the tick of each player with no freeze
    gate (DMG-PLR-002):
-   `DamageSet::PlayerCooldown`, `DamageSet::PlayerCollect` to `DamageSet::PlayerApply`, and
-   `DamageSet::PlayerCount`. Then the effect tick of each player (EFX-TCK-001). Then
-   `DamageSet::Report`. Then the body, player and health
-   requests apply, before `Project`. The body requests are superseded.
+   `HealthSet::PlayerCooldown`, `DamageSet::PlayerCollect` to `DamageSet::PlayerApply`, and
+   `HealthSet::PlayerCount`. Then the effect tick of each player (EFX-TCK-001). Then
+   `DamageSet::Report`. Then the drops of the dead players, the respawns and the entry into a level
+   run, and the health and player requests apply, before `Project`. The body requests are superseded.
 10. **Merge point**: the grants of the AI proposals (AIT-CPL-002) and the claim arbitration
     (PHY-CMP-017). They are not requests, and this RFD does not design them.
 11. **`Project` and `Output`**: replication, as RFD 57 states.
 
-The section links move at two points: `SectionMembershipSet::AfterClientInput`, between
-`ClientInput` and `Simulate`, and `SectionMembershipSet::AfterPass`, after the pass. An insert of
+The section links move at two points: `SectionMembershipSet::AfterPlayerMoves`, at the end of
+`ClientInput`, and `SectionMembershipSet::AfterPass`, after the pass. An insert of
 `Transform` moves a link at once. So the push step reads a player after the moves that the server
 accepted in this tick (PHY-CMP-021), and it finds a spawn or a teleport of this tick. The push step
 and the pass are a chain in `MotionSteps`, so one freeze gate covers both. The push step only reads
 positions. Thus each mob sees the positions of the start of the step, and no copy of a position is
 necessary. `ItemEntitySet` runs after `AfterPass`.
+
+### What a phase queues
+
+A command that a system queues in one phase is visible in the next phase. A sync point inside a phase
+exists only when the body of a later system of the same phase reads what an earlier system queued.
+All systems of the world stop at a sync point, so each one must have a reader:
+
+| Place | What is queued before it | What reads it after it |
+|-|-|-|
+| `Decide`, after `MobSet::Think` | the changes that a mind makes to its mob | the systems of `MobSet::Alert` |
+| `Decide`, after `MobSet::Alert` and before `MobSet::Walk` | the orders and the anger of the mobs | the check of the orders, then the walk |
+| `Simulate`, before the item and orb steps | the motion parts of new entities | the systems that step these entities |
+| `Simulate`, before the push | the entity ids and the parts of a new body | the push and the pass |
+| `Simulate`, after `SectionMembershipSet::AfterPass` | the results of the pass | the items, the effects and the falling blocks |
+| `Simulate`, at `FallingBlockSet::LandingReview` | `Landed` | the review and the landings |
+| `WorldWrite`, before the apply of the hits | `PendingFall` and the respawn requests | the review of the falls, the air of the players and the hits |
+| `WorldWrite`, after the apply of the hits | `Dying` and the falling blocks | the counts of the players |
+| `WorldWrite`, after `DamageSet::Report` | the changes that a reader of a death makes, and the items of the closed menu | the drops and the death messages |
+| `WorldWrite`, after the respawns | the start state of a new life | `apply_health_requests` and `enter_levels` |
+| `Project`, two times | the columns, the sections and the facts about the players | the section stages and tickets, then the wake of the blocks and the death screen |
+| after `Project` | the new sections and the slot writes of plugins | the fetch of the section data, the launch of the drops |
+| before `Output` | the item entities of the drops | no engine system: Bevy puts a sync point before each exclusive system, here the save of the players |
+
+The systems between `Project` and `Output` are the fetch of the section data, `InventorySet::Drops`
+and `InventoryServerSet::Sync`. They read what `Project` queued and finish before `Output`, so a
+system of `Output` finds each packet of the tick.
+
+The order of two systems inside a phase thus uses `after_ignore_deferred`, `before_ignore_deferred`
+or `chain_ignore_deferred`. A plain edge states that the later body reads what the earlier system
+queued. The skipped sync point moves on: the next plain edge of the later system applies the commands
+of both. An edge on a set gives this duty to each system of the set.
 
 ### The write queue
 
@@ -311,10 +391,21 @@ A request to an entity goes to the owner of the component. Each kind of request 
 | `CommandHits` | the hits of one command | the damage plugin, in `CommandSettle` |
 | `BodyRequest` | superseded | none |
 | player request | a placement, a sprint stop | the player motion plugin |
-| health request | a reset (respawn) or a set (client packets) | the damage plugin |
+| `LifeReset` | the end of the old life of a player, at a respawn | each owner of a value that lasts one life, in an observer |
+| `Revived` | the start of the next life of a player, after all resets applied | plugins, in an observer |
+| health request | a set by a plugin or a client packet, or a reset on the client (login, respawn) | the health plugin |
 | restore | the values of a save, through the persisted codec of the owner | the owner, at the load |
+| `EffectEdit` | add or remove an effect, clear the effects | the effect plugin, when the command applies, after `EffectEditReview` |
 | `AttributeEdit` | put or remove a modifier, set a base, replace an instance, clear the modifiers, reset to the bases | the attribute plugin, at the trigger |
 | local request | superseded | none |
+
+**The two events of a respawn.** The observers of one event have no order, so a reset and a plugin
+cannot share one event. `respawn_players` triggers `LifeReset` and then `Revived`. The commands of the
+first event apply before the second event starts. An owner resets its value in place, and drops its
+queued requests of the old life, in `LifeReset`. Health follows the same rule: the health plugin does not
+queue the reset. Thus a value of these owners that a plugin writes in `Revived` stays. The position is
+different: the place of a respawn is `RespawnRequest.transform`. `enter_levels` applies it after
+`Revived`, so a placement that an observer of `Revived` requests does not stay.
 
 **Hits.**
 
@@ -394,9 +485,10 @@ order. The push step puts its crowd candidates in `CrowdCandidates`.
 - A command handler reads the world and puts its effects in the outbox of the command. An effect
   pushes a hit or sends a request. It writes no owned component.
 - After a command whose outbox had an effect, `settle` runs `CommandSettle` one time.
-- Each owner adds its call point system to `CommandSettle`: the hits, then the body and player
-  requests. So each kind of request keeps one apply function. The body requests are superseded. An `AttributeEdit` needs no call
-  point, because it applies at the trigger.
+- Each owner adds its call point system to `CommandSettle`: the hits, then their reports. So each
+  kind of request keeps one apply function. An `AttributeEdit`, an `EffectEdit` and an
+  `EntityTeleportRequest` need no call point, because they apply at once. **Superseded**: the body
+  requests and the player requests had a call point.
 - The run applies only `CommandHits`, in the order of the pushes. The hits of an attack packet
   stay in `PendingHits` for the packet phase.
 - The run drains each request message, also one that another system sent after the last call
@@ -424,14 +516,16 @@ reader of the health.
     that is present while the health is 0 or less.
   - `follow_health` covers each write in place by the owner, which gives no hook: the apply of the
     hits, the apply of the health requests and `clamp_health`. It gives the cause `Death`.
-- The dying test is `Has<Dying>`, for the pass, the AI and the pose.
+- The dying test is `Has<Dying>`, for the pass, the AI of the mob itself and the pose. The choice of a
+  target and the air of a player test `Health::has_health`, because they can run before the commands
+  of a hit apply.
 - The timers are counts, not end ticks. The save keeps counts (DMG-HIT-006), and a body that does
   not tick must not count.
 - Each counter has one function in `mcrs_minecraft_damage`. Three systems call them, and each visits
   only the timer work list.
 - `count_timers` skips a body with `MotionHold`. It has the same tick test as the pass.
 - `max_health` is one function. `clamp_health` reads `AttributeChanged` and lowers the health in
-  `DamageSet::Clamp`, on the server only (DMG-ATT-001).
+  `HealthSet::Clamp`, on the server only (DMG-ATT-001).
 - `HitGate` and `Defence` are values that `Defences` builds at each hit, in two stages. The gate
   reads the immunity table and `PlayerGameMode`. `Defence` reads the attributes only for a hit that
   the gate accepts. `/damage` uses the same builder.
@@ -445,7 +539,7 @@ The order of one tick follows DMG-ORD-001, DMG-DTH-003 and DMG-PLR-002:
 5. The apply of the own hits of the players.
 6. `count_player_timers` for each player: hurt time, death time.
 7. `DamageSet::Report`.
-8. The reset of a respawn, then `clamp_health`.
+8. The respawns with their two events, then the health requests, then `clamp_health`.
 
 A body that is not a player and has a death time of 20 or more does no step. The pass appends its
 removal before the kernel runs (PHY-ORD-019). A player is removed from its viewers when its death
@@ -504,7 +598,8 @@ motion facts of an entity type. It gives the row at each step, and no component 
 - The table gives no row for a player. On the client, a separate gate selects the types that the
   client steps.
 - The table is not in `mcrs_minecraft_motion_state`. That crate builds without std, and the type
-  data crate needs std.
+  data crate needs std. (Superseded: that crate uses std, because it holds `Rotation`, the
+  limited form of `Look`, and the crate of `Look` needs std.)
 - Each kind has one owner of its lifetime. `age_items` of `mcrs_minecraft_vanilla_item_entity`
   ends an item. The row of an experience orb holds its lifetime: the pass reports the expiry, and
   `despawn_expired` of `mcrs_minecraft_engine_physics` despawns the orb.
@@ -674,7 +769,7 @@ The owner crates depend in one direction.
 - `EntityType` of `mcrs_minecraft_entity_type_key` is a component under its `bevy` feature.
 - `Knockback` and its function are in the rules crate `mcrs_minecraft_damage`.
 - Each owner crate has a request plugin and a server plugin. The client adds only the request
-  plugin, and `HurtTimerCountPlugin` of the damage crate for the timers of the local player.
+  plugin, and `HurtTimerCountPlugin` of the health crate for the timers of the local player.
 
 ### Extension points
 
@@ -688,7 +783,7 @@ A host changes the motion through the data of the game, not through a parallel m
 | the mind and the path costs of a mob type | a `KindMindPlugin` for the kind marker. For a kind without one, `set_default_mind` from an own observer. For a vanilla mob, disable its plugin or use `set_mind` |
 | a position | a teleport request or an insert of `Transform`. The body request is superseded |
 | a velocity, the on-ground flag, `NoGravity`, an impulse, a knockback, a rotation | a write of the component |
-| a teleport of an entity that is not a player | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it or changes its destination `to` |
+| a teleport of a player or a mob | the command `EntityTeleportRequest`; an observer of `EntityTeleportChange` cancels it or changes its destination `to`; an observer of `EntityTeleported` acts after it. The request for a mob alone is superseded |
 | the move rules of a player (#1295) | the command `MoveRules` |
 | a hit | the push function of the hit list, and a filter in the filter set of its apply point |
 
@@ -720,8 +815,8 @@ A planned feature follows these rules:
 
 - A feature never takes mutable access to an owned component. A missing request kind comes to the
   owner crate with the feature.
-- `Air` is an owned component of the damage plugin. Each `Player` has it, and a health request
-  resets it. A mob gets it together with its air step and the maximum of its type (ENV-AIR-001). The air step pushes the drowning hit.
+- `Air` is a component that `HurtTimerCountPlugin` of the health crate gives to each `Player`. The
+  respawn of a player resets it. A mob gets it together with its air step and the maximum of its type (ENV-AIR-001). The air step pushes the drowning hit.
 - A hit of the base entity tick of a player is written in `DamageSet::PlayerCollect` and applies in
   `DamageSet::PlayerApply`.
 - A hit of the base entity tick of an entity that is not a player gets one more run of the apply of
@@ -910,3 +1005,7 @@ while the grid exists.
 2026-12-28: the section links are the one spatial index of entities. This supersedes the body grid,
 the rebuild and the part of RFD 84 about the grid. The sections "The push neighbours" and "The
 merge of dropped items" give the design.
+
+2026-12-30: one request moves a player and a mob. This supersedes the request for a mob alone, the
+separate event of a player and the call point of the player requests. Section "One teleport
+request" gives the design.
