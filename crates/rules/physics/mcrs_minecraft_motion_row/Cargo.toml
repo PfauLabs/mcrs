@@ -12,4 +12,5 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_pose.workspace = true

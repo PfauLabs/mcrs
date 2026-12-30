@@ -6,7 +6,6 @@ mod entity_data_plugin;
 mod entry_changes;
 mod entry_table;
 mod entry_value;
-mod insert_kind;
 mod interaction_values;
 mod item_frame_values;
 mod mob_values;
@@ -30,7 +29,6 @@ pub use entry_changes::{
 };
 pub use entry_table::{EntryKinds, EntryTable, read_entries_of};
 pub use entry_value::{BitsValue, EntryData, EntryValue, EntryView};
-pub use insert_kind::insert_kind;
 pub use interaction_values::{InteractionHeight, InteractionResponse, InteractionWidth};
 pub use item_frame_values::{Front, ItemRotation};
 pub use mob_values::{Climbing, LeftHanded, NoAi};

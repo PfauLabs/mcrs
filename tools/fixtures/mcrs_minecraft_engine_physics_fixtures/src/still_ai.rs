@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_mob_ai::MindCommandsExt;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-use mcrs_minecraft_entity_kind::HeadLimits;
+use mcrs_minecraft_entity_kind::is_mob;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::MobGoals;
 use mcrs_minecraft_mob_ai::AiRules;
@@ -66,10 +66,7 @@ impl Plugin for StillAiPlugin {
 
 fn give_still_ai(add: On<Add<Mob>>, mobs: Query<&EntityType>, mut commands: Commands) {
     let mob = add.event().entity;
-    if mobs
-        .get(mob)
-        .is_ok_and(|&kind| HeadLimits::of(kind).is_some())
-    {
+    if mobs.get(mob).is_ok_and(|&kind| is_mob(kind)) {
         commands.entity(mob).set_default_mind(StillAi);
     }
 }

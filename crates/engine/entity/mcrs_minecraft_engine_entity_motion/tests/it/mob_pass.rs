@@ -580,6 +580,7 @@ fn an_entity_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
 
 #[test]
 fn an_entity_at_rest_for_a_step_shows_no_change() {
+    const TICKS_UNTIL_A_MOB_RESTS: u32 = 21;
     let mut app = app(Crowding::default());
     let still = DVec3::new(0.5, 64.0, 0.5);
     let zombie = mob(&mut app, 1, still);
@@ -598,7 +599,7 @@ fn an_entity_at_rest_for_a_step_shows_no_change() {
         },
     );
     app.world_mut().flush();
-    for _ in 0..10 {
+    for _ in 0..TICKS_UNTIL_A_MOB_RESTS {
         tick(&mut app);
     }
     let changes = |app: &App, entity: Entity| {

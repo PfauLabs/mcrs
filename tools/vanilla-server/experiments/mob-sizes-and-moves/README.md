@@ -1,6 +1,6 @@
 # mob-sizes-and-moves
 
-This experiment measures the sizes of the babies, the first
+The experiment CENTS-E19 of `docs/spec/client-entities.md`. It measures the sizes of the babies, the first
 spawn setup, the climb of a spider and the water drag of some mobs. The script of `../translation-776` runs
 it. A bot joins; no vanilla client runs.
 

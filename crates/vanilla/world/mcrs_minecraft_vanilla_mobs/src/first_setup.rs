@@ -1,6 +1,13 @@
 use bevy_ecs::system::EntityCommands;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_entity_data::LeftHanded;
-use mcrs_minecraft_entity::is_ageable;
+use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+use mcrs_minecraft_entity::attribute_bases;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_attribute::InstanceModifier;
+use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_data_key::chicken_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::cow_sound_variant_keys;
 use mcrs_minecraft_entity_data_key::pig_sound_variant_keys;
@@ -15,18 +22,20 @@ use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 
 const LEFT_HANDED: f64 = 0.05;
+const FOLLOW_RANGE_SPREAD: f64 = 0.11485;
 
-pub fn insert_first_looks(
+pub fn insert_first_setup(
     mut mob: EntityCommands,
     entity_type: EntityType,
     uuid: &EntityUuid,
     tick: u64,
     registries: Option<&Registries>,
 ) {
-    if !is_ageable(entity_type) {
+    if entity_type == EntityType::CaveSpider {
         return;
     }
     let stream = KeyedStream::new(uuid, tick);
@@ -62,6 +71,18 @@ pub fn insert_first_looks(
     }
     if stream.unit(1) < LEFT_HANDED {
         mob.insert(LeftHanded(true));
+    }
+    if let Some(mut instances) = attribute_bases(entity_type).map(AttributeInstances::new) {
+        let bonus = InstanceModifier::new(
+            rl!("minecraft:random_spawn_bonus").to_buf(),
+            FOLLOW_RANGE_SPREAD * (stream.unit(2) - stream.unit(3)),
+            ModifierOperation::AddMultipliedBase,
+            ModifierKind::Permanent,
+        );
+        if let Err(error) = instances.apply(Attribute::FollowRange, &InstanceEdit::Put(bonus)) {
+            tracing::warn!(?entity_type, ?error, "the follow range bonus is refused");
+        }
+        spawn_attributes(mob, instances);
     }
 }
 
