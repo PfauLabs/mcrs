@@ -578,7 +578,8 @@ These rules have no result yet:
   the order of the counts.
 - **mcrs:** one straight segment with no axis order. For the contact blocks of a player, the
   accepted moves of one tick are one segment. The effects do not run in the order of the counts.
-- **Reason:** the engine does not keep each move and its axis order.
+- **Reason:** the contacts of a tick then depend only on the positions at its start and its end. The
+  number of moves that arrive in one tick does not change them.
 - **Visible to the client:** yes, for a move that turns a corner. mcrs can find a contact that the
   game does not find, and the reverse.
 - **Bug reference:** none.
