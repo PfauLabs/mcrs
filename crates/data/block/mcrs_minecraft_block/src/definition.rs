@@ -334,11 +334,6 @@ impl BlockDefinitions {
     }
 
     #[inline]
-    pub fn replaces_block(&self, old: BlockStateId, new: BlockStateId) -> bool {
-        self.block_index(old) != self.block_index(new)
-    }
-
-    #[inline]
     pub fn id_of(&self, identifier: &str) -> Option<Id<Block>> {
         self.ids
             .get(&ResourceLocation::read(identifier).ok()?)

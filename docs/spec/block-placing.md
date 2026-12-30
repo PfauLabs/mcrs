@@ -432,7 +432,8 @@ Section 10.2 states the known defects of mcrs against these rules: the use of th
   (`block-connections.md`, CON-RUN-006);
 - each neighbour that the support test of the placed block reads (PLC-SUP-001);
 - the position of the other part of a block with two parts (PLC-PRT-002);
-- the four side positions of a door (PLC-PRT-005).
+- the four side positions of a door (PLC-PRT-005);
+- the neighbours that a chest reads (`chest-pairs.md`, CHP-PLC-005).
 
 When one of these positions is in a section that is not *loaded* (`block-simulation.md`,
 SIM-SET-003), the server refuses the request. The block does not change. The placer gets one
@@ -692,7 +693,7 @@ PLC-STA-006, are `unresolved`. Section 11 (U3) holds them.
 | Result | Tested blocks |
 |--------|---------------|
 | `facing` is the direction of the look | stairs, door, bed, fence gate |
-| `facing` is the opposite direction | furnace, chest, trapdoor, carved pumpkin, repeater, glazed terracotta, lectern |
+| `facing` is the opposite direction | furnace, chest (without sneak, see CHP-PLC-002), trapdoor, carved pumpkin, repeater, glazed terracotta, lectern |
 | `facing` is the direction after one quarter turn clockwise (south gives west) | anvil |
 
 **PLC-STA-002**. Direction from the pitch of the placer. A pitch below -45 is up and a pitch above 45 is
@@ -853,10 +854,11 @@ other rows have the look south:
 | air | glass or leaves, lower | left half | `hinge=right` |
 | air | soul sand, lower | left half | `hinge=left` |
 
-**PLC-PRT-006** (`black_box_confirmed`, semantic). A chest makes a pair with a neighbour chest of the
-same `facing`. Both chests change, in one `section_blocks_update`: the new chest has `type=left` and the
-old chest has `type=right`, for the tested placement. A chest with another `facing` stays `single`. When
-the placer sneaks, the new chest stays `single`, unless the clicked block is the neighbour chest.
+**PLC-PRT-006** (`black_box_confirmed`, semantic). A chest can join a neighbour chest.
+`chest-pairs.md`, CHP-PLC-001 to CHP-PLC-004, states when it joins and the state of both chests. When it
+joins, both chests change in one `section_blocks_update` if they are in the same section. Otherwise each
+change has its own `block_update`. The placement does not change a neighbour chest that does not join. A shape update of
+the placement can make a neighbour half without a partner a single chest (CHP-UPD-002).
 
 **PLC-PRT-007** (`design`, deviation, confidence high). The server writes both parts of a block before
 it sends the first shape update or neighbour update of the placement. Then it sends the updates of the

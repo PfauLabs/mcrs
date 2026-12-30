@@ -11,16 +11,25 @@ use rustc_hash::FxHashMap;
 use mcrs_minecraft_engine_bus::ColumnRequest;
 use mcrs_minecraft_engine_cells::{TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened, RoutedInput, ToDim};
+use mcrs_minecraft_engine_packet_events::PacketIds;
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_numeric::clear_scratch_to_peak;
 
 #[derive(Resource, Default)]
-pub struct DimInputs(FxHashMap<Entity, RoutedInput>);
+pub struct DimInputs(FxHashMap<Entity, Pending>);
+
+struct Pending {
+    input: RoutedInput,
+    unobserved: PacketIds,
+}
 
 impl DimInputs {
     pub fn insert(&mut self, dim: Entity) {
-        self.0.entry(dim).or_insert_with(|| RoutedInput::new(dim));
+        self.0.entry(dim).or_insert_with(|| Pending {
+            input: RoutedInput::new(dim),
+            unobserved: PacketIds::default(),
+        });
     }
 
     pub fn remove(&mut self, dim: Entity) {
@@ -32,13 +41,13 @@ impl DimInputs {
         let Some(pending) = self.0.get_mut(&dim) else {
             return false;
         };
-        pending.control.push(message);
+        pending.input.control.push(message);
         true
     }
 
     pub fn send_serverbound(&mut self, dim: Entity, packet: InboundPlayerPacket) {
         if let Some(pending) = self.0.get_mut(&dim) {
-            pending.serverbound.push(packet);
+            pending.input.serverbound.push(packet);
         }
     }
 
@@ -48,25 +57,37 @@ impl DimInputs {
         requests: impl IntoIterator<Item = ColumnRequest>,
     ) {
         if let Some(pending) = self.0.get_mut(&dim) {
-            pending.column_requests.extend(requests);
+            pending.input.column_requests.extend(requests);
         }
     }
 
     pub fn control(&self, dim: Entity) -> &[ToDim] {
         self.0
             .get(&dim)
-            .map_or(&[], |pending| pending.control.as_slice())
+            .map_or(&[], |pending| pending.input.control.as_slice())
     }
 
     pub fn serverbound(&self, dim: Entity) -> &[InboundPlayerPacket] {
         self.0
             .get(&dim)
-            .map_or(&[], |pending| pending.serverbound.as_slice())
+            .map_or(&[], |pending| pending.input.serverbound.as_slice())
+    }
+
+    pub fn set_unobserved(&mut self, dim: Entity, unobserved: PacketIds) {
+        if let Some(pending) = self.0.get_mut(&dim) {
+            pending.unobserved = unobserved;
+        }
+    }
+
+    pub(crate) fn is_unobserved(&self, dim: Entity, id: i32) -> bool {
+        self.0
+            .get(&dim)
+            .is_some_and(|pending| pending.unobserved.contains(id))
     }
 }
 
 pub(crate) fn dim_inputs_pending(inputs: Res<DimInputs>) -> bool {
-    inputs.0.values().any(|pending| !pending.is_empty())
+    inputs.0.values().any(|pending| !pending.input.is_empty())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -83,10 +104,10 @@ pub fn route_dim_inputs(
 ) {
     let mut peak = 0;
     for (&dim, pending) in &mut inputs.0 {
-        if !pending.is_empty() {
-            sort_by_arrival(&mut pending.serverbound, &mut keys);
+        if !pending.input.is_empty() {
+            sort_by_arrival(&mut pending.input.serverbound, &mut keys);
             peak = keys.len().max(peak);
-            routed.write(mem::replace(pending, RoutedInput::new(dim)));
+            routed.write(mem::replace(&mut pending.input, RoutedInput::new(dim)));
         }
     }
     clear_scratch_to_peak(&mut keys, peak);

@@ -3,6 +3,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{DetectChangesMut, Query, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, If, Res, ResMut, SystemParam};
+use mcrs_minecraft_block::block_entity_groups::BlockEntityGroups;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts, WorldKinds};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -25,6 +26,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random_tick::{Footprints, GameTick, RandomPicks, ShardId, Spread, StreamSeed};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
@@ -45,14 +47,16 @@ pub struct BlockRules<B> {
     behaviour: B,
     pub(crate) footprints: Footprints,
     facts: BlockFacts<WorldKinds>,
+    block_entity_groups: BlockEntityGroups,
 }
 
 impl<B: BlockBehaviour<WorldKinds>> BlockRules<B> {
-    pub(crate) fn new(behaviour: B, definitions: &Blocks) -> Option<Self> {
+    pub(crate) fn new(behaviour: B, definitions: &Blocks, registries: &Registries) -> Option<Self> {
         let states = || definitions.states();
         Some(Self {
             footprints: Footprints::new(states(), |state| behaviour.reach(state)),
             facts: BlockFacts::bake(definitions)?,
+            block_entity_groups: BlockEntityGroups::bake(definitions, registries),
             behaviour,
         })
     }
@@ -270,6 +274,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             view: &self.volume.view,
             block_entities,
             blocks: self.definitions,
+            groups: &self.rules.block_entity_groups,
             writes: &self.out.writes,
         }
     }
@@ -297,6 +302,7 @@ impl<B: BlockBehaviour<WorldKinds>> Stepper<'_, '_, '_, B> {
             view,
             block_entities,
             blocks: self.definitions,
+            groups: &self.rules.block_entity_groups,
             writes: &self.out.writes,
         };
         outlets

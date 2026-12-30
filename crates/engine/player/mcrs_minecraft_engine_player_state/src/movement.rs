@@ -66,6 +66,7 @@ pub struct LastMovePlugin;
 
 impl Plugin for LastMovePlugin {
     fn build(&self, app: &mut bevy_app::App) {
+        app.add_observer(handle_client_tick_end);
         if let Err(error) = app.try_register_required_components::<Player, LastMove>() {
             tracing::error!("a player does not require its last movement: {error}");
         }
@@ -94,7 +95,6 @@ impl Plugin for MovementPlugin {
         app.add_observer(handle_move_rot);
         app.add_observer(handle_move_status_only);
         app.add_observer(handle_move_vehicle);
-        app.add_observer(handle_client_tick_end);
         app.add_observer(handle_accept_teleportation);
         app.add_observer(end_revived_fall);
         app.add_message::<PlayerRequest>();

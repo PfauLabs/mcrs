@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use glam::DVec3;
+
 use bevy_ecs::component::ComponentId;
 use bevy_ecs::entity::Entity;
 use bytes::Bytes;
@@ -188,6 +190,7 @@ fn dbgv_val_003_each_request_of_a_tick_goes_out_in_order() {
                     tile: TileKey::new(0, 0, 0),
                     visibility: Visibility::Shown,
                     sight: RowSight::default(),
+                    position: DVec3::ZERO,
                 };
                 let world = errands.scene.app.world_mut();
                 world.entity_mut(player).insert(replicated);
