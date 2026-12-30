@@ -63,6 +63,11 @@ this document use these short forms:
 | look around | the goal of GOAL-LKR-001 |
 | stroll, `m` | the stroll goal (GOAL-STR-001, GOAL-STR-002) with the speed modifier `m` |
 
+**LGOAL-ALL-004** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The walk value
+of a candidate `p` for a monster kind is `0.5 - L(p)`, with `L(p) = lerp(a, c, 1)` in f32. `a`, `c`
+and `l` are as GOAL-POS-004 defines them. Thus a position search (GOAL-POS-002, GOAL-POS-003) selects
+the darkest of its candidates.
+
 ## 2. Path flags and path costs
 
 **LGOAL-PATH-001** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The
@@ -185,7 +190,7 @@ list of the iron golem is this:
 
 ### LGOAL-DEV-001: The candidates of a monster kind are equal
 
-- **Rule:** GOAL-POS-002 and GOAL-POS-003, for a monster kind.
+- **Rule:** LGOAL-ALL-004.
 - **Reference:** the walk value of a candidate `p` is `0.5 - L(p)`, with `L(p) = lerp(a, c, 1)` in
   f32 and `a`, `c` and `l` as GOAL-POS-004 defines them. Thus a search selects the darkest of its
   candidates.

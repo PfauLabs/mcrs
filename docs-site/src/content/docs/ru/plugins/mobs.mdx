@@ -77,7 +77,7 @@ import Status from '~/components/Status.astro';
 
 Ванильные животные гуляют, смотрят на игрока и осматриваются. Разум из плагина может взять те же цели через `IdleGoals`, без ванильных мобов. `IdleGoal::keyed(priority)` создает запись одной цели для списка целей разума, а `IDLE_RULES` задает правила такого разума. Значения каждой цели лежат в ней самой: у `Stroll` и `PlainStroll` есть скорость и предпочтение при прогулке, у `LookAtPlayer` - дальность, у `LookAround` значений нет.
 
-<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE_GOALS" title="Цели разума" />
+<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE_GOALS" to={"IDLE_GOALS[2].keyed(8),\n];"} title="Цели разума" />
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="Разум передает каждый вызов в IdleGoals" />
 

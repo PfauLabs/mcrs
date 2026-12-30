@@ -41,6 +41,14 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_debug/src/debug_listeners.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_debug/src/mob_debug_plugin.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/goal_names.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mob_goals/src/float.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/farm_animal_goals.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/farm_animals.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/idle_mob_goals.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/idle_mobs.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/polar_bear.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/wolf.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_mobs/src/wolf_goals.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/pets.rs
   - docs/spec/mob-goals.md
@@ -123,7 +131,7 @@ The removal acts at the next full evaluation: a goal that runs stops, and it doe
 
 The vanilla animals stroll, look at a player and look around. A mind of a plugin can use the same goals through `IdleGoals`, without the vanilla mobs. `IdleGoal::keyed(priority)` makes the entry of one goal for the goal list of the mind, and `IDLE_RULES` gives the rules of such a mind. Each goal holds its own values: `Stroll` and `PlainStroll` have a speed and a walk preference, `LookAtPlayer` has a range, and `LookAround` has none.
 
-<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE_GOALS" title="The goals of the mind" />
+<Example file="examples/pets/src/unafraid_mind.rs" from="const IDLE_GOALS" to={"IDLE_GOALS[2].keyed(8),\n];"} title="The goals of the mind" />
 
 <Example file="examples/pets/src/unafraid_mind.rs" from="impl<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals for" title="The mind passes each call to IdleGoals" />
 
