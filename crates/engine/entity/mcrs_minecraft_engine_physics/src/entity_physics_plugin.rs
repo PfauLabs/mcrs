@@ -42,10 +42,6 @@ impl Plugin for EntityPhysicsPlugin {
         app.init_resource::<BirthClock>();
         app.init_resource::<EntityIdCounter>();
         app.init_resource::<CrowdDamageType>();
-        app.configure_sets(
-            FixedUpdate,
-            DamageSet::CollectCrowds.in_set(DamageSet::Collect),
-        );
         app.add_observer(complete_mob);
         app.add_systems(
             FixedUpdate,
