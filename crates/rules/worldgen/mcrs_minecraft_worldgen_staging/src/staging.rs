@@ -553,11 +553,10 @@ fn settle_block_entities<'a>(
         merged
             .slot(at.y)
             .and_then(|slot| merged.sections.get(slot)?.as_ref())
-            .is_some_and(|(blocks, _)| {
-                block_entity_of_state
-                    .get(usize::from(blocks.0.get_local(local).0))
-                    .is_some_and(Option::is_some)
+            .and_then(|(blocks, _)| {
+                *block_entity_of_state.get(usize::from(blocks.0.get_local(local).0))?
             })
+            .is_some_and(|of_block| entity.kind() == Some(of_block))
     });
     settled
 }

@@ -415,7 +415,7 @@ mod exhaustive {
 fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
     let layout = ColumnLayout::new(4, 1).expect("a column extent");
     let col = ColumnPos::new(0, 0);
-    let (stone, chest) = (VoxelId(1), VoxelId(2));
+    let (stone, chest, barrel) = (VoxelId(1), VoxelId(2), VoxelId(3));
     let snapshot = flat_snapshot(col, layout, stone);
     let at = BlockPos::new(3, 70, 5);
     let cell = cell_index(0, LocalPos::from(at));
@@ -435,6 +435,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
     });
     let mut block_entity_of_state = vec![None; usize::from(chest.0)];
     block_entity_of_state.push(Some(BlockEntityType::Chest));
+    block_entity_of_state.push(Some(BlockEntityType::Barrel));
 
     let merged = merge_column(
         snapshot.clone(),
@@ -461,6 +462,24 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         merged.block_entities,
         vec![entity(2)?],
         "the last entity written at a position stands alone"
+    );
+
+    let barrelled = Arc::new(ColumnDelta {
+        source_rank: 5,
+        writes: vec![(cell, barrel)],
+        block_entities: Vec::new(),
+        entities: Vec::new(),
+        ticks: Vec::new(),
+    });
+    let merged = merge_column(
+        snapshot.clone(),
+        &[Arc::clone(&placed), barrelled],
+        &predicates()?,
+        &block_entity_of_state,
+    );
+    assert!(
+        merged.block_entities.is_empty(),
+        "a block with another block entity type does not take the one written before it"
     );
 
     let buried = Arc::new(ColumnDelta {
