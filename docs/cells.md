@@ -44,11 +44,13 @@ the caches of the CPU stay warm. When the home is busy, a shared thread runs the
 wakes one thread. A stage that gets a message while it runs goes on with the same thread. It gives
 its thread away only when another stage waits.
 
-By default, a dimension that opens starts no thread for its stages. The server has three
+By default, a dimension that opens starts no thread for its stages. The server has up to three
 pools, and all dimensions share them:
 
 - The cell pool and the light pool run the cells and the light stages. Each has one thread for each
   CPU. `ServerCorePlugin::stage_threads` sets the number. A step of light must not delay a tick.
+  The lighting plugin starts the light pool in its `finish` with `StageHosts::open_lights`. A
+  server without that plugin has no light threads.
 - The store pool runs the column stores. It has two to four threads.
   `ServerCorePlugin::store_threads` sets the number. A step of a store reads and writes region
   files, and a slow disk must not delay a tick.

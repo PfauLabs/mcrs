@@ -503,7 +503,10 @@ impl<I: TextTypes> Style<I> {
 }
 
 impl<A: TextTypes> Style<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<Style<B>, ResolveError> {
+    pub(crate) fn map<B: TextTypes, M: TextMap<A, B>>(
+        &self,
+        map: &M,
+    ) -> Result<Style<B>, ResolveError> {
         let click_event = self
             .click_event
             .as_ref()
@@ -686,7 +689,7 @@ impl<I: TextSerde> TextContent<I> {
 }
 
 impl<A: TextTypes> TextContent<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(
+    pub(crate) fn map<B: TextTypes, M: TextMap<A, B>>(
         &self,
         map: &M,
     ) -> Result<TextContent<B>, ResolveError> {
@@ -880,7 +883,7 @@ impl<I: TextSerde> HoverEvent<I> {
 }
 
 impl<A: TextTypes> HoverEvent<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(
+    pub(crate) fn map<B: TextTypes, M: TextMap<A, B>>(
         &self,
         map: &M,
     ) -> Result<HoverEvent<B>, ResolveError> {

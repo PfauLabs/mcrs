@@ -8,6 +8,7 @@ use mcrs_engine_muxer::{MuxerInput, Muxers};
 use mcrs_engine_tile_delta::WorldOutput;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::PoolWork;
+use mcrs_minecraft_numeric::scratch_capacity;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
@@ -68,6 +69,7 @@ pub struct MuxerStage {
     due: Option<DueColumns>,
     entities: Muxers<EntityCodec>,
     calls: VecDeque<MuxerCall>,
+    most_calls: usize,
     waiting_ticks: u32,
     is_tick_started: bool,
     is_dim_applied: bool,
@@ -95,6 +97,7 @@ impl MuxerStage {
             due: None,
             entities: Muxers::default(),
             calls: VecDeque::new(),
+            most_calls: 0,
             waiting_ticks: 0,
             is_tick_started: false,
             is_dim_applied: false,
@@ -205,6 +208,13 @@ impl MuxerStage {
         }
         self.flush_outputs(step);
         step.emit(MuxerOutput::TicksSent(ticks));
+        self.release_calls();
+    }
+
+    fn release_calls(&mut self) {
+        let kept = scratch_capacity(self.most_calls, self.calls.capacity());
+        self.calls.shrink_to(kept);
+        self.most_calls = self.calls.len();
     }
 
     fn send_packed(&mut self, step: &mut Step<'_, Self>) {
@@ -276,6 +286,7 @@ impl Stage for MuxerStage {
             self.waiting_ticks = self.waiting_ticks.saturating_add(1);
         }
         self.calls.push_back(call);
+        self.most_calls = self.most_calls.max(self.calls.len());
     }
 
     fn finish(&mut self, outcome: TaskOutcome<MeasuredPack>) {

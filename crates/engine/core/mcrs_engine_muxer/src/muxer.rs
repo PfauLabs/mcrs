@@ -21,7 +21,7 @@ pub struct Muxer<C> {
     tile_width: NonZeroU32,
     tiles: BTreeMap<TileKey, TileStream>,
     homes: BTreeMap<EntityId, Home>,
-    viewers: BTreeMap<ViewerId, Viewer>,
+    viewers: BTreeMap<ViewerId, Box<Viewer>>,
     loose: Vec<ViewerOutput>,
     owed: Vec<ViewerBytes>,
     grid: CrowdGrid,
@@ -197,7 +197,7 @@ impl<C: ReplicationCodec> Muxer<C> {
         self.viewers
             .entry(viewer)
             .and_modify(|state| state.retarget(view))
-            .or_insert_with(|| Viewer::new(view));
+            .or_insert_with(|| Box::new(Viewer::new(view)));
         if self.is_unwritten {
             return;
         }

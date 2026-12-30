@@ -1,5 +1,5 @@
 use bevy_app::{App, FixedPostUpdate, Plugin};
-use bevy_ecs::message::signal_message_update_system;
+use bevy_ecs::message::{Messages, signal_message_update_system};
 use bevy_ecs::query::With;
 use bevy_ecs::schedule::common_conditions::{any_match_filter, not};
 use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, SingleThreadedExecutor, SystemCondition};
@@ -32,8 +32,8 @@ impl Plugin for BridgePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<BridgeTelemetry>();
         app.init_resource::<TickWake>();
-        app.add_message::<OutboundPlayerPacket>();
-        app.add_message::<SceneryRelease>();
+        app.init_resource::<Messages<OutboundPlayerPacket>>();
+        app.init_resource::<Messages<SceneryRelease>>();
         if let Err(error) =
             app.try_register_required_components::<ServerSideConnection, OutboundQueue>()
         {

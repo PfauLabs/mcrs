@@ -4,7 +4,9 @@ use bevy_app::{App, Plugin, Startup, SubApp};
 use bevy_ecs::prelude::{Commands, Res};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_columns::ColumnProduction;
-use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed};
+use mcrs_minecraft_engine_world::{
+    DimensionBuild, DimensionBuilders, DimensionSeed, NotInSeed, StageHosts,
+};
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::world::LightWorld;
@@ -22,6 +24,10 @@ impl Plugin for LightingPlugin {
         let mut builders = app.world_mut().get_resource_or_init::<DimensionBuilders>();
         builders.seed::<BlockLightRegistry>();
         builders.add(build_dimension_light);
+    }
+
+    fn finish(&self, app: &mut App) {
+        StageHosts::open_lights(app.world_mut());
     }
 }
 

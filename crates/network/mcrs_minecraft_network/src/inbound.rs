@@ -1,21 +1,22 @@
 use std::mem;
-use std::sync::atomic::{Ordering, fence};
 
 use flume::{TryRecvError, TrySendError};
 use mcrs_minecraft_numeric::scratch_capacity;
-use tokio::sync::{oneshot, watch};
+#[cfg(not(target_family = "wasm"))]
+use tokio::sync::oneshot;
+use tokio::sync::watch;
 
 use crate::ReceivedPacket;
-use crate::traffic::{LinkState, update};
+use crate::session_end::EndReason;
+use crate::traffic::{EndReport, LinkSide, LinkState, Load, update};
 
-pub(crate) struct InboundSender {
-    packets: flume::Sender<ReceivedPacket>,
-    credits: flume::Receiver<usize>,
-    next: oneshot::Sender<Renewal>,
+pub struct InboundSender {
+    end: EndReport,
+    packets: flume::Sender<Queued>,
     capacity: usize,
-    queued: usize,
     limit: usize,
-    in_flight: usize,
+    sent: Load,
+    read: Load,
     burst: usize,
     held: usize,
     waits: bool,
@@ -24,7 +25,8 @@ pub(crate) struct InboundSender {
     receiver: Option<oneshot::Receiver<()>>,
 }
 
-pub(crate) enum Refused {
+#[derive(Debug)]
+pub enum Refused {
     Full(ReceivedPacket),
     Closed,
 }
@@ -32,40 +34,15 @@ pub(crate) enum Refused {
 pub(crate) struct Closed;
 
 pub(crate) struct InboundReceiver {
-    packets: flume::Receiver<ReceivedPacket>,
-    credits: Option<flume::Sender<usize>>,
-    next: Option<oneshot::Receiver<Renewal>>,
+    packets: flume::Receiver<Queued>,
+    link: watch::Sender<LinkState>,
     #[cfg(not(target_family = "wasm"))]
     _alive: Option<oneshot::Sender<()>>,
 }
 
-struct Renewal {
-    packets: flume::Receiver<ReceivedPacket>,
-    credits: flume::Sender<usize>,
-    next: oneshot::Receiver<Renewal>,
-}
-
-struct Queue {
-    sender: flume::Sender<ReceivedPacket>,
-    credits: flume::Receiver<usize>,
-    next: oneshot::Sender<Renewal>,
-    receiver: Renewal,
-}
-
-fn queue(capacity: usize) -> Queue {
-    let (sender, packets) = flume::bounded(capacity);
-    let (credit_sender, credits) = flume::unbounded();
-    let (next, next_receiver) = oneshot::channel();
-    Queue {
-        sender,
-        credits,
-        next,
-        receiver: Renewal {
-            packets,
-            credits: credit_sender,
-            next: next_receiver,
-        },
-    }
+enum Queued {
+    Packet(ReceivedPacket),
+    Renewed(flume::Receiver<Queued>),
 }
 
 pub(crate) fn channel(
@@ -73,34 +50,27 @@ pub(crate) fn channel(
     limit: usize,
     link: watch::Sender<LinkState>,
 ) -> (InboundSender, InboundReceiver) {
-    let Queue {
-        sender,
-        credits,
-        next,
-        receiver: queued,
-    } = queue(capacity);
+    let (sender, packets) = flume::bounded(capacity);
     #[cfg(not(target_family = "wasm"))]
     let (alive, receiver) = oneshot::channel();
     (
         InboundSender {
+            end: EndReport::new(link.clone(), LinkSide::Reader),
             packets: sender,
-            credits,
-            next,
             capacity,
-            queued: 0,
             limit,
-            in_flight: 0,
+            sent: Load::default(),
+            read: Load::default(),
             burst: 0,
             held: 0,
             waits: false,
-            link,
+            link: link.clone(),
             #[cfg(not(target_family = "wasm"))]
             receiver: Some(receiver),
         },
         InboundReceiver {
-            packets: queued.packets,
-            credits: Some(queued.credits),
-            next: Some(queued.next),
+            packets,
+            link,
             #[cfg(not(target_family = "wasm"))]
             _alive: Some(alive),
         },
@@ -108,63 +78,67 @@ pub(crate) fn channel(
 }
 
 impl InboundSender {
+    pub(crate) fn end(&self, reason: EndReason) {
+        self.end.send(reason);
+    }
+
     #[cfg(not(target_family = "wasm"))]
     pub(crate) fn take_receiver(&mut self) -> Option<oneshot::Receiver<()>> {
         self.receiver.take()
     }
 
     fn fits(&self, bytes: usize) -> bool {
-        self.queued == 0 || self.queued.saturating_add(bytes) <= self.limit
+        let queued = self.in_flight().bytes;
+        queued == 0 || queued.saturating_add(bytes) <= self.limit
     }
 
-    fn return_credit(&mut self, credit: usize) {
-        self.queued = self.queued.saturating_sub(credit);
-        self.in_flight = self.in_flight.saturating_sub(1);
+    fn in_flight(&self) -> Load {
+        self.sent.since(self.read)
+    }
+
+    fn observe_reads(&mut self) -> bool {
+        let read = self.link.borrow().read;
+        mem::replace(&mut self.read, read) != read
     }
 
     fn release_after_burst(&mut self) {
-        if self.in_flight != 0 {
+        if self.in_flight().packets != 0 {
             return;
         }
         if scratch_capacity(self.burst, self.held) < self.held {
-            let fresh = queue(self.capacity);
-            let previous = mem::replace(&mut self.next, fresh.next);
-            drop(previous.send(fresh.receiver));
-            fence(Ordering::Release);
-            self.packets = fresh.sender;
-            self.credits = fresh.credits;
+            let (sender, packets) = flume::bounded(self.capacity);
+            let previous = mem::replace(&mut self.packets, sender);
+            let _ = previous.try_send(Queued::Renewed(packets));
             self.held = 0;
         }
         self.burst = 0;
     }
 
-    pub(crate) fn try_send(&mut self, packet: ReceivedPacket) -> Result<(), Refused> {
-        let mut progressed = false;
-        while let Ok(credit) = self.credits.try_recv() {
-            self.return_credit(credit);
-            progressed = true;
-        }
+    pub fn try_send(&mut self, packet: ReceivedPacket) -> Result<(), Refused> {
+        let progressed = self.observe_reads();
         self.release_after_burst();
         let bytes = packet.payload.len();
         let refused = if self.fits(bytes) {
-            self.packets.try_send(packet)
+            self.packets.try_send(Queued::Packet(packet))
         } else {
-            Err(TrySendError::Full(packet))
+            Err(TrySendError::Full(Queued::Packet(packet)))
         };
         match refused {
             Ok(()) => {
-                self.queued = self.queued.saturating_add(bytes);
-                self.in_flight = self.in_flight.saturating_add(1);
-                self.burst = self.burst.max(self.in_flight);
-                self.held = self.held.max(self.in_flight);
+                self.sent.add(bytes);
+                let in_flight = self.in_flight().packets;
+                self.burst = self.burst.max(in_flight);
+                self.held = self.held.max(in_flight);
                 if mem::take(&mut self.waits) {
                     update(&self.link, |link| link.reader_waits = false);
                 }
                 Ok(())
             }
-            Err(TrySendError::Disconnected(_)) => Err(Refused::Closed),
             Err(TrySendError::Full(_)) if self.packets.is_disconnected() => Err(Refused::Closed),
-            Err(TrySendError::Full(packet)) => {
+            Err(TrySendError::Disconnected(_) | TrySendError::Full(Queued::Renewed(_))) => {
+                Err(Refused::Closed)
+            }
+            Err(TrySendError::Full(Queued::Packet(packet))) => {
                 if !mem::replace(&mut self.waits, true) || progressed {
                     update(&self.link, LinkState::count_reader_wait);
                 }
@@ -174,63 +148,46 @@ impl InboundSender {
     }
 
     pub(crate) async fn room(&mut self) -> Result<(), Closed> {
-        let credit = self.credits.recv_async().await.map_err(|_| Closed)?;
-        self.return_credit(credit);
-        if self.waits {
-            update(&self.link, LinkState::count_reader_wait);
+        let known = self.read;
+        let mut link = self.link.subscribe();
+        let link = link
+            .wait_for(|link| link.read != known || link.reads_ended)
+            .await
+            .map_err(|_| Closed)?;
+        if link.reads_ended {
+            Err(Closed)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 
 impl InboundReceiver {
-    #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn from_packets(packets: flume::Receiver<ReceivedPacket>) -> Self {
-        Self {
-            packets,
-            credits: None,
-            next: None,
-            #[cfg(not(target_family = "wasm"))]
-            _alive: None,
-        }
-    }
-
-    pub(crate) fn is_closed(&mut self) -> bool {
-        self.packets.is_disconnected() && (!self.follow_renewal() || self.packets.is_disconnected())
-    }
-
     pub(crate) fn has_input(&self) -> bool {
-        !self.packets.is_empty()
-            || self.packets.is_disconnected()
-            || self.next.as_ref().is_some_and(|next| !next.is_empty())
-    }
-
-    fn follow_renewal(&mut self) -> bool {
-        if !self.packets.is_disconnected() || !self.packets.is_empty() {
-            return false;
-        }
-        let Some(Ok(renewal)) = self.next.as_mut().map(oneshot::Receiver::try_recv) else {
-            return false;
-        };
-        self.packets = renewal.packets;
-        self.credits = Some(renewal.credits);
-        self.next = Some(renewal.next);
-        true
+        !self.packets.is_empty() || self.packets.is_disconnected()
     }
 
     pub(crate) fn try_recv(&mut self) -> Result<ReceivedPacket, TryRecvError> {
         let packet = loop {
-            match self.packets.try_recv() {
-                Err(TryRecvError::Disconnected) if self.follow_renewal() => {}
-                read => break read?,
+            match self.packets.try_recv()? {
+                Queued::Packet(packet) => break packet,
+                Queued::Renewed(packets) => self.packets = packets,
             }
         };
-        if let Some(credits) = &self.credits
-            && credits.try_send(packet.payload.len()).is_err()
-        {
-            self.credits = None;
-        }
+        self.link.send_if_modified(|link| {
+            link.read.add(packet.payload.len());
+            link.reader_waits
+        });
         Ok(packet)
+    }
+}
+
+impl Drop for InboundReceiver {
+    fn drop(&mut self) {
+        self.link.send_if_modified(|link| {
+            link.reads_ended = true;
+            link.reader_waits
+        });
     }
 }
 
@@ -446,9 +403,7 @@ mod tests {
         }
         send_now(&mut sender, packet(256, 0));
         assert_eq!(receiver.try_recv().unwrap().id, 256);
-        while let Ok(credit) = sender.credits.try_recv() {
-            sender.return_credit(credit);
-        }
+        sender.observe_reads();
         sender.release_after_burst();
         assert!(
             burst.is_disconnected(),
@@ -460,7 +415,7 @@ mod tests {
     #[test]
     fn a_drained_burst_renews_the_queue_without_ending_the_connection() {
         let (mut sender, mut receiver) = renewed_after_a_burst();
-        assert!(receiver.has_input() && !receiver.is_closed());
+        assert!(receiver.has_input());
         assert!(matches!(receiver.try_recv(), Err(TryRecvError::Empty)));
         send_now(&mut sender, packet(257, 0));
         assert_eq!(receiver.try_recv().unwrap().id, 257);
@@ -473,7 +428,6 @@ mod tests {
         let (mut sender, mut receiver) = renewed_after_a_burst();
         send_now(&mut sender, packet(257, 0));
         drop(sender);
-        assert!(receiver.is_closed(), "the end is reported without a read");
         assert_eq!(receiver.try_recv().unwrap().id, 257);
         assert!(matches!(
             receiver.try_recv(),
