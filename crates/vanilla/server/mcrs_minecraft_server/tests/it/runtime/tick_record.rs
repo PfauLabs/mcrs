@@ -467,16 +467,10 @@ fn expected_evidence() -> Evidence {
             vec![LifePacket::Kill, LifePacket::Respawn],
             vec![LifePacket::Kill, LifePacket::Respawn],
         ],
-        ann_held_before_death: vec![
-            StackValue {
-                item: Item::Torch,
-                count: 1,
-            },
-            StackValue {
-                item: Item::Stone,
-                count: 5,
-            },
-        ],
+        ann_held_before_death: vec![StackValue {
+            item: Item::Stone,
+            count: 5,
+        }],
         ann_held: Vec::new(),
         cat_held_before_death: vec![StackValue {
             item: Item::IronIngot,

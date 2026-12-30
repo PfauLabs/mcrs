@@ -188,18 +188,26 @@ pub fn start_list_is_open(app: &App) -> bool {
     listed.all(|row| running.find(&row.key).is_some())
 }
 
-pub fn update_until_open(app: &mut App) {
+pub fn open_start_list(app: &mut App) {
     update_until_playing(app);
     let deadline = Instant::now() + Duration::from_secs(45);
-    while !start_list_is_open(app) {
+    loop {
+        runner::between_ticks(app);
+        if start_list_is_open(app) {
+            break;
+        }
         assert!(
             Instant::now() < deadline,
             "the start list never opened: {:?}",
             app.should_exit()
         );
         app.update();
-        runner::between_ticks(app);
     }
+}
+
+pub fn update_until_open(app: &mut App) {
+    open_start_list(app);
+    app.update();
 }
 
 pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {

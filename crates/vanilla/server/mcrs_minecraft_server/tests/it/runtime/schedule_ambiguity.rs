@@ -31,7 +31,7 @@ fn no_simulation_schedule_has_an_unordered_conflicting_pair() {
     app.cleanup();
     let mut reports = ambiguous_schedules("server", app.world_mut());
 
-    crate::support::update_until_open(&mut app);
+    crate::support::open_start_list(&mut app);
     let dimension = app
         .world_mut()
         .query_filtered::<bevy_ecs::entity::Entity, bevy_ecs::query::With<DimSubAppHandle>>()
