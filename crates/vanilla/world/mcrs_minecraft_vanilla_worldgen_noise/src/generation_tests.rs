@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_random::QuartPos;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -1383,7 +1382,6 @@ fn normal_plans(
     app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
         .insert_resource(CurrentRegistries::new(registries.clone()))
         .insert_resource(Blocks(Arc::clone(&blocks().0)))
-        .insert_resource(WorldSeed(7))
         .insert_resource(Baked::new(world_structures))
         .add_plugins((HeightmapPredicatesPlugin, NoiseWorldgenPlugin::default()));
     app.finish();

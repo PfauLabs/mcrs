@@ -1,27 +1,24 @@
+use std::any::type_name;
+
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::{SystemSet, any_with_component};
+use bevy_asset::AssetServer;
+use bevy_ecs::prelude::any_with_component;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_cells::TickDimensions;
-use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
+use mcrs_minecraft_engine_columns::{BlockHeightmapPredicates, HeightmapPredicatesPlugin};
+use mcrs_minecraft_engine_dimension::refuse_start;
 use mcrs_minecraft_engine_dimensions::GeneratorType;
 use mcrs_minecraft_engine_generation::{GenerationSet, GeneratorAppExt};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_registries::CurrentRegistries;
-use tracing::error;
 
 use crate::generation_stage::RELEASABLE_COLUMNS;
 use crate::plan_dimensions::{NOISE, NoiseTables, plan, read};
 use crate::world_generation::{
     ReleasableColumns, WorldGeneration, attach, collect_world_columns, request_world_columns,
 };
-
-#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum WorldGenerationSet {
-    Collect,
-    Request,
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct NoiseWorldgenPlugin {
@@ -52,11 +49,13 @@ impl Plugin for NoiseWorldgenPlugin {
             TickDimensions,
             (
                 collect_world_columns
-                    .in_set(WorldGenerationSet::Collect)
-                    .before(GenerationSet::Deliver),
+                    .in_set(GenerationSet::Collect)
+                    .before(GenerationSet::Deliver)
+                    .ambiguous_with(GenerationSet::Collect),
                 request_world_columns
-                    .in_set(WorldGenerationSet::Request)
-                    .after(GenerationSet::Route),
+                    .in_set(GenerationSet::Request)
+                    .after(GenerationSet::Route)
+                    .ambiguous_with(GenerationSet::Request),
             )
                 .run_if(any_with_component::<WorldGeneration>),
         );
@@ -64,15 +63,19 @@ impl Plugin for NoiseWorldgenPlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world();
-        let (Some(registries), Some(blocks), Some(predicates)) = (
+        let (Some(registries), Some(blocks), Some(asset_server)) = (
             world.get_resource::<CurrentRegistries>(),
             world.get_resource::<Blocks>(),
-            world.get_resource::<BlockHeightmapPredicates>(),
+            world.get_resource::<AssetServer>(),
         ) else {
-            error!("no registries or heightmap predicates; no noise dimension can generate");
+            refuse_start(app, self.name(), "ServerCorePlugin");
             return;
         };
-        let tables = NoiseTables::bake(registries, blocks, predicates);
+        let Some(predicates) = world.get_resource::<BlockHeightmapPredicates>() else {
+            refuse_start(app, self.name(), type_name::<HeightmapPredicatesPlugin>());
+            return;
+        };
+        let tables = NoiseTables::bake(registries, blocks, predicates, asset_server);
         app.insert_resource(Baked::new(tables));
     }
 }

@@ -5,13 +5,13 @@ use std::sync::Arc;
 use bevy_asset::AssetServer;
 use bevy_ecs::prelude::Resource;
 use bevy_ecs::world::World;
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_core::Baked;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimensions::GeneratorFailure;
 use mcrs_minecraft_engine_world::DimensionBuild;
-use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_world_preset::DimensionRecipe;
@@ -33,6 +33,7 @@ pub(crate) const NOISE: ResourceLocation<'static> = rl!("minecraft:noise");
 
 #[derive(Resource)]
 pub(crate) struct NoisePlan {
+    pub(crate) pool: &'static AsyncComputeTaskPool,
     pub(crate) worldgen: DimensionWorldgen,
     pub(crate) rows: Range<i32>,
     pub(crate) report_as: String,
@@ -41,6 +42,7 @@ pub(crate) struct NoisePlan {
 pub(crate) struct NoiseTables {
     terrain: TerrainTables,
     support: BlockSupport,
+    asset_server: AssetServer,
 }
 
 impl NoiseTables {
@@ -48,6 +50,7 @@ impl NoiseTables {
         registries: &Registries,
         blocks: &Blocks,
         predicates: &BlockHeightmapPredicates,
+        asset_server: &AssetServer,
     ) -> Self {
         let terrain = TerrainTables::build(registries, predicates.0.clone());
         for missing in terrain.missing() {
@@ -57,7 +60,11 @@ impl NoiseTables {
         for issue in &issues {
             warn!("{issue}");
         }
-        Self { terrain, support }
+        Self {
+            terrain,
+            support,
+            asset_server: asset_server.clone(),
+        }
     }
 }
 
@@ -80,18 +87,15 @@ pub(crate) fn plan(
     let ChunkGenerator::Noise(generator) = &recipe.generator else {
         return Err(failure("the settings are not those of a noise generator"));
     };
-    let (Some(registries), Some(blocks), Some(tables), Some(asset_server)) = (
+    let (Some(registries), Some(blocks), Some(tables)) = (
         dimension.get_resource::<CurrentRegistries>(),
         dimension.get_resource::<Blocks>(),
         dimension.get_resource::<Baked<NoiseTables>>(),
-        dimension.get_resource::<AssetServer>(),
     ) else {
         return Err(failure("the registries are not loaded"));
     };
-    let seed = dimension
-        .get_resource::<WorldSeed>()
-        .copied()
-        .unwrap_or_default();
+    let pool = AsyncComputeTaskPool::try_get()
+        .ok_or_else(|| failure("the async compute pool is not set up"))?;
     let name = build.dimension.location();
     let structures = match dimension.get_resource::<Baked<WorldStructures>>() {
         Some(world) => world
@@ -113,14 +117,14 @@ pub(crate) fn plan(
         min_y: build.type_config.min_y,
         section_count: build.type_config.section_count,
     };
-    let templates = |names: &BTreeSet<_>| read_templates(asset_server, names);
+    let templates = |names: &BTreeSet<_>| read_templates(&tables.asset_server, names);
     let world_tables = WorldTables::build(registries, std::slice::from_ref(&inputs), &templates)
         .map_err(failure)?;
     let terrain_inputs = TerrainInputs {
         tables: &tables.terrain,
         registries,
         blocks,
-        seed: seed.0,
+        seed: recipe.seed.cast_unsigned(),
         build: RouterBuild::default(),
     };
     let worldgen =
@@ -130,6 +134,7 @@ pub(crate) fn plan(
     let count = i32::try_from(build.type_config.section_count).map_err(failure)?;
     dimension.insert_resource(SeedMap::new(Arc::clone(&worldgen.structures)));
     dimension.insert_resource(NoisePlan {
+        pool,
         worldgen,
         rows: first..first.saturating_add(count),
         report_as: name.to_string(),

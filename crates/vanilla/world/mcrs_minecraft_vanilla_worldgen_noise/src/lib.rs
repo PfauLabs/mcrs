@@ -14,6 +14,6 @@ mod recency;
 mod world_generation;
 
 pub use locate::LocateCommandPlugin;
-pub use noise_plugin::{NoiseWorldgenPlugin, WorldGenerationSet};
+pub use noise_plugin::NoiseWorldgenPlugin;
 pub use read_templates::read_templates;
 pub use world_generation::WorldGeneration;

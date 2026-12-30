@@ -1,5 +1,3 @@
-#[cfg(feature = "worldgen")]
-use crate::GeneratorOrderPlugin;
 use crate::VanillaItemEntityPlugin;
 #[cfg(feature = "gameplay")]
 use crate::{
@@ -146,8 +144,7 @@ impl PluginGroup for MinecraftServerPlugins {
         let group = group
             .add(self.world_gen)
             .add(StructuresPlugin)
-            .add(FlatWorldgenPlugin)
-            .add(GeneratorOrderPlugin);
+            .add(FlatWorldgenPlugin);
         group.add(self.lighting).add(self.network)
     }
 }

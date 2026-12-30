@@ -3,7 +3,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
-use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_engine_link::Link;
 use mcrs_minecraft_engine_cells::GenerationClaim;
 use mcrs_minecraft_engine_dimensions::GeneratorFailure;
@@ -33,16 +32,14 @@ pub(crate) fn attach(
     label: Entity,
     dimension: &mut World,
 ) -> Result<(), GeneratorFailure> {
-    let failure = |text: &str| GeneratorFailure::new(NOISE, text);
     let NoisePlan {
+        pool,
         worldgen,
         rows,
         report_as,
     } = dimension
         .remove_resource::<NoisePlan>()
-        .ok_or_else(|| failure("the plan is not built"))?;
-    let pool = AsyncComputeTaskPool::try_get()
-        .ok_or_else(|| failure("the async compute pool is not set up"))?;
+        .ok_or_else(|| GeneratorFailure::new(NOISE, "the plan is not built"))?;
     let mut stage = GenerationStage::new(pool, rows);
     if let Some(bound) = host.get_resource::<ReleasableColumns>() {
         stage.bound_releasable(bound.0);

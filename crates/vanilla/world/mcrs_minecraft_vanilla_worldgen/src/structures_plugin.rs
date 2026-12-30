@@ -4,6 +4,7 @@ use bevy_app::{App, AppExit, Plugin};
 use bevy_asset::AssetServer;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::Baked;
+use mcrs_minecraft_engine_dimension::refuse_start;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_vanilla_worldgen_noise::{NoiseWorldgenPlugin, read_templates};
@@ -32,6 +33,7 @@ impl Plugin for StructuresPlugin {
             world.get_resource::<Blocks>(),
             world.get_resource::<AssetServer>(),
         ) else {
+            refuse_start(app, self.name(), "ServerCorePlugin");
             return;
         };
         let templates = |names: &BTreeSet<_>| read_templates(asset_server, names);
@@ -58,6 +60,7 @@ mod tests {
     use mcrs_minecraft_biome::source::BiomeSource;
     use mcrs_minecraft_client_jar::installed_vanilla;
     use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
+    use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
     use mcrs_minecraft_registries::{Registries, Resolver};
     use mcrs_minecraft_registry_fixtures::{blocks, load_registries};
     use mcrs_minecraft_registry_load::RegistryAdditions;
@@ -194,7 +197,11 @@ mod tests {
     #[test]
     fn only_a_dimension_with_structures_places_those_of_an_extra_pack() {
         let app = void_world(|app| {
-            app.add_plugins((NoiseWorldgenPlugin::default(), StructuresPlugin));
+            app.add_plugins((
+                HeightmapPredicatesPlugin,
+                NoiseWorldgenPlugin::default(),
+                StructuresPlugin,
+            ));
         });
         let world = app.world().resource::<Baked<WorldStructures>>();
         let registries = app.world().resource::<CurrentRegistries>();
