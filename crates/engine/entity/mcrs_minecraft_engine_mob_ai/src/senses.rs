@@ -19,9 +19,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::Anger;
 use mcrs_minecraft_mob_ai::AngryAt;
 use mcrs_minecraft_mob_ai::CombatFacts;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{Age, OnGround, Transform};
 use mcrs_minecraft_pathfind::MalusTable;
 
 #[derive(QueryData)]

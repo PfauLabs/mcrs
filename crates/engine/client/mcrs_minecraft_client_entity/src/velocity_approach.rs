@@ -3,8 +3,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion::Contacts;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_visual::{Living, Motion};
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::Velocity;
+use mcrs_minecraft_motion_state::{Age, Velocity};
 
 const DECAY: f64 = 0.98;
 const CUTOFF: f64 = 0.003;

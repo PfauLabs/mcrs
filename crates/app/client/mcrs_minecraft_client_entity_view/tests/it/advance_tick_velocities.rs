@@ -4,8 +4,7 @@ use mcrs_minecraft_client_entity::VelocityApproach;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::Living;
 use mcrs_minecraft_entity_visual_frame::TickVelocity;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::Velocity;
+use mcrs_minecraft_motion_state::{Age, Velocity};
 
 use crate::{client_entity, drawing_app};
 

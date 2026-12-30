@@ -31,8 +31,7 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockDestruction, ClientboundBlockUpdate, ClientboundLevelEvent,

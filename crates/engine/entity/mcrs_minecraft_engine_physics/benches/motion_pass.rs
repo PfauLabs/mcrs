@@ -1,7 +1,5 @@
 use mcrs_minecraft_core::Baked;
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_motion_state::Velocity;
+use mcrs_minecraft_motion_state::{Age, BodyState, OnGround, Transform, Velocity};
 use std::ops::ControlFlow;
 use std::time::Duration;
 use std::time::Instant;
@@ -38,8 +36,6 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_volume::BlockVolumeMut;

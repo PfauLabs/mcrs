@@ -9,8 +9,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::EntityIdCounter;
 use mcrs_minecraft_engine_entity_motion::Kinematics;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::Rotation;
+use mcrs_minecraft_motion_state::{BodyState, Rotation};
 use mcrs_minecraft_replication::ReportedEntry;
 
 use crate::Appearance;

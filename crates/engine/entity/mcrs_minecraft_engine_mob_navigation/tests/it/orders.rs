@@ -41,12 +41,9 @@ use mcrs_minecraft_mob_view::PathFailure;
 use mcrs_minecraft_mob_view::PathOrder;
 use mcrs_minecraft_mob_view::PathTarget;
 use mcrs_minecraft_mob_view::Progress;
-use mcrs_minecraft_motion_state::BodyRotation;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MoveFlags;
-use mcrs_minecraft_motion_state::Rotation;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{
+    BodyRotation, BodyState, MoveFlags, Rotation, Steering, Transform,
+};
 use mcrs_minecraft_path::PathStatus;
 use mcrs_minecraft_pathfind::MalusTable;
 use mcrs_minecraft_resource_id::Id;

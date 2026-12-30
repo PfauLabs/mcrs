@@ -54,16 +54,10 @@ use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyRotation;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::GaitState;
-use mcrs_minecraft_motion_state::MotionAttributes;
-use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::TravelState;
+use mcrs_minecraft_motion_state::{
+    Age, BodyRotation, BodyState, GaitState, MotionAttributes, MotionEffects, MotionRow,
+    OrientationState, Steering, TravelState,
+};
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;

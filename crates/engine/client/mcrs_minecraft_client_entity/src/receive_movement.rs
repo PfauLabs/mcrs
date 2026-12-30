@@ -15,8 +15,7 @@ use mcrs_minecraft_entity_visual::{
     KindData, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
     interpolation_length,
 };
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::{Transform, Velocity};
+use mcrs_minecraft_motion_state::{OnGround, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::teleported;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,

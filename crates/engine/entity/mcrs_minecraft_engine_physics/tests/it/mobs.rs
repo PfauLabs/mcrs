@@ -33,10 +33,7 @@ use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_control::Navigation;
-use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_motion_state::{MoveInput, Steering, Transform, WantedRotation};
 use mcrs_minecraft_resource_id::Id;
 
 const DAMAGE: Id<DamageType> = Id::checked(0, 8).expect("an id");

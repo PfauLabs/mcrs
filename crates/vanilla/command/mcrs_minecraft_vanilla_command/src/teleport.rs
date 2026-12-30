@@ -25,8 +25,7 @@ use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::{Rotation, Transform, Velocity};
+use mcrs_minecraft_motion_state::{OrientationState, Rotation, Transform, Velocity};
 use mcrs_minecraft_player_motion_state::{
     DimensionChange, RelativeRotation, Teleport as Step, relative_move, teleported,
 };
@@ -597,10 +596,7 @@ fn move_entity(worlds: &mut Worlds, entity: Entity, to: Teleport) -> Option<Plac
     let moved = teleported(
         current.translation,
         velocity,
-        Look {
-            yaw: current.rotation.yaw(),
-            pitch: current.rotation.pitch(),
-        },
+        current.rotation.into(),
         &step,
     );
     let mut rotation = Rotation::new(moved.look.yaw, moved.look.pitch);

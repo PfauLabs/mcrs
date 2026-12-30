@@ -30,11 +30,7 @@ use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::ShapeChanges;
-use mcrs_minecraft_motion_state::BodyRotation;
-use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_motion_state::WantedRotation;
+use mcrs_minecraft_motion_state::{BodyRotation, MoveInput, Steering, Transform, WantedRotation};
 
 use crate::MobSet;
 use crate::PathBudget;

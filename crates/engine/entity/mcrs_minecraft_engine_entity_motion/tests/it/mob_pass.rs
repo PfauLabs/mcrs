@@ -58,13 +58,10 @@ use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::{BodyRotation, FallDistance, Transform, Velocity};
+use mcrs_minecraft_motion_state::{
+    Age, BodyRotation, BodyState, FallDistance, MoveInput, OnGround, OrientationState, Steering,
+    Transform, Velocity,
+};
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource_id::Id;

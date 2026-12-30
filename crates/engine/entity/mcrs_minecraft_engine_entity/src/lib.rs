@@ -2,11 +2,11 @@
 
 extern crate alloc;
 
-mod physics;
+mod entity_teleported;
 mod player;
 mod riding;
 
-pub use physics::EntityTeleported;
+pub use entity_teleported::EntityTeleported;
 pub use player::Player;
 pub use player::{ChangeDimensionRequest, DimensionChangeCause};
 pub use riding::Passengers;

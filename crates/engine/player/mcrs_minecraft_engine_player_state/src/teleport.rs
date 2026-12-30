@@ -51,10 +51,7 @@ impl Arrival {
         Self {
             transform,
             position: transform.translation,
-            look: Look {
-                yaw: transform.rotation.yaw(),
-                pitch: transform.rotation.pitch(),
-            },
+            look: transform.rotation.into(),
             flags: RelativeFlags::default(),
             look_at: None,
             level_load: LevelLoad::Kept,
@@ -209,10 +206,7 @@ pub fn landing(known: Transform, teleport: &Teleport) -> Transform {
     let moved = teleported(
         known.translation,
         DVec3::ZERO,
-        Look {
-            yaw: known.rotation.yaw(),
-            pitch: known.rotation.pitch(),
-        },
+        known.rotation.into(),
         teleport,
     );
     Transform {

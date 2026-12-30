@@ -16,8 +16,7 @@ use mcrs_minecraft_entity_kind::{
 };
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::Rotation;
+use mcrs_minecraft_motion_state::{BodyState, Rotation};
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::MobSpawn;

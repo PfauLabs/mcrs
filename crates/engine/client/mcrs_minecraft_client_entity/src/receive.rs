@@ -28,8 +28,7 @@ use mcrs_minecraft_entity_visual::{
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_motion_state::Velocity;
-use mcrs_minecraft_motion_state::{Age, BodyState};
+use mcrs_minecraft_motion_state::{Age, BodyState, Velocity};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundRemoveEntities, ClientboundRotateHead, ClientboundSetEquipment,

@@ -30,8 +30,7 @@ use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::Navigation;
 use mcrs_minecraft_mob_control::PathWalk;
 use mcrs_minecraft_mob_control::ShapeChanges;
-use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{Steering, Transform};
 
 use crate::MobBlocks;
 use crate::path_targets::PathTargets;

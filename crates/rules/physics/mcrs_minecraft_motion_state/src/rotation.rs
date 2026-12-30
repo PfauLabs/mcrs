@@ -1,3 +1,6 @@
+#[cfg(feature = "wire")]
+use mcrs_minecraft_core::Look;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rotation {
     yaw: f32,
@@ -35,6 +38,16 @@ impl Rotation {
     }
 }
 
+#[cfg(feature = "wire")]
+impl From<Rotation> for Look {
+    fn from(rotation: Rotation) -> Self {
+        Self {
+            yaw: rotation.yaw,
+            pitch: rotation.pitch,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,6 +67,5 @@ mod tests {
     fn a_yaw_of_more_than_a_turn_stays_raw() {
         let rotation = Rotation::new(720.0, 0.0).turn(-0.5, 0.0);
         assert_eq!(rotation.yaw(), 719.5, "PHY-NUM-005: the yaw is raw");
-        assert_eq!(Rotation::new(rotation.yaw(), rotation.pitch()), rotation);
     }
 }

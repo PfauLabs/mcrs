@@ -17,8 +17,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
 use mcrs_minecraft_item_entity::merge_due;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{Age, Transform};
 
 const VOID_DEPTH: f64 = 64.0;
 

@@ -7,8 +7,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity_motion::{NoGravity, Still};
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_tick::{TickState, tick_runs_normally};
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::{BodyRotation, Transform, Velocity};
+use mcrs_minecraft_motion_state::{BodyRotation, OnGround, Transform, Velocity};
 
 type Unstepped<'w, 's, F> = Query<
     'w,

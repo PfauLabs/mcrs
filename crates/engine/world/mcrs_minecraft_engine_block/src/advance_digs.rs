@@ -13,8 +13,7 @@ use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{OnGround, Transform};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId};
 

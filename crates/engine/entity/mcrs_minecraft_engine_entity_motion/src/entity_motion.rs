@@ -11,17 +11,10 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::BodyRotation;
-use mcrs_minecraft_motion_state::BodyState;
-use mcrs_minecraft_motion_state::FallDistance;
-use mcrs_minecraft_motion_state::GaitState;
-use mcrs_minecraft_motion_state::MoveFlags;
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::Rotation;
-use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_motion_state::Velocity;
+use mcrs_minecraft_motion_state::{
+    Age, BodyRotation, BodyState, FallDistance, GaitState, MoveFlags, OnGround, OrientationState,
+    Rotation, Transform, Velocity,
+};
 use mcrs_voxel::BlockPos;
 
 use crate::motion_row::moves_as_living;

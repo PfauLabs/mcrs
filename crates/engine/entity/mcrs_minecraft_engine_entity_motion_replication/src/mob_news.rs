@@ -6,7 +6,6 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::EntityTeleported;
@@ -19,8 +18,7 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_kind::{ClientMotion, UpdateInterval};
 use mcrs_minecraft_mob_effect::ActiveEffects;
-use mcrs_minecraft_motion_state::OnGround;
-use mcrs_minecraft_motion_state::{Transform, Velocity};
+use mcrs_minecraft_motion_state::{OnGround, Transform, Velocity};
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::ReportedEntry;
 use mcrs_minecraft_swing::SwingModifiers;
@@ -150,10 +148,7 @@ pub(crate) fn take_mob_news(
             signal: MobSignal::Teleported {
                 position: transform.translation,
                 velocity: velocity.0,
-                look: Look {
-                    yaw: transform.rotation.yaw(),
-                    pitch: transform.rotation.pitch(),
-                },
+                look: transform.rotation.into(),
                 on_ground: on_ground.0,
             },
         });

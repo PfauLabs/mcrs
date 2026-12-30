@@ -3,7 +3,6 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{DetectChanges, Populated, Query, Ref, ResMut, With};
 use bevy_ecs::schedule::SystemSet;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_health::Dying;
@@ -20,10 +19,7 @@ pub(crate) struct PublishPlayerTiles;
 pub(crate) fn pose(transform: &Transform) -> Pose {
     Pose {
         position: transform.translation,
-        look: Look {
-            yaw: transform.rotation.yaw(),
-            pitch: transform.rotation.pitch(),
-        },
+        look: transform.rotation.into(),
     }
 }
 

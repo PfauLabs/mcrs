@@ -6,8 +6,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_visual::MIN_FOLLOW_DISTANCE_SQUARED;
 use mcrs_minecraft_entity_visual::ORB_STEPS;
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::Transform;
+use mcrs_minecraft_motion_state::{Age, Transform};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub struct OrbTarget {

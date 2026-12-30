@@ -8,8 +8,9 @@ use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, AbilitySpeeds, GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::{MotionAttributes, OrientationState};
-use mcrs_minecraft_motion_state::{Rotation, Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_motion_state::{
+    MotionAttributes, OrientationState, Rotation, Transform as PhysicsTransform, Velocity,
+};
 use mcrs_minecraft_player_motion_state::{
     PlayerState, SneakingSpeed, SprintSpeed, Teleport, WalkingSpeed, apply_teleport,
 };

@@ -41,8 +41,7 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::Transform;
-use mcrs_minecraft_motion_state::Velocity;
+use mcrs_minecraft_motion_state::{Transform, Velocity};
 use mcrs_minecraft_resource_id::Id;
 
 use crate::CrowdCandidates;

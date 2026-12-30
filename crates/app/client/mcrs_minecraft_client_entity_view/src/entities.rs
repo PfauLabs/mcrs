@@ -13,8 +13,7 @@ use mcrs_minecraft_entity_render::EntityRenderPlugin;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
 use mcrs_minecraft_entity_visual::ClientEntityTick;
 use mcrs_minecraft_entity_visual_frame::{EntityLightSystems, TickVelocity};
-use mcrs_minecraft_motion_state::Age;
-use mcrs_minecraft_motion_state::Velocity;
+use mcrs_minecraft_motion_state::{Age, Velocity};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_set::active_resource_set::ActiveResourceSet;
 
