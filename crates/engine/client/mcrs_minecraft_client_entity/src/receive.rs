@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, Attributes, spawn_attributes,
 };
 use mcrs_minecraft_engine_packet_events::Received;
+use mcrs_minecraft_engine_section::LargestEntity;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
@@ -23,7 +24,8 @@ use mcrs_minecraft_entity_kind::{LivingKind, has_kind};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{EntityScale, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, OrbTurn, PlayerPoseTicks, is_simulated,
+    ClientEntity, EntityFormQuery, Equipment, KindData, KindTicks, Living, Motion, OrbTurn,
+    PlayerPoseTicks, entity_size, is_simulated,
 };
 use mcrs_minecraft_entity_visual_frame::{ArmSwing, WardenEvents};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -59,7 +61,19 @@ pub struct EntityDamaged {
     pub source_position: Option<DVec3>,
 }
 
+fn grow_to_form(
+    insert: On<Insert<(KindData, EntityScale)>>,
+    entities: Query<(&EntityType, EntityFormQuery)>,
+    mut largest: ResMut<LargestEntity>,
+) {
+    if let Ok((&kind, form)) = entities.get(insert.entity) {
+        let size = entity_size(kind, form.into(), &KindTicks::default());
+        largest.grow(size.width, size.height);
+    }
+}
+
 pub(crate) fn add_observers(app: &mut bevy_app::App) {
+    app.add_observer(grow_to_form);
     app.add_observer(on_add_entity)
         .add_observer(on_remove_entities)
         .add_observer(on_rotate_head)

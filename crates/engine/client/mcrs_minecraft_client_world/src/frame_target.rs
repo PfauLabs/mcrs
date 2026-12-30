@@ -5,6 +5,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Riding;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_section::{LargestEntity, SectionSearch};
 use mcrs_minecraft_entity::is_aimable;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::entity_type_tag_keys;
@@ -44,12 +45,15 @@ pub struct AimTargets<'w, 's> {
     pub entities: Query<'w, 's, Targets, Pickable>,
     riding: Query<'w, 's, &'static Riding>,
     registries: Option<Res<'w, CurrentRegistries>>,
+    search: SectionSearch<'w, 's>,
+    largest: Res<'w, LargestEntity>,
+    boxes: Local<'s, Vec<EntityBox>>,
 }
 
 impl AimTargets<'_, '_> {
     #[must_use]
     pub fn pick(
-        &self,
+        &mut self,
         player: Entity,
         transform: &PhysicsTransform,
         motion: Option<&LocalMotion>,
@@ -63,6 +67,56 @@ impl AimTargets<'_, '_> {
         let direction = look_direction(rotation.yaw(), rotation.pitch())
             .as_dvec3()
             .normalize();
+        let Self {
+            entities,
+            riding,
+            registries,
+            search,
+            largest,
+            boxes,
+        } = self;
+        let margin = DVec3::splat(DEFLECT_PICK_RADIUS);
+        let end = eye + direction * reach.ray_length();
+        let (low, high) = largest.reaching(eye.min(end) - margin, eye.max(end) + margin);
+        let root = riding.root_ancestor(player);
+        let tags = registries
+            .as_ref()
+            .and_then(|registries| registries.tags::<EntityType>());
+        let redirectable = tags
+            .as_ref()
+            .and_then(|tags| tags.id(entity_type_tag_keys::REDIRECTABLE_PROJECTILE));
+        search.entities_of_sections_in(low, high, |found| {
+            let Ok((entity, _, transform, equipment, (form, ticks), &kind)) = entities.get(found)
+            else {
+                return;
+            };
+            let is_redirectable = tags
+                .as_ref()
+                .zip(redirectable)
+                .is_some_and(|(tags, tag)| tags.contains(tag, kind.into()));
+            let form = EntityForm::from(form);
+            if form.kind_data == Some(KindData::Marker(true))
+                || !(is_aimable(kind) || is_redirectable)
+            {
+                return;
+            }
+            let radius = if is_redirectable || kind == EntityType::ShulkerBullet {
+                DEFLECT_PICK_RADIUS
+            } else {
+                0.0
+            };
+            let Aabb { min, max } =
+                entity_box(kind, form, ticks, transform.translation).inflate(DVec3::splat(radius));
+            let is_hit = if eye.cmpge(min).all() && eye.cmple(max).all() {
+                kind != EntityType::SulfurCube
+                    || equipment.is_none_or(|worn| worn.get(EquipmentSlot::Body).is_none())
+            } else {
+                riding.root_ancestor(entity) != root
+            };
+            if is_hit {
+                boxes.push(EntityBox { entity, min, max });
+            }
+        });
         target(
             eye,
             direction,
@@ -71,46 +125,7 @@ impl AimTargets<'_, '_> {
                 let state = store.block_or_air(pos);
                 blocks.shape(blocks.state(state).selection_shape)
             },
-            self.boxes(player, eye),
-        )
-    }
-
-    fn boxes(&self, player: Entity, eye: DVec3) -> impl Iterator<Item = EntityBox> {
-        let root = self.riding.root_ancestor(player);
-        let tags = self
-            .registries
-            .as_ref()
-            .and_then(|registries| registries.tags::<EntityType>());
-        let redirectable = tags
-            .as_ref()
-            .and_then(|tags| tags.id(entity_type_tag_keys::REDIRECTABLE_PROJECTILE));
-        self.entities.iter().filter_map(
-            move |(entity, _, transform, equipment, (form, ticks), &kind)| {
-                let is_redirectable = tags
-                    .as_ref()
-                    .zip(redirectable)
-                    .is_some_and(|(tags, tag)| tags.contains(tag, kind.into()));
-                let form = EntityForm::from(form);
-                if form.kind_data == Some(KindData::Marker(true))
-                    || !(is_aimable(kind) || is_redirectable)
-                {
-                    return None;
-                }
-                let radius = if is_redirectable || kind == EntityType::ShulkerBullet {
-                    DEFLECT_PICK_RADIUS
-                } else {
-                    0.0
-                };
-                let Aabb { min, max } = entity_box(kind, form, ticks, transform.translation)
-                    .inflate(DVec3::splat(radius));
-                let is_hit = if eye.cmpge(min).all() && eye.cmple(max).all() {
-                    kind != EntityType::SulfurCube
-                        || equipment.is_none_or(|worn| worn.get(EquipmentSlot::Body).is_none())
-                } else {
-                    self.riding.root_ancestor(entity) != root
-                };
-                is_hit.then_some(EntityBox { entity, min, max })
-            },
+            boxes.drain(..),
         )
     }
 }
@@ -128,7 +143,7 @@ pub(crate) fn aim_frame(
     >,
     blocks: Option<Res<Blocks>>,
     store: Option<Res<ColumnStore>>,
-    targets: AimTargets,
+    mut targets: AimTargets,
 ) {
     let (entity, transform, motion, attributes, mut frame) = player.into_inner();
     let reach = attributes
@@ -163,6 +178,10 @@ mod tests {
     use super::*;
     use crate::block_target::EntityHit;
     use crate::client_world_plugin::ClientWorldPlugin;
+    use mcrs_minecraft_client_column::Column;
+    use mcrs_minecraft_client_column_cache::ColumnChange;
+    use mcrs_minecraft_client_session_fixtures::air_section;
+    use mcrs_voxel::ColumnPos;
 
     fn aiming_player() -> (App, Entity) {
         let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
@@ -170,6 +189,11 @@ mod tests {
         app.add_plugins(ClientWorldPlugin)
             .insert_resource(Blocks(Arc::new(definitions)))
             .init_resource::<ColumnStore>();
+        app.world_mut().write_message(ColumnChange::Arrived(
+            ColumnPos::new(0, 0),
+            Arc::new(Column::unlit(0, vec![air_section(0)])),
+        ));
+        app.world_mut().run_schedule(FixedUpdate);
         let player = app
             .world_mut()
             .spawn((LocalPlayer, PhysicsTransform::from_translation(DVec3::ZERO)))

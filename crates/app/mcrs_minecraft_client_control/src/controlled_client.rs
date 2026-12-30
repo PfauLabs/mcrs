@@ -28,6 +28,7 @@ use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_engine_health::Health;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_section::SectionSearch;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, entity_box};
@@ -70,6 +71,7 @@ pub(crate) struct ControlledClient<'w, 's> {
     joined: Query<'w, 's, (), With<JoinedGame>>,
     player: Query<'w, 's, OwnPlayer, With<LocalPlayer>>,
     targets: AimTargets<'w, 's>,
+    search: SectionSearch<'w, 's>,
     columns: Option<Res<'w, ColumnStore>>,
     blocks: Option<Res<'w, Blocks>>,
     meshed: Option<Res<'w, Meshed>>,
@@ -170,7 +172,7 @@ impl ControlledClient<'_, '_> {
         })
     }
 
-    pub(crate) fn target(&self) -> Result<reply::Target, Missing> {
+    pub(crate) fn target(&mut self) -> Result<reply::Target, Missing> {
         let player = self.player.single().map_err(|_| Missing::Player)?;
         let position = player.transform.translation;
         let pick = match (
@@ -216,15 +218,17 @@ impl ControlledClient<'_, '_> {
             .map_err(|_| Missing::Player)?
             .transform
             .translation;
-        let mut entities: Vec<reply::EntityState> = self
-            .targets
-            .entities
-            .iter()
-            .map(|(_, client, transform, _, _, &kind)| {
-                entity_state(client, kind, transform, position)
-            })
-            .filter(|entity| entity.distance <= radius)
-            .collect();
+        let mut entities = Vec::new();
+        let reach = DVec3::splat(radius);
+        self.search
+            .entities_of_sections_in(position - reach, position + reach, |entity| {
+                if let Ok((_, client, transform, _, _, &kind)) = self.targets.entities.get(entity) {
+                    let state = entity_state(client, kind, transform, position);
+                    if state.distance <= radius {
+                        entities.push(state);
+                    }
+                }
+            });
         entities.sort_by(|a, b| a.distance.total_cmp(&b.distance));
         entities.truncate(MAX_ENTITIES);
         Ok(entities)

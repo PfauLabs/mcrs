@@ -64,11 +64,8 @@ struct Reach {
 
 impl Reach {
     fn grown(area: Aabb, width: f32, height: f32) -> Self {
-        let half = f64::from(width) / 2.0;
-        Self {
-            low: area.min - DVec3::new(half, f64::from(height), half),
-            high: area.max + DVec3::new(half, 0.0, half),
-        }
+        let (low, high) = LargestEntity { width, height }.reaching(area.min, area.max);
+        Self { low, high }
     }
 
     fn holds(&self, position: DVec3) -> bool {

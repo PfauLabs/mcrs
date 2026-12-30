@@ -5,6 +5,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
+use mcrs_minecraft_client_column_cache::ClientSectionsPlugin;
 use mcrs_minecraft_client_connection::PlayConnection;
 use mcrs_minecraft_client_connection::PlayWriter;
 use mcrs_minecraft_client_session::JoinedGame;
@@ -58,6 +59,9 @@ impl Plugin for BlockBreakingPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<AttackCounterPlugin>() {
             app.add_plugins(AttackCounterPlugin);
+        }
+        if !app.is_plugin_added::<ClientSectionsPlugin>() {
+            app.add_plugins(ClientSectionsPlugin);
         }
         app.init_resource::<AttackInput>()
             .init_resource::<Attack>()
@@ -353,7 +357,7 @@ fn attack(
     blocks: Option<Res<Blocks>>,
     store: Option<ResMut<ColumnStore>>,
     predictions: Option<ResMut<BlockPredictions>>,
-    targets: AimTargets,
+    mut targets: AimTargets,
 ) {
     let input = input.take().with(scripted.attack);
     let (

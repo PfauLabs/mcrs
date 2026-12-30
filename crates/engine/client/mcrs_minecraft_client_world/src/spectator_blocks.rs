@@ -2,9 +2,10 @@ use bevy::ecs::system::SystemParam;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags, Blocks};
-use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_column_cache::{ClientSectionsPlugin, ColumnStore};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{Direction, Rotation};
+use mcrs_minecraft_engine_section::{LargestEntity, SectionSearch};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::Sitting;
 use mcrs_minecraft_entity_visual::{EntityFormQuery, KindTicks, entity_box};
@@ -45,6 +46,9 @@ pub struct SpectatorBlocksPlugin;
 
 impl Plugin for SpectatorBlocksPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<ClientSectionsPlugin>() {
+            app.add_plugins(ClientSectionsPlugin);
+        }
         app.init_resource::<SpectatorBlocks>().add_systems(
             PostUpdate,
             index_spectator_blocks
@@ -71,6 +75,8 @@ pub struct SpectatorTargets<'w, 's> {
     blocks: Option<Res<'w, Blocks>>,
     store: Option<Res<'w, ColumnStore>>,
     cats: Query<'w, 's, Cats>,
+    search: SectionSearch<'w, 's>,
+    largest: Res<'w, LargestEntity>,
 }
 
 impl SpectatorTargets<'_, '_> {
@@ -84,7 +90,7 @@ impl SpectatorTargets<'_, '_> {
                     &blocks.0,
                     pos,
                     |at| store.block_or_air(at),
-                    |at| sitting_cat_in_box_above(&self.cats, at),
+                    |at| sitting_cat_in_box_above(&self.cats, &self.search, *self.largest, at),
                 )
             })
     }
@@ -135,15 +141,27 @@ impl SpectatorBlocks {
     }
 }
 
-fn sitting_cat_in_box_above(cats: &Query<Cats>, pos: BlockPos) -> bool {
+fn sitting_cat_in_box_above(
+    cats: &Query<Cats>,
+    search: &SectionSearch,
+    largest: LargestEntity,
+    pos: BlockPos,
+) -> bool {
     let above = DVec3::new(f64::from(pos.x), f64::from(pos.y + 1), f64::from(pos.z));
     let lid_box = Aabb::new(above, above + DVec3::ONE);
-    cats.iter()
-        .any(|(&kind, (form, ticks), transform, sitting)| {
-            kind == EntityType::Cat
-                && sitting.0
-                && entity_box(kind, form.into(), ticks, transform.translation).intersects(&lid_box)
-        })
+    let (low, high) = largest.reaching(lid_box.min, lid_box.max);
+    let mut found = false;
+    search.entities_of_sections_in(low, high, |entity| {
+        found |= cats
+            .get(entity)
+            .is_ok_and(|(&kind, (form, ticks), transform, sitting)| {
+                kind == EntityType::Cat
+                    && sitting.0
+                    && entity_box(kind, form.into(), ticks, transform.translation)
+                        .intersects(&lid_box)
+            });
+    });
+    found
 }
 
 fn lid_blocked(
@@ -212,7 +230,12 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::{block_state, test_corpus};
 
     use super::*;
+    use mcrs_minecraft_client_column::Column;
+    use mcrs_minecraft_client_column_cache::ColumnChange;
+    use mcrs_minecraft_client_session_fixtures::air_section;
     use mcrs_minecraft_entity_visual::ClientEntity;
+    use mcrs_voxel::ColumnPos;
+    use std::sync::Arc;
 
     #[test]
     fn chr_show_002_the_other_half_of_a_double_chest() {
@@ -384,7 +407,14 @@ mod tests {
             ),
         ];
         for (name, sitting, position, expected) in cases {
-            let mut world = World::new();
+            let mut app = App::new();
+            app.add_plugins(ClientSectionsPlugin);
+            app.world_mut().write_message(ColumnChange::Arrived(
+                ColumnPos::new(0, 0),
+                Arc::new(Column::unlit(0, vec![air_section(0)])),
+            ));
+            app.world_mut().run_schedule(FixedUpdate);
+            let world = app.world_mut();
             world.spawn((
                 ClientEntity {
                     network_id: 1,
@@ -395,7 +425,11 @@ mod tests {
                 Transform::from_translation(position),
             ));
             let found = world
-                .run_system_once(move |cats: Query<Cats>| sitting_cat_in_box_above(&cats, lid))
+                .run_system_once(
+                    move |cats: Query<Cats>, search: SectionSearch, largest: Res<LargestEntity>| {
+                        sitting_cat_in_box_above(&cats, &search, *largest, lid)
+                    },
+                )
                 .unwrap();
             assert_eq!(found, expected, "{name}");
         }
