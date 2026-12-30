@@ -767,7 +767,7 @@ pub fn place_template<W: WorldGenVolume>(
 
     let mut to_fill = Vec::new();
     let mut locked = Vec::new();
-    for b in &processed {
+    for b in processed {
         if !inside(b.world_pos) {
             continue;
         }
@@ -780,10 +780,10 @@ pub fn place_template<W: WorldGenVolume>(
             jigsaw_at(replaced_after_placement, b.template_pos).is_none()
                 && site.volume.reach(pos) != Reach::OutsideExtent
         });
-        if let Some((kind, held)) = kind.zip(b.entity.as_ref()) {
+        if let Some((kind, held)) = kind.zip(b.entity) {
             let seed = is_loot_container(kind).then(|| site.rng.next_java_long());
-            let compound = held.compound.clone();
-            let mut placed = SavedBlockEntity::read_placed(compound, kind, pos, held.front).entity;
+            let mut placed =
+                SavedBlockEntity::read_placed(held.compound, kind, pos, held.front).entity;
             if let Some(seed) = seed {
                 placed.set_loot_seed(seed);
             }
