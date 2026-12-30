@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_entity_data::insert_kind;
 use mcrs_minecraft_entity_kind::LivingKind;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::ShownHealth;
-use mcrs_minecraft_entity_visual::{ClientEntity, Equipment, Living, Motion};
+use mcrs_minecraft_entity_visual::{ClientEntity, DrawnAt, Equipment, Living, Motion};
 use mcrs_minecraft_motion_state::{Age, Transform};
 use mcrs_minecraft_pose::Pose;
 use uuid::Uuid;
@@ -58,7 +58,7 @@ pub fn host_living_entity(
         HostEntity,
         client,
         kind,
-        transform,
+        DrawnAt(transform),
         Motion::new(transform, transform.translation),
         Age::new(0),
         Pose::default(),

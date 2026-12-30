@@ -3,10 +3,10 @@ use glam::DVec3;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityFormChanged, EntityFormQuery, KindTicks, entity_size,
+    ClientEntity, DrawnAt, DrawnAtChanged, DrawnAtQuery, EntityFormChanged, EntityFormQuery,
+    KindTicks, entity_size,
 };
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
-use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
@@ -36,7 +36,7 @@ pub(crate) fn write_entity_light(
         (
             Entity,
             &EntityType,
-            &Transform,
+            DrawnAtQuery,
             EntityFormQuery,
             &KindTicks,
             Option<&mut LightSampledAt>,
@@ -46,7 +46,7 @@ pub(crate) fn write_entity_light(
             With<ClientEntity>,
             Without<HostLight>,
             Or<(
-                Changed<Transform>,
+                DrawnAtChanged,
                 EntityFormChanged,
                 Changed<KindTicks>,
                 Without<EntityLight>,
@@ -55,9 +55,9 @@ pub(crate) fn write_entity_light(
     >,
     mut commands: Commands,
 ) {
-    for (entity, &kind, transform, form, ticks, sampled_at, light) in &mut entities {
+    for (entity, &kind, drawn_at, form, ticks, sampled_at, light) in &mut entities {
         let at = eye_block(
-            transform.translation,
+            DrawnAt::from(drawn_at).0.translation,
             entity_size(kind, form.into(), ticks).eye_height,
         );
         match (sampled_at, light) {

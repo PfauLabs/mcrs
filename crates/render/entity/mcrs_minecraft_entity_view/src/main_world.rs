@@ -9,9 +9,9 @@ use mcrs_minecraft_entity_animation::{
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{CustomName, OnFire, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityForm, EntityFormQuery, EntityFormRow, Equipment, EquippableAsset,
-    HURT_TICKS, KindData, KindTicks, Living, Motion, PlayerPoseTicks, TickRun, entity_box,
-    walk::WalkFrame,
+    ClientEntity, DrawnAt, DrawnAtChanged, DrawnAtQuery, DrawnAtRow, EntityForm, EntityFormQuery,
+    EntityFormRow, Equipment, EquippableAsset, HURT_TICKS, KindData, KindTicks, Living, Motion,
+    PlayerPoseTicks, TickRun, entity_box, walk::WalkFrame,
 };
 use mcrs_minecraft_entity_visual_frame::{
     ArmSwing, EntityLight, FrameValues, InWater, RenderInputs, RenderInputsQuery,
@@ -22,7 +22,7 @@ use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
-use mcrs_minecraft_motion_state::{Age, OnGround, Rotation, Transform as PhysicsTransform};
+use mcrs_minecraft_motion_state::{Age, OnGround, Rotation};
 use mcrs_minecraft_pose::Pose as DataPose;
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
 use mcrs_molang::{Value, string_hash};
@@ -204,7 +204,7 @@ impl Facing {
 type TickInputs = (
     Ref<'static, EntitySlot>,
     &'static EntityType,
-    &'static PhysicsTransform,
+    DrawnAtQuery,
     &'static Age,
     Option<&'static Living>,
     (
@@ -221,7 +221,7 @@ type TickInputs = (
 
 type TickChanged = Or<(
     Changed<TickRun>,
-    Changed<PhysicsTransform>,
+    DrawnAtChanged,
     Changed<Living>,
     Changed<Age>,
     Changed<KindData>,
@@ -259,7 +259,7 @@ fn write_entity_tick(
     (
         slot,
         &kind,
-        transform,
+        drawn_at,
         age,
         living,
         (health, form, ticks),
@@ -271,7 +271,7 @@ fn write_entity_tick(
     ): (
         Ref<EntitySlot>,
         &EntityType,
-        &PhysicsTransform,
+        DrawnAtRow<'_>,
         &Age,
         Option<&Living>,
         (Option<&ShownHealth>, EntityFormRow, &KindTicks),
@@ -282,6 +282,7 @@ fn write_entity_tick(
         &TickRun,
     ),
 ) {
+    let DrawnAt(transform) = drawn_at.into();
     let position = transform.translation;
     let block = position.floor();
     let fraction = ((position - block) * 65536.0)
@@ -663,7 +664,7 @@ type InputChanged = Or<(
     Added<EntitySlot>,
     Changed<TickRun>,
     Or<(
-        Changed<PhysicsTransform>,
+        DrawnAtChanged,
         Changed<Motion>,
         Changed<InWater>,
         Changed<OnGround>,
@@ -829,6 +830,7 @@ mod tests {
         Swimming, UsingItem,
     };
     use mcrs_minecraft_item::Text;
+    use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
     use mcrs_minecraft_pose::Pose;
 
     #[test]

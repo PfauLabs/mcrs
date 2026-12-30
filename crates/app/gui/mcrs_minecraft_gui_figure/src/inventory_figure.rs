@@ -8,7 +8,7 @@ use mcrs_minecraft_entity_value::Invisible;
 use mcrs_minecraft_entity_view::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,
 };
-use mcrs_minecraft_entity_visual::{Living, Motion, TickRun};
+use mcrs_minecraft_entity_visual::{DrawnAt, Living, Motion, TickRun};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_motion_state::{Age, Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_network::join::ServerProfile;
@@ -125,13 +125,7 @@ pub(crate) fn pose_inventory_figure(
     pointer: Res<GuiPointer>,
     player: Query<(Option<&Invisible>, Option<&LocalMotion>), With<LocalPlayer>>,
     mut figures: Query<
-        (
-            Entity,
-            &mut Living,
-            &mut PhysicsTransform,
-            &mut Motion,
-            &Pose,
-        ),
+        (Entity, &mut Living, &mut DrawnAt, &mut Motion, &Pose),
         (With<InventoryFigure>, Without<LocalPlayer>),
     >,
     mut view: ResMut<FigureView>,
@@ -163,7 +157,7 @@ pub(crate) fn pose_inventory_figure(
     let body_yaw = -angles.turn;
     let head_yaw = 2.0 * body_yaw;
     let pitch = -angles.tilt;
-    for (figure, mut living, mut transform, mut motion, &held) in &mut figures {
+    for (figure, mut living, mut drawn_at, mut motion, &held) in &mut figures {
         if held != pose {
             commands.entity(figure).insert(pose);
         }
@@ -173,8 +167,9 @@ pub(crate) fn pose_inventory_figure(
             living.head_yaw = head_yaw;
             living.previous_head_yaw = head_yaw;
         }
+        let DrawnAt(transform) = *drawn_at;
         let turned = transform.with_rotation(Rotation::new(transform.rotation.yaw(), pitch));
-        if transform.set_if_neq(turned) {
+        if drawn_at.set_if_neq(DrawnAt(turned)) {
             motion.previous.rotation = turned.rotation;
         }
     }

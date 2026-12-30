@@ -12,7 +12,9 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{Invisible, ShownHealth};
 use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
-use mcrs_minecraft_entity_visual::{ClientEntityTick, Living, Motion, PacketPath, TickRun};
+use mcrs_minecraft_entity_visual::{
+    ClientEntityTick, DrawnAt, Living, Motion, PacketPath, TickRun,
+};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Transform as PhysicsTransform;
 use mcrs_minecraft_network::join::ServerProfile;
@@ -99,7 +101,7 @@ fn feed_local_player_tick(
     avatar: Single<
         (
             Entity,
-            &mut PhysicsTransform,
+            &mut DrawnAt,
             &mut Motion,
             &mut Living,
             &mut HostTick,
@@ -128,7 +130,7 @@ fn feed_local_player_tick(
         Some(transform.rotation.into()),
         1,
     );
-    placed.set_if_neq(started);
+    placed.set_if_neq(DrawnAt(started));
     if living.head_yaw != yaw {
         living.head_turn.start_within(yaw, 1);
     }
@@ -151,7 +153,7 @@ fn place_local_player_avatar(
     avatar: Single<
         (
             Entity,
-            &mut PhysicsTransform,
+            &mut DrawnAt,
             &Pose,
             &ShownHealth,
             &TickRun,
@@ -164,10 +166,10 @@ fn place_local_player_avatar(
 ) {
     let (transform, previous, local, health, invisible, game_mode) = player.into_inner();
     let (avatar, mut placed, &pose, &shown, run, living, mut views) = avatar.into_inner();
-    placed.set_if_neq(transform.with_translation(previous.lerp(
+    placed.set_if_neq(DrawnAt(transform.with_translation(previous.lerp(
         transform.translation,
         run.partial_tick(time.overstep_fraction_f64()),
-    )));
+    ))));
     if pose != local.0.pose {
         commands.entity(avatar).insert(local.0.pose);
     }
@@ -291,11 +293,11 @@ mod tests {
             assert_eq!(views(&app), Some(expected), "{mode:?}");
         }
         assert_eq!(
-            app.world().get::<PhysicsTransform>(avatar),
-            Some(&PhysicsTransform {
+            app.world().get::<DrawnAt>(avatar),
+            Some(&DrawnAt(PhysicsTransform {
                 translation: DVec3::new(10.0, 64.0, -3.0),
                 rotation: Rotation::new(90.0, 15.0),
-            })
+            }))
         );
         let living = app.world().get::<Living>(avatar).unwrap();
         assert_eq!((living.previous_head_yaw, living.head_yaw), (0.0, 90.0));

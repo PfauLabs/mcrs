@@ -4,7 +4,6 @@ use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Riding;
-use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity::is_aimable;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -38,7 +37,7 @@ pub type Targets = (
     &'static EntityType,
 );
 
-pub type Pickable = (Without<LocalPlayer>, Without<HostEntity>);
+pub type Pickable = Without<LocalPlayer>;
 
 #[derive(SystemParam)]
 pub struct AimTargets<'w, 's> {

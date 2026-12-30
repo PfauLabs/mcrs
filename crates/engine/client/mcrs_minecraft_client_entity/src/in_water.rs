@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_entity_visual::HostOf;
 use mcrs_minecraft_entity_kind::FluidTest;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityFormQuery, KindTicks, Motion, entity_box, is_boat,
+    ClientEntity, DrawnAt, DrawnAtQuery, EntityFormQuery, KindTicks, Motion, entity_box, is_boat,
 };
 use mcrs_minecraft_entity_visual_frame::InWater;
 use mcrs_minecraft_motion_state::{Age, Transform};
@@ -45,7 +45,7 @@ fn probe_in_water(
             Entity,
             Ref<Age>,
             &EntityType,
-            &Transform,
+            DrawnAtQuery,
             Option<&StepOutcome>,
             (EntityFormQuery, &KindTicks),
             Option<&HostOf>,
@@ -56,7 +56,7 @@ fn probe_in_water(
     >,
 ) {
     let read = |pos: BlockPos| store.block(pos).ok();
-    for (entity, age, &kind, transform, outcome, (form, ticks), host, motion, mut in_water) in
+    for (entity, age, &kind, drawn_at, outcome, (form, ticks), host, motion, mut in_water) in
         &mut entities
     {
         let Some(test) = FluidTest::of(kind) else {
@@ -67,7 +67,7 @@ fn probe_in_water(
             continue;
         }
         let position = match (test, outcome) {
-            (FluidTest::AfterMove, _) => transform.translation,
+            (FluidTest::AfterMove, _) => DrawnAt::from(drawn_at).0.translation,
             (FluidTest::BeforeMove, Some(outcome)) => outcome.start,
             (FluidTest::BeforeMove, None) => motion.interpolation.stepped_position(),
         };

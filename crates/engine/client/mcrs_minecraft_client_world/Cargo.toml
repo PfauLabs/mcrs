@@ -29,7 +29,6 @@ mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["wire"] }
-mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_value = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
@@ -64,6 +63,7 @@ bevy = { version = "0.20.1", default-features = false, features = ["web"] }
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
+mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_health.workspace = true

@@ -154,6 +154,8 @@ materialization one owner. See the skill `bevy-ecs`.
 - Spawn an entity with a bundle. `#[require]` lists only what the entity cannot exist without. A
   feature adds its own component; an absent component is the default. Do not write a request message
   for a spawn.
+- `Transform` of `mcrs_minecraft_motion_state` is only on an entity that is in the world. An entity
+  that the client only draws has `DrawnAt`.
 - **Work is proportional to change, not to population.**
   `Changed<T>` still visits every candidate, so sparse changes over a large
   population take an explicit work queue.

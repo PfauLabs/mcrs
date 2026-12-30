@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::*;
-use bevy_ecs::query::QueryData;
+use bevy_ecs::query::{AnyOf, QueryData};
 use bevy_ecs::relationship::RelationshipTarget;
 use bevy_ecs::system::SystemParam;
 use glam::DVec3;
@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_entity::{Passengers, Player, Riding};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_value::{FallFlying, ShownHealth};
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityForm, EntityFormQuery, KindTicks, Living, LivingTick, Motion,
+    ClientEntity, DrawnAt, EntityForm, EntityFormQuery, KindTicks, Living, LivingTick, Motion,
     PlayerPoseTicks, Seat, SeatSlot, SeatVehicle, TickRun, tick_entity,
 };
 use mcrs_minecraft_motion_state::{Age, Transform};
@@ -78,7 +78,7 @@ pub(crate) enum Carrier {
 #[query_data(mutable)]
 pub(crate) struct Ticked {
     kind: &'static EntityType,
-    transform: &'static mut Transform,
+    place: AnyOf<(&'static mut Transform, &'static mut DrawnAt)>,
     motion: &'static mut Motion,
     age: &'static mut Age,
     living: Option<&'static mut Living>,
@@ -120,12 +120,14 @@ impl<A: TickingArea> Step<'_, A> {
         let Ok(mut item) = entities.get_mut(id) else {
             return;
         };
+        let (mut transform, mut drawn_at) = item.place;
+        let DrawnAt(placed) = (transform.as_deref(), drawn_at.as_deref()).into();
         let is_player = *item.kind == EntityType::Player;
         let ticks = self.ticking.runs()
             || is_player
             || matches!(carrier, Carrier::Seat(..))
             || self.riders.carry_a_player(id, scan);
-        let loaded = is_player || in_ticking_area(self.area, item.transform.translation);
+        let loaded = is_player || in_ticking_area(self.area, placed.translation);
         let ran = ticks && loaded && !matches!(carrier, Carrier::Idle);
         item.run.set_if_neq(if ran {
             TickRun::Ticks
@@ -137,7 +139,7 @@ impl<A: TickingArea> Step<'_, A> {
             let mut living = item.living;
             let mut moved = tick_entity(
                 *item.kind,
-                *item.transform,
+                placed,
                 &mut item.motion,
                 &mut item.age,
                 living.as_deref_mut().map(|living| LivingTick {
@@ -165,7 +167,12 @@ impl<A: TickingArea> Step<'_, A> {
             if let Carrier::Seat(seat, slot) = carrier {
                 moved.translation = seat.position(vehicle, slot);
             }
-            item.transform.set_if_neq(moved);
+            if let Some(transform) = &mut transform {
+                transform.set_if_neq(moved);
+            }
+            if let Some(drawn_at) = &mut drawn_at {
+                drawn_at.set_if_neq(DrawnAt(moved));
+            }
             Some(Seat::of(vehicle, &moved, self.game_time))
         } else {
             None
