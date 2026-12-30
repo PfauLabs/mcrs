@@ -77,7 +77,8 @@ impl FireStep<'_, '_> {
             lava: victim.alive && (victim.fluid.path_lava || victim.fluid.in_lava()),
             extinguishes: victim.alive && (victim.fluid.path_water || victim.fluid.in_water()),
         };
-        let fire_damage = contact.and_then(|contact| self.walk(contact, &mut touched));
+        let fire_damage =
+            contact.and_then(|contact| self.read_contact_blocks(contact, &mut touched));
         if let Some(amount) = fire_damage {
             touched.fire = true;
             self.hit(victim.target, self.types.in_fire, amount);
@@ -102,7 +103,11 @@ impl FireStep<'_, '_> {
         }
     }
 
-    fn walk(&self, contact: &BlockContact, touched: &mut FireContact) -> Option<f32> {
+    fn read_contact_blocks(
+        &self,
+        contact: &BlockContact,
+        touched: &mut FireContact,
+    ) -> Option<f32> {
         let mut fire_damage: Option<f32> = None;
         for &state in self.contacts.blocks(contact) {
             let block = self.blocks.block_index(state);
@@ -146,7 +151,7 @@ fn burning_time(attributes: Option<&Attributes>) -> f64 {
 }
 
 #[derive(QueryData)]
-pub(crate) struct Mob {
+pub(crate) struct NonPlayer {
     entity: Entity,
     key: &'static EntityUuid,
     kind: &'static EntityType,
@@ -159,7 +164,7 @@ pub(crate) struct Mob {
     age: Ref<'static, Age>,
 }
 
-impl MobItem<'_, '_> {
+impl NonPlayerItem<'_, '_> {
     fn victim(&self) -> Victim {
         Victim {
             target: HitTarget {
@@ -180,8 +185,8 @@ impl MobItem<'_, '_> {
 }
 
 pub(crate) fn burn_mobs(
-    mut burning: Query<(Mob, &mut FireTicks), Without<Player>>,
-    others: Query<Mob, (Without<Player>, Without<FireTicks>)>,
+    mut burning: Query<(NonPlayer, &mut FireTicks), Without<Player>>,
+    others: Query<NonPlayer, (Without<Player>, Without<FireTicks>)>,
     contacts: Res<BlockContacts>,
     mut step: FireStep,
 ) {
@@ -216,7 +221,7 @@ pub(crate) fn burn_mobs(
 
 #[derive(QueryData)]
 #[query_data(mutable)]
-pub(crate) struct Burner {
+pub(crate) struct FlammablePlayer {
     entity: Entity,
     key: &'static EntityUuid,
     transform: &'static Transform,
@@ -229,7 +234,7 @@ pub(crate) struct Burner {
     ticks: &'static mut FireTicks,
 }
 
-impl BurnerItem<'_, '_> {
+impl FlammablePlayerItem<'_, '_> {
     fn victim(&self) -> Victim {
         Victim {
             target: HitTarget {
@@ -249,7 +254,10 @@ impl BurnerItem<'_, '_> {
     }
 }
 
-pub(crate) fn burn_players(mut players: Populated<Burner, With<Player>>, mut step: FireStep) {
+pub(crate) fn burn_players(
+    mut players: Populated<FlammablePlayer, With<Player>>,
+    mut step: FireStep,
+) {
     for mut player in &mut players {
         let victim = player.victim();
         let mut fire = *player.ticks;
@@ -258,7 +266,10 @@ pub(crate) fn burn_players(mut players: Populated<Burner, With<Player>>, mut ste
     }
 }
 
-pub(crate) fn touch_players(mut players: Populated<Burner, With<Player>>, mut step: FireStep) {
+pub(crate) fn touch_players(
+    mut players: Populated<FlammablePlayer, With<Player>>,
+    mut step: FireStep,
+) {
     for mut player in &mut players {
         let victim = player.victim();
         if player.mode.0 == GameMode::Spectator || !victim.alive {
