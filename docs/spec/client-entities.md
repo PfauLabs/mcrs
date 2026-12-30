@@ -134,6 +134,7 @@ has only the keys `age`, `position`, `previous_position`, `pitch`, `on_ground`,
 | `CENTS-TIME` | tick, partial tick and age |
 | `CENTS-LIFE` | add and remove |
 | `CENTS-MOVE` | position and rotation packets |
+| `CENTS-ROT` | the limits of the rotation of a client entity |
 | `CENTS-INTERP` | interpolation of position and rotation |
 | `CENTS-HEAD` | head yaw |
 | `CENTS-TICK` | the order of operations in one tick |
@@ -287,8 +288,7 @@ Experiment: CENTS-E15 (section 21).
   2. The client makes a client entity with the entity id and the UUID.
   3. The position is the position of the packet. The X and Z values are clamped to
      `[−3·10^7, 3·10^7]`.
-  4. The yaw is the yaw of the packet. The pitch is the pitch of the packet, clamped to
-     `[−90, 90]`.
+  4. The yaw and the pitch are those of the packet, with the limits of CENTS-ROT-001, first row.
   5. For a living entity, the head yaw and the body yaw are both the head yaw of the packet.
   6. Each previous value is equal to its current value.
   7. The delta base (CENTS-MOVE-001) is the position of the packet.
@@ -372,7 +372,8 @@ one step of 3 ticks and `start_immediately` `false`. Hit the pig: the next stepp
      delta gives one position. A stepped delta gives a list of steps, each with a position
      and a tick count.
   2. The delta base becomes the end position of the path.
-  3. A packet with a rotation gives a target yaw and a target pitch, each as a byte angle.
+  3. A packet with a rotation gives a target yaw and a target pitch, each as a byte angle. The target
+     has no limit (CENTS-ROT-001).
   4. The client starts an interpolation (CENTS-INTERP-001) with the path and the rotation.
      A packet without a delta gives no path. A packet without a rotation gives no rotation.
      For a simulated entity, CENTS-SIM-003 or CENTS-SIM-004 replaces this item.
@@ -392,7 +393,7 @@ a carrot on a stick. Capture the packets. Each move packet starts a new interpol
   2. Let `D²` be the squared Euclidean distance in three axes from the current position to the
      end position, as an `f64` value.
   3. The client snaps (CENTS-INTERP-003) to the end position and the rotation of the packet
-     when the entity is not in the ticking area (section 0.1), or when `D²` > 4096. A
+     (CENTS-ROT-001) when the entity is not in the ticking area (section 0.1), or when `D²` > 4096. A
      distance of exactly 64 blocks does not snap. A frozen tick rate does not cause a snap: a
      frozen entity in the ticking area starts an interpolation, and the interpolation moves when
      the entity ticks again.
@@ -432,18 +433,72 @@ movement between the two places.
      CENTS-MOVE-003, item 2. When `D²` > 4096, the client sets the position, the yaw and the
      pitch to the new values. On an absolute position axis, the previous position becomes the new
      value. On a relative position axis, the previous position changes by the same amount as the
-     position. The previous yaw and pitch become the new values.
+     position. The previous yaw and pitch follow the same rule, each with its own flag: without the
+     flag, the previous angle becomes the new value. With the flag, the previous angle changes by the
+     yaw or the pitch of the packet. The previous pitch is then clamped to `[−90, 90]`.
   3. Otherwise, the client starts an interpolation with the new position and rotation. For a
      simulated entity, CENTS-SIM-003 or CENTS-SIM-004 replaces this item.
   4. In both cases, the velocity becomes the absolute velocity of item 1.
   5. The on-ground flag becomes the flag of the packet.
 - **Postconditions:** the teleport packet does not change the delta base. A relative axis keeps
   the movement between the previous and the current position, so a frame shows no jump on that
-  axis.
+  axis. CENTS-ROT-002 states the result of a relative yaw or pitch.
 
 Provenance: `source_suggested`; item 2 for absolute axes `source_suggested_black_box_confirmed`
 by CENTS-E2 (section 21), with an item and an orb. Kind: semantic. Confidence:
-medium. Experiment: teleport a pig by 2 blocks. The pig moves over 3 ticks.
+medium. Experiment: teleport a pig by 2 blocks. The pig moves over 3 ticks. CENTS-E16 (section 21)
+for the relative flags of the rotation in item 2.
+
+### CENTS-ROT-001: Limits of the current, the target and the previous rotation
+
+- **Inputs:** a yaw `y` and a pitch `p` that a packet, a snap or an interpolation gives to a client
+  entity that is not the local player. `rem` is the remainder of `entity-physics.md`, PHY-ROT-001.
+- **Behavior:** the table states what the client stores. "Limited" means `clamp(rem(p))`: the
+  remainder comes first, then the clamp to `[−90, 90]`.
+
+| Value | Yaw | Pitch |
+|-------|-----|-------|
+| the current rotation after `add_entity`, or after a snap (CENTS-INTERP-003) | `y` | limited |
+| the current rotation after a step of an interpolation (CENTS-INTERP-002, CENTS-SIM-004) | `rem(y)` | limited |
+| the current rotation after an update with no interpolation (CENTS-SIM-003) | `rem(y)` | limited |
+| the target point `Z`, the end points of the path and the point `A` of an interpolation | `y` | `p`, with no limit |
+| the previous rotation | the value that the current rotation had, thus with the same limits | the same |
+
+- `teleport_entity` is different from the other packets in one point: its absolute pitch has the
+  clamp of PHY-ROT-004 before the client uses it. Thus the pitch of its `Z` is in `[−90, 90]`. A
+  `minecraft:entity_position_sync` and a byte angle have no such clamp, so they can give a `Z` with a
+  pitch of 120.
+- The interpolation computes with the values of `A`, not with the current rotation. For a `Z` with
+  the pitch 120, the end of the interpolation gives the current pitch 90, and `Z` keeps 120.
+- When `y` or `p` is not finite, the entity keeps its current angle. The position of the packet
+  applies.
+- **Postconditions:** each current pitch and each previous pitch is in `[−90, 90]`. A frame draws no
+  other pitch. No limit applies to a head yaw or a body yaw.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CENTS-E16 (section
+21). No vanilla server sends a pitch out of `[−90, 90]`.
+
+### CENTS-ROT-002: The base of a relative yaw or pitch
+
+- **Inputs:** `minecraft:teleport_entity` with the yaw flag or the pitch flag, and a yaw or a pitch
+  change.
+- **Behavior:**
+  1. When the entity has an active interpolation, the base is the yaw or the pitch of `Z`, with no
+     limit (CENTS-ROT-001). Otherwise, the base is the current yaw or pitch of the entity.
+  2. The new yaw is the base plus the change. The new pitch is the base plus the change, clamped to
+     `[−90, 90]`. The clamp comes after the sum (PHY-ROT-004).
+- **Postconditions:** the table shows a relative pitch of −40 after a packet with the pitch 120.
+
+| State of the entity | Base | New pitch |
+|---------------------|------|-----------|
+| no active interpolation: the current pitch is 90 | 90 | 50 |
+| an active interpolation to a `Z` with the pitch 120 | 120 | 80 |
+
+- A current pitch of 120 does not exist (CENTS-ROT-001). Thus the second row occurs only while the
+  interpolation runs.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: CENTS-E16
+(section 21).
 
 ---
 
@@ -463,7 +518,8 @@ simulated entity does not use this section: section 16 states its movement.
   is more than 0.
 - **Behavior:**
   1. The reference point is `Z` when the interpolation is active. Otherwise, it is the current
-     position, yaw and pitch of the entity. A missing packet path is a linear path to the
+     position, yaw and pitch of the entity. The values `y`, `p`, `Z`, `A` and the end points have no
+     limit (CENTS-ROT-001). A missing packet path is a linear path to the
      position of the reference point. A missing rotation is the yaw and the pitch of the
      reference point.
   2. When `N` is 0, the client snaps (CENTS-INTERP-003) to the end of the packet path, `y` and
@@ -517,7 +573,8 @@ move the pig.
        `lerp(a, pitch of A, pitch of E)`. The weight of the segment becomes `L − d`. Stop.
      - otherwise: `d` becomes `d − L`, `A` becomes `E`, and the client removes the segment.
   5. When no segment remains after step 4, the path becomes empty, with `T` = 0 and `W` = 0.
-  6. The position, the yaw and the pitch of the entity become those of `A`.
+  6. The position of the entity becomes that of `A`. The yaw becomes `rem` of the yaw of `A`, and the
+     pitch becomes the limited pitch of `A` (CENTS-ROT-001). `A` keeps its own yaw and pitch.
 - **Postconditions:** with no other start, and `s` = 1, a linear move from the position `P₀` to
   `P₁` gives the position `lerp(k / N, P₀, P₁)` at the end of tick `k`, for `k` = 1 to `N`. A
   start during an active interpolation adds its segments after the segments that remain. The
@@ -530,7 +587,8 @@ for CENTS-INTERP-001.
 
 - **Inputs:** a position, a yaw and a pitch.
 - **Behavior:**
-  1. The current position, yaw and pitch become the new values.
+  1. The current position, yaw and pitch become the new values. The pitch has the limit of
+     CENTS-ROT-001.
   2. The previous position, yaw and pitch become the same values.
   3. A snap of CENTS-MOVE-003 or CENTS-MOVE-004 does not change the path. When the entity
      ticks with an active path, CENTS-INTERP-004 moves the rest of the path by the change.
@@ -552,7 +610,8 @@ CENTS-MOVE-003.
   1. When `|Δ|²` > `1e-5`, and the bounding box at `Z` moved by `Δ` has no collision, `Z`, all
      end points of the path that remain, and the point `A` move by `Δ`.
   2. The yaw and the pitch of `Z`, of all end points of the path that remain, and of `A` change
-     by the change of the yaw and the pitch. This item has no threshold and no collision test.
+     by the change of the yaw and the pitch. The client measures the change from the limited values of
+     the entity. The sum has no limit. This item has no threshold and no collision test.
 - **Postconditions:** a snap or a teleport during an interpolation moves the rest of the path
   with the entity.
 
@@ -1275,7 +1334,8 @@ CENTS-E4 (section 21). Kind: semantic. Confidence: medium.
 - **Behavior:**
   1. The position becomes the end position of the path, or the new position of the teleport.
      The client uses only the end position of a stepped path.
-  2. When the packet has a rotation, the yaw and the pitch become the values of the packet.
+  2. When the packet has a rotation, the yaw becomes `rem` of the yaw of the packet, and the pitch
+     becomes its limited pitch (CENTS-ROT-001).
   3. The previous position, yaw and pitch do not change.
   4. The client starts no interpolation.
 - **Postconditions:** the next tick steps from the new position. A frame before that tick
@@ -1307,7 +1367,8 @@ Provenance: `source_suggested_black_box_confirmed` by CENTS-E1, CENTS-E2 and CEN
         The client widens the two `f32` angles to `f64` and computes the yaw and the pitch in
         `f64`, with `a` in `f64`. It then narrows each result to `f32`. The yaw becomes the
         narrowed yaw `% 360`. The pitch becomes the narrowed pitch `% 360`, clamped to
-        `[−90, 90]`. The operator `%` is the `f32` remainder, with the sign of the dividend.
+        `[−90, 90]`. The operator `%` is the `f32` remainder, with the sign of the dividend. These
+        are the limits of CENTS-ROT-001. `Z` has no limit.
      3. `r` decreases by 1. `A` becomes the current position, yaw and pitch.
   6. A snap (CENTS-MOVE-003, CENTS-MOVE-004) does not change `r`, `Z` or `A`. Thus, while
      `r` > 0, item 5.1 of the next step moves `Z` by the change since `A`. That change includes
@@ -2245,3 +2306,19 @@ Expected result:
 - In step 2, the hurt time of the local player stays 10. It decreases after step 3.
 - In step 4, the hurt time decreases in each tick. The death time increases to 20, and the image rolls.
 - In step 5, the age of the second player increases in each tick, and its movement is smooth.
+
+### CENTS-E16: Rotations out of the range of the pitch
+
+A scripted server or a proxy sends the packets to the vanilla client. A vanilla server does not send
+them. Read the rotation of the entity on the client after each step.
+
+1. Add a pig with `minecraft:add_entity`. Send `minecraft:entity_position_sync` with the same
+   position, the yaw 400 and the pitch 120.
+2. Wait 10 ticks. Expected: the yaw 40 and the pitch 90. Send `minecraft:teleport_entity` with each
+   relative flag, a zero position and the pitch −40. Wait 10 ticks. Expected: the pitch 50.
+3. Send the packet of step 1 again. Then send the teleport of step 2 in the same tick. Wait 10 ticks.
+   Expected: the pitch 80.
+4. Send `minecraft:teleport_entity` 100 blocks away with the relative pitch flag and the pitch 10.
+   Expected: the current pitch is 90, and the previous pitch is 90 in the next frame.
+5. Do steps 1 to 3 with an item and with an experience orb. Expected for the item in step 3: the pitch
+   50, because an item has no interpolation.

@@ -2036,9 +2036,8 @@ and the keys of that entity type. The keys of an entity type are not in this doc
 | `Passengers` | list of entity save compounds | empty | only when the entity has passengers |
 | `Team` | string | none | never: the game reads it and does not write it |
 
-The game limits `Pos` to 30000512 on the x and z axes and to 20000000 on the y axis. It sets a
-`Motion` value to 0 when its absolute value is more than 10. A `Pos` or `Rotation` that is not
-finite is an error. For a player the game replaces `UUID` with the UUID of the profile.
+SAVE-PLAYER-002 states the limits of `Pos`, `Motion` and `Rotation`. For a player the game replaces
+`UUID` with the UUID of the profile.
 
 Default position: a join reads `Dimension`, `Pos` and `Rotation` of the player file one by one.
 Each missing key takes its own default. A missing `Dimension` gives the dimension of `spawn`. When
@@ -2219,6 +2218,63 @@ Provenance: `source_suggested` for the layout, `design` for the snapshot and the
 experiments PLD-E1 to PLD-E5 and PLD-E7 of `player-death.md`, section 13. The provenance of the wait
 in the configuration phase is in LOGIN-JOIN-002. Kind: file format and semantic. Confidence: high.
 
+## SAVE-PLAYER-002: Limits of the position, the velocity and the rotation
+
+This rule applies to each load of an entity: a player file, the entities of a column, the `nbt` of
+`summon` and the copy of an entity that goes to another dimension.
+
+A key counts as absent when it is not a list, or when the list has too few numbers. The load takes the
+first three numbers of `Pos` and `Motion`, and the first two of `Rotation`. It ignores more
+numbers, and it ignores an entry that is not a number. Each numeric tag is allowed, and the load
+converts it to f64 for `Pos` and `Motion` and to f32 for `Rotation`. A number of `Rotation` that is
+too large for f32 becomes infinite.
+
+| Value | Limit | A NaN | An infinite value |
+| --- | --- | --- | --- |
+| `Pos`, x and z | clamped to the range from −30000512 to 30000512 | the load of the entity fails | clamped |
+| `Pos`, y | clamped to the range from −20000000 to 20000000 | the load of the entity fails | clamped |
+| `Motion`, each axis | 0 when the absolute value is more than 10, else the value. A value of 10 or −10 stays | the three axes become 0 | the axis becomes 0 |
+| `Rotation`, yaw | PHY-ROT-003 of `entity-physics.md`, then `rem` of PHY-ROT-001. It has the sign of the saved value | not stored | not stored |
+| `Rotation`, pitch | PHY-ROT-003: `rem`, then the clamp to the range from −90 to 90 | not stored | not stored |
+
+A yaw or a pitch that is not finite is not an error. The entity then keeps the value that it had when
+the server made it. That pitch is 0. That yaw is 0 for an entity that is not a living entity. (Kind:
+unspecified) For a living entity that yaw is any finite angle in `[0, 360)`. The other angle of the
+pair does not change this result.
+
+The head yaw and the body yaw of a living entity become its yaw (PHY-ROT-006).
+
+These examples show `Rotation` after a load:
+
+| Saved | Loaded |
+| --- | --- |
+| `[400f, 300f]` | 40, 90 |
+| `[-400f, -300f]` | −40, −90 |
+| `[720.5f, 400f]` | 0.5, 40 |
+| `[200f, 200f]` | 200, 90 |
+| `[180f, 90f]` | 180, 90 |
+| `[10f]` | 0, 0 |
+| `[1e300d, 20d]`, for a `marker` | 0, 20 |
+
+A player that joins has these differences:
+
+- An absent `Pos` or `Rotation` takes the default of SAVE-PLAYER-001, not 0.
+- The server does not apply `rem` to the yaw. The first `player_position` carries the saved yaw, for
+  example 400, and the limited pitch. The accept of the client then makes the yaw 40 (PHY-ROT-005).
+- (Kind: unspecified) The x, y and z of the first `player_position` when `Pos` is out of the range of
+  the table. The accept of the client gives a position inside the range of MVC-VAN-002 of
+  `movement-checks.md`.
+- A player file with a NaN in `Pos` is an unreadable player file (SAVE-PLAYER-001).
+
+An entity of a column whose load fails is absent from the world, and the rest of the column loads. A
+`summon` whose load fails makes no entity, and the command fails with `commands.summon.failed`.
+
+Provenance: `source_suggested_black_box_confirmed` for `Rotation`, and for `Motion` without a NaN:
+the arrays `load` and `player_load` of `docs/spec/fixtures/entity-rotation.json`, from experiment
+PHY-E2 of `entity-physics.md`. `source_suggested` for `Pos` and for a NaN in `Motion`. `design` for a
+player file with a NaN in `Pos`. Kind: semantic, except the first `player_position`, which is wire.
+Confidence: high for the confirmed values, medium for the others. Experiment: E8.
+
 ## SAVE-OWNERSHIP-001: Ownership and eviction
 
 A dimension has one data layer and one world. Only the world writes the column.
@@ -2266,6 +2322,7 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 | E5 | SAVE-LEVEL-002 | Make a save directory with only `level.dat_old`. Let the game open it and read the world data. | The game reads the values of `level.dat_old`. Then the directory holds `level.dat` and `session.lock`, and no `level.dat_old`. |
 | E6 | SAVE-REGION-001, SAVE-REGION-006, SAVE-REGION-008 | Start the server with `tools/vanilla-server/run.sh serve`. Read the properties file that the server writes again. Read each region file of the overworld while the server runs. Stop the server with `SIGTERM` and read the files again. | The properties file holds `sync-chunk-writes=true` and `region-file-compression=deflate`. In each file, the first record starts at sector `2`, no two slots share a sector, each compression byte is `2`, and each payload starts with `78 9C`. While the server runs, the file length is not a multiple of `4096`. After the stop, it is. |
 | E7 | SAVE-REGION-003 | Keep the world of E6. Start the server jar that `tools/vanilla-server/run.sh fetch` gets, with commands on its standard input. Force-load three columns of `r.0.0.mca`. Fill parts of two of them with other blocks. Run `save-all flush` two times, and stop the server. Compare the header of `r.0.0.mca` with the header after E6. | Each slot that the game wrote again has a new first sector. No rewritten record stays in its old sectors. The record of one slot takes sectors `2` and `3`, which the record of another slot held after E6. The file is longer than after E6. |
+| E8 | SAVE-PLAYER-002 | Write a chunk of the entity region files with three `marker` entities. Give them the `Pos` `[4e7d, 100d, 0d]`, `[0d, 3e7d, 0d]` and `[NaN, 100d, 0d]`, and give the first one the `Motion` `[NaN, 1d, 1d]`. Start the game, force-load the columns and read `Pos` and `Motion`. | The first has x 30000512 and the velocity 0 on each axis. The second has y 20000000. The third does not exist. |
 
 ## Unresolved
 

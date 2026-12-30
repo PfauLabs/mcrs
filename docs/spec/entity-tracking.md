@@ -100,7 +100,7 @@ These subjects are out of scope:
 | Subject | Reason |
 |---------|--------|
 | The first spawn setup of a type (equipment, baby, left hand, random attribute bonuses) | `natural-spawning.md` states it for natural spawns and for `summon`. TRK-DEV-001 records the gap until then. `mob-animals.md`, ANIM-SPAWN-001, states it for the four farm animals. |
-| Keys of the `nbt` argument of `summon` | Out of scope. TRK-DEV-002 records the rejection. |
+| A key of the `nbt` argument of `summon` that no rule of TRK-SUM-003 allows | No step needs it. TRK-DEV-002 records the rejection. |
 | Health changes, damage, death and the death animation | `entity-damage.md`. TRK-LIFE-004 states only the removal. |
 | AI, goals, look control and head turns of a mob | `mob-goals.md`. This document sends the rotations that the row holds. |
 | Save and load of mobs, and the removal of a mob when its column unloads | Out of scope. A row in a section that is not loaded does not tick. |
@@ -266,8 +266,9 @@ walker tick of PHY-ORD-002 moves the mob in each tick. Until `mob-goals.md` give
 steering: its input vector is zero and it does not jump.
 
 **TRK-LIFE-002** (`source_suggested`, semantic, confidence: medium). A spawn request has the
-type, the position, the rotation, the velocity, the UUID and the entity data
-values that differ from the defaults. These systems make spawn requests:
+type, the position, the UUID and the entity data values that differ from the defaults. It can also
+have a rotation and a velocity. TRK-LIFE-003 states the values of a request without them. These
+systems make spawn requests:
 
 - the `summon` command (section 3), with the birth source of the kind `command` and the command
   sequence of PHY-CMP-013. The source key is the block of the spawn point, then the block of the
@@ -283,7 +284,9 @@ UUIDs (`physics-architecture.md`, section 3.7). The command effects apply in `Do
 the life cycle, so the new row ticks first in the `Simulate` of the same tick.
 
 **TRK-LIFE-003** (`black_box_confirmed`, semantic, confidence: high). A new mob of a spawn request
-without a rotation has the yaw 0, the pitch 0 and the head yaw 0. Its velocity is zero. TRK-E1
+without a rotation has the yaw 0, the pitch 0, the head yaw 0 and the body yaw 0. A new mob of a
+request without a velocity has the velocity zero. The rotation of a request goes into the mob by
+PHY-ROT-003, and the head yaw and the body yaw become its yaw (PHY-ROT-006). TRK-E1
 shows these values in `add_entity` for a summoned zombified piglin, with and without the first
 spawn setup.
 
@@ -418,8 +421,9 @@ for `<entity>`.
 4. Let `setup` be true when the `<nbt>` node is absent, and false when it is present. Check the
    compound with TRK-SUM-003.
 5. Compute the UUID (TRK-LIFE-002). Make a spawn request of `type` at `pos` in
-   the source dimension, with no rotation. When `setup` is true, the mob also gets the first spawn
-   setup of its type.
+   the source dimension, with the values of the keys of the compound. The request has a rotation only
+   when the compound has the key `Rotation` (TRK-SUM-005). It has no velocity. When `setup` is true,
+   the mob also gets the first spawn setup of its type.
 6. If an entity with the same UUID exists in the dimension, fail with
    `commands.summon.failed.uuid`. A new UUID of PHY-CMP-013 cannot collide in practice, so G1 does not
    implement this step.
@@ -431,36 +435,79 @@ types of TRK-TYPE-002 and TRK-TYPE-005 that are summonable; another type fails w
 to 6 with `pos` from the source and `setup` true.
 
 **TRK-SUM-003** (`source_suggested`, semantic, confidence: medium). The compound of `<nbt>` can
-hold no key, except the keys of TRK-SUM-005 for the types that it names, and the keys that the
-specification of a type of TRK-TYPE-005 allows (for example FBK-DAT-004 of `falling-block.md`). A
-compound with another
-key fails with `commands.summon.failed`. TRK-DEV-002 records this. The empty compound `{}` makes the
-mob without the first spawn setup. A compound with a key also makes the mob without the first spawn
-setup.
+hold only these keys:
 
-**TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). For the
-types `pig`, `cow`, `sheep` and `chicken`, the compound of `<nbt>` can hold these keys. The values
-have the meaning of `mob-animals.md`, ANIM-SAVE-002.
+- for each mob: `UUID`, `OnGround`, `CustomName` and `Tags`, with the tags of SAVE-PLAYER-001
+  (`persistence.md`), and `NoAI`, `Rotation` and `PersistenceRequired`, with the values of
+  TRK-SUM-005. `entity-damage.md` states `DeathLootTable` and `DeathLootTableSeed`;
+- for the types of TRK-SUM-005: the other keys of that rule;
+- for a type of TRK-TYPE-005: the keys that its specification allows (for example FBK-DAT-004 of
+  `falling-block.md`).
 
-| Key | Tag | Types | Effect |
-|-----|-----|-------|--------|
-| `NoAI` | byte | each | the mob flag "no AI" (index 15, bit 0) |
-| `Rotation` | list of two f32: yaw, pitch | each | the yaw, the body yaw and the head yaw take the first value; the pitch takes the second |
-| `PersistenceRequired` | byte | each | ANIM-SAVE-001 |
-| `Age` | int | each | the age; a negative value makes a baby |
-| `AgeLocked` | byte | each | the age lock |
-| `InLove` | int | each | the love time |
-| `variant` | string, an identifier | `pig`, `cow`, `chicken` | the variant |
-| `sound_variant` | string, an identifier | `pig`, `cow`, `chicken` | the sound variant |
-| `Color` | byte, from 0 to 15 | `sheep` | the wool colour |
-| `Sheared` | byte | `sheep` | the sheared state |
-| `EggLayTime` | int | `chicken` | the egg timer |
-| `equipment` | compound with only the key `saddle`, whose value is `{id:"minecraft:saddle"}` | `pig` | the saddle, with the default drop chance |
+A `UUID` with a wrong value counts as absent. A compound with another key fails with
+`commands.summon.failed`. TRK-DEV-002 records this. A compound makes the mob without the first spawn
+setup, also when it is empty.
 
-A value with the wrong tag, or an identifier that is not in its registry, does not change the
-default, as in the reference. A spawn request then carries the entity data values that differ from
-the defaults (TRK-LIFE-002). ANIM-E1 to ANIM-E8 of `mob-animals.md` use these keys on a vanilla
-server.
+**TRK-SUM-005** (`source_suggested_black_box_confirmed`, semantic, confidence: high). For the
+types `pig`, `cow`, `sheep` and `chicken`, the compound of `<nbt>` can hold these keys. Each key is
+optional, and the keys do not depend on each other. `mob-animals.md` (ANIM) states each animal value.
+
+| Key | Types | Value | Sets | Without the key, or with a wrong value |
+|-----|-------|-------|------|------------------------------------------|
+| `NoAI` | each | a Boolean | the mob flag "no AI" (entry 15, bit 0, TRK-DATA-010) | false |
+| `Rotation` | each | a list of two numbers: yaw, pitch | the rotation of the mob, by the rows of `Rotation` of SAVE-PLAYER-002 (`persistence.md`). The head yaw and the body yaw become the yaw | yaw 0, pitch 0 |
+| `PersistenceRequired` | each | a Boolean | the save field of ANIM-SAVE-001. TRK-SUM-007 states its effects | false |
+| `Age` | each | an i32. Each value is allowed | the age (ANIM-AGE-001). Less than 0 makes a baby | 0, an adult |
+| `AgeLocked` | each | a Boolean | the age lock (ANIM-AGE-002) | false |
+| `InLove` | each | an i32. Each value is allowed. 0 or less is not in love | the love time (ANIM-LOVE-002). The love cause stays empty | 0 |
+| `variant` | `pig`, `cow`, `chicken` | a string: an identifier of the variant registry of the type | the variant (ANIM-VAR-001) | `minecraft:temperate` |
+| `sound_variant` | `pig`, `cow`, `chicken` | a string: an identifier of the sound variant registry of the type | the sound variant | `minecraft:classic` |
+| `Color` | `sheep` | an i8 from 0 to 15, the colour id | the wool colour | 0, `white` |
+| `Sheared` | `sheep` | a Boolean | the sheared state | false |
+| `EggLayTime` | `chicken` | an i32. Each value is allowed | the egg timer (ANIM-TICK-001) | the random timer that the chicken gets when the server creates it |
+| `equipment` | `pig` | a compound with the key `saddle`. Its value is a saved stack (STK-SAV-001) of `minecraft:saddle` | the saddle slot. The drop chance stays 0.085 | an empty slot |
+
+These facts apply to the values:
+
+- TRK-SUM-008 converts each number and each Boolean.
+- An identifier without a namespace has the namespace `minecraft`. A string that is not an identifier,
+  and an identifier that is not in its registry, are wrong values.
+- A `Color` out of the range from 0 to 15 is a wrong value.
+- `equipment` is a wrong value when it is not a compound. `saddle` is a wrong value when it is not a
+  valid saved stack, for example without `id` or with an unknown item. A stack without `count` has
+  the count 1. A count of more than 1 stays.
+- A key of `equipment` that is not `saddle` is a key that no rule allows. So is a valid stack of an
+  item that is not `minecraft:saddle`. The command fails (TRK-SUM-003, TRK-DEV-002).
+- A wrong value never makes the command fail. The mob gets the value of the last column.
+
+The compound skips the first spawn setup, also when it is empty. Thus the last column gives the value
+of each key that is absent. The setup never runs for the other values: a `summon pig ~ ~ ~ {Age:0}`
+always makes a `minecraft:temperate` pig that is an adult and right handed, with no bonus on
+`follow_range` (ANIM-SPAWN-001).
+
+The position of the mob is `<pos>` of the command. The velocity is zero. A spawn request carries the
+entity data values that differ from the defaults (TRK-LIFE-002). The first `add_entity` and its bundle
+already have the values of the keys.
+
+The array `summon_key` of `docs/spec/fixtures/entity-rotation.json` gives a result for each key, for
+the wrong tags and for the values out of range (TRK-E9). ANIM-E1 to ANIM-E8 of `mob-animals.md` use
+these keys on a vanilla server.
+
+**TRK-SUM-008** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A key whose value
+is a number accepts each numeric tag: byte, short, int, long, float and double. The type of the key
+converts the tag:
+
+| Type of the key | From an integer tag | From a float or a double tag |
+|-----------------|---------------------|------------------------------|
+| i32 | the low 32 bits, as a signed value | the floor, limited to the range of i32. A NaN gives 0 |
+| i8 | the low 8 bits, as a signed value | the floor, limited to the range of i8. A NaN gives 0 |
+| Boolean | true when the i8 is not 0 | true when the i8 is not 0 |
+| f32 | the nearest f32 | the nearest f32 |
+
+A tag that is not a number, for example a string or a list, is a wrong value. For example, `Age:2.9d`
+gives 2, `Age:3000000000L` gives −1294967296, `Color:270` gives 14, `NoAI:2` gives true, `NoAI:256`
+gives false and `Age:"5"` gives the default 0. The limits of the floor come from the reference
+alone.
 
 **TRK-SUM-007** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A mob of
 `summon` has the idle time 0 (`mob-goals.md`, GOAL-STR-004). No key of TRK-SUM-005 sets the idle
@@ -1120,9 +1167,13 @@ an entity that its own player controls.
 - **Rule:** TRK-SUM-003.
 - **Reference:** the reference loads each key of the compound into the new entity, and ignores an
   unknown key.
-- **This server:** the keys of TRK-SUM-005 load into a farm animal. Each other key fails.
+- **This server:** the keys of TRK-SUM-003 load into an entity. Each other key fails. In the
+  compound `equipment`, only the key `saddle` with the item `minecraft:saddle` loads.
+- **Reason:** a command must not make an entity that differs from its text without a message.
 - **Visible to the client:** yes. A command with a key fails with `commands.summon.failed`, and no
   entity appears. The server never gives a different meaning to a key.
+- **Bug reference:** none.
+- **Test:** a differential test does not summon with a key that this server rejects.
 
 ### TRK-DEV-003: No peaceful check
 
@@ -1262,3 +1313,4 @@ entity packets. The rules cite them as provenance.
 - TRK-E6: summon a piglin that falls in a farm chamber. It gives the fall path of a piglin.
 - TRK-E7: log items, falling blocks, TNT, orbs and projectiles. It gives the tracker of the types that the client simulates.
 - TRK-E8: join a client near a zombie that attacks a villager, and near a pig. Run `data merge` on each with `NoAI:1b`, then with `NoAI:0b`. It gives the "no AI" flag of the entry 15. Recording: the case `entity_data` of `tools/vanilla-server/experiments/mob-without-ai/recording.json`.
+- TRK-E9: summon a farm animal with one key of TRK-SUM-005 and read the key with `data get entity`. Do it for a correct value, each other numeric tag, a wrong tag and a value out of range. Recording: the array `summon_key` of `docs/spec/fixtures/entity-rotation.json`.
