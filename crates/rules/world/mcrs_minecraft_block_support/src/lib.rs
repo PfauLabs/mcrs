@@ -1,4 +1,5 @@
 mod block_support;
+mod chests;
 mod code_rules;
 mod connections;
 mod face_test;

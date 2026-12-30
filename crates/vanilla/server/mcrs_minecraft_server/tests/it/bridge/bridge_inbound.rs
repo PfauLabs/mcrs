@@ -45,6 +45,7 @@ fn build_inbound_world() -> World {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<DimInputs>();
+    world.init_resource::<mcrs_minecraft_engine_packet_events::UnobservedPackets>();
     world.init_resource::<BridgeTelemetry>();
     world.insert_resource(
         PacketDispatcher::serverbound().with_play(mcrs_minecraft_engine_edge::GAME_SERVERBOUND),

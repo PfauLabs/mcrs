@@ -111,10 +111,7 @@ impl TabPlayer {
     ) -> PlayerRow {
         let ping = child.and_then(HeldLook::ping).or_else(|| self.look.ping());
         let skin = child.and_then(HeldLook::skin).or_else(|| self.look.skin());
-        let game_mode = child.and_then(HeldLook::game_mode);
-        let game_mode = game_mode
-            .or_else(|| self.look.game_mode())
-            .unwrap_or(self.state.game_mode);
+        let game_mode = self.shown_game_mode(child);
         PlayerRow {
             player: self.uuid,
             entry: if skin.is_some() || game_mode != self.state.game_mode {
@@ -132,6 +129,13 @@ impl TabPlayer {
                 hat: self.state.hat,
             },
         }
+    }
+
+    pub(crate) fn shown_game_mode(&self, child: Option<&HeldLook>) -> GameMode {
+        let game_mode = child.and_then(HeldLook::game_mode);
+        game_mode
+            .or_else(|| self.look.game_mode())
+            .unwrap_or(self.state.game_mode)
     }
 
     pub(crate) fn is_hidden(&self) -> bool {
@@ -168,7 +172,7 @@ impl TabPlayer {
         }
     }
 
-    fn order(&self, child: Option<&HeldLook>) -> i32 {
+    pub(crate) fn order(&self, child: Option<&HeldLook>) -> i32 {
         let order = child.and_then(HeldLook::order);
         order.or_else(|| self.look.order()).unwrap_or(0)
     }

@@ -635,6 +635,10 @@ pub trait FrameTransform: Clone + 'static {
 
     fn set_tally(&mut self, _tally: &Self::Tally) {}
 
+    fn sends_inbound_facts(&self) -> bool {
+        false
+    }
+
     fn take_inbound_fact(&mut self) -> Option<Self::InboundFact> {
         None
     }
