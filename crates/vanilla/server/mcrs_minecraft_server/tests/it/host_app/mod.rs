@@ -96,7 +96,7 @@ pub fn add_assets(app: &mut App) {
         local_packs: vec!["mcrs".to_owned(), "beta".to_owned()],
         builtin: mcrs_minecraft_worldgen_builtin::asset,
     };
-    mcrs_minecraft_assets::packs::register_pack_sources(app, &roots, layering);
+    mcrs_minecraft_assets::packs::register_pack_sources(app, &roots, &layering);
     app.add_plugins(AssetPlugin {
         watch_for_changes_override: Some(false),
         file_path: roots.assets,

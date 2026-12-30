@@ -1374,7 +1374,7 @@ fn normal_plans(
             assets: String::new(),
             vanilla: installed_vanilla().unwrap().clone(),
         },
-        PackLayering {
+        &PackLayering {
             local_packs: Vec::new(),
             builtin: mcrs_minecraft_worldgen_builtin::asset,
         },
