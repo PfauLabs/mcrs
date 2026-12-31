@@ -1,12 +1,12 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
-use serde::de::DeserializeSeed;
 
 use crate::saved_seed::SavedSeed;
 use crate::saved_seed::check_events;
@@ -666,13 +666,10 @@ impl<'t, L: NameIds + IdNames> ValueReader<'t, L> {
     ) -> Result<(), ShapeError> {
         let mut tag = self.splitter().split_nbt(input)?;
         let seed = SavedSeed::of_node(self.table, self.root, self.names, item, output);
-        let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
-            mcrs_minecraft_nbt_serde::read_wire(&mut tag, |deserializer| {
-                Ok(seed.deserialize(deserializer))
-            })
-        });
+        let read =
+            mcrs_minecraft_nbt_serde::from_network_seed(seed, &mut tag, &mut Budget::unlimited());
         match read {
-            Ok(Ok(())) if tag.is_empty() => Ok(()),
+            Ok(()) if tag.is_empty() => Ok(()),
             _ => Err(self.bad()),
         }
     }

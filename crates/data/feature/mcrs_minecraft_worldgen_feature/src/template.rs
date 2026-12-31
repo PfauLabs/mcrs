@@ -5,9 +5,10 @@ use glam::{DVec3, IVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_codec::text_entries;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::from_compound;
-use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::{DEFAULT_INFLATE_LIMIT, from_gzip};
 use mcrs_minecraft_resource::InvalidResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::{BlockPos, BoundingBox};
@@ -847,7 +848,8 @@ pub enum TemplateFileError {
 }
 
 pub fn decode_template(bytes: &[u8]) -> Result<Template, TemplateFileError> {
-    let template: Template = from_gzip_bytes(bytes)?;
+    let template: Template = from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited())
+        .map_err(mcrs_minecraft_nbt_serde::Error::into_error)?;
     if template.data_version != VERSION.world_version {
         return Err(TemplateFileError::DataVersion {
             found: template.data_version,

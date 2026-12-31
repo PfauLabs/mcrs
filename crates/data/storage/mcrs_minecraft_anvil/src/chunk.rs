@@ -1,10 +1,10 @@
 use mcrs_minecraft_core::VERSION;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos};
 use std::hash::Hash;
-use std::io::Cursor;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{PalettedContainer, RemapError, SectionKind, SectionNibbles, VoxelId};
+use mcrs_minecraft_nbt::Budget;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::{ArrayKind, ArrayVisitor};
 use serde::de::IgnoredAny;
@@ -195,7 +195,8 @@ struct RawChunkVersion {
 }
 
 fn wrong_version(nbt: &[u8]) -> Option<ChunkError> {
-    let raw: RawChunkVersion = mcrs_minecraft_nbt_serde::from_bytes(Cursor::new(nbt)).ok()?;
+    let raw: RawChunkVersion =
+        mcrs_minecraft_nbt_serde::from_file(nbt, &mut Budget::unlimited()).ok()?;
     match raw.data_version {
         None => Some(ChunkError::MissingDataVersion {
             expected: VERSION.world_version,
@@ -241,10 +242,13 @@ fn parse_column(
     biomes: &mut impl PaletteLookup<u8>,
     is_structure: impl Fn(ResourceLocation<'_>) -> bool,
 ) -> Result<Option<Chunk>, ChunkError> {
-    let raw: RawChunk<'static> = match mcrs_minecraft_nbt_serde::from_bytes(Cursor::new(nbt)) {
-        Ok(raw) => raw,
-        Err(err) => return Err(wrong_version(nbt).unwrap_or_else(|| err.into())),
-    };
+    let raw: RawChunk<'static> =
+        match mcrs_minecraft_nbt_serde::from_file(nbt, &mut Budget::unlimited()) {
+            Ok(raw) => raw,
+            Err(err) => {
+                return Err(wrong_version(nbt).unwrap_or_else(|| err.into_error().into()));
+            }
+        };
     if raw.data_version != VERSION.world_version {
         return Err(ChunkError::DataVersion {
             found: raw.data_version,

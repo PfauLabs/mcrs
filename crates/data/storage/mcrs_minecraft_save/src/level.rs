@@ -20,6 +20,8 @@ use mcrs_minecraft_world_preset::dimension::DimensionEntry;
 
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_environment::ClockTime;
+use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt_serde::DEFAULT_INFLATE_LIMIT;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
@@ -479,12 +481,11 @@ pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, SaveError> {
 }
 
 pub(crate) fn decode<T: DeserializeOwned>(bytes: &[u8], path: &Path) -> Result<T, SaveError> {
-    mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes(bytes).map_err(|source| {
-        SaveError::Nbt {
+    mcrs_minecraft_nbt_serde::from_gzip(bytes, DEFAULT_INFLATE_LIMIT, &mut Budget::unlimited())
+        .map_err(|source| SaveError::Nbt {
             path: path.to_path_buf(),
-            source,
-        }
-    })
+            source: source.into_error(),
+        })
 }
 
 pub(crate) fn check_data_version(found: i32, path: &Path) -> Result<(), SaveError> {
