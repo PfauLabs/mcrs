@@ -7,6 +7,12 @@ use serde::{Deserialize, Serialize, de};
 use crate::field_name;
 use crate::held_fields::{read, required};
 
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ScoreboardValueContent {
+    pub name: Cow<'static, str>,
+    pub objective: Cow<'static, str>,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize)]
 #[serde(untagged)]
 pub enum DataSource {
@@ -37,10 +43,4 @@ impl DataSource {
             Some(other) => Err(E::custom(format_args!("Unknown element id: {other}"))),
         }
     }
-}
-
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct ScoreboardValueContent {
-    pub name: Cow<'static, str>,
-    pub objective: Cow<'static, str>,
 }

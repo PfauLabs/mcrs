@@ -165,6 +165,7 @@ fn an_update_shorter_than_its_count_is_refused() {
         &[0x08, 1],
         &[0x00, 2, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7],
         &[0x00, 0xff, 0xff, 0xff, 0xff, 0x07],
+        &[0x00, 0xff, 0xff, 0xff, 0xff, 0x0f],
     ] {
         assert!(
             ClientboundPlayerInfoUpdate::decode(&mut &bytes[..]).is_err(),

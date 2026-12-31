@@ -109,7 +109,7 @@ pub trait WritePacket {
                 packet = P::NAME,
                 state = ?P::STATE,
                 side = ?P::SIDE,
-                "failed to write a packet: {error}"
+                "a packet was not written: {error}"
             );
         }
     }

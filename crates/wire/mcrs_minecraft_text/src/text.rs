@@ -67,6 +67,28 @@ impl<I: TextTypes> DerefMut for Text<I> {
     }
 }
 
+impl<I: TextSerde> fmt::Display for Text<I> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let json = if f.alternate() {
+            serde_json::to_string_pretty(self)
+        } else {
+            serde_json::to_string(self)
+        };
+        f.write_str(&json.map_err(|_| fmt::Error)?)
+    }
+}
+
+impl<I: TextSerde> FromStr for Text<I> {
+    type Err = serde_json::error::Error;
+
+    fn from_str(json: &str) -> Result<Self, Self::Err> {
+        if json.is_empty() {
+            return Ok(Self::default());
+        }
+        serde_json::from_str(json)
+    }
+}
+
 impl<I: TextSerde> Serialize for Text<I> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         match self.collapse_to_string() {
@@ -156,18 +178,6 @@ impl<I: TextTypes> Text<I> {
         })
     }
 
-    pub fn score(
-        name: impl Into<Cow<'static, str>>,
-        objective: impl Into<Cow<'static, str>>,
-    ) -> Self {
-        Self::with_content(TextContent::ScoreboardValue {
-            score: ScoreboardValueContent {
-                name: name.into(),
-                objective: objective.into(),
-            },
-        })
-    }
-
     pub fn selector(selector: impl Into<Cow<'static, str>>, separator: Option<Text<I>>) -> Self {
         Self::with_content(TextContent::EntityNames {
             selector: selector.into(),
@@ -250,37 +260,6 @@ impl<I: TextTypes> From<Text<I>> for Cow<'_, Text<I>> {
 impl<'a, I: TextTypes> From<&'a Text<I>> for Cow<'a, Text<I>> {
     fn from(value: &'a Text<I>) -> Self {
         Cow::Borrowed(value)
-    }
-}
-
-impl<I: TextSerde> FromStr for Text<I> {
-    type Err = serde_json::error::Error;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.is_empty() {
-            Ok(Text::default())
-        } else {
-            serde_json::from_str(s)
-        }
-    }
-}
-
-impl<I: TextSerde> From<Text<I>> for String {
-    fn from(value: Text<I>) -> Self {
-        format!("{value}")
-    }
-}
-
-impl<I: TextSerde> fmt::Display for Text<I> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let string = if f.alternate() {
-            serde_json::to_string_pretty(self)
-        } else {
-            serde_json::to_string(self)
-        }
-        .map_err(|_| fmt::Error)?;
-
-        f.write_str(&string)
     }
 }
 

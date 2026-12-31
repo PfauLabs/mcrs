@@ -1,6 +1,8 @@
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{encode_wire, to_nbt_tag};
-use mcrs_minecraft_text::{Color, IntoText, NamedColor, RgbColor, Text};
+use mcrs_minecraft_text::{
+    Color, IntoText, NamedColor, RgbColor, ScoreboardValueContent, Text, TextContent,
+};
 use mcrs_minecraft_wire::Decode;
 
 fn coloured(text: &'static str, color: Color) -> Text {
@@ -56,7 +58,6 @@ fn a_text_prints_as_compact_json_and_pretty_in_the_alternate_form() {
         assert_eq!(text.to_string(), compact);
         assert_eq!(format!("{text:#}"), pretty);
         assert_eq!(compact.parse::<Text>().unwrap(), text);
-        assert_eq!(String::from(text), compact);
     }
 }
 
@@ -103,7 +104,13 @@ fn every_way_to_add_a_child_appends_it_after_the_others() {
 
 #[test]
 fn a_score_names_its_holder_and_its_objective() {
-    let score: Text = Text::score("@p", "kills");
+    let mut score = Text::default();
+    score.content = TextContent::ScoreboardValue {
+        score: ScoreboardValueContent {
+            name: "@p".into(),
+            objective: "kills".into(),
+        },
+    };
     let json = r#"{"score":{"name":"@p","objective":"kills"}}"#;
     assert_eq!(score.to_string(), json);
     for input in [

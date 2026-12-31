@@ -106,7 +106,7 @@ impl<'a> DecodeTrait<'a> for LightChunk {
     }
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Default, Debug)]
 pub struct LightData<'a> {
     pub sky_light_mask: Cow<'a, [u64]>,
     pub block_light_mask: Cow<'a, [u64]>,
@@ -198,19 +198,6 @@ impl<'a> DecodeTrait<'a> for LightData<'a> {
             sky_light_arrays: DecodeTrait::decode(r)?,
             block_light_arrays: DecodeTrait::decode(r)?,
         })
-    }
-}
-
-impl Default for LightData<'_> {
-    fn default() -> Self {
-        Self {
-            sky_light_mask: Cow::Borrowed(&[]),
-            block_light_mask: Cow::Borrowed(&[]),
-            empty_sky_light_mask: Cow::Borrowed(&[]),
-            empty_block_light_mask: Cow::Borrowed(&[]),
-            sky_light_arrays: Cow::Borrowed(&[]),
-            block_light_arrays: Cow::Borrowed(&[]),
-        }
     }
 }
 

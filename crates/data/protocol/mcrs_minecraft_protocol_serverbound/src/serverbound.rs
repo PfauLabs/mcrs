@@ -202,6 +202,15 @@ pub struct ServerboundCommandSuggestion<'a> {
 }
 
 #[derive(Clone, Debug, Encode, Decode)]
+pub struct ServerboundChat<'a> {
+    pub message: Bounded<&'a str, 256>,
+    pub timestamp: u64,
+    pub salt: u64,
+    pub signature: Option<&'a [u8; 256]>,
+    pub last_seen_messages: MessageSignature,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
 pub struct ServerboundChatCommand<'a> {
     pub command: Bounded<&'a str, 32767>,
 }
@@ -212,15 +221,6 @@ pub struct ServerboundChatCommandSigned<'a> {
     pub timestamp: u64,
     pub salt: u64,
     pub argument_signatures: Vec<CommandArgumentSignature<'a>>,
-    pub last_seen_messages: MessageSignature,
-}
-
-#[derive(Clone, Debug, Encode, Decode)]
-pub struct ServerboundChat<'a> {
-    pub message: Bounded<&'a str, 256>,
-    pub timestamp: u64,
-    pub salt: u64,
-    pub signature: Option<&'a [u8; 256]>,
     pub last_seen_messages: MessageSignature,
 }
 

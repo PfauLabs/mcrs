@@ -36,7 +36,7 @@ use mcrs_minecraft_boss_bar::{BossBarFlags, BossBarLook};
 use mcrs_minecraft_sound::SoundPosition;
 use mcrs_minecraft_team::TeamAction;
 use mcrs_minecraft_text::RawText;
-use mcrs_minecraft_wire::{Decode, Encode, Sink};
+use mcrs_minecraft_wire::{Decode, Encode, Sink, decode_count, encode_count};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::SectionPos;
@@ -514,12 +514,6 @@ pub struct OpenScreen<T> {
 
 pub type ClientboundOpenScreen<'a> = OpenScreen<RawText<'a>>;
 
-#[derive(Clone, Debug)]
-pub struct ClientboundPlayerInfoUpdate<'a> {
-    pub actions: PlayerListActions,
-    pub entries: Cow<'a, [PlayerListEntry<'a>]>,
-}
-
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundPlayerPosition {
     pub teleport_id: VarInt,
@@ -580,6 +574,42 @@ impl Decode<'_> for ClientboundPlayerAbilities {
             walking_speed: f32::decode(r)?,
         })
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct ClientboundPlayerInfoUpdate<'a> {
+    pub actions: PlayerListActions,
+    pub entries: Cow<'a, [PlayerListEntry<'a>]>,
+}
+
+impl Encode for ClientboundPlayerInfoUpdate<'_> {
+    fn encode(&self, out: &mut impl Sink) -> Result<()> {
+        self.actions.encode(out)?;
+        encode_count(self.entries.len(), usize::MAX, out)?;
+        self.entries
+            .iter()
+            .try_for_each(|entry| entry.encode_row(self.actions, out))
+    }
+}
+
+impl<'a> Decode<'a> for ClientboundPlayerInfoUpdate<'a> {
+    fn decode(input: &mut &'a [u8]) -> Result<Self> {
+        let actions = PlayerListActions::decode(input)?;
+        let count = decode_count(input, usize::MAX)?;
+        let mut entries = Vec::new();
+        for _ in 0..count {
+            entries.push(PlayerListEntry::decode_row(actions, input)?);
+        }
+        Ok(Self {
+            actions,
+            entries: Cow::Owned(entries),
+        })
+    }
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundPlayerInfoRemove {
+    pub players: Vec<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
@@ -1059,112 +1089,6 @@ pub struct ClientboundCustomChatCompletions<'a> {
     pub entries: Vec<Cow<'a, str>>,
 }
 
-#[derive(Clone, Debug, Encode, Decode)]
-pub struct ClientboundPlayerInfoRemove {
-    pub players: Vec<Uuid>,
-}
-
-impl mcrs_minecraft_protocol::Encode for ClientboundPlayerInfoUpdate<'_> {
-    fn encode(&self, out: &mut impl Sink) -> Result<()> {
-        self.actions.into_bits().encode(out)?;
-
-        VarInt(self.entries.len() as i32).encode(out)?;
-
-        for entry in self.entries.as_ref() {
-            entry.player_uuid.encode(out)?;
-
-            if self.actions.add_player() {
-                entry.username.encode(out)?;
-                entry.properties.encode(out)?;
-            }
-
-            if self.actions.initialize_chat() {
-                entry.chat_session.encode(out)?;
-            }
-
-            if self.actions.update_game_mode() {
-                entry.game_mode.encode(out)?;
-            }
-
-            if self.actions.update_listed() {
-                entry.listed.encode(out)?;
-            }
-
-            if self.actions.update_latency() {
-                VarInt(entry.ping).encode(out)?;
-            }
-
-            if self.actions.update_display_name() {
-                entry.display_name.encode(out)?;
-            }
-
-            if self.actions.update_list_order() {
-                VarInt(entry.list_order).encode(out)?;
-            }
-
-            if self.actions.update_hat() {
-                entry.show_hat.encode(out)?;
-            }
-        }
-
-        Ok(())
-    }
-}
-
-impl<'a> mcrs_minecraft_protocol::Decode<'a> for ClientboundPlayerInfoUpdate<'a> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        let actions = PlayerListActions::from_bits(u8::decode(r)?);
-
-        let mut entries = vec![];
-
-        for _ in 0..VarInt::decode(r)?.0 {
-            let mut entry = PlayerListEntry {
-                player_uuid: Uuid::decode(r)?,
-                ..Default::default()
-            };
-
-            if actions.add_player() {
-                entry.username = mcrs_minecraft_protocol::Decode::decode(r)?;
-                entry.properties = mcrs_minecraft_protocol::Decode::decode(r)?;
-            }
-
-            if actions.initialize_chat() {
-                entry.chat_session = mcrs_minecraft_protocol::Decode::decode(r)?;
-            }
-
-            if actions.update_game_mode() {
-                entry.game_mode = mcrs_minecraft_protocol::Decode::decode(r)?;
-            }
-
-            if actions.update_listed() {
-                entry.listed = mcrs_minecraft_protocol::Decode::decode(r)?;
-            }
-
-            if actions.update_latency() {
-                entry.ping = VarInt::decode(r)?.0;
-            }
-
-            if actions.update_display_name() {
-                entry.display_name = mcrs_minecraft_protocol::Decode::decode(r)?;
-            }
-
-            if actions.update_list_order() {
-                entry.list_order = VarInt::decode(r)?.0;
-            }
-
-            if actions.update_hat() {
-                entry.show_hat = mcrs_minecraft_protocol::Decode::decode(r)?;
-            }
-
-            entries.push(entry);
-        }
-
-        Ok(Self {
-            actions,
-            entries: entries.into(),
-        })
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;

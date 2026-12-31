@@ -240,24 +240,6 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         Ok(())
     }
 
-    pub async fn recv_frame(&mut self) -> Result<(i32, Bytes), PacketIoError> {
-        loop {
-            if let Some(frame) = self.dec.try_next_packet(self.inbound)? {
-                return Ok((frame.id, frame.body));
-            }
-
-            self.dec.reserve(READ_BUF_SIZE);
-            let mut buf = self.dec.take_capacity();
-            if self.stream.read_buf(&mut buf).await? == 0 {
-                return Err(io::Error::from(ErrorKind::UnexpectedEof).into());
-            }
-            if let Some(cipher) = &mut self.inbound_cipher {
-                cipher.decrypt(&mut buf);
-            }
-            self.dec.queue_bytes(buf);
-        }
-    }
-
     pub async fn close(mut self) -> io::Result<()> {
         self.stream.shutdown().await?;
         let mut scratch = [0; READ_BUF_SIZE];
@@ -283,6 +265,23 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             cipher.encrypt(&mut framed);
         }
         self.stream.write_all(&framed).await
+    }
+
+    pub async fn recv_frame(&mut self) -> Result<(i32, Bytes), PacketIoError> {
+        loop {
+            if let Some(frame) = self.dec.try_next_packet(self.inbound)? {
+                return Ok((frame.id, frame.body));
+            }
+            self.dec.reserve(READ_BUF_SIZE);
+            let mut read = self.dec.take_capacity();
+            if self.stream.read_buf(&mut read).await? == 0 {
+                return Err(io::Error::from(ErrorKind::UnexpectedEof).into());
+            }
+            if let Some(cipher) = &mut self.inbound_cipher {
+                cipher.decrypt(&mut read);
+            }
+            self.dec.queue_bytes(read);
+        }
     }
 
     pub async fn recv_packet<'a, P>(&'a mut self) -> Result<P, PacketIoError>
