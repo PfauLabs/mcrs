@@ -2,7 +2,7 @@ use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, StrRef};
 use serde::de::{self, DeserializeSeed, Visitor};
 
 use crate::walk_error::{Refusal, WalkError};
-use crate::walk_reader::{Reader, visit_text, width};
+use crate::walk_reader::{Reader, split_number, visit_text, width};
 use crate::walk_value::{Key, Payload, Scalar, Value, element};
 
 pub(crate) struct Entries<'r, 'de> {
@@ -240,13 +240,10 @@ impl<'de, const ID: u8> de::SeqAccess<'de> for Scalars<'de, ID> {
         &mut self,
         seed: T,
     ) -> Result<Option<T::Value>, WalkError> {
-        if self.rest.is_empty() {
-            return Ok(None);
+        match split_number(&mut self.rest, ID) {
+            Some(number) => seed.deserialize(Scalar(number)).map(Some),
+            None => Ok(None),
         }
-        let mut reader = Reader::new(self.rest, mcrs_minecraft_nbt::Budget::unlimited(), false);
-        let number = reader.number(ID)?;
-        self.rest = reader.input;
-        seed.deserialize(Scalar(number)).map(Some)
     }
 
     #[inline]

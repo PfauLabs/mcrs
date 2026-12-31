@@ -52,6 +52,12 @@ fn the_last_repeated_key_wins() {
 }
 
 #[test]
+fn a_replaced_value_of_another_kind_is_skipped() {
+    let bytes = hex("0a 08 0001 61 0001 78 03 0001 61 00000003 00");
+    assert_eq!(read(&bytes), Ok(Pair { a: 3, b: 0 }));
+}
+
+#[test]
 fn a_swallowed_duplicate_still_gives_the_last_value() {
     let bytes =
         hex("0a 0a 0001 70 03 0001 61 00000001 03 0001 61 00000002 00 03 0001 71 00000007 00");

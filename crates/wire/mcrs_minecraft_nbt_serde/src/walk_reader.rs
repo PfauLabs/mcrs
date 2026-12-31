@@ -50,6 +50,25 @@ pub(crate) const fn width(id: u8) -> usize {
     }
 }
 
+#[inline(always)]
+pub(crate) fn split_number(input: &mut &[u8], id: u8) -> Option<Num> {
+    #[inline(always)]
+    fn head<const N: usize>(input: &mut &[u8]) -> Option<[u8; N]> {
+        let (&head, rest) = input.split_first_chunk()?;
+        *input = rest;
+        Some(head)
+    }
+    Some(match id {
+        BYTE_ID => Num::Byte(i8::from_be_bytes(head(input)?)),
+        SHORT_ID => Num::Short(i16::from_be_bytes(head(input)?)),
+        INT_ID => Num::Int(i32::from_be_bytes(head(input)?)),
+        LONG_ID => Num::Long(i64::from_be_bytes(head(input)?)),
+        FLOAT_ID => Num::Float(f32::from_be_bytes(head(input)?)),
+        DOUBLE_ID => Num::Double(f64::from_be_bytes(head(input)?)),
+        _ => return None,
+    })
+}
+
 impl<'de> Reader<'de> {
     #[inline]
     pub(crate) fn new(input: &'de [u8], limit: Budget, exact: bool) -> Self {
@@ -172,15 +191,10 @@ impl<'de> Reader<'de> {
 
     #[inline(always)]
     pub(crate) fn number(&mut self, id: u8) -> Result<Num, WalkError> {
-        Ok(match id {
-            BYTE_ID => Num::Byte(i8::from_be_bytes(self.take()?)),
-            SHORT_ID => Num::Short(i16::from_be_bytes(self.take()?)),
-            INT_ID => Num::Int(i32::from_be_bytes(self.take()?)),
-            LONG_ID => Num::Long(i64::from_be_bytes(self.take()?)),
-            FLOAT_ID => Num::Float(f32::from_be_bytes(self.take()?)),
-            DOUBLE_ID => Num::Double(f64::from_be_bytes(self.take()?)),
-            _ => return Err(self.fail(ReadError::UnknownKind(id))),
-        })
+        match split_number(&mut self.input, id) {
+            Some(number) => Ok(number),
+            None => Err(self.fail(ReadError::UnexpectedEnd)),
+        }
     }
 
     #[inline]
