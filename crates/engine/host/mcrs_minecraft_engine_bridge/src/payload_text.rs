@@ -2,6 +2,7 @@ use bytes::Bytes;
 use mcrs_minecraft_engine_bus::{PacketPayload, UnsignedPlayerChat};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape_codec::{list_tag_members, write_text};
+use mcrs_minecraft_network::SendError;
 use mcrs_minecraft_protocol::common::{
     ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
 };
@@ -19,7 +20,26 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::CommandSuggestion;
 use mcrs_minecraft_text::{RawText, Text};
 use std::borrow::Cow;
+use thiserror::Error;
 use tracing::warn;
+
+#[derive(Debug, Error)]
+pub(crate) enum OutboundError {
+    #[error(transparent)]
+    Packet(#[from] PacketError),
+    #[error(transparent)]
+    Send(#[from] SendError),
+    #[error("a typed text reached the encoder without its names")]
+    TextWithoutNames,
+    #[error("a serialized packet reached the encoder")]
+    SerializedPacket,
+}
+
+impl From<BodyError> for OutboundError {
+    fn from(error: BodyError) -> Self {
+        Self::Packet(error.into())
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Encoding {
@@ -96,13 +116,13 @@ impl Texts<'_> {
         &mut self,
         sink: &mut W,
         payload: PacketPayload,
-    ) -> Result<(), W::Error>
+    ) -> Result<(), OutboundError>
     where
-        W::Error: From<BodyError>,
+        OutboundError: From<W::Error>,
     {
         let names = self.names;
         let [first, second, third] = &mut *self.scratch;
-        match payload {
+        let written = match payload {
             PacketPayload::SystemChat { content, overlay } => {
                 sink.write_packet_fallible(&ClientboundSystemChatPacket {
                     content: write_text(&content, names, first)
@@ -170,8 +190,9 @@ impl Texts<'_> {
                     first,
                 ))
             }
-            payload => write_payload(sink, payload),
-        }
+            payload => return write_payload(sink, payload),
+        };
+        written.map_err(OutboundError::from)
     }
 
     pub(crate) fn chat_body(
@@ -241,21 +262,14 @@ impl WritePacket for PacketBuffer {
     }
 }
 
-fn unnamed(message: &'static str) -> BodyError {
-    BodyError {
-        packet: "outbound payload",
-        error: mcrs_minecraft_protocol::Error::invalid(message),
-    }
-}
-
 pub(crate) fn write_payload<W: WritePacket>(
     sink: &mut W,
     data: PacketPayload,
-) -> Result<(), W::Error>
+) -> Result<(), OutboundError>
 where
-    W::Error: From<BodyError>,
+    OutboundError: From<W::Error>,
 {
-    match data {
+    let written = match data {
         PacketPayload::LightUpdate(p) => sink.write_packet_fallible(&*p),
         PacketPayload::BlockUpdate(p) => sink.write_packet_fallible(&p),
         PacketPayload::SectionBlocksUpdate(p) => sink.write_packet_fallible(&p),
@@ -264,20 +278,20 @@ where
         PacketPayload::LevelEvent(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockChangedAck(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockDestruction(p) => sink.write_packet_fallible(&p),
-        PacketPayload::Disconnect { .. } => Err(BodyError::of::<ClientboundDisconnect>(
-            mcrs_minecraft_protocol::Error::invalid(
-                "a disconnect reached the encoder instead of its connection",
-            ),
-        )
-        .into()),
+        PacketPayload::Disconnect { .. } => {
+            return Err(BodyError::of::<ClientboundDisconnect>(
+                mcrs_minecraft_protocol::Error::invalid(
+                    "a disconnect reached the encoder instead of its connection",
+                ),
+            )
+            .into());
+        }
         PacketPayload::SystemChat { .. }
         | PacketPayload::DisguisedChat(_)
         | PacketPayload::PlayerChat(_)
         | PacketPayload::PlayerCombatKill { .. }
         | PacketPayload::OpenScreen(_)
-        | PacketPayload::CommandSuggestions(_) => {
-            Err(unnamed("a typed text reached the encoder without its names").into())
-        }
+        | PacketPayload::CommandSuggestions(_) => return Err(OutboundError::TextWithoutNames),
         PacketPayload::ChunkUnload(p) => sink.write_packet_fallible(&p),
         PacketPayload::EntityPosSync(p) => sink.write_packet_fallible(&p),
         PacketPayload::GameEvent(p) => sink.write_packet_fallible(&p),
@@ -289,9 +303,7 @@ where
         | PacketPayload::Replication(_)
         | PacketPayload::Crowd(_)
         | PacketPayload::OwnEntityState(_)
-        | PacketPayload::Scenery { .. } => {
-            Err(unnamed("a serialized packet reached the encoder").into())
-        }
+        | PacketPayload::Scenery { .. } => return Err(OutboundError::SerializedPacket),
         PacketPayload::Ping(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchStart(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchFinished(p) => sink.write_packet_fallible(&p),
@@ -328,5 +340,6 @@ where
                 },
             )))
         }
-    }
+    };
+    written.map_err(OutboundError::from)
 }

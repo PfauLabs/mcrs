@@ -104,12 +104,12 @@ pub trait WritePacket {
     where
         P: Packet + Encode,
     {
-        if let Err(e) = self.write_packet_fallible(packet) {
+        if let Err(error) = self.write_packet_fallible(packet) {
             warn!(
-                "failed to write {:?} {:?} packet '{}': {e}",
-                P::STATE,
-                P::SIDE,
-                P::NAME
+                packet = P::NAME,
+                state = ?P::STATE,
+                side = ?P::SIDE,
+                "failed to write a packet: {error}"
             );
         }
     }

@@ -55,12 +55,6 @@ pub enum SendError {
     Encode(PacketError),
 }
 
-impl From<BodyError> for SendError {
-    fn from(error: BodyError) -> Self {
-        Self::Encode(error.into())
-    }
-}
-
 impl fmt::Display for SendError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

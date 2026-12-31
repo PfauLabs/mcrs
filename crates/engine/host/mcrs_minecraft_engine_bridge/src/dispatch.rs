@@ -31,7 +31,7 @@ use crate::bridge::{
 };
 use crate::bridge_queue::{OutboundQueue, QueueEntry};
 use crate::crowd_batches::{CrowdBatches, Lenders, RowDemand, RowDemands, RowForms, write_picks};
-use crate::payload_text::write_payload;
+use crate::payload_text::{OutboundError, write_payload};
 use crate::queued_packet::{EncodedPacket, QueuedPacket, payload_kind};
 
 type Writers<'w, 's> = Query<
@@ -882,13 +882,13 @@ fn write_queue(
                     queue.advance_chat();
                 }
                 count_shared(&entry, &appended, &mut lane.telemetry);
-                appended.map(|_| ())
+                appended.map(|_| ()).map_err(OutboundError::from)
             }
             None => append_unshared(entry, queue, raw, lane, shared),
         };
         if let Err(error) = appended {
             warn!(conn = ?entity, "an outbound packet could not be queued: {error}");
-            if matches!(error, SendError::Ended(_)) {
+            if matches!(error, OutboundError::Send(SendError::Ended(_))) {
                 drop_planned(queue, &mut lane.telemetry);
                 break;
             }
@@ -906,7 +906,7 @@ fn append_unshared(
     raw: &mut RawConnection<Transform>,
     lane: &mut DispatchLane,
     shared: Shared<'_>,
-) -> Result<(), SendError> {
+) -> Result<(), OutboundError> {
     let DispatchLane {
         buffers,
         blocks,
