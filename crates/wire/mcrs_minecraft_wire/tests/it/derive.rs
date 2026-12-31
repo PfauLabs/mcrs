@@ -102,6 +102,32 @@ enum Positional {
 }
 
 #[derive(Debug, PartialEq, Encode, Decode)]
+enum Numbered {
+    A = -1,
+    B,
+    C = 4,
+    D,
+}
+
+#[derive(Encode)]
+struct Tail<T: ?Sized> {
+    head: u8,
+    tail: T,
+}
+
+trait Anywhere<'a> {}
+
+impl Anywhere<'_> for u16 {}
+
+#[derive(Debug, PartialEq, Encode, Decode)]
+struct HigherRanked<T>
+where
+    T: for<'a> Anywhere<'a>,
+{
+    value: T,
+}
+
+#[derive(Debug, PartialEq, Encode, Decode)]
 enum Message<'a, T> {
     Text(&'a str),
     Value { value: T, values: Vec<T> },
@@ -234,6 +260,35 @@ fn an_enum_is_the_position_of_its_variant_and_then_the_fields() {
     round_trip(&Positional::First, &[0]);
     round_trip(&Positional::Second, &[1]);
     round_trip(&Positional::Third, &[2]);
+}
+
+#[test]
+fn a_tag_follows_the_discriminant_of_its_variant() {
+    for (value, tag) in [
+        (Numbered::A, -1),
+        (Numbered::B, 0),
+        (Numbered::C, 4),
+        (Numbered::D, 5),
+    ] {
+        let bytes = encoded(&VarInt(tag)).unwrap();
+        assert_eq!(encoded(&value).as_ref(), Ok(&bytes), "{value:?}");
+        assert_eq!(whole::<Numbered>(&bytes), Ok(value), "{tag}");
+    }
+}
+
+#[test]
+fn an_unsized_last_field_is_written_like_the_sized_one() {
+    let sized = Tail {
+        head: 1,
+        tail: [2_u8, 3],
+    };
+    let unsized_tail: &Tail<[u8]> = &sized;
+    assert_eq!(encoded(unsized_tail).as_deref(), Ok(&[1, 2, 2, 3][..]));
+}
+
+#[test]
+fn a_higher_ranked_bound_keeps_its_own_lifetime() {
+    round_trip(&HigherRanked { value: 1_u16 }, &[0, 1]);
 }
 
 #[test]

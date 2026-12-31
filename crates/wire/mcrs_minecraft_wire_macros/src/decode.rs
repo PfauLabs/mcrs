@@ -1,189 +1,97 @@
-use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
-use syn::spanned::Spanned;
-use syn::{
-    Data, DeriveInput, Error, Fields, GenericParam, Generics, Lifetime, LifetimeParam, Result,
-    parse_quote, parse2,
-};
+use proc_macro2::{Literal, TokenStream};
+use quote::quote;
+use syn::ext::IdentExt;
+use syn::{Error, GenericParam, Lifetime, LifetimeParam, Member, Result};
 
-use crate::derive_input::{add_trait_bounds, pair_variants_with_discriminants};
+use crate::shape::{Body, Shape, Slot, local, site};
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the whole Decode expansion for structs and enums sits in one place"
-)]
-pub(super) fn derive_decode(item: TokenStream) -> Result<TokenStream> {
-    let mut input = parse2::<DeriveInput>(item)?;
-
-    let input_name = input.ident;
-
-    if input.generics.lifetimes().count() > 1 {
+pub(crate) fn expand(shape: &Shape) -> Result<TokenStream> {
+    let mut lifetimes = shape.generics.lifetimes();
+    let declared = lifetimes.next().map(|parameter| parameter.lifetime.clone());
+    if let Some(second) = lifetimes.next() {
         return Err(Error::new(
-            input.generics.params.span(),
-            "type deriving `Decode` must have no more than one lifetime",
+            second.lifetime.span(),
+            "the type can borrow with one lifetime only",
         ));
     }
+    let added = declared.is_none();
+    let lifetime =
+        declared.unwrap_or_else(|| Lifetime::new("'__wire", proc_macro2::Span::call_site()));
 
-    let lifetime = input
-        .generics
-        .lifetimes()
-        .next()
-        .map_or_else(|| parse_quote!('a), |l| l.lifetime.clone());
-
-    add_trait_bounds(
-        &mut input.generics,
-        &input.data,
-        quote!(::mcrs_minecraft_wire::__private::Decode<#lifetime>),
-    );
-
-    match input.data {
-        Data::Struct(struct_) => {
-            let decode_fields = match struct_.fields {
-                Fields::Named(fields) => {
-                    let init = fields
-                        .named
-                        .iter()
-                        .filter_map(|f| f.ident.as_ref())
-                        .map(|name| {
-                            let ctx = format!("failed to decode field `{name}` in `{input_name}`");
-                            quote! {
-                                #name: Decode::decode(_r).context(#ctx)?,
-                            }
-                        });
-
-                    quote! {
-                        Self {
-                            #(#init)*
-                        }
-                    }
-                }
-                Fields::Unnamed(fields) => {
-                    let init = (0..fields.unnamed.len())
-                        .map(|i| {
-                            let ctx = format!("failed to decode field `{i}` in `{input_name}`");
-                            quote! {
-                                Decode::decode(_r).context(#ctx)?,
-                            }
-                        })
-                        .collect::<TokenStream>();
-
-                    quote! {
-                        Self(#init)
-                    }
-                }
-                Fields::Unit => quote!(Self),
+    let input = local("input");
+    let owner = shape.owner();
+    let (parameter, body) = match &shape.body {
+        Body::Struct(slots) => {
+            let fields = reads(&owner, slots, &input);
+            let parameter = if slots.is_empty() {
+                quote!(_)
+            } else {
+                quote!(#input)
             };
-
-            let (impl_generics, ty_generics, where_clause) =
-                decode_split_for_impl(input.generics, lifetime.clone());
-
-            Ok(quote! {
-                impl #impl_generics ::mcrs_minecraft_wire::__private::Decode<#lifetime> for #input_name #ty_generics
-                #where_clause
-                {
-                    fn decode(_r: &mut &#lifetime [u8]) -> ::mcrs_minecraft_wire::__private::Result<Self> {
-                        use ::mcrs_minecraft_wire::__private::{Decode, Context};
-
-                        Ok(#decode_fields)
-                    }
-                }
-            })
+            (parameter, quote!(::core::result::Result::Ok(Self #fields)))
         }
-        Data::Enum(enum_) => {
-            let variants = pair_variants_with_discriminants(enum_.variants)?;
-
-            let decode_arms = variants
-                .iter()
-                .map(|(disc, variant)| {
-                    let name = &variant.ident;
-
-                    match &variant.fields {
-                        Fields::Named(fields) => {
-                            let fields = fields
-                                .named
-                                .iter()
-                                .filter_map(|f| f.ident.as_ref())
-                                .map(|field| {
-                                    let ctx = format!(
-                                        "failed to decode field `{field}` in variant `{name}` in \
-                                         `{input_name}`",
-                                    );
-                                    quote! {
-                                        #field: Decode::decode(_r).context(#ctx)?,
-                                    }
-                                })
-                                .collect::<TokenStream>();
-
-                            quote! {
-                                #disc => Ok(Self::#name { #fields }),
-                            }
+        Body::Enum(cases) => {
+            let tag = local("tag");
+            let tag_site = site(&owner, &Member::Named(tag.clone()));
+            let arms = cases.iter().map(|case| {
+                let variant = &case.name;
+                let value = Literal::i32_unsuffixed(case.tag);
+                let owner = format!("{owner}::{}", variant.unraw());
+                let fields = reads(&owner, &case.slots, &input);
+                quote!(#value => Self::#variant #fields,)
+            });
+            (
+                quote!(#input),
+                quote! {
+                    let ::mcrs_minecraft_wire::__private::VarInt(#tag) =
+                        ::mcrs_minecraft_wire::__private::read(#input, #tag_site)?;
+                    ::core::result::Result::Ok(match #tag {
+                        #(#arms)*
+                        #tag => {
+                            return ::core::result::Result::Err(::core::convert::From::from(
+                                ::mcrs_minecraft_wire::__private::ErrorKind::UnknownTag {
+                                    ty: #owner,
+                                    tag: #tag,
+                                },
+                            ));
                         }
-                        Fields::Unnamed(fields) => {
-                            let init = (0..fields.unnamed.len())
-                                .map(|i| {
-                                    let ctx = format!(
-                                        "failed to decode field `{i}` in variant `{name}` in \
-                                         `{input_name}`",
-                                    );
-                                    quote! {
-                                        Decode::decode(_r).context(#ctx)?,
-                                    }
-                                })
-                                .collect::<TokenStream>();
-
-                            quote! {
-                                #disc => Ok(Self::#name(#init)),
-                            }
-                        }
-                        Fields::Unit => quote!(#disc => Ok(Self::#name),),
-                    }
-                })
-                .collect::<TokenStream>();
-
-            let (impl_generics, ty_generics, where_clause) =
-                decode_split_for_impl(input.generics, lifetime.clone());
-
-            Ok(quote! {
-                impl #impl_generics ::mcrs_minecraft_wire::__private::Decode<#lifetime> for #input_name #ty_generics
-                #where_clause
-                {
-                    fn decode(_r: &mut &#lifetime [u8]) -> ::mcrs_minecraft_wire::__private::Result<Self> {
-                        use ::mcrs_minecraft_wire::__private::{Decode, Context, ErrorKind, VarInt};
-
-                        let ctx = concat!("failed to decode enum discriminant in `", stringify!(#input_name), "`");
-                        let disc = VarInt::decode(_r).context(ctx)?.0;
-                        match disc {
-                            #decode_arms
-                            tag => Err(ErrorKind::UnknownTag { ty: stringify!(#input_name), tag }.into()),
-                        }
-                    }
-                }
-            })
+                    })
+                },
+            )
         }
-        Data::Union(u) => Err(Error::new(
-            u.union_token.span(),
-            "cannot derive `Decode` on unions",
-        )),
+    };
+
+    let name = &shape.name;
+    let mut generics =
+        shape.bounded_generics(&quote!(::mcrs_minecraft_wire::__private::Decode<#lifetime>));
+    if added {
+        generics.params.insert(
+            0,
+            GenericParam::Lifetime(LifetimeParam::new(lifetime.clone())),
+        );
     }
+    let (impl_generics, _, where_clause) = generics.split_for_impl();
+    let (_, type_generics, _) = shape.generics.split_for_impl();
+    Ok(quote! {
+        #[automatically_derived]
+        impl #impl_generics ::mcrs_minecraft_wire::__private::Decode<#lifetime>
+            for #name #type_generics
+        #where_clause
+        {
+            fn decode(
+                #parameter: &mut &#lifetime [u8],
+            ) -> ::mcrs_minecraft_wire::__private::Result<Self> {
+                #body
+            }
+        }
+    })
 }
 
-fn decode_split_for_impl(
-    mut generics: Generics,
-    lifetime: Lifetime,
-) -> (TokenStream, TokenStream, TokenStream) {
-    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
-
-    let mut impl_generics = impl_generics.to_token_stream();
-    let ty_generics = ty_generics.to_token_stream();
-    let where_clause = where_clause.to_token_stream();
-
-    if generics.lifetimes().next().is_none() {
-        generics
-            .params
-            .push(GenericParam::Lifetime(LifetimeParam::new(lifetime)));
-
-        impl_generics = generics.split_for_impl().0.to_token_stream();
-    }
-
-    (impl_generics, ty_generics, where_clause)
+fn reads(owner: &str, slots: &[Slot], input: &syn::Ident) -> TokenStream {
+    let reads = slots.iter().map(|slot| {
+        let member = &slot.member;
+        let site = site(owner, member);
+        quote!(#member: ::mcrs_minecraft_wire::__private::read(#input, #site)?)
+    });
+    quote!({ #(#reads),* })
 }

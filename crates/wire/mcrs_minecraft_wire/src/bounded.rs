@@ -152,6 +152,12 @@ impl<'a, const MAX_BYTES: usize> Decode<'a> for Bounded<RawBytes<'a>, MAX_BYTES>
     }
 }
 
+impl<const MAX_LEN: usize> Encode for Bounded<Cow<'_, RawBytes<'_>>, MAX_LEN> {
+    fn encode(&self, w: impl Write) -> Result<()> {
+        self.0.encode(w)
+    }
+}
+
 impl<'a, const MAX_LEN: usize> Decode<'a> for Bounded<Cow<'a, RawBytes<'a>>, MAX_LEN> {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         let Bounded(raw) = Bounded::<RawBytes<'a>, MAX_LEN>::decode(r)?;
