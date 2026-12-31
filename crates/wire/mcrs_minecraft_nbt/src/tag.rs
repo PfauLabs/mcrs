@@ -505,14 +505,17 @@ impl Tag {
         {
             return Ok(full(v));
         }
-        let mut tag = build(v, facts.levels);
-        let fixes = index.fixes();
-        if !fixes.is_empty()
+        let mut tag = if index.is_spared(payload) && kind == Kind::Compound {
+            Self::Compound(Compound(Body::Encoded(index.spared(payload, facts.levels))))
+        } else {
+            build(v, facts.levels)
+        };
+        if !index.fixes().is_empty()
             && let Self::List(List(Items::Encoded(e))) | Self::Compound(Compound(Body::Encoded(e))) =
                 &mut tag
         {
             let start = e.head().start;
-            for at in fixes {
+            for at in index.fixes() {
                 if let Some(b) = e.0.get_mut((start + at) as usize) {
                     *b = 0;
                 }

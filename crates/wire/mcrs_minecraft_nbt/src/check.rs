@@ -8,8 +8,8 @@ use crate::kind::{
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
 use crate::payload::{
-    RARE, Slot, bare, fixed_size, index_compound, index_list, index_small, slot, slot_inner,
-    slot_length, step, take_array, take_string,
+    Encoded, RARE, SPARED, Slot, bare, fixed_size, index_compound, index_list, index_small, slot,
+    slot_inner, slot_length, step, take_array, take_string,
 };
 use crate::string::{StrRef, glance, is_rare};
 
@@ -43,6 +43,8 @@ struct Marks {
 pub struct Index {
     slots: Vec<Slot>,
     marks: Marks,
+    used: bool,
+    spare: Vec<u8>,
 }
 
 fn emptied<T>(buffer: &mut Vec<T>) {
@@ -59,7 +61,8 @@ impl Index {
         kind: Kind,
         budget: &mut Budget,
     ) -> Result<(&'a [u8], Facts), ReadError> {
-        let Self { slots, marks } = self;
+        self.used = self.slots.capacity() != 0;
+        let Self { slots, marks, .. } = self;
         emptied(slots);
         emptied(&mut marks.masks);
         emptied(&mut marks.fixes);
@@ -79,6 +82,17 @@ impl Index {
     #[inline]
     pub(crate) fn slots(&self) -> &[Slot] {
         &self.slots
+    }
+
+    #[inline(always)]
+    pub(crate) fn is_spared(&self, payload: &[u8]) -> bool {
+        SPARED.contains(&payload.len()) && self.used
+    }
+
+    #[inline(never)]
+    pub(crate) fn spared(&mut self, payload: &[u8], levels: u32) -> Encoded {
+        let slots = self.slots.get(1..).unwrap_or_default();
+        Encoded::spared(&mut self.spare, payload, slots, levels)
     }
 
     #[inline]

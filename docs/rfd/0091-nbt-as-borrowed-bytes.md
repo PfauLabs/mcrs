@@ -597,6 +597,16 @@ owned. The slots alone can pass this limit: a compound with no entry has one byt
 the slots and the table. A read with more than 2147483647 slots gives `ReadError::TooLarge`. The two tests are done
 one time for each read, and the owned tree is made in one pass.
 
+**The spare block.** A read of a compound allocates one block. If the caller keeps each tree, glibc can give a new
+block from fresh memory, and the first write of each page is slow. Thus an `Index` keeps one spare block between two reads:
+
+- The first read of an `Index` makes no spare block, so a caller that reads one tree pays nothing.
+- From the second read, a compound with a payload of 4 KB to 1 MB takes the spare block, if its size is correct or
+  at most one eighth too large. The read then allocates the spare block of the next read with the same size.
+- A smaller payload costs less than the exchange. A larger payload would keep too much memory in the `Index`.
+
+An `Index` thus holds the memory of at most one tree of this size. The caller frees it when it drops the `Index`.
+
 **The tables.** A container can have a table in front of its slots. The first pass makes the table when it closes the
 container. A table copies no key.
 
@@ -1114,7 +1124,7 @@ ReadError>;     pub fn component_charge_fits(self, quota: u64) -> Result<bool, M
 visit_strings(self, visit: impl FnMut(StringPlace, StrRef<'a>));     pub fn write(self, out: &mut Vec<u8>); // the
 network form     pub fn write_canonical(self, out: &mut Vec<u8>);     }
 
-pub struct Index { /* private */ } // Default; at most 64 KB stay after the next pass
+pub struct Index { /* private */ } // Default; at most 64 KB and one spare block stay after the next pass
 pub struct TagView<'i, 'a> { /* private */ }
 impl<'i, 'a> TagView<'i, 'a> { // each function is one pass
     pub fn read(

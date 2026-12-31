@@ -1,6 +1,6 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
-use core::ops::Range;
+use core::ops::{Range, RangeInclusive};
 
 use crate::error::ReadError;
 use crate::kind::{COMPOUND_ID, END_ID, INT_ID, Kind, STRING_ID};
@@ -425,11 +425,33 @@ fn put_slot(to: &mut [u8], at: usize, slot: Slot) {
     }
 }
 
+pub(crate) const SPARED: RangeInclusive<usize> = 4 * 1024..=1024 * 1024;
+
 impl Encoded {
     #[inline]
     pub(crate) fn new(payload: &[u8], slots: &[Slot], levels: u32, slack: usize) -> Self {
+        let size = Self::size(payload.len(), slots.len()) + slack;
+        Self::filled(Vec::with_capacity(size), payload, slots, levels, slack)
+    }
+
+    #[inline(never)]
+    pub(crate) fn spared(spare: &mut Vec<u8>, payload: &[u8], slots: &[Slot], levels: u32) -> Self {
+        let least = Self::size(payload.len(), slots.len());
+        let block = if (least..=least + least / 8).contains(&spare.capacity()) {
+            core::mem::take(spare)
+        } else {
+            *spare = Vec::new();
+            Vec::with_capacity(least)
+        };
+        let size = block.capacity();
+        let block = Self::filled(block, payload, slots, levels, size - least);
+        *spare = Vec::with_capacity(size);
+        block
+    }
+
+    #[inline(always)]
+    fn filled(mut v: Vec<u8>, payload: &[u8], slots: &[Slot], levels: u32, slack: usize) -> Self {
         let start = Self::size(0, slots.len());
-        let mut v = Vec::with_capacity(start + payload.len() + slack);
         v.extend_from_slice(&slot(start as u32, Head::SIZE as u32));
         v.extend_from_slice(&levels.to_le_bytes());
         v.extend_from_slice(&slot(payload.len() as u32, slots.len() as u32));
