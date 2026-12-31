@@ -5,7 +5,6 @@ use alloc::vec::Vec;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
-use crate::number::Number;
 use crate::selected_tag::SelectedTag;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -176,23 +175,27 @@ impl Node {
     }
 
     fn write_array(&self, tag: &mut NbtTag, value: &NbtTag) {
-        let Some(number) = Number::of(value) else {
+        let Some(number) = value.as_number() else {
             return;
         };
         let append = matches!(self, Node::All);
         match tag {
             NbtTag::ByteArray(array) => {
-                let [element] = number.to_i8().to_ne_bytes();
+                let [element] = number.floor_to_i8().to_ne_bytes();
                 if append && array.is_empty() {
                     *array = Box::from([element]);
                 } else {
                     self.fill(array, element);
                 }
             }
-            NbtTag::IntArray(array) if append && array.is_empty() => array.push(number.to_i32()),
-            NbtTag::IntArray(array) => self.fill(array, number.to_i32()),
-            NbtTag::LongArray(array) if append && array.is_empty() => array.push(number.to_i64()),
-            NbtTag::LongArray(array) => self.fill(array, number.to_i64()),
+            NbtTag::IntArray(array) if append && array.is_empty() => {
+                array.push(number.floor_to_i32())
+            }
+            NbtTag::IntArray(array) => self.fill(array, number.floor_to_i32()),
+            NbtTag::LongArray(array) if append && array.is_empty() => {
+                array.push(number.floor_to_i64())
+            }
+            NbtTag::LongArray(array) => self.fill(array, number.floor_to_i64()),
             _ => {}
         }
     }

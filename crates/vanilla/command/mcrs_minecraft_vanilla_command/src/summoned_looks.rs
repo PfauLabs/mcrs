@@ -2,8 +2,8 @@ use mcrs_minecraft_entity::is_ageable;
 use mcrs_minecraft_entity_kind::VariantIndices;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_nbt::Number;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry, MobLooks};
 use mcrs_minecraft_protocol_field::entity_data_index::{
     AGE_LOCKED, SHEEP_WOOL, SHEEP_WOOL_SHEARED,
@@ -76,11 +76,11 @@ impl From<LookKeys> for MobLooks {
 }
 
 pub(crate) fn boolean(tag: &NbtTag) -> bool {
-    Number::of(tag).is_some_and(Number::to_bool)
+    tag.as_number().is_some_and(Number::floor_to_bool)
 }
 
 fn color(tag: &NbtTag) -> Option<DyeColor> {
-    let id = usize::try_from(Number::of(tag)?.to_i8()).ok()?;
+    let id = usize::try_from(tag.as_number()?.floor_to_i8()).ok()?;
     DyeColor::ALL.get(id).copied()
 }
 

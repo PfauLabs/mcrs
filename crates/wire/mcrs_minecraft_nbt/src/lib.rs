@@ -8,6 +8,7 @@ mod error;
 mod kind;
 pub mod nbt_read_helper;
 pub mod nbt_tag;
+mod number;
 mod payload;
 mod string;
 mod view;
@@ -28,6 +29,7 @@ pub use nbt_tag::{
     NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, double_identity,
     float_identity, rest_after,
 };
+pub use number::Number;
 pub use string::StrRef;
 pub use view::{CompoundRef, Entry, ListRef, TagRef, TagView};
 pub use wire::{positive_zero_in_place, split_wire, split_wire_below, split_wire_payload};

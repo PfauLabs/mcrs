@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_shared::PersistedError;
 use mcrs_minecraft_engine_shared::PersistedRegistry;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{
@@ -189,7 +188,7 @@ fn report(
         output.success(invocation, holder.query(&value), Feedback::Source);
         return Ok(result_of(&value));
     };
-    let number = Number::of(&value).ok_or_else(|| {
+    let number = value.as_number().ok_or_else(|| {
         CommandFailure::translate("commands.data.get.invalid", vec![path.text.clone().into()])
     })?;
     let result = floor_to_int(number.to_f64() * scale);
@@ -314,7 +313,7 @@ fn single_value(data: &NbtTag, path: &NbtPathValue) -> Result<NbtTag, CommandFai
 }
 
 fn result_of(value: &NbtTag) -> i32 {
-    if let Some(number) = Number::of(value) {
+    if let Some(number) = value.as_number() {
         return floor_to_int(number.to_f64());
     }
     let count = match value {

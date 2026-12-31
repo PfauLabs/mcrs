@@ -1,5 +1,6 @@
+use mcrs_minecraft_nbt::Number;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::NumberTag;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::de;
 use serde::{Deserialize, Deserializer};
 
@@ -36,15 +37,15 @@ impl<'a> DataValueRef<'a> {
         }
     }
 
-    pub(crate) fn number(self) -> Option<NumberTag> {
+    pub(crate) fn number(self) -> Option<TagDeserializer<Number>> {
         match self.source {
             Source::Json(_) | Source::Rest(..) => None,
-            Source::Nbt(tag) => NumberTag::of(tag),
-            Source::ArrayElement(element) => Some(match element {
-                Element::Byte(value) => NumberTag::Byte(value),
-                Element::Int(value) => NumberTag::Int(value),
-                Element::Long(value) => NumberTag::Long(value),
-            }),
+            Source::Nbt(tag) => tag.as_number().map(TagDeserializer),
+            Source::ArrayElement(element) => Some(TagDeserializer(match element {
+                Element::Byte(value) => Number::Byte(value),
+                Element::Int(value) => Number::Int(value),
+                Element::Long(value) => Number::Long(value),
+            })),
         }
     }
 

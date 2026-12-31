@@ -4,11 +4,11 @@ use serde::de::value::{MapAccessDeserializer, MapDeserializer, SeqDeserializer};
 use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 
-use crate::number_tag::NumberTag;
+use crate::whole::whole;
 
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt::{
-    Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
+    Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, Number,
 };
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -38,12 +38,118 @@ where
 macro_rules! number_read {
     ($($name:ident),* $(,)?) => {$(
         fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-            match NumberTag::of(&self.0) {
-                Some(number) => number.$name(visitor),
+            match self.0.as_number() {
+                Some(number) => TagDeserializer(number).$name(visitor),
                 None => self.deserialize_any(visitor),
             }
         }
     )*};
+}
+
+fn integer(number: Number) -> Option<i64> {
+    match number {
+        Number::Byte(v) => Some(v.into()),
+        Number::Short(v) => Some(v.into()),
+        Number::Int(v) => Some(v.into()),
+        Number::Long(v) => Some(v),
+        Number::Float(v) => whole(f64::from(v).trunc()),
+        Number::Double(v) => whole(v.trunc()),
+    }
+}
+
+macro_rules! numeric_read {
+    ($name:ident, $visit:ident, $target:ty) => {
+        fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+            match self.0 {
+                Number::Byte(v) => visitor.$visit(v as $target),
+                Number::Short(v) => visitor.$visit(v as $target),
+                Number::Int(v) => visitor.$visit(v as $target),
+                Number::Long(v) => visitor.$visit(v as $target),
+                Number::Float(v) => visitor.$visit(v as $target),
+                Number::Double(v) => visitor.$visit(v as $target),
+            }
+        }
+    };
+}
+
+macro_rules! signed_read {
+    ($name:ident) => {
+        fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+            match integer(self.0) {
+                Some(value) => visitor.visit_i64(value),
+                None => self.deserialize_any(visitor),
+            }
+        }
+    };
+}
+
+macro_rules! unsigned_read {
+    ($name:ident, $tag:ident, $visit:ident, $target:ty) => {
+        fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+            match self.0 {
+                Number::$tag(v) => visitor.$visit(v as $target),
+                _ => self.deserialize_i64(visitor),
+            }
+        }
+    };
+}
+
+impl<'de> de::Deserializer<'de> for TagDeserializer<Number> {
+    type Error = Error;
+
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        match self.0 {
+            Number::Byte(v) => visitor.visit_i8(v),
+            Number::Short(v) => visitor.visit_i16(v),
+            Number::Int(v) => visitor.visit_i32(v),
+            Number::Long(v) => visitor.visit_i64(v),
+            Number::Float(v) => visitor.visit_f32(v),
+            Number::Double(v) => visitor.visit_f64(v),
+        }
+    }
+
+    fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        visitor.visit_bool(match self.0 {
+            Number::Byte(v) => v != 0,
+            Number::Short(v) => v != 0,
+            Number::Int(v) => v != 0,
+            Number::Long(v) => v != 0,
+            Number::Float(v) => v != 0.0,
+            Number::Double(v) => v != 0.0,
+        })
+    }
+
+    signed_read!(deserialize_i8);
+    signed_read!(deserialize_i16);
+    signed_read!(deserialize_i32);
+    signed_read!(deserialize_i64);
+    numeric_read!(deserialize_f32, visit_f32, f32);
+    numeric_read!(deserialize_f64, visit_f64, f64);
+    unsigned_read!(deserialize_u8, Byte, visit_u8, u8);
+    unsigned_read!(deserialize_u16, Short, visit_u16, u16);
+    unsigned_read!(deserialize_u32, Int, visit_u32, u32);
+    unsigned_read!(deserialize_u64, Long, visit_u64, u64);
+
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
+        visitor.visit_some(self)
+    }
+
+    fn deserialize_newtype_struct<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        visitor: V,
+    ) -> Result<V::Value> {
+        visitor.visit_newtype_struct(self)
+    }
+
+    forward_to_deserialize_any! {
+        i128 u128 char str string bytes byte_buf unit unit_struct seq tuple
+        tuple_struct map struct enum identifier ignored_any
+    }
+
+    fn is_human_readable(&self) -> bool {
+        false
+    }
 }
 
 fn end_is_no_value() -> Error {
@@ -87,8 +193,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer {
                     .into_iter()
                     .map(|(key, tag)| (key, TagDeserializer(tag))),
             )),
-            number => NumberTag::of(&number)
-                .ok_or_else(end_is_no_value)?
+            other => TagDeserializer(other.as_number().ok_or_else(end_is_no_value)?)
                 .deserialize_any(visitor),
         }
     }
@@ -263,8 +368,7 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<&'de NbtTag> {
                 visitor.visit_seq(SeqDeserializer::new(v.iter().map(TagDeserializer)))
             }
             NbtTag::Compound(v) => TagDeserializer(v).deserialize_any(visitor),
-            number => NumberTag::of(number)
-                .ok_or_else(end_is_no_value)?
+            other => TagDeserializer(other.as_number().ok_or_else(end_is_no_value)?)
                 .deserialize_any(visitor),
         }
     }

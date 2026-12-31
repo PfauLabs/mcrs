@@ -11,7 +11,7 @@ use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::NumberTag;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
@@ -335,9 +335,9 @@ fn copy_keys(
 
 fn slot_entry(tag: &NbtTag) -> Option<(u8, NbtTag)> {
     let stack = tag.extract_compound()?;
-    let slot = match stack.get("Slot").and_then(NumberTag::of) {
+    let slot = match stack.get("Slot").and_then(NbtTag::as_number) {
         None => 0,
-        Some(number) => u8::deserialize(number).ok()?,
+        Some(number) => u8::deserialize(TagDeserializer(number)).ok()?,
     };
     let mut item = NbtCompound::new();
     for (key, value) in stack.clone() {

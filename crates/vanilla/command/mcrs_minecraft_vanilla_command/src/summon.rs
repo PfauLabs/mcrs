@@ -32,9 +32,9 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::default_name;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_motion_state::{OnGround, Rotation, Transform, Velocity};
+use mcrs_minecraft_nbt::Number;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::{Named, Registries};
@@ -267,7 +267,9 @@ impl<'a> Summoned<'a> {
                     }
                 }
                 ("DeathLootTableSeed", seed) => {
-                    loot.seed = Number::of(&seed).and_then(|seed| NonZeroI64::new(seed.to_i64()));
+                    loot.seed = seed
+                        .as_number()
+                        .and_then(|seed| NonZeroI64::new(seed.floor_to_i64()));
                 }
                 ("PersistenceRequired" | "DeathLootTable", _) => {}
                 (key, tag) => looks
@@ -349,9 +351,9 @@ impl<'a> Summoned<'a> {
                         fall.carried = state;
                     }
                 }
-                ("Time", tag) => start_age = Number::of(&tag).map_or(0, Number::to_i32),
+                ("Time", tag) => start_age = tag.as_number().map_or(0, Number::floor_to_i32),
                 ("DropItem", tag) => {
-                    if Number::of(&tag).is_some_and(|drop| !drop.to_bool()) {
+                    if tag.as_number().is_some_and(|drop| !drop.floor_to_bool()) {
                         fall.item_drop = ItemDrop::Cancelled;
                     }
                 }
@@ -378,8 +380,8 @@ impl<'a> Summoned<'a> {
 }
 
 fn set_short(value: &mut i16, tag: &NbtTag) {
-    if let Some(number) = Number::of(tag) {
-        *value = number.to_i16();
+    if let Some(number) = tag.as_number() {
+        *value = number.floor_to_i16();
     }
 }
 
@@ -403,7 +405,7 @@ fn numbers(tag: &NbtTag) -> impl Iterator<Item = Number> {
         NbtTag::List(entries) => entries.as_slice(),
         _ => &[],
     };
-    entries.iter().filter_map(Number::of)
+    entries.iter().filter_map(NbtTag::as_number)
 }
 
 fn rotation(tag: &NbtTag) -> Rotation {

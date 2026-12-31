@@ -11,7 +11,7 @@ use std::vec::IntoIter;
 use crate::budget;
 use crate::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
+    LIST_ID, LONG_ARRAY_ID, LONG_ID, Number, SHORT_ID, STRING_ID,
 };
 
 pub const NBT_ARRAY_TAG: &str = "__nbt_array";
@@ -394,6 +394,19 @@ impl NbtTag {
             }
             _ => Err(Error::UnknownTagId(tag_id)),
         }
+    }
+
+    #[must_use]
+    pub fn as_number(&self) -> Option<Number> {
+        Some(match *self {
+            Self::Byte(value) => Number::Byte(value),
+            Self::Short(value) => Number::Short(value),
+            Self::Int(value) => Number::Int(value),
+            Self::Long(value) => Number::Long(value),
+            Self::Float(value) => Number::Float(value),
+            Self::Double(value) => Number::Double(value),
+            _ => return None,
+        })
     }
 
     pub fn extract_byte(&self) -> Option<i8> {

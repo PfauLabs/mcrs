@@ -13,7 +13,8 @@ use mcrs_minecraft_item_shape_codec::{
 };
 use mcrs_minecraft_item_stack_saved::{read_saved, write_saved};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt_serde::{NumberTag, from_tag, to_nbt_compound, to_nbt_tag};
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound, to_nbt_tag};
 use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::ResolveError;
@@ -612,9 +613,9 @@ fn slotted(tag: &NbtTag, slots: usize, lost: &mut bool) -> Option<(u8, NbtTag)> 
     let NbtTag::Compound(held) = tag else {
         return None;
     };
-    let slot = match held.get("Slot").and_then(NumberTag::of) {
+    let slot = match held.get("Slot").and_then(NbtTag::as_number) {
         None => 0,
-        Some(number) => u8::deserialize(number).ok()?,
+        Some(number) => u8::deserialize(TagDeserializer(number)).ok()?,
     };
     if usize::from(slot) >= slots {
         return None;
