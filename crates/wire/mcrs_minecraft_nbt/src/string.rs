@@ -4,7 +4,10 @@ use alloc::string::String;
 use crate::error::{MalformedString, ReadError};
 use crate::payload::take_string;
 
-#[inline]
+const HIGH: u64 = 0x8080_8080_8080_8080;
+const LONG_TEXT: usize = 64;
+
+#[inline(always)]
 pub(crate) fn ascii_str(bytes: &[u8]) -> Option<&str> {
     if ascii(bytes) {
         // SAFETY: ascii returned true for this slice, and each ASCII byte is valid UTF-8.
@@ -33,7 +36,7 @@ impl<'a> StrRef<'a> {
         self.0
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn to_str(self) -> Result<Cow<'a, str>, MalformedString> {
         match ascii_str(self.0) {
             Some(text) => Ok(Cow::Borrowed(text)),
@@ -56,60 +59,107 @@ impl<'a> StrRef<'a> {
 impl PartialEq<str> for StrRef<'_> {
     #[inline]
     fn eq(&self, other: &str) -> bool {
-        if self.0 == other.as_bytes() {
-            return has_no_four_byte_lead(self.0);
-        }
-        if self.0.is_ascii() && other.is_ascii() {
+        if self.0.len() < other.len() {
             return false;
         }
-        decodes_to(self.0, other)
+        if self.0.len() == other.len() && same_length_equal(self.0, other.as_bytes()) {
+            return !has_four_byte_lead(self.0);
+        }
+        !ascii(self.0) && decodes_to(self.0, other)
     }
 }
 
 #[inline]
-fn has_no_four_byte_lead(bytes: &[u8]) -> bool {
-    bytes.iter().all(|&byte| byte < 0xF0)
+fn same_length_equal(left: &[u8], right: &[u8]) -> bool {
+    match (short_words(left), short_words(right)) {
+        (Some(left), Some(right)) => left == right,
+        _ => left == right,
+    }
 }
 
-#[cold]
 fn non_ascii(bytes: &[u8]) -> Result<Cow<'_, str>, MalformedString> {
-    if let Some(text) = plain_utf8(bytes) {
-        return Ok(Cow::Borrowed(text));
+    let run = first_plain_run(bytes)?;
+    if run.len() == bytes.len() {
+        return Ok(Cow::Borrowed(run));
     }
     let mut text = String::with_capacity(bytes.len());
-    append_characters(bytes, &mut text)?;
+    append_runs(bytes, run, &mut text)?;
     Ok(Cow::Owned(text))
 }
 
-#[cold]
 fn append_non_ascii(bytes: &[u8], text: &mut String) -> Result<(), MalformedString> {
-    if let Some(plain) = plain_utf8(bytes) {
-        text.push_str(plain);
-        return Ok(());
+    let run = first_plain_run(bytes)?;
+    let mut rest = bytes.get(run.len()..).unwrap_or_default();
+    while !rest.is_empty() {
+        character(&mut rest)?;
     }
-    for character in (Characters { rest: bytes }) {
-        character?;
-    }
-    append_characters(bytes, text)
+    append_runs(bytes, run, text)
 }
 
-fn plain_utf8(bytes: &[u8]) -> Option<&str> {
-    core::str::from_utf8(bytes)
-        .ok()
-        .filter(|_| has_no_four_byte_lead(bytes))
-}
-
-fn append_characters(bytes: &[u8], text: &mut String) -> Result<(), MalformedString> {
-    for character in (Characters { rest: bytes }) {
-        text.push(character?);
+#[inline]
+fn first_plain_run(bytes: &[u8]) -> Result<&str, MalformedString> {
+    if has_four_byte_lead(bytes) {
+        return Err(MalformedString);
     }
-    Ok(())
+    if bytes.len() > LONG_TEXT
+        && let Ok(text) = core::str::from_utf8(bytes)
+    {
+        return Ok(text);
+    }
+    Ok(first_run(bytes))
 }
 
-fn decodes_to(bytes: &[u8], other: &str) -> bool {
+#[inline]
+fn append_runs<'a>(
+    mut rest: &'a [u8],
+    mut run: &'a str,
+    text: &mut String,
+) -> Result<(), MalformedString> {
+    loop {
+        text.push_str(run);
+        rest = rest.get(run.len()..).unwrap_or_default();
+        if rest.is_empty() {
+            return Ok(());
+        }
+        loop {
+            text.push(character(&mut rest)?);
+            if !matches!(rest.first(), Some(0xC0 | 0xED)) {
+                break;
+            }
+        }
+        run = first_run(rest);
+    }
+}
+
+#[inline]
+fn first_run(bytes: &[u8]) -> &str {
+    match bytes.utf8_chunks().next() {
+        Some(chunk) => chunk.valid(),
+        None => "",
+    }
+}
+
+#[inline]
+fn has_four_byte_lead(bytes: &[u8]) -> bool {
+    let lead = |word: u64| ((word & !HIGH) + (HIGH >> 3)) & word;
+    let (words, tail) = bytes.as_chunks::<8>();
+    let found = match bytes.last_chunk::<8>() {
+        Some(last) => words
+            .iter()
+            .fold(lead(u64::from_ne_bytes(*last)), |found, word| {
+                found | lead(u64::from_ne_bytes(*word))
+            }),
+        None => tail
+            .iter()
+            .fold(0, |found, &byte| found | lead(byte.into())),
+    };
+    found & HIGH != 0
+}
+
+fn decodes_to(mut bytes: &[u8], other: &str) -> bool {
     let mut expected = other.chars();
-    for character in (Characters { rest: bytes }) {
-        match character {
+    while !bytes.is_empty() {
+        match character(&mut bytes) {
             Ok(character) if expected.next() == Some(character) => {}
             _ => return false,
         }
@@ -117,35 +167,27 @@ fn decodes_to(bytes: &[u8], other: &str) -> bool {
     expected.next().is_none()
 }
 
-struct Characters<'a> {
-    rest: &'a [u8],
-}
-
-impl Iterator for Characters<'_> {
-    type Item = Result<char, MalformedString>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.rest.is_empty() {
-            return None;
+#[inline]
+fn character(rest: &mut &[u8]) -> Result<char, MalformedString> {
+    let point = match *rest {
+        &[
+            0xED,
+            a @ 0xA0..=0xAF,
+            b @ 0x80..=0xBF,
+            0xED,
+            c @ 0xB0..=0xBF,
+            d @ 0x80..=0xBF,
+            ref tail @ ..,
+        ] => {
+            *rest = tail;
+            let bits = |byte: u8, mask: u8| u32::from(byte & mask);
+            let high = (bits(a, 0x0F) << 6) | bits(b, 0x3F);
+            let low = (bits(c, 0x0F) << 6) | bits(d, 0x3F);
+            0x1_0000 + (high << 10) + low
         }
-        Some(self.character())
-    }
-}
-
-impl Characters<'_> {
-    fn character(&mut self) -> Result<char, MalformedString> {
-        let unit = code_unit(&mut self.rest)?;
-        if (0xD800..0xDC00).contains(&unit) && !self.rest.is_empty() {
-            let mut after = self.rest;
-            let low = code_unit(&mut after)?;
-            if (0xDC00..0xE000).contains(&low) {
-                self.rest = after;
-                let point = 0x1_0000 + ((u32::from(unit) - 0xD800) << 10) + u32::from(low) - 0xDC00;
-                return Ok(char::from_u32(point).unwrap_or(char::REPLACEMENT_CHARACTER));
-            }
-        }
-        Ok(char::from_u32(unit.into()).unwrap_or(char::REPLACEMENT_CHARACTER))
-    }
+        _ => code_unit(rest)?.into(),
+    };
+    Ok(char::from_u32(point).unwrap_or(char::REPLACEMENT_CHARACTER))
 }
 
 fn code_unit(rest: &mut &[u8]) -> Result<u16, MalformedString> {
@@ -173,19 +215,56 @@ fn continuation(rest: &mut &[u8]) -> Result<u16, MalformedString> {
     }
 }
 
-#[inline]
+#[inline(always)]
 fn ascii(bytes: &[u8]) -> bool {
-    const HIGH: u64 = 0x8080_8080_8080_8080;
-    match (bytes.first_chunk::<8>(), bytes.last_chunk::<8>()) {
-        (Some(&head), Some(&tail)) if bytes.len() <= 16 => {
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk(), bytes.last_chunk()) {
+        return if bytes.len() <= 16 {
             (u64::from_ne_bytes(head) | u64::from_ne_bytes(tail)) & HIGH == 0
-        }
-        (Some(_), _) => bytes.is_ascii(),
-        _ => match (bytes.first_chunk::<4>(), bytes.last_chunk::<4>()) {
-            (Some(&head), Some(&tail)) => {
-                u64::from(u32::from_ne_bytes(head) | u32::from_ne_bytes(tail)) & HIGH == 0
-            }
-            _ => bytes.iter().fold(0, |bits, &byte| bits | byte) < 0x80,
-        },
+        } else {
+            long_ascii(bytes)
+        };
     }
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk(), bytes.last_chunk()) {
+        return (u32::from_ne_bytes(head) | u32::from_ne_bytes(tail)) & HIGH as u32 == 0;
+    }
+    match (bytes.first(), bytes.get(bytes.len() / 2), bytes.last()) {
+        (Some(first), Some(middle), Some(last)) => (first | middle | last).is_ascii(),
+        _ => true,
+    }
+}
+
+#[inline(always)]
+fn long_ascii(bytes: &[u8]) -> bool {
+    match (bytes.first_chunk(), bytes.last_chunk()) {
+        (Some(&head), Some(&tail)) if bytes.len() <= 32 => {
+            (u128::from_ne_bytes(head) | u128::from_ne_bytes(tail))
+                & u128::from_ne_bytes([0x80; 16])
+                == 0
+        }
+        _ => bytes.first().is_some_and(u8::is_ascii) && ascii_over_32(bytes),
+    }
+}
+
+#[inline(never)]
+fn ascii_over_32(bytes: &[u8]) -> bool {
+    bytes.is_ascii()
+}
+
+#[inline(always)]
+fn short_words(bytes: &[u8]) -> Option<[u64; 2]> {
+    let half = |half: [u8; 4]| u64::from(u32::from_ne_bytes(half));
+    match (bytes.first_chunk(), bytes.last_chunk()) {
+        (Some(&head), Some(&tail)) if bytes.len() <= 16 => {
+            return Some([u64::from_ne_bytes(head), u64::from_ne_bytes(tail)]);
+        }
+        (Some(_), _) => return None,
+        _ => {}
+    }
+    if let (Some(&head), Some(&tail)) = (bytes.first_chunk(), bytes.last_chunk()) {
+        return Some([half(head), half(tail)]);
+    }
+    let middle = bytes.get(bytes.len() / 2).copied().unwrap_or_default();
+    let first = bytes.first().copied().unwrap_or_default();
+    let last = bytes.last().copied().unwrap_or_default();
+    Some([half([first, middle, last, 0]), 0])
 }
