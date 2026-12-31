@@ -43,9 +43,9 @@ against 15 of them changed four parts of the design:
 - A write of a borrowed value is one copy. A write through serde allocates nothing.
 - Section "The targets" gives a limit for each operation, and one rule for a step that misses it.
 
-The design does not reach the fastest library in each row. Section "The targets" names these rows and the
-reasons. A review of this amendment gave ten findings, and section "Objections" has the answers. The owner did
-not review the amendment yet.
+The aim is to be at least as fast as the fastest other library in each row. The prototype did not reach it in each
+row. Section "The targets" names these rows and the reasons. A review of this amendment gave ten findings, and
+section "Objections" has the answers. The owner did not review the amendment yet.
 
 The owner then permitted one `unsafe` place in the two crates: the conversion of ASCII bytes to `str`. Section
 "Strings" gives the rule.
@@ -250,12 +250,14 @@ because its first bytes give its length. An empty List also gets none, for each 
 function of `payload`, `has_entry`, makes this decision from the kind and the first 5 bytes. The pass and the
 views both call it. Two copies of the rule that differ would shift the index for each container that follows.
 
-**The memory of the index.** A container has at least one byte in its parent, and its entry has 8 bytes. Thus
-an index has at most 8 times the bytes of the input. A packet of 8 MB could give 64 MB, so a budget must come
-first. Each function that fills an index takes a `&mut Budget`. It compares the tags with the budget before it
-adds an entry. The default budget thus limits the index to 262144 entries, which is 2 MB. The bytes of a client
-get this budget in each place, the hops included. `Budget::unlimited()` is for a file, for bytes that the server
-made, and for bytes that a read with a budget already accepted.
+**The memory of the index.** A container has at least one byte in its parent, and its entry has 8 bytes. Thus an
+index has at most 8 times the bytes of the input. A packet of 8 MB could give 64 MB, so a budget must come first.
+Each function that fills an index takes a `&mut Budget`. It compares the tags with the budget before it adds an
+entry. A List adds the number of its elements to the tags before the first element, and not after the last. The
+default budget thus limits the index to 262144 entries, which is 2 MB.
+
+The bytes of a client get this budget in each place, the hops included. `Budget::unlimited()` is for a file, for
+bytes that the server made, and for bytes that a read with a budget already accepted.
 
 **The release.** Each pass that fills an index first releases a capacity above 64 KB. Thus one large tag does not
 keep its memory after the next tag. An index of a full chunk needs less, so a steady state allocates nothing. An
@@ -301,8 +303,12 @@ The design without an index has the bound "512 levels times the tags". The budge
 **Repeated keys.** `entries` gives each entry in the order of the bytes, repeats included. `get` gives the
 last value for the key, as the tree does. Section "serde" gives the rule for a struct.
 
-The indexed pass sets the bit "a key can repeat" of a compound in two cases. The hashes of two keys use the
-same one of 128 places, or a key has a byte of `80` or more. The second case is necessary, because `61` and
+The indexed pass gives each key one of 128 places. The place comes from the length of the key and its last 4
+bytes, with one multiplication. A key of fewer than 4 bytes uses all its bytes. Thus the cost does not grow with
+the key.
+
+The pass sets the bit "a key can repeat" of a compound in two cases. Two keys have the same place, or a key has a
+byte of `80` or more. The second case is necessary, because `61` and
 `C1 A1` are different bytes for one text. When the bit is clear, no key repeats. `get` then stops at the first
 hit, and the serde reader does no pass over the keys. When the bit is set, the reader does the exact test.
 
@@ -918,23 +924,16 @@ impl<'a> NetworkTag<'a> {
     pub fn tag(self) -> EncodedTag<'a>;
 }
 
-pub struct EncodedTag<'a> { /* private */ }
-impl<'a> EncodedTag<'a> {
-    pub fn read_payload(input: &mut &'a [u8], kind: Kind, level: u32, budget: &mut Budget) -> Result<Self, ReadError>;
-    pub fn read_file(input: &mut &'a [u8], budget: &mut Budget) -> Result<(StrRef<'a>, Self), ReadError>;
-    pub fn read_file_optional(input: &mut &'a [u8], budget: &mut Budget) -> Result<Option<(StrRef<'a>, Self)>, ReadError>;
-    pub fn kind(self) -> Kind;
-    pub fn payload(self) -> &'a [u8];
-    pub fn as_str(self) -> Option<StrRef<'a>>;
-    pub fn as_number(self) -> Option<Number>;
-    pub fn levels(self) -> u32;
-    pub fn charge(self, budget: &mut Budget) -> Result<(), ReadError>;
-    pub fn component_charge_fits(self, quota: u64) -> Result<bool, MalformedString>;
-    pub fn visit_strings(self, visit: impl FnMut(StringPlace, StrRef<'a>));
-    pub fn write(self, out: &mut Vec<u8>); // the network form
-    pub fn write_canonical(self, out: &mut Vec<u8>);
-    pub fn to_tag(self) -> Result<Tag, MalformedString>;
-}
+pub struct EncodedTag<'a> { /* private */ } impl<'a> EncodedTag<'a> {     pub fn read_payload(input: &mut &'a
+[u8], kind: Kind, level: u32, budget: &mut Budget) -> Result<Self, ReadError>;     pub fn read_file(input: &mut
+&'a [u8], budget: &mut Budget) -> Result<(StrRef<'a>, Self), ReadError>;     pub fn read_file_optional(input: &mut
+&'a [u8], budget: &mut Budget) -> Result<Option<(StrRef<'a>, Self)>, ReadError>;     pub fn kind(self) -> Kind;
+pub fn payload(self) -> &'a [u8];     pub fn as_str(self) -> Option<StrRef<'a>>;     pub fn as_number(self) ->
+Option<Number>;     pub fn levels(self) -> u32;     pub fn charge(self, budget: &mut Budget) -> Result<(),
+ReadError>;     pub fn component_charge_fits(self, quota: u64) -> Result<bool, MalformedString>;     pub fn
+visit_strings(self, visit: impl FnMut(StringPlace, StrRef<'a>));     pub fn write(self, out: &mut Vec<u8>); // the
+network form     pub fn write_canonical(self, out: &mut Vec<u8>);     pub fn to_tag(self) -> Result<Tag,
+MalformedString>; }
 
 pub struct Index { /* private */ } // Default; at most 64 KB stay after the next pass
 pub struct TagView<'i, 'a> { /* private */ }
@@ -991,97 +990,65 @@ impl Number {
 pub struct TagString { /* private */ } // From<&str>, From<String>, From<TagString> for String; Eq, Ord, Hash
 impl TagString { pub fn as_str(&self) -> &str; pub fn as_bytes(&self) -> &[u8]; }
 
-pub enum Tag { Byte(i8), /* .. */ String(TagString), List(Vec<Tag>), Compound(Compound), /* .. */ LongArray(Vec<i64>) }
-impl Tag {
-    pub fn kind(&self) -> Kind;
-    pub fn as_number(&self) -> Option<Number>;
-    pub fn as_str(&self) -> Option<&str>;
-    pub fn as_list(&self) -> Option<&[Tag]>;
-    pub fn as_list_mut(&mut self) -> Option<&mut Vec<Tag>>;
-    pub fn as_compound(&self) -> Option<&Compound>;
-    pub fn as_compound_mut(&mut self) -> Option<&mut Compound>;
-    pub fn matches(&self, actual: &Tag) -> bool;
-    pub fn levels(&self) -> u32;
-    pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError>; // the network form
-}
-impl PartialEq for Tag; // without the order of keys, as Eq and Hash
-impl From<T> for Tag; // each number kind, bool, TagString, String, &str, Vec<Tag>, Compound, Number and the three array vectors
-impl Compound { // Default, Clone, PartialEq, Eq, Hash
-    pub fn new() -> Self;
-    pub fn len(&self) -> usize;
-    pub fn is_empty(&self) -> bool;
-    pub fn contains_key(&self, key: &str) -> bool;
-    pub fn get(&self, key: &str) -> Option<&Tag>;
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;
-    pub fn insert(&mut self, key: impl AsRef<str> + Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;
-    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag;
-    pub fn rename_keys(&mut self, rename: impl FnMut(&str, &mut Tag) -> Option<TagString>);
-    pub fn remove(&mut self, key: &str) -> Option<Tag>;
-    pub fn clear(&mut self);
-    pub fn shrink_to_fit(&mut self);
-    pub fn retain(&mut self, keep: impl FnMut(&str, &mut Tag) -> bool);
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &Tag)>;
-    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)>;
-    pub fn merge(&mut self, source: &Compound);
-    pub fn levels(&self) -> u32;
-    pub fn heap_bytes(&self) -> usize;
-    pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError>;
-    pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>;
-}
-impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator
-pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
+pub enum Tag { Byte(i8), /* .. */ String(TagString), List(Vec<Tag>), Compound(Compound), /* .. */
+LongArray(Vec<i64>) } impl Tag {     pub fn kind(&self) -> Kind;     pub fn as_number(&self) -> Option<Number>;
+pub fn as_str(&self) -> Option<&str>;     pub fn as_list(&self) -> Option<&[Tag]>;     pub fn as_list_mut(&mut
+self) -> Option<&mut Vec<Tag>>;     pub fn as_compound(&self) -> Option<&Compound>;     pub fn
+as_compound_mut(&mut self) -> Option<&mut Compound>;     pub fn matches(&self, actual: &Tag) -> bool;     pub fn
+levels(&self) -> u32;     pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError>; // the network form }
+impl PartialEq for Tag; // without the order of keys, as Eq and Hash impl From<T> for Tag; // each number kind,
+bool, TagString, String, &str, Vec<Tag>, Compound, Number and the three array vectors impl Compound { // Default,
+Clone, PartialEq, Eq, Hash     pub fn new() -> Self;     pub fn len(&self) -> usize;     pub fn is_empty(&self) ->
+bool;     pub fn contains_key(&self, key: &str) -> bool;     pub fn get(&self, key: &str) -> Option<&Tag>;     pub
+fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;     pub fn insert(&mut self, key: impl AsRef<str> +
+Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;     pub fn get_or_insert_with(&mut self, key: &str, make:
+impl FnOnce() -> Tag) -> &mut Tag;     pub fn rename_keys(&mut self, rename: impl FnMut(&str, &mut Tag) ->
+Option<TagString>);     pub fn remove(&mut self, key: &str) -> Option<Tag>;     pub fn clear(&mut self);     pub
+fn shrink_to_fit(&mut self);     pub fn retain(&mut self, keep: impl FnMut(&str, &mut Tag) -> bool);     pub fn
+iter(&self) -> impl ExactSizeIterator<Item = (&str, &Tag)>;     pub fn iter_mut(&mut self) -> impl
+ExactSizeIterator<Item = (&str, &mut Tag)>;     pub fn merge(&mut self, source: &Compound);     pub fn
+levels(&self) -> u32;     pub fn heap_bytes(&self) -> usize;     pub fn write_network(&self, out: &mut Vec<u8>) ->
+Result<(), WriteError>;     pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>; }
+impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator pub fn
+unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
 
-pub fn write_network<E: From<WriteError>>(
-    out: &mut Vec<u8>, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Written<'e>, E>) -> Result<(), E>;
-pub fn write_network_optional<E: From<WriteError>>(
-    out: &mut Vec<u8>, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Option<Written<'e>>, E>) -> Result<(), E>;
-pub fn write_file<E: From<WriteError>>(
-    out: &mut Vec<u8>, name: &str, fill: impl FnOnce(&mut CompoundWriter<'_>) -> Result<(), E>) -> Result<(), E>;
+pub fn write_network<E: From<WriteError>>(     out: &mut Vec<u8>, write: impl for<'e> FnOnce(ValueWriter<'e>) ->
+Result<Written<'e>, E>) -> Result<(), E>; pub fn write_network_optional<E: From<WriteError>>(     out: &mut
+Vec<u8>, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Option<Written<'e>>, E>) -> Result<(), E>; pub fn
+write_file<E: From<WriteError>>(     out: &mut Vec<u8>, name: &str, fill: impl FnOnce(&mut CompoundWriter<'_>) ->
+Result<(), E>) -> Result<(), E>;
 
-pub enum Key<'k> { Text(&'k str), Raw(StrRef<'k>) } // From<&str>, From<StrRef>
-impl<'b> ValueWriter<'b> { // each method consumes it
-    pub fn int(self, value: i32) -> Result<Written<'b>, WriteError>; // and one for each other number kind
-    pub fn string(self, value: &str) -> Result<Written<'b>, WriteError>;
-    pub fn byte_array(self, value: &[u8]) -> Result<Written<'b>, WriteError>; // and int_array, long_array
-    pub fn tag(self, value: &Tag) -> Result<Written<'b>, WriteError>;
-    pub fn encoded(self, value: EncodedTag<'_>) -> Result<Written<'b>, WriteError>;
-    pub fn open_list(self) -> Result<ListWriter<'b>, WriteError>;
-    pub fn open_compound(self) -> Result<CompoundWriter<'b>, WriteError>;
-    pub fn list<E: From<WriteError>>(self, fill: impl FnOnce(&mut ListWriter<'b>) -> Result<(), E>) -> Result<Written<'b>, E>;
-    pub fn compound<E: From<WriteError>>(self, fill: impl FnOnce(&mut CompoundWriter<'b>) -> Result<(), E>) -> Result<Written<'b>, E>;
-}
-impl<'b> ListWriter<'b> {
-    pub fn element<E: From<WriteError>>(
-        &mut self, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Written<'e>, E>) -> Result<(), E>;
-    pub fn close(self) -> Written<'b>;
-}
-impl<'b> CompoundWriter<'b> {
-    pub fn entry<'k, E: From<WriteError>>(
-        &mut self, key: impl Into<Key<'k>>, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Written<'e>, E>) -> Result<(), E>;
-    pub fn copy(&mut self, entry: Entry<'_, '_>) -> Result<(), WriteError>;
-    pub fn int<'k>(&mut self, key: impl Into<Key<'k>>, value: i32) -> Result<(), WriteError>; // and one for each scalar and array
-    pub fn key<'k>(&mut self, key: impl Into<Key<'k>>) -> Result<(), WriteError>;
-    pub fn value<E: From<WriteError>>( // None removes the key
-        &mut self, write: impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Option<Written<'e>>, E>) -> Result<(), E>;
-    pub fn close(self) -> Result<Written<'b>, WriteError>;
-}
+pub enum Key<'k> { Text(&'k str), Raw(StrRef<'k>) } // From<&str>, From<StrRef> impl<'b> ValueWriter<'b> { // each
+method consumes it     pub fn int(self, value: i32) -> Result<Written<'b>, WriteError>; // and one for each other
+number kind     pub fn string(self, value: &str) -> Result<Written<'b>, WriteError>;     pub fn byte_array(self,
+value: &[u8]) -> Result<Written<'b>, WriteError>; // and int_array, long_array     pub fn tag(self, value: &Tag)
+-> Result<Written<'b>, WriteError>;     pub fn encoded(self, value: EncodedTag<'_>) -> Result<Written<'b>,
+WriteError>;     pub fn open_list(self) -> Result<ListWriter<'b>, WriteError>;     pub fn open_compound(self) ->
+Result<CompoundWriter<'b>, WriteError>;     pub fn list<E: From<WriteError>>(self, fill: impl FnOnce(&mut
+ListWriter<'b>) -> Result<(), E>) -> Result<Written<'b>, E>;     pub fn compound<E: From<WriteError>>(self, fill:
+impl FnOnce(&mut CompoundWriter<'b>) -> Result<(), E>) -> Result<Written<'b>, E>; } impl<'b> ListWriter<'b> {
+pub fn element<E: From<WriteError>>(         &mut self, write: impl for<'e> FnOnce(ValueWriter<'e>) ->
+Result<Written<'e>, E>) -> Result<(), E>;     pub fn close(self) -> Written<'b>; } impl<'b> CompoundWriter<'b> {
+pub fn entry<'k, E: From<WriteError>>(         &mut self, key: impl Into<Key<'k>>, write: impl for<'e>
+FnOnce(ValueWriter<'e>) -> Result<Written<'e>, E>) -> Result<(), E>;     pub fn copy(&mut self, entry: Entry<'_,
+'_>) -> Result<(), WriteError>;     pub fn int<'k>(&mut self, key: impl Into<Key<'k>>, value: i32) -> Result<(),
+WriteError>; // and one for each scalar and array     pub fn key<'k>(&mut self, key: impl Into<Key<'k>>) ->
+Result<(), WriteError>;     pub fn value<E: From<WriteError>>( // None removes the key         &mut self, write:
+impl for<'e> FnOnce(ValueWriter<'e>) -> Result<Option<Written<'e>>, E>) -> Result<(), E>;     pub fn close(self)
+-> Result<Written<'b>, WriteError>; }
 
-// mcrs_minecraft_nbt_serde
-pub const DEFAULT_INFLATE_LIMIT: usize;
-pub struct Deserializer<'i, 'de>; // From<TagView<'i, 'de>>, From<Tag>, From<&'de Tag>, From<&'de Compound>, From<Number>
-pub fn from_view<'de, T: Deserialize<'de>>(tag: TagView<'_, 'de>) -> Result<T, Error>;
-pub fn from_file<'de, T: Deserialize<'de>>(input: &'de [u8], index: &mut Index) -> Result<T, Error>; // no budget: a file
-pub fn from_tag<T: DeserializeOwned>(tag: Tag) -> Result<T, Error>; // moves the strings
-pub fn from_tag_ref<'de, T: Deserialize<'de>>(tag: &'de Tag) -> Result<T, Error>;
-pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de Compound) -> Result<T, Error>;
-pub fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>;
-pub fn write_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; // the empty name
-pub fn to_tag<T: Serialize + ?Sized>(value: &T) -> Result<Tag, Error>;
-pub fn levels_of<T: Serialize + ?Sized>(value: &T, scratch: &mut Vec<u8>) -> Result<u32, Error>;
-pub fn to_compound<T: Serialize + ?Sized>(value: &T) -> Result<Compound, Error>;
-pub fn inflate(input: &[u8], limit: usize, out: &mut Vec<u8>) -> Result<(), Error>;
-pub fn write_gzip_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>;
-```
+// mcrs_minecraft_nbt_serde pub const DEFAULT_INFLATE_LIMIT: usize; pub struct Deserializer<'i, 'de>; //
+From<TagView<'i, 'de>>, From<Tag>, From<&'de Tag>, From<&'de Compound>, From<Number> pub fn from_view<'de, T:
+Deserialize<'de>>(tag: TagView<'_, 'de>) -> Result<T, Error>; pub fn from_file<'de, T: Deserialize<'de>>(input:
+&'de [u8], index: &mut Index) -> Result<T, Error>; // no budget: a file pub fn from_tag<T: DeserializeOwned>(tag:
+Tag) -> Result<T, Error>; // moves the strings pub fn from_tag_ref<'de, T: Deserialize<'de>>(tag: &'de Tag) ->
+Result<T, Error>; pub fn from_compound<'de, T: Deserialize<'de>>(compound: &'de Compound) -> Result<T, Error>; pub
+fn write_network<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; pub fn write_file<T:
+Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; // the empty name pub fn to_tag<T:
+Serialize + ?Sized>(value: &T) -> Result<Tag, Error>; pub fn levels_of<T: Serialize + ?Sized>(value: &T, scratch:
+&mut Vec<u8>) -> Result<u32, Error>; pub fn to_compound<T: Serialize + ?Sized>(value: &T) -> Result<Compound,
+Error>; pub fn inflate(input: &[u8], limit: usize, out: &mut Vec<u8>) -> Result<(), Error>; pub fn
+write_gzip_file<T: Serialize + ?Sized>(value: &T, out: &mut Vec<u8>) -> Result<(), Error>; ```
 
 `nbt_serde` also keeps `whole`, `nbt_flag` and the visitor of an array, and it adds the three array
 newtypes. `nbt` publishes the names of the array newtypes, because the serde impl of `Tag` and the format
@@ -1231,7 +1198,7 @@ name `Nbt`. They call the gzip function that reads, so they follow it in step 4.
 follow in step 3.
 
 **The targets.** Steps 3, 4, 6 and 8 each have rows in section "The targets". The pull request of such a step gives
-the median of each of its rows. The rule for a miss is in that section. The rule of 5 percent against the step
+the two ratios of each of its rows. The rule for a miss is in that section. The rule of 5 percent against the step
 before it also applies.
 
 **The inputs.** Step 2a comes before step 3. It adds `compounds`, `longs`, `unicode`, a chunk of 12 KB and a chunk
@@ -1275,8 +1242,14 @@ the same disassembly. An allocation count uses a warm buffer. The rows do not re
 
 | Step | Condition |
 |---|---|
-| 3 to 8 | A recursive function handles each leaf kind in a separate function. Its frame has at most 400 bytes for each level in a read of a tree and 128 in a write of a tree. For each other recursive function, the pull request states the bytes. |
+| 3 to 8 | A recursive function that builds or writes a tree handles each leaf kind in a separate function. Its frame has at most 400 bytes for each level in a read of a tree and 128 in a write of a tree. For each other recursive function, the pull request states the bytes. |
 | 3 to 8 | `Tag::kind` is one load, with no jump table and no `unsafe`. |
+| 3 | `TagView::read` checks the bytes and fills the index in one walk. |
+| 3 | The place of a key costs one load and one multiplication, not one for each byte. The test for ASCII is `is_ascii`. |
+| 3 | The first pass has one `match` on the kind byte for each tag. The leaf kinds are in the loops of the compound and of the list. Only a container is a call. A List of Strings has its own loop. |
+| 3 | The first pass takes the input and returns the rest by value. The counters of a compound and of a list are local. They go into the state before each container inside, so the budget compare sees each tag. |
+| 3 | A List adds its number of elements to the tags before its first element. A test reads a List of empty compounds above the budget and shows that the index does not grow past the budget. |
+| 3 | The pass counts the deepest level only for `levels`. |
 | 3 | A hop scans first. It builds a tree only when a rule marks the value. A field that no rule changes keeps its original bytes. |
 | 3 | A read of an Int array or a Long array makes one exact reservation and is vectorised. |
 | 3 | An owned string costs at most one allocation, also when it needs a decode. |
@@ -1367,16 +1340,28 @@ RFD 92 uses the same threshold. `decode_region` also measures the pass over the 
 
 ### The targets
 
-A target is an absolute time on an Apple M4 Max with the toolchain that the repository pins. The build uses
-`opt-level` 3, fat LTO, one codegen unit and the system allocator. The time is the median of the benchmark `nbt_serde/benches/nbt.rs`. On
-another machine or with another toolchain, the number says nothing, and the step compares with its base commit.
+A target is a ratio of two times from the same run on the same machine. Thus it needs no particular machine. A
+ratio also changes with the processor, but much less than a time. Each step has two limits:
 
-**The rule for a miss.** A row above its target stops the step until the cause is known. The owner of the design
-then changes the target or the design in this RFD, with the reason. No step merges with an open miss.
+1. **Against the split.** The time of a row is divided by the time of `split` at the base commit, which is the last
+   commit before step 3. The run builds the base and the step. The base does not change, so a faster check does not
+   make another row a miss. The table below gives this limit. For the index, a second limit is against `check`.
+2. **Against the fastest other library.** The time of a row is divided by the time of the fastest other library for
+   the same operation and input. The limit is 1.0 for each row. This limit is the aim of the design.
+
+The benchmark is `nbt_serde/benches/nbt.rs`, and a row takes the best of five rounds. The build uses `opt-level` 3,
+fat LTO, one codegen unit and the system allocator. The first limit uses the toolchain that the repository pins. All
+sides of one run use one toolchain.
+
+**The rule for a miss.** A row above one of its limits stops the step until the cause is known. The owner of the
+design then changes the limit of that row or the design in this RFD, with the reason. No step merges with an open
+miss.
 
 **The comparison.** The numbers of the libraries come from a crate outside the workspace, which uses only their
 public API. No one opened the source of a library for it. No library becomes a dependency of the workspace, also
-not for a benchmark. A person runs the comparison by hand before the release of 0.6.0 and writes the result here.
+not for a benchmark. A person runs the comparison by hand on the machine of the first limit, for each of the steps
+3, 4, 6 and 8. The pull request gives the result, and the last run before 0.6.0 goes into this section. The
+comparison did not run on that machine yet, so the second limit has numbers only from the M4 Max.
 
 The inputs are these:
 
@@ -1388,61 +1373,132 @@ The inputs are these:
 - `unicode`: keys and strings outside ASCII, 20 KB;
 - `mixed`: the mixed lists of step 5a.
 
-"Prototype" is throwaway code with no `unsafe`, measured with the pinned toolchain. "Target" is about 10 percent
-above it. "Best library" and "Today" come from the comparison, which used a nightly compiler of 2026-12-25,
-because `simdnbt` does not build with the pinned one. That `chunk` came from a game server, and step 2a generates
-one of the same size. Thus each row is provisional until step 2a measures today again. The step also corrects a
-target when its new `chunk` differs.
+"Today" is the base commit on the stand, a machine with an x86-64 EPYC processor. It is the best of five rounds.
+"Today" of the first pass is `split`. "Today" of the deep field is `read_field`, a serde read. "Today" of the hop and
+of the write back is `read_write`, because this code does at least that work.
+
+| Operation | Row | Input | Today | Today / split | Target / split | Step |
+|---|---|---|---|---|---|---|
+| First pass, no index | `check` | terrain | 11.9 µs | 1.00 | 0.55 | 3 |
+| | | chunk | 2.8 µs | 1.00 | 0.55 | 3 |
+| | | compounds | 102 µs | 1.00 | 0.50 | 3 |
+| | | deep | 3.0 µs | 1.00 | 0.75 | 3 |
+| Read and walk, each string as text | `view_walk` | terrain | 199 µs | 16.62 | 3.6 | 3 |
+| | | chunk | 28.2 µs | 10.10 | 2.1 | 3 |
+| | | compounds | 1128 µs | 11.07 | 1.8 | 3 |
+| | | deep | 18.3 µs | 6.13 | 2.3 | 3 |
+| Read one deep field | `view_field` | terrain | 12.6 µs | 1.05 | 0.62 | 3 |
+| | | chunk | 3.0 µs | 1.08 | 0.80 | 3 |
+| Read and write back | `write_borrowed` | terrain | 227 µs | 19.03 | 0.80 | 3 |
+| | | chunk | 33.3 µs | 11.96 | 0.67 | 3 |
+| | | compounds | 1337 µs | 13.12 | 0.51 | 3 |
+| A hop that changes one entry | `hop_one_entry` | terrain | 227 µs | 19.03 | 1.6 | 6 |
+| | | chunk | 33.3 µs | 11.96 | 1.4 | 6 |
+| serde read, borrowed strings | step 4 adds it | terrain | none | none | 2.8 | 4 |
+| | | chunk | none | none | 2.7 | 4 |
+| | | compounds | none | none | 2.6 | 4 |
+| serde read, owned strings | `serde_read` | terrain | 489 µs | 40.89 | 4.8 | 4 |
+| | | chunk | 44.8 µs | 16.08 | 3.1 | 4 |
+| | | compounds | 622 µs | 6.11 | 3.7 | 4 |
+| serde write | `serde_write` | terrain | 84.6 µs | 7.08 | 2.0 | 6 |
+| | | chunk | 8.8 µs | 3.16 | 0.77 | 6 |
+| | | compounds | 199 µs | 1.95 | 1.2 | 6 |
+| | | mixed | step 5a | step 5a | not above today | 6 |
+| Read a tree | `tree` | terrain | 193 µs | 16.13 | 5.4 | 8 |
+| | | chunk | 27.4 µs | 9.82 | 4.5 | 8 |
+| | | compounds | 1118 µs | 10.97 | 3.8 | 8 |
+| | | deep | 16.8 µs | 5.64 | 5.6 | 8 |
+| | | unicode | 65.0 µs | 22.83 | 14.4 | 8 |
+| Write a tree | `write_tree` | terrain | 35.7 µs | 2.99 | 2.4 | 8 |
+| | | chunk | 5.7 µs | 2.06 | 1.35 | 8 |
+| | | compounds | 231 µs | 2.26 | 1.3 | 8 |
+| | | deep | 2.3 µs | 0.77 | 0.77 | 8 |
+
+The index has a limit against `check` of the same run, for the row `index`: 1.05 on `terrain`, 1.2 on `chunk`, and
+1.35 on `compounds` and `deep`. The tree of `longs` has a limit against `tree` of the base, which takes 64.5 µs:
+0.27. Its split takes 14 ns, so a ratio to it has no meaning. The copy of a borrowed value has no row of its own.
+Only the second limit covers it.
+
+**The source of the first limit.** Most limits are the ratios of the prototype on an Apple M4 Max, with about 10
+percent added. Four limits are lower, because the stand already shows a better ratio: `check` and the two tree rows of
+`deep`, and the write back of `terrain`. Each limit is provisional until the pull request of its step has the row from
+the stand. The limits of the serde rows are the least certain. Today is 41 times the split on `terrain` on the stand,
+and it was 8 times the split on the M4 Max, with another chunk and another commit.
+
+**The step 3 code on the stand.** The first code of step 3 has these ratios:
+
+| Input | `check` / split | `index` / `check` | `view_walk` / split | `view_field` / split | `write_borrowed` / split |
+|---|---|---|---|---|---|
+| terrain | 0.65 | 1.96 | 3.8 | 1.28 | 0.90 |
+| chunk | 0.62 | 1.82 | 3.3 | 1.17 | 0.73 |
+| compounds | 0.59 | 1.85 | 3.5 | none | 0.62 |
+| deep | 0.74 | 1.53 | 4.0 | none | 0.75 |
+
+`index` checks and fills in one walk, so a second walk is not the cause. The cost follows the bytes of the keys:
+
+- `unicode` has a ratio of 1.07. Its first key is not ASCII, so the code calculates no place after it.
+- `deep` has no key. Its entries cost about 2.3 ns for each container, on the stand and in the
+  prototype on the M4 Max.
+- `compounds` costs 4.1 ns more for each key, and that includes its containers. The prototype needed 0.9 ns on the
+  M4 Max.
+
+That code calculates the place from each byte of the key, and each byte waits for the multiplication of the byte
+before it. The prototype used the place of section "The borrowed view", which has one load and one multiplication.
+Section "The conditions of each step" has the other differences as conditions of step 3. No profile confirms this
+cause yet. The stand must measure the change.
+
+**The evidence of the M4 Max.** The next table has times, and no step compares with it. "Prototype" is throwaway code
+with no `unsafe`, measured with the pinned toolchain. "Best library" and "Today" come from the comparison, which used
+a nightly compiler of 2026-12-25, because `simdnbt` does not build with the pinned one. That `chunk` came from a game
+server.
 
 The nine rows with `ascii_str` in the column "Prototype" have two numbers. The first is measured and has no
-`unsafe`. The second is an estimate: it takes away 4 ns for each string that the row converts. The targets of
-these rows come from the estimate. They are provisional until the benchmark of step 3 or step 4 measures them.
+`unsafe`. The second is an estimate: it takes away 4 ns for each string that the row converts.
 
-| Operation | Input | Best library | Today | Prototype | Target | Step |
-|---|---|---|---|---|---|---|
-| First pass, no index | terrain | `na_nbt` 1.67 µs | 3.88 µs | 1.86 µs | 2.1 µs | 3 |
-| | chunk | `na_nbt` 0.50 µs | 1.37 µs | 0.70 µs | 0.78 µs | 3 |
-| | compounds | `na_nbt` 28.8 µs | 79.7 µs | 34.5 µs | 38 µs | 3 |
-| | deep | `na_nbt` 2.62 µs | 4.86 µs | 3.64 µs | 4.0 µs | 3 |
-| First pass with the index | terrain | `na_nbt` 1.67 µs | none | 1.94 µs | 2.2 µs | 3 |
-| | chunk | `na_nbt` 0.50 µs | none | 0.84 µs | 0.93 µs | 3 |
-| | compounds | `na_nbt` 28.8 µs | none | 45.9 µs | 51 µs | 3 |
-| | deep | `na_nbt` 2.62 µs | none | 4.81 µs | 5.3 µs | 3 |
-| Read and walk, each string as text | terrain | `na_nbt` 10.0 µs | 57.5 µs | 15.6 µs; `ascii_str` 12.6 µs | 14 µs, provisional | 3 |
-| | chunk | `na_nbt` 1.48 µs | 13.8 µs | 3.37 µs; `ascii_str` 2.6 µs | 2.9 µs, provisional | 3 |
-| | compounds | `na_nbt` 64.5 µs | 884 µs | 190 µs; `ascii_str` 125 µs | 140 µs, provisional | 3 |
-| | deep | `na_nbt` 6.60 µs | 44.3 µs | 9.98 µs | 11 µs | 3 |
-| Read one deep field | terrain | `na_nbt` 1.67 µs | 17.0 µs | 2.15 µs | 2.4 µs | 3 |
-| | chunk | `na_nbt` 0.52 µs | 4.06 µs | 1.00 µs | 1.1 µs | 3 |
-| Write a borrowed value | terrain | `na_nbt` 4.81 µs | 19.6 µs | 2.16 µs | 2.4 µs | 3 |
-| | chunk | `na_nbt` 0.27 µs | 3.77 µs | 0.14 µs | 0.17 µs | 3 |
-| | compounds | `na_nbt` 5.39 µs | 193 µs | 2.34 µs | 2.6 µs | 3 |
-| | deep | `na_nbt` 62 ns | 8.12 µs | 29 ns | 35 ns | 3 |
-| Read and write back | terrain | `na_nbt` 6.47 µs | 69.7 µs | 3.88 µs | 4.4 µs | 3 |
-| | chunk | `na_nbt` 0.75 µs | 17.3 µs | 0.82 µs | 0.92 µs | 3 |
-| | compounds | `na_nbt` 34.4 µs | 1070 µs | 36.6 µs | 41 µs | 3 |
-| A hop that changes one entry | terrain | not measured | 69.7 µs | 5.79 µs | 6.4 µs | 6 |
-| | chunk | not measured | 17.3 µs | 1.74 µs | 1.9 µs | 6 |
-| serde read, borrowed strings | terrain | `na_nbt` 7.98 µs | none | 11.6 µs; `ascii_str` 10.1 µs | 11 µs, provisional | 4 |
-| | chunk | `na_nbt` 1.55 µs | none | 3.67 µs; `ascii_str` 3.4 µs | 3.7 µs, provisional | 4 |
-| | compounds | `na_nbt` 78.2 µs | none | 205 to 216 µs; `ascii_str` 189 µs | 210 µs, provisional | 4 |
-| serde read, owned strings | terrain | `na_nbt` 12.9 µs | 32.6 µs | 18.3 µs; `ascii_str` 16.8 µs | 18.5 µs, provisional | 4 |
-| | chunk | `na_nbt` 1.90 µs | 5.07 µs | 4.18 µs; `ascii_str` 3.9 µs | 4.3 µs, provisional | 4 |
-| | compounds | `na_nbt` 117 µs | 374 µs | 284 µs; `ascii_str` 268 µs | 295 µs, provisional | 4 |
-| serde write | terrain | `nbtx` 4.60 µs | 53.0 µs | 7.20 µs | 7.9 µs | 6 |
-| | chunk | `na_nbt` 0.43 µs | 7.75 µs | 0.94 µs | 1.05 µs | 6 |
-| | compounds | `na_nbt` 32.9 µs | 800 µs | 86.1 µs | 95 µs | 6 |
-| | mixed | not measured | step 5a | none | not above today, provisional | 6 |
-| Read a tree | terrain | `na_nbt` 16.3 µs | 49.1 µs | 19.4 µs | 21 µs | 8 |
-| | chunk | `na_nbt` 4.01 µs | 13.3 µs | 5.63 µs | 6.2 µs | 8 |
-| | compounds | `na_nbt` 164 µs | 857 µs | 273 µs | 300 µs | 8 |
-| | deep | `na_nbt` 17.8 µs | 38.4 µs | 26.1 µs | 29 µs | 8 |
-| | longs | `na_nbt` 6.46 µs | 37.5 µs | 7.9 to 9.1 µs | 10 µs | 8 |
-| | unicode | `na_nbt` 9.43 µs | 39.9 µs | 38.7 µs | 42 µs | 8 |
-| Write a tree | terrain | `na_nbt` 5.65 µs | 19.6 µs | 8.48 µs | 9.3 µs | 8 |
-| | chunk | `na_nbt` 0.97 µs | 3.77 µs | 1.68 µs | 1.85 µs | 8 |
-| | compounds | `na_nbt` 38.8 µs | 193 µs | 96.2 µs | 106 µs | 8 |
-| | deep | `azalea-nbt` 4.31 µs | 8.12 µs | 5.93 µs | 6.5 µs | 8 |
+| Operation | Input | Best library | Today | Prototype |
+|---|---|---|---|---|
+| First pass, no index | terrain | `na_nbt` 1.67 µs | 3.88 µs | 1.86 µs |
+| | chunk | `na_nbt` 0.50 µs | 1.37 µs | 0.70 µs |
+| | compounds | `na_nbt` 28.8 µs | 79.7 µs | 34.5 µs |
+| | deep | `na_nbt` 2.62 µs | 4.86 µs | 3.64 µs |
+| First pass with the index | terrain | `na_nbt` 1.67 µs | none | 1.94 µs |
+| | chunk | `na_nbt` 0.50 µs | none | 0.84 µs |
+| | compounds | `na_nbt` 28.8 µs | none | 45.9 µs |
+| | deep | `na_nbt` 2.62 µs | none | 4.81 µs |
+| Read and walk, each string as text | terrain | `na_nbt` 10.0 µs | 57.5 µs | 15.6 µs; `ascii_str` 12.6 µs |
+| | chunk | `na_nbt` 1.48 µs | 13.8 µs | 3.37 µs; `ascii_str` 2.6 µs |
+| | compounds | `na_nbt` 64.5 µs | 884 µs | 190 µs; `ascii_str` 125 µs |
+| | deep | `na_nbt` 6.60 µs | 44.3 µs | 9.98 µs |
+| Read one deep field | terrain | `na_nbt` 1.67 µs | 17.0 µs | 2.15 µs |
+| | chunk | `na_nbt` 0.52 µs | 4.06 µs | 1.00 µs |
+| Write a borrowed value | terrain | `na_nbt` 4.81 µs | 19.6 µs | 2.16 µs |
+| | chunk | `na_nbt` 0.27 µs | 3.77 µs | 0.14 µs |
+| | compounds | `na_nbt` 5.39 µs | 193 µs | 2.34 µs |
+| | deep | `na_nbt` 62 ns | 8.12 µs | 29 ns |
+| Read and write back | terrain | `na_nbt` 6.47 µs | 69.7 µs | 3.88 µs |
+| | chunk | `na_nbt` 0.75 µs | 17.3 µs | 0.82 µs |
+| | compounds | `na_nbt` 34.4 µs | 1070 µs | 36.6 µs |
+| A hop that changes one entry | terrain | not measured | 69.7 µs | 5.79 µs |
+| | chunk | not measured | 17.3 µs | 1.74 µs |
+| serde read, borrowed strings | terrain | `na_nbt` 7.98 µs | none | 11.6 µs; `ascii_str` 10.1 µs |
+| | chunk | `na_nbt` 1.55 µs | none | 3.67 µs; `ascii_str` 3.4 µs |
+| | compounds | `na_nbt` 78.2 µs | none | 205 to 216 µs; `ascii_str` 189 µs |
+| serde read, owned strings | terrain | `na_nbt` 12.9 µs | 32.6 µs | 18.3 µs; `ascii_str` 16.8 µs |
+| | chunk | `na_nbt` 1.90 µs | 5.07 µs | 4.18 µs; `ascii_str` 3.9 µs |
+| | compounds | `na_nbt` 117 µs | 374 µs | 284 µs; `ascii_str` 268 µs |
+| serde write | terrain | `nbtx` 4.60 µs | 53.0 µs | 7.20 µs |
+| | chunk | `na_nbt` 0.43 µs | 7.75 µs | 0.94 µs |
+| | compounds | `na_nbt` 32.9 µs | 800 µs | 86.1 µs |
+| Read a tree | terrain | `na_nbt` 16.3 µs | 49.1 µs | 19.4 µs |
+| | chunk | `na_nbt` 4.01 µs | 13.3 µs | 5.63 µs |
+| | compounds | `na_nbt` 164 µs | 857 µs | 273 µs |
+| | deep | `na_nbt` 17.8 µs | 38.4 µs | 26.1 µs |
+| | longs | `na_nbt` 6.46 µs | 37.5 µs | 7.9 to 9.1 µs |
+| | unicode | `na_nbt` 9.43 µs | 39.9 µs | 38.7 µs |
+| Write a tree | terrain | `na_nbt` 5.65 µs | 19.6 µs | 8.48 µs |
+| | chunk | `na_nbt` 0.97 µs | 3.77 µs | 1.68 µs |
+| | compounds | `na_nbt` 38.8 µs | 193 µs | 96.2 µs |
+| | deep | `azalea-nbt` 4.31 µs | 8.12 µs | 5.93 µs |
 
 "Today" of the hop is a read to a tree and a write of it, because a hop over a tree does at least this.
 
@@ -1450,14 +1506,15 @@ The toolchain changes some rows. The newer compiler reads `compounds` through se
 to 188 µs, and the pinned one needs 205 to 216 µs. A single run of the serde rows moved by up to 20 percent on a
 loaded machine. The numbers of the table are the best of repeated runs.
 
-**Where the design is better.** A write of a borrowed value is 1.9 to 2.3 times as fast as `na_nbt`. Read and
-write back is better on `terrain`. The first pass is better than each library except `na_nbt`, with one
-exception: `soulshale-nbt` skips `deep` in 2.83 µs. Each row is better than the code of today.
+**Where the prototype was better.** On the M4 Max, a write of a borrowed value was 1.9 to 2.3 times as fast as
+`na_nbt`. Read and write back was better on `terrain`. The first pass was better than each library except `na_nbt`,
+with one exception: `soulshale-nbt` skips `deep` in 2.83 µs. Each row was better than the code of today.
 
-**Where the design is behind `na_nbt`.** `na_nbt` has no limit for the depth and no budget, and it accepts invalid
+**Where the prototype was behind `na_nbt`.** `na_nbt` has no limit for the depth and no budget, and it accepts invalid
 UTF-8. Input with 100000 levels overflows its stack in a walk and in a read to a tree. The design keeps its
-checks, and its one `unsafe` block removes only a check of ASCII bytes. Thus these factors stay. Those of the walk
-and of the serde read use the estimates:
+checks, and its one `unsafe` block removes only a check of ASCII bytes. No measurement shows that the design can
+reach 1.0 with these checks. Each factor is a miss of the second limit until a step removes it or the owner accepts
+it in this RFD. Those of the walk and of the serde read use the estimates:
 
 | Operation | Factor to `na_nbt` | Reason |
 |---|---|---|
@@ -1470,7 +1527,7 @@ and of the serde read use the estimates:
 | serde read | 1.3 to 2.4, estimate | the first pass, and a test for ASCII for each string |
 | serde write | 1.5 to 2.6 | a check of the capacity for each write, and the rules for lists |
 
-**Where the design is behind another library also.** These rows are not a win, and the design does not hide them:
+**Where the prototype was behind another library also.** These rows are not a win, and the design does not hide them:
 
 - the walk of `compounds`: `simdnbt` 119 µs, which gives raw bytes and no text, near the estimate of 125 µs;
 - the walk of `unicode`: `valence_nbt` 18.1 µs, the prototype 26 µs;
@@ -1624,7 +1681,7 @@ A review of the amendment gave ten findings. The author checked each one and acc
 |---|---|---|
 | 1 | The indexed pass uses memory before the last compare. | The specification changes. Section "The budget" |
 | 2 | An index has no bound for client bytes. | A budget is a parameter of each function that fills one, and a pass releases a capacity above 64 KB. |
-| 3 | Nobody can repeat the targets. | Step 2a adds generated inputs. A target is for the pinned toolchain. |
+| 3 | Nobody can repeat the targets. | Step 2a adds generated inputs. A target is a ratio inside one run, so each machine can repeat it. |
 | 4 | Three places say three things about a missed target. | One rule, in section "The targets". |
 | 5 | A copy into the writer is not one copy. | One pass and one copy, with a row for a hop. |
 | 6 | `same_value` allocates in the tick. | A stage with no index comes first, and the caller owns `Compare`. |
@@ -1647,15 +1704,16 @@ These objections stand:
   about 8200 in place of 36870.
 - **The index adds a second lifetime and an argument to the API.** The price is visible at each caller that reads
   a field. It buys a linear walk inside a view.
-- **The design is behind `na_nbt` in most reads.** Section "The targets" gives the factors. The checks and the
-  checked slices are the cause, and the requirements keep both.
+- **The prototype was behind `na_nbt` in most reads.** Section "The targets" gives the factors. The checks and the
+  checked slices are a cause, and the requirements keep both. The limit of 1.0 can thus stay a miss in some rows. The
+  owner then decides for each row.
 - **A number out of range converts with no error.** NBT-NUM-003 is the behaviour of the game. A user that
   wants an error must read a wider number, and the compiler does not remind the user of it.
 
 ## What reopens this decision
 
 - `decode_region` or `codecs` is slower after step 4 or step 6, and the first pass is the cause.
-- A step misses a target. The rule of section "The targets" then applies.
+- A row misses one of its two limits. The rule of section "The targets" then applies.
 - The benchmark shows no gain of `ascii_str`. Then its `unsafe` block goes away.
 - The standard library makes its ASCII type stable. Then `ascii_str` uses it, and the crates have no `unsafe`.
 - A capture shows a packet that passes today and that the first pass refuses.
