@@ -230,7 +230,7 @@ fn fill_sounds(tag: &mut NbtTag, form: &SoundForm) {
         return;
     }
     for group in form.groups {
-        if root.node(group).is_none() {
+        if !root.contains_key(group) {
             root.insert(*group, NbtCompound::new());
         }
         if let Some(NbtTag::Compound(compound)) = root.get_mut(group) {
@@ -241,7 +241,7 @@ fn fill_sounds(tag: &mut NbtTag, form: &SoundForm) {
 
 fn fill_fields(compound: &mut NbtCompound, fields: &[&str]) {
     for field in fields {
-        if compound.node(field).is_none() {
+        if !compound.contains_key(field) {
             compound.insert(*field, EMPTY_SOUND.to_string());
         }
     }

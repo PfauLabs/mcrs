@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag, TagRef};
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v776 as clientbound_v776;
 use mcrs_minecraft_protocol_clientbound::packet_ids::v778 as clientbound_v778;
@@ -53,12 +53,12 @@ fn translate_body(registry: &'static str, body: NbtTag) -> NbtTag {
     data.entries.pop().unwrap().data.unwrap().into_owned()
 }
 
-fn at<'a>(tag: &'a NbtTag, path: &str) -> Option<&'a NbtTag> {
+fn at<'a>(tag: TagRef<'a>, path: &str) -> Option<TagRef<'a>> {
     path.split('.')
         .filter(|step| !step.is_empty())
         .try_fold(tag, |tag, step| match tag {
-            NbtTag::Compound(compound) => compound.node(step),
-            NbtTag::List(items) => items.get(step.parse::<usize>().ok()?),
+            TagRef::Compound(compound) => compound.get(step),
+            TagRef::List(items) => items.get(step.parse::<usize>().ok()?),
             _ => None,
         })
 }
@@ -488,16 +488,16 @@ fn bodies_take_the_form_of_26_2() {
     for case in body_cases() {
         let output = translate_body(case.registry, case.input);
         for (path, expected) in case.present {
-            let actual = at(&output, path);
+            let actual = at(output.view(), path);
             assert!(
-                actual.is_some_and(|actual| expected.matches(actual.view())),
+                actual.is_some_and(|actual| expected.matches(actual)),
                 "{}: {path} is {actual:?}, expected {expected:?}",
                 case.name
             );
         }
         for path in case.absent {
             assert!(
-                at(&output, path).is_none(),
+                at(output.view(), path).is_none(),
                 "{}: {path} is present",
                 case.name
             );

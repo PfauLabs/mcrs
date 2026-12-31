@@ -87,7 +87,7 @@ fn lacking(component: &str, root: NodeId, value: &NbtTag) -> BTreeSet<i32> {
     let mut walked = value.clone();
     let named = named(root, &mut walked).unwrap_or_else(|| panic!("{component} walks: {value:?}"));
     let typed = match value {
-        NbtTag::Compound(map) => map.get_string("id"),
+        NbtTag::Compound(map) => map.get_str("id"),
         _ => None,
     };
     let typed_table = match component {
@@ -107,11 +107,11 @@ fn lacking(component: &str, root: NodeId, value: &NbtTag) -> BTreeSet<i32> {
                 !has(client, &table.registry().to_string(), &full)
             });
             let typed_lacked = typed_table
-                .zip(typed)
+                .zip(typed.as_deref())
                 .is_some_and(|(table, id)| !has(client, &table.registry().to_string(), id));
-            let predicate_lacked = predicates_of(value).is_some_and(|predicates| {
+            let predicate_lacked = predicates_of(value.view()).is_some_and(|predicates| {
                 matches!(predicates, NbtTag::Compound(map)
-                    if map.child_tags.iter().any(|(kind, _)| !has(client, PREDICATE_TYPES, kind)))
+                    if map.iter().any(|(kind, _)| !has(client, PREDICATE_TYPES, &kind.as_str())))
             });
             !has(client, COMPONENT_TYPES, component)
                 || predicate_lacked
@@ -203,7 +203,7 @@ static LOCKED: LazyLock<Vec<Sampled>> = LazyLock::new(|| {
             let Some(value) = sample.nbt.as_deref().map(nbt_of) else {
                 continue;
             };
-            let Some(predicates) = predicates_of(&value) else {
+            let Some(predicates) = predicates_of(value.view()) else {
                 continue;
             };
             let path = format!("{LOCK}.predicates.{predicate}#{at}");
@@ -394,7 +394,6 @@ fn canonical(tag: NbtTag) -> NbtTag {
         NbtTag::List(list) => NbtTag::List(list.into_iter().map(canonical).collect()),
         NbtTag::Compound(map) => {
             let mut entries: Vec<(String, NbtTag)> = map
-                .child_tags
                 .into_iter()
                 .map(|(key, child)| {
                     let child = match canonical(child) {
@@ -604,12 +603,9 @@ fn spoiled(mut tag: NbtTag, refusal: Refusal) -> NbtTag {
         let NbtTag::Compound(map) = at else {
             panic!("{}: no compound above {name}", refusal.name);
         };
-        at = &mut map
-            .child_tags
-            .iter_mut()
-            .find(|(key, _)| key == name)
-            .unwrap_or_else(|| panic!("{}: no {name}", refusal.name))
-            .1;
+        at = map
+            .get_mut(name)
+            .unwrap_or_else(|| panic!("{}: no {name}", refusal.name));
         if let NbtTag::List(list) = at {
             at = &mut list[0];
         }

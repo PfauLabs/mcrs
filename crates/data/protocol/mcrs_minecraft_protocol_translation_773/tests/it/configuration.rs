@@ -290,7 +290,7 @@ fn effects_of(biome: &str) -> NbtTag {
     let Some(NbtTag::Compound(root)) = bodies.pop() else {
         panic!("no biome body");
     };
-    root.node("effects").cloned().unwrap()
+    root.get("effects").unwrap().to_tag()
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn tr773_cfg_009_the_climate_folds_and_sanitizes_the_entries() {
         let NbtTag::Compound(effects) = effects else {
             panic!("{name}");
         };
-        let got = effects.node(field).cloned().unwrap();
+        let got = effects.get(field).unwrap().to_tag();
         match (&got, &expected) {
             (NbtTag::Float(got), NbtTag::Float(expected)) => {
                 assert_eq!(got.to_bits(), expected.to_bits(), "{name}");

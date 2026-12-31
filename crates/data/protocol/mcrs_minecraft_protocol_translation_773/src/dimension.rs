@@ -4,7 +4,7 @@ use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_dimension::{Effects773, Skybox, natural_773, vanilla_flags_773};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_modifier::cloud_height_773;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::{NbtTag, TagRef};
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 use crate::climate::{ATTRIBUTES, Layers, SKYBOX};
@@ -33,21 +33,20 @@ pub(crate) fn down(key: &str, body: &mut NbtTag) -> Result<u64, TranslateError> 
     let NbtTag::Compound(root) = body else {
         return Ok(0);
     };
+    let attributes = root.remove(ATTRIBUTES);
     let layers = Layers {
-        dimension: root.node_compound(ATTRIBUTES),
+        dimension: attributes.as_ref().and_then(NbtTag::as_compound),
         biome: None,
     };
-    let skybox = match root.get_string(SKYBOX) {
-        Some(name) => Skybox::from_name(name).ok_or(TranslateError::Unsupported)?,
+    let skybox = match root.get_str(SKYBOX) {
+        Some(name) => Skybox::from_name(&name).ok_or(TranslateError::Unsupported)?,
         None => Skybox::Overworld,
     };
-    let cardinal_light = match root.get_string(CARDINAL_LIGHT) {
-        Some(name) => CardinalLight::from_name(name).ok_or(TranslateError::Unsupported)?,
+    let cardinal_light = match root.get_str(CARDINAL_LIGHT) {
+        Some(name) => CardinalLight::from_name(&name).ok_or(TranslateError::Unsupported)?,
         None => CardinalLight::Default,
     };
-    let fixed_time = root
-        .get_byte(HAS_FIXED_TIME)
-        .is_some_and(|fixed| fixed != 0);
+    let fixed_time = matches!(root.get(HAS_FIXED_TIME), Some(TagRef::Byte(fixed)) if fixed != 0);
     let effects = Effects773::of(skybox, cardinal_light);
     let vanilla = vanilla_flags_773(key);
     let bed_rule = layers.bed_rule()?;
@@ -78,13 +77,11 @@ pub(crate) fn down(key: &str, body: &mut NbtTag) -> Result<u64, TranslateError> 
     let piglin_safe = !layers.boolean(EnvironmentAttribute::GameplayPiglinsZombify)?;
     let cloud_height = cloud_height_773(layers.float(EnvironmentAttribute::VisualCloudHeight)?);
     let pruned = layers.dimension.map_or(0, |map| {
-        map.child_tags
-            .iter()
-            .filter(|(attribute, _)| !read(attribute))
+        map.iter()
+            .filter(|(attribute, _)| !read(&attribute.as_str()))
             .count()
     });
-    root.child_tags
-        .retain(|(name, _)| !REMOVED_FIELDS.contains(&name.as_str()));
+    root.retain(|name, _| !REMOVED_FIELDS.contains(&name));
     if fixed_time {
         root.insert("fixed_time", effects.fixed_time());
     }

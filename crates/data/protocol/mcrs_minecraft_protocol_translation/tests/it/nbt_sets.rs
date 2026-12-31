@@ -118,11 +118,11 @@ fn sent_hover(client: i32, lock: &NbtTag) -> NbtTag {
     let NbtTag::Compound(text) = text else {
         panic!("the text is not a compound: {text:?}");
     };
-    text.node_compound("hover_event")
-        .and_then(|hover| hover.node_compound("components"))
-        .and_then(|components| components.node("minecraft:lock"))
+    text.get_compound("hover_event")
+        .and_then(|hover| hover.get_compound("components"))
+        .and_then(|components| components.get("minecraft:lock"))
         .unwrap()
-        .clone()
+        .to_tag()
 }
 
 #[test]
@@ -380,7 +380,7 @@ impl Skips {
     }
 
     fn matches_the_full_walk(&mut self, component: usize, data: &NbtCompound) {
-        let lock = if data.node("lock").is_some() {
+        let lock = if data.contains_key("lock") {
             "minecraft:lock"
         } else {
             "lock"

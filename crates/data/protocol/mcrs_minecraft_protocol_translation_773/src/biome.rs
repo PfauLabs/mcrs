@@ -47,7 +47,7 @@ fn music_entries(default: Option<&Music>) -> Result<Vec<NbtTag>, TranslateError>
     let NbtTag::Compound(mut data) = tag(default)? else {
         return Err(TranslateError::Unsupported);
     };
-    if data.node(REPLACE_CURRENT_MUSIC).is_none() {
+    if !data.contains_key(REPLACE_CURRENT_MUSIC) {
         data.insert(REPLACE_CURRENT_MUSIC, false);
     }
     let mut entry = NbtCompound::new();
@@ -63,15 +63,8 @@ pub(crate) fn down(
     let NbtTag::Compound(root) = body else {
         return Ok((0, BiomeTags::default()));
     };
-    let mut attributes = None;
-    root.child_tags.retain_mut(|(name, value)| {
-        if name != ATTRIBUTES {
-            return true;
-        }
-        attributes = Some(core::mem::replace(value, NbtTag::End));
-        false
-    });
-    let attributes = attributes.as_ref().and_then(NbtTag::extract_compound);
+    let attributes = root.remove(ATTRIBUTES);
+    let attributes = attributes.as_ref().and_then(NbtTag::as_compound);
     let layers = Layers {
         dimension: climate.and_then(|climate| climate.attributes.as_ref()),
         biome: attributes,
@@ -91,13 +84,13 @@ pub(crate) fn down(
             < default_value(water_fog_end).as_float(),
         underwater_music: music.underwater.is_some(),
     };
-    let mut effects = match root.node_compound(EFFECTS) {
-        Some(effects) => effects.clone(),
+    let mut effects = match root.get_compound(EFFECTS) {
+        Some(effects) => effects.to_compound(),
         None => NbtCompound::new(),
     };
-    for (name, value) in &mut effects.child_tags {
-        if KEPT_COLORS.contains(&name.as_str())
-            && let Some(rgb) = rgb_value(value)
+    for (name, value) in effects.iter_mut() {
+        if KEPT_COLORS.contains(&name)
+            && let Some(rgb) = rgb_value(value.view())
         {
             *value = NbtTag::Int(int(pack_rgb(rgb)));
         }
@@ -142,10 +135,10 @@ pub(crate) fn down(
         layers.float(EnvironmentAttribute::AudioMusicVolume)?,
     );
     let pruned = attributes.map_or(0, |map| {
-        map.child_tags
-            .iter()
+        map.iter()
             .filter(|(attribute, _)| {
-                !EnvironmentAttribute::read(attribute).is_some_and(|read| READ.contains(&read))
+                !EnvironmentAttribute::read(&attribute.as_str())
+                    .is_some_and(|read| READ.contains(&read))
             })
             .count()
     });

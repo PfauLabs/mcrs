@@ -5,7 +5,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_protocol::PROTOCOL_26_1;
 use mcrs_minecraft_protocol_translation_core::Direction;
 
-use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::nbt::{CompoundRef, NbtCompound, NbtTag, TagRef};
 
 use mcrs_minecraft_protocol_translation_rules::source_only_in;
 use mcrs_minecraft_protocol_translation_rules::{
@@ -94,14 +94,14 @@ fn infiniburn(body: &mut NbtTag) {
 
 fn difficulty(tag: &mut NbtTag) {
     match tag {
-        NbtTag::Compound(compound) if compound.get_string(TYPE) == Some(DIFFICULTY) => {
+        NbtTag::Compound(compound) if compound.get_str(TYPE).as_deref() == Some(DIFFICULTY) => {
             let mut all_of = NbtCompound::new();
             all_of.insert(TYPE, ALL_OF.to_string());
             all_of.insert(DEFINITIONS, NbtTag::List(Vec::new().into()));
             *compound = all_of;
         }
         NbtTag::Compound(compound) => {
-            for (_, child) in &mut compound.child_tags {
+            for (_, child) in compound.iter_mut() {
                 difficulty(child);
             }
         }
@@ -115,19 +115,19 @@ pub(crate) fn saved(tag: &mut NbtTag) -> u64 {
 }
 
 fn block_entity_data(hop: Direction, value: &mut NbtTag) -> Result<u64, Refused> {
-    if hop == Direction::Down && source_only_block_entity(value) {
+    if hop == Direction::Down && source_only_block_entity(value.view()) {
         Err(Refused)
     } else {
         Ok(0)
     }
 }
 
-fn source_only_block_entity(data: &NbtTag) -> bool {
-    matches!(data, NbtTag::Compound(data) if data.get_string(ID).is_some_and(|id| {
+fn source_only_block_entity(data: TagRef<'_>) -> bool {
+    matches!(data, TagRef::Compound(data) if data.get_str(ID).is_some_and(|id| {
         source_only_in(
             NBT_RULES.layouts,
             KeyTable::BlockEntityType,
-            id,
+            &id,
         )
     }))
 }
@@ -146,22 +146,21 @@ fn part_index(key: &str) -> Option<usize> {
 }
 
 fn reshape_entity_predicate(hop: Direction, compound: &mut NbtCompound) -> u64 {
-    if hop == Direction::Down && is_entity_predicate(compound) {
+    if hop == Direction::Down && is_entity_predicate(compound.view()) {
         entity_predicate(compound);
     }
     0
 }
 
-fn is_entity_predicate(compound: &NbtCompound) -> bool {
-    !compound.child_tags.is_empty()
+fn is_entity_predicate(compound: CompoundRef<'_>) -> bool {
+    !compound.is_empty()
         && compound
-            .child_tags
             .iter()
-            .all(|(key, _)| part_index(key).is_some())
+            .all(|(key, _)| part_index(&key.as_str()).is_some())
 }
 
 fn entity_predicate(compound: &mut NbtCompound) {
-    let parts = core::mem::take(&mut compound.child_tags);
+    let parts = core::mem::take(compound);
     let mut type_specific: Option<(usize, NbtTag)> = None;
     for (key, value) in parts {
         let Some(path) = key.strip_prefix(NAMESPACE) else {

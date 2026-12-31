@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol_translation_rules::hop_patch;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
-use mcrs_minecraft_protocol::nbt::{Budget, NetworkTag};
+use mcrs_minecraft_protocol::nbt::{Budget, CompoundRef, NetworkTag};
 use mcrs_minecraft_protocol::nbt::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::wire::reserved_vec;
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
@@ -109,15 +109,9 @@ fn compound(span: &[u8]) -> Option<NbtCompound> {
     NbtCompound::decode(&mut &*span).ok()
 }
 
-fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
-    let key = compound
-        .child_tags
-        .iter()
-        .find_map(|(name, tag)| match tag {
-            NbtTag::String(key) if name == ID => Some(key.as_str()),
-            _ => None,
-        })?;
-    let index = keys.iter().position(|known| same_key(known, key))?;
+fn type_id(compound: CompoundRef<'_>, keys: &[&str]) -> Option<i32> {
+    let key = compound.get_str(ID)?;
+    let index = keys.iter().position(|known| same_key(known, &key))?;
     i32::try_from(index).ok()
 }
 
@@ -228,12 +222,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
             let ticks_in_hive = VarInt(self.var_int(input)?);
             let min_ticks_in_hive = VarInt(self.var_int(input)?);
             let typed = compound(span)
-                .and_then(|compound| type_id(&compound, keys).map(|id| (id, compound)));
+                .and_then(|compound| type_id(compound.view(), keys).map(|id| (id, compound)));
             let Some((id, mut compound)) = typed else {
                 pruned = pruned.saturating_add(1);
                 continue;
             };
-            compound.child_tags.retain(|(name, _)| name != ID);
+            compound.retain(|name, _| name != ID);
             let compound = older_forms(compound, &mut pruned);
             occupants.push((VarInt(id), compound, ticks_in_hive, min_ticks_in_hive));
         }
@@ -249,12 +243,12 @@ impl<'a> Splice<'_, '_, 'a, '_> {
     ) -> Result<Fate, ShapeError> {
         let at = *input;
         let span = self.tag_below(input, level.saturating_sub(1))?;
-        let typed =
-            compound(span).and_then(|compound| type_id(&compound, keys).map(|id| (id, compound)));
+        let typed = compound(span)
+            .and_then(|compound| type_id(compound.view(), keys).map(|id| (id, compound)));
         let Some((id, mut compound)) = typed else {
             return Ok(Fate::Removed);
         };
-        compound.child_tags.retain(|(name, _)| name != ID);
+        compound.retain(|name, _| name != ID);
         let mut lost = 0;
         let compound = older_forms(compound, &mut lost);
         self.core.count(lost);

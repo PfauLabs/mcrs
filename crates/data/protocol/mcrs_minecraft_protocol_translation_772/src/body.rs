@@ -58,11 +58,9 @@ fn skin_patch(hop: Direction, profile: &mut NbtTag) -> Result<u64, Refused> {
 }
 
 fn remove_skin(profile: &mut NbtCompound) -> bool {
-    let listed = profile.child_tags.len();
-    profile
-        .child_tags
-        .retain(|(key, _)| !SKIN_PATCH.contains(&key.as_str()));
-    profile.child_tags.len() != listed
+    let listed = profile.len();
+    profile.retain(|key, _| !SKIN_PATCH.contains(&key));
+    profile.len() != listed
 }
 
 fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
@@ -75,8 +73,8 @@ fn typed_occupants(hop: Direction, bees: &mut NbtTag) -> Result<u64, Refused> {
     let listed = occupants.len();
     occupants.retain(|occupant| {
         matches!(occupant, NbtTag::Compound(occupant) if occupant
-            .node_compound(ENTITY_DATA)
-            .is_some_and(|entity| entity.get_string(ID).is_some()))
+            .get_compound(ENTITY_DATA)
+            .is_some_and(|entity| entity.get_str(ID).is_some()))
     });
     Ok(listed.saturating_sub(occupants.len()) as u64)
 }
@@ -85,7 +83,7 @@ fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
     let NbtTag::Compound(state) = state else {
         return Ok(0);
     };
-    for (block, _) in &mut state.child_tags {
+    state.rename_keys(|block, _| {
         let full = full_key(block);
         let rename = KEY_RENAMES
             .iter()
@@ -94,9 +92,7 @@ fn renamed_blocks(hop: Direction, state: &mut NbtTag) -> Result<u64, Refused> {
                 Direction::Down => (row.substitute == full).then_some(row.key),
                 Direction::Up => (row.key == full).then_some(row.substitute),
             });
-        if let Some(rename) = rename {
-            *block = rename.into();
-        }
-    }
+        rename.map(Into::into)
+    });
     Ok(0)
 }

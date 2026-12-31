@@ -1,7 +1,7 @@
 use alloc::string::ToString;
 
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::nbt::NbtTag;
+use mcrs_minecraft_protocol::nbt::{NbtTag, TagRef};
 use mcrs_minecraft_protocol_clientbound::packet_ids::v770::configuration_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{Frame, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_rules::{Ctx, Handled, same_key};
@@ -23,11 +23,11 @@ pub(crate) fn show(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, 
     let mut input = frame.body;
     let dialog = NbtTag::decode(&mut input).map_err(|_| MALFORMED)?;
     c.session.count_drop();
-    if !any(&dialog, &waits) {
+    if !any(dialog.view(), &waits) {
         return Ok(Handled::Done);
     }
-    let conduct = any(&dialog, &|name, value| {
-        name == ID && matches!(value, NbtTag::String(id) if id == CODE_OF_CONDUCT)
+    let conduct = any(dialog.view(), &|name, value| {
+        name == ID && matches!(value, TagRef::String(id) if id == CODE_OF_CONDUCT)
     });
     let text = NbtTag::from(if conduct { RULES } else { QUESTION }.to_string());
     c.out.edit(target::DISCONNECT, &[], |e| {
@@ -37,24 +37,26 @@ pub(crate) fn show(c: &mut Ctx<'_, State>, frame: Frame<'_>) -> Result<Handled, 
     Ok(Handled::Done)
 }
 
-fn waits(name: &str, value: &NbtTag) -> bool {
-    let NbtTag::String(value) = value else {
+fn waits(name: &str, value: TagRef<'_>) -> bool {
+    let TagRef::String(value) = value else {
         return false;
     };
+    let value = value.as_str();
     match name {
-        TYPE => WAITING_TYPES.iter().any(|waiting| same_key(waiting, value)),
+        TYPE => WAITING_TYPES
+            .iter()
+            .any(|waiting| same_key(waiting, &value)),
         ACTION => value == CUSTOM,
         _ => false,
     }
 }
 
-fn any(tag: &NbtTag, found: &impl Fn(&str, &NbtTag) -> bool) -> bool {
+fn any(tag: TagRef<'_>, found: &impl Fn(&str, TagRef<'_>) -> bool) -> bool {
     match tag {
-        NbtTag::Compound(compound) => compound
-            .child_tags
+        TagRef::Compound(compound) => compound
             .iter()
-            .any(|(name, child)| found(name, child) || any(child, found)),
-        NbtTag::List(items) => items.iter().any(|item| any(item, found)),
+            .any(|(name, child)| found(&name.as_str(), child) || any(child, found)),
+        TagRef::List(items) => items.iter().any(|item| any(item, found)),
         _ => false,
     }
 }

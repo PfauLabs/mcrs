@@ -495,7 +495,7 @@ fn hovered(action: &str, fields: &[(&str, NbtTag)]) -> NbtTag {
 fn style(entity_id: &str) -> NbtTag {
     match entity(entity_id) {
         NbtTag::Compound(mut style) => {
-            style.child_tags.retain(|(key, _)| key != "text");
+            style.retain(|key, _| key != "text");
             style.insert("color", "red".to_string());
             NbtTag::Compound(style)
         }

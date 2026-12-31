@@ -295,7 +295,7 @@ fn a_click_that_the_older_client_lacks_is_removed() {
         let body = [encoded(chat(action)), vec![0]].concat();
         let mut expected = chat(action);
         if removed && let NbtTag::Compound(text) = &mut expected {
-            text.child_tags.retain(|(name, _)| name != "click_event");
+            text.retain(|name, _| name != "click_event");
         }
         let sent = run.send(false, source::SYSTEM_CHAT, &body);
 

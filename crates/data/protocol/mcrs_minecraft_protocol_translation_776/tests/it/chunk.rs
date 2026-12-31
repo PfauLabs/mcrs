@@ -288,7 +288,10 @@ fn a_decorated_pot_gets_the_list_of_sherds() {
         string("minecraft:brick"),
         string("minecraft:arms_up_pottery_sherd"),
     ]);
-    assert_eq!(translated_entity(&data).node("sherds"), Some(&expected));
+    assert_eq!(
+        translated_entity(&data).get("sherds"),
+        Some(expected.view())
+    );
 }
 
 #[test]
@@ -310,10 +313,10 @@ fn a_block_state_of_a_spawn_data_takes_the_26_2_form() {
     )]));
     let data = compound(vec![("SpawnData", spawn)]);
     let out = translated_entity(&data);
-    let Some(NbtTag::Compound(spawn)) = out.node("SpawnData") else {
+    let Some(spawn) = out.get_compound("SpawnData") else {
         panic!("spawn data");
     };
-    let Some(NbtTag::Compound(entity)) = spawn.node("entity") else {
+    let Some(entity) = spawn.get_compound("entity") else {
         panic!("entity");
     };
     let expected_stairs = NbtTag::Compound(compound(vec![
@@ -323,7 +326,7 @@ fn a_block_state_of_a_spawn_data_takes_the_26_2_form() {
             NbtTag::Compound(compound(vec![("facing", string("east"))])),
         ),
     ]));
-    assert_eq!(entity.node("BlockState"), Some(&expected_stairs));
+    assert_eq!(entity.get("BlockState"), Some(expected_stairs.view()));
     let expected_snow = NbtTag::Compound(compound(vec![
         ("Name", string("minecraft:snow")),
         (
@@ -331,7 +334,7 @@ fn a_block_state_of_a_spawn_data_takes_the_26_2_form() {
             NbtTag::Compound(compound(vec![("layers", string("3"))])),
         ),
     ]));
-    assert_eq!(entity.node("DisplayState"), Some(&expected_snow));
+    assert_eq!(entity.get("DisplayState"), Some(expected_snow.view()));
 }
 
 #[test]
@@ -380,7 +383,7 @@ fn the_block_entity_packet_maps_like_the_chunk_entity() {
     let (id, translated) = translate(clientbound_v777::play_clientbound::BLOCK_ENTITY_DATA, &body);
     assert_eq!(id, clientbound_v776::play_clientbound::BLOCK_ENTITY_DATA);
     let out = entity_nbt(&translated[9..]);
-    let NbtTag::List(items) = out.node("sherds").unwrap() else {
+    let Some(items) = out.get_list("sherds") else {
         panic!("sherds list");
     };
     assert_eq!(items.len(), 4);

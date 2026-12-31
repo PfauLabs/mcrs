@@ -155,8 +155,8 @@ fn test_environment(tag: &mut NbtTag) {
     match tag {
         NbtTag::Compound(compound)
             if compound
-                .get_string(TYPE)
-                .is_some_and(source_only_test_environment) =>
+                .get_str(TYPE)
+                .is_some_and(|kind| source_only_test_environment(&kind)) =>
         {
             let mut all_of = NbtCompound::new();
             all_of.insert(TYPE, ALL_OF.to_string());
@@ -164,7 +164,7 @@ fn test_environment(tag: &mut NbtTag) {
             *compound = all_of;
         }
         NbtTag::Compound(compound) => {
-            for (_, child) in &mut compound.child_tags {
+            for (_, child) in compound.iter_mut() {
                 test_environment(child);
             }
         }
@@ -174,7 +174,7 @@ fn test_environment(tag: &mut NbtTag) {
 }
 
 fn asset_id(row: &AssetRow, root: &mut NbtCompound) {
-    for (name, value) in &mut root.child_tags {
+    for (name, value) in root.iter_mut() {
         let NbtTag::String(asset) = value else {
             continue;
         };

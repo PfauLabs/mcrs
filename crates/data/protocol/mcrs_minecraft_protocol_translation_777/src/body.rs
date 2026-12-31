@@ -62,17 +62,17 @@ fn sounds(hop: Direction, value: &mut NbtTag, defaults: &[(&str, &str)]) -> Resu
     };
     for &(field, default) in defaults {
         match hop {
-            Direction::Down if compound.node(field).is_none() => {
+            Direction::Down if !compound.contains_key(field) => {
                 compound.insert(field, EMPTY_SOUND.to_string());
             }
             Direction::Up
                 if compound
-                    .get_string(field)
-                    .is_some_and(|sound| same_key(EMPTY_SOUND, sound)) =>
+                    .get_str(field)
+                    .is_some_and(|sound| same_key(EMPTY_SOUND, &sound)) =>
             {
-                compound.child_tags.retain(|(key, _)| key != field);
+                compound.retain(|key, _| key != field);
             }
-            Direction::Up if compound.node(field).is_none() => {
+            Direction::Up if !compound.contains_key(field) => {
                 compound.insert(field, default.to_string());
             }
             Direction::Down | Direction::Up => {}
@@ -116,27 +116,20 @@ fn fluid_predicate(hop: Direction, compound: &mut NbtCompound) -> u64 {
 }
 
 fn flowing_fluids(compound: &mut NbtCompound) {
-    if compound.node(FLUIDS).is_none() {
+    if !compound.contains_key(FLUIDS) {
         return;
     }
     let Some(NbtTag::Compound(state)) = compound.get_mut("state") else {
         return;
     };
-    let Some(still) =
-        state
-            .child_tags
-            .iter()
-            .find_map(|(key, value)| match value.extract_string() {
-                Some("true") if key == "source" => Some(true),
-                Some("false") if key == "source" => Some(false),
-                _ => None,
-            })
-    else {
-        return;
+    let still = match state.get_str("source").as_deref() {
+        Some("true") => true,
+        Some("false") => false,
+        _ => return,
     };
-    state.child_tags.retain(|(key, _)| key != "source");
+    state.retain(|key, _| key != "source");
     if state.is_empty() {
-        compound.child_tags.retain(|(key, _)| key != "state");
+        compound.retain(|key, _| key != "state");
     }
     if still {
         return;
