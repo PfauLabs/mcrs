@@ -1,6 +1,7 @@
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::mem;
 
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::{IntArray, LongArray, Tag, TagRef};
@@ -76,6 +77,33 @@ impl Node {
         }
     }
 
+    pub(crate) fn select_mut<'t>(&self, tag: &'t mut Tag, out: &mut Vec<&'t mut Tag>) {
+        match (self, tag) {
+            (Node::Root(pattern), tag) => {
+                if is_matching_compound(pattern, tag.view()) {
+                    out.push(tag);
+                }
+            }
+            (Node::Name(name), Tag::Compound(compound)) => out.extend(compound.get_mut(name)),
+            (Node::NamePattern { name, pattern }, Tag::Compound(compound)) => {
+                let value = compound.get_mut(name);
+                out.extend(value.filter(|value| is_matching_compound(pattern, value.view())));
+            }
+            (Node::All, Tag::List(list)) => out.extend(list.items_mut()),
+            (Node::Index(index), Tag::List(list)) => {
+                let length = list.len();
+                out.extend(resolve(*index, length).and_then(|at| list.get_mut(at)));
+            }
+            (Node::ElementPattern(pattern), Tag::List(list)) => {
+                let elements = list.items_mut().iter_mut();
+                out.extend(
+                    elements.filter(|element| is_matching_compound(pattern, element.view())),
+                );
+            }
+            _ => {}
+        }
+    }
+
     pub(crate) fn get_or_create<'t>(
         &self,
         tag: &'t mut Tag,
@@ -83,10 +111,8 @@ impl Node {
         out: &mut Vec<&'t mut Tag>,
     ) -> bool {
         match (self, tag) {
-            (Node::Root(pattern), tag) => {
-                if is_matching_compound(pattern, tag.view()) {
-                    out.push(tag);
-                }
+            (Node::Root(_), tag) | (Node::Index(_), tag @ Tag::List(_)) => {
+                self.select_mut(tag, out);
             }
             (Node::Name(name), Tag::Compound(compound)) => {
                 if !compound.contains_key(name) {
@@ -109,12 +135,6 @@ impl Node {
                     list.items_mut().push(new_tag());
                 }
                 out.extend(list.items_mut());
-            }
-            (Node::Index(index), Tag::List(list)) => {
-                let length = list.len();
-                if let Some(element) = resolve(*index, length).and_then(|at| list.get_mut(at)) {
-                    out.push(element);
-                }
             }
             (Node::ElementPattern(pattern), Tag::List(list)) => {
                 let found = list
@@ -173,6 +193,66 @@ impl Node {
             }
             (Node::All | Node::Index(_), tag) => self.write_array(tag, value),
             _ => {}
+        }
+    }
+
+    pub(crate) fn remove(&self, tag: &mut Tag) -> usize {
+        match (self, tag) {
+            (Node::Name(name), Tag::Compound(compound)) => {
+                usize::from(compound.remove(name).is_some())
+            }
+            (Node::NamePattern { name, pattern }, Tag::Compound(compound)) => {
+                let before = compound.len();
+                compound.retain(|key, value| {
+                    key != name || !is_matching_compound(pattern, value.view())
+                });
+                before.saturating_sub(compound.len())
+            }
+            (Node::All | Node::Index(_), Tag::List(list)) => self.cut(list.items_mut()),
+            (Node::ElementPattern(pattern), Tag::List(list)) => {
+                let elements = list.items_mut();
+                let before = elements.len();
+                elements.retain(|element| !is_matching_compound(pattern, element.view()));
+                before.saturating_sub(elements.len())
+            }
+            (Node::All | Node::Index(_), Tag::ByteArray(array)) => {
+                let mut elements = mem::take(array).into_vec();
+                let removed = self.cut(&mut elements);
+                *array = elements.into_boxed_slice();
+                removed
+            }
+            (Node::All | Node::Index(_), Tag::IntArray(array)) => {
+                let mut elements: Vec<i32> = array.iter().collect();
+                let removed = self.cut(&mut elements);
+                *array = IntArray::from(elements);
+                removed
+            }
+            (Node::All | Node::Index(_), Tag::LongArray(array)) => {
+                let mut elements: Vec<i64> = array.iter().collect();
+                let removed = self.cut(&mut elements);
+                *array = LongArray::from(elements);
+                removed
+            }
+            _ => 0,
+        }
+    }
+
+    fn cut<T>(&self, elements: &mut Vec<T>) -> usize {
+        match self {
+            Node::All => {
+                let removed = elements.len();
+                elements.clear();
+                removed
+            }
+            Node::Index(index) => {
+                let Some(at) = resolve(*index, elements.len()) else {
+                    return 0;
+                };
+                let mut before = 0..at;
+                let mut removed = elements.extract_if(.., |_| before.next().is_none());
+                usize::from(removed.next().is_some())
+            }
+            _ => 0,
         }
     }
 

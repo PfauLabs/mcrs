@@ -4,6 +4,7 @@ use core::mem;
 use mcrs_minecraft_nbt::Compound;
 use mcrs_minecraft_nbt::{Tag, TagRef};
 
+use crate::error::NbtPathError;
 use crate::node::Node;
 use crate::selected_tag::SelectedTag;
 use core::fmt;
@@ -21,12 +22,20 @@ impl NbtPath {
         NbtPath { nodes, ends }
     }
 
+    pub fn parse_text(text: &str) -> Result<NbtPath, NbtPathError> {
+        if text.is_empty() {
+            return Ok(NbtPath::new(Vec::new(), Vec::new()));
+        }
+        text.strip_suffix('.').unwrap_or(text).parse()
+    }
+
     pub fn try_select<'t>(
         &self,
         root: impl Into<TagRef<'t>>,
         out: &mut Vec<SelectedTag<'t>>,
     ) -> Result<(), NothingFound> {
         let Some((last, middle)) = self.nodes.split_last() else {
+            out.push(SelectedTag::Tag(root.into()));
             return Ok(());
         };
         let mut current: Vec<TagRef<'t>> = Vec::new();
@@ -62,6 +71,9 @@ impl NbtPath {
         new_tag: impl Into<TagRef<'n>>,
         out: &mut Vec<&'t mut Tag>,
     ) -> Result<(), NbtPathOperationError> {
+        if self.nodes.is_empty() {
+            return Err(NbtPathOperationError::NoTag);
+        }
         get_or_create(&self.nodes, SliceEnd::AtLastNode, root, new_tag.into(), out)
     }
 
@@ -72,7 +84,7 @@ impl NbtPath {
     ) -> Result<(), NbtPathOperationError> {
         let value = value.into();
         let Some((last, middle)) = self.nodes.split_last() else {
-            return Ok(());
+            return Err(NbtPathOperationError::NoTag);
         };
         if level_at_least(value, DEPTH_LIMIT.saturating_sub(self.nodes.len())) {
             return Err(NbtPathOperationError::TooDeep);
@@ -94,6 +106,24 @@ impl NbtPath {
             last.write(parent, value);
         }
         Ok(())
+    }
+
+    pub fn remove(&self, root: &mut Tag) -> usize {
+        let Some((last, middle)) = self.nodes.split_last() else {
+            return 0;
+        };
+        let mut current: Vec<&mut Tag> = Vec::new();
+        current.push(root);
+        let mut next: Vec<&mut Tag> = Vec::new();
+        for node in middle {
+            for tag in current.drain(..) {
+                node.select_mut(tag, &mut next);
+            }
+            mem::swap(&mut current, &mut next);
+        }
+        current
+            .into_iter()
+            .fold(0, |removed, tag| removed.saturating_add(last.remove(tag)))
     }
 }
 

@@ -7,6 +7,7 @@ use std::str::FromStr;
 use mcrs_minecraft_codec::{ArgbInt, CutIntArray};
 use mcrs_minecraft_data_value::{DataKind, DataValue, DataValueRef};
 use mcrs_minecraft_nbt::Tag;
+use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result, Sink, wire_as_named};
@@ -605,7 +606,8 @@ impl<I: TextSerde> TextContent<I> {
     }
 
     fn nbt<E: de::Error>(fields: DataValueRef<'_>, separator: Option<Text<I>>) -> Result<Self, E> {
-        let nbt = required(fields, field_name::NBT)?;
+        let nbt: Cow<'static, str> = required(fields, field_name::NBT)?;
+        NbtPath::parse_text(&nbt).map_err(E::custom)?;
         let source = DataSource::from_held(fields)?;
         let interpret = lenient_flag(fields, field_name::INTERPRET);
         let plain = lenient_flag(fields, field_name::PLAIN);
