@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use mcrs_minecraft_nbt::{BigEndian, Budget};
 use mcrs_minecraft_nbt_serde::{
     List, LongVec, Longs, Slot, from_file, from_file_in_place, from_network, from_network_in_place,
@@ -112,5 +114,25 @@ fn a_borrowed_list_reports_a_malformed_element_at_the_read() {
             (items, lent.words.0.iter().collect::<Vec<i64>>())
         });
         assert_eq!(read, value, "{entries}");
+    }
+}
+
+#[test]
+fn a_text_whose_written_form_is_too_long_is_refused() {
+    type Names = BTreeMap<String, String>;
+    for (zeros, held) in [(32767_u16, true), (32768, false)] {
+        let zeros = [&zeros.to_be_bytes()[..], &vec![0; zeros.into()]].concat();
+        let value = [&b"\x08\0\x01a"[..], &zeros, &[0]].concat();
+        let key = [&[8][..], &zeros, &[0, 0, 0]].concat();
+        for entries in [value, key] {
+            let network = [&[10][..], &entries].concat();
+            let file = [&[10, 0, 0][..], &entries].concat();
+            let read = from_network::<Names>(&mut &*network, &mut Budget::unlimited());
+            assert_eq!(read.is_ok(), held);
+            assert_eq!(
+                from_file::<Names>(&file, &mut Budget::unlimited()).is_ok(),
+                held
+            );
+        }
     }
 }

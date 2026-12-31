@@ -1,6 +1,6 @@
 use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 
-use mcrs_minecraft_nbt::{Budget, Compound, Index, ReadError, Tag, TagRef};
+use mcrs_minecraft_nbt::{Budget, Compound, Index, ReadError, StrRef, Tag, TagRef};
 
 fn read(bytes: &[u8]) -> Result<Tag, ReadError> {
     Tag::read(
@@ -141,6 +141,26 @@ fn an_insert_of_an_encoded_tree_counts_its_levels() {
     };
     assert_eq!(written(&within(511)), deep(512));
     assert!(within(512).write(&mut Vec::new()).is_err());
+}
+
+#[test]
+fn a_text_whose_written_form_is_too_long_is_refused() {
+    for (zeros, held) in [(32767_u16, true), (32768, false)] {
+        let zeros = [&zeros.to_be_bytes()[..], &vec![0; zeros.into()]].concat();
+        let value = [&b"\x08\0\x01a"[..], &zeros, &[0]].concat();
+        let key = [&[1][..], &zeros, &[1, 0]].concat();
+        for input in [value, key] {
+            let tag = read(&input);
+            assert_eq!(tag.as_ref().err(), (!held).then_some(&ReadError::Text));
+            let written = tag.map(|tag| tag.write(&mut Vec::new()));
+            assert!(written.is_err() || written == Ok(Ok(())));
+        }
+        let text = StrRef::read(&mut &*zeros).unwrap();
+        let mut buffer = String::from("a");
+        assert_eq!(text.to_str().is_ok(), held);
+        assert_eq!(text.decode_into(&mut buffer).is_ok(), held);
+        assert_eq!(buffer.len() > 1, held);
+    }
 }
 
 struct Random(u64);

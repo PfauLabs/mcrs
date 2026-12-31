@@ -13,6 +13,7 @@ use crate::wire::Output;
 const HIGH: u64 = 0x8080_8080_8080_8080;
 const ONES: u64 = 0x0101_0101_0101_0101;
 const LONG_TEXT: usize = 64;
+const ALWAYS_WRITABLE: usize = u16::MAX as usize / 2;
 
 #[inline(always)]
 pub(crate) fn ascii_str(bytes: &[u8]) -> Option<&str> {
@@ -96,20 +97,33 @@ fn same_length_equal(left: &[u8], right: &[u8]) -> bool {
 fn non_ascii(bytes: &[u8]) -> Result<Cow<'_, str>, MalformedString> {
     let run = first_plain_run(bytes)?;
     if run.len() == bytes.len() {
+        check_written_length(bytes, run)?;
         return Ok(Cow::Borrowed(run));
     }
     let mut text = String::with_capacity(bytes.len());
     append_runs(bytes, run, &mut text)?;
+    check_written_length(bytes, &text)?;
     Ok(Cow::Owned(text))
 }
 
 fn append_non_ascii(bytes: &[u8], text: &mut String) -> Result<(), MalformedString> {
+    if bytes.len() > ALWAYS_WRITABLE {
+        text.push_str(&non_ascii(bytes)?);
+        return Ok(());
+    }
     let run = first_plain_run(bytes)?;
     let mut rest = bytes.get(run.len()..).unwrap_or_default();
     while !rest.is_empty() {
         character(&mut rest)?;
     }
     append_runs(bytes, run, text)
+}
+
+fn check_written_length(bytes: &[u8], text: &str) -> Result<(), MalformedString> {
+    if bytes.len() > ALWAYS_WRITABLE && modified_length(text) > u16::MAX.into() {
+        return Err(MalformedString);
+    }
+    Ok(())
 }
 
 #[inline]
@@ -292,7 +306,7 @@ fn long_ascii(bytes: &[u8]) -> bool {
 
 #[inline(never)]
 fn ascii_over_32(bytes: &[u8]) -> bool {
-    bytes.is_ascii()
+    bytes.len() <= ALWAYS_WRITABLE && bytes.is_ascii()
 }
 
 #[inline(always)]
