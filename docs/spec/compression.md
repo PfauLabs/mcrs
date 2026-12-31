@@ -22,6 +22,7 @@ and encryption on. The moment of that switch differs between the versions, and
   reads it.
 - **VarInt**: a signed 32-bit integer in 1 to 5 bytes. Each byte holds 7 data bits,
   the low group first. The high bit of a byte is set when one more byte follows.
+- **VarLong**: a signed 64-bit integer in 1 to 10 bytes, in the same form.
 - **Packet**: a VarInt packet id, then the fields of the packet.
 - **Packet size**: the number of bytes of a packet, the packet id included.
 - **Frame**: a length prefix, then the frame body.
@@ -42,13 +43,16 @@ and encryption on. The moment of that switch differs between the versions, and
 
 ### 0.2 Provenance and confidence
 
-This document uses the provenance labels of `registry.md`, section 0.3. None of
-the experiments in this document has been run. Each one is a proposal.
+This document uses the provenance labels of `registry.md`, section 0.3. The
+experiment of FRAME-013 is E1 of `nbt.md`. Each other experiment in this document is a proposal.
 
 ### 0.3 Artefacts cited
 
+- `docs/spec/fixtures/nbt-binary.json`: the results of the game for a VarInt and for a VarLong, in the
+  groups `var_ints` and `var_longs` (FRAME-013).
+
 No game-produced artefact in this repository shows a frame. A packet capture of a
-vanilla connection confirms each rule here. Section 4 lists the captures to make.
+vanilla connection confirms each other rule here.
 
 ### 0.4 ID prefixes
 
@@ -102,6 +106,36 @@ LOGIN-SW-003, and find a length prefix at the start of each decrypted frame.
 Provenance: `source_suggested`. Confidence: high. Experiment: send a vanilla
 server a LOGIN `hello` with one extra byte after the UUID. The server closes the
 connection.
+
+### FRAME-013: VarInt and VarLong
+
+- **Behavior:** the writer writes the smallest number of bytes. It writes a negative value as an
+  unsigned number with the same bits. Thus a negative VarInt has 5 bytes, and a negative VarLong has
+  10 bytes.
+- **Behavior:** the reader accepts a value with more bytes than necessary.
+- **Behavior:** these inputs are a decode error:
+  - an input that ends before a byte with the high bit clear;
+  - a VarInt whose byte 5 has the high bit set, or a VarLong whose byte 10 has the high bit set;
+  - a byte 5 of a VarInt above `0f`, or a byte 10 of a VarLong above `01`. The bits above these values
+    do not fit in the integer. This part is a deviation (FRAME-DEV-001).
+- **Postconditions:** a decode error in a packet closes the connection (FRAME-009).
+
+| Type | Bytes | Result |
+|------|-------|--------|
+| VarInt | `ff ff ff ff 0f` | -1 |
+| VarInt | `81 00` | 1 |
+| VarInt | `80 80 80 80 00` | 0 |
+| VarInt | `80` | decode error |
+| VarInt | `ff ff ff ff 8f 00` | decode error |
+| VarInt | `ff ff ff ff 1f`, `ff ff ff ff 7f`, `80 80 80 80 10` | decode error |
+| VarLong | `ff ff ff ff ff ff ff ff ff 01` | -1 |
+| VarLong | `81 00` | 1 |
+| VarLong | `80` | decode error |
+| VarLong | `ff ff ff ff ff ff ff ff ff 81 00` | decode error |
+| VarLong | `ff ff ff ff ff ff ff ff ff 03`, `80 80 80 80 80 80 80 80 80 02` | decode error |
+
+Provenance: `source_suggested_black_box_confirmed`; `design` for the bits that do not fit. Kind:
+wire; deviation for the bits that do not fit. Confidence: high.
 
 ## 2. Frames
 
@@ -319,7 +353,23 @@ serverbound frames of sizes from 64 to 255. They are compressed.
 
 ---
 
-## 4. Unresolved
+## 4. Intentional deviations
+
+### FRAME-DEV-001: Bits that do not fit in a VarInt or a VarLong
+
+- **Rule:** FRAME-013.
+- **Reference:** the reader ignores the bits that do not fit. Thus `ff ff ff ff 7f` is -1, and
+  `80 80 80 80 10` is 0.
+- **Reason:** such bytes are not the form of an integer. A reader that ignores them hides a defect of
+  the writer.
+- **Visible to the client:** no. No vanilla writer writes these bits. A client that writes them gets
+  the disconnect of FRAME-009.
+- **Bug reference:** none.
+- **Test:** the test expects a decode error for each case of the fixture with an excess bit.
+
+---
+
+## 5. Unresolved
 
 - **FQ-02: Sender behaviour at the limits** (FRAME-003, FRAME-006). The exact
   bytes that a vanilla sender writes before it closes the connection on a send

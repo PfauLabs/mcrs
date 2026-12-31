@@ -905,9 +905,9 @@ of the stack in NBT. That saved form is the tree that the writer of the saved st
 
 Only a Compound tag and a List tag count. A tag of each other kind adds no level, also an array
 tag. An empty Compound tag and an empty List tag count. A List tag counts also when its elements add
-no level (STK-TPL-011). A wrapper of `text-component.md`,
-TXT-NBT-002, is a Compound tag, thus it counts. The NBT reader counts in the same way. It refuses a
-Compound tag or a List tag at a level above 512 (TXT-NBT-005).
+no level (STK-TPL-011). A wrapper of `nbt.md`,
+NBT-LIST-004, is a Compound tag, thus it counts. The NBT reader counts in the same way. It refuses a
+Compound tag or a List tag at a level above 512 (NBT-DEP-001).
 
 The writer writes the map form of each value, also when the input has a short form. Thus the string
 form of an item template (STK-TPL-002) counts as a map with the key `id`. Each kind of nesting adds
@@ -2607,7 +2607,7 @@ NBT. The game gives it no meaning:
 | `(value)` | an NBT compound | each compound | necessary | one network NBT of the compound |
 
 The value is a tree of NBT tags. A list of the tree can hold elements of different tag kinds
-(`snbt.md`, SNBT-GR-003). The binary NBT of such a list follows `text-component.md`, TXT-NBT-002.
+(`snbt.md`, SNBT-GR-003). The binary NBT of such a list follows `nbt.md`, NBT-LIST-004.
 The saved form in NBT is the Compound tag. The reader of the saved form also accepts a string. It
 reads the string as SNBT (`snbt.md`, SNBT-ARG-004). The result must be a compound. Thus `"{}"` gives
 the empty compound, and `"[1,2]"` and `"{a:"` are errors. A number and a list are errors. The
@@ -2633,7 +2633,7 @@ provenance `source_suggested`, except the cases of experiment E28.
 
 The hash node of each tag kind is the node of STK-HSH-005 with the same name. A Compound tag is a
 map node, and a List tag is a list node. A list node holds the elements without the wrapper of
-TXT-NBT-002. For example, `{mixed:[1b,"a",{}]}` has the hash 767856123. The wire form is the
+NBT-LIST-004. For example, `{mixed:[1b,"a",{}]}` has the hash 767856123. The wire form is the
 network NBT of the compound, with the limits of STK-SHP-004.
 
 Equality: two values are equal when their trees are equal, with the tag kinds. Thus `1b` and `1`
@@ -3534,7 +3534,7 @@ units, the identifier has 32767 code units and is valid.
 `typed_nbt` of the shape file is part of one network NBT. The same applies to each string of a
 text (STK-SHP-004) and of the value of an entry of `predicates` of a block predicate. The wire form
 of such a string is a String tag. A String tag holds at most 65535 bytes of modified UTF-8
-(`text-component.md`, TXT-NBT-006). The limit is a number of bytes, not of code units. One UTF-16
+(`nbt.md`, NBT-STR-005). The limit is a number of bytes, not of code units. One UTF-16
 code unit takes 1 to 3 bytes. These statements apply to such a string in a component of a stack:
 
 1. The wire form and the saved form in NBT cannot hold a longer string, because the length of a
@@ -3564,7 +3564,14 @@ is the sum of the charges of its parts in this table:
 | a Long array with `N` elements | `24 + 8 × N` |
 | a List tag with `N` elements | `36 + 4 × N`, and the charge of each element |
 | a Compound tag | 48, and the charge of each entry |
-| an entry of a Compound tag, with a name of `K` UTF-16 code units | `28 + 2 × K + 36`, and the charge of its value |
+| the first entry of a Compound tag with a name of `K` UTF-16 code units | `28 + 2 × K + 36`, and the charge of its value |
+| each later entry of that Compound tag with the same name | `28 + 2 × K`, and the charge of its value |
+
+A name that occurs again thus adds its charge and the charge of its value, although the last value
+replaces the values before it (`nbt.md`, NBT-CMP-002). Only the number 36 is not repeated. For
+example, `{a:1,a:2}` with the entry `a` two times has the charge `48 + (28 + 2 + 36) + 12 + (28 + 2)
++ 12 = 168`. The fixture `docs/spec/fixtures/nbt-binary.json` holds this case. A wrapper of
+NBT-LIST-004 has the charge of a Compound tag with one entry.
 
 `L` and `K` count code units, not bytes. The charge of a network NBT starts at 0. It does not
 include the charge of another network NBT of the same stack. These statements apply:
@@ -3574,7 +3581,8 @@ include the charge of another network NBT of the same stack. These statements ap
 2. The reader of the saved form of a stack calculates the charge of each network NBT that the
    writer of the wire form writes for the stack. The reader refuses the stack when one charge is
    larger than 2097152, in NBT and in JSON. This is deviation D17.
-3. A writer must not write a network NBT with a charge larger than 2097152.
+3. The quota applies also to a write. A writer of the wire form gives an error for a network NBT with
+   a charge larger than 2097152, and it writes no such NBT.
 
 For example, the wire form of `minecraft:custom_data` is one network NBT. The value
 `{aaaaaaaaaaaaaaaaaaaaaaaaaa:[{},{},…]}` has a name of 26 code units and a list of 40326 empty
