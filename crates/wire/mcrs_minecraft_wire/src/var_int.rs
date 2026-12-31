@@ -111,15 +111,15 @@ fn decode_long_groups(input: &mut &[u8]) -> Result<u64> {
     Ok(value)
 }
 
-pub struct VarBytes<const N: usize> {
-    bytes: [u8; N],
+pub struct VarBytes {
+    bytes: [u8; 8],
     len: usize,
 }
 
-impl<const N: usize> VarBytes<N> {
+impl VarBytes {
     #[inline]
-    pub fn array(&self) -> &[u8; N] {
-        &self.bytes
+    pub fn word(&self) -> u64 {
+        u64::from_le_bytes(self.bytes)
     }
 
     #[inline]
@@ -139,14 +139,18 @@ impl VarInt {
         group_count(self.0.cast_unsigned() as u64)
     }
 
-    pub const fn to_bytes(self) -> VarBytes<{ Self::MAX_SIZE }> {
+    pub const fn to_bytes(self) -> VarBytes {
         let value = self.0.cast_unsigned() as u64;
-        let len = group_count(value);
-        let [a, b, c, d, e, ..] = mark(spread_five(value), len);
-        VarBytes {
-            bytes: [a, b, c, d, e],
-            len,
-        }
+        let (bytes, len) = match value {
+            0..0x80 => (value.to_le_bytes(), 1),
+            0x80..0x4000 => (mark(spread_five(value), 2), 2),
+            0x4000..0x20_0000 => (mark(spread_five(value), 3), 3),
+            _ => {
+                let len = group_count(value);
+                (mark(spread_five(value), len), len)
+            }
+        };
+        VarBytes { bytes, len }
     }
 
     #[inline]
