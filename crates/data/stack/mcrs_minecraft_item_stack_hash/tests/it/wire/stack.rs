@@ -1,4 +1,5 @@
 use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::TagRef;
 use std::num::NonZeroU8;
 
 use mcrs_minecraft_enchantment::Enchantments;
@@ -1027,8 +1028,8 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
                 write_saved(&from_saved, &IndexedNames).expect("the component has a saved form");
             assert!(
                 written
-                    .node("components")
-                    .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
+                    .get("components")
+                    .is_some_and(|written| NbtTag::Compound(patch).eq_unordered(written)),
                 "{component}"
             );
             checked += 1;
@@ -1076,8 +1077,8 @@ fn the_records_and_holders_that_the_game_wrote_read_and_write_back_in_the_saved_
             write_saved(&from_saved, &IndexedNames).expect("the component has a saved form");
         assert!(
             written
-                .node("components")
-                .is_some_and(|written| written.eq_unordered(&NbtTag::Compound(patch))),
+                .get("components")
+                .is_some_and(|written| NbtTag::Compound(patch).eq_unordered(written)),
             "{case}"
         );
     }
@@ -1231,14 +1232,14 @@ fn a_named_colour_equals_its_rgb_value_and_keeps_its_spelling() {
 
     for (stack, spelling) in [(&named, "red"), (&rgb, "#FF5555")] {
         let written = write_saved(stack, &IndexedNames).expect("the name has a saved form");
-        let Some(NbtTag::Compound(patch)) = written.node("components") else {
+        let Some(TagRef::Compound(patch)) = written.get("components") else {
             panic!("the stack has a patch");
         };
-        let Some(NbtTag::Compound(name)) = patch.node("minecraft:custom_name") else {
+        let Some(TagRef::Compound(name)) = patch.get("minecraft:custom_name") else {
             panic!("the name is a map");
         };
-        let color = name.node("color");
-        assert_eq!(color, Some(&NbtTag::String(spelling.into())));
+        let color = name.get("color");
+        assert_eq!(color, Some(NbtTag::String(spelling.into()).view()));
 
         let from_saved = read_saved(&written, &IndexedNames).expect("the written form reads");
         let from_wire = read_all(&wire(Some(stack)), read_wire)
@@ -1528,14 +1529,14 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
         .expect("the wire form of a block state reads")
         .expect("the stack is not empty");
     let written = write_saved(&read, &IndexedNames).expect("the stack has a saved form");
-    let Some(NbtTag::Compound(components)) = written.node("components") else {
+    let Some(TagRef::Compound(components)) = written.get("components") else {
         panic!("the stack has saved components");
     };
     let state = components
-        .node("minecraft:block_state")
+        .get("minecraft:block_state")
         .expect("the block state is saved");
     assert!(
-        state.eq_unordered(&NbtTag::Compound(saved(r#"{a:"2"}"#))),
+        NbtTag::Compound(saved(r#"{a:"2"}"#)).eq_unordered(state),
         "{state:?}"
     );
 }

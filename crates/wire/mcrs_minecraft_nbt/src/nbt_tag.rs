@@ -1131,9 +1131,10 @@ impl<'t> From<&'t NbtCompound> for CompoundRef<'t> {
 
 impl<K: Into<TagString>> FromIterator<(K, NbtTag)> for NbtCompound {
     fn from_iter<T: IntoIterator<Item = (K, NbtTag)>>(entries: T) -> Self {
-        let mut compound = NbtCompound::new();
-        compound.extend(entries);
-        compound
+        let entries = entries.into_iter().map(|(key, tag)| (key.into(), tag));
+        NbtCompound {
+            child_tags: unite_repeated_keys(entries.collect()),
+        }
     }
 }
 

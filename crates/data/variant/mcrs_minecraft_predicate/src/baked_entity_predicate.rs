@@ -204,7 +204,7 @@ impl BakedEntityPredicate {
         });
         let nbt = self.nbt.as_ref().is_none_or(|nbt| {
             let data = &mut scratch.entity;
-            data.child_tags.clear();
+            data.clear();
             world.saved_data(entity, data) && nbt.matches(data.view())
         });
         living

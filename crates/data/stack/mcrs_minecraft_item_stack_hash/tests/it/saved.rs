@@ -1,4 +1,6 @@
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_wire::Decode;
+use std::borrow::Cow;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -309,14 +311,10 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
     );
 
     let written = write_saved(&stack, &Names).expect("each entry has a saved form");
-    let Some(NbtTag::Compound(patch)) = written.node("components") else {
+    let Some(TagRef::Compound(patch)) = written.get("components") else {
         panic!("the writer wrote no patch: {}", write_compound(&written));
     };
-    let keys: Vec<&str> = patch
-        .child_tags
-        .iter()
-        .map(|(key, _)| key.as_str())
-        .collect();
+    let keys: Vec<Cow<'_, str>> = patch.iter().map(|(key, _)| key.as_str()).collect();
     assert_eq!(
         keys,
         [
@@ -833,16 +831,16 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let held = matches!(&read.patch()[..], [PatchEntry::Value(_)]);
         assert!(held, "{} {hex} is not decoded", value.kind);
         let written = write_saved(&read, &Names).expect("the component has a saved form");
-        let Some(NbtTag::Compound(patch)) = written.node("components") else {
+        let Some(TagRef::Compound(patch)) = written.get("components") else {
             panic!("the writer wrote no patch for {}", value.kind);
         };
         let key = format!("minecraft:{}", value.kind);
-        let written = patch.node(&key).expect("the writer wrote the component");
+        let written = patch.get(&key).expect("the writer wrote the component");
         let expected = tag_of(&bytes);
         if matches!(expected, NbtTag::Compound(_) | NbtTag::List(_)) {
-            assert!(written.eq_unordered(&expected), "{} {hex}", value.kind);
+            assert!(expected.eq_unordered(written), "{} {hex}", value.kind);
         } else {
-            assert_eq!(bytes_of(written), bytes, "{} {hex}", value.kind);
+            assert_eq!(bytes_of(&written.to_tag()), bytes, "{} {hex}", value.kind);
         }
         checked += 1;
     }

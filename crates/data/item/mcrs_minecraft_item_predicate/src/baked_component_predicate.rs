@@ -162,7 +162,7 @@ impl ComponentTest {
                     return Err(UNREADABLE);
                 };
                 let expected = NbtCompound::decode(&mut bytes).map_err(|_| UNREADABLE)?;
-                if expected.child_tags.is_empty() {
+                if expected.is_empty() {
                     Self::Always
                 } else {
                     Self::Never

@@ -586,8 +586,8 @@ impl<'a, L: NameIds + IdNames> Value<'a, L> {
                     return Err(S::Error::custom(walk.bad()));
                 };
                 let mut map = serializer.serialize_map(None)?;
-                for (key, value) in &compound.child_tags {
-                    map.serialize_entry(key, value)?;
+                for (key, value) in compound {
+                    map.serialize_entry(&key, &value)?;
                 }
                 map.serialize_entry(ID, &Named::plain(name))?;
                 map.end()

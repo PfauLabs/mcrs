@@ -649,10 +649,10 @@ fn a_client_gets_no_unknown_key_and_the_save_keeps_them() {
             input.insert(axis, 0);
         }
         let loaded = read_in_own_block(input.clone()).entity;
-        for (name, tag) in input.child_tags {
-            let kept = loaded.saved().node(&name);
+        for (name, tag) in input {
+            let kept = loaded.saved().get(&name);
             assert!(
-                kept.is_some_and(|kept| kept.eq_unordered(&tag)),
+                kept.is_some_and(|kept| tag.eq_unordered(kept)),
                 "{case}: the save of {name}: {kept:?}"
             );
         }
@@ -858,8 +858,12 @@ fn an_invalid_value_of_a_sent_key_keeps_the_block_entity_and_the_save() {
         let read = read_in_own_block(input.clone());
         assert!(read.fault.is_some(), "{saved}");
         let entry = read.entity;
-        for (name, tag) in input.child_tags {
-            assert_eq!(entry.saved().node(&name), Some(&tag), "{saved}: {name}");
+        for (name, tag) in input {
+            assert_eq!(
+                entry.saved().get(&name),
+                Some(tag.view()),
+                "{saved}: {name}"
+            );
         }
         let sent = entry
             .modelled()

@@ -441,10 +441,7 @@ fn put_in(tag: &mut NbtTag, path: &[&str], key: &str, value: NbtTag) -> Option<(
             Some(())
         }
         (NbtTag::Compound(compound), Some((head, rest))) => {
-            let (_, child) = compound
-                .child_tags
-                .iter_mut()
-                .find(|(name, _)| name == head)?;
+            let child = compound.get_mut(head)?;
             put_in(child, rest, key, value)
         }
         (NbtTag::List(items), Some((&"0", rest))) => put_in(items.first_mut()?, rest, key, value),

@@ -93,12 +93,16 @@ fn read_stack<L: NameIds>(saved: CompoundRef<'_>, names: &L) -> Result<ItemTempl
     Ok(stack)
 }
 
-pub fn read_saved_patch<L: NameIds>(saved: &NbtCompound, names: &L) -> Result<Patch, SavedError> {
+pub fn read_saved_patch<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
+    names: &L,
+) -> Result<Patch, SavedError> {
+    let saved = saved.into();
     if saved.levels() > MAX_DEPTH {
         return Err(SavedError::TooDeep);
     }
     let mut patch = Patch::default();
-    read_entries(saved.view(), names, &mut patch)?;
+    read_entries(saved, names, &mut patch)?;
     check_nbt_depth(&patch)?;
     Ok(patch)
 }
@@ -144,21 +148,25 @@ pub fn write_saved<L: NameIds + IdNames>(
     Ok(saved)
 }
 
-pub fn read_saved_template<L: NameIds>(
-    saved: &NbtTag,
+pub fn read_saved_template<'a, L: NameIds>(
+    saved: impl Into<TagRef<'a>>,
     names: &L,
 ) -> Result<ItemTemplate, SavedError> {
-    match saved {
-        NbtTag::String(id) => Ok(ItemTemplate::new(read_item(id, names)?, Count::ONE)),
-        NbtTag::Compound(saved) => read_saved(saved, names),
+    match saved.into() {
+        TagRef::String(id) => Ok(ItemTemplate::new(
+            read_item(&id.as_str(), names)?,
+            Count::ONE,
+        )),
+        TagRef::Compound(saved) => read_saved(saved, names),
         _ => Err(SavedError::BadItemId),
     }
 }
 
-pub fn read_saved_optional<L: NameIds>(
-    saved: &NbtCompound,
+pub fn read_saved_optional<'a, L: NameIds>(
+    saved: impl Into<CompoundRef<'a>>,
     names: &L,
 ) -> Result<Option<ItemTemplate>, SavedError> {
+    let saved = saved.into();
     if saved.is_empty() {
         Ok(None)
     } else {

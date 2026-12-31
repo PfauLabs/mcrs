@@ -1,3 +1,4 @@
+use mcrs_minecraft_nbt::TagRef;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_codec::Holder;
@@ -316,7 +317,7 @@ fn every_kind_round_trips_and_is_named_by_its_id() {
     assert_eq!(all.len(), TypedBlockEntity::KINDS.len());
     for entity in all {
         let compound = to_nbt_compound(&entity).unwrap();
-        let id = compound.get_string("id").unwrap();
+        let id = compound.get_str("id").unwrap();
         assert_eq!(entity.position(), POS);
         assert_eq!(entity.kind().as_static_str(), id);
         assert_eq!(
@@ -339,8 +340,8 @@ fn an_end_gateway_writes_its_exit_portal_as_an_int_array_and_defaults_its_age() 
     };
     let written = to_nbt_compound(&TypedBlockEntity::EndGateway(gateway)).unwrap();
     assert_eq!(
-        written.node("exit_portal"),
-        Some(&NbtTag::from(vec![5, 6, 7]))
+        written.get("exit_portal"),
+        Some(NbtTag::from(vec![5, 6, 7]).view())
     );
     let mut compound = NbtCompound::new();
     compound.insert("id", "minecraft:end_gateway".to_owned());
@@ -419,7 +420,7 @@ fn items_are_saved_even_when_empty_unless_a_loot_table_stands_for_them() {
     ];
     for (name, entity, has_items) in cases {
         let saved = to_nbt_compound(&entity).unwrap();
-        assert_eq!(saved.node("Items").is_some(), has_items, "{name}");
+        assert_eq!(saved.get("Items").is_some(), has_items, "{name}");
     }
     for (loot, has_seed) in [(None, false), (table, true)] {
         let seeded = ContainerData {
@@ -427,7 +428,7 @@ fn items_are_saved_even_when_empty_unless_a_loot_table_stands_for_them() {
             ..container(loot)
         };
         let saved = to_nbt_compound(&TypedBlockEntity::Chest(seeded)).unwrap();
-        assert_eq!(saved.node("LootTableSeed").is_some(), has_seed, "{loot:?}");
+        assert_eq!(saved.get("LootTableSeed").is_some(), has_seed, "{loot:?}");
     }
 }
 
@@ -448,17 +449,17 @@ fn hopper_keeps_array_tags_through_a_nbt_round_trip() {
     let loaded: HopperData = from_tag(saved).unwrap();
     let loaded_components = loaded.container.components.as_ref().unwrap();
     assert!(
-        matches!(loaded_components.node("ints"), Some(NbtTag::IntArray(_))),
+        matches!(loaded_components.get("ints"), Some(TagRef::IntArray(_))),
         "{:?}",
-        loaded_components.node("ints")
+        loaded_components.get("ints")
     );
     assert!(matches!(
-        loaded_components.node("longs"),
-        Some(NbtTag::LongArray(_))
+        loaded_components.get("longs"),
+        Some(TagRef::LongArray(_))
     ));
     assert!(matches!(
-        loaded_components.node("bytes"),
-        Some(NbtTag::ByteArray(_))
+        loaded_components.get("bytes"),
+        Some(TagRef::ByteArray(_))
     ));
     assert_eq!(loaded, hopper);
 }
@@ -487,10 +488,10 @@ fn short_timers_load_as_ints_and_save_as_ints() {
     assert_eq!(data.lit_total_time, 3);
     assert_eq!(data.speed_multiplier, 1.0);
     let compound = to_nbt_compound(&entity).unwrap();
-    assert_eq!(compound.node("cooking_time_spent"), Some(&NbtTag::Int(12)));
-    assert_eq!(compound.node("lit_total_time"), Some(&NbtTag::Int(3)));
-    assert_eq!(compound.node("speed_multiplier"), Some(&NbtTag::Float(1.0)));
-    assert!(compound.node("RecipesUsed").is_none());
+    assert_eq!(compound.get("cooking_time_spent"), Some(TagRef::Int(12)));
+    assert_eq!(compound.get("lit_total_time"), Some(TagRef::Int(3)));
+    assert_eq!(compound.get("speed_multiplier"), Some(TagRef::Float(1.0)));
+    assert!(compound.get("RecipesUsed").is_none());
 }
 
 #[test]
@@ -519,8 +520,8 @@ fn text_collapses_a_bare_literal_and_keeps_a_styled_one() {
         &Some(Text::Rich(NbtTag::Compound(styled.clone())))
     );
     assert_eq!(
-        to_nbt_compound(&banner).unwrap().node("CustomName"),
-        Some(&NbtTag::Compound(styled))
+        to_nbt_compound(&banner).unwrap().get("CustomName"),
+        Some(NbtTag::Compound(styled).view())
     );
 }
 
@@ -549,8 +550,8 @@ fn defaults_fill_what_a_template_omits() {
     };
     assert_eq!(listener, fresh_listener());
     assert_eq!(
-        listener.node_compound("selector").unwrap().node("tick"),
-        Some(&NbtTag::Long(-1))
+        listener.get_compound("selector").unwrap().get("tick"),
+        Some(TagRef::Long(-1))
     );
     let vault = load("minecraft:vault");
     let TypedBlockEntity::Vault { config, .. } = &vault else {
@@ -558,16 +559,20 @@ fn defaults_fill_what_a_template_omits() {
     };
     assert_eq!(config, &VaultConfig::default());
     let saved = to_nbt_compound(&vault).unwrap();
-    let config = saved.node_compound("config").unwrap();
-    assert!(config.node("loot_table").is_none());
-    assert!(config.node("activation_range").is_none());
+    let config = saved.get_compound("config").unwrap();
+    assert!(config.get("loot_table").is_none());
+    assert!(config.get("activation_range").is_none());
     assert_eq!(
-        config.node_compound("key_item").unwrap().get_string("id"),
+        config
+            .get_compound("key_item")
+            .unwrap()
+            .get_str("id")
+            .as_deref(),
         Some("minecraft:trial_key")
     );
     assert_eq!(
-        saved.node("shared_data"),
-        Some(&NbtTag::Compound(NbtCompound::new()))
+        saved.get("shared_data"),
+        Some(NbtTag::Compound(NbtCompound::new()).view())
     );
     let TypedBlockEntity::Hopper(hopper) = load("minecraft:hopper") else {
         panic!("a hopper");
@@ -602,8 +607,8 @@ fn a_sign_drops_filtered_messages_equal_to_its_messages() {
         components: None,
     };
     let compound = to_nbt_compound(&sign).unwrap();
-    assert_eq!(compound.node("is_waxed"), Some(&NbtTag::Byte(0)));
-    assert!(compound.node("allow_op_features").is_none());
+    assert_eq!(compound.get("is_waxed"), Some(TagRef::Byte(0)));
+    assert!(compound.get("allow_op_features").is_none());
     let TypedBlockEntity::Sign {
         front_text,
         back_text,
@@ -641,16 +646,16 @@ fn a_saved_item_list_is_kept_as_written() {
     chest.insert("Items", items.clone());
     let read = TypedBlockEntity::from_compound(&chest).unwrap();
     let written = to_nbt_compound(&read).unwrap();
-    let only_items = |tag: Option<&NbtTag>| {
+    let only_items = |tag: Option<TagRef<'_>>| {
         let mut compound = NbtCompound::new();
-        compound.insert("Items", tag.unwrap().clone());
+        compound.insert("Items", tag.unwrap().to_tag());
         let mut network = Vec::new();
         compound.write_network(&mut network).unwrap();
         network
     };
     assert_eq!(
-        only_items(written.node("Items")),
-        only_items(Some(&items)),
+        only_items(written.get("Items")),
+        only_items(Some(items.view())),
         "the reader keeps the slot first, the unknown key and the count 100"
     );
 }
@@ -664,7 +669,7 @@ fn with_unknown_keys(tag: &mut NbtTag) {
 }
 
 fn with_unknown_keys_in(compound: &mut NbtCompound) {
-    for (_, child) in &mut compound.child_tags {
+    for (_, child) in compound.iter_mut() {
         with_unknown_keys(child);
     }
     compound.insert("unmodelled", 7);
@@ -683,7 +688,7 @@ fn unknown_keys_of_every_typed_kind_survive_load_save_and_a_move() {
         let stored = to_nbt_compound(&entity).unwrap();
         let mut input = read_in_own_block(stored).entity.saved().clone();
         with_unknown_keys_in(&mut input);
-        let id = input.get_string("id").unwrap().to_owned();
+        let id = input.get_str("id").unwrap().into_owned();
         let saved = read_in_own_block(input.clone()).entity;
         assert!(!saved.is_opaque(), "{id}");
         assert_same(saved.saved(), &input, &id);
@@ -717,7 +722,7 @@ fn a_position_of_any_number_type_is_stored_as_ints() {
                 Some(BlockPos::new(7, -2, 3)),
                 "{id} {x:?}"
             );
-            assert_eq!(saved.saved().node("x"), Some(&NbtTag::Int(7)), "{id} {x:?}");
+            assert_eq!(saved.saved().get("x"), Some(TagRef::Int(7)), "{id} {x:?}");
         }
     }
 }
@@ -803,9 +808,7 @@ fn a_stack_that_does_not_decode_leaves_its_block_entity_in_the_world() {
             assert!(loaded.fault.is_some(), "{kind:?} {count}");
             assert!(!loaded.entity.is_opaque(), "{kind:?} {count}");
             let mut saved = loaded.entity.saved().clone();
-            saved
-                .child_tags
-                .retain(|(key, _)| compound.node(key).is_some());
+            saved.retain(|key, _| compound.contains_key(key));
             assert!(
                 NbtTag::Compound(saved).eq_unordered(&NbtTag::Compound(compound)),
                 "{kind:?} {count}"

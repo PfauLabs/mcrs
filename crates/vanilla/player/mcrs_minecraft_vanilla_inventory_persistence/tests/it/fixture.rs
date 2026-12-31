@@ -1,3 +1,5 @@
+use mcrs_minecraft_nbt::{CompoundRef, TagRef};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
@@ -127,9 +129,9 @@ pub fn slotted(slot: i8, name: &str, count: i32) -> NbtCompound {
     saved
 }
 
-pub fn by_key(saved: &NbtCompound) -> BTreeMap<&str, &NbtTag> {
+pub fn by_key<'a>(saved: impl Into<CompoundRef<'a>>) -> BTreeMap<Cow<'a, str>, TagRef<'a>> {
     saved
-        .child_tags
+        .into()
         .iter()
         .map(|(key, value)| (key.as_str(), value))
         .collect()

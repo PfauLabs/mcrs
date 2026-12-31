@@ -580,21 +580,16 @@ impl Serialize for Action {
             Action::Dynamic(action) => action.serialize(s),
             Action::Static(event) => {
                 let mut written = to_nbt_compound(event).map_err(S::Error::custom)?;
-                let (_, name) = written
-                    .child_tags
-                    .extract_if(.., |(key, _)| key == field_name::ACTION)
-                    .next()
+                let name = written
+                    .remove(field_name::ACTION)
                     .ok_or_else(|| S::Error::custom("a click event writes no action"))?;
                 let NbtTag::String(name) = name else {
                     return Err(S::Error::custom("a click event writes a non-string action"));
                 };
-                let mut child_tags = Vec::with_capacity(written.child_tags.len() + 1);
-                child_tags.push((
-                    field_name::TYPE.into(),
-                    NbtTag::from(format!("minecraft:{name}")),
-                ));
-                child_tags.append(&mut written.child_tags);
-                written.child_tags = child_tags;
+                let kind = NbtTag::from(format!("minecraft:{name}"));
+                let written: NbtCompound = core::iter::once((field_name::TYPE.into(), kind))
+                    .chain(written)
+                    .collect();
                 written.serialize(s)
             }
         }

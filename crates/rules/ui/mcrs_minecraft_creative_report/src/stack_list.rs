@@ -20,7 +20,7 @@ impl StackList {
             let mut members = stacks
                 .iter()
                 .enumerate()
-                .filter(|(_, saved)| group.holds(saved))
+                .filter(|(_, saved)| group.holds(saved.view()))
                 .map(|(index, _)| index);
             let Some(start) = members.next() else {
                 continue;

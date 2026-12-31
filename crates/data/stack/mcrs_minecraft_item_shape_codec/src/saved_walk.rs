@@ -1,5 +1,7 @@
+use alloc::borrow::Cow;
 use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::TagRef;
@@ -216,29 +218,30 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
             | Shape::Byte(_)
             | Shape::FixedInt(IntForm::Plain | IntForm::IntColour)
             | Shape::Long
-            | Shape::Double => number(tag).map(drop),
+            | Shape::Double => number(tag.view()).map(drop),
             Shape::Int { min, max, .. } => {
-                let int = number(tag)?.int().ok_or(ShapeError::Malformed)?;
+                let int = number(tag.view())?.int().ok_or(ShapeError::Malformed)?;
                 check((*min..=*max).contains(&int))
             }
-            Shape::Float(range) => float(*range, tag),
-            Shape::FixedInt(IntForm::Colour) => match Scalar::of_tag(tag) {
+            Shape::Float(range) => float(*range, tag.view()),
+            Shape::FixedInt(IntForm::Colour) => match Scalar::of_tag(tag.view()) {
                 Some(_) => Ok(()),
-                None => numbers(tag, CHANNELS),
+                None => numbers(tag.view(), CHANNELS),
             },
-            Shape::Position => numbers(tag, CHANNELS),
+            Shape::Position => numbers(tag.view(), CHANNELS),
             Shape::String { max, chars } => {
-                let text = string(tag)?;
-                check(string_fits(text, *max, *chars))
+                let text = string(tag.view())?;
+                check(string_fits(&text, *max, *chars))
             }
-            Shape::Name => location(string(tag)?).map(drop),
+            Shape::Name => location(&string(tag.view())?).map(drop),
             Shape::TagName => {
-                let tag = string(tag)?.strip_prefix(TAG_MARKER);
-                location(tag.ok_or(ShapeError::Malformed)?).map(drop)
+                let text = string(tag.view())?;
+                let name = text.strip_prefix(TAG_MARKER);
+                location(name.ok_or(ShapeError::Malformed)?).map(drop)
             }
             Shape::Entry(table) => entry(*table, tag, sink),
             Shape::Word(words) => {
-                let text = string(tag)?;
+                let text = string(tag.view())?;
                 check(words.iter().any(|word| word.name == text))
             }
             Shape::Text => match tag {
@@ -247,8 +250,8 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
                 }
                 _ => Err(ShapeError::Malformed),
             },
-            Shape::Nbt(form) => nbt(*form, tag),
-            Shape::TypedNbt(_) => typed_nbt(tag),
+            Shape::Nbt(form) => nbt(*form, tag.view()),
+            Shape::TypedNbt(_) => typed_nbt(tag.view()),
             Shape::SavedNbt(item) => self.value(*item, tag, sink),
             Shape::Bounds(_) => bounds(tag),
             Shape::EntryOrInline {
@@ -275,7 +278,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
             }
             Shape::Set { item } => self.list(*item, 0, u32::MAX, Single::List, tag, sink),
             Shape::Multimap { item, max, .. } => match tag {
-                NbtTag::Compound(map) => multimap(map, *max),
+                NbtTag::Compound(map) => multimap(map.view(), *max),
                 tag => self.list(*item, 0, *max, Single::List, tag, sink),
             },
             Shape::Map { key, value } => self.map(*key, *value, tag, sink),
@@ -379,24 +382,26 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         let map = compound(tag)?;
-        for at in 0..map.child_tags.len() {
-            let Some((name, child)) = map.child_tags.get_mut(at) else {
-                break;
-            };
-            let read = (name.as_ptr(), name.len());
-            let mut named = NbtTag::from(core::mem::take(name));
-            let walked = self.value(key, &mut named, sink);
-            if let NbtTag::String(mapped) = named {
-                *name = mapped;
-            }
-            walked?;
-            let replaced = read != (name.as_ptr(), name.len());
-            self.value(value, child, sink)?;
-            if replaced {
-                check(!repeated(&map.child_tags, at))?;
-            }
-        }
-        Ok(())
+        let entries = map.len();
+        let mut walked = Ok(());
+        *map = core::mem::take(map)
+            .into_iter()
+            .map(|(mut name, mut child)| {
+                if walked.is_ok() {
+                    let mut named = NbtTag::from(core::mem::take(&mut name));
+                    walked = self.value(key, &mut named, sink);
+                    if let NbtTag::String(mapped) = named {
+                        name = mapped;
+                    }
+                }
+                if walked.is_ok() {
+                    walked = self.value(value, &mut child, sink);
+                }
+                (name, child)
+            })
+            .collect();
+        walked?;
+        check(map.len() == entries)
     }
 
     fn keyed_map<S: SavedSink>(
@@ -407,7 +412,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         let map = compound(tag)?;
-        check(count_fits(map.child_tags.len(), 0, max))?;
+        check(count_fits(map.len(), 0, max))?;
         match roots {
             Roots::Component => {
                 if S::REWRITES {
@@ -530,7 +535,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
         };
         let map = compound(tag)?;
         let index = {
-            let name = child(map, key).ok_or(ShapeError::Malformed)?;
+            let name = map.get_mut(key).ok_or(ShapeError::Malformed)?;
             if let Some(registry) = registry.filter(|_| matches!(name, NbtTag::String(_))) {
                 sink.entry(registry, name)?;
             }
@@ -616,7 +621,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
         sink: &mut S,
     ) -> Result<(), ShapeError> {
         for field in fields {
-            let given = match (field.held, child(map, field.name)) {
+            let given = match (field.held, map.get_mut(field.name)) {
                 (Held::Yes, Some(child)) => match field.read {
                     Read::Strict => {
                         self.value(field.shape, child, sink)?;
@@ -628,7 +633,7 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
                     }
                     Read::Lenient => {
                         if S::REWRITES {
-                            map.child_tags.retain(|(name, _)| name != field.name);
+                            map.retain(|name, _| name != field.name);
                         }
                         false
                     }
@@ -650,8 +655,8 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
         };
         if S::REWRITES {
             let (mut id, mut components) = (None, None);
-            for (name, child) in &mut map.child_tags {
-                match (name.as_str(), child) {
+            for (name, child) in map.iter_mut() {
+                match (name, child) {
                     (ID, NbtTag::String(item)) => {
                         id.get_or_insert(item.as_str());
                     }
@@ -666,15 +671,15 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
             }
         }
         let mut named = false;
-        for (name, child) in &mut map.child_tags {
-            match (name.as_str(), child) {
+        for (name, child) in map.iter_mut() {
+            match (name, child) {
                 (ID, id @ NbtTag::String(_)) => {
                     item(id, sink)?;
                     named = true;
                 }
                 (ID, _) => return Err(ShapeError::Malformed),
                 (COUNT, count) => {
-                    let count = number(count)?.int().ok_or(ShapeError::Malformed)?;
+                    let count = number(count.view())?.int().ok_or(ShapeError::Malformed)?;
                     check((1..=MAX_COUNT).contains(&count))?;
                 }
                 (COMPONENTS, NbtTag::Compound(components)) => {
@@ -699,11 +704,11 @@ impl<'t, 'n, L: NameIds> Walk<'t, 'n, L> {
         check(count_fits(slots.len(), 0, max))?;
         for slot in slots {
             let map = compound(slot)?;
-            let slot = number(child(map, SLOT).ok_or(ShapeError::Malformed)?)?
+            let slot = number(map.get(SLOT).ok_or(ShapeError::Malformed)?)?
                 .int()
                 .ok_or(ShapeError::Malformed)?;
             check(u32::try_from(slot).is_ok_and(|slot| slot < max))?;
-            self.stack(child(map, ITEM).ok_or(ShapeError::Malformed)?, sink)?;
+            self.stack(map.get_mut(ITEM).ok_or(ShapeError::Malformed)?, sink)?;
         }
         Ok(())
     }
@@ -745,25 +750,25 @@ fn compound(tag: &mut NbtTag) -> Result<&mut NbtCompound, ShapeError> {
     }
 }
 
-fn number(tag: &NbtTag) -> Result<Scalar<'_>, ShapeError> {
+fn number<'t>(tag: TagRef<'_>) -> Result<Scalar<'t>, ShapeError> {
     Scalar::of_tag(tag).ok_or(ShapeError::Malformed)
 }
 
-fn float(range: FloatRange, tag: &NbtTag) -> Result<(), ShapeError> {
+fn float(range: FloatRange, tag: TagRef<'_>) -> Result<(), ShapeError> {
     check(range.contains(number(tag)?.float().ok_or(ShapeError::Malformed)?))
 }
 
-fn numbers(tag: &NbtTag, count: usize) -> Result<(), ShapeError> {
+fn numbers(tag: TagRef<'_>, count: usize) -> Result<(), ShapeError> {
     let length = match tag {
-        NbtTag::List(list) => {
-            for element in list {
+        TagRef::List(list) => {
+            for element in list.iter() {
                 number(element)?;
             }
             list.len()
         }
-        NbtTag::ByteArray(array) => array.len(),
-        NbtTag::IntArray(array) => array.len(),
-        NbtTag::LongArray(array) => array.len(),
+        TagRef::ByteArray(array) => array.len(),
+        TagRef::IntArray(array) => array.len(),
+        TagRef::LongArray(array) => array.len(),
         _ => return Err(ShapeError::Malformed),
     };
     check(length == count)
@@ -772,11 +777,11 @@ fn numbers(tag: &NbtTag, count: usize) -> Result<(), ShapeError> {
 fn bounds(tag: &mut NbtTag) -> Result<(), ShapeError> {
     let map = match tag {
         NbtTag::Compound(map) => map,
-        tag => return number(tag).map(drop),
+        tag => return number(tag.view()).map(drop),
     };
     let mut bound = |key: &str| {
-        child(map, key)
-            .map(|tag| number(tag)?.double().ok_or(ShapeError::Malformed))
+        map.get_mut(key)
+            .map(|tag| number(tag.view())?.double().ok_or(ShapeError::Malformed))
             .transpose()
     };
     match (bound(MIN)?, bound(MAX)?) {
@@ -785,21 +790,11 @@ fn bounds(tag: &mut NbtTag) -> Result<(), ShapeError> {
     }
 }
 
-fn string(tag: &NbtTag) -> Result<&str, ShapeError> {
+fn string(tag: TagRef<'_>) -> Result<Cow<'_, str>, ShapeError> {
     match tag {
-        NbtTag::String(text) => Ok(text),
+        TagRef::String(text) => Ok(text.as_str()),
         _ => Err(ShapeError::Malformed),
     }
-}
-
-fn repeated(entries: &[(TagString, NbtTag)], at: usize) -> bool {
-    let Some((name, _)) = entries.get(at) else {
-        return false;
-    };
-    entries
-        .iter()
-        .enumerate()
-        .any(|(other, (held, _))| other != at && held == name)
 }
 
 fn location(text: &str) -> Result<ResourceLocation<'_>, ShapeError> {
@@ -848,42 +843,36 @@ fn item<S: SavedSink>(tag: &mut NbtTag, sink: &mut S) -> Result<(), ShapeError> 
     sink.entry(NameTable::Item, tag)
 }
 
-fn nbt(form: NbtForm, tag: &NbtTag) -> Result<(), ShapeError> {
+fn nbt(form: NbtForm, tag: TagRef<'_>) -> Result<(), ShapeError> {
     match (form, tag) {
         (NbtForm::Network, _)
-        | (NbtForm::Snbt | NbtForm::Compound, NbtTag::String(_) | NbtTag::Compound(_)) => Ok(()),
+        | (NbtForm::Snbt | NbtForm::Compound, TagRef::String(_) | TagRef::Compound(_)) => Ok(()),
         (NbtForm::Snbt | NbtForm::Compound, _) => Err(ShapeError::Malformed),
     }
 }
 
-fn typed_nbt(tag: &NbtTag) -> Result<(), ShapeError> {
+fn typed_nbt(tag: TagRef<'_>) -> Result<(), ShapeError> {
     match tag {
-        NbtTag::String(_) => Ok(()),
-        NbtTag::Compound(map) => match map.node(ID) {
-            Some(NbtTag::String(id)) => location(id).map(drop),
+        TagRef::String(_) => Ok(()),
+        TagRef::Compound(map) => match map.get(ID) {
+            Some(TagRef::String(id)) => location(&id.as_str()).map(drop),
             _ => Err(ShapeError::Malformed),
         },
         _ => Err(ShapeError::Malformed),
     }
 }
 
-fn multimap(map: &NbtCompound, max: u32) -> Result<(), ShapeError> {
+fn multimap(map: CompoundRef<'_>, max: u32) -> Result<(), ShapeError> {
     let mut count: usize = 0;
-    for (_, values) in &map.child_tags {
-        let NbtTag::List(values) = values else {
+    for (_, values) in map.iter() {
+        let TagRef::List(values) = values else {
             return Err(ShapeError::Malformed);
         };
-        for value in values {
+        for value in values.iter() {
             string(value)?;
         }
         count = count.saturating_add(values.len());
     }
     let within = |count: usize| count_fits(count, 0, max);
-    check(within(map.child_tags.len()) && within(count))
-}
-
-fn child<'m>(map: &'m mut NbtCompound, key: &str) -> Option<&'m mut NbtTag> {
-    map.child_tags
-        .iter_mut()
-        .find_map(|(name, tag)| (name == key).then_some(tag))
+    check(within(map.len()) && within(count))
 }

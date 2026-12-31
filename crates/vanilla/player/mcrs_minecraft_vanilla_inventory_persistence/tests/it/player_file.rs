@@ -1,3 +1,5 @@
+use mcrs_minecraft_nbt::TagRef;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use bevy_ecs::hierarchy::Children;
@@ -103,9 +105,9 @@ fn inv_sav_001_002_a_file_loads_into_its_slots_and_an_autosave_writes_it_back() 
     }
 }
 
-fn components(saved: &NbtCompound) -> Option<BTreeMap<&str, &NbtTag>> {
-    match saved.node("components") {
-        Some(NbtTag::Compound(components)) => Some(by_key(components)),
+fn components(saved: &NbtCompound) -> Option<BTreeMap<Cow<'_, str>, TagRef<'_>>> {
+    match saved.get("components") {
+        Some(TagRef::Compound(components)) => Some(by_key(components)),
         _ => None,
     }
 }

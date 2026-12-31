@@ -80,13 +80,13 @@ fn walk_tag<L: NameIds + IdNames>(tag: &mut NbtTag, names: &L) -> bool {
 }
 
 fn walk_compound<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) -> bool {
-    let item = matches!(compound.node(ID), Some(NbtTag::String(_)));
-    let custom = matches!(compound.node(ACTION), Some(NbtTag::String(action)) if action == CUSTOM);
+    let item = matches!(compound.get(ID), Some(TagRef::String(_)));
+    let custom = compound.get_str(ACTION).as_deref() == Some(CUSTOM);
     let mut replaced = false;
-    for (key, child) in &mut compound.child_tags {
+    for (key, child) in compound.iter_mut() {
         replaced |= match child {
-            _ if custom && key.as_str() == PAYLOAD => false,
-            NbtTag::Compound(components) if item && key.as_str() == COMPONENTS => {
+            _ if custom && key == PAYLOAD => false,
+            NbtTag::Compound(components) if item && key == COMPONENTS => {
                 list_components(components, names)
             }
             _ => walk_tag(child, names),
@@ -97,9 +97,9 @@ fn walk_compound<L: NameIds + IdNames>(compound: &mut NbtCompound, names: &L) ->
 
 fn list_components<L: NameIds + IdNames>(components: &mut NbtCompound, names: &L) -> bool {
     let mut replaced = false;
-    for (name, value) in &mut components.child_tags {
-        if holds_tag(value)
-            && let Some(listed) = listed_component(name, value, names)
+    for (name, value) in components.iter_mut() {
+        if holds_tag(value.view())
+            && let Some(listed) = listed_component(name, value.view(), names)
         {
             *value = listed;
             replaced = true;
@@ -108,20 +108,24 @@ fn list_components<L: NameIds + IdNames>(components: &mut NbtCompound, names: &L
     replaced
 }
 
-fn holds_tag(tag: &NbtTag) -> bool {
+fn holds_tag(tag: TagRef<'_>) -> bool {
     match tag {
-        NbtTag::String(text) => text.as_bytes().contains(&TAG),
-        NbtTag::Compound(compound) => compound.child_tags.iter().any(|(_, tag)| holds_tag(tag)),
-        NbtTag::List(list) => list.iter().any(holds_tag),
+        TagRef::String(text) => text.as_str().as_bytes().contains(&TAG),
+        TagRef::Compound(compound) => compound.iter().any(|(_, tag)| holds_tag(tag)),
+        TagRef::List(list) => list.iter().any(holds_tag),
         _ => false,
     }
 }
 
-fn listed_component<L: NameIds + IdNames>(name: &str, value: &NbtTag, names: &L) -> Option<NbtTag> {
+fn listed_component<L: NameIds + IdNames>(
+    name: &str,
+    value: TagRef<'_>,
+    names: &L,
+) -> Option<NbtTag> {
     let name = ResourceLocation::parse(name)?;
     let component = ComponentType(names.id(NameTable::DataComponentType, name)?);
     let root = SHAPES.component_root(component)?;
-    let mut listed = value.clone();
+    let mut listed = value.to_tag();
     let mut listing = Listing {
         names,
         replaced: false,

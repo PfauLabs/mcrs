@@ -35,12 +35,11 @@ struct Canonical;
 impl TextMap<ItemHover, ItemHover> for Canonical {
     fn item(&self, item: &ItemHover) -> Result<ItemHover, ResolveError> {
         let mut item = item.clone();
-        for (key, value) in &mut item.components.child_tags {
-            if let Some((full, written)) = canonical_component(key, value.view()) {
-                *key = full.into();
-                *value = written;
-            }
-        }
+        item.components.rename_keys(|key, value| {
+            let (full, written) = canonical_component(key, value.view())?;
+            *value = written;
+            (full != key).then(|| full.into())
+        });
         Ok(item)
     }
 

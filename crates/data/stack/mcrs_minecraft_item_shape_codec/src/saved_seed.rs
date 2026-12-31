@@ -11,6 +11,7 @@ use mcrs_minecraft_data_value::free_nbt;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt_serde::from_compound;
@@ -175,8 +176,11 @@ pub(crate) fn check_events<L: NameIds>(
     SavedReader::new(table, root, names).events(text)
 }
 
-pub fn check_dialog<L: NameIds>(dialog: &NbtCompound, names: &L) -> Result<(), ShapeError> {
-    SavedReader::new(SHAPES, ENTITY_COMPONENTS_ROOT, names).dialog(dialog)
+pub fn check_dialog<'a, L: NameIds>(
+    dialog: impl Into<CompoundRef<'a>>,
+    names: &L,
+) -> Result<(), ShapeError> {
+    SavedReader::new(SHAPES, ENTITY_COMPONENTS_ROOT, names).dialog(dialog.into())
 }
 
 pub const MAX_NESTED_EVENTS: u8 = 16;
@@ -1530,11 +1534,7 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
         let NbtTag::Compound(mut compound) = tag else {
             return Err(self.bad());
         };
-        let (_, id) = compound
-            .child_tags
-            .extract_if(.., |(key, _)| key == ID)
-            .next()
-            .ok_or(self.bad())?;
+        let id = compound.remove(ID).ok_or(self.bad())?;
         let NbtTag::String(id) = id else {
             return Err(self.bad());
         };
@@ -1586,11 +1586,11 @@ impl<'t, L: NameIds> SavedReader<'t, L> {
     fn dialog_ref(self, dialog: &DialogRef) -> Result<(), ShapeError> {
         match dialog {
             DialogRef::Reference(id) => self.entry_id(NameTable::Dialog, id.as_str()).map(drop),
-            DialogRef::Inline(inline) => self.nested()?.dialog(inline),
+            DialogRef::Inline(inline) => self.nested()?.dialog(inline.view()),
         }
     }
 
-    fn dialog(self, inline: &NbtCompound) -> Result<(), ShapeError> {
+    fn dialog(self, inline: CompoundRef<'_>) -> Result<(), ShapeError> {
         let mut dialog: Dialog = from_compound(inline).map_err(|_| self.bad())?;
         dialog.try_for_each_part(&mut |part| match part {
             DialogPart::Text(text) => self.events(text),

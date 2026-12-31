@@ -9,6 +9,7 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::{ComponentPatchFile, InternedNames, Saved};
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
+use mcrs_minecraft_nbt::CompoundRef;
 use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_minecraft_nbt::NbtTag;
 use mcrs_minecraft_nbt::TagRef;
@@ -118,13 +119,13 @@ impl Serialize for SavedItem {
         SavedItemOut {
             id: &self.id,
             count: Bounded(i32::from(self.count.get())),
-            components: ShapedComponents(&self.components),
+            components: ShapedComponents(self.components.view()),
         }
         .serialize(serializer)
     }
 }
 
-struct ShapedComponents<'a>(&'a NbtCompound);
+struct ShapedComponents<'a>(CompoundRef<'a>);
 
 impl ShapedComponents<'_> {
     fn is_empty(&self) -> bool {
@@ -136,16 +137,17 @@ impl Serialize for ShapedComponents<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let names = interned_names(self.0);
         let mut bytes = Vec::new();
-        let mut map = serializer.serialize_map(Some(self.0.child_tags.len()))?;
-        for (key, value) in &self.0.child_tags {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (key, value) in self.0.iter() {
+            let key = key.as_str();
             if key.starts_with(REMOVAL_MARKER) {
-                map.serialize_entry(key, &NbtCompound::new())?;
+                map.serialize_entry(&key, &NbtCompound::new())?;
                 continue;
             }
             bytes.clear();
-            let (_, saved) = shaped(key, value.view(), &names, &mut bytes)
+            let (_, saved) = shaped(&key, value, &names, &mut bytes)
                 .ok_or_else(|| S::Error::custom(SavedItemError::Component(key.to_string())))?;
-            map.serialize_entry(key, &saved)?;
+            map.serialize_entry(&key, &saved)?;
         }
         map.end()
     }
@@ -153,21 +155,21 @@ impl Serialize for ShapedComponents<'_> {
 
 const REMOVAL_MARKER: char = '!';
 
-fn interned_names(components: &NbtCompound) -> InternedNames {
-    let entries = &components.child_tags;
+fn interned_names(components: CompoundRef<'_>) -> InternedNames {
     InternedNames::of(
-        entries.iter().map(|(key, _)| key.as_str()),
-        entries.iter().map(|(_, value)| value.into()),
+        components.iter().map(|(key, _)| key.as_str()),
+        components.iter().map(|(_, value)| value.into()),
     )
 }
 
 fn canonical(components: NbtCompound) -> Result<NbtCompound, SavedItemError> {
-    let names = interned_names(&components);
+    let names = interned_names(components.view());
     let mut bytes = Vec::new();
     let mut canonical_form = NbtCompound::new();
-    for (key, value) in &components.child_tags {
+    for (key, value) in components.iter() {
+        let key = key.as_str();
         bytes.clear();
-        let (key, value) = canonical_entry(key, value.view(), &names, &mut bytes)
+        let (key, value) = canonical_entry(&key, value, &names, &mut bytes)
             .filter(|(canonical, _)| !canonical_form.contains_key(canonical))
             .ok_or_else(|| SavedItemError::Component(key.to_string()))?;
         canonical_form.insert(key, value);

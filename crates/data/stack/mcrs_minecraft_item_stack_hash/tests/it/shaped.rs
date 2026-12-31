@@ -1,4 +1,5 @@
 use mcrs_minecraft_nbt::Budget;
+use mcrs_minecraft_nbt::TagRef;
 use mcrs_minecraft_wire::Decode;
 use std::collections::BTreeMap;
 use std::fs;
@@ -97,13 +98,13 @@ pub(crate) fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemp
 
 pub(crate) fn saved_value(stack: &ItemTemplate, name: &str) -> NbtTag {
     let saved = write_saved(stack, names()).expect("the stack has a saved form");
-    let Some(NbtTag::Compound(components)) = saved.node("components") else {
+    let Some(TagRef::Compound(components)) = saved.get("components") else {
         panic!("{name} has a saved component");
     };
     components
-        .node(name)
+        .get(name)
         .unwrap_or_else(|| panic!("{name} is saved"))
-        .clone()
+        .to_tag()
 }
 
 fn hash(stack: &ItemTemplate, scratch: &mut HashScratch) -> Vec<HashedComponent> {

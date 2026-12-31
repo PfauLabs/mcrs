@@ -116,7 +116,7 @@ impl SavedSink for Strict {
     fn text(&mut self, text: &mut NbtTag, _: TextPlace) -> Result<(), ShapeError> {
         match text {
             NbtTag::Compound(map)
-                if map.node("text").is_none() && map.node("translate").is_none() =>
+                if !map.contains_key("text") && !map.contains_key("translate") =>
             {
                 Err(ShapeError::Malformed)
             }
@@ -144,10 +144,10 @@ fn the_default_components_of_every_item_pass_the_walk_of_their_release_unchanged
             let mut walked = components.clone();
             walk_components(table, &mut walked, &names, &mut Strict);
             if walked != components {
-                let removed: Vec<&str> = components
-                    .child_tags
+                let removed: Vec<_> = components
+                    .view()
                     .iter()
-                    .filter(|(key, value)| walked.node(key) != Some(value))
+                    .filter(|(key, value)| walked.get(&key.as_str()) != Some(*value))
                     .map(|(key, _)| key.as_str())
                     .collect();
                 failures.push((protocol, removed.join(" "), item));
@@ -386,9 +386,9 @@ fn without(value: &mut NbtTag, path: &[String], field: &str) -> bool {
         let NbtTag::Compound(map) = value else {
             return false;
         };
-        let before = map.child_tags.len();
-        map.child_tags.retain(|(key, _)| key != field);
-        return map.child_tags.len() != before;
+        let before = map.len();
+        map.retain(|key, _| key != field);
+        return map.len() != before;
     };
     match value {
         NbtTag::List(list) if step == "[]" => {
@@ -399,15 +399,18 @@ fn without(value: &mut NbtTag, path: &[String], field: &str) -> bool {
             done
         }
         NbtTag::Compound(map) => {
-            let named = map.child_tags.iter().any(|(key, _)| key == step);
-            match map
-                .child_tags
-                .iter_mut()
-                .find(|(key, _)| !named || key == step)
-            {
-                Some((_, child)) if step == "{}" || named => without(child, rest, field),
-                _ => without(value, rest, field),
+            if map.contains_key(step) {
+                return map
+                    .get_mut(step)
+                    .is_some_and(|child| without(child, rest, field));
             }
+            if step == "{}" && !map.is_empty() {
+                return map
+                    .iter_mut()
+                    .next()
+                    .is_some_and(|(_, child)| without(child, rest, field));
+            }
+            without(value, rest, field)
         }
         value => without(value, rest, field),
     }

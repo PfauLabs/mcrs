@@ -7,7 +7,9 @@ use mcrs_minecraft_nbt::NbtCompound;
 use mcrs_voxel::ColumnPos;
 
 fn read_in_own_block(compound: NbtCompound) -> Loaded {
-    let kind = compound.get_string("id").and_then(BlockEntityType::read);
+    let kind = compound
+        .get_str("id")
+        .and_then(|id| BlockEntityType::read(&id));
     SavedBlockEntity::read_in_column(compound, ColumnPos::new(0, 0), |_| {
         kind.map(|kind| (kind, JigsawFront::default()))
     })
