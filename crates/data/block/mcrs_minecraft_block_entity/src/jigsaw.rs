@@ -23,7 +23,9 @@ pub struct JigsawData {
     pub pool: ResourceLocationBuf,
     pub target: ResourceLocationBuf,
     pub joint: Joint,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub placement_priority: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub selection_priority: i32,
     pub final_state: String,
 }

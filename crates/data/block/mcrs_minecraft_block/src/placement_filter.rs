@@ -88,7 +88,7 @@ pub enum SupportPredicate {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(transparent)]
-pub struct Offset(pub [i32; 3]);
+pub struct Offset(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] pub [i32; 3]);
 
 impl Offset {
     #[must_use]

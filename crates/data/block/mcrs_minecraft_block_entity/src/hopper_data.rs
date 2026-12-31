@@ -17,12 +17,16 @@ pub struct HopperData {
 
 #[derive(Deserialize)]
 struct HopperFields {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     x: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     y: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     z: i32,
     #[serde(rename = "LootTable", default)]
     loot_table: Option<String>,
     #[serde(rename = "LootTableSeed", default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     loot_table_seed: i64,
     #[serde(rename = "Items", default)]
     items: Vec<NbtCompound>,
@@ -33,6 +37,7 @@ struct HopperFields {
     #[serde(default)]
     components: Option<NbtCompound>,
     #[serde(rename = "TransferCooldown", default = "minus_one")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     transfer_cooldown: i32,
 }
 

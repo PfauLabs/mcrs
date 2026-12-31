@@ -11,16 +11,23 @@ fn one_f32() -> f32 {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FurnaceData {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub x: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub y: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub z: i32,
     #[serde(default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub cooking_time_spent: i32,
     #[serde(default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub cooking_total_time: i32,
     #[serde(default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub lit_time_remaining: i32,
     #[serde(default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub lit_total_time: i32,
     #[serde(default = "one_f32")]
     pub speed_multiplier: f32,
@@ -31,6 +38,7 @@ pub struct FurnaceData {
         default,
         skip_serializing_if = "BTreeMap::is_empty"
     )]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub recipes_used: BTreeMap<String, i32>,
     #[serde(
         rename = "CustomName",

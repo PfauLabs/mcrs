@@ -81,6 +81,7 @@ pub enum ProtoDensityFunction {
     },
     EndOuterIslands,
     DistanceToPoint {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         point: [i32; 3],
         metric: DistanceMetric,
     },
@@ -206,6 +207,7 @@ pub enum ProtoDensityFunction {
     },
     Slice {
         axis: Axis,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         coordinate: i32,
         input: DensityFunctionHolder,
     },
@@ -213,6 +215,7 @@ pub enum ProtoDensityFunction {
         density: DensityFunctionHolder,
         upper_bound: DensityFunctionHolder,
         lower_bound: SurfaceLowerBound,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         cell_height: NonZeroU32,
     },
     OldBlendedNoise(BlendedNoiseArguments),

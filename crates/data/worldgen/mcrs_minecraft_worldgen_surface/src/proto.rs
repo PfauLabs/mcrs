@@ -84,11 +84,14 @@ pub enum MaterialCondition {
     },
     YAbove {
         anchor: VerticalAnchor,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         surface_depth_multiplier: i32,
         add_stone_depth: bool,
     },
     Water {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         offset: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         surface_depth_multiplier: i32,
         add_stone_depth: bool,
     },
@@ -100,8 +103,10 @@ pub enum MaterialCondition {
     Hole,
     AbovePreliminarySurface,
     StoneDepth {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         offset: i32,
         add_surface_depth: bool,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         secondary_depth_range: i32,
         surface_type: CaveSurface,
     },

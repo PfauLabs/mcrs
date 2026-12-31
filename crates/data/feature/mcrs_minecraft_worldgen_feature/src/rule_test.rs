@@ -18,7 +18,9 @@ pub enum RuleTest {
         tag: ResourceLocationBuf,
     },
     HeightMatch {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
     RandomBlockMatch {

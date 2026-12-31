@@ -402,7 +402,10 @@ pub enum PositionSource {
 
 #[data_value(registry = mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType, key_last)]
 enum PositionSourceRepr {
-    Block { pos: [i32; 3] },
+    Block {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
+        pos: [i32; 3],
+    },
     Entity {},
 }
 

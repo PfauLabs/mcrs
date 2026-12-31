@@ -6,14 +6,13 @@ use mcrs_minecraft_data_value::data_value;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_loot_condition_file::{FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 #[data_value]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum LimitFile {
-    Exact(i32),
+    Exact(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] i32),
     Range {
         min: Option<IntProviderFile>,
         max: Option<IntProviderFile>,
@@ -47,11 +46,13 @@ pub struct NoParameters {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 pub struct UniformParameters {
     #[serde(rename = "bonusMultiplier")]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub bonus_multiplier: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 pub struct BinomialParameters {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub extra: i32,
     pub probability: f32,
 }
@@ -180,16 +181,3 @@ pub enum FireworkShape {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(transparent)]
 pub struct KeyedFlags(pub BTreeMap<ResourceLocationBuf, bool>);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Generation(pub u8);
-
-impl<'de> Deserialize<'de> for Generation {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let generation = u8::deserialize(deserializer)?;
-        if generation > 3 {
-            return Err(D::Error::custom("a generation above 3"));
-        }
-        Ok(Self(generation))
-    }
-}

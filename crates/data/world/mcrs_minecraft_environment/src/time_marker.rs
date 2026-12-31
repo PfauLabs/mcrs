@@ -9,7 +9,7 @@ pub struct TimeMarker {
 }
 
 fn non_negative_ticks<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
-    let ticks = i32::deserialize(d)?;
+    let ticks: i32 = mcrs_minecraft_codec::strict(d)?;
     u32::try_from(ticks).map_err(|_| de::Error::custom(format!("ticks {ticks} is negative")))
 }
 

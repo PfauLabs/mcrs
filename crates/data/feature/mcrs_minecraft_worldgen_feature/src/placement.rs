@@ -48,6 +48,7 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
         max_inclusive: IntOr<{ i32::MAX }>,
     },
     SurfaceWaterDepthFilter {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_water_depth: i32,
     },
     Biome {},
@@ -55,6 +56,7 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
         count: BoundedIntProvider<0, 4096>,
     },
     NoiseBasedCount {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         noise_to_count_ratio: i32,
         noise_factor: f64,
         #[serde(default, skip_serializing_if = "is_default")]
@@ -62,7 +64,9 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
     },
     NoiseThresholdCount {
         noise_level: f64,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         below_noise: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         above_noise: i32,
     },
     CountOnEveryLayer {
@@ -99,6 +103,7 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
         placements: NonEmpty<PlacementModifier<P>>,
     },
     FixedPlacement {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         positions: NonEmpty<[i32; 3]>,
     },
 }

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 pub struct SpawnSelector<M: Refs = Resolved> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<SpawnCondition<M>>,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub priority: i32,
 }
 

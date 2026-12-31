@@ -49,6 +49,7 @@ impl mcrs_minecraft_resource::RegistryValue for CarverConfig {
 pub struct CanyonShape {
     pub distance_factor: FloatProvider,
     pub thickness: FloatProvider,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub width_smoothness: i32,
     pub horizontal_radius_factor: FloatProvider,
     pub vertical_radius_default_factor: f32,

@@ -315,6 +315,7 @@ pub enum Feature {
         max_gen_offset: IntOr<16>,
         #[serde(default = "d_chance_0_05", skip_serializing_if = "is_chance_0_05")]
         noise_multiplier: UnitDouble,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         invalid_blocks_threshold: i32,
     },
     HugeBrownMushroom {

@@ -13,10 +13,14 @@ fn exit_portal_array<S: Serializer>(
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EndGatewayData {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub x: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub y: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub z: i32,
     #[serde(rename = "Age", default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub age: i64,
     #[serde(
         rename = "exit_portal",
@@ -24,6 +28,7 @@ pub struct EndGatewayData {
         skip_serializing_if = "Option::is_none",
         serialize_with = "exit_portal_array"
     )]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub exit_portal: Option<[i32; 3]>,
     #[serde(
         rename = "ExactTeleport",

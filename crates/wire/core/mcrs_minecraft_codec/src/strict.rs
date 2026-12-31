@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::marker::PhantomData;
+use std::num::NonZeroU32;
 
 use serde::de::{Error, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
+use crate::NonEmpty;
 use crate::int_value::ranged_value;
 
 pub trait StrictInts<'de>: Sized {
@@ -39,6 +41,13 @@ macro_rules! strict_integers {
 
 strict_integers!(i8, u8, i16, u16, i32, u32, i64);
 
+impl<'de> StrictInts<'de> for NonZeroU32 {
+    fn read_strict<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        NonZeroU32::new(u32::read_strict(deserializer)?)
+            .ok_or_else(|| Error::custom("Value must be positive: 0"))
+    }
+}
+
 impl<'de, T: StrictInts<'de>> StrictInts<'de> for Option<T> {
     fn read_strict<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Ok(Option::<Strict<T>>::deserialize(deserializer)?.map(|value| value.0))
@@ -49,6 +58,15 @@ impl<'de, T: StrictInts<'de>> StrictInts<'de> for Vec<T> {
     fn read_strict<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let values = Vec::<Strict<T>>::deserialize(deserializer)?;
         Ok(values.into_iter().map(|value| value.0).collect())
+    }
+}
+
+impl<'de, T: StrictInts<'de>> StrictInts<'de> for NonEmpty<T> {
+    fn read_strict<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let values = NonEmpty::<Strict<T>>::deserialize(deserializer)?;
+        Ok(NonEmpty(
+            values.0.into_iter().map(|value| value.0).collect(),
+        ))
     }
 }
 

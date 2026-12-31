@@ -640,10 +640,12 @@ fn display_item(tag: &NbtTag, lost: &mut bool) -> Option<NbtTag> {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum LightLimit {
-    One(i32),
-    Listed([i32; 2]),
+    One(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] i32),
+    Listed(#[serde(deserialize_with = "mcrs_minecraft_codec::strict")] [i32; 2]),
     Bounds {
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         min_inclusive: i32,
+        #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
         max_inclusive: i32,
     },
 }

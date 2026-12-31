@@ -7,12 +7,16 @@ use crate::Text;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ContainerData {
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub x: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub y: i32,
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub z: i32,
     #[serde(rename = "LootTable", default)]
     pub loot_table: Option<String>,
     #[serde(rename = "LootTableSeed", default)]
+    #[serde(deserialize_with = "mcrs_minecraft_codec::strict")]
     pub loot_table_seed: i64,
     #[serde(rename = "Items", default)]
     pub items: Vec<NbtCompound>,
