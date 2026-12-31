@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use serde::de::value::{MapAccessDeserializer, MapDeserializer, SeqDeserializer};
+use serde::de::value::{BorrowedStrDeserializer, MapAccessDeserializer, SeqDeserializer};
 use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 
@@ -55,11 +55,10 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<CompoundRef<'de>> {
     }
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        visitor.visit_map(MapDeserializer::new(
-            self.0
-                .iter()
-                .map(|(key, tag)| (key.as_str(), TagDeserializer(tag))),
-        ))
+        visitor.visit_map(Entries {
+            iter: self.0.iter(),
+            value: None,
+        })
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
@@ -178,11 +177,11 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<TagRef<'de>> {
     ) -> Result<V::Value> {
         match self.0 {
             TagRef::String(variant) => visitor.visit_enum(variant.as_str().into_deserializer()),
-            TagRef::Compound(v) if v.len() == 1 => {
-                visitor.visit_enum(MapAccessDeserializer::new(MapDeserializer::new(
-                    v.iter()
-                        .map(|(key, tag)| (key.as_str(), TagDeserializer(tag))),
-                )))
+            TagRef::Compound(v) if v.iter().take(2).count() == 1 => {
+                visitor.visit_enum(MapAccessDeserializer::new(Entries {
+                    iter: v.iter(),
+                    value: None,
+                }))
             }
             _ => self.deserialize_any(visitor),
         }
@@ -194,6 +193,41 @@ impl<'de> de::Deserializer<'de> for TagDeserializer<TagRef<'de>> {
 
     fn is_human_readable(&self) -> bool {
         false
+    }
+}
+
+struct Entries<'de, I> {
+    iter: I,
+    value: Option<TagRef<'de>>,
+}
+
+impl<'de, I: Iterator<Item = (TextRef<'de>, TagRef<'de>)>> de::MapAccess<'de> for Entries<'de, I> {
+    type Error = Error;
+
+    #[inline]
+    fn next_key_seed<K: DeserializeSeed<'de>>(&mut self, seed: K) -> Result<Option<K::Value>> {
+        let Some((key, value)) = self.iter.next() else {
+            return Ok(None);
+        };
+        self.value = Some(value);
+        match key.as_str() {
+            Cow::Borrowed(key) => seed.deserialize(BorrowedStrDeserializer::new(key)),
+            Cow::Owned(key) => seed.deserialize(key.into_deserializer()),
+        }
+        .map(Some)
+    }
+
+    #[inline]
+    fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value> {
+        let value = self
+            .value
+            .take()
+            .ok_or_else(|| de::Error::custom("a value is read after its key"))?;
+        seed.deserialize(TagDeserializer(value))
+    }
+
+    fn size_hint(&self) -> Option<usize> {
+        self.iter.size_hint().1
     }
 }
 
