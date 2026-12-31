@@ -16,7 +16,7 @@ use mcrs_minecraft_item_shape::{
     EntryKey, EntrySet, Leaf, NameIds, ShapeError, Typed, ValueRef, ValueView,
 };
 use mcrs_minecraft_item_shape_codec::BlockPredicateFile;
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::{CompoundRef, NbtCompound};
 use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Decode;
@@ -136,7 +136,7 @@ impl BakedBlockPredicate {
         let block_entity = match self.nbt {
             Some(_) => {
                 data.clear();
-                world.block_entity_data(pos, data).then_some(&*data)
+                world.block_entity_data(pos, data).then(|| data.view())
             }
             None => None,
         };
@@ -147,7 +147,7 @@ impl BakedBlockPredicate {
     pub fn matches_state(
         &self,
         state: Option<BlockStateId>,
-        block_entity: Option<&NbtCompound>,
+        block_entity: Option<CompoundRef<'_>>,
     ) -> bool {
         if let Some(states) = &self.states
             && !state.is_some_and(|state| states.contains(state.index()))
@@ -155,7 +155,7 @@ impl BakedBlockPredicate {
             return false;
         }
         if let Some(nbt) = &self.nbt
-            && !block_entity.is_some_and(|data| nbt.matches(data.view()))
+            && !block_entity.is_some_and(|data| nbt.matches(data))
         {
             return false;
         }
@@ -221,7 +221,7 @@ pub fn any_predicate_matches(
         {
             data = read();
         }
-        predicate.matches_state(Some(state), data.as_ref())
+        predicate.matches_state(Some(state), data.as_ref().map(NbtCompound::view))
     })
 }
 

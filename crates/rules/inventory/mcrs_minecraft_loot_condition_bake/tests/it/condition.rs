@@ -346,7 +346,7 @@ fn loot_cnd_006_match_block_reads_the_block_entity() {
     for (state, block_entity, expected) in cases {
         let mut context = empty_context();
         context.block_state = state;
-        context.block_entity = block_entity;
+        context.block_entity = block_entity.map(NbtCompound::view);
         assert_eq!(
             passes(&match_chest, &context),
             expected,

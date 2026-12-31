@@ -7,7 +7,7 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
 };
-use mcrs_minecraft_nbt::NbtCompound;
+use mcrs_minecraft_nbt::{CompoundRef, NbtCompound};
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
 };
@@ -366,20 +366,20 @@ fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
     let dirt = block_state("minecraft:dirt", &[]);
     let mut saved = NbtCompound::new();
     saved.insert("CustomName", "Box".to_owned());
-    let cases: [(&str, BlockStateId, Option<&NbtCompound>, bool); 5] = [
+    let cases: [(&str, BlockStateId, Option<CompoundRef<'_>>, bool); 5] = [
         (r#"{"blocks": "minecraft:stone"}"#, dirt, None, false),
         (r#"{"blocks": "minecraft:stone"}"#, stone, None, true),
         (r#"{"nbt": "{CustomName: \"Box\"}"}"#, stone, None, false),
         (
             r#"{"nbt": "{CustomName: \"Box\"}"}"#,
             stone,
-            Some(&saved),
+            Some(saved.view()),
             true,
         ),
         (
             r#"{"predicates": {"minecraft:damage": {}}}"#,
             stone,
-            Some(&saved),
+            Some(saved.view()),
             false,
         ),
     ];
