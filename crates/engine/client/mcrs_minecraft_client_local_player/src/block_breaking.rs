@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_block::is_operator_block;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_client_column_cache::ClientSectionsPlugin;
@@ -43,16 +44,6 @@ use mcrs_minecraft_item_equipment::PiercingWeapon;
 const BREAK_DELAY: u8 = 5;
 const MISS_COOLDOWN: u32 = 10;
 const SCREEN_MISS_COOLDOWN: u32 = 10_000;
-
-const OPERATOR_BLOCKS: [Block; 7] = [
-    Block::CommandBlock,
-    Block::ChainCommandBlock,
-    Block::RepeatingCommandBlock,
-    Block::StructureBlock,
-    Block::Jigsaw,
-    Block::TestBlock,
-    Block::TestInstanceBlock,
-];
 
 pub struct BlockBreakingPlugin;
 
@@ -217,14 +208,6 @@ fn knock_back_attacker(velocity: &mut DVec3, sprinting: &mut bool, attack_knockb
     }
 }
 
-fn is_operator_block(blocks: &BlockDefinitions, state: BlockStateId) -> bool {
-    blocks.block_index(state).is_some_and(|block| {
-        OPERATOR_BLOCKS
-            .iter()
-            .any(|operator| operator.id() == block)
-    })
-}
-
 struct ClientWorld<'a, 'w, 's> {
     targets: &'a Query<'w, 's, Targets, Pickable>,
     attacker: Option<(Mut<'a, Sprint>, Mut<'a, Velocity>)>,
@@ -251,8 +234,8 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
         let Ok(old) = self.store.block(pos) else {
             return sequence;
         };
-        let refused =
-            is_operator_block(self.blocks, old) && self.permission < PermissionLevel::GAMEMASTERS;
+        let refused = self.blocks.block_index(old).is_some_and(is_operator_block)
+            && self.permission < PermissionLevel::GAMEMASTERS;
         if old == AIR || refused {
             return sequence;
         }

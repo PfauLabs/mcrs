@@ -6,6 +6,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, In, Query, Res};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_block::is_operator_block;
 use mcrs_minecraft_block_behaviour::PlaceRequest;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
@@ -57,15 +58,6 @@ impl Plugin for BlockPlacePlugin {
     }
 }
 
-const OPERATOR_BLOCKS: [Block; 7] = [
-    Block::CommandBlock,
-    Block::ChainCommandBlock,
-    Block::RepeatingCommandBlock,
-    Block::StructureBlock,
-    Block::Jigsaw,
-    Block::TestBlock,
-    Block::TestInstanceBlock,
-];
 const OPERATOR_LEVEL: u8 = 2;
 const LOWEST_CURSOR: f32 = -0.5;
 const HIGHEST_CURSOR: f32 = 1.5;
@@ -287,10 +279,8 @@ impl Placer {
         if self.mode == GameMode::Spectator {
             return false;
         }
-        let operator_block = OPERATOR_BLOCKS
-            .iter()
-            .any(|operator| operator.id() == block);
-        !operator_block || (self.mode == GameMode::Creative && self.op_level >= OPERATOR_LEVEL)
+        !is_operator_block(block)
+            || (self.mode == GameMode::Creative && self.op_level >= OPERATOR_LEVEL)
     }
 }
 
