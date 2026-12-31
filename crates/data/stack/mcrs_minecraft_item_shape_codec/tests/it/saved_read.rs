@@ -532,6 +532,51 @@ fn stk_shp_072_a_written_page_reads_a_bare_text_as_its_raw_value() {
     }
 }
 
+#[test]
+fn stk_shp_075_the_saved_reader_refuses_a_string_above_65535_bytes_of_the_wire_form() {
+    let predicate = r#"{"predicates":{"minecraft:custom_data":{"a":""#;
+    let cases = [
+        (
+            "minecraft:custom_name",
+            r#"{"text":""#,
+            r#""}"#,
+            "x",
+            65_535,
+        ),
+        (
+            "minecraft:custom_name",
+            r#"{"text":""#,
+            r#""}"#,
+            "\u{30a2}",
+            21_845,
+        ),
+        ("minecraft:custom_data", r#"{"a":""#, r#""}"#, "x", 65_535),
+        ("minecraft:can_break", predicate, r#""}}}"#, "x", 65_529),
+        (
+            "minecraft:can_break",
+            predicate,
+            r#"","b":""}}}"#,
+            "x",
+            65_524,
+        ),
+        ("minecraft:lock", predicate, r#""}}}"#, "x", 65_529),
+    ];
+    for (kind, before, after, unit, longest) in cases {
+        for (count, fits) in [(longest, true), (longest + 1, false)] {
+            let json = format!("{before}{}{after}", unit.repeat(count));
+            let read = from_json(kind, &json).expect("the component has a shape");
+            assert_eq!(
+                read.is_ok(),
+                fits,
+                "{kind} from JSON with {count} of {unit}"
+            );
+            let tag: Tag = serde_json::from_str(&json).unwrap();
+            let read = saved_read(kind, TagDeserializer(tag.view())).unwrap();
+            assert_eq!(read.is_ok(), fits, "{kind} from NBT with {count} of {unit}");
+        }
+    }
+}
+
 const PADDING_STRINGS: usize = 1100;
 
 fn padding(length: usize) -> String {

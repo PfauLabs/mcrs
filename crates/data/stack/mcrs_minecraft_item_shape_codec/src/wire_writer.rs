@@ -1,16 +1,12 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_data_value::DataValueRef;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt_serde::write_network;
-use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
-use serde::de::DeserializeSeed;
+use serde::Serialize;
 
-use crate::interned_names::InternedNames;
 use crate::saved::Saved;
-use crate::saved_seed::SavedSeed;
 use crate::text_writer::listed_tape;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
@@ -34,7 +30,7 @@ use mcrs_minecraft_nbt::COMPONENT_QUOTA;
 use mcrs_minecraft_nbt::NetworkTag;
 
 const MOST_CHARGE_PER_BYTE: usize = 256;
-const SMALL_NBT: usize = COMPONENT_QUOTA as usize / MOST_CHARGE_PER_BYTE;
+pub(crate) const SMALL_NBT: usize = COMPONENT_QUOTA as usize / MOST_CHARGE_PER_BYTE;
 
 pub(crate) fn check_written(output: &[u8], start: usize) -> Result<(), ShapeError> {
     let mut nbt = output.get(start..).unwrap_or_default();
@@ -46,37 +42,17 @@ pub(crate) fn check_written(output: &[u8], start: usize) -> Result<(), ShapeErro
     check_component_quota(nbt)
 }
 
-pub(crate) fn check_text(text: &Text, start: usize, tape: &mut Vec<u8>) -> Result<(), ShapeError> {
-    let end = tape.len();
-    if end.saturating_sub(start) <= SMALL_NBT {
-        return Ok(());
-    }
-    let checked = match write_network(text, tape) {
-        Ok(()) => check_written(tape, end),
-        Err(_) => Ok(()),
-    };
-    tape.truncate(end);
-    checked
-}
-
-pub(crate) fn check_saved_value(
-    table: ShapeTable<'_>,
+pub(crate) fn check_network<T: Serialize + ?Sized>(
     root: RootId,
-    node: NodeId,
-    value: DataValueRef<'_>,
+    value: &T,
+    scratch: &mut Vec<u8>,
 ) -> Result<(), ShapeError> {
-    let bad = || ShapeError::bad_shape(root);
-    let names = InternedNames::of::<&str>([], [value]);
-    let mut held = Vec::new();
-    SavedSeed::of_node(table, root, &names, node, &mut held)
-        .deserialize(value.into_deserializer())
-        .map_err(|_| bad())?;
-    let saved = Saved::of_node(table, root, &names, node, &held);
-    let mut written = Vec::new();
-    match write_network(&saved, &mut written) {
-        Ok(()) => check_written(&written, 0),
-        Err(_) => Ok(()),
-    }
+    let start = scratch.len();
+    let checked = write_network(value, scratch)
+        .map_err(|_| ShapeError::bad_shape(root))
+        .and_then(|()| check_written(scratch, start));
+    scratch.truncate(start);
+    checked
 }
 
 pub fn write_wire<L: NameIds + IdNames>(

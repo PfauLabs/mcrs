@@ -15,21 +15,12 @@ use mcrs_minecraft_nbt::{Compound, CompoundRef, Tag};
 use mcrs_minecraft_nbt_serde::from_compound;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::ClickEvent;
-use mcrs_minecraft_text::DialogRef;
-use mcrs_minecraft_text::HoverEvent;
-use mcrs_minecraft_text::ItemHover;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{ClickEvent, DialogRef, HoverEvent, ItemHover, Text};
 use mcrs_minecraft_wire::Encode;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
-use serde::de;
-use serde::de::DeserializeSeed;
-use serde::de::IgnoredAny;
-use serde::de::MapAccess;
-use serde::de::SeqAccess;
-use serde::de::Visitor;
+use serde::de::{self, DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use mcrs_minecraft_item_shape::Bare;
 use mcrs_minecraft_item_shape::CharRange;
@@ -57,10 +48,12 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 use crate::Dialog;
 use crate::dialog::DialogPart;
+use crate::interned_names::InternedNames;
 use crate::number_seed::NumberSeed;
 use crate::page_bound;
 use crate::page_bound::count_fits;
 use crate::page_bound::string_fits;
+use crate::saved::Saved;
 use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 use crate::stack_key::BoundKey;
@@ -70,7 +63,7 @@ use crate::stack_key::REMOVAL_MARKER;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
 use crate::stack_key::TAG_MARKER;
-use crate::wire_writer::{check_saved_value, check_text, check_written};
+use crate::wire_writer::{SMALL_NBT, check_network, check_written};
 use crate::written::Earlier;
 use crate::written::REMOVAL;
 use crate::written::SLOT_SIZE;
@@ -1770,7 +1763,13 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NetworkSeed<'_, '_, L> {
         let value = DataValue::deserialize(deserializer)?;
         seed.deserialize(value.as_ref().into_deserializer())
             .map_err(|error: ReadError| de::Error::custom(error))?;
-        check_saved_value(reader.table, reader.root, node, value.as_ref()).map_err(fail)
+        let names = InternedNames::of::<&str>([], [value.as_ref()]);
+        let mut held = Vec::new();
+        SavedSeed::of_node(reader.table, reader.root, &names, node, &mut held)
+            .deserialize(value.as_ref().into_deserializer())
+            .map_err(|error: ReadError| de::Error::custom(error))?;
+        let saved = Saved::of_node(reader.table, reader.root, &names, node, &held);
+        check_network(reader.root, &saved, &mut Vec::new()).map_err(fail)
     }
 }
 
@@ -1797,10 +1796,10 @@ impl<'de, L: NameIds> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 }
                 let start = out.len();
                 TextTape::record(&text, out).map_err(|_| fail(reader.bad()))?;
-                if !reader.has_quota() {
+                if !reader.has_quota() || out.len().saturating_sub(start) <= SMALL_NBT {
                     return Ok(());
                 }
-                check_text(&text, start, out).map_err(fail)
+                check_network(reader.root, &text, out).map_err(fail)
             }
             Shape::Nbt(form) => {
                 let tag = free_nbt(deserializer)?;
