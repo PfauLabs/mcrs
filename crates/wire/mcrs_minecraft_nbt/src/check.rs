@@ -61,11 +61,13 @@ pub(crate) enum Found<'a> {
     },
 }
 
-const IN_COMPOUND: u64 = u64::MAX;
-const LIST_OF_LISTS: u64 = 1;
-const ONE_ELEMENT: u64 = 2;
+const NOTHING_OPEN: u32 = 0;
+const IN_COMPOUND: u32 = u32::MAX;
+const LIST_OF_LISTS: u32 = 1;
+const ONE_ELEMENT: u32 = 2;
+const MAX_OPEN_ELEMENTS: usize = (IN_COMPOUND / ONE_ELEMENT) as usize;
 
-struct Pass<'a, 's, V, const INDEXED: bool> {
+struct Pass<'a, 's, V, const INDEXED: bool, const COUNTED: bool> {
     rest: &'a [u8],
     total: usize,
     charge_beyond_input: i64,
@@ -85,7 +87,23 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
     slots: &mut Vec<Slot>,
     visit: impl FnMut(Found<'a>),
 ) -> Result<&'a [u8], ReadError> {
-    let mut pass = Pass::<_, INDEXED> {
+    if *budget == Budget::unlimited() {
+        run::<INDEXED, false>(input, kind, level, budget, slots, visit)
+    } else {
+        run::<INDEXED, true>(input, kind, level, budget, slots, visit)
+    }
+}
+
+#[inline(always)]
+fn run<'a, const INDEXED: bool, const COUNTED: bool>(
+    input: &'a [u8],
+    kind: Kind,
+    level: u32,
+    budget: &mut Budget,
+    slots: &mut Vec<Slot>,
+    visit: impl FnMut(Found<'a>),
+) -> Result<&'a [u8], ReadError> {
+    let mut pass = Pass::<_, INDEXED, COUNTED> {
         rest: input,
         total: input.len(),
         charge_beyond_input: 0,
@@ -99,6 +117,9 @@ pub(crate) fn pass<'a, const INDEXED: bool>(
     let consumed = input.len() - pass.rest.len();
     if matches!(kind, Kind::List | Kind::Compound) {
         container_length(consumed)?;
+    }
+    if !COUNTED {
+        return Ok(pass.rest);
     }
     let charge = (consumed as u64).wrapping_add_signed(pass.charge_beyond_input);
     let (Some(bytes), Some(tags)) = (
@@ -119,85 +140,65 @@ fn container_length(length: usize) -> Result<(), ReadError> {
     }
 }
 
-impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
+impl<'a, V: FnMut(Found<'a>), const INDEXED: bool, const COUNTED: bool>
+    Pass<'a, '_, V, INDEXED, COUNTED>
+{
     #[inline(always)]
     fn root(&mut self, mut id: u8, level: u32) -> Result<(), ReadError> {
+        if !matches!(id, LIST_ID | COMPOUND_ID) {
+            return self.leaf(id);
+        }
         let mut parents = [0_u32; MAX_DEPTH as usize];
         let mut depth = 0_usize;
-        let mut open = IN_COMPOUND;
+        let mut open = NOTHING_OPEN;
         loop {
-            let entered = match id {
-                BYTE_ID => {
-                    self.scalar(1)?;
-                    None
-                }
-                SHORT_ID => {
-                    self.scalar(2)?;
-                    None
-                }
-                INT_ID => {
-                    self.scalar(4)?;
-                    None
-                }
-                LONG_ID => {
-                    self.scalar(8)?;
-                    None
-                }
-                STRING_ID => {
-                    self.text()?;
-                    None
-                }
-                COMPOUND_ID => {
-                    self.enter(level, depth)?;
-                    self.open_slot(self.position())?;
-                    Some(IN_COMPOUND)
-                }
-                LIST_ID => {
-                    self.enter(level, depth)?;
-                    self.list()?
-                }
-                _ => {
-                    self.leaf(id)?;
-                    None
-                }
+            self.enter(level, depth)?;
+            let entered = if id == COMPOUND_ID {
+                self.open_slot(self.position())?;
+                Some(IN_COMPOUND)
+            } else {
+                self.list()?
             };
             if let Some(entered) = entered {
-                if let Some(parent) = depth.checked_sub(1) {
-                    *parents.get_mut(parent).ok_or(ReadError::TooDeep)? = open as u32;
-                }
+                *parents.get_mut(depth).ok_or(ReadError::TooDeep)? = open;
                 depth += 1;
                 open = entered;
             }
-            loop {
-                if depth == 0 {
-                    return Ok(());
-                }
+            id = 'child: loop {
                 if open == IN_COMPOUND {
-                    id = self.byte()?;
-                    if id != END_ID {
+                    while let id @ BYTE_ID.. = self.byte()? {
                         self.key(id)?;
-                        break;
+                        match id {
+                            BYTE_ID => self.scalar(1)?,
+                            SHORT_ID => self.scalar(2)?,
+                            INT_ID => self.scalar(4)?,
+                            LONG_ID => self.scalar(8)?,
+                            STRING_ID => self.text()?,
+                            COMPOUND_ID => break 'child COMPOUND_ID,
+                            LIST_ID => break 'child LIST_ID,
+                            FLOAT_ID => self.floats(Kind::Float, 4)?,
+                            DOUBLE_ID => self.floats(Kind::Double, 8)?,
+                            BYTE_ARRAY_ID => self.array(1)?,
+                            INT_ARRAY_ID => self.array(4)?,
+                            LONG_ARRAY_ID => self.array(8)?,
+                            _ => return Err(ReadError::UnknownKind(id)),
+                        }
                     }
                 } else if open >= ONE_ELEMENT {
                     open -= ONE_ELEMENT;
-                    id = if open & LIST_OF_LISTS == 0 {
+                    break if open & LIST_OF_LISTS == 0 {
                         COMPOUND_ID
                     } else {
                         LIST_ID
                     };
-                    break;
+                }
+                if depth == 0 {
+                    return Ok(());
                 }
                 self.close_slot();
                 depth -= 1;
-                if let Some(parent) = depth.checked_sub(1) {
-                    let saved = *parents.get(parent).ok_or(ReadError::TooDeep)?;
-                    open = if saved == u32::MAX {
-                        IN_COMPOUND
-                    } else {
-                        saved.into()
-                    };
-                }
-            }
+                open = *parents.get(depth).ok_or(ReadError::TooDeep)?;
+            };
         }
     }
 
@@ -268,12 +269,13 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
     }
 
     #[inline(always)]
-    fn floats(&mut self, kind: Kind, count: usize) {
+    fn floats(&mut self, kind: Kind, size: usize) -> Result<(), ReadError> {
         (self.visit)(Found::Floats {
             kind,
             left: self.rest.len(),
-            count,
+            count: 1,
         });
+        self.scalar(size)
     }
 
     #[inline(always)]
@@ -283,14 +285,8 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
             SHORT_ID => self.scalar(2),
             INT_ID => self.scalar(4),
             LONG_ID => self.scalar(8),
-            FLOAT_ID => {
-                self.floats(Kind::Float, 1);
-                self.scalar(4)
-            }
-            DOUBLE_ID => {
-                self.floats(Kind::Double, 1);
-                self.scalar(8)
-            }
+            FLOAT_ID => self.floats(Kind::Float, 4),
+            DOUBLE_ID => self.floats(Kind::Double, 8),
             BYTE_ARRAY_ID => self.array(1),
             INT_ARRAY_ID => self.array(4),
             LONG_ARRAY_ID => self.array(8),
@@ -300,7 +296,7 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
     }
 
     #[inline(always)]
-    fn list(&mut self) -> Result<Option<u64>, ReadError> {
+    fn list(&mut self) -> Result<Option<u32>, ReadError> {
         let start = self.position();
         let id = self.byte()?;
         let count = self.length()?;
@@ -314,7 +310,11 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
         if let Some(size) = fixed_size(kind) {
             let total = count.checked_mul(size).ok_or(ReadError::UnexpectedEnd)?;
             if matches!(kind, Kind::Float | Kind::Double) {
-                self.floats(kind, count);
+                (self.visit)(Found::Floats {
+                    kind,
+                    left: self.rest.len(),
+                    count,
+                });
             }
             self.scalar(total)?;
             self.tags += count as u64;
@@ -329,25 +329,53 @@ impl<'a, V: FnMut(Found<'a>), const INDEXED: bool> Pass<'a, '_, V, INDEXED> {
         let of_lists = match kind {
             Kind::List => true,
             Kind::Compound => false,
+            Kind::String => {
+                self.within_tag_limit()?;
+                for _ in 0..count {
+                    self.text()?;
+                }
+                self.leaf_slot(start);
+                return Ok(None);
+            }
             _ => {
-                self.open_slot(start)?;
+                self.within_tag_limit()?;
                 for _ in 0..count {
                     self.leaf(id)?;
                 }
-                self.close_slot();
+                self.leaf_slot(start);
                 return Ok(None);
             }
         };
+        if count >= MAX_OPEN_ELEMENTS {
+            return Err(ReadError::TooLarge);
+        }
         self.open_slot(start)?;
-        Ok(Some(count as u64 * ONE_ELEMENT + u64::from(of_lists)))
+        Ok(Some(count as u32 * ONE_ELEMENT + u32::from(of_lists)))
+    }
+
+    #[inline(always)]
+    fn within_tag_limit(&self) -> Result<(), ReadError> {
+        if INDEXED && COUNTED && self.tags > self.tag_limit {
+            Err(ReadError::Budget)
+        } else {
+            Ok(())
+        }
+    }
+
+    #[inline(always)]
+    fn leaf_slot(&mut self, start: usize) {
+        if INDEXED {
+            self.slots.push(Slot {
+                length: (self.position() - start) as u32,
+                inner: 0,
+            });
+        }
     }
 
     #[inline(always)]
     fn open_slot(&mut self, start: usize) -> Result<(), ReadError> {
+        self.within_tag_limit()?;
         if INDEXED {
-            if self.tags > self.tag_limit {
-                return Err(ReadError::Budget);
-            }
             let parent = self.slot as u32;
             self.slot = self.slots.len();
             self.slots.push(Slot {

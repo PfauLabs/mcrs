@@ -20,8 +20,26 @@ pub(crate) fn take_array<const N: usize>(input: &mut &[u8]) -> Option<[u8; N]> {
 
 #[inline]
 pub(crate) fn take_string<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
-    let length = u16::from_be_bytes(take_array(input)?);
-    input.split_off(..usize::from(length))
+    let &[high, low, ref text @ ..] = *input else {
+        return None;
+    };
+    *input = text;
+    input.split_off(..text_length(high, low))
+}
+
+#[inline(always)]
+pub(crate) fn text_length(high: u8, low: u8) -> usize {
+    if high == 0 {
+        low.into()
+    } else {
+        long_text_length(high, low)
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn long_text_length(high: u8, low: u8) -> usize {
+    u16::from_be_bytes([high, low]).into()
 }
 
 #[inline]
@@ -35,7 +53,7 @@ pub(crate) enum Extent {
     Bytes(usize),
 }
 
-#[inline]
+#[inline(always)]
 pub(crate) fn extent(kind: Kind, payload: &[u8]) -> Option<Extent> {
     let mut head = payload;
     let elements = |head: &mut &[u8], size: usize| {
@@ -47,7 +65,12 @@ pub(crate) fn extent(kind: Kind, payload: &[u8]) -> Option<Extent> {
         Kind::Short => 2,
         Kind::Int | Kind::Float => 4,
         Kind::Long | Kind::Double => 8,
-        Kind::String => 2 + usize::from(u16::from_be_bytes(take_array(&mut head)?)),
+        Kind::String => {
+            let &[high, low, ..] = payload else {
+                return None;
+            };
+            2 + text_length(high, low)
+        }
         Kind::ByteArray => elements(&mut head, 1)?,
         Kind::IntArray => elements(&mut head, 4)?,
         Kind::LongArray => elements(&mut head, 8)?,
