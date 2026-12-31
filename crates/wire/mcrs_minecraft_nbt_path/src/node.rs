@@ -189,11 +189,11 @@ impl Node {
                 }
             }
             NbtTag::IntArray(array) if append && array.is_empty() => {
-                array.push(number.floor_to_i32())
+                array.push(number.floor_to_i32());
             }
             NbtTag::IntArray(array) => self.fill(array, number.floor_to_i32()),
             NbtTag::LongArray(array) if append && array.is_empty() => {
-                array.push(number.floor_to_i64())
+                array.push(number.floor_to_i64());
             }
             NbtTag::LongArray(array) => self.fill(array, number.floor_to_i64()),
             _ => {}

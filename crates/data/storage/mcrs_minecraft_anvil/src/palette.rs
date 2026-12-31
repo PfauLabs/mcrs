@@ -91,10 +91,6 @@ type Text<'a> = Cow<'a, str>;
 pub struct Properties<'a>(&'a [(Text<'a>, Text<'a>)]);
 
 impl<'a> Properties<'a> {
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
     pub fn get(&self, key: &str) -> Option<&'a str> {
         self.iter().find(|&(k, _)| k == key).map(|(_, v)| v)
     }
