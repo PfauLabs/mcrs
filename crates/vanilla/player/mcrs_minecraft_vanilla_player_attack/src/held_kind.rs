@@ -24,8 +24,8 @@ pub(crate) struct HeldStack {
 
 impl HeldStackItem<'_, '_> {
     fn stack(&self) -> Option<Entity> {
-        let slot = self.selected.map_or(0, |selected| selected.0);
-        self.slots?.get(usize::from(slot))
+        self.slots?
+            .selected(self.selected.copied().unwrap_or_default())
     }
 
     pub(crate) fn kind(&self, stacks: Option<&Stacks>) -> Option<Kind> {

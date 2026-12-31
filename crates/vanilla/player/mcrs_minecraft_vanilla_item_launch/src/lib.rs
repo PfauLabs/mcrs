@@ -1,7 +1,5 @@
 #![no_std]
 
-extern crate alloc;
-
 mod drop_stacks;
 mod item_entity_commands_ext;
 mod launch;

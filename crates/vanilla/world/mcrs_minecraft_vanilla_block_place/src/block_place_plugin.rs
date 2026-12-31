@@ -34,10 +34,9 @@ use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_motion_state::Transform;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::PlaceWrite;
-use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
+use mcrs_minecraft_swing::SwingAnimation;
 use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
 use mcrs_minecraft_volume::{BlockVolume, Volume};
@@ -202,7 +201,12 @@ fn request_placement(
     let requested = Requested {
         dimension: dimension.0,
         spends: (mode.0 != GameMode::Creative).then_some(stack),
-        swing: placement_swing(request.entity, request.hand, item.interact),
+        swing: SwingPlayer::animated(
+            request.entity,
+            SwingSource::Interaction,
+            request.hand,
+            item.interact.unwrap_or_default(),
+        ),
         refresh,
     };
     let place = PlaceWrite {
@@ -308,22 +312,6 @@ struct BlockItem {
     block: Id<Block>,
     state: BlockStateId,
     interact: Option<SwingAnimation>,
-}
-
-fn placement_swing(player: Entity, hand: Hand, animation: Option<SwingAnimation>) -> SwingPlayer {
-    let animation = animation.unwrap_or_default();
-    let kind = match animation.kind {
-        SwingKind::None => SwingAnimationKind::None,
-        SwingKind::Whack => SwingAnimationKind::Whack,
-        SwingKind::Stab => SwingAnimationKind::Stab,
-    };
-    SwingPlayer::new(
-        player,
-        SwingSource::Interaction,
-        hand,
-        kind,
-        animation.duration.max(0),
-    )
 }
 
 fn block_item(

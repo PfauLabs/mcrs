@@ -16,7 +16,7 @@ pub use close_inventory_menu::{Carried, CloseMove, apply_close_moves, close_inve
 pub use close_place::close_place;
 pub use from_holders::from_holders;
 pub use insert_stack::Place;
-pub use launch_drops::eye_height_of;
+pub use launch_drops::launch_from_player;
 pub use player_inventories::PlayerInventories;
 pub use player_inventory_commands_ext::PlayerInventoryCommandsExt;
 pub use vanilla_inventory_plugin::VanillaInventoryPlugin;

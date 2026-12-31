@@ -3,7 +3,6 @@ mod block_drops;
 mod collect_items;
 mod item_collector;
 mod item_entity_plugin;
-mod max_count;
 mod merge_items;
 mod owner;
 mod picked_up;

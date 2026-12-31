@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_item::capacity;
 use mcrs_minecraft_engine_player_state::PlayerShape;
 use mcrs_minecraft_engine_session::Owner as PlayerOwner;
 use mcrs_minecraft_engine_slot_gate::GateQuery;
@@ -48,7 +49,6 @@ use crate::Collect;
 use crate::ItemCollector;
 use crate::Owner;
 use crate::PickedUp;
-use crate::max_count::max_count;
 use crate::merge_items::ITEM_SIZE;
 use crate::step_items::Stepped;
 
@@ -188,9 +188,6 @@ fn pick_up(
     mut claimed: ResMut<Claimed>,
     mut changes: Option<ResMut<Messages<SlotChanged>>>,
 ) {
-    if claimed.0.contains(&offer.stack) {
-        return;
-    }
     let (Ok((slots, selected)), Ok(id)) =
         (collectors.get(offer.collector), dropped.get(offer.stack))
     else {
@@ -200,7 +197,7 @@ fn pick_up(
     let Some(count) = reader.count(offer.stack).map(Count::get) else {
         return;
     };
-    let max = max_count(&reader, offer.stack);
+    let max = capacity(&reader, offer.stack);
     let damage: Option<Damage> = reader.view(offer.stack).and_then(|view| Holds::get(&view));
     let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
         Stacking::Alone

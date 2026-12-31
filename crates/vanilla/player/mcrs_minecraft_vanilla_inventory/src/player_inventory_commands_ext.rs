@@ -38,7 +38,6 @@ use crate::apply_creative_set::apply_set_slot;
 use crate::apply_creative_set::fits;
 use crate::apply_creative_set::is_creative;
 use crate::apply_pick_item::apply_pick_item;
-use crate::launch_drops::eye_height_of;
 use crate::launch_drops::launch_from_player;
 
 pub trait PlayerInventoryCommandsExt {
@@ -183,8 +182,7 @@ fn apply_creative_drop(
         return;
     }
     let entity = commands.spawn_stack(stack);
-    let eye_height = eye_height_of(pose, attributes);
-    launch_from_player(entity, transform, eye_height, profile, Cause::Throw);
+    launch_from_player(entity, transform, pose, attributes, profile, Cause::Throw);
 }
 
 fn clear_items(

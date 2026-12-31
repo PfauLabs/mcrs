@@ -37,20 +37,20 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
     pub(crate) fn height_fix(&self, spawn: BlockPos) -> Option<DVec3> {
         self.state(BlockPos::new(spawn.x, self.min_y, spawn.z))?;
         let mut y = spawn.y;
-        while y < self.max_y && !self.is_clear(at(spawn.x, y, spawn.z)) {
+        while y < self.max_y && !self.is_clear(BlockPos::new(spawn.x, y, spawn.z).bottom_centre()) {
             y += 1;
         }
         y = y.saturating_sub(1);
-        while y > self.min_y && self.is_clear(at(spawn.x, y, spawn.z)) {
+        while y > self.min_y && self.is_clear(BlockPos::new(spawn.x, y, spawn.z).bottom_centre()) {
             y -= 1;
         }
-        Some(at(spawn.x, y.saturating_add(1), spawn.z))
+        Some(BlockPos::new(spawn.x, y.saturating_add(1), spawn.z).bottom_centre())
     }
 
     #[must_use]
     pub(crate) fn column(&self, x: i32, z: i32, heights: SpawnColumnHeights) -> Option<DVec3> {
         self.above_full_top(x, z, heights)
-            .map(lower_face_centre)
+            .map(BlockPos::bottom_centre)
             .filter(|&feet| self.is_clear(feet))
     }
 
@@ -105,8 +105,8 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
 
     fn has_liquid(&self, feet: DVec3) -> bool {
         let bounds = player_box(feet);
-        let low = floor_pos(bounds.min);
-        let high = ceil_pos(bounds.max);
+        let low = BlockPos::from(bounds.min);
+        let high = BlockPos::from(bounds.max.ceil());
         (low.y..high.y).any(|y| {
             (low.x..high.x).any(|x| {
                 (low.z..high.z).any(|z| {
@@ -118,34 +118,9 @@ impl<V: BlockVolume> SpawnBlocks<'_, V> {
     }
 }
 
-#[must_use]
-pub(crate) fn lower_face_centre(pos: BlockPos) -> DVec3 {
-    at(pos.x, pos.y, pos.z)
-}
-
-fn at(x: i32, y: i32, z: i32) -> DVec3 {
-    DVec3::new(f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5)
-}
-
 fn player_box(feet: DVec3) -> Aabb {
     let dimensions = Pose::Standing.player_dimensions();
     Aabb::of_entity(feet, dimensions.width, dimensions.height)
-}
-
-fn floor_pos(value: DVec3) -> BlockPos {
-    BlockPos::new(
-        libm::floor(value.x) as i32,
-        libm::floor(value.y) as i32,
-        libm::floor(value.z) as i32,
-    )
-}
-
-fn ceil_pos(value: DVec3) -> BlockPos {
-    BlockPos::new(
-        libm::ceil(value.x) as i32,
-        libm::ceil(value.y) as i32,
-        libm::ceil(value.z) as i32,
-    )
 }
 
 fn has_full_top(table: &CollisionTable, state: StateCollision) -> bool {
