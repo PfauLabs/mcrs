@@ -30,3 +30,7 @@ serde_derive = { version = "1", features = ["deserialize_in_place"] }
 [[bench]]
 name = "nbt"
 harness = false
+
+[[bench]]
+name = "tree"
+harness = false
