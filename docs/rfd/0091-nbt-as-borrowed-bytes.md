@@ -230,7 +230,7 @@ are on `NetworkTag`, because a packet holds the network form.
 - `RawText::from_text` takes a `&Text`, runs the writer itself and owns the result.
 
 `to_text` reads the bytes again with a check, as today. A type that owns checked bytes would save that check.
-It is `TagBuf`, which comes later.
+An encoded `Compound` of section "The tree" is such a type.
 
 **No `==` on bytes.** `EncodedTag` and `NetworkTag` do not implement `PartialEq`. Equal tags can have different
 bytes (NBT-EQ-001), so an `==` would hide a choice. A caller uses `same_value` for the value and compares
@@ -559,86 +559,150 @@ component with no network NBT skips the third place.
 ### The tree
 
 A tree stays, because 37 production crates edit one. `Tag` is an enum of the twelve kinds. End is not a
-kind of it: a place that can be empty holds `Option<Tag>`. `Compound` keeps its entries in one
-`Vec<(TagString, Tag)>` with a private field. Each method keeps the keys unique and keeps the order. `iter`
-and each writer use that order.
+kind of it: a place that can be empty holds `Option<Tag>`. `Tag` has 32 bytes.
 
-**The strings of the tree.** `TagString` holds a key and the value of a String tag. It has 24 bytes, as a
-`String` has, and `Tag` stays at 32 bytes. A text of at most 22 bytes is in place. A longer text is a
-`Box<str>`. The type does not store that its bytes are ASCII, so `as_str` tests a short text with `ascii_str`. This
-costs 1 to 2 ns, or 2 to 7 ns more for a text outside ASCII.
-`==`, the order and each writer use the bytes and do not pay it. These three and `Hash` see only the text. They
-never see if the text is in place or in a `Box`. The two forms of one text are thus equal and have one hash.
+The callers read a tree, look at few entries, and edit a small part. Thus a read does not make a node for each tag.
+A container of a tree has one of two forms, and both forms are private:
 
-`Compound::iter` gives each key as a `&str`, so it pays this test for each key of at most 22 bytes. A loop over
-4096 ASCII keys costs 4 to 8 µs for it. `get`, `==` and a writer do not use `iter`.
+- **Encoded.** One block holds the bytes of the container and the index of the containers inside it.
+- **Owned.** A `Vec` holds one node for each entry or element.
 
-Most keys and ids are short, so a compound costs one allocation and not one for each string. A list of 4096
-compounds with three fields then costs 4098 allocations. `azalea-nbt` has 4109, a tree with `String` has 20483,
-and the tree of today has 36869. The type cannot be changed in place. An edit replaces the string.
+A read makes one encoded container. A write copies its bytes. An edit makes a container owned only when the change
+needs nodes, and a container inside it stays encoded. `Compound::new` and the collect of entries give the owned form.
 
-**A bulk build.** A tree from bytes, a tree from serde, `FromIterator` and `Extend` get many entries at one
-time. A search for each key is quadratic, and a client can send such a compound. The function
-`unite_repeated_keys` of the module `tag` takes a `Vec<(K, V)>`. It keeps the first place and the last
-value of each key in `n log n` compares. It is generic and public, because the JSON object of
-`mcrs_minecraft_data_value` has the same rule. It compares each pair for at most 16 entries and allocates nothing.
-Above that, it sorts one buffer of positions. When no key repeats, it returns the same `Vec`. It replaces
-`fold_duplicate_keys`. `Extend` joins the old and the new entries with it, so the keys stay unique.
+**The block.** A block is one `Box<[u8]>` with these parts:
 
-**The edits.** The field is private, so each edit of the entries needs a method. Three edits have no equal in
-`insert`, `remove`, `retain` and `iter_mut`:
+1. The payload of the container, in the form that the writer gives.
+2. The slots of the containers inside it. A slot has the length of a payload and the number of slots below it. Both
+   numbers are relative, so a part of the slots is valid in another block without a change.
+3. Free bytes, for later edits.
+4. A head of 20 bytes: the start and the end of the payload, the place and the number of the slots, and the levels.
 
-| Method | Cost | Callers |
-|---|---|---|
-| `rename_keys` | one scan for all entries; a rename is one assignment and keeps the place | the hops 769, 772 and 776, and the dialog of `item` |
-| `get_or_insert_with` | one scan; it makes the key and the value only for a new key | the create operation of `nbt_path` |
-| `shrink_to_fit` | the release of spare capacity | `block_entity`, for a compound that rests |
+The head lets a child take the block of its parent. The slots have no alignment, so all accesses are safe code. The type
+is `Send + Sync`. It has no `Arc` and no interior mutability.
 
-`rename_keys` gives each key and value to a closure, and the closure returns a new key or nothing. A new key can
-repeat another key. The method then makes the keys unique one time at its end, with the function of the bulk build.
-It does this only when a key changed. No rename thus moves an entry, and the scan has the cost of the present loop.
+**The tables.** A wide container has a table after its slots, and the table ends with a footer. The first pass
+makes the table when it closes the container. It copies no key.
 
-`clear` keeps the capacity. The two predicates that read an entity or a block entity again need it, and so does the
-player data of `engine_player_flow`. To take all entries, a caller uses `core::mem::take`, because `Compound`
-has a `Default` with no allocation. The hops 774 and 775 and the sign text of `block_entity` do this.
+| Container | Table |
+|---|---|
+| a compound with about 8 entries or more | for each entry: its place, its first slot, and 16 bits from the length and the last byte of the key |
+| a List of 8 compounds or more, with containers inside them | the place and the slot of each element |
+| a List of 8 compounds or more, with no container inside them | the place of each 16th element; a sum of at most 15 lengths gives the others |
 
-`insert` finds the key before it makes a `TagString`, so a known key costs no allocation. `merge` uses a list of
-its own and no recursion. It does not clone a compound that it then merges.
+The footer holds the number of all slots of its container. The footer of a child has a smaller number, so the two are
+never mixed. A compound with more than 65535 slots has no table. An edit that moves entries removes the table of that
+compound only.
+
+**What the read checks.** The first pass of the tree does the checks of the view and these checks:
+
+- Each key and each String is valid modified UTF-8. A text that is not valid is an error of the read.
+- A mask of 64 bits for each open compound marks a possible repeated key. The compound compares its keys only when
+  the mask has a collision, and it does this one time.
+- `-0.0` and a List with the length 0 and a kind have a byte that the writer does not give. The pass records the place
+  of the byte, and the read sets it to 0 in the block.
+
+Three inputs need another form: a repeated key, a List that NBT-LIST-004 writes in another way, and a text that the
+writer changes, such as a lone surrogate. Such a read gives a fully owned tree with the rules of NBT-CMP-002,
+NBT-LIST-005 and section "Strings". These inputs are not normal. Thus equal trees give equal results in both
+forms, and a write of an encoded container never needs a second look at its bytes.
+
+**The strings of the tree.** A text of an encoded container stays in modified UTF-8. Thus one NUL or one emoji costs
+nothing for the rest of a chunk. `TextRef` is such a text or a text of a node. `as_str` gives a `Cow<str>`, and it
+allocates only for a NUL or a character above U+FFFF. `==` with a `str` compares the bytes first. A lookup of a key with
+such a character changes the key one time, and only after a search with no result.
+
+`TagString` holds a key and the value of a String tag in an owned node. It has 24 bytes. A text of at most 22
+bytes is in place. A longer text is a `Box<str>`. `==`, `Hash` and the order see only the text. They never see its form.
+
+**The reads.** A read of a tree gives a `TagRef` by value, because an encoded tag has no `Tag` that a reference
+can name. Its variants have the names of the variants of `Tag`, so a `match` changes only the name of the enum.
+`ListRef` and `CompoundRef` hide the form of the container. A recursive reader takes a `TagRef<'_>`, and
+`Tag::view` gives it. An array gives a `BigEndian` view with `iter`, and the tree also keeps arrays in big endian. A
+native array was not faster in a read, and its write was 1 to 6 percent slower.
+
+A view of bytes that a caller lends gives the enum `Content<'i, 'a>`, which section "The borrowed view" names
+`TagRef<'i, 'a>`. Step 7 renames it. One enum for the two would add a form to each step of a view.
+
+`get_list` and `get_compound` read a container of a known kind. They make no `TagRef` between, so a
+path of three steps takes about 25 percent less time.
+
+**The edits.** This table gives the form of a compound after each method:
+
+| Method | An encoded compound |
+|---|---|
+| `insert` of a number or a short text | stays encoded. A value of the same size goes in its place. A new entry goes to the free bytes. In each other case, the bytes after the entry move. |
+| `remove` | stays encoded, and the bytes after the entry move |
+| `insert` of another value, `get_mut`, `iter_mut`, `retain`, `rename_keys`, `get_or_insert_with` | becomes owned. A container inside it stays encoded. |
+| `clear` | becomes the empty owned form |
+| `shrink_to_fit` | drops the free bytes |
+
+When a compound becomes owned and one child has more than half of its bytes, that child takes the block. It then copies
+nothing and allocates nothing for the child. `insert` moves at most 64 KB of bytes. Above that, the compound becomes owned.
+
+A List has one form more. `List::get_mut` makes one element a node and keeps the block for the others. The write
+then copies the bytes between the changed elements. `items_mut` makes each element a node. A caller uses it to add,
+remove or sort elements.
+
+`insert` returns the old value. `rename_keys` can repeat a key. The method then makes the keys unique one time at its
+end. The place of the first key and the value of the last key stay. `merge` uses a list of its own and no recursion.
+
+**A bulk build.** A tree from serde, `FromIterator` and `Extend` get many entries at one time. A search for each key is
+quadratic, and a client can send such a compound. The function `unite_repeated_keys` of the module `tag` takes a
+`Vec<(K, V)>`. It keeps the first place and the last value of each key in `n log n` compares. It is generic and public,
+because the JSON object of `mcrs_minecraft_data_value` has the same rule. It compares each pair for at most 16 entries
+and allocates nothing. Above that, it sorts one buffer of positions. When no key repeats, it returns the same `Vec`.
+It replaces `fold_duplicate_keys`. `Extend` joins the old and the new entries with it, so the keys stay unique.
+
+**The write.** An encoded container is one copy after one check of its levels. An owned container writes each node. A
+long copy goes in parts of 2048 bytes. The string move of the processor is 15 times slower on Zen 4 when the target is
+a few bytes after the source in its page, and the kind byte before the payload makes that distance.
 
 **Negative zero.** A float tag never holds `-0.0` (NBT-NUM-001), but the variants of `Tag` are public. The
 `From` impls for `f32` and `f64` give `+0.0`. A user can still write `Tag::Float(-0.0)`. Then `==` and `Hash`
 treat it as `+0.0`, and each writer writes `+0.0`. Thus no user sees the difference in bytes.
 
 **Depth.** `Tag::levels` and `Compound::levels` stay, because the reader of saved items checks a tree that a
-caller gives it. They count wrappers and stop at 513.
+caller gives it. They count wrappers and stop at 513. The head of a block has the levels as an upper bound for a child.
+A writer near the limit of 512 counts them again.
 
 **Equality.** `==` of two compounds does not depend on the order of the keys. A list keeps its order in a
 compare. The compare has these steps:
 
-1. Two compounds with different numbers of entries are not equal.
+1. Two encoded compounds with equal bytes are equal.
 2. The compare goes through the two sides by position while the keys are equal.
-3. At the first position with different keys, it looks up each remaining key on the other side.
-4. For more than 16 remaining entries, it sorts the positions of the two sides by key and compares them.
+3. At the first position with different keys, it sorts the remaining entries of the two sides by key and compares them.
 
-A lookup for each key of a large compound is quadratic, and a player can send such a compound. The sort
-prevents this. It is the only case that allocates. The number 16 is proposed, and the benchmark of step 8
-sets it.
+The sort prevents a quadratic compare, because a player can send a large compound. It is the only case that allocates,
+apart from the texts with a NUL or a character above U+FFFF. The form of a container and the form of a text never change
+the result.
 
 **The hash.** `Hash` of a compound must not depend on the order also. A generic `Hasher` can be neither
 copied nor made, so the compound cannot hash each entry alone with it. A private hasher with a fixed
 start hashes each entry to one `u64`. The compound adds these values with a wrapping add. It gives the sum
-and the number of entries to the `Hasher` of the caller. Each NaN of a kind gives one value.
+to the `Hasher` of the caller. Each NaN of a kind gives one value.
 
 The private hasher has no secret key, so a client can prepare keys that collide. No map of the workspace
 has a tag as its key today. The documentation tells a user not to use an untrusted tag as such a key.
 
-One `insert` with `Into<Tag>` replaces the fourteen `put` methods. A `match` or `as_str`, `as_list` and
-`as_compound` replace the typed getters.
+**A value that rests.** A `Compound` that no code edits is one block. It has the bytes of its input, 8 bytes for each
+container, the tables and the head. Thus no type `TagBuf` is necessary.
 
-A value that rests and that no code edits does not need a tree. For it, `TagBuf` owns the bytes of one
-encoded tag and lends an `EncodedTag` with no new check. The candidates are the block entities with an
-unknown type and the unknown keys of a player file. `TagBuf` is an addition, so it comes with its first
-caller after 0.6.0.
+**What an implementer needs.** A prototype of this section exists. It is our own code, so an implementer can copy it,
+and the owner gives the commit. Its test makes random trees and applies the same edits to an encoded and an owned tree.
+It compares the bytes, `==`, the hash and the lookups. This test goes into step 8. The prototype is not complete:
+
+- It indexes slices and has two `unreachable!`. Library code must do neither.
+- It has no `merge`, `matches`, `FromIterator`, `Extend` or serde.
+- The code that counts the levels again and the code that checks the lists are recursive. Their stack must fit the
+  limits of section "The conditions of each step".
+
+These details of the prototype carry its speed, and each one is easy to lose:
+
+- A store and the later load of a head or an entry have the same width. A wider load waits for the store.
+- `append` writes an entry in its final place, with no copy of a buffer.
+- A lookup does no work on the key before the first entry. It compares the length first, then two words.
+- The checks of the tree are a const parameter of the first pass, so the view does not pay them.
 
 ### The writer
 
@@ -1078,27 +1142,68 @@ impl Number {
 pub struct TagString { /* private */ } // From<&str>, From<String>, From<TagString> for String; Eq, Ord, Hash
 impl TagString { pub fn as_str(&self) -> &str; pub fn as_bytes(&self) -> &[u8]; }
 
-pub enum Tag { Byte(i8), /* .. */ String(TagString), List(Vec<Tag>), Compound(Compound), /* .. */
-LongArray(Vec<i64>) } impl Tag {     pub fn kind(&self) -> Kind;     pub fn as_number(&self) -> Option<Number>;
-pub fn as_str(&self) -> Option<&str>;     pub fn as_list(&self) -> Option<&[Tag]>;     pub fn as_list_mut(&mut
-self) -> Option<&mut Vec<Tag>>;     pub fn as_compound(&self) -> Option<&Compound>;     pub fn
-as_compound_mut(&mut self) -> Option<&mut Compound>;     pub fn matches(&self, actual: &Tag) -> bool;     pub fn
-levels(&self) -> u32;     pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError>; // the network form }
-impl PartialEq for Tag; // without the order of keys, as Eq and Hash impl From<T> for Tag; // each number kind,
-bool, TagString, String, &str, Vec<Tag>, Compound, Number and the three array vectors impl Compound { // Default,
-Clone, PartialEq, Eq, Hash     pub fn new() -> Self;     pub fn len(&self) -> usize;     pub fn is_empty(&self) ->
-bool;     pub fn contains_key(&self, key: &str) -> bool;     pub fn get(&self, key: &str) -> Option<&Tag>;     pub
-fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;     pub fn insert(&mut self, key: impl AsRef<str> +
-Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;     pub fn get_or_insert_with(&mut self, key: &str, make:
-impl FnOnce() -> Tag) -> &mut Tag;     pub fn rename_keys(&mut self, rename: impl FnMut(&str, &mut Tag) ->
-Option<TagString>);     pub fn remove(&mut self, key: &str) -> Option<Tag>;     pub fn clear(&mut self);     pub
-fn shrink_to_fit(&mut self);     pub fn retain(&mut self, keep: impl FnMut(&str, &mut Tag) -> bool);     pub fn
-iter(&self) -> impl ExactSizeIterator<Item = (&str, &Tag)>;     pub fn iter_mut(&mut self) -> impl
-ExactSizeIterator<Item = (&str, &mut Tag)>;     pub fn merge(&mut self, source: &Compound);     pub fn
-levels(&self) -> u32;     pub fn heap_bytes(&self) -> usize;     pub fn write_network(&self, out: &mut Vec<u8>) ->
-Result<(), WriteError>;     pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>; }
-impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator pub fn
-unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
+pub enum Tag { Byte(i8), /* .. */ String(TagString), List(List), Compound(Compound), ByteArray(Box<[u8]>),
+               IntArray(IntArray), LongArray(LongArray) } // the two arrays keep big endian; From<Vec<_>>, iter, len
+impl Tag { // PartialEq without the order of keys, as Eq and Hash
+    pub fn read(input: &mut &[u8], budget: &mut Budget, index: &mut Index) -> Result<Self, ReadError>; // network
+    pub fn kind(&self) -> Kind;
+    pub fn view(&self) -> TagRef<'_>;
+    pub fn as_number(&self) -> Option<Number>;
+    pub fn as_str(&self) -> Option<&str>;
+    pub fn as_list(&self) -> Option<&List>;                 // and as_list_mut
+    pub fn as_compound(&self) -> Option<&Compound>;         // and as_compound_mut
+    pub fn matches(&self, actual: &Tag) -> bool;
+    pub fn levels(&self) -> u32;
+    pub fn heap_bytes(&self) -> usize;
+    pub fn write(&self, out: &mut Vec<u8>) -> Result<(), WriteError>; // the network form
+}
+impl From<T> for Tag; // each number kind, bool, TagString, String, &str, Vec<Tag>, List, Compound, Number, the arrays
+
+#[derive(Clone, Copy)]
+pub enum TagRef<'t> { Byte(i8), /* .. */ String(TextRef<'t>), List(ListRef<'t>), Compound(CompoundRef<'t>),
+                      ByteArray(&'t [u8]), IntArray(BigEndian<'t, 4>), LongArray(BigEndian<'t, 8>) }
+impl TagRef<'_> { pub fn kind(self) -> Kind; pub fn as_number(self) -> Option<Number>; pub fn to_tag(self) -> Tag; }
+impl<'t> TextRef<'t> { pub fn as_str(self) -> Cow<'t, str>; } // PartialEq, PartialEq<str>, Eq, Hash, Display
+
+impl List { // Default, Clone, PartialEq, Eq, Hash; From<Vec<Tag>>, FromIterator<Tag>
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn get(&self, index: usize) -> Option<TagRef<'_>>;
+    pub fn get_compound(&self, index: usize) -> Option<CompoundRef<'_>>;
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = TagRef<'_>>;
+    pub fn get_mut(&mut self, index: usize) -> Option<&mut Tag>;
+    pub fn items_mut(&mut self) -> &mut Vec<Tag>;
+    pub fn into_items(self) -> Vec<Tag>;
+}
+impl<'t> ListRef<'t>; // len, is_empty, get, get_compound and iter, by value and with the lifetime 't
+
+impl Compound { // Default, Clone, PartialEq, Eq, Hash
+    pub fn new() -> Self;
+    pub fn len(&self) -> usize;
+    pub fn is_empty(&self) -> bool;
+    pub fn contains_key(&self, key: &str) -> bool;
+    pub fn get(&self, key: &str) -> Option<TagRef<'_>>;
+    pub fn get_list(&self, key: &str) -> Option<ListRef<'_>>;
+    pub fn get_compound(&self, key: &str) -> Option<CompoundRef<'_>>;
+    pub fn iter(&self) -> impl Iterator<Item = (TextRef<'_>, TagRef<'_>)>;
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut Tag>;
+    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = (&str, &mut Tag)>;
+    pub fn insert(&mut self, key: impl AsRef<str> + Into<TagString>, value: impl Into<Tag>) -> Option<Tag>;
+    pub fn get_or_insert_with(&mut self, key: &str, make: impl FnOnce() -> Tag) -> &mut Tag;
+    pub fn remove(&mut self, key: &str) -> Option<Tag>;
+    pub fn retain(&mut self, keep: impl FnMut(&str, &mut Tag) -> bool);
+    pub fn rename_keys(&mut self, rename: impl FnMut(&str, &mut Tag) -> Option<TagString>);
+    pub fn merge(&mut self, source: &Compound);
+    pub fn clear(&mut self);
+    pub fn shrink_to_fit(&mut self);
+    pub fn levels(&self) -> u32;
+    pub fn heap_bytes(&self) -> usize;
+    pub fn write_network(&self, out: &mut Vec<u8>) -> Result<(), WriteError>;
+    pub fn write_file(&self, out: &mut Vec<u8>, name: &str) -> Result<(), WriteError>;
+}
+impl<'t> CompoundRef<'t>; // is_empty, contains_key, get, get_list, get_compound, iter and to_compound, by value
+impl<K: Into<TagString>> FromIterator<(K, Tag)> for Compound; // and Extend, IntoIterator
+pub fn unite_repeated_keys<K: Ord, V>(entries: Vec<(K, V)>) -> Vec<(K, V)>;
 
 pub fn write_network<E: From<WriteError>>(     out: &mut Vec<u8>, write: impl for<'e> FnOnce(ValueWriter<'e>) ->
 Result<Written<'e>, E>) -> Result<(), E>; pub fn write_network_optional<E: From<WriteError>>(     out: &mut
@@ -1177,7 +1282,7 @@ row above its own row.
 | `budget`, `string`, `big_endian` | `Budget`; `StrRef`, `TagString`, `ascii_str`, the decoder and the encoder of a string; the slice of an Int array and of a Long array |
 | `payload` | `extent`, which gives the end of a payload and says if it has an entry, the skip of a payload, and the rule for the kind of a list and for a wrapper |
 | `check` | the first pass, `Index`, `MAX_DEPTH` and the two charges |
-| `tag` | `Tag`, `Compound`, the equality, the hash, `unite_repeated_keys` and the walk that writes a tree |
+| `tag` | `Tag`, `TagRef`, `List`, `Compound`, the block of an encoded container, the equality, the hash, `unite_repeated_keys` and the walk that writes a tree |
 | `encoded_tag` | `EncodedTag` and `NetworkTag` with all their methods, and `StringPlace` |
 | `view` | `TagView`, `TagRef`, `CompoundRef`, `ListRef`, `Entry`, `Compare` and `same_value` |
 | `writer` | `ValueWriter`, `Written`, `ListWriter`, `CompoundWriter`, `Key` and the root functions |
@@ -1185,11 +1290,12 @@ row above its own row.
 | `lib` | `mod` lines and re-exports |
 
 Three directions prevent a cycle. `writer` imports `tag`, `encoded_tag` and `view`, and none of them imports
-`writer`. `encoded_tag` imports `tag` for `to_tag`, and `tag` does not import `encoded_tag`. `view` imports
+`writer`. `tag` imports `view`,
+because an encoded container lends a view. The method `to_tag` is thus in `tag`, and `encoded_tag` imports neither. `view` imports
 `encoded_tag`, because a view holds an encoded tag. `encoded_tag` does not import `view`. Thus the function that
 makes a view is `TagView::of`, and `same_value` is a function of `view`.
 
-`TagBuf` goes into `encoded_tag`.
+
 
 `nbt_serde/src` has 14 files.
 
@@ -1288,13 +1394,13 @@ that it replaces. The lint counts do not rise.
 | 5 | The budget as an argument, the two borrowed packets with their queue, the marker `charge_nbt`, and each tree read through `EncodedTag::to_tag` | the low-level reader, the ambient budget, the default of `item_stack_wire`, the other `split_wire` functions, `positive_zero_in_place` | yes |
 | 5a | The input `mixed` in the benchmark, with the numbers of the writer of today | nothing | yes |
 | 6 | The writer, one serde writer, `levels_of` and the check of the output length. The present test of a warm write stays unchanged and counts 0 allocations | the two other serializers, the depth serializer, the array functions, the write half of the gzip functions | yes |
-| 7 | The methods of the compound in all 37 crates that edit, with `rename_keys`, `get_or_insert_with`, `clear` and `shrink_to_fit` | public `child_tags`, the `put` methods, the typed getters | yes |
-| 8 | A new tree with the new names in all crates, `TagString`, the bulk build, and the equality without order; no End in a tree | the old tree, `eq_unordered`, `fold_duplicate_keys`, `WriteAdaptor`, the id constants, three dependencies | yes |
+| 7 | On the tree of today: `TagRef`, `TextRef`, `ListRef`, `CompoundRef`, the type `List` and each method of section "The public API" in all crates that name a tree. The enum of the view gets the name `Content` | public `child_tags`, the `put` methods, the typed getters of a number and a text, `Vec<NbtTag>` in a variant, a `&NbtTag` from a lookup | yes |
+| 8 | The two forms of a container, the tree checks of the first pass, the tables, `TagString`, the bulk build, and the equality without order; no End in a tree. The new names in all crates | the old tree, `eq_unordered`, `fold_duplicate_keys`, `WriteAdaptor`, the id constants, three dependencies | yes |
 | 9 | The features, `no_std`, the README files and the pages of `docs-site` | nothing | yes |
 | 10 | The component quota in the two readers and the writer of `item_shape` and `item_shape_codec` | nothing | yes |
 | 11 | `remove`, `parse_text` and the path with no node in `nbt_path`; the check of the path in `text` | nothing | yes |
 | 12 | `same_value` and `Compare`; `item_shape` and the unknown components of `item_stack` compare with it | the compare in `item_shape` | yes |
-| 13 | `TagBuf` for values that rest | the trees that no code edits | no |
+| 13 | No work. An encoded `Compound` of step 8 owns the bytes of a value that rests | nothing | yes |
 | 14 | Borrowed palette names and block entities in the read of a chunk | the owned copies in `anvil` | no |
 | 15 | Packets that carry an encoded tag in place of an owned compound | the tree in the block entity packets | no |
 
@@ -1328,20 +1434,48 @@ applies in each step. The crate has 10 files today, and step 2 leaves 9. Step 3 
 in the place of `tag_id`, and deletes `nbt`. The result is 14. Step 4 adds `number`, step 5 deletes one file,
 and step 6 adds `writer`. Step 8 ends at 15. The id constants stay in `kind` until step 8.
 
-**The order.** Step 3 needs steps 1 to 7 of RFD 92. Step 5 needs step 4, because the serde reader is the last
+**The order.** Step 13 has no work of its own. Step 3 needs steps 1 to 7 of RFD 92. Step 5 needs step 4, because the serde reader is the last
 user of the low-level reader.
 
-Step 8 touches about 80 crates and 324 files. Outside `nbt`, it is a rename
-that a tool makes. A caller that takes a `String` out of a tree converts the `TagString`. Its one change of
-behaviour is the equality. Step 7 exists so that step 8 edits no logic
-of a caller. Step 7 can be two pull requests by layer. The second one makes the field private.
+**Steps 7 and 8.** Step 7 changes the callers and keeps the tree of today. Step 8 changes the tree and keeps the logic
+of the callers. For this, step 7 must give these results on the tree of today:
+
+1. `get` and `iter` give a `TagRef` by value. Each variant holds a reference to the node of today.
+2. A function that only reads takes a `TagRef<'_>`, a `ListRef<'_>` or a `CompoundRef<'_>`. A `&NbtTag` stays only where
+   the caller owns the tag.
+3. A `match` on the result of a read names `TagRef`. A `match` on an owned or a mutable tag names `NbtTag`.
+4. The variant `List` holds the type `List`, with a private `Vec`. An index `list[i]` becomes `list.get(i)`.
+5. An array is behind `IntArray` or `LongArray`. No caller takes a `&[i64]` from a tree. It uses `iter`.
+6. A text of a read is a `TextRef`. A caller that keeps it calls `as_str`.
+7. No caller reads `child_tags` or makes an `NbtCompound` with a field. `insert`, `FromIterator` and `Extend` replace it.
+8. A write of a tree and a read of a tree go through the methods of the tree.
+
+Then step 8 changes the inside of the types, and a tool renames `NbtTag` and `NbtCompound`. Its one change of
+behaviour is the equality. These examples show the work of step 7:
+
+| Today | After step 7 |
+|---|---|
+| `for (name, child) in &mut hover.child_tags` | `for (name, child) in hover.iter_mut()` |
+| `nbt.child_tags.retain(\|(key, _)\| key != "Items")` | `nbt.retain(\|key, _\| key != "Items")` |
+| `for (key, tag) in &root.child_tags { match tag { NbtTag::Int(v) => .. } }` | `for (key, tag) in root.iter() { match tag { TagRef::Int(v) => .. } }` |
+
+About 68 crates name a tree outside its own crates, and 32 of them match on a List or a compound. Step 7 thus is the
+large step, and it has this order. Each part is one pull request:
+
+1. The types and the methods in `nbt`, with the old items beside them.
+2. The wire crates and the hops.
+3. The data crates and the rules crates.
+4. The engine, the vanilla crates, the client and the tools. This part deletes the old items.
+
+Step 8 has this order in one pull request: the first pass with the tree checks, the block with its reads, the edits, the
+write, the equality and the hash, and then the rename. The random test comes with the block.
 
 Step 10 needs step 6. Step 11 needs step 8. Step 12 needs step 10, because the quota also refuses a malformed
 string before a compare. Steps 10 and 11 can run at the same time. Step 9 can merge at each point after
 step 8.
 
 Steps 1 to 12 come before 0.6.0. Steps 1 to 9 remove or rename public items. Steps 10 to 12 change what the
-public readers refuse and which components are equal. Steps 13 to 15 only add to the two crates, so they can
+public readers refuse and which components are equal. Steps 14 and 15 only add to the two crates, so they can
 follow in 0.6.x. They change public items of `anvil`, of `block_entity` and of the packet crates. Such a
 change needs a new 0.x version if that crate is published by then.
 
@@ -1380,8 +1514,13 @@ the same disassembly. An allocation count uses a warm buffer. The rows do not re
 | 6 | The depth check of a saved stack does not count the levels of a value under 960 bytes, which is too short for the limit. |
 | 6 | The writer of a text finds with one search of the bytes if it needs the form with a list. It does this before it builds a tree. |
 | 6 | `to_tag` uses one temporary buffer. |
-| 8 | `Tag` has at most 32 bytes. `heap_bytes` counts 0 for a text in place. |
-| 8 | A lookup of a key in a tree compares the length and the bytes, with no test for ASCII. A clone of an array is one copy. |
+| 7 | Each result of the list in section "Steps 7 and 8" is true, and no crate outside `nbt` names a field of a tree. |
+| 8 | `Tag` has at most 32 bytes. `heap_bytes` counts the full block of an encoded container and 0 for a text in place. |
+| 8 | A read of a tree allocates one time when no key repeats. The index of the caller is warm. |
+| 8 | A write of an encoded container has no loop over its entries. |
+| 8 | A lookup of a key compares the length and the bytes, with no test for ASCII. A clone of an encoded container is one copy. |
+| 8 | The checks and the tables of a tree are behind a const parameter, and the rows of step 3 do not change. |
+| 8 | A test makes a compound with many keys that collide in the mask. The time of its read stays near `n log n`. |
 | 8 | The check of an SNBT text builds no tree. The parser finds a repeated key before it makes a string for it. |
 | 11 | A selection of a path gives references and clones nothing. A create operation makes a tag only when it is absent. A node with a name costs one scan. |
 
@@ -1521,20 +1660,36 @@ of the write back is `read_write`, because this code does at least that work.
 | | | chunk | 8.8 µs | 3.16 | 0.77 | 6 |
 | | | compounds | 199 µs | 1.95 | 1.2 | 6 |
 | | | mixed | step 5a | step 5a | not above today | 6 |
-| Read a tree | `tree` | terrain | 193 µs | 16.13 | 5.4 | 8 |
-| | | chunk | 27.4 µs | 9.82 | 4.5 | 8 |
-| | | compounds | 1118 µs | 10.97 | 3.8 | 8 |
-| | | deep | 16.8 µs | 5.64 | 5.6 | 8 |
-| | | unicode | 65.0 µs | 22.83 | 14.4 | 8 |
-| Write a tree | `write_tree` | terrain | 35.7 µs | 2.99 | 2.4 | 8 |
-| | | chunk | 5.7 µs | 2.06 | 1.35 | 8 |
-| | | compounds | 231 µs | 2.26 | 1.3 | 8 |
-| | | deep | 2.3 µs | 0.77 | 0.77 | 8 |
 
 The index has a limit against `check` of the same run, for the row `index`: 1.05 on `terrain`, 1.2 on `chunk`, and
 1.35 on `compounds` and `deep`. The tree of `longs` has a limit against `tree` of the base, which takes 64.5 µs:
 0.27. Its split takes 14 ns, so a ratio to it has no meaning. The copy of a borrowed value has no row of its own.
 Only the second limit covers it.
+
+**The tree.** Step 8 has its own limits, because the design makes the time of a tree independent of its nodes. The first
+limit is a ratio to the tree of today in the same run. The second limit is a ratio to `na_nbt`, the fastest tree. The
+column "Reached" has the ratios of the prototype on a Zen 4 with x86-64-v3 and the system allocator. `item` is a stack of
+197 bytes. "Read" includes the drop. "Ten edits" includes the write. A lookup has two or three steps.
+
+| Operation | Limit to today: terrain, chunk, compounds, item | Limit to `na_nbt` | Reached: terrain, chunk, compounds, item |
+|---|---|---|---|
+| Read | 0.10, 0.11, 0.08, 0.21 | 1.0 | 0.26, 0.29, 0.36, 0.91 |
+| Write | 0.17, 0.05, 0.02, 0.05 | 1.0 | 0.55, 0.10, 0.06, 0.18 |
+| Clone and drop | 0.11, 0.02, 0.01, 0.15 | 1.0 | 0.12, 0.03, 0.02, 0.29 |
+| Ten edits | 0.35, 0.50, 0.04, 0.95 | 1.0 | 0.87, 0.98, 0.12, **1.56** |
+| Lookup with `get` | no limit | 1.0 | **1.24**, **1.08**, **2.05**, **1.62** |
+| Lookup with `get_list` and `get_compound` | no limit | 1.0 | **1.04**, 0.85, **1.54**, **1.25** |
+
+The bold numbers are misses. An encoded compound is parsed at each lookup, and the reads of memory depend on each
+other. The miss is 1 to 13 ns for a path. A lookup of the tree of today takes 8 to 10 ns, and a path here takes 18 to
+33 ns. One read of `chunk` saves the time of about 700 such paths. The ten edits of `item` make one compound owned and
+put five new keys into a small one. The step merges with these misses only when the owner accepts them.
+
+A block of more than 128 KB has a cost with the allocator of glibc. The allocator gets new pages for each block, and
+the first touch of the pages takes longer than the read. A caller that holds many such trees pays this. The server uses
+jemalloc on Linux, where the ratio of this case to `na_nbt` is 0.49. The row "Read" has no such effect.
+
+The step also measures `deep`, `longs`, `mixed` and `unicode` against the tree of today, with the limit 1.0.
 
 **The source of the first limit.** Most limits are the ratios of the prototype on an Apple M4 Max, with about 10
 percent added. Four limits are lower, because the stand already shows a better ratio: `check` and the two tree rows of
@@ -1639,8 +1794,7 @@ it in this RFD. Those of the walk and of the serde read use the estimates:
 | First pass with the index | 1.2 to 1.8 | the same, the entries and the bit for a repeated key |
 | Read one deep field | 1.3 to 1.9 | the first pass |
 | Read and walk | 1.3 to 1.9, estimate | a test for ASCII for each string; without text, `compounds` takes 86 µs |
-| Read a tree | 1.2 to 1.7; `unicode` 4.1 | `na_nbt` keeps the raw bytes, and we decode them |
-| Write a tree | 1.5 to 2.5; `unicode` about 6 | the same, and a check of the capacity for each write |
+| Read, write, clone and drop a tree | below 1.0 | a tree is one block, see the table of the tree |
 | serde read | 1.3 to 2.4, estimate | the first pass, and a test for ASCII for each string |
 | serde write | 1.5 to 2.6 | a check of the capacity for each write, and the rules for lists |
 
@@ -1689,7 +1843,7 @@ Its walks and its written sizes agreed with those of the public libraries. It is
 - **Only a borrowed form, with no tree.** An edit in bytes moves the rest of the buffer and changes each
   length. 37 crates edit, most of them on paths with no time limit.
 - **One buffer of bytes as the only owned form.** It has the same defect for an edit. It is right for a
-  value that rests, and `TagBuf` is that case.
+  value that rests, and an encoded `Compound` is that case.
 - **A tree with borrowed strings.** It removes the copies of the strings only. It allocates for each list
   and compound, and it gives a third form.
 - **No index.** The first version of this design had none. A walk then costs the depth times the tags. One walk
@@ -1762,7 +1916,7 @@ against the code and accepted all of them, with the corrections in the table.
 | # | Objection | Answer |
 |---|---|---|
 | 1 | The state of a serde sequence lives until `end`, and the kind of an element is not known before. A writer with closures only cannot carry it. | An open form is the core, and the closures call it. The brand of `Written` keeps misuse a compile error. Section "The writer" |
-| 2 | `RawText` and the split of a component need the kind byte and the payload as one slice. | `NetworkTag` holds the slice. `RawText` keeps its `Cow`, and `TagBuf` stays after 0.6.0. |
+| 2 | `RawText` and the split of a component need the kind byte and the payload as one slice. | `NetworkTag` holds the slice. `RawText` keeps its `Cow`. |
 | 3 | A child cannot become an encoded tag, and a proxy cannot copy a raw key. | A child is an `EncodedTag`, and `copy` and `Key::Raw` write the raw key. |
 | 4 | A macro generates each impl of `Packet`, so a type cannot override `charge_nbt`. | A marker in the row of the packet table. |
 | 5 | The budget of `Decode` for a stack is not stated, and a default is hidden. | The table of section "The budget". No default is hidden. |
