@@ -20,7 +20,7 @@ mod registry;
 mod templates;
 
 pub use air::AIR;
-pub use corpus_path::{assets_dir, packs, vanilla_file, vanilla_files};
+pub use corpus_path::{packs, vanilla_file, vanilla_files};
 pub use dump_placements::{dump_placements, dump_string};
 pub use files_with_extension::json_files;
 pub use reencode::{reencode, same_json};

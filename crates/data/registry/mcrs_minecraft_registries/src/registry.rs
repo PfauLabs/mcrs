@@ -132,10 +132,6 @@ impl<'a, R> Entries<'a, R> {
     pub fn names(&self) -> &'a Names {
         self.names
     }
-
-    pub fn iter(&self) -> impl Iterator<Item = (Id<R>, &'a ResourceLocationBuf)> + use<'a, R> {
-        self.names.iter_ids()
-    }
 }
 
 #[derive_where(Clone)]

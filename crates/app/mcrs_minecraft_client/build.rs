@@ -9,14 +9,13 @@ use std::path::{Path, PathBuf};
 
 const WORKSPACE_ROOT: &str = "../../..";
 
-const WEB_ASSETS: [&str; 8] = [
+const WEB_ASSETS: [&str; 7] = [
     "minecraft/version.json",
     "mcrs/block_definition",
     "mcrs/block_entity_model",
     "mcrs/entity",
     "mcrs/item_definition",
     "mcrs/light_color",
-    "mcrs/item_light",
     "mcrs/datapacks",
 ];
 
